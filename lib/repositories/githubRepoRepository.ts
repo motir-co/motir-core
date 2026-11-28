@@ -217,16 +217,45 @@ export const githubRepoRepository = {
    *  silently, and only an end-to-end read of the derived state caught it. One
    *  id, already resolved by the caller, cannot be the wrong one.
    *
+   *  ⚠️ MONOTONIC ON THE PUSH'S OWN TIME (Bug MOTIR-12387). GitHub does not
+   *  deliver webhooks in order: two pushes landing seconds apart can arrive
+   *  older-last, and an unconditional write moved the head BACKWARDS — a graph
+   *  indexed at the newer commit then read `stale`, "0 commits behind". So a
+   *  delivery carrying `pushedAt` writes only while the stored
+   *  `defaultBranchHeadPushedAt` is null or not NEWER, in the one conditional
+   *  `updateMany`, so two concurrent deliveries cannot both pass a
+   *  read-then-write check. A TIE (two pushes in the same second — `pushed_at` is
+   *  whole seconds) still writes: deliveries mostly arrive in order, so the
+   *  later-delivered of a tied pair is usually the newer push, and a redelivery
+   *  of the stored push stays a harmless rewrite. A delivery with no `pushedAt` cannot be ordered and
+   *  writes unconditionally, as before, leaving the stored time alone.
+   *
+   *  It is deliberately NOT a compare-and-set on the payload's `before` sha: one
+   *  lost delivery would break the chain and freeze the row for ever.
+   *
    *  Returns the update count; 0 means the row was gone by the time the delivery
-   *  landed, which is an honest outcome rather than an error. */
+   *  landed, or already holds a newer push — both honest outcomes, not errors. */
   async setDefaultBranchHeadSha(
     id: string,
     headSha: string,
+    pushedAt: Date | null,
     tx: Prisma.TransactionClient,
   ): Promise<number> {
     const result = await tx.githubRepo.updateMany({
-      where: { id },
-      data: { defaultBranchHeadSha: headSha },
+      where:
+        pushedAt === null
+          ? { id }
+          : {
+              id,
+              OR: [
+                { defaultBranchHeadPushedAt: null },
+                { defaultBranchHeadPushedAt: { lte: pushedAt } },
+              ],
+            },
+      data:
+        pushedAt === null
+          ? { defaultBranchHeadSha: headSha }
+          : { defaultBranchHeadSha: headSha, defaultBranchHeadPushedAt: pushedAt },
     });
     return result.count;
   },

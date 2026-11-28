@@ -1905,6 +1905,7 @@ export const githubProvider: GitProvider = {
       providerRepoId,
       branch,
       headSha: typeof after === 'string' && after.length > 0 ? after : null,
+      pushedAt: parsePushedAt(asRecord(payload['repository'])?.['pushed_at']),
     };
   },
 
@@ -2233,6 +2234,18 @@ export const githubProvider: GitProvider = {
       .filter((line): line is NormalizedComputeUsageLine => line !== null);
   },
 };
+
+/** A push payload's `repository.pushed_at` (Bug MOTIR-12387), or null when
+ *  absent / unusable. ⚠️ A PUSH delivery stamps it as EPOCH SECONDS, unlike every
+ *  other event's ISO-8601 timestamps — GitHub's documented quirk of the push
+ *  payload — so a number is read as seconds, and an ISO string (the shape the
+ *  same field has on the repository resource) is accepted too. */
+function parsePushedAt(value: unknown): Date | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? new Date(value * 1000) : null;
+  }
+  return parseDate(value);
+}
 
 /** Parse a GitHub ISO-8601 timestamp, or null when absent / unparseable. */
 function parseDate(value: unknown): Date | null {

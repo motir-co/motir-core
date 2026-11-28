@@ -181,7 +181,7 @@ describe('PUSH → HEAD → VERDICT, end to end — the story’s core behaviour
     // derivation. The webhook itself writes under `withSystemContext` — the
     // trusted-writer escape — which is what this mirrors.
     const written = await withSystemContext((tx) =>
-      githubRepoRepository.setDefaultBranchHeadSha(repo.id, 'head2', tx),
+      githubRepoRepository.setDefaultBranchHeadSha(repo.id, 'head2', null, tx),
     );
     expect(written, 'the head write must actually land').toBe(1);
 

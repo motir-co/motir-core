@@ -114,6 +114,7 @@ interface JoinedRow {
   // unrealized (or when its mirror row was deleted / is invisible under RLS).
   repoRowId: string | null;
   repoDefaultBranchHeadSha: string | null;
+  repoDefaultBranchHeadPushedAt: Date | null;
   repoIndexedHeadSha: string | null;
   repoIndexedAt: Date | null;
   repoIndexingRunId: string | null;
@@ -216,6 +217,7 @@ function toNested(r: JoinedRow): ProjectRepoWithRealized {
         : {
             id: r.repoRowId,
             defaultBranchHeadSha: r.repoDefaultBranchHeadSha,
+            defaultBranchHeadPushedAt: r.repoDefaultBranchHeadPushedAt,
             indexedHeadSha: r.repoIndexedHeadSha,
             indexedAt: r.repoIndexedAt,
             indexingRunId: r.repoIndexingRunId,
@@ -448,6 +450,7 @@ export const projectRepoRepository = {
         -- (No backticks in this block: it is inside a tagged template, and one
         --  would end the literal — which is exactly how this first broke.)
         gr."default_branch_head_sha" AS "repoDefaultBranchHeadSha",
+        gr."default_branch_head_pushed_at" AS "repoDefaultBranchHeadPushedAt",
         gr."indexed_head_sha"        AS "repoIndexedHeadSha",
         gr."indexed_at"              AS "repoIndexedAt",
         gr."indexing_run_id"         AS "repoIndexingRunId",

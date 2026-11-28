@@ -296,13 +296,13 @@ describe('END TO END, against real Postgres — the four states as the inventory
       ),
     );
     await withSystemContext((tx) =>
-      githubRepoRepository.setDefaultBranchHeadSha(repoRowId, 'sha-at-index', tx),
+      githubRepoRepository.setDefaultBranchHeadSha(repoRowId, 'sha-at-index', null, tx),
     );
     expect(await stateOf()).toBe('indexed');
 
     // …and now somebody pushes.
     await withSystemContext((tx) =>
-      githubRepoRepository.setDefaultBranchHeadSha(repoRowId, 'sha-after-push', tx),
+      githubRepoRepository.setDefaultBranchHeadSha(repoRowId, 'sha-after-push', null, tx),
     );
     expect(await stateOf()).toBe('stale');
   });
@@ -420,7 +420,7 @@ describe('END TO END, against real Postgres — the four states as the inventory
       ),
     );
     await withSystemContext((tx) =>
-      githubRepoRepository.setDefaultBranchHeadSha(repoRowId, 'sha-after-push', tx),
+      githubRepoRepository.setDefaultBranchHeadSha(repoRowId, 'sha-after-push', null, tx),
     );
     expect(await stateOf()).toBe('stale');
 
