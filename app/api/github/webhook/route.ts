@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { CLIENT_CLOSED_REQUEST_STATUS, readRawBodyUnlessAborted } from '@/lib/api/clientAbort';
 import { verifyGithubWebhookSignature } from '@/lib/github/webhookSignature';
-import { GithubWebhookNotConfiguredError, GithubWebhookSignatureError } from '@/lib/github/errors';
+import {
+  GithubWebhookInboxSaturatedError,
+  GithubWebhookNotConfiguredError,
+  GithubWebhookSignatureError,
+} from '@/lib/github/errors';
 import { githubWebhookInboxService } from '@/lib/services/githubWebhookInboxService';
 import { bodyByteLength, logWebhookAnswer } from '@/lib/github/webhookAnswerLog';
 
@@ -25,7 +29,9 @@ import { bodyByteLength, logWebhookAnswer } from '@/lib/github/webhookAnswerLog'
 // Never leak internals: a bad/missing signature → 401, an unconfigured secret →
 // 500, a malformed JSON body → 400, a handled event with no `X-GitHub-Delivery`
 // GUID → 400, a sender that hung up before the body was read → 499, never a thrown
-// `Error: aborted`.
+// `Error: aborted`, and an inbox that could not get a database connection to save the
+// delivery in time → 503 (Bug MOTIR-12375): nothing was stored, the server is briefly
+// unavailable rather than broken, and the log line names the delivery to redeliver.
 //
 // ⚠️ EVERY NON-2xx ANSWER WRITES ONE LOG LINE (Bug MOTIR-10804). None of them stores an
 // inbox row, so without the line a refused delivery cannot be told from one GitHub never
@@ -85,13 +91,21 @@ async function handleDelivery(req: NextRequest): Promise<Response> {
     return refuse(req, 400, 'GITHUB_WEBHOOK_MALFORMED_BODY', bodyBytes);
   }
 
-  const receipt = await githubWebhookInboxService.receive({
-    event: req.headers.get('x-github-event') ?? '',
-    payload,
-    // The delivery's GUID — a hand REDELIVERY repeats it, which is what makes it the
-    // processing's idempotency key (and the merge-queue exit's, MOTIR-5632).
-    deliveryId: req.headers.get('x-github-delivery'),
-  });
+  let receipt: Awaited<ReturnType<typeof githubWebhookInboxService.receive>>;
+  try {
+    receipt = await githubWebhookInboxService.receive({
+      event: req.headers.get('x-github-event') ?? '',
+      payload,
+      // The delivery's GUID — a hand REDELIVERY repeats it, which is what makes it the
+      // processing's idempotency key (and the merge-queue exit's, MOTIR-5632).
+      deliveryId: req.headers.get('x-github-delivery'),
+    });
+  } catch (err) {
+    if (err instanceof GithubWebhookInboxSaturatedError) {
+      return refuse(req, 503, err.code, bodyBytes);
+    }
+    throw err;
+  }
 
   switch (receipt.kind) {
     case 'ignored':

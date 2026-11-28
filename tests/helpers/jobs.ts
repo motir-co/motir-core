@@ -92,19 +92,44 @@ export interface CapturedJobEvent {
 }
 
 /**
+ * Spy on BOTH emit doors and swallow the enqueue: the dispatcher's own
+ * `dispatchEventToEngine`, and the in-transaction outbox door
+ * `enqueueEventInTransaction` (Bug MOTIR-12375 — the webhook inbox enqueues its
+ * run inside the save's transaction). A capture that watched only the first would
+ * read an in-transaction emitter as emitting nothing.
+ */
+function spyOnBothDoors(onEmit: (name: string, data: unknown) => void): { restore: () => void } {
+  const direct = vi
+    .spyOn(jobDispatcher, 'dispatchEventToEngine')
+    .mockImplementation(async (name: string, data: unknown) => {
+      onEmit(name, data);
+      return { ...NO_DISPATCH };
+    });
+  const inTransaction = vi
+    .spyOn(jobDispatcher, 'enqueueEventInTransaction')
+    .mockImplementation(async (_tx, prepared, data: unknown) => {
+      onEmit(prepared.name, data);
+      return { ...NO_DISPATCH };
+    });
+  return {
+    restore: () => {
+      direct.mockRestore();
+      inTransaction.mockRestore();
+    },
+  };
+}
+
+/**
  * Like {@link captureEmailEvents}, but collects EVERY event `sendEvent()` emits
  * — the 5.4.5 emit-seam assertions read `work-item/transitioned` off the same
- * spy that swallows the enqueue.
+ * spy that swallows the enqueue. Both emit doors are watched.
  */
 export function captureJobEvents(): { events: CapturedJobEvent[]; restore: () => void } {
   const events: CapturedJobEvent[] = [];
-  const spy = vi
-    .spyOn(jobDispatcher, 'dispatchEventToEngine')
-    .mockImplementation(async (name: string, data: unknown) => {
-      events.push({ name, data });
-      return { ...NO_DISPATCH };
-    });
-  return { events, restore: () => spy.mockRestore() };
+  const spies = spyOnBothDoors((name, data) => {
+    events.push({ name, data });
+  });
+  return { events, restore: spies.restore };
 }
 
 /**
@@ -114,13 +139,10 @@ export function captureJobEvents(): { events: CapturedJobEvent[]; restore: () =>
  */
 export function captureEventPayloads<T>(name: string): { events: T[]; restore: () => void } {
   const events: T[] = [];
-  const spy = vi
-    .spyOn(jobDispatcher, 'dispatchEventToEngine')
-    .mockImplementation(async (emitted: string, data: unknown) => {
-      if (emitted === name && data) events.push(data as T);
-      return { ...NO_DISPATCH };
-    });
-  return { events, restore: () => spy.mockRestore() };
+  const spies = spyOnBothDoors((emitted, data) => {
+    if (emitted === name && data) events.push(data as T);
+  });
+  return { events, restore: spies.restore };
 }
 
 /**

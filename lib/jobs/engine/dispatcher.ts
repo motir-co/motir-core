@@ -7,6 +7,7 @@ import { ensureJobManifestLoaded } from './subscribers';
 import { resolveIdempotencyKey } from './idempotency';
 import { debouncedRunAt, resolveDebounceKey } from './debounce';
 import { notifyQueuedJob } from './notify';
+import { JOB_QUEUE_CHANNEL } from './worker';
 import type { JobManifestEntry } from './manifest';
 
 // FAN-OUT (Story MOTIR-3414 · Subtask MOTIR-3423) — one emitted event becomes
@@ -264,6 +265,117 @@ export async function dispatchEventToEngine(
 
   return { eventId: event.id, enqueued, alreadyEnqueued, coalesced, failed };
 }
+
+/**
+ * The subscribers an in-transaction enqueue will write for, resolved BEFORE the
+ * caller opens its transaction (Bug MOTIR-12375).
+ *
+ * ⚠️ IT IS ITS OWN STEP BECAUSE THE MANIFEST LOAD IS SLOW. The first emit in a
+ * process pays a module load measured in SECONDS (the note at the top of
+ * {@link dispatchEventToEngine}). Paid inside the caller's transaction, it would
+ * hold a pooled connection for that whole load — the opposite of what an
+ * in-transaction enqueue is for. So the caller awaits this first, with no
+ * connection held, and hands the answer to {@link enqueueEventInTransaction}.
+ *
+ * ⚠️ A DEBOUNCED SUBSCRIBER IS REFUSED HERE, before anything is written.
+ * `enqueueDebounced` decides a coalesce from a locked read and retries its whole
+ * transaction ONCE when a concurrent first arrival wins the insert — a retry that
+ * cannot be made inside a transaction somebody else owns. An event with such a
+ * subscriber goes through {@link dispatchEventToEngine}.
+ */
+export interface PreparedEventEnqueue {
+  readonly name: string;
+  readonly subscribers: readonly JobManifestEntry[];
+}
+
+export async function prepareEventEnqueue(name: string): Promise<PreparedEventEnqueue> {
+  await ensureJobManifestLoaded();
+  const subscribers = manifestSubscribers(name);
+  const debounced = subscribers.filter((sub) => sub.debounce !== undefined).map((sub) => sub.id);
+  if (debounced.length > 0) {
+    throw new Error(
+      `event "${name}" has debounced subscribers (${debounced.join(', ')}); ` +
+        'it cannot be enqueued inside a caller-owned transaction',
+    );
+  }
+  return { name, subscribers };
+}
+
+/**
+ * Write one event and its runs INSIDE the caller's transaction — the outbox form
+ * of {@link dispatchEventToEngine} (Bug MOTIR-12375).
+ *
+ * The plain dispatcher opens a transaction per write (the event, each run, the
+ * NOTIFY), so an emitter that has just committed its own row holds a pooled
+ * connection several times over for one emit. Under a burst on a small pool each
+ * of those is another wait, and the webhook route lost deliveries to exactly
+ * that. Here every write rides the caller's ONE connection hold, and the caller's
+ * own row and the run that will process it commit or roll back together, so
+ * there is no window in which one exists without the other.
+ *
+ * ⚠️ IT NEVER POISONS THE CALLER'S TRANSACTION. The writes run under a SAVEPOINT:
+ * a statement that fails is rolled back to it, so the caller's earlier writes
+ * survive and its transaction stays usable, and the error is rethrown for the
+ * caller to decide on. A raised error inside a Postgres transaction otherwise
+ * aborts it — every later statement answers `25P02` and the `COMMIT` silently
+ * rolls back (the warning on `jobQueueRepository.createIfAbsent`). For the same
+ * reason the runs are inserted with `createIfAbsent`: an already-enqueued run is
+ * reported, never raised.
+ *
+ * The NOTIFY is issued in the same transaction, so Postgres delivers it on COMMIT
+ * and never for a run that was rolled back.
+ */
+export async function enqueueEventInTransaction(
+  tx: Prisma.TransactionClient,
+  prepared: PreparedEventEnqueue,
+  data: unknown,
+  opts?: { idempotencyKey?: string | null },
+): Promise<DispatchResult> {
+  const { name, subscribers } = prepared;
+  if (subscribers.length === 0) {
+    return { eventId: null, enqueued: [], alreadyEnqueued: [], coalesced: [], failed: [] };
+  }
+  const workspaceId = ((data ?? {}) as { workspaceId?: string | null }).workspaceId ?? null;
+
+  await tx.$executeRawUnsafe(`SAVEPOINT ${IN_TRANSACTION_SAVEPOINT}`);
+  try {
+    const event = await jobEventRepository.create(
+      {
+        name,
+        data: (data ?? {}) as Prisma.InputJsonValue,
+        workspaceId,
+        idempotencyKey: opts?.idempotencyKey ?? null,
+      },
+      tx,
+    );
+    const enqueued: string[] = [];
+    const alreadyEnqueued: string[] = [];
+    for (const sub of subscribers) {
+      const run = await jobQueueRepository.createIfAbsent(
+        {
+          jobId: sub.id,
+          eventId: event.id,
+          eventName: name,
+          workspaceId,
+          runAt: new Date(),
+          maxAttempts: sub.maxAttempts,
+          idempotencyKey: resolveIdempotencyKey(sub.idempotency, data, sub.id),
+        },
+        tx,
+      );
+      (run ? enqueued : alreadyEnqueued).push(sub.id);
+    }
+    if (enqueued.length > 0) await tx.$executeRawUnsafe(`NOTIFY ${JOB_QUEUE_CHANNEL}`);
+    await tx.$executeRawUnsafe(`RELEASE SAVEPOINT ${IN_TRANSACTION_SAVEPOINT}`);
+    return { eventId: event.id, enqueued, alreadyEnqueued, coalesced: [], failed: [] };
+  } catch (err) {
+    await tx.$executeRawUnsafe(`ROLLBACK TO SAVEPOINT ${IN_TRANSACTION_SAVEPOINT}`);
+    throw err;
+  }
+}
+
+/** The savepoint {@link enqueueEventInTransaction} writes under. */
+const IN_TRANSACTION_SAVEPOINT = 'motir_event_enqueue';
 
 /**
  * ONE debounced subscriber's enqueue: coalesce into the pending run this key

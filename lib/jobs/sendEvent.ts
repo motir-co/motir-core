@@ -4,7 +4,13 @@ import type {
   JobEventName,
   JobEventData,
 } from './types';
-import { dispatchEventToEngine } from './engine/dispatcher';
+import type { Prisma } from '@/generated/prisma/client';
+import {
+  dispatchEventToEngine,
+  enqueueEventInTransaction,
+  prepareEventEnqueue,
+  type PreparedEventEnqueue,
+} from './engine/dispatcher';
 
 // The canonical way to emit a background-job event (Story 1.6 · Subtask
 // 1.6.2, extended in 1.6.3). Routes and services call THIS — never the engine's
@@ -159,6 +165,48 @@ export async function dispatchSystemEvent<N extends SystemEventName>(
   data: JobEventData<N>,
 ): Promise<void> {
   await dispatchToEngine(name, data, { caller: 'dispatchSystemEvent', strict: true });
+}
+
+/**
+ * A system event whose subscribers are resolved, ready to be emitted inside a
+ * transaction with {@link dispatchSystemEventInTransaction}. Opaque on purpose:
+ * the only way to get one is {@link prepareSystemEventInTransaction}.
+ */
+export interface PreparedSystemEvent<N extends SystemEventName> {
+  readonly name: N;
+  readonly enqueue: PreparedEventEnqueue;
+}
+
+/**
+ * Resolve a system event's subscribers BEFORE opening the transaction that will
+ * emit it (Bug MOTIR-12375). It loads the job manifest — seconds, the first time
+ * in a process — so it must run with no connection held. It refuses an event with
+ * a debounced subscriber, which only the plain door can enqueue.
+ */
+export async function prepareSystemEventInTransaction<N extends SystemEventName>(
+  name: N,
+): Promise<PreparedSystemEvent<N>> {
+  return { name, enqueue: await prepareEventEnqueue(name) };
+}
+
+/**
+ * Emit a SYSTEM event INSIDE the caller's transaction — the OUTBOX door (Bug
+ * MOTIR-12375). The event and its runs commit with the caller's own writes, on
+ * the caller's one pooled connection, instead of in transactions of their own.
+ *
+ * STRICT, like {@link dispatchSystemEvent}: a failure propagates, because the
+ * caller is the one who knows whether its own writes still stand. They do — the
+ * writes run under a savepoint that a failure rolls back to, so the caller's
+ * transaction is never left aborted — and the caller may catch, log and commit.
+ */
+export async function dispatchSystemEventInTransaction<N extends SystemEventName>(
+  tx: Prisma.TransactionClient,
+  prepared: PreparedSystemEvent<N>,
+  data: JobEventData<N>,
+): Promise<void> {
+  await enqueueEventInTransaction(tx, prepared.enqueue, data, {
+    idempotencyKey: (data as { idempotencyKey?: string }).idempotencyKey ?? null,
+  });
 }
 
 interface DispatchOptions {

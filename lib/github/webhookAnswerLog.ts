@@ -1,7 +1,8 @@
 // One log line for every non-2xx answer the GitHub webhook route gives (MOTIR-10804).
 //
 // A delivery the route turns away — a bad signature (401), an unconfigured secret (500),
-// a malformed body or a missing delivery id (400), a sender that hung up (499) — never
+// a malformed body or a missing delivery id (400), a sender that hung up (499), an inbox
+// that could not get a database connection to save it in time (503, MOTIR-12375) — never
 // reaches the webhook inbox, so without this line it is indistinguishable from one GitHub
 // never sent. GitHub does not retry a failed delivery; a person redelivers it from the
 // App's Recent Deliveries BY ITS ID, so the id is what the line exists to carry.

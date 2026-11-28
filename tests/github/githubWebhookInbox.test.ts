@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createHmac, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { db } from '@/lib/db';
+import { db, dbPool } from '@/lib/db';
 import { usersService } from '@/lib/services/usersService';
 import { workspacesService } from '@/lib/services/workspacesService';
 import { projectsService } from '@/lib/services/projectsService';
@@ -994,7 +994,7 @@ describe('the inbox sweep', () => {
 
   it('logs an enqueue that fails and still answers the route 202', async () => {
     const dispatcher = await import('@/lib/jobs/engine/dispatcher');
-    vi.spyOn(dispatcher, 'dispatchEventToEngine').mockRejectedValue(new Error('queue down'));
+    vi.spyOn(dispatcher, 'enqueueEventInTransaction').mockRejectedValue(new Error('queue down'));
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const res = await postDelivery('check_run', checkRunPayload('TypeScript', 'in_progress'));
@@ -1005,5 +1005,268 @@ describe('the inbox sweep', () => {
       expect.objectContaining({ error: 'queue down' }),
     );
     expect(await adminDb.githubWebhookDelivery.count({ where: { state: 'received' } })).toBe(1);
+  });
+
+  it('logs a subscriber lookup that fails, still saves the row and answers 202', async () => {
+    const dispatcher = await import('@/lib/jobs/engine/dispatcher');
+    vi.spyOn(dispatcher, 'prepareEventEnqueue').mockRejectedValue(new Error('manifest down'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await postDelivery('check_run', checkRunPayload('TypeScript', 'in_progress'));
+
+    expect(res.status).toBe(202);
+    expect(error).toHaveBeenCalledWith(
+      '[githubWebhookInbox] enqueue failed; the inbox sweep will retry it',
+      { error: 'manifest down' },
+    );
+    expect(await adminDb.githubWebhookDelivery.count({ where: { state: 'received' } })).toBe(1);
+    expect(await adminDb.jobEvent.count()).toBe(0);
+  });
+});
+
+// Bug MOTIR-12375 — A CI BURST FILLED THE WEB POOL AND THE ROUTE LOST DELIVERIES.
+//
+// On 2026-11-28 one `guards` run released 73 matrix jobs at once and GitHub sent ~300
+// deliveries in 14 s at the one web task (pool: pg's default 10). The save took four
+// transactions per delivery (the row, then the event, the run and the NOTIFY), and
+// every delivery whose first one could not start inside Prisma's 2 s `maxWait` was
+// answered 500 and stored nowhere — 56 of them, a merge's close among them.
+//
+// Reproduced on the old code by slowing each `job_event` / inbox INSERT by 20 ms with
+// 8 of the 10 pool clients held (136 of 300 answered 500, none of them stored), and
+// by slowing them 100 ms with the whole pool free (103 of 300). The fix makes the save
+// ONE transaction; these pin the three criteria.
+describe('a burst that fills the web pool (Bug MOTIR-12375)', () => {
+  /** Slow every insert the save makes by `ms` — a database under load. */
+  async function slowInserts(ms: number): Promise<() => Promise<void>> {
+    await adminDb.$executeRawUnsafe(
+      `CREATE OR REPLACE FUNCTION motir_12375_slow() RETURNS trigger AS $$ BEGIN PERFORM pg_sleep(${ms / 1000}); RETURN NEW; END $$ LANGUAGE plpgsql`,
+    );
+    for (const table of ['job_event', 'github_webhook_delivery']) {
+      await adminDb.$executeRawUnsafe(
+        `CREATE TRIGGER motir_12375_slow BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION motir_12375_slow()`,
+      );
+    }
+    return async () => {
+      for (const table of ['job_event', 'github_webhook_delivery']) {
+        await adminDb.$executeRawUnsafe(`DROP TRIGGER IF EXISTS motir_12375_slow ON ${table}`);
+      }
+      await adminDb.$executeRawUnsafe('DROP FUNCTION IF EXISTS motir_12375_slow()');
+    };
+  }
+
+  function pool() {
+    const p = dbPool();
+    if (!p) throw new Error('the test client has no measurable pool');
+    return p;
+  }
+
+  function closedPayload(identifier: string) {
+    const headRef = `subtask/${identifier}-work`;
+    return {
+      action: 'closed',
+      ...envelope,
+      pull_request: {
+        number: 7,
+        state: 'closed',
+        merged: true,
+        title: `A change (${headRef})`,
+        head: { ref: headRef },
+        base: { ref: 'main' },
+        user: { id: 4242 },
+      },
+    };
+  }
+
+  it(
+    'stores and enqueues every one of 300 concurrent deliveries on a pool of 10, and the close among them merges the card',
+    { timeout: 120_000 },
+    async () => {
+      const s = await makeScenario('inbox-pool-burst@example.com');
+      const card = await cardWithPr(s);
+      expect(pool().options.max).toBe(10);
+      // The first emit in a process loads the job manifest; keep it out of the burst.
+      await postDelivery('check_run', checkRunPayload('warm', 'in_progress'));
+      // A database under load: the cell that lost 103 of 300 on the old code.
+      const restore = await slowInserts(100);
+
+      const closeId = randomUUID();
+      const sent = Array.from({ length: 300 }, (_, i) => {
+        if (i === 150) {
+          return { id: closeId, event: 'pull_request', payload: closedPayload(card.identifier) };
+        }
+        return {
+          id: randomUUID(),
+          event: 'check_run',
+          payload: checkRunPayload(`job ${i}`, 'in_progress'),
+        };
+      });
+      let statuses: number[];
+      try {
+        statuses = await Promise.all(
+          sent.map((d) =>
+            postDelivery(d.event, d.payload, { deliveryId: d.id }).then((r) => r.status),
+          ),
+        );
+      } finally {
+        await restore();
+      }
+
+      expect(statuses.filter((status) => status !== 202)).toEqual([]);
+      const ids = sent.map((d) => d.id);
+      expect(
+        await adminDb.githubWebhookDelivery.count({ where: { deliveryId: { in: ids } } }),
+      ).toBe(300);
+      const runs = await adminDb.jobQueueRun.findMany({
+        where: { jobId: 'system.github-webhook-delivery' },
+        select: { idempotencyKey: true },
+      });
+      const keyed = new Set(runs.map((r) => r.idempotencyKey));
+      expect(ids.filter((id) => !keyed.has(`${id}:0`))).toEqual([]);
+
+      // The close, processed as its job does, lands the merge.
+      expect(
+        await githubWebhookInboxService.processDelivery({ deliveryId: closeId, generation: 0 }),
+      ).toEqual({ outcome: 'processed', event: 'pull_request' });
+      expect(await statusOf(card.id)).toBe('done');
+    },
+  );
+
+  it('costs one pooled connection hold per delivery, the row and its run together', async () => {
+    await postDelivery('check_run', checkRunPayload('warm', 'in_progress'));
+    let acquired = 0;
+    const onAcquire = () => {
+      acquired += 1;
+    };
+    pool().on('acquire', onAcquire);
+    const deliveryId = randomUUID();
+    try {
+      const res = await postDelivery('check_run', checkRunPayload('TypeScript', 'in_progress'), {
+        deliveryId,
+      });
+      expect(res.status).toBe(202);
+    } finally {
+      pool().off('acquire', onAcquire);
+    }
+
+    expect(acquired).toBe(1);
+    expect(await githubWebhookInboxService.findDelivery(deliveryId)).toMatchObject({
+      state: 'received',
+    });
+    expect(
+      await adminDb.jobQueueRun.count({
+        where: { jobId: 'system.github-webhook-delivery', idempotencyKey: `${deliveryId}:0` },
+      }),
+    ).toBe(1);
+  });
+
+  it(
+    'answers 503, logs the delivery id and stores nothing when no connection frees in time',
+    { timeout: 60_000 },
+    async () => {
+      await postDelivery('check_run', checkRunPayload('warm', 'in_progress'));
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const held = await Promise.all(
+        Array.from({ length: pool().options.max }, () => pool().connect()),
+      );
+      const deliveryId = randomUUID();
+      let res: Response;
+      const started = Date.now();
+      try {
+        res = await postDelivery('pull_request', { action: 'closed', ...envelope }, { deliveryId });
+      } finally {
+        held.forEach((client) => client.release());
+      }
+
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ code: 'GITHUB_WEBHOOK_INBOX_SATURATED' });
+      // Two attempts of the 4 s wait — inside GitHub's ten seconds.
+      expect(Date.now() - started).toBeLessThan(10_000);
+      const line = error.mock.calls
+        .map((call) => String(call[0]))
+        .find((l) => l.includes('non-2xx answer'));
+      expect(line).toContain('"status":503');
+      expect(line).toContain(`"deliveryId":"${deliveryId}"`);
+      expect(await githubWebhookInboxService.findDelivery(deliveryId)).toBeNull();
+    },
+  );
+
+  it('a database error inside the enqueue rolls back to its savepoint and the row still commits', async () => {
+    const { jobEventRepository } = await import('@/lib/repositories/jobEventRepository');
+    vi.spyOn(jobEventRepository, 'create').mockImplementation(async (_data, tx) => {
+      await tx.$executeRawUnsafe('SELECT * FROM motir_12375_no_such_table');
+      throw new Error('unreachable');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const deliveryId = randomUUID();
+
+    const res = await postDelivery('check_run', checkRunPayload('TypeScript', 'in_progress'), {
+      deliveryId,
+    });
+
+    expect(res.status).toBe(202);
+    expect(error).toHaveBeenCalledWith(
+      '[githubWebhookInbox] enqueue failed; the inbox sweep will retry it',
+      expect.objectContaining({ deliveryId, generation: 0 }),
+    );
+    expect(await githubWebhookInboxService.findDelivery(deliveryId)).toMatchObject({
+      state: 'received',
+    });
+    expect(await adminDb.jobEvent.count()).toBe(0);
+  });
+
+  it('a save that fails for any other reason is not a 503: the route logs it 500 and rethrows', async () => {
+    const { githubWebhookDeliveryRepository } =
+      await import('@/lib/repositories/githubWebhookDeliveryRepository');
+    vi.spyOn(githubWebhookDeliveryRepository, 'insertIfAbsent').mockRejectedValue(
+      new Error('disk full'),
+    );
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const deliveryId = randomUUID();
+
+    await expect(
+      postDelivery('check_run', checkRunPayload('TypeScript', 'in_progress'), { deliveryId }),
+    ).rejects.toThrow('disk full');
+    const line = error.mock.calls
+      .map((call) => String(call[0]))
+      .find((l) => l.includes('non-2xx answer'));
+    expect(line).toContain('"code":"UNHANDLED_ERROR"');
+    expect(line).toContain(`"deliveryId":"${deliveryId}"`);
+  });
+
+  it('the sweep still logs an enqueue that fails, on its own transactions', async () => {
+    const ref = await store('check_run', checkRunPayload('TypeScript', 'in_progress'));
+    await adminDb.githubWebhookDelivery.update({
+      where: { deliveryId: ref.deliveryId },
+      data: { receivedAt: new Date(Date.now() - GITHUB_WEBHOOK_INBOX_STALE_MS - 60_000) },
+    });
+    const dispatcher = await import('@/lib/jobs/engine/dispatcher');
+    vi.spyOn(dispatcher, 'dispatchEventToEngine').mockRejectedValue(new Error('queue down'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await githubWebhookInboxService.sweep()).toMatchObject({ reenqueued: 0 });
+    expect(error).toHaveBeenCalledWith(
+      '[githubWebhookInbox] enqueue failed; the inbox sweep will retry it',
+      expect.objectContaining({ deliveryId: ref.deliveryId, error: 'queue down' }),
+    );
+  });
+
+  it('a redelivery of a failed delivery re-arms it and enqueues its new generation in the same hold', async () => {
+    const ref = await store('check_run', checkRunPayload('TypeScript', 'in_progress'));
+    await adminDb.githubWebhookDelivery.update({
+      where: { deliveryId: ref.deliveryId },
+      data: { state: 'failed', lastError: 'boom' },
+    });
+
+    const res = await postDelivery('check_run', checkRunPayload('TypeScript', 'in_progress'), {
+      deliveryId: ref.deliveryId,
+    });
+
+    expect(await res.json()).toMatchObject({ receipt: 'rearmed', deliveryId: ref.deliveryId });
+    expect(
+      await adminDb.jobQueueRun.count({
+        where: { jobId: 'system.github-webhook-delivery', idempotencyKey: `${ref.deliveryId}:1` },
+      }),
+    ).toBe(1);
   });
 });
