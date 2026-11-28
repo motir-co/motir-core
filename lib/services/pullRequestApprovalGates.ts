@@ -372,7 +372,29 @@ export async function withdrawPullRequestApprovalGatesOnConflict(
   pullRequestId: string,
   tx: Prisma.TransactionClient,
 ): Promise<number> {
-  return withdrawPullRequestApprovalGatesCannotLand(pullRequestId, 'conflict', tx);
+  let withdrawn = 0;
+  for (const { workItemId } of await workItemDeliveryRepository.listByPullRequest(
+    pullRequestId,
+    tx,
+  )) {
+    withdrawn += await approvalGateRepository.supersedeAwaitingByWorkItem(
+      workItemId,
+      KIND,
+      'conflict',
+      tx,
+    );
+    await withdrawAgentReview(workItemId, 'conflict', tx);
+    if (await acceptanceNoLongerOwed(workItemId, tx)) {
+      await approvalGateRepository.supersedeAwaitingByWorkItem(
+        workItemId,
+        ACCEPTANCE_KIND,
+        'conflict',
+        tx,
+      );
+    }
+    await reraiseAfterWithdrawal(workItemId, tx);
+  }
+  return withdrawn;
 }
 
 /**
@@ -391,15 +413,8 @@ export async function withdrawPullRequestApprovalGatesOnOutOfDate(
   pullRequestId: string,
   tx: Prisma.TransactionClient,
 ): Promise<number> {
-  return withdrawPullRequestApprovalGatesCannotLand(pullRequestId, 'out_of_date', tx);
-}
-
-/** The body both can't-land withdrawals share — only the cause they write differs. */
-async function withdrawPullRequestApprovalGatesCannotLand(
-  pullRequestId: string,
-  cause: 'conflict' | 'out_of_date',
-  tx: Prisma.TransactionClient,
-): Promise<number> {
+  // Each cause is written as a literal at its own call site — the supersede-cause guard
+  // (`tests/approvalGates/supersedeCause.test.ts`) holds every withdrawal to that.
   let withdrawn = 0;
   for (const { workItemId } of await workItemDeliveryRepository.listByPullRequest(
     pullRequestId,
@@ -408,15 +423,15 @@ async function withdrawPullRequestApprovalGatesCannotLand(
     withdrawn += await approvalGateRepository.supersedeAwaitingByWorkItem(
       workItemId,
       KIND,
-      cause,
+      'out_of_date',
       tx,
     );
-    await withdrawAgentReview(workItemId, cause, tx);
+    await withdrawAgentReview(workItemId, 'out_of_date', tx);
     if (await acceptanceNoLongerOwed(workItemId, tx)) {
       await approvalGateRepository.supersedeAwaitingByWorkItem(
         workItemId,
         ACCEPTANCE_KIND,
-        cause,
+        'out_of_date',
         tx,
       );
     }
