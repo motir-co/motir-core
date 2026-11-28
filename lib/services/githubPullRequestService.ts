@@ -5,7 +5,11 @@ import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
 import { workItemDeliveryRepository } from '@/lib/repositories/workItemDeliveryRepository';
-import { reconcileInheritedDeliveries, settleDeliverySetChanges } from './inheritedDeliveryService';
+import {
+  reconcileInheritedDeliveries,
+  settleDeliverySetChanges,
+  subtreeHoldersOwedAfterUnlink,
+} from './inheritedDeliveryService';
 import { refreshLinkCheckForPullRequest } from './pullRequestLinkCheckService';
 import { resyncLinkedPullRequest } from './changeRequestStatusSync';
 import { promoteAfterDeliverySetChange } from './linkPromotionService';
@@ -967,8 +971,11 @@ function isUniqueViolation(err: unknown): boolean {
  *     row in its place, because a child still delivers the pull request. The card's own
  *     set lost the pull request (an inherited row is in no card's own set, MOTIR-12091),
  *     and every descendant whose own set the explicit row had taken
- *     (`withoutAncestorDeliveries`) now owns it — the reconcile names them, as holders
- *     below the ancestor whose row it rewrote. All of them are settled here, so a child
+ *     (`withoutAncestorDeliveries`) now owns it. With "Complete children when a parent
+ *     is done" ON the reconcile names them, as holders below the ancestor whose row it
+ *     rewrote; with it OFF the reconcile writes nothing and names nobody, so the
+ *     subtree's explicit holders not already asked about their current set are added
+ *     (`subtreeHoldersOwedAfterUnlink`). All of them are settled here, so a child
  *     In Review with green CI is asked its approve-and-merge question in this request
  *     rather than by the reconcile sweep, which is a backstop nothing may rely on.
  *
@@ -986,7 +993,10 @@ async function settleUnlink(
     const rows = await workItemDeliveryRepository.listByPullRequest(pullRequestId, tx);
     if (rows.some((row) => row.workItemId === workItemId)) return null;
   }
-  const settled = [workItemId, ...changed];
+  const owedBelow = removedInherited
+    ? []
+    : await subtreeHoldersOwedAfterUnlink(workItemId, pullRequestId, changed, tx);
+  const settled = [workItemId, ...changed, ...owedBelow];
   await settleDeliverySetChanges(settled, tx);
   return settled;
 }

@@ -644,8 +644,11 @@ describe('unlinking a story whose child also delivers the pull request (Bug MOTI
   // it in the same request.
 
   /** A story and its child both linked to #40, green, the child In Review. */
-  async function sharedGreenPr(email: string, opts: { storyInReview?: boolean } = {}) {
-    const s = await makeScenario(email);
+  async function sharedGreenPr(
+    email: string,
+    opts: { storyInReview?: boolean; cascade?: boolean } = {},
+  ) {
+    const s = await makeScenario(email, { cascade: opts.cascade ?? true });
     const parent = await create(s, 'story', 'The story');
     const child = await create(s, 'subtask', 'The child', parent.id);
     for (const item of [parent, child]) {
@@ -679,6 +682,22 @@ describe('unlinking a story whose child also delivers the pull request (Bug MOTI
       'moooon/acme#40@sha-40',
     ]);
     // An inherited row is nobody's question (MOTIR-12091): the story is asked nothing.
+    expect(await awaitingOf(parent.id)).toEqual([]);
+  });
+
+  it('with the switch off, the story’s row is simply gone and the child is asked at once', async () => {
+    // The reconcile writes no inherited rows with "Complete children when a parent is done"
+    // off, so it names nobody: the child's own set still went {} → {#40} and is settled.
+    const { s, parent, child } = await sharedGreenPr('12372-switch-off@example.com', {
+      cascade: false,
+    });
+
+    expect(await unlink(s, parent, 40)).toMatchObject({ removed: true });
+
+    expect(await deliveries(parent.id)).toEqual([]);
+    expect((await awaitingOf(child.id)).map((g) => g.subjectVersion)).toEqual([
+      'moooon/acme#40@sha-40',
+    ]);
     expect(await awaitingOf(parent.id)).toEqual([]);
   });
 

@@ -223,6 +223,36 @@ async function stillAskedAboutOwnSet(
 }
 
 /**
+ * After an EXPLICIT row was unlinked from `rootItemId`: the cards under it that still
+ * deliver the pull request through their own explicit row and are not already asked about
+ * exactly their current own set (Bug MOTIR-12372). The removed row had taken the pull
+ * request out of each descendant's own set (`withoutAncestorDeliveries`), so its removal
+ * hands it back to them — and with "Complete children when a parent is done" OFF the
+ * reconcile writes nothing and names none of them. Cards in `alreadySettled` are skipped.
+ */
+export async function subtreeHoldersOwedAfterUnlink(
+  rootItemId: string,
+  pullRequestId: string,
+  alreadySettled: readonly string[],
+  tx: Prisma.TransactionClient,
+): Promise<string[]> {
+  const skip = new Set([rootItemId, ...alreadySettled]);
+  const subtreeIds = new Set(
+    (await workItemRepository.findSubtree(rootItemId, tx)).map((row) => row.id),
+  );
+  const holders = (
+    await workItemDeliveryRepository.listInheritanceRowsByPullRequests([pullRequestId], tx)
+  )
+    .filter((row) => !row.inherited && subtreeIds.has(row.workItemId) && !skip.has(row.workItemId))
+    .map((row) => row.workItemId);
+  const owed: string[] = [];
+  for (const id of new Set(holders)) {
+    if (!(await stillAskedAboutOwnSet(id, tx))) owed.push(id);
+  }
+  return owed;
+}
+
+/**
  * After a card MOVED in the tree — a re-parent, a move to the top level, a filing into a
  * folder: reconcile every pull request the card or anything under it delivers, and settle
  * whatever changed. The rows the OLD ancestors inherited are found through those pull
