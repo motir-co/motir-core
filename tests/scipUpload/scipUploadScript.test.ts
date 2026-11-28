@@ -313,6 +313,61 @@ describe('skipped runs — no index, no request, exit 0', () => {
   });
 });
 
+describe('a repository not configured for upload (MOTIR-12378)', () => {
+  const NOT_CONFIGURED =
+    'skipped: not configured for SCIP upload — neither MOTIR_SCIP_UPLOAD_TOKEN nor MOTIR_CODEGRAPH_REPOSITORY_ID is set, so nothing was indexed or uploaded';
+
+  it.each([
+    ['unset', { MOTIR_SCIP_UPLOAD_TOKEN: undefined, MOTIR_CODEGRAPH_REPOSITORY_ID: undefined }],
+    ['empty', { MOTIR_SCIP_UPLOAD_TOKEN: '', MOTIR_CODEGRAPH_REPOSITORY_ID: '' }],
+  ] as Array<[string, Record<string, string | undefined>]>)(
+    'with the token and repository id both %s, a default-branch run skips green before indexing',
+    async (_, env) => {
+      const r = await run({ ...env, MOTIR_SCIP_INDEX_COMMAND: 'touch indexed; exit 9' });
+      expect(r.code).toBe(0);
+      expect(lines(r)).toEqual([NOT_CONFIGURED]);
+      expect(seen).toEqual([]);
+      expect(() => readFileSync(join(dir, 'indexed'))).toThrow();
+    },
+  );
+
+  it('skips even with only the upload host variable set', async () => {
+    const r = await run({ MOTIR_SCIP_UPLOAD_TOKEN: '', MOTIR_CODEGRAPH_REPOSITORY_ID: '' });
+    expect(r.code).toBe(0);
+    expect(lines(r)).toEqual([NOT_CONFIGURED]);
+  });
+
+  it('a pull request on an unconfigured repository still prints the pull-request skip', async () => {
+    const r = await run({
+      MOTIR_SCIP_EVENT: 'pull_request',
+      MOTIR_SCIP_UPLOAD_TOKEN: '',
+      MOTIR_CODEGRAPH_REPOSITORY_ID: '',
+    });
+    expect(r.code).toBe(0);
+    expect(lines(r)).toEqual([
+      "skipped: a pull_request run on branch 'main' — only the default branch is uploaded",
+    ]);
+  });
+
+  it('the variables without the secret is drift, not "not configured": it fails red naming the secret', async () => {
+    const r = await run({ MOTIR_SCIP_UPLOAD_TOKEN: '', MOTIR_SCIP_INDEX_COMMAND: 'touch indexed' });
+    expect(r.code).toBe(2);
+    expect(lines(r)).toEqual([
+      "error: MOTIR_SCIP_UPLOAD_TOKEN is not set but MOTIR_CODEGRAPH_REPOSITORY_ID is — the upload secret is missing: on a Motir-hosted repository Motir's hourly credential maintenance re-installs it, on an imported one mint an upload credential in Motir's Repositories room",
+    ]);
+    expect(seen).toEqual([]);
+    expect(() => readFileSync(join(dir, 'indexed'))).toThrow();
+  });
+
+  it('the token without the repository id still fails red naming the id', async () => {
+    const r = await run({ MOTIR_CODEGRAPH_REPOSITORY_ID: undefined });
+    expect(r.code).toBe(2);
+    expect(lines(r)).toEqual(['error: MOTIR_CODEGRAPH_REPOSITORY_ID is not set']);
+    expect(seen).toEqual([]);
+    expect(r.out).not.toContain(TOKEN);
+  });
+});
+
 describe('configuration errors — exit 2 before any request', () => {
   it.each([
     [{ MOTIR_SCIP_BRANCH: undefined }, 'MOTIR_SCIP_BRANCH is not set'],

@@ -48,9 +48,12 @@ describe('the reusable SCIP upload workflow', () => {
     expect(Object.keys(workflow.on)).toEqual(['workflow_call']);
   });
 
-  it('requires the upload token secret, named as Motir installs it', () => {
+  it('declares the upload token secret, named as Motir installs it, as not required', () => {
+    // Not required (MOTIR-12378): a repository with no secret and no repository id is
+    // a repository not set up yet, which the script skips green; `required: true`
+    // would fail the call before the script could say so.
     expect(call.secrets).toEqual({
-      [SCIP_UPLOAD_TOKEN_SECRET]: expect.objectContaining({ required: true }),
+      [SCIP_UPLOAD_TOKEN_SECRET]: expect.objectContaining({ required: false }),
     });
   });
 
@@ -63,6 +66,7 @@ describe('the reusable SCIP upload workflow', () => {
         'file',
         'node-version',
         'go-version',
+        'java-version',
         'wait-seconds',
         'repository-id',
         'upload-url',
@@ -122,6 +126,17 @@ describe('the reusable SCIP upload workflow', () => {
     expect(steps.find((s) => s.uses?.startsWith('actions/setup-go@'))!.if).toBe(
       "${{ inputs.go-version != '' }}",
     );
+  });
+
+  it('sets up a Temurin JDK of the asked java-version before indexing (MOTIR-12378)', () => {
+    expect(call.inputs['java-version']).toMatchObject({ type: 'string', default: '' });
+    const java = steps.find((s) => s.uses?.startsWith('actions/setup-java@'))!;
+    expect(java.if).toBe("${{ inputs.java-version != '' }}");
+    expect(java.with).toEqual({
+      distribution: 'temurin',
+      'java-version': '${{ inputs.java-version }}',
+    });
+    expect(steps.indexOf(java)).toBeLessThan(steps.indexOf(runStep));
   });
 
   it('never echoes the secret, and passes it only to the script step', () => {

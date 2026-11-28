@@ -30,8 +30,20 @@
 # which in a called workflow names the called file, unlike `github.workflow_sha`), so
 # a caller pinned to a ref gets the script of that same ref.
 #
+# A Java repository sets up a JDK the same way (`java-version`, Temurin):
+#
+#       with:
+#         indexer: scip-java
+#         index-command: …        # install scip-java, then `scip-java index` (spring-api-foundation's ci.yml)
+#         java-version: '17'
+#
 # The job runs on every call, including a pull request's: the script prints why it
-# skipped and exits 0, which a job-level `if` would hide.
+# skipped and exits 0, which a job-level `if` would hide. A repository that is not
+# set up for upload yet — neither the secret nor the repository id configured, as on
+# a starter template, or a new hosted project before the code graph has registered
+# it — also ends green, with `skipped: not configured for SCIP upload` (MOTIR-12378).
+# So the secret is not `required`: its absence is a state the script reads. The
+# repository id WITHOUT the secret still fails the job, naming the missing secret.
 #
 # Every request goes to the code graph host and nowhere else: the file never passes
 # through Motir.
@@ -65,6 +77,10 @@ on:
         description: A Go version to set up before indexing (none when empty).
         type: string
         default: ''
+      java-version:
+        description: A Java (Temurin JDK) version to set up before indexing (none when empty).
+        type: string
+        default: ''
       wait-seconds:
         description: How long to wait for the upload to be ingested.
         type: number
@@ -79,8 +95,11 @@ on:
         default: ''
     secrets:
       MOTIR_SCIP_UPLOAD_TOKEN:
-        description: The upload credential's token, minted in Motir's Repositories room.
-        required: true
+        description: >-
+          The upload credential's token — installed by Motir on a hosted repository,
+          minted in Motir's Repositories room for an imported one. Not required: a
+          repository with neither it nor a repository id is skipped as not configured.
+        required: false
 
 permissions:
   contents: read
@@ -121,6 +140,13 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version: ${{ inputs.go-version }}
+
+      - name: Set up Java
+        if: ${{ inputs.java-version != '' }}
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java-version }}
 
       - name: Index, upload and wait for the ingest
         env:

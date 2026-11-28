@@ -14,10 +14,17 @@
 #   1. Decides whether this is a default-branch run. A `pull_request` event, or a
 #      branch that is not the default branch, prints `skipped:` and exits 0 before
 #      any indexing or request: precise facts are for the default branch only.
-#   2. Checks every setting, and runs the index command in the root (without the
+#   2. Decides whether the repository is set up for upload. With neither the token
+#      nor the repository id (a new hosted project before the code graph has
+#      registered it, or a starter template, which is never registered), it prints
+#      `skipped: not configured for SCIP upload` and exits 0 before any indexing or
+#      request (MOTIR-12378). The repository id WITHOUT the token is not that: it is a
+#      credential that drifted (its secret deleted), which Motir's maintenance pass
+#      repairs, so it fails red as a missing setting, below.
+#   3. Checks every setting, and runs the index command in the root (without the
 #      token in its environment). Anything missing or failing exits 2 before any
 #      request is made.
-#   3. Uploads the file ONCE, streamed from disk, to
+#   4. Uploads the file ONCE, streamed from disk, to
 #      <host>/v1/repositories/<repository id>/scip-uploads for the run's commit,
 #      then polls that upload's state until it is ingested or refused.
 #
@@ -26,7 +33,8 @@
 # its standard input, never on its command line, and is never printed.
 #
 # Exit codes:
-#   0  ingested, superseded by a newer upload of the same commit, or skipped
+#   0  ingested, superseded by a newer upload of the same commit, or skipped (not a
+#      default-branch run, or a repository not configured for upload)
 #   1  refused — by the upload route (HTTP status and error code printed) or by the
 #      ingest (the upload's reason printed, such as not_default_branch)
 #   2  a configuration or indexing error, before any request
@@ -72,11 +80,18 @@ if [ "$branch" != "$default_branch" ]; then
   exit 0
 fi
 
-# ── 2. Settings, the index, the file ───────────────────────────────────────────
+# ── 2. Is the repository set up for upload? ────────────────────────────────────
+
+if [ -z "$token" ] && [ -z "$repository_id" ]; then
+  say "skipped: not configured for SCIP upload — neither MOTIR_SCIP_UPLOAD_TOKEN nor MOTIR_CODEGRAPH_REPOSITORY_ID is set, so nothing was indexed or uploaded"
+  exit 0
+fi
+
+# ── 3. Settings, the index, the file ───────────────────────────────────────────
 
 command -v curl > /dev/null 2>&1 || config_error "curl is not installed"
 command -v jq > /dev/null 2>&1 || config_error "jq is not installed"
-[ -n "$token" ] || config_error "MOTIR_SCIP_UPLOAD_TOKEN is not set — mint an upload credential in Motir's Repositories room"
+[ -n "$token" ] || config_error "MOTIR_SCIP_UPLOAD_TOKEN is not set but MOTIR_CODEGRAPH_REPOSITORY_ID is — the upload secret is missing: on a Motir-hosted repository Motir's hourly credential maintenance re-installs it, on an imported one mint an upload credential in Motir's Repositories room"
 [ -n "$repository_id" ] || config_error "MOTIR_CODEGRAPH_REPOSITORY_ID is not set"
 [[ "$repository_id" =~ ^[A-Za-z0-9_-]+$ ]] || config_error "MOTIR_CODEGRAPH_REPOSITORY_ID is not a repository id"
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || config_error "MOTIR_SCIP_COMMIT must be the run's full commit, 40 lowercase hex"
@@ -101,7 +116,7 @@ path="${root%/}/${file}"
 [ -f "$path" ] || config_error "the SCIP file '${path}' does not exist"
 [ -s "$path" ] || config_error "the SCIP file '${path}' is empty"
 
-# ── 3. The upload and the poll ─────────────────────────────────────────────────
+# ── 4. The upload and the poll ─────────────────────────────────────────────────
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
