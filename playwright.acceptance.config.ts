@@ -267,6 +267,16 @@ const MOTIR_HOSTED_RUN_JOURNAL_PATH = path.resolve(
 );
 process.env['MOTIR_HOSTED_RUN_FIXTURE_PATH'] ??= MOTIR_HOSTED_RUN_FIXTURE_PATH;
 process.env['MOTIR_HOSTED_RUN_JOURNAL_PATH'] ??= MOTIR_HOSTED_RUN_JOURNAL_PATH;
+// The SCIP upload-credential seam (Story MOTIR-12262 · MOTIR-12345): ONE state file
+// the webServer's motir-ai routes, the spec's maintenance tick and its code-graph
+// stand-in all answer from (`lib/test-scip-upload-mock.ts`). Set on the runner so the
+// spec process reads and writes the same file.
+process.env['MOTIR_SCIP_UPLOAD_STATE_PATH'] ??= path.resolve(
+  'out/playwright-output-acceptance/.scip-upload-state.json',
+);
+// The job worker answers from it too (`scipUploadSeamEnv`): its hourly maintenance
+// mints a hosted repository's credential, and the AWS handover withdraws it.
+process.env['E2E_JOB_WORKER_SCIP_UPLOAD_SEAM'] ??= '1';
 // The ORG TIER fixture (Story MOTIR-10838 · MOTIR-10849): ONE file both the
 // planner-model seam (motir-ai's org override `qualifies`) and the hosted-run seam
 // (motir-core's `POST /v1/admin/orgs/tiers`) answer from, in the webServer and in
@@ -669,6 +679,10 @@ const APP_SERVER_ENV = {
   E2E_TEST_EMBEDDINGS: '1',
   MOTIR_AI_EMBEDDINGS_CONTROL_PATH,
   MOTIR_AI_EMBEDDINGS_JOURNAL_PATH,
+  // A person's SCIP upload credentials on an imported repository (MOTIR-12345) —
+  // see its block above.
+  E2E_TEST_SCIP_UPLOAD: '1',
+  MOTIR_SCIP_UPLOAD_STATE_PATH: process.env['MOTIR_SCIP_UPLOAD_STATE_PATH']!,
   MOTIR_AI_SERVICE_TOKEN: 'e2e-acceptance-placeholder-token',
   // The seat push the agent-billing walk makes (MOTIR-6924) — the literal
   // lives with the helper that signs with it.

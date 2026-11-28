@@ -21,7 +21,19 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(__dirname, '..', '..');
 const SELF = relative(ROOT, __filename).split('\\').join('/');
-const CREDENTIAL_NAMES = [/MOTIR_CODEGRAPH_/, /CODEGRAPH_READ_SECRET/] as const;
+/**
+ * The two `MOTIR_CODEGRAPH_` names that are NOT the service credential: the GitHub
+ * Actions VARIABLES a repository's own CI reads to upload its SCIP index (Story
+ * MOTIR-12262, `lib/codeGraph/scipUploadActionsNames.ts`). They hold the code graph's
+ * public repository id and upload host, are named by the shipped workflow, the shell
+ * form and the user docs, and are written into a customer's repository — never read
+ * by motir-core as a credential of its own. Exactly these two, whole names only.
+ */
+const CI_VARIABLE_NAMES = '(?:REPOSITORY_ID|UPLOAD_URL)(?![A-Z0-9_])';
+const CREDENTIAL_NAMES = [
+  new RegExp(`MOTIR_CODEGRAPH_(?!${CI_VARIABLE_NAMES})`),
+  /CODEGRAPH_READ_SECRET/,
+] as const;
 /** A file over this many bytes is reported as unread rather than scanned. */
 const MAX_BYTES = 2 * 1024 * 1024;
 
@@ -134,6 +146,17 @@ describe('the scan goes RED on a planted credential read — demonstrated, not a
         text: 'const secret = process.env["CODEGRAPH_READ_SECRET"];',
       },
     ]);
+  });
+
+  it('does not fire on the two SCIP upload CI variables, and fires on any other name beside them', () => {
+    const lines = [
+      'MOTIR_CODEGRAPH_REPOSITORY_ID: ${{ vars.MOTIR_CODEGRAPH_REPOSITORY_ID }}',
+      'url="${MOTIR_CODEGRAPH_UPLOAD_URL:-https://codegraph.motir.co}"',
+      'const id = process.env.MOTIR_CODEGRAPH_REPOSITORY_IDS;',
+      'const url = process.env.MOTIR_CODEGRAPH_UPLOAD_URL_TOKEN;',
+      'const key = process.env.MOTIR_CODEGRAPH_UPLOAD_TOKEN;',
+    ].join('\n');
+    expect(scanText('scripts/planted.sh', lines).map((h) => h.line)).toEqual([3, 4, 5]);
   });
 
   it('does not fire on the sandbox CLI’s own CODEGRAPH_ variables — the control', () => {

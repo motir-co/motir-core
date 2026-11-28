@@ -405,6 +405,8 @@ const TYPE_LABEL_COLLISION_ALLOWLIST: Record<'en' | 'zh', Record<string, string>
     'publicProjects.copyFeed': 'clipboard verb — copies the public feed URL',
     'settings.apiTokens.created.copy': 'clipboard verb — copies the new API token',
     'settings.customDomains.action.copy': 'clipboard verb — copies a DNS record value (MOTIR-9529)',
+    'repositoryUploadCredentials.copy':
+      'clipboard verb — copies an upload credential token, repository id or host (MOTIR-12340)',
     'settings.workspaceAddress.review':
       'button verb — opens the dated confirm for a workspace rename (MOTIR-9514)',
     'settings.public.copy': 'clipboard verb — copies the public project URL',

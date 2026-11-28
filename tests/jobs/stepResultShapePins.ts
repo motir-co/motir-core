@@ -308,6 +308,11 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ count: number; recipient: string; status: "delivered"; total: number } | { reason: "filter_gone" | "filter_invalid" | "no_access" | "subscription_gone"; status: "skipped" }',
   },
+  'maintain-scip-upload-credential': {
+    file: 'lib/jobs/definitions/codeGraphIndex.ts',
+    shape:
+      '{ installed: number; repairing: number; scanned: number; skipped: number; waiting: number } & { lookupFailed?: true | undefined; repoRef: string }',
+  },
   'derive-first-audit': {
     file: 'lib/jobs/definitions/codeGraphIndex.ts',
     shape:
@@ -751,6 +756,11 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
   'recompute-code-graph-drift': {
     file: 'lib/jobs/definitions/codeGraphDriftSweep.ts',
     shape: '{ counted: number; indeterminate: number; scanned: number; skipped: number }',
+  },
+  'sweep-scip-upload-credentials': {
+    file: 'lib/jobs/definitions/scipUploadCredentialMaintenance.ts',
+    shape:
+      '{ installed: number; repairing: number; scanned: number; skipped: number; waiting: number }',
   },
   'reconcile-abandoned-plans-v3': {
     file: 'lib/jobs/definitions/abandonedPlanSweep.ts',

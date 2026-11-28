@@ -129,6 +129,18 @@ export const codeGraphIndex = defineJob(
           repoRef: result.repoRef,
         }),
       );
+      // MOTIR-12357 — a Motir-hosted repository gets its upload credential as soon as
+      // the code graph has registered it, which the handoff just did. Its own step,
+      // after the audit and gated the same way; `maintainAfterIndex` never throws, so
+      // a failed pass cannot fail or retry this succeeded index. The hourly sweep
+      // finishes what it leaves. Index-only, like the audit: a refresh reaches a
+      // repository the sweep already maintains.
+      await ctx.step.run('maintain-scip-upload-credential', () =>
+        services.scipUploadManagedCredential.maintainAfterIndex({
+          workspaceId: data.workspaceId,
+          repoRef: result.repoRef,
+        }),
+      );
     }
 
     return result;

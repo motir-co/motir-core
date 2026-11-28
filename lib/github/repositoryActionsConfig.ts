@@ -158,6 +158,23 @@ export const repositoryActionsConfigClient = {
     throw await refused(res);
   },
 
+  /**
+   * Whether the repository Actions secret `name` exists (MOTIR-12357). GitHub's
+   * `GET /actions/secrets/{name}` answers the secret's metadata, never its value,
+   * so this reads presence only: true on a 200, false on a 404, and the boundary's
+   * own error on anything else.
+   */
+  async hasSecret(coordinates: RepositoryCoordinates, name: string): Promise<boolean> {
+    const token = await tokenFor(coordinates.installationId);
+    const res = await request(`${base(coordinates)}/secrets/${encodeURIComponent(name)}`, {
+      method: 'GET',
+      token,
+    });
+    if (res.status === 404) return false;
+    if (res.ok) return true;
+    throw await refused(res);
+  },
+
   /** Delete the repository secret `name`. A 404 is `'absent'`: no secret is the
    *  end state wanted, whoever reached it. */
   async deleteSecret(

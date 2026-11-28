@@ -40,6 +40,7 @@ import { codeGraphIndexService } from '@/lib/services/codeGraphIndexService';
 import { codeGraphIndexAllowanceService } from '@/lib/services/codeGraphIndexAllowanceService';
 import { codeGraphOffboardSweepService } from '@/lib/services/codeGraphOffboardSweepService';
 import { firstAuditTriggerService } from '@/lib/services/firstAuditTriggerService';
+import { scipUploadManagedCredentialService } from '@/lib/services/scipUploadManagedCredentialService';
 import { autoPlanCadenceService } from '@/lib/services/autoPlanCadenceService';
 import { ciMinutesReconciliationService } from '@/lib/services/ciMinutesReconciliationService';
 import { fleetAttributionService } from '@/lib/services/fleetAttributionService';
@@ -149,6 +150,7 @@ export const jobServices = {
   codeGraphIndexAllowance: codeGraphIndexAllowanceService,
   codeGraphOffboardSweep: codeGraphOffboardSweepService,
   firstAuditTrigger: firstAuditTriggerService,
+  scipUploadManagedCredential: scipUploadManagedCredentialService,
   autoPlanCadence: autoPlanCadenceService,
   ciMinutesReconciliation: ciMinutesReconciliationService,
   // The live CI charge (MOTIR-6910): every debit period, live CI containers are charged.

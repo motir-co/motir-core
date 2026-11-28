@@ -20,6 +20,7 @@ import { aiPlanGateService } from '@/lib/services/aiPlanGateService';
 import { codeGraphIndexCatchUpService } from '@/lib/services/codeGraphIndexCatchUpService';
 import { codeGraphIndexService } from '@/lib/services/codeGraphIndexService';
 import { firstAuditTriggerService } from '@/lib/services/firstAuditTriggerService';
+import { scipUploadManagedCredentialService } from '@/lib/services/scipUploadManagedCredentialService';
 import { withSystemContext } from '@/lib/workspaces/context';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables, truncateJobRuns } from '../helpers/db';
@@ -156,6 +157,7 @@ describe('system.code-graph-index hands a first_index off and settles on the pub
   it('resolves, claims, reads the live head, hands off at it, polls until published, then audits', async () => {
     handoffWorld.statuses = [runningAt(HANDOFF_HEAD), publishedAt(HANDOFF_HEAD)];
     const deriveFirstAudit = vi.spyOn(firstAuditTriggerService, 'deriveFirstAudit');
+    const maintain = vi.spyOn(scipUploadManagedCredentialService, 'maintainAfterIndex');
 
     const run = await runJob(codeGraphIndex, 'handoff-first');
 
@@ -195,12 +197,15 @@ describe('system.code-graph-index hands a first_index off and settles on the pub
       'index-handoff-v1',
       'cancel-offboarding',
       'derive-first-audit',
+      'maintain-scip-upload-credential',
       'job-run:succeeded',
     ]);
     expect(deriveFirstAudit).toHaveBeenCalledWith({
       workspaceId: run.workspaceId,
       repoRef: REPO_REF,
     });
+    // MOTIR-12357: Motir's upload-credential pass over the repository's rows.
+    expect(maintain).toHaveBeenCalledWith({ workspaceId: run.workspaceId, repoRef: REPO_REF });
 
     // The head is stamped, the claim released, and the ledger reads the repository indexed.
     const row = await repoRow();
@@ -243,6 +248,7 @@ describe('system.code-graph-refresh hands off as a refresh, whatever enqueued it
       expect(run.result).toMatchObject({ indexed: true, indexedBy: 'motir-codegraph' });
       expect(handoffWorld.handoffs.map((h) => h['kind'])).toEqual(['refresh']);
       expect(run.stepIds).not.toContain('derive-first-audit');
+      expect(run.stepIds).not.toContain('maintain-scip-upload-credential');
     },
   );
 
@@ -253,10 +259,11 @@ describe('system.code-graph-refresh hands off as a refresh, whatever enqueued it
     expect(codeGraphRefresh.debounce).toBeUndefined();
   });
 
-  it('the two jobs share one step shape, except the first-audit step', async () => {
+  it('the two jobs share one step shape, except the first-audit and upload-credential steps', async () => {
     const index = await runJob(codeGraphIndex, 'handoff-parity-a');
     const refresh = await runJob(codeGraphRefresh, 'handoff-parity-b');
-    expect(index.stepIds.filter((id) => id !== 'derive-first-audit')).toEqual(refresh.stepIds);
+    const indexOnly = new Set(['derive-first-audit', 'maintain-scip-upload-credential']);
+    expect(index.stepIds.filter((id) => !indexOnly.has(id))).toEqual(refresh.stepIds);
   });
 });
 

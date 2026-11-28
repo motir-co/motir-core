@@ -93,6 +93,13 @@ interface JoinedRow {
   previewPushNamespace: string | null;
   previewEnabledAt: Date | null;
   previewCredentialExpiresAt: Date | null;
+  scipUploadInstalledCredentialId: string | null;
+  scipUploadManagedState: string | null;
+  scipUploadRepairStep: string | null;
+  scipUploadPendingCredentialId: string | null;
+  scipUploadCodegraphRepositoryId: string | null;
+  scipUploadUrl: string | null;
+  scipUploadMaintenanceClaimedUntil: Date | null;
   // The APPROVING USER's collaborator record (the `admin` one — ADR §3 Q2), or
   // all-NULL when the row has none. Only that record is joined here: this read
   // feeds the establish step, which asks "can *I* reach my code?", and joining a
@@ -176,6 +183,13 @@ function toNested(r: JoinedRow): ProjectRepoWithRealized {
     previewPushNamespace: r.previewPushNamespace,
     previewEnabledAt: r.previewEnabledAt,
     previewCredentialExpiresAt: r.previewCredentialExpiresAt,
+    scipUploadInstalledCredentialId: r.scipUploadInstalledCredentialId,
+    scipUploadManagedState: r.scipUploadManagedState,
+    scipUploadRepairStep: r.scipUploadRepairStep,
+    scipUploadPendingCredentialId: r.scipUploadPendingCredentialId,
+    scipUploadCodegraphRepositoryId: r.scipUploadCodegraphRepositoryId,
+    scipUploadUrl: r.scipUploadUrl,
+    scipUploadMaintenanceClaimedUntil: r.scipUploadMaintenanceClaimedUntil,
     seedHeadSha: r.seedHeadSha,
     seedMatch: r.seedMatch,
     // Zero or one record — the mapper then picks the `admin` one out of it, which
@@ -397,6 +411,13 @@ export const projectRepoRepository = {
         pr."preview_push_namespace" AS "previewPushNamespace",
         pr."preview_enabled_at" AS "previewEnabledAt",
         pr."preview_credential_expires_at" AS "previewCredentialExpiresAt",
+        pr."scip_upload_installed_credential_id" AS "scipUploadInstalledCredentialId",
+        pr."scip_upload_managed_state" AS "scipUploadManagedState",
+        pr."scip_upload_repair_step" AS "scipUploadRepairStep",
+        pr."scip_upload_pending_credential_id" AS "scipUploadPendingCredentialId",
+        pr."scip_upload_codegraph_repository_id" AS "scipUploadCodegraphRepositoryId",
+        pr."scip_upload_url" AS "scipUploadUrl",
+        pr."scip_upload_maintenance_claimed_until" AS "scipUploadMaintenanceClaimedUntil",
         pr."seed_head_sha"     AS "seedHeadSha",
         pr."seed_match"        AS "seedMatch",
         oc."github_login"      AS "ownerLogin",
@@ -720,6 +741,171 @@ export const projectRepoRepository = {
    * the read and the write). Returns the id, or null when the row does not exist;
    * the caller re-reads the row under the lock to re-validate.
    */
+  /**
+   * The row a SCIP upload-credential write is about, LOCKED (`SELECT … FOR UPDATE`)
+   * and then read (MOTIR-12339). The lock is what serialises two mints, or a mint
+   * and a revoke, on one row: the repository's Actions secret and the recorded
+   * installed credential id are written under it, so they always name the same
+   * credential. Null when the row is gone.
+   */
+  async findForScipUploadUpdate(id: string, tx: Prisma.TransactionClient) {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "project_repository" WHERE "id" = ${id} FOR UPDATE
+    `;
+    if (!locked[0]) return null;
+    return tx.projectRepo.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        scipUploadInstalledCredentialId: true,
+        // Re-checked under the lock by Motir's maintenance (MOTIR-12357): a pass
+        // that reaches the secret write after a takeover or a hosted delete
+        // started writes nothing.
+        takeoverState: true,
+        hostedDeletionStartedAt: true,
+      },
+    });
+  },
+
+  /** Record which credential's token the repository's Actions secret holds, or
+   *  that none does (`null`). A credential id, never a token (MOTIR-12339). */
+  async setScipUploadInstalledCredential(
+    id: string,
+    credentialId: string | null,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.projectRepo.update({
+      where: { id },
+      data: { scipUploadInstalledCredentialId: credentialId },
+    });
+  },
+
+  /**
+   * The ids of every row with a realized repository, across workspaces — the rows
+   * Motir's hourly upload-credential sweep visits (MOTIR-12357). System context: the
+   * sweep is a `system.*` job. Whether a row's repository is Motir-hosted is the
+   * pass's question, answered from the owner login, so this read stays an index scan
+   * on the foreign key. Ordered by id so a sweep's order is stable.
+   */
+  async listScipUploadManagedRowIdsInTx(tx: Prisma.TransactionClient): Promise<string[]> {
+    const rows = await tx.projectRepo.findMany({
+      where: { githubRepoId: { not: null } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((r) => r.id);
+  },
+
+  /** The rows of one workspace whose realized repository is `owner/name` — the rows a
+   *  first index of that repository reaches (MOTIR-12357). */
+  async findScipUploadManagedRowIdsForRepository(
+    workspaceId: string,
+    owner: string,
+    name: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const rows = await tx.projectRepo.findMany({
+      where: { workspaceId, githubRepo: { owner, name } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((r) => r.id);
+  },
+
+  /** One row as Motir's maintenance pass reads it (MOTIR-12357). System context. */
+  async findScipUploadManagedSubjectInTx(id: string, tx: Prisma.TransactionClient) {
+    return tx.projectRepo.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        workspaceId: true,
+        takeoverState: true,
+        hostedDeletionStartedAt: true,
+        scipUploadInstalledCredentialId: true,
+        scipUploadPendingCredentialId: true,
+        scipUploadCodegraphRepositoryId: true,
+        scipUploadUrl: true,
+        githubRepo: { select: { installationId: true, owner: true, name: true } },
+      },
+    });
+  },
+
+  /**
+   * Claim the row for one maintenance pass until `until` — a conditional write, so the
+   * post-index pass and the sweep never work on one row at once (MOTIR-12357). True
+   * when this caller holds the claim; false when another pass's claim has not lapsed.
+   */
+  async claimScipUploadMaintenance(
+    id: string,
+    now: Date,
+    until: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const claimed = await tx.projectRepo.updateMany({
+      where: {
+        id,
+        OR: [
+          { scipUploadMaintenanceClaimedUntil: null },
+          { scipUploadMaintenanceClaimedUntil: { lte: now } },
+        ],
+      },
+      data: { scipUploadMaintenanceClaimedUntil: until },
+    });
+    return claimed.count === 1;
+  },
+
+  /**
+   * Record how far Motir's maintenance of the row's upload credential got
+   * (MOTIR-12357). Only the fields given are written. Credential ids, the code graph's
+   * repository id and the upload host — never a token.
+   */
+  async setScipUploadManagedState(
+    id: string,
+    patch: {
+      state?: 'installed' | 'repairing' | 'waiting_for_code_graph';
+      repairStep?: 'mint' | 'secret' | 'variables' | 'revoke_old' | null;
+      pendingCredentialId?: string | null;
+      codegraphRepositoryId?: string;
+      uploadUrl?: string;
+      claimedUntil?: null;
+    },
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.projectRepo.update({
+      where: { id },
+      data: {
+        ...(patch.state !== undefined && { scipUploadManagedState: patch.state }),
+        ...(patch.repairStep !== undefined && { scipUploadRepairStep: patch.repairStep }),
+        ...(patch.pendingCredentialId !== undefined && {
+          scipUploadPendingCredentialId: patch.pendingCredentialId,
+        }),
+        ...(patch.codegraphRepositoryId !== undefined && {
+          scipUploadCodegraphRepositoryId: patch.codegraphRepositoryId,
+        }),
+        ...(patch.uploadUrl !== undefined && { scipUploadUrl: patch.uploadUrl }),
+        ...(patch.claimedUntil !== undefined && {
+          scipUploadMaintenanceClaimedUntil: patch.claimedUntil,
+        }),
+      },
+    });
+  },
+
+  /**
+   * The row the takeover saga's SCIP upload withdrawal reads (MOTIR-12339). System
+   * context, like {@link findPreviewSubjectInTx}: the saga's step takes only the
+   * row id.
+   */
+  async findScipUploadSubjectInTx(id: string, tx: Prisma.TransactionClient) {
+    return tx.projectRepo.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        workspaceId: true,
+        githubRepo: { select: { installationId: true, owner: true, name: true } },
+      },
+    });
+  },
+
   async lockById(id: string, tx: Prisma.TransactionClient): Promise<{ id: string } | null> {
     const rows = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id" FROM "project_repository" WHERE "id" = ${id} FOR UPDATE

@@ -811,6 +811,7 @@ export interface JobEventDataMap {
    *  the ones whose producer is gone, so a dead generation can no longer pause a
    *  project's auto-plan cadence for good. Cross-tenant by design. */
   'system.abandoned-plan-sweep': SystemScheduledData;
+  'system.scip-upload-credential-maintenance': SystemScheduledData;
   /** The staff "View as" session expiry sweep (Story 10.3 · MOTIR-749) —
    *  records `user.impersonation_end` (`endedBy: expiry`) for every session past
    *  its time-box that nobody came back to, so the audit trail never shows a

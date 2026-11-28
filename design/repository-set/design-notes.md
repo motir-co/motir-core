@@ -4,12 +4,13 @@
 where it comes to live, who on the team can get into it, and what the standing _"it's yours — move
 it whenever you want"_ actually opens onto.
 
-| Surface                                                                                                    | Asset                                                                                                               | Card                                                                                                                             | Sections    |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| **The establish step** at plan approval                                                                    | [`repository-set.mock.html`](./repository-set.mock.html) + [`repository-set.png`](./repository-set.png)             | MOTIR-1778 (design) → MOTIR-1782 / MOTIR-1900 (code) · **v5: MOTIR-5011 (design) → MOTIR-5014 / MOTIR-5015 / MOTIR-5016 (code)** | §0–§13      |
-| **The take-it-over flow** — move a repository to your own GitHub                                           | [`takeover.mock.html`](./takeover.mock.html) + [`takeover.png`](./takeover.png)                                     | MOTIR-1938 (design) → MOTIR-1939 (surface), MOTIR-711 (saga)                                                                     | §14         |
-| **Team code access** — who else on the team can clone it                                                   | [`team-access.mock.html`](./team-access.mock.html) + [`team-access.png`](./team-access.png)                         | MOTIR-1944 (design) → MOTIR-1945 (surface), MOTIR-1910 (API)                                                                     | **§15**     |
-| **The room's two registries** — hosted set + workspace-connected, and the room's own `Add repository` door | [`repositories-room.mock.html`](./repositories-room.mock.html) + [`repositories-room.png`](./repositories-room.png) | MOTIR-3126 (bug: design + surface), MOTIR-3086 (the ladder), **MOTIR-4674** (the door + the two removals)                        | **§16–§17** |
+| Surface                                                                                                                          | Asset                                                                                                                               | Card                                                                                                                             | Sections    |
+| -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| **The establish step** at plan approval                                                                                          | [`repository-set.mock.html`](./repository-set.mock.html) + [`repository-set.png`](./repository-set.png)                             | MOTIR-1778 (design) → MOTIR-1782 / MOTIR-1900 (code) · **v5: MOTIR-5011 (design) → MOTIR-5014 / MOTIR-5015 / MOTIR-5016 (code)** | §0–§13      |
+| **The take-it-over flow** — move a repository to your own GitHub                                                                 | [`takeover.mock.html`](./takeover.mock.html) + [`takeover.png`](./takeover.png)                                                     | MOTIR-1938 (design) → MOTIR-1939 (surface), MOTIR-711 (saga)                                                                     | §14         |
+| **Team code access** — who else on the team can clone it                                                                         | [`team-access.mock.html`](./team-access.mock.html) + [`team-access.png`](./team-access.png)                                         | MOTIR-1944 (design) → MOTIR-1945 (surface), MOTIR-1910 (API)                                                                     | **§15**     |
+| **The room's two registries** — hosted set + workspace-connected, and the room's own `Add repository` door                       | [`repositories-room.mock.html`](./repositories-room.mock.html) + [`repositories-room.png`](./repositories-room.png)                 | MOTIR-3126 (bug: design + surface), MOTIR-3086 (the ladder), **MOTIR-4674** (the door + the two removals)                        | **§16–§17** |
+| **A repository's SCIP upload credential** — mint, show once, list, revoke on an imported repository (none on a Motir-hosted one) | [`repositories-room--scip-upload-credentials.mock.html`](./repositories-room--scip-upload-credentials.mock.html) (delta on §16–§17) | MOTIR-12338 (design) → MOTIR-12340 (surface), MOTIR-12345 (E2E)                                                                  | **§20**     |
 
 **Story MOTIR-1775 · subtask MOTIR-1778 (design gate, Principle #13). Re-scoped to v5 by Story
 MOTIR-5010 · subtask MOTIR-5011.** §0–§13 are the design reference for the step at plan approval
@@ -2886,3 +2887,212 @@ The full specification — elements, the checklist's row and state table, the pe
 no-payment-detail / no-root-credential rule, the state-to-data map by card key, tokens and copy — is in
 **`design/hosting/design-notes.md` § Amendment 2026-11-23 — the takeover handover**, which also covers the
 Production panel delta drawn for the same card.
+
+# 20. `repositories-room--scip-upload-credentials.mock.html` — A REPOSITORY'S SCIP UPLOAD CREDENTIAL (MOTIR-12338, redrawn twice)
+
+**Story MOTIR-12262 · subtask MOTIR-12338 (design) → MOTIR-12340 (the room surface), MOTIR-12345
+(the story E2E), 2026-11-28.** A DELTA on §16–§17 (`repositories-room.mock.html`, the room as
+MOTIR-4674 and MOTIR-4954 left it). The mock,
+[`repositories-room--scip-upload-credentials.mock.html`](repositories-room--scip-upload-credentials.mock.html),
+holds only the changed panels. The older mock is not edited.
+
+**This section REPLACES both versions sent back on 2026-11-28.** The first (result at `0db26d4b4`)
+drew a person minting on a Motir-hosted repository; the reviewer answered _"Wrong design, motir
+hosted repo upload credential should be generated and maintained internally"_. The second (result
+at `744ad110b`) kept a read-only "Managed by Motir" section on the hosted repository, with a status
+and a credentials list; the reviewer answered _"I thought it's replanned, why the motir hosted repo
+still has 'upload credentials'?"_. **So a Motir-hosted repository now shows nothing about upload
+credentials at all**: no row action, no section, no status, no list. Motir generates, installs,
+rotates and revokes its credential internally (the maintenance card MOTIR-12357), and that is not a
+surface. Only the imported repository has the surface, and its panels are carried over unchanged.
+
+**Design system (step 1 of the card).** Files read: `package.json` (depends on
+`@motir/design-system`, `workspace:*`) and `app/globals.css` (imports
+`@motir/design-system/theme.css`). **Verdict: on Motir Design (branch a).** The installed version
+is the workspace package (`packages/design-system`), which exports `@motir/design-system/mock`, so
+the mock is built with `renderMock` at the project's own axes from its root layout
+(`warm-editorial` · `motir` · `motir`), `boardWidth: 'full'`. It was rendered from the SHIPPED
+`RepositoriesRoom` → `OrganizationRepositories` and `TakeoverRow`, and the new dialog is composed
+from the package's `Modal`, `Input`, `Button`, `Checkbox`, `Pill` and `Spinner`, the way the account
+Tokens page composes its show-once (`CreateTokenModal`) and its revoke (`RevokeTokenDialog`).
+
+**The data is not this design's.** The fields and the three refusals belong to the motir-ai card
+MOTIR-12337 (mint, list and revoke) and to the core routes card MOTIR-12339 that carries them to the
+room. The values in the mock (`cgk_…` prefixes, `cgr_…` ids, dates, names) are illustrative fixtures
+only. The name limit (`{max}`) and the live-credential limit (`{limit}`) are interpolated from what
+the routes report; the upload host is whatever the mint answers.
+
+## 20.1 · The answer in one line
+
+**An imported repository row that has code gains a quiet `Upload credentials` row action**, which
+opens one dialog for that repository: name and mint at the top, the list below; a mint turns it into
+the show-once panel, a revoke into its confirm. **A Motir-hosted row is unchanged**: it has no door,
+because nobody does anything with its credential.
+
+## 20.2 · The decisions
+
+| Question (from the card)       | Decision                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The access path                | **A ghost row action**, `Upload credentials` with the `KeyRound` glyph, the room's quiet-action grammar, **before** `Remove from this project` on an imported row (From your organisation).                                                                                                                                                                                          |
+| Which rows get the door        | **An imported row whose repository exists.** No door on a row with no repository yet. **No door on any Motir-hosted row**, in any state: its credential is generated and maintained internally (MOTIR-12357), and the routes refuse a person's mint, list and revoke on it (`scip_upload_credential_managed_by_motir`, MOTIR-12339).                                                 |
+| What a hosted repository shows | **Nothing new.** Not a read-only status, not a list, not the secret's name. Whether its index uploads is the code graph's own state, read elsewhere; a credential Motir keeps internally is not something the person needs to see (the reviewer, 2026-11-28).                                                                                                                        |
+| Inline section or dialog       | **A dialog** (`Modal size="lg"`, `max-w-[42rem]`, the Tokens page's width). The token must be dismissed deliberately, and the room's rows are already dense with actions; an inline expansion would push every row below it.                                                                                                                                                         |
+| One dialog or stacked dialogs  | **One dialog, three phases** (manage · shown once · revoke), the `CreateTokenModal` two-phase shape plus a revoke phase. A confirm stacked over the list would be two focus traps; a phase swap keeps one.                                                                                                                                                                           |
+| The explicit close             | The show-once phase has **no close X** (`hideClose`), **ignores Escape and the overlay**, and its one button, `Done`, enables only once the `Checkbox` "I've copied what I need" is ticked. `Done` returns to the manage phase, where the new credential is the top row. The token is not reachable again.                                                                           |
+| The revoke weight              | **`Button variant="danger"`** on a rose callout, the shipped `RevokeTokenDialog`: a revoke destroys something (the next upload is refused), so it takes the danger weight the app already gives a token revoke.                                                                                                                                                                      |
+| Where the Revoke action sits   | **In the live row's `Revoked` cell.** A revoked row shows its date there instead, so the column answers "revoked?" for every row and a revoked row carries no action.                                                                                                                                                                                                                |
+| Who may do it                  | **`repository:manage`**. The room's nav entry declares that permission and no view key (`lib/settings/projectSettingsNav.ts`), and the page's destination guard refuses arrival without it (`app/(authed)/settings/project/repositories/page.tsx` via `_guard.tsx`). **So the design draws no member read-only state**: a member who cannot manage repositories never sees the room. |
+
+## 20.3 · Panel 1 — the door
+
+The real room with one imported row (`acme/billing-service`) and two Motir-hosted rows
+(`motir-projects/acme-shop-web`, `…-api`). **Only the imported row gains `Upload credentials`**,
+before `Remove from this project`. The hosted rows are drawn as they ship, unchanged, to show that
+they gain nothing.
+
+## 20.4 · Panel 2 — the dialog and the list's four states
+
+**Title** `Upload credentials · {repo}`, **description** the one-line hint. The **Credential name
+field** and the **Mint credential button** share a row. Below, the **Credentials list** under a
+`Credentials` heading: a bordered card with a column header (`Name · Prefix · Created · Revoked`)
+and one **Credential row** per credential, newest first, then the **Recipe docs link**.
+
+- **populated** — live rows have the name in `--el-text`, the display prefix in mono with an
+  ellipsis, the created date, and `Revoke`. A revoked row strikes its name through in
+  `--el-text-secondary` and reads `Revoked {date}`.
+- **empty** — one sentence inside the card, no header.
+- **loading** — `Spinner` + `Reading this repository's credentials…` (`role="status"`).
+- **error** — a sentence and `Try again` (secondary, `RefreshCw`), `role="alert"`; the mint form
+  stays usable.
+
+No row carries an "installed" marker: Motir installs nothing in an imported repository (MOTIR-5511).
+
+## 20.5 · Panel 3 — naming and Mint pending
+
+`Input` with `helperText` at rest. **Empty** (after a submit) and **too long** replace the helper
+with the `Input`'s own `error`, and `Mint credential` disables. **Mint pending**: the field and the
+button disable, the button shows its `loading` spinner and `Minting…`; the form cannot be re-sent.
+
+## 20.6 · Panel 4 — the Refusal notice
+
+One sentence, under the mint row, in a rose callout (`role="alert"`), and **the list unchanged** —
+no new row. `not registered` and `limit reached` carry no action. `code graph unreachable` carries
+**`Retry`** (secondary), which re-sends the same name. A list read refused `not registered` reads
+the same not-registered sentence in place of the list.
+
+## 20.7 · Panel 5 — the Show-once token panel
+
+Title `Copy your upload credential`, lead `{name} for {repo}`. Then, top to bottom: the
+**Store-it-yourself line** (sky callout, `Info` in `--el-info`: paste it into your own CI's secret
+store; Motir writes nothing into the repository), the **Token field**, the **Repository id field**,
+the **Upload host field** (each a read-only mono box with a secondary **Copy button**; after a copy
+it reads `Copied` with a `Check` in `--el-success`), the **Never-shown-again warning** (peach
+callout), the **Recipe docs link**, the confirm `Checkbox` and `Done`. Drawn just minted, and with
+the token copied and the box ticked.
+
+## 20.8 · Panel 6 — Revoke confirm, pending, revoked
+
+`Modal size="sm"` phase, title `Revoke {name}?`, one rose callout (_The next upload with this
+credential is refused. Remove it from your CI's secret store too._), `Cancel` (ghost, back to the
+list) and `Revoke credential` (danger, `Trash2`). **Revoke pending**: back on the list, the row's
+action holds its `loading` state (`Revoking…`, disabled). **Then** the row reads `Revoked {date}`,
+struck through, with no action.
+
+## 20.9 · Panel 7 — dark and 390px
+
+The list and the show-once in dark; the show-once at 390px, where the field boxes wrap
+(`break-all`, the `CreateTokenModal` rule) and the Copy buttons keep their width.
+
+## 20.10 · Elements, by the name the code card and the E2E cite
+
+| Element                                                   | Kind     | What it is                                                                                         |
+| --------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| **Upload credentials section**                            | imported | the dialog's body (`data-element="upload-credentials-section"`), opened by the row action          |
+| **Recipe docs link**                                      | imported | `--el-link` text link with `MoveUpRight` (`data-element="recipe-docs-link"`), `Read the CI recipe` |
+| **Mint credential button**                                | imported | `Button variant="primary"`, `KeyRound`                                                             |
+| **Credential name field**                                 | imported | `Input` with `label`, `helperText`, `error`                                                        |
+| **Mint pending**                                          | imported | the form disabled, the button `loading`                                                            |
+| **Show-once token panel**                                 | imported | the dialog's shown phase, `hideClose` (`data-element="show-once-token-panel"`)                     |
+| **Token field · Repository id field · Upload host field** | imported | read-only `code` boxes, `--radius-input`, `--spacing-input-x/y`                                    |
+| **Copy button**                                           | imported | `Button variant="secondary"`, `Copy` → `Check` + `Copied`                                          |
+| **Never-shown-again warning**                             | imported | peach callout                                                                                      |
+| **Store-it-yourself line**                                | imported | sky callout                                                                                        |
+| **Credentials list · Credential row**                     | imported | bordered list, four-column grid                                                                    |
+| **Revoke action**                                         | imported | ghost `Button`, `--el-danger-on-surface`, `hover:bg-(--el-danger-surface)` (the room's remove ink) |
+| **Revoke confirm**                                        | imported | the dialog's revoke phase (`data-element="revoke-confirm"`)                                        |
+| **Refusal notice**                                        | imported | rose callout, `role="alert"` (`data-element="refusal-notice"`)                                     |
+| **Retry button**                                          | imported | `Button variant="secondary"`, `RefreshCw`                                                          |
+
+**Package parts used:** `Modal`, `Input`, `Button`, `Checkbox`, `Pill`, `Spinner`. **Product-local
+component:** `UploadCredentialsDialog` (the three-phase dialog, specific to this room); no proposed addition to `@motir/design-system`.
+
+## 20.11 · Token roles
+
+| Role                                | Token                                                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| dialog title / name / field label   | `--el-text`                                                                               |
+| hint, helper, prefix, dates, header | `--el-text-secondary` (AA on every surface; never `--el-text-muted` here)                 |
+| callout copy                        | `--el-text-strong` on `--el-tint-{peach,sky,rose}`                                        |
+| refusal / error / revoke glyph      | `--el-danger-on-surface`                                                                  |
+| Revoke action ink                   | `--el-danger-on-surface`, hover `--el-danger-surface`                                     |
+| inline env-name chips               | `--el-code-bg` / `--el-code-text`, `--radius-control`, `--spacing-chip-x-4`               |
+| field boxes                         | `--el-surface`, `--el-border`, `--radius-input`, `--spacing-input-x/y`                    |
+| list card                           | `--el-border`, `--radius-card`, rows `--spacing-control-x/y`, dividers `--el-border-soft` |
+| callouts                            | `--radius-card`, `--spacing-card-padding-12` (revoke: `--spacing-card-padding`)           |
+
+## 20.12 · Copy — every string, as `en.json` keys (`repositoryUploadCredentials.*`)
+
+English only; translation is the code card's. Every key the two sent-back versions drew for a
+hosted repository (`installedLine`, `installFailedLine`, `revokeInstalled`, `revokeNotInstalled`,
+
+| Key                                                    | String                                                                                                                                   |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `rowAction`                                            | Upload credentials                                                                                                                       |
+| `rowActionLabel`                                       | Upload credentials for {repo}                                                                                                            |
+| `title`                                                | Upload credentials · {repo}                                                                                                              |
+| `hint`                                                 | This repository’s own CI uses an upload credential to send its SCIP index to Motir’s code graph from the default branch.                 |
+| `nameLabel`                                            | Credential name                                                                                                                          |
+| `namePlaceholder`                                      | GitHub Actions                                                                                                                           |
+| `nameHelper`                                           | Name it after where it will live, so you can tell your credentials apart later.                                                          |
+| `nameEmpty`                                            | Give the credential a name.                                                                                                              |
+| `nameTooLong`                                          | Keep the name to {max} characters or fewer.                                                                                              |
+| `mint` · `minting`                                     | Mint credential · Minting…                                                                                                               |
+| `listHeading`                                          | Credentials                                                                                                                              |
+| `colName` · `colPrefix` · `colCreated` · `colRevoked`  | Name · Prefix · Created · Revoked                                                                                                        |
+| `revokedOn`                                            | Revoked {date}                                                                                                                           |
+| `revoke` · `revokeLabel`                               | Revoke · Revoke {name}                                                                                                                   |
+| `empty`                                                | No upload credentials yet. Mint one, and this repository’s CI can start uploading its index.                                             |
+| `loading`                                              | Reading this repository’s credentials…                                                                                                   |
+| `loadFailed` · `tryAgain`                              | Motir couldn’t read this repository’s credentials. Nothing has changed. · Try again                                                      |
+| `refusedNotRegistered`                                 | {repo} isn’t registered with Motir’s code graph yet, so no credential was made.                                                          |
+| `refusedLimit`                                         | {repo} already has {limit} live credentials, so no new one was made. Revoke one first.                                                   |
+| `refusedUnavailable` · `retry`                         | Motir couldn’t reach the code graph, so nothing was made. · Retry                                                                        |
+| `shownTitle`                                           | Copy your upload credential                                                                                                              |
+| `shownLead`                                            | **{name}** for {repo}.                                                                                                                   |
+| `tokenField` · `repositoryIdField` · `uploadHostField` | Token · Repository id · Upload host                                                                                                      |
+| `copy` · `copied` · `copyLabel`                        | Copy · Copied · Copy {field}                                                                                                             |
+| `warning`                                              | This is the only time Motir shows this token. Once you close this it can’t be shown again: if you lose it, revoke it and mint a new one. |
+| `storeLine`                                            | Paste the token into your own CI’s secret store, with the repository id and the upload host beside it. Motir writes nothing into {repo}. |
+| `recipe`                                               | Read the CI recipe                                                                                                                       |
+| `understood` · `done`                                  | I’ve copied what I need. This token won’t be shown again. · Done                                                                         |
+| `revokeTitle`                                          | Revoke {name}?                                                                                                                           |
+| `revokeImported`                                       | The next upload with this credential is refused. Remove it from your CI’s secret store too.                                              |
+| `cancel` · `revokeConfirm` · `revoking`                | Cancel · Revoke credential · Revoking…                                                                                                   |
+
+## 20.13 · a11y
+
+- The show-once phase moves focus to the Token field's Copy button; Copy announces `Copied`
+  through the button's own text change (polite).
+- Refusals and the list error are `role="alert"`; loading is `role="status"`.
+- Each Revoke and Copy has its own accessible name (`Revoke {name}`, `Copy {field}`); the row action
+  names its repository (`Upload credentials for {repo}`).
+- The token is never put in a URL, a toast, the page's state after `Done`, or any log.
+
+## 20.14 · Explicitly OUT of scope here
+
+- Anything on a Motir-hosted repository: its credential is the maintenance card's (MOTIR-12357)
+  and has no surface.
+- The routes, any motir-ai or codegraph change, the CI workflow and shell recipe, and the user-docs
+  page's own layout.
+- Translation of the new copy.
+- A read-only view for members without `repository:manage` — the room refuses them (§20.2).

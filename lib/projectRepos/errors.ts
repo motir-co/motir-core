@@ -467,3 +467,54 @@ export class HostedRepositoryCheckFailedError extends Error {
     this.name = 'HostedRepositoryCheckFailedError';
   }
 }
+
+/** The three answers that refuse a SCIP upload-credential call (MOTIR-12339), by
+ *  motir-ai's own codes (contract §5, MOTIR-12337). */
+export type ScipUploadRefusalCode =
+  | 'codegraph_repository_not_registered'
+  | 'upload_credential_limit_reached'
+  | 'codegraph_unavailable';
+
+/**
+ * A SCIP upload-credential mint, list or revoke refused (MOTIR-12339). `code` is
+ * motir-ai's code VERBATIM, so the room shows the sentence for each; only
+ * `codegraph_unavailable` is worth retrying. Nothing was written anywhere — no
+ * secret, no variable, no installed id. Carries no response body.
+ */
+export class ScipUploadCredentialRefusedError extends Error {
+  readonly retryable: boolean;
+  readonly httpStatus: 409 | 503;
+  constructor(readonly code: ScipUploadRefusalCode) {
+    super(SCIP_UPLOAD_REFUSAL_MESSAGES[code]);
+    this.name = 'ScipUploadCredentialRefusedError';
+    this.retryable = code === 'codegraph_unavailable';
+    this.httpStatus = code === 'codegraph_unavailable' ? 503 : 409;
+  }
+}
+
+const SCIP_UPLOAD_REFUSAL_MESSAGES: Record<ScipUploadRefusalCode, string> = {
+  codegraph_repository_not_registered:
+    'The code graph has not registered this repository, so no credential was made.',
+  upload_credential_limit_reached:
+    'This repository already holds its maximum of live upload credentials. Revoke one first.',
+  codegraph_unavailable: 'The code graph could not be reached, so nothing was made.',
+};
+
+/**
+ * A person asked to mint or revoke a SCIP upload credential on a Motir-HOSTED
+ * repository (MOTIR-12339, Story MOTIR-12262 as re-planned). Motir mints, installs
+ * and keeps a hosted repository's credential itself (MOTIR-12357), so nobody is
+ * shown its token and nobody revokes it by hand. Refused after the permission check
+ * and before any motir-ai or GitHub call; nothing was written. A 409, not retryable.
+ */
+export class ScipUploadCredentialManagedError extends Error {
+  readonly code = 'scip_upload_credential_managed_by_motir' as const;
+  readonly httpStatus = 409 as const;
+  readonly retryable = false as const;
+  constructor() {
+    super(
+      "Motir manages this repository's upload credential internally, so it cannot be minted, listed or revoked here.",
+    );
+    this.name = 'ScipUploadCredentialManagedError';
+  }
+}

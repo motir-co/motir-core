@@ -23,6 +23,8 @@ import {
   HostedRepositoryCheckFailedError,
   RepoEstablishBusyError,
   RepoExistsWithOtherSpecError,
+  ScipUploadCredentialManagedError,
+  ScipUploadCredentialRefusedError,
 } from '@/lib/projectRepos/errors';
 import { OrganizationNotFoundError, OrgForbiddenError } from '@/lib/organizations/errors';
 import { SharedTenantAccountError } from '@/lib/hosting/tenantHandoverErrors';
@@ -67,6 +69,23 @@ export function mapProjectRepoError(err: unknown): NextResponse | null {
     return NextResponse.json(
       { code: err.code, error: err.message, repositories: err.repositories },
       { status: 409 },
+    );
+  }
+  // MOTIR-12339 — a SCIP upload-credential refusal, by motir-ai's code verbatim:
+  // the two 409s and the retryable 503. `retryable` lets the room offer Retry on
+  // the one refusal a retry can change.
+  if (err instanceof ScipUploadCredentialRefusedError) {
+    return NextResponse.json(
+      { code: err.code, error: err.message, retryable: err.retryable },
+      { status: err.httpStatus },
+    );
+  }
+  // A hosted repository's credential is Motir's (MOTIR-12357): a person's mint or
+  // revoke there is refused, and no retry changes that.
+  if (err instanceof ScipUploadCredentialManagedError) {
+    return NextResponse.json(
+      { code: err.code, error: err.message, retryable: err.retryable },
+      { status: err.httpStatus },
     );
   }
   if (err instanceof ProjectNotFoundError || err instanceof ProjectRepoNotFoundError) {

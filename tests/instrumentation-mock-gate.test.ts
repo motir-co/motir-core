@@ -67,6 +67,7 @@ const sharpen = vi.hoisted(() => ({ installSharpenBoundaryMock: vi.fn() }));
 const lessons = vi.hoisted(() => ({ installLessonsBoundaryMock: vi.fn() }));
 const platformUsage = vi.hoisted(() => ({ installPlatformUsageBoundaryMock: vi.fn() }));
 const codeGraph = vi.hoisted(() => ({ installCodeGraphBoundaryMock: vi.fn() }));
+const scipUpload = vi.hoisted(() => ({ installScipUploadMock: vi.fn() }));
 const hostedRun = vi.hoisted(() => ({ installHostedRunMock: vi.fn() }));
 const cimd = vi.hoisted(() => ({ installClientMetadataDocumentMock: vi.fn() }));
 const plannerModel = vi.hoisted(() => ({ installPlannerModelBoundaryMock: vi.fn() }));
@@ -92,6 +93,7 @@ vi.mock('@/lib/test-sharpen-mock', () => sharpen);
 vi.mock('@/lib/test-lessons-mock', () => lessons);
 vi.mock('@/lib/test-platform-usage-mock', () => platformUsage);
 vi.mock('@/lib/test-code-graph-mock', () => codeGraph);
+vi.mock('@/lib/test-scip-upload-mock', () => scipUpload);
 vi.mock('@/lib/test-hosted-run-mock', () => hostedRun);
 vi.mock('@/lib/test-cimd-mock', () => cimd);
 vi.mock('@/lib/test-planner-model-mock', () => plannerModel);
@@ -158,6 +160,7 @@ const INSTALLERS: Record<string, ReturnType<typeof vi.fn>[]> = {
   // the WORKER only (which installs from the same table — MOTIR-5837). The table
   // declares it once for both processes, so the table's own guard owes it an entry.
   E2E_TEST_CODE_GRAPH: [codeGraph.installCodeGraphBoundaryMock],
+  E2E_TEST_SCIP_UPLOAD: [scipUpload.installScipUploadMock],
   // MOTIR-6452 — a hosted run's gateway, motir-ai and GitHub-installation seams,
   // registered here in the same change that adds them to the shipped table.
   E2E_TEST_HOSTED_RUN: [hostedRun.installHostedRunMock],
