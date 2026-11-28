@@ -172,7 +172,7 @@ function installGitHub(): void {
       const method = init?.method ?? 'GET';
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
       calls.push({ url: u, method, body });
-      if (u.startsWith(AI)) return motirAi(u, method, body);
+      if (new URL(u).origin === AI) return motirAi(u, method, body);
 
       if (u.includes('/access_tokens')) {
         // GitHub mints only for an installation id IT issued. A token asked for

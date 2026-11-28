@@ -150,7 +150,7 @@ function installFetch(): void {
       const url = String(input);
       const method = init?.method ?? 'GET';
       const raw = typeof init?.body === 'string' ? init.body : null;
-      if (url.startsWith(AI)) {
+      if (new URL(url).origin === AI) {
         return motirAi(
           new URL(url),
           method,
