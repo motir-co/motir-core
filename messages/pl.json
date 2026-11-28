@@ -11038,7 +11038,7 @@
     "warning": "To jedyny raz, gdy Motir pokazuje ten token. Po zamknięciu nie da się go wyświetlić ponownie: jeśli go zgubisz, unieważnij go i utwórz nowy.",
     "storeLine": "Wklej token do magazynu sekretów własnego CI, razem z ID repozytorium i hostem przesyłania. Motir niczego nie zapisuje w {repo}.",
     "recipe": "Przeczytaj przepis CI",
-    "understood": "Skopiowałem to, czego potrzebuję. Ten token nie zostanie pokazany ponownie.",
+    "understood": "Wszystko, czego potrzebuję, jest skopiowane. Ten token nie zostanie pokazany ponownie.",
     "done": "Gotowe",
     "revokeTitle": "Unieważnić {name}?",
     "revokeImported": "Następne przesłanie z tymi danymi uwierzytelniającymi zostanie odrzucone. Usuń je też z magazynu sekretów CI.",
