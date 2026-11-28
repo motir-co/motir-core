@@ -136,6 +136,14 @@ export interface RepositoriesRoomProps {
    * and no checklist, and the handover routes keep their own gate.
    */
   awsHandover?: TenantHandoverRoomDto | null;
+  /**
+   * Whether the actor holds the room's write key (`repository:manage`, read on
+   * the page through `settingsEntryKeys`) — MOTIR-12340. A RENDERING question: it
+   * decides whether an imported row draws `Upload credentials`; the routes gate.
+   */
+  canManageRepositories?: boolean;
+  /** The user-docs CI recipe the Upload credentials dialog links, or null. */
+  uploadRecipeHref?: string | null;
 }
 
 /** The takeover route's refusal of a single AWS repository whose account holds
@@ -168,6 +176,8 @@ export function RepositoriesRoom({
   nowIso,
   hostedRunAccess = {},
   awsHandover = null,
+  canManageRepositories = false,
+  uploadRecipeHref = null,
 }: RepositoriesRoomProps) {
   const t = useTranslations('repositoryTakeover');
   // The inventory link keeps its own namespace: the STRING is the picker's
@@ -697,6 +707,9 @@ export function RepositoriesRoom({
           hostedRunAccess={hostedRunAccess}
           onRemove={onRemoveFromProject}
           addButton={<AddRepositoryButton onClick={openPicker} />}
+          projectKey={projectKey}
+          canManageRepositories={canManageRepositories}
+          uploadRecipeHref={uploadRecipeHref}
         />
       ) : null}
 

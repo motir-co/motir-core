@@ -11,7 +11,9 @@ import { SettingsPaneFrame } from '@/components/settings/SettingsPaneFrame';
 import { summarizeRepositories } from '@/lib/projectRepos/roomSections';
 import { GitConnectBanner } from '@/components/settings/GitConnectBanner';
 import { RepositoriesRoom } from './_components/RepositoriesRoom';
-import { guardSettingsPage } from '../_guard';
+import { guardSettingsPage, settingsEntryKeys } from '../_guard';
+import { projectAccessService } from '@/lib/services/projectAccessService';
+import { docsIndexUrl } from '@/lib/docs/links';
 import { allSettledOrThrow } from '@/lib/async/allSettledOrThrow';
 import { isOrgAdminForWorkspace } from '@/lib/services/organizationAccessService';
 import { organizationsService } from '@/lib/services/organizationsService';
@@ -27,6 +29,17 @@ const GIT_ACCOUNT_PATH = '/settings/account/git';
  *  footer link stopped being a hand-off ("choose which repositories Motir can
  *  see") and became a VIEW, which is the tier move in one line (§17.2). */
 const ORGANIZATION_GIT_PATH = '/settings/organization/git';
+
+/** The user-docs guide the Upload credentials dialog's `Read the CI recipe` link
+ *  opens (MOTIR-12340 · MOTIR-12342), under the deployment's published docs. */
+const SCIP_UPLOAD_GUIDE_PATH = 'ci-scip-upload';
+
+/** The guide's absolute url, or null on a build that publishes no docs — the
+ *  dialog then draws no link rather than one that 404s (`lib/docs/links.ts`). */
+function scipUploadRecipeHref(): string | null {
+  const docs = docsIndexUrl();
+  return docs ? `${docs.replace(/\/+$/, '')}/${SCIP_UPLOAD_GUIDE_PATH}` : null;
+}
 
 // THE TAKE-IT-OVER ROOM (Story MOTIR-1775 · MOTIR-1939) — the surface behind the
 // ownership promise's `How moving it works` door, the billing panel's
@@ -163,11 +176,19 @@ async function RepositoriesPaneBody({
   // `allSettledOrThrow`, never a bare `Promise.all` (MOTIR-3066): each arm opens
   // its own transaction, and `Promise.all` abandons the others' connections on the
   // first rejection rather than letting them settle.
-  const [view, canAddRepositories, organization] = await allSettledOrThrow([
+  //
+  // ⚠️ `canManageRepositories` is a RENDERING question too (MOTIR-12340): whether
+  // the imported rows draw `Upload credentials`. The destination guard already
+  // refused anyone without the room's key, and the credential routes assert
+  // `repository:manage` themselves; the key is read off the registry through
+  // `settingsEntryKeys`, never typed here.
+  const [view, canAddRepositories, organization, held] = await allSettledOrThrow([
     projectRepoRoomService.getRoomView(projectId, { userId, workspaceId }, { projectKey }),
     isOrgAdminForWorkspace(userId, workspaceId),
     organizationsService.resolveWorkspaceOrganization(userId, workspaceId),
+    projectAccessService.getPermissions(projectId, { userId, workspaceId }),
   ]);
+  const canManageRepositories = held.has(settingsEntryKeys('repositories').write);
   const organizationName = organization?.name ?? '';
   // The organisation's AWS hosting, for an organisation admin only (MOTIR-12137):
   // null for anyone else, so the room draws no handover entry or checklist.
@@ -262,6 +283,8 @@ async function RepositoriesPaneBody({
         nowIso={nowIso}
         hostedRunAccess={hostedRunAccess}
         awsHandover={awsHandover}
+        canManageRepositories={canManageRepositories}
+        uploadRecipeHref={scipUploadRecipeHref()}
       />
     </>
   );

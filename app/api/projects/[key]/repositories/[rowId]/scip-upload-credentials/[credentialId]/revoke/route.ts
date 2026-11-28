@@ -8,9 +8,9 @@ import { requireCompliantWorkspaceContext } from '@/lib/auth/requireCompliantSes
 //
 //   POST → 200 { credentialId, revoked }   — a repeat answers `revoked: false`
 //
-// On a Motir-hosted row whose installed credential this is, the repository's secret
-// and variables are deleted before the code graph revokes it. Gated on
-// `repository:manage` inside the service.
+// Gated on `repository:manage` inside the service. On a Motir-hosted row it is
+// refused (`scip_upload_credential_managed_by_motir`, 409) before any call: Motir
+// revokes a hosted repository's credentials itself (MOTIR-12357).
 
 export async function POST(
   _req: Request,

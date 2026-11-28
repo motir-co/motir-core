@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { CircleCheckBig, ExternalLink, FolderGit2, TriangleAlert } from 'lucide-react';
+import { CircleCheckBig, ExternalLink, FolderGit2, KeyRound, TriangleAlert } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +14,7 @@ import type {
   ProjectRepoDto,
 } from '@/lib/dto/projectRepos';
 import { repositoryRowAnchorId } from '@/lib/projectRepos/repositoryAnchor';
+import { UploadCredentialsDialog } from './UploadCredentials';
 
 // FROM YOUR ORGANISATION — the project's organisation repositories (Story
 // MOTIR-4669 · MOTIR-4681), `design/repository-set/design-notes.md` §17.2 / §17.6.
@@ -88,6 +89,23 @@ export interface OrganizationRepositoriesProps {
   onRemove: (row: ProjectRepoDto) => Promise<void>;
   /** The add door, rendered in the section head when the actor may use it. */
   addButton: React.ReactNode;
+  /** The project's key, for the upload-credential routes (MOTIR-12340). */
+  projectKey?: string;
+  /**
+   * Whether the actor holds the room's write key, `repository:manage`
+   * (MOTIR-12340). Decides whether a row draws `Upload credentials` — a rendering
+   * question; the credential routes assert the permission themselves.
+   */
+  canManageRepositories?: boolean;
+  /** The user-docs CI recipe the credentials dialog links, or null for none. */
+  uploadRecipeHref?: string | null;
+}
+
+/** The row whose Upload credentials dialog is open, and the control that opened it. */
+interface CredentialsTarget {
+  row: ProjectRepoDto;
+  repo: string;
+  opener: HTMLElement | null;
 }
 
 export function OrganizationRepositories({
@@ -97,14 +115,19 @@ export function OrganizationRepositories({
   hostedRunAccess = {},
   onRemove,
   addButton,
+  projectKey = '',
+  canManageRepositories = false,
+  uploadRecipeHref = null,
 }: OrganizationRepositoriesProps) {
   const t = useTranslations('repositoryPicker');
   // The empty sentence belongs to the ROOM's namespace, not the picker's — it is
   // the page speaking about itself, and it is the same string the whole-room
   // empty state uses (design §18.5, `repositoryTakeover.empty`).
   const tRoom = useTranslations('repositoryTakeover');
+  const tCred = useTranslations('repositoryUploadCredentials');
   const [confirming, setConfirming] = useState<ProjectRepoDto | null>(null);
   const [busy, setBusy] = useState(false);
+  const [credentials, setCredentials] = useState<CredentialsTarget | null>(null);
 
   const remove = async (row: ProjectRepoDto) => {
     setBusy(true);
@@ -215,6 +238,33 @@ export function OrganizationRepositories({
                   (§18.2). With the layered half gone every row is a link, the
                   action is unconditional, and the distinction it was silently
                   carrying is now the page's own boundary. */}
+                  {/* UPLOAD CREDENTIALS (MOTIR-12340 · design §20.2) — the quiet door to
+                      this repository's SCIP upload credentials, before the remove. Only
+                      on a row whose repository exists, and only for an actor who may
+                      manage repositories. A Motir-hosted row never renders here, and has
+                      no such door anywhere: Motir keeps its credential (MOTIR-12357). */}
+                  {canManageRepositories && projectKey && entry.row.realizedRepo ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      data-element="upload-credentials-action"
+                      aria-label={tCred('rowActionLabel', {
+                        repo: `${entry.row.realizedRepo.owner}/${entry.row.realizedRepo.name}`,
+                      })}
+                      leftIcon={<KeyRound className="size-3.5 shrink-0" aria-hidden />}
+                      onClick={(event) =>
+                        setCredentials({
+                          row: entry.row,
+                          repo: `${entry.row.realizedRepo!.owner}/${entry.row.realizedRepo!.name}`,
+                          opener: event.currentTarget,
+                        })
+                      }
+                      className="shrink-0"
+                    >
+                      {tCred('rowAction')}
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="ghost"
@@ -271,6 +321,17 @@ export function OrganizationRepositories({
           </div>
         </div>
       </Modal>
+
+      {credentials ? (
+        <UploadCredentialsDialog
+          projectKey={projectKey}
+          rowId={credentials.row.id}
+          repo={credentials.repo}
+          recipeHref={uploadRecipeHref}
+          returnFocusTo={credentials.opener}
+          onClose={() => setCredentials(null)}
+        />
+      ) : null}
     </section>
   );
 }
