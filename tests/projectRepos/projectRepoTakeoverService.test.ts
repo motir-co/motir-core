@@ -101,6 +101,62 @@ let environments: Set<string>;
 /** Status the fake answers an environment DELETE with when not 204/404. */
 let environmentDeleteStatus: number | null;
 
+// motir-ai's code-graph upload credentials, at its HTTP edge (MOTIR-12339): the
+// takeover revokes every live credential of a hosted repository before it moves.
+const AI = 'http://motir-ai.test';
+interface AiCredential {
+  credentialId: string;
+  name: string;
+  displayPrefix: string;
+  createdAt: string;
+  revokedAt: string | null;
+}
+/** The code graph's credentials by `repoRef`; a repoRef absent here is not registered. */
+let aiCredentials: Map<string, AiCredential[]>;
+/** A problem code the next motir-ai call answers 503 with instead. */
+let aiProblem: string | null;
+
+function motirAi(u: string, method: string, body: Record<string, unknown> | null): Response {
+  const url = new URL(u);
+  if (aiProblem) {
+    const code = aiProblem;
+    aiProblem = null;
+    return json(503, { type: `https://motir.co/errors/${code}`, title: code, status: 503, code });
+  }
+  const repoRef = String(
+    method === 'GET' ? url.searchParams.get('repoRef') : (body?.['repoRef'] ?? ''),
+  );
+  const held = aiCredentials.get(repoRef);
+  if (!held) {
+    const code = 'codegraph_repository_not_registered';
+    return json(409, { type: `https://motir.co/errors/${code}`, title: code, status: 409, code });
+  }
+  if (url.pathname === '/v1/code-graph/upload-credentials' && method === 'GET') {
+    return json(200, { repositoryId: 'cgr_1', credentials: held });
+  }
+  const revoke = /^\/v1\/code-graph\/upload-credentials\/([^/]+)\/revoke$/.exec(url.pathname);
+  if (revoke && method === 'POST') {
+    const credential = held.find((c) => c.credentialId === decodeURIComponent(revoke[1]!));
+    const revoked = credential !== undefined && credential.revokedAt === null;
+    if (credential && revoked) credential.revokedAt = new Date().toISOString();
+    return json(200, { credentialId: decodeURIComponent(revoke[1]!), revoked });
+  }
+  throw new Error(`unexpected motir-ai call: ${method} ${u}`);
+}
+
+/** A credential Motir's maintenance minted for `repoRef`. */
+function aiCredential(repoRef: string, id: string, revokedAt: string | null = null): AiCredential {
+  const credential: AiCredential = {
+    credentialId: id,
+    name: 'motir-managed',
+    displayPrefix: `cgk_${id}`,
+    createdAt: '2026-11-20T00:00:00.000Z',
+    revokedAt,
+  };
+  aiCredentials.set(repoRef, [...(aiCredentials.get(repoRef) ?? []), credential]);
+  return credential;
+}
+
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -116,6 +172,7 @@ function installGitHub(): void {
       const method = init?.method ?? 'GET';
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
       calls.push({ url: u, method, body });
+      if (u.startsWith(AI)) return motirAi(u, method, body);
 
       if (u.includes('/access_tokens')) {
         // GitHub mints only for an installation id IT issued. A token asked for
@@ -330,6 +387,10 @@ beforeEach(async () => {
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
   });
   vi.stubEnv('GITHUB_FALLBACK_ORG', MOTIR_ORG);
+  vi.stubEnv('MOTIR_AI_URL', AI);
+  vi.stubEnv('MOTIR_AI_SERVICE_TOKEN', 'svc-token');
+  aiCredentials = new Map();
+  aiProblem = null;
   // BOTH App identities: the takeover's own calls mint under the PROVISIONING
   // app (`Administration: write` — MOTIR-1779), while the CI meter reads a run's
   // jobs under the USER-FACING one. The metering assertion drives the shipped
@@ -403,14 +464,19 @@ describe('the SCIP upload credential withdrawn before the transfer (MOTIR-12339)
       if (c.url.endsWith('/actions/permissions') && c.method === 'PUT') return ['actions'];
       const named = /\/actions\/(secrets|variables)\/([A-Z_]+)$/.exec(c.url);
       if (named && c.method === 'DELETE') return [`delete:${named[2]}`];
+      const revoked = /\/upload-credentials\/([^/]+)\/revoke$/.exec(c.url);
+      if (revoked && c.method === 'POST') return [`revoke:${revoked[1]}`];
       return [];
     });
   }
 
-  it('deletes the secret and both variables after the re-enable and before the transfer, and clears the row', async () => {
+  it('deletes the secret and both variables, then revokes every live credential, after the re-enable and before the transfer', async () => {
     const fx = await makeWorkItemFixture();
     await connectIdentity(fx);
     const { rowId } = await motirOwnedRow(fx, 'acme-web');
+    const current = aiCredential(FULL_NAME, 'cred_1');
+    const pending = aiCredential(FULL_NAME, 'cred_2');
+    aiCredential(FULL_NAME, 'cred_0', '2026-11-19T00:00:00.000Z');
     repoActions.variables(FULL_NAME).set(CODEGRAPH_REPOSITORY_ID_VARIABLE, 'cgr_1');
     repoActions.variables(FULL_NAME).set(CODEGRAPH_UPLOAD_URL_VARIABLE, 'https://cg.test');
     await adminDb.projectRepo.update({
@@ -425,8 +491,12 @@ describe('the SCIP upload credential withdrawn before the transfer (MOTIR-12339)
       `delete:${SCIP_UPLOAD_TOKEN_SECRET}`,
       `delete:${CODEGRAPH_REPOSITORY_ID_VARIABLE}`,
       `delete:${CODEGRAPH_UPLOAD_URL_VARIABLE}`,
+      'revoke:cred_1',
+      'revoke:cred_2',
       'transfer',
     ]);
+    expect(current.revokedAt).not.toBeNull();
+    expect(pending.revokedAt).not.toBeNull();
     expect(repoActions.variables(FULL_NAME).size).toBe(0);
     const row = await adminDb.projectRepo.findUniqueOrThrow({ where: { id: rowId } });
     expect(row.scipUploadInstalledCredentialId).toBeNull();
@@ -442,6 +512,21 @@ describe('the SCIP upload credential withdrawn before the transfer (MOTIR-12339)
     await expect(refusal).rejects.toBeInstanceOf(RepoTransferRefusedError);
     await expect(refusal).rejects.toThrow(/SCIP upload credential/);
     expect(scipSequence()).not.toContain('transfer');
+    expect((await readRow(rowId, fx)).takeover).toMatchObject({ state: 'failed' });
+  });
+
+  it('fails the takeover, with no transfer, when the code graph cannot revoke', async () => {
+    const fx = await makeWorkItemFixture();
+    await connectIdentity(fx);
+    const { rowId } = await motirOwnedRow(fx, 'acme-web');
+    const live = aiCredential(FULL_NAME, 'cred_1');
+    aiProblem = 'codegraph_unavailable';
+
+    const refusal = projectRepoTakeoverService.requestTakeover(rowId, NEW_OWNER, fx.ctx);
+    await expect(refusal).rejects.toBeInstanceOf(RepoTransferRefusedError);
+    await expect(refusal).rejects.toThrow(/SCIP upload credential/);
+    expect(scipSequence()).not.toContain('transfer');
+    expect(live.revokedAt).toBeNull();
     expect((await readRow(rowId, fx)).takeover).toMatchObject({ state: 'failed' });
   });
 });

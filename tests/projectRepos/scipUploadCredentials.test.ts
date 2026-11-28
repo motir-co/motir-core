@@ -1,15 +1,13 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/lib/db';
-import { githubInstallationRepository } from '@/lib/repositories/githubInstallationRepository';
-import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import { _resetInstallationTokenCache } from '@/lib/github/appAuth';
 import { scipUploadCredentialService } from '@/lib/services/scipUploadCredentialService';
 import { SEED_SOURCE_FLY_STARTER, SEED_SOURCE_ORGANIZATION } from '@/lib/projectRepos/vocabulary';
 import {
   ProjectRepoInvalidFieldError,
   ProjectRepoNotFoundError,
-  ScipUploadActionsWriteError,
+  ScipUploadCredentialManagedError,
   ScipUploadCredentialRefusedError,
 } from '@/lib/projectRepos/errors';
 import { makeWorkItemFixture, type WorkItemFixture } from '../fixtures/workItemFixtures';
@@ -27,18 +25,19 @@ import {
 // The one module mock is the session gate the routes call.
 //
 // What is pinned, each by running it:
-//   1. the mint answers the token ONCE (201, no-store) and no row column and no
-//      console line ever holds it;
-//   2. on a Motir-hosted row the secret and two variables are written, the newest
-//      mint wins, and the row names the installed credential; revoking it deletes all
-//      three and clears the id BEFORE motir-ai's revoke; revoking another touches
-//      nothing; a half-failed install still answers the token; two concurrent mints
-//      leave the secret and the id naming the same credential;
-//   3. on an imported row nothing at all is written to GitHub;
-//   4. the three refusals keep motir-ai's codes, write nothing, and only the
+//   1. on an imported row the mint answers the token ONCE (201, no-store), writes
+//      nothing to GitHub, and no row column and no console line ever holds it;
+//   2. on a Motir-hosted row (whose credential Motir manages internally, MOTIR-12357)
+//      a person's mint, list and revoke are refused
+//      `scip_upload_credential_managed_by_motir` with no outbound call;
+//      the takeover step deletes the secret and both variables, clears the id, and
+//      THEN revokes every live credential at the code graph, failing on any refusal
+//      but not-registered;
+//   3. the three refusals keep motir-ai's codes, write nothing, and only the
 //      unreachable one is retryable; a row with no repository is refused without a
 //      motir-ai call;
-//   5. `repository:manage` gates all three routes before any outside call.
+//   4. `repository:manage` gates all three routes before any outside call, on both
+//      kinds of row.
 
 const { requireCompliantWorkspaceContext } = vi.hoisted(() => ({
   requireCompliantWorkspaceContext: vi.fn(),
@@ -78,8 +77,6 @@ let registered: Set<string>;
 /** A problem the next motir-ai call answers instead. */
 let nextProblem: { code: string; status: number } | null;
 let issued: number;
-/** Called inside a mint before it answers — a test's hook into the interleaving. */
-let onMint: (() => Promise<void>) | null;
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -119,7 +116,6 @@ async function motirAi(url: URL, method: string, body: Record<string, unknown>) 
       createdAt: new Date(Date.UTC(2026, 10, 20 + issued)).toISOString(),
       revokedAt: null,
     };
-    if (onMint) await onMint();
     list.push(credential);
     return json(
       201,
@@ -179,7 +175,7 @@ function installFetch(): void {
 
 /** A row written directly, as the creation primitive or the add door leaves it. */
 async function row(opts: { hosted?: boolean; realized?: boolean; name?: string } = {}) {
-  const hosted = opts.hosted ?? true;
+  const hosted = opts.hosted ?? false;
   const name = opts.name ?? (hosted ? 'acme-shop-web' : 'billing-service');
   const owner = hosted ? MOTIR_ORG : 'acme';
   const inst = await adminDb.githubInstallation.upsert({
@@ -266,7 +262,6 @@ beforeEach(async () => {
   registered = new Set();
   nextProblem = null;
   issued = 0;
-  onMint = null;
   outbound = [];
   tokens = [];
   consoleLines = [];
@@ -301,10 +296,10 @@ afterAll(async () => {
   await adminDb.$disconnect();
 });
 
-// ── 1 · The mint, and the token in no row or log ───────────────────────────────
+// ── 1 · The imported mint, and the token in no row or log ─────────────────────
 
-describe('mint — the token once, and nowhere else', () => {
-  it('answers 201 no-store with every field, and no column or console line holds the token', async () => {
+describe('an imported row — the token once, and nothing written into the repository', () => {
+  it('answers 201 no-store with every field, no installFailed, and no column or console line holds the token', async () => {
     const r = await row();
     const res = await mint(r.id);
     expect(res.status).toBe(201);
@@ -318,15 +313,34 @@ describe('mint — the token once, and nowhere else', () => {
       token: tokens[0],
       repositoryId: 'cgr_repo_1',
       uploadUrl: UPLOAD_URL,
-      installedInActions: true,
-      installFailed: false,
     });
+    expect(body).not.toHaveProperty('installFailed');
+    expect(body).not.toHaveProperty('installedInActions');
     expect(typeof body['createdAt']).toBe('string');
+    expect(outbound.filter((e) => e.startsWith('github:'))).toEqual([]);
 
     const columns = await adminDb.projectRepo.findUniqueOrThrow({ where: { id: r.id } });
     expect(JSON.stringify(columns)).not.toContain(tokens[0]);
-    expect(columns.scipUploadInstalledCredentialId).toBe(body['credentialId']);
+    expect(columns.scipUploadInstalledCredentialId).toBeNull();
     expect(consoleLines.join('\n')).not.toContain(tokens[0]);
+  });
+
+  it('lists every credential uninstalled with no token field, and revokes once then answers revoked false', async () => {
+    const r = await row();
+    const body = (await (await mint(r.id, 'Buildkite')).json()) as Record<string, unknown>;
+    const listed = (await (await list(r.id)).json()) as {
+      credentials: Array<Record<string, unknown>>;
+    };
+    expect(listed.credentials).toEqual([expect.objectContaining({ name: 'Buildkite' })]);
+    expect(JSON.stringify(listed)).not.toContain('token');
+
+    const first = await revoke(r.id, String(body['credentialId']));
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ credentialId: body['credentialId'], revoked: true });
+    const again = await revoke(r.id, String(body['credentialId']));
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ credentialId: body['credentialId'], revoked: false });
+    expect(outbound.filter((e) => e.startsWith('github:'))).toEqual([]);
   });
 
   it('refuses a blank name with 422 before any outside call', async () => {
@@ -357,191 +371,155 @@ describe('mint — the token once, and nowhere else', () => {
   });
 });
 
-// ── 2 · The hosted install ─────────────────────────────────────────────────────
+// ── 2 · The Motir-hosted row: managed by Motir ────────────────────────────────
 
-describe('a Motir-hosted row — the repository’s Actions', () => {
-  it('writes the sealed secret and both variables, and a second mint replaces all three', async () => {
-    const r = await row();
-    const first = (await (await mint(r.id)).json()) as Record<string, string>;
-    expect(repoActions.secrets(HOSTED).get('MOTIR_SCIP_UPLOAD_TOKEN')).toBe(tokens[0]);
-    expect(Object.fromEntries(repoActions.variables(HOSTED))).toEqual({
-      MOTIR_CODEGRAPH_REPOSITORY_ID: 'cgr_repo_1',
-      MOTIR_CODEGRAPH_UPLOAD_URL: UPLOAD_URL,
-    });
-    // The secret travelled only sealed.
-    for (const call of repoActions.calls) expect(call.rawBody ?? '').not.toContain(tokens[0]);
-    expect(await installedId(r.id)).toBe(first['credentialId']);
+/** A credential the code graph holds for the hosted repository, as Motir's
+ *  maintenance would have minted it. */
+function hostedCredential(n: number, revokedAt: string | null = null): FakeCredential {
+  const credential: FakeCredential = {
+    credentialId: `00000000-0000-4000-8000-0000000000a${n}`,
+    name: 'motir-managed',
+    displayPrefix: `cgk_hosted_${n}`,
+    createdAt: new Date(Date.UTC(2026, 10, n)).toISOString(),
+    revokedAt,
+  };
+  const listOf = held.get(HOSTED) ?? [];
+  listOf.push(credential);
+  held.set(HOSTED, listOf);
+  return credential;
+}
 
-    const second = (await (await mint(r.id, 'Nightly')).json()) as Record<string, unknown>;
-    expect(second['installedInActions']).toBe(true);
-    expect(repoActions.secrets(HOSTED).get('MOTIR_SCIP_UPLOAD_TOKEN')).toBe(tokens[1]);
-    expect(await installedId(r.id)).toBe(second['credentialId']);
+/** The repository's Actions as an install left them. */
+function installInActions(): void {
+  repoActions.secrets(HOSTED).set('MOTIR_SCIP_UPLOAD_TOKEN', 'cgk_installed_token');
+  repoActions.variables(HOSTED).set('MOTIR_CODEGRAPH_REPOSITORY_ID', 'cgr_repo_1');
+  repoActions.variables(HOSTED).set('MOTIR_CODEGRAPH_UPLOAD_URL', UPLOAD_URL);
+}
 
-    const listed = (await (await list(r.id)).json()) as {
-      credentials: Array<Record<string, unknown>>;
-    };
-    expect(listed.credentials.map((c) => [c['name'], c['installedInActions']])).toEqual([
-      ['GitHub Actions', false],
-      ['Nightly', true],
-    ]);
-    expect(JSON.stringify(listed)).not.toContain('token');
-  });
-
-  it('revoking the installed credential deletes all three and clears the id BEFORE motir-ai revokes', async () => {
-    const r = await row();
-    const minted = (await (await mint(r.id)).json()) as Record<string, string>;
-    outbound.length = 0;
-
-    const res = await revoke(r.id, minted['credentialId']!);
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ credentialId: minted['credentialId'], revoked: true });
-    expect(repoActions.secrets(HOSTED).size).toBe(0);
-    expect(repoActions.variables(HOSTED).size).toBe(0);
-    expect(await installedId(r.id)).toBeNull();
-
-    const deletes = outbound
-      .map((entry, index) => ({ entry, index }))
-      .filter(({ entry }) => entry.startsWith('github:DELETE'));
-    const aiRevoke = outbound.findIndex((e) => e.startsWith('ai:POST') && e.endsWith('/revoke'));
-    expect(deletes).toHaveLength(3);
-    for (const { index } of deletes) expect(index).toBeLessThan(aiRevoke);
-
-    // A repeat answers revoked false and touches no repository.
-    outbound.length = 0;
-    const again = await revoke(r.id, minted['credentialId']!);
-    expect(again.status).toBe(200);
-    expect(await again.json()).toEqual({ credentialId: minted['credentialId'], revoked: false });
-    expect(outbound.filter((e) => e.startsWith('github:'))).toEqual([]);
-  });
-
-  it('a mint that landed before the revoke took the lock keeps its secret', async () => {
-    const r = await row();
-    const minted = (await (await mint(r.id)).json()) as Record<string, string>;
-    vi.spyOn(projectRepoRepository, 'findForScipUploadUpdate').mockResolvedValueOnce({
-      id: r.id,
-      scipUploadInstalledCredentialId: 'a-newer-credential',
+describe('a Motir-hosted row — Motir manages the credential', () => {
+  it('refuses a person’s mint, list and revoke with 409 managed-by-Motir and makes no outbound call', async () => {
+    const r = await row({ hosted: true });
+    const live = hostedCredential(1);
+    await adminDb.projectRepo.update({
+      where: { id: r.id },
+      data: { scipUploadInstalledCredentialId: live.credentialId },
     });
     outbound.length = 0;
-    expect((await revoke(r.id, minted['credentialId']!)).status).toBe(200);
-    expect(outbound.filter((e) => e.startsWith('github:DELETE'))).toEqual([]);
-    expect(repoActions.secrets(HOSTED).get('MOTIR_SCIP_UPLOAD_TOKEN')).toBe(tokens[0]);
-  });
-
-  it('revoking a credential that is not installed deletes nothing', async () => {
-    const r = await row();
-    const old = (await (await mint(r.id, 'Old')).json()) as Record<string, string>;
-    const current = (await (await mint(r.id, 'Current')).json()) as Record<string, string>;
-    outbound.length = 0;
-
-    expect((await revoke(r.id, old['credentialId']!)).status).toBe(200);
-    expect(outbound.filter((e) => e.startsWith('github:'))).toEqual([]);
-    expect(repoActions.secrets(HOSTED).get('MOTIR_SCIP_UPLOAD_TOKEN')).toBe(tokens[1]);
-    expect(await installedId(r.id)).toBe(current['credentialId']);
-  });
-
-  it('a GitHub delete that fails leaves the credential unrevoked and the row naming it, and a retry finishes', async () => {
-    const r = await row();
-    const minted = (await (await mint(r.id)).json()) as Record<string, string>;
-    repoActions.failNext('DELETE', '/variables/MOTIR_CODEGRAPH_UPLOAD_URL', 500);
-    outbound.length = 0;
-
-    const res = await revoke(r.id, minted['credentialId']!);
-    expect(res.status).toBe(502);
-    expect(await res.json()).toMatchObject({
-      code: 'SCIP_UPLOAD_ACTIONS_WRITE_FAILED',
-      retryable: true,
-    });
+    for (const res of [await mint(r.id), await list(r.id), await revoke(r.id, live.credentialId)]) {
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({
+        code: 'scip_upload_credential_managed_by_motir',
+        error:
+          "Motir manages this repository's upload credential internally, so it cannot be minted, listed or revoked here.",
+        retryable: false,
+      });
+    }
     await expect(
-      scipUploadCredentialService.revoke(r.id, minted['credentialId']!, fx.ctx),
-    ).resolves.toEqual({ credentialId: minted['credentialId'], revoked: true });
-    expect(outbound.some((e) => e.endsWith('/revoke'))).toBe(true);
-    expect(repoActions.variables(HOSTED).size).toBe(0);
-    expect(await installedId(r.id)).toBeNull();
-  });
-
-  it('a refused secret write still answers the token, installFailed, and leaves the id', async () => {
-    const r = await row();
-    repoActions.failNext('PUT', '/secrets/MOTIR_SCIP_UPLOAD_TOKEN', 403);
-    const res = await mint(r.id);
-    expect(res.status).toBe(201);
-    const body = (await res.json()) as Record<string, unknown>;
-    expect(body).toMatchObject({
-      token: tokens[0],
-      installedInActions: false,
-      installFailed: true,
-    });
-    expect(await installedId(r.id)).toBeNull();
-    // The credential was NOT revoked.
-    expect(outbound.some((e) => e.endsWith('/revoke'))).toBe(false);
-  });
-
-  it('a refused variable write after the secret answers installFailed while the row names the new credential', async () => {
-    const r = await row();
-    repoActions.failNext('POST', '/actions/variables', 500);
-    const body = (await (await mint(r.id)).json()) as Record<string, unknown>;
-    expect(body).toMatchObject({ installedInActions: true, installFailed: true });
-    expect(repoActions.secrets(HOSTED).get('MOTIR_SCIP_UPLOAD_TOKEN')).toBe(tokens[0]);
-    expect(await installedId(r.id)).toBe(body['credentialId']);
-  });
-
-  it('answers installFailed, with no GitHub write, when the installation is no longer on record', async () => {
-    const r = await row();
-    vi.spyOn(githubInstallationRepository, 'findHostInstallationIdsByIds').mockResolvedValue(
-      new Map(),
+      scipUploadCredentialService.mint(r.id, { name: 'x' }, fx.ctx),
+    ).rejects.toBeInstanceOf(ScipUploadCredentialManagedError);
+    await expect(scipUploadCredentialService.list(r.id, fx.ctx)).rejects.toBeInstanceOf(
+      ScipUploadCredentialManagedError,
     );
-    const body = (await (await mint(r.id)).json()) as Record<string, unknown>;
-    expect(body).toMatchObject({
-      token: tokens[0],
-      installedInActions: false,
-      installFailed: true,
+    await expect(
+      scipUploadCredentialService.revoke(r.id, live.credentialId, fx.ctx),
+    ).rejects.toBeInstanceOf(ScipUploadCredentialManagedError);
+    expect(outbound).toEqual([]);
+    expect(live.revokedAt).toBeNull();
+  });
+
+  it('removeFromRepository deletes all three and clears the id, THEN revokes every live credential', async () => {
+    const r = await row({ hosted: true });
+    const a = hostedCredential(1);
+    const b = hostedCredential(2);
+    const gone = hostedCredential(3, '2026-11-20T00:00:00.000Z');
+    installInActions();
+    await adminDb.projectRepo.update({
+      where: { id: r.id },
+      data: { scipUploadInstalledCredentialId: b.credentialId },
     });
-    expect(repoActions.calls).toEqual([]);
-  });
+    outbound.length = 0;
 
-  it('answers installFailed when the locked transaction does not commit', async () => {
-    const r = await row();
-    vi.spyOn(projectRepoRepository, 'findForScipUploadUpdate').mockRejectedValueOnce(
-      new Error('lock timeout'),
-    );
-    const body = (await (await mint(r.id)).json()) as Record<string, unknown>;
-    expect(body).toMatchObject({ installedInActions: false, installFailed: true });
-    expect(await installedId(r.id)).toBeNull();
-  });
-
-  it('answers installFailed when the row is gone under the lock', async () => {
-    const r = await row();
-    vi.spyOn(projectRepoRepository, 'findForScipUploadUpdate').mockResolvedValueOnce(null);
-    const body = (await (await mint(r.id)).json()) as Record<string, unknown>;
-    expect(body).toMatchObject({ installedInActions: false, installFailed: true });
-    expect(repoActions.calls).toEqual([]);
-  });
-
-  it('two mints started together leave the secret and the recorded id naming the same credential', async () => {
-    const r = await row();
-    const [a, b] = await Promise.all([mint(r.id, 'A'), mint(r.id, 'B')]);
-    expect([a.status, b.status]).toEqual([201, 201]);
-    const id = await installedId(r.id);
-    const credential = held.get(HOSTED)!.find((c) => c.credentialId === id)!;
-    const tokenOf = tokens[Number(credential.credentialId.slice(-1)) - 1];
-    expect(repoActions.secrets(HOSTED).get('MOTIR_SCIP_UPLOAD_TOKEN')).toBe(tokenOf);
-  });
-
-  it('removeFromRepository deletes all three unconditionally and clears the id', async () => {
-    const r = await row();
-    await mint(r.id);
     await scipUploadCredentialService.removeFromRepository(r.id);
     expect(repoActions.secrets(HOSTED).size).toBe(0);
     expect(repoActions.variables(HOSTED).size).toBe(0);
     expect(await installedId(r.id)).toBeNull();
-    // Idempotent: a repeat deletes nothing that is there and does not throw.
+    expect(a.revokedAt).not.toBeNull();
+    expect(b.revokedAt).not.toBeNull();
+    expect(gone.revokedAt).toBe('2026-11-20T00:00:00.000Z');
+
+    const deletes = outbound
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry }) => entry.startsWith('github:DELETE'));
+    const revokes = outbound
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry }) => entry.startsWith('ai:POST') && entry.endsWith('/revoke'));
+    expect(deletes).toHaveLength(3);
+    expect(revokes.map(({ entry }) => entry)).toEqual([
+      `ai:POST /v1/code-graph/upload-credentials/${a.credentialId}/revoke`,
+      `ai:POST /v1/code-graph/upload-credentials/${b.credentialId}/revoke`,
+    ]);
+    const lastDelete = Math.max(...deletes.map(({ index }) => index));
+    for (const { index } of revokes) expect(index).toBeGreaterThan(lastDelete);
+
+    // Idempotent: a repeat deletes what is not there and revokes nothing.
+    outbound.length = 0;
     await expect(scipUploadCredentialService.removeFromRepository(r.id)).resolves.toBeUndefined();
-    // The credential was not revoked at the code graph.
+    expect(outbound.filter((e) => e.endsWith('/revoke'))).toEqual([]);
+  });
+
+  it.each(['list', 'revoke'] as const)(
+    'removeFromRepository throws when motir-ai’s %s answers codegraph_unavailable, after the Actions values are gone',
+    async (which) => {
+      const r = await row({ hosted: true });
+      hostedCredential(1);
+      installInActions();
+      if (which === 'list') {
+        nextProblem = { code: 'codegraph_unavailable', status: 503 };
+      } else {
+        // The list answers; the first revoke is refused.
+        const original = globalThis.fetch;
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async (input: string, init?: RequestInit) => {
+            if (String(input).endsWith('/revoke')) {
+              outbound.push(`ai:POST revoke-refused`);
+              return problem('codegraph_unavailable', 503);
+            }
+            return original(input, init);
+          }),
+        );
+      }
+      await expect(scipUploadCredentialService.removeFromRepository(r.id)).rejects.toMatchObject({
+        code: 'codegraph_unavailable',
+      });
+      expect(repoActions.secrets(HOSTED).size).toBe(0);
+      expect(repoActions.variables(HOSTED).size).toBe(0);
+      expect(held.get(HOSTED)![0]!.revokedAt).toBeNull();
+    },
+  );
+
+  it('removeFromRepository has nothing to revoke on a repository the code graph never registered', async () => {
+    const r = await row({ hosted: true });
+    registered.delete(HOSTED);
+    installInActions();
+    await expect(scipUploadCredentialService.removeFromRepository(r.id)).resolves.toBeUndefined();
+    expect(repoActions.secrets(HOSTED).size).toBe(0);
+    expect(outbound.filter((e) => e.endsWith('/revoke'))).toEqual([]);
+  });
+
+  it('removeFromRepository rethrows a GitHub delete failure before any revoke', async () => {
+    const r = await row({ hosted: true });
+    hostedCredential(1);
+    installInActions();
+    repoActions.failNext('DELETE', '/secrets/MOTIR_SCIP_UPLOAD_TOKEN', 500);
+    await expect(scipUploadCredentialService.removeFromRepository(r.id)).rejects.toThrow();
+    expect(outbound.filter((e) => e.startsWith('ai:'))).toEqual([]);
     expect(held.get(HOSTED)![0]!.revokedAt).toBeNull();
   });
 
   it('removeFromRepository does nothing for a missing, unrealized or imported row', async () => {
-    const unrealized = await row({ realized: false, name: 'nothing-yet' });
-    const imported = await row({ hosted: false });
+    const unrealized = await row({ hosted: true, realized: false, name: 'nothing-yet' });
+    const imported = await row();
     outbound.length = 0;
     await scipUploadCredentialService.removeFromRepository('no-such-row');
     await scipUploadCredentialService.removeFromRepository(unrealized.id);
@@ -550,30 +528,7 @@ describe('a Motir-hosted row — the repository’s Actions', () => {
   });
 });
 
-// ── 3 · The imported row ───────────────────────────────────────────────────────
-
-describe('an imported row — nothing written into the repository', () => {
-  it('mints with no GitHub call at all, and lists every credential uninstalled', async () => {
-    const r = await row({ hosted: false });
-    const body = (await (await mint(r.id, 'Buildkite')).json()) as Record<string, unknown>;
-    expect(body).toMatchObject({
-      installedInActions: false,
-      installFailed: false,
-      token: tokens[0],
-    });
-    const listed = (await (await list(r.id)).json()) as {
-      credentials: Array<Record<string, unknown>>;
-    };
-    expect(listed.credentials).toEqual([
-      expect.objectContaining({ name: 'Buildkite', installedInActions: false }),
-    ]);
-    expect((await revoke(r.id, String(body['credentialId']))).status).toBe(200);
-    expect(outbound.filter((e) => e.startsWith('github:'))).toEqual([]);
-    expect(await installedId(r.id)).toBeNull();
-  });
-});
-
-// ── 4 · The refusals ───────────────────────────────────────────────────────────
+// ── 3 · The refusals (imported row) ───────────────────────────────────────────
 
 describe('the refusals — motir-ai’s codes, nothing written', () => {
   it.each([
@@ -660,19 +615,26 @@ describe('the refusals — motir-ai’s codes, nothing written', () => {
       httpStatus: 503,
       retryable: true,
     });
-    expect(new ScipUploadActionsWriteError('x').code).toBe('SCIP_UPLOAD_ACTIONS_WRITE_FAILED');
+    expect(new ScipUploadCredentialManagedError()).toMatchObject({
+      code: 'scip_upload_credential_managed_by_motir',
+      httpStatus: 409,
+      retryable: false,
+    });
   });
 });
 
-// ── 5 · The permission ─────────────────────────────────────────────────────────
+// ── 4 · The permission ─────────────────────────────────────────────────────────
 
 describe('repository:manage gates all three routes', () => {
-  it('refuses a viewer with 403 and makes no motir-ai or GitHub call', async () => {
-    const r = await row();
+  it('refuses a viewer with 403 on a hosted and an imported row and makes no motir-ai or GitHub call', async () => {
+    const hosted = await row({ hosted: true });
+    const imported = await row();
     requireCompliantWorkspaceContext.mockResolvedValue({ ok: true, ctx: await viewerCtx() });
-    for (const res of [await mint(r.id), await list(r.id), await revoke(r.id, 'c1')]) {
-      expect(res.status).toBe(403);
-      expect(await res.json()).toMatchObject({ retryable: false });
+    for (const r of [hosted, imported]) {
+      for (const res of [await mint(r.id), await list(r.id), await revoke(r.id, 'c1')]) {
+        expect(res.status).toBe(403);
+        expect(await res.json()).toMatchObject({ retryable: false });
+      }
     }
     expect(outbound).toEqual([]);
   });

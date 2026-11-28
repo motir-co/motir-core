@@ -76,7 +76,8 @@ interface Run {
 }
 
 async function run(env: Record<string, string | undefined> = {}): Promise<Run> {
-  const merged: Record<string, string> = {
+  const merged: NodeJS.ProcessEnv = {
+    NODE_ENV: 'test',
     PATH: process.env['PATH'] ?? '',
     HOME: dir,
     MOTIR_SCIP_UPLOAD_TOKEN: TOKEN,

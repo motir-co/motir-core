@@ -221,8 +221,8 @@ export const projectRepoTakeoverService = {
     // Actions (its secret and two variables) travels with the repository too, and a
     // live upload token must not leave in a repository Motir no longer owns. Deleted
     // here for the same reason and with the same failure handling as the preview
-    // credential above. The credential itself is not revoked: the person may move
-    // the token they were shown into their own secret.
+    // credential above, and then every live credential of the repository is revoked
+    // at the code graph: Motir minted them all and nobody else holds their tokens.
     try {
       await scipUploadCredentialService.removeFromRepository(rowId);
     } catch (err) {

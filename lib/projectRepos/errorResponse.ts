@@ -23,7 +23,7 @@ import {
   HostedRepositoryCheckFailedError,
   RepoEstablishBusyError,
   RepoExistsWithOtherSpecError,
-  ScipUploadActionsWriteError,
+  ScipUploadCredentialManagedError,
   ScipUploadCredentialRefusedError,
 } from '@/lib/projectRepos/errors';
 import { OrganizationNotFoundError, OrgForbiddenError } from '@/lib/organizations/errors';
@@ -80,10 +80,12 @@ export function mapProjectRepoError(err: unknown): NextResponse | null {
       { status: err.httpStatus },
     );
   }
-  if (err instanceof ScipUploadActionsWriteError) {
+  // A hosted repository's credential is Motir's (MOTIR-12357): a person's mint or
+  // revoke there is refused, and no retry changes that.
+  if (err instanceof ScipUploadCredentialManagedError) {
     return NextResponse.json(
-      { code: err.code, error: err.message, retryable: true },
-      { status: 502 },
+      { code: err.code, error: err.message, retryable: err.retryable },
+      { status: err.httpStatus },
     );
   }
   if (err instanceof ProjectNotFoundError || err instanceof ProjectRepoNotFoundError) {

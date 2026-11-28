@@ -501,15 +501,20 @@ const SCIP_UPLOAD_REFUSAL_MESSAGES: Record<ScipUploadRefusalCode, string> = {
 };
 
 /**
- * GitHub refused deleting a hosted repository's SCIP upload secret or variables
- * while revoking the installed credential (MOTIR-12339). Nothing was revoked at the
- * code graph and the row still names the credential, so a retry repeats the deletes
- * (each `absent` on a 404) and then revokes. A 502: the upstream refused.
+ * A person asked to mint or revoke a SCIP upload credential on a Motir-HOSTED
+ * repository (MOTIR-12339, Story MOTIR-12262 as re-planned). Motir mints, installs
+ * and keeps a hosted repository's credential itself (MOTIR-12357), so nobody is
+ * shown its token and nobody revokes it by hand. Refused after the permission check
+ * and before any motir-ai or GitHub call; nothing was written. A 409, not retryable.
  */
-export class ScipUploadActionsWriteError extends Error {
-  readonly code = 'SCIP_UPLOAD_ACTIONS_WRITE_FAILED' as const;
-  constructor(readonly detail: string) {
-    super(`Motir could not remove the upload credential from the repository's Actions: ${detail}`);
-    this.name = 'ScipUploadActionsWriteError';
+export class ScipUploadCredentialManagedError extends Error {
+  readonly code = 'scip_upload_credential_managed_by_motir' as const;
+  readonly httpStatus = 409 as const;
+  readonly retryable = false as const;
+  constructor() {
+    super(
+      "Motir manages this repository's upload credential internally, so it cannot be minted, listed or revoked here.",
+    );
+    this.name = 'ScipUploadCredentialManagedError';
   }
 }
