@@ -100,6 +100,8 @@ export function UploadCredentialsDialog({
   const [minting, setMinting] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  /** The shown phase's "I've copied what I need" tick, which enables `Done`. */
+  const [understood, setUnderstood] = useState(false);
   const seq = useRef(0);
   const tokenCopyRef = useRef<HTMLButtonElement>(null);
 
@@ -170,6 +172,7 @@ export function UploadCredentialsDialog({
       putRows((rows) => [row, ...rows.filter((r) => r.credentialId !== row.credentialId)]);
       setName('');
       setEmptySubmitted(false);
+      setUnderstood(false);
       setPhase({ kind: 'shown', minted: answer.value });
       reconcile();
       return;
@@ -240,13 +243,29 @@ export function UploadCredentialsDialog({
         title={t('shownTitle')}
         className="max-w-[42rem]"
       >
-        <UploadCredentialTokenPanel
-          ref={tokenCopyRef}
-          minted={phase.minted}
-          repo={repo}
-          recipeHref={recipeHref}
-          onDone={() => setPhase({ kind: 'manage' })}
-        />
+        <Modal.Body>
+          <UploadCredentialTokenPanel
+            ref={tokenCopyRef}
+            minted={phase.minted}
+            repo={repo}
+            recipeHref={recipeHref}
+            understood={understood}
+            onUnderstoodChange={setUnderstood}
+          />
+        </Modal.Body>
+        <Modal.Footer className="shrink-0">
+          <Button
+            type="button"
+            variant="primary"
+            disabled={!understood}
+            onClick={() => {
+              setUnderstood(false);
+              setPhase({ kind: 'manage' });
+            }}
+          >
+            {t('done')}
+          </Button>
+        </Modal.Footer>
       </Modal>
     );
   }
@@ -296,7 +315,7 @@ export function UploadCredentialsDialog({
       description={t('hint')}
       className="max-w-[42rem]"
     >
-      <div className="flex flex-col gap-5" data-element="upload-credentials-section">
+      <Modal.Body className="gap-5" data-element="upload-credentials-section">
         <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
           <div className="flex flex-wrap items-start gap-2">
             <div className="min-w-[14rem] flex-1">
@@ -443,7 +462,7 @@ export function UploadCredentialsDialog({
           </div>
         </div>
         <UploadRecipeLink href={recipeHref} />
-      </div>
+      </Modal.Body>
     </Modal>
   );
 }

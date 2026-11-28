@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import { Check, Copy, Info, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { Modal } from '@/components/ui/Modal';
 import type { MintedScipUploadCredentialDto } from '@/lib/dto/scipUploadCredentials';
 import { UploadRecipeLink } from './UploadRecipeLink';
 
@@ -20,7 +19,10 @@ import { UploadRecipeLink } from './UploadRecipeLink';
 //
 // ⚠️ ITS ONLY WAY OUT IS `Done`, and `Done` enables only once the reader ticks the
 // box that says they copied what they need. The dialog draws no close X in this
-// phase and ignores Escape and the overlay (§20.2).
+// phase and ignores Escape and the overlay (§20.2). The panel is the dialog's
+// SCROLLING body; `Done` is the dialog's footer, so it stays on screen at any
+// viewport height while the panel scrolls (MOTIR-2491). The tick is therefore
+// held by the dialog and passed in.
 
 export interface UploadCredentialTokenPanelProps {
   minted: MintedScipUploadCredentialDto;
@@ -28,8 +30,9 @@ export interface UploadCredentialTokenPanelProps {
   repo: string;
   /** The user-docs guide, or null on a build that publishes no docs. */
   recipeHref: string | null;
-  /** Leaves the shown phase; the dialog forgets the token. */
-  onDone: () => void;
+  /** Whether the reader ticked that they copied what they need; enables `Done`. */
+  understood: boolean;
+  onUnderstoodChange: (understood: boolean) => void;
 }
 
 type Field = 'token' | 'repositoryId' | 'uploadUrl';
@@ -41,11 +44,13 @@ const bold = (chunks: ReactNode) => <b className="font-semibold text-(--el-text)
 export const UploadCredentialTokenPanel = forwardRef<
   HTMLButtonElement,
   UploadCredentialTokenPanelProps
->(function UploadCredentialTokenPanel({ minted, repo, recipeHref, onDone }, tokenCopyRef) {
+>(function UploadCredentialTokenPanel(
+  { minted, repo, recipeHref, understood, onUnderstoodChange },
+  tokenCopyRef,
+) {
   const t = useTranslations('repositoryUploadCredentials');
   const tc = useTranslations('common');
   const [copied, setCopied] = useState<CopyState>(null);
-  const [understood, setUnderstood] = useState(false);
 
   const copy = async (field: Field, value: string) => {
     try {
@@ -115,16 +120,11 @@ export const UploadCredentialTokenPanel = forwardRef<
       <UploadRecipeLink href={recipeHref} />
       <Checkbox
         checked={understood}
-        onChange={setUnderstood}
+        onChange={onUnderstoodChange}
         label={t('understood')}
         labelVisible
         stateLabels={{ checked: tc('checked'), unchecked: tc('notChecked') }}
       />
-      <Modal.Footer>
-        <Button type="button" variant="primary" disabled={!understood} onClick={onDone}>
-          {t('done')}
-        </Button>
-      </Modal.Footer>
     </div>
   );
 });
