@@ -3,7 +3,14 @@ import { withSystemContext } from '@/lib/workspaces/context';
 import { isWaitWithdrawn } from '@/lib/async/waitScope';
 import type { GithubWebhookDeliveryDTO } from '@/lib/dto/github';
 import { toGithubWebhookDeliveryDTO } from '@/lib/mappers/githubMappers';
-import { dispatchSystemEvent } from '@/lib/jobs/sendEvent';
+import {
+  dispatchSystemEvent,
+  dispatchSystemEventInTransaction,
+  prepareSystemEventInTransaction,
+  type PreparedSystemEvent,
+} from '@/lib/jobs/sendEvent';
+import { GithubWebhookInboxSaturatedError } from '@/lib/github/errors';
+import { transactionTimeoutHalf } from '@/lib/monitoring/transactionStall';
 import {
   githubWebhookDeliveryRepository,
   type GithubWebhookDeliveryRef,
@@ -31,10 +38,11 @@ import {
 // afford to lose a delivery takes (GitHub's own guidance: "respond within 10 seconds
 // … process the payload asynchronously"):
 //
-//   1. `receive` — called by the route after the signature is verified. ONE insert
-//      of the delivery's GUID, event and body, then the job enqueue. Nothing in it
-//      waits on the CI gate or on any other delivery, so the route answers in
-//      milliseconds whatever is queued behind the gate.
+//   1. `receive` — called by the route after the signature is verified. ONE
+//      transaction: the insert of the delivery's GUID, event and body, and the job
+//      enqueue beside it (Bug MOTIR-12375). Nothing in it waits on the CI gate or on
+//      any other delivery, so the route answers in milliseconds whatever is queued
+//      behind the gate.
 //   2. `processDelivery` — called by the `system.github-webhook-delivery` job. It
 //      runs `handleEvent` on the stored body exactly as the route used to, records
 //      the answer, and RETHROWS a failure so the job runner retries it on its
@@ -66,6 +74,35 @@ export const GITHUB_WEBHOOK_INBOX_PROCESSED_RETENTION_MS = 7 * 24 * 60 * 60_000;
 export const GITHUB_WEBHOOK_INBOX_FAILED_RETENTION_MS = 30 * 24 * 60 * 60_000;
 /** The most rows one sweep re-enqueues; the rest wait for the next tick. */
 export const GITHUB_WEBHOOK_INBOX_SWEEP_BATCH = 200;
+
+// ⚠️ ONE DELIVERY, ONE POOLED CONNECTION HOLD (Bug MOTIR-12375). `receive` used to
+// save the row in one `withSystemContext` transaction and then enqueue through
+// `dispatchSystemEvent`, which opens three more (the event, the run, the NOTIFY).
+// On 2026-11-28 one CI run released 73 matrix jobs in a second and GitHub sent ~300
+// deliveries in 14 s at the ONE web task, whose pool is pg's default 10: waiters
+// passed Prisma's 2 s `maxWait`, and every delivery whose INSERT transaction could
+// not start was answered 500 and stored nowhere — 56 of them, a merge's
+// `pull_request.closed` among them. GitHub does not resend those.
+//
+// So the save is one transaction holding one connection: the row, and the run
+// that processes it, written together — the transactional-outbox shape. Its
+// enqueue writes sit under a savepoint (`dispatchSystemEventInTransaction`), so a
+// failed enqueue still commits the row, logged, for the sweep — the contract the
+// two-transaction form had.
+//
+// ⚠️ AND ITS WAIT IS SIZED AGAINST GITHUB'S TEN SECONDS. GitHub stops waiting for
+// the response headers after 10 s. A transaction that cannot START is retried once
+// (`retryOnceBeforeBody`), so the save waits at most twice
+// {@link GITHUB_WEBHOOK_RECEIVE_MAX_WAIT_MS} for a connection — 8 s, leaving room
+// for the body read and the commit. When even that is not enough the route answers
+// 503 (`GithubWebhookInboxSaturatedError`), not 500: the server is unavailable for
+// a moment, and the log line names the delivery to redeliver.
+
+/** How long one attempt at the save waits for a pooled connection. Prisma's own
+ *  default is 2 s; doubled by the one pre-body retry this is 8 s, under GitHub's 10. */
+export const GITHUB_WEBHOOK_RECEIVE_MAX_WAIT_MS = 4_000;
+/** The save's budget once it holds a connection — Prisma's default, stated. */
+export const GITHUB_WEBHOOK_RECEIVE_TIMEOUT_MS = 5_000;
 
 /** What the route does with one verified delivery. */
 export type GithubWebhookReceipt =
@@ -130,10 +167,50 @@ async function enqueue(ref: GithubWebhookDeliveryRef): Promise<boolean> {
   }
 }
 
+/**
+ * Resolve the delivery job's subscribers before the save opens its transaction —
+ * a manifest load must not hold a connection. A failure is logged and answered
+ * `null`: the row is still saved, and the sweep enqueues it.
+ */
+async function prepareDeliveryEnqueue(): Promise<PreparedSystemEvent<'system.github-webhook-delivery'> | null> {
+  try {
+    return await prepareSystemEventInTransaction('system.github-webhook-delivery');
+  } catch (err) {
+    console.error('[githubWebhookInbox] enqueue failed; the inbox sweep will retry it', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  }
+}
+
+/**
+ * Enqueue the run for one inbox row INSIDE the save's transaction. A failure is
+ * LOGGED, never thrown — the savepoint has already rolled the enqueue back, so the
+ * row still commits and the sweep enqueues it, and the route answers 2xx.
+ */
+async function enqueueInTransaction(
+  tx: Prisma.TransactionClient,
+  prepared: PreparedSystemEvent<'system.github-webhook-delivery'> | null,
+  ref: GithubWebhookDeliveryRef,
+): Promise<void> {
+  if (!prepared) return;
+  try {
+    await dispatchSystemEventInTransaction(tx, prepared, deliveryEvent(ref));
+  } catch (err) {
+    console.error('[githubWebhookInbox] enqueue failed; the inbox sweep will retry it', {
+      deliveryId: ref.deliveryId,
+      generation: ref.generation,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 export const githubWebhookInboxService = {
   /**
-   * Persist one verified delivery and enqueue its processing. The route calls this
-   * and nothing else on the happy path; it never runs a handler.
+   * Persist one verified delivery and enqueue its processing, in ONE transaction
+   * on one pooled connection. The route calls this and nothing else on the happy
+   * path; it never runs a handler. Throws {@link GithubWebhookInboxSaturatedError}
+   * when no connection could be had in time — nothing was stored.
    */
   async receive(input: {
     event: string;
@@ -150,22 +227,26 @@ export const githubWebhookInboxService = {
     if (!deliveryId) return { kind: 'missing_delivery_id' };
 
     const body = payload as Prisma.InputJsonValue;
-    const stored = await withSystemContext(async (tx) => {
-      if (
-        await githubWebhookDeliveryRepository.insertIfAbsent(
-          { deliveryId, event, payload: body },
-          tx,
-        )
-      ) {
-        return { kind: 'accepted' as const, generation: 0 };
-      }
-      const rearmed = await githubWebhookDeliveryRepository.rearmFailed(deliveryId, body, tx);
-      if (rearmed) return { kind: 'rearmed' as const, generation: rearmed.generation };
-      return { kind: 'duplicate' as const, generation: null };
-    });
-
-    if (stored.kind !== 'duplicate') await enqueue({ deliveryId, generation: stored.generation });
-    return { kind: stored.kind, deliveryId };
+    const prepared = await prepareDeliveryEnqueue();
+    let kind: 'accepted' | 'rearmed' | 'duplicate';
+    try {
+      kind = await withSystemContext(
+        async (tx) => {
+          const stored = await saveDelivery(tx, { deliveryId, event, payload: body });
+          if (stored.kind !== 'duplicate') {
+            await enqueueInTransaction(tx, prepared, { deliveryId, generation: stored.generation });
+          }
+          return stored.kind;
+        },
+        { maxWait: GITHUB_WEBHOOK_RECEIVE_MAX_WAIT_MS, timeout: GITHUB_WEBHOOK_RECEIVE_TIMEOUT_MS },
+      );
+    } catch (err) {
+      // Prisma could not start (or finish) the save in time: nothing committed.
+      if (transactionTimeoutHalf(err) !== null)
+        throw new GithubWebhookInboxSaturatedError({ cause: err });
+      throw err;
+    }
+    return { kind, deliveryId };
   },
 
   /**
@@ -252,6 +333,25 @@ export const githubWebhookInboxService = {
     return row ? toGithubWebhookDeliveryDTO(row) : null;
   },
 };
+
+/** Insert the delivery, or re-arm a failed copy of it — inside the save's transaction. */
+async function saveDelivery(
+  tx: Prisma.TransactionClient,
+  data: { deliveryId: string; event: string; payload: Prisma.InputJsonValue },
+): Promise<
+  { kind: 'accepted' | 'rearmed'; generation: number } | { kind: 'duplicate'; generation: null }
+> {
+  if (await githubWebhookDeliveryRepository.insertIfAbsent(data, tx)) {
+    return { kind: 'accepted', generation: 0 };
+  }
+  const rearmed = await githubWebhookDeliveryRepository.rearmFailed(
+    data.deliveryId,
+    data.payload,
+    tx,
+  );
+  if (rearmed) return { kind: 'rearmed', generation: rearmed.generation };
+  return { kind: 'duplicate', generation: null };
+}
 
 /** Why a run found nothing to do — read after `startAttempt` matched no row. */
 async function whyNothingToDo(

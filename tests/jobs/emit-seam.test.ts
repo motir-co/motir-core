@@ -55,8 +55,16 @@ function sourceFilesUnder(dir: string, acc: string[] = []): string[] {
 const ALLOWED_DISPATCH_CALLERS = ['lib/jobs/sendEvent.ts'];
 
 /**
- * Every `dispatchEventToEngine(...)` CALL in one file, found on the TypeScript
- * AST.
+ * The dispatcher's two EMIT functions. `enqueueEventInTransaction` is the outbox
+ * form of `dispatchEventToEngine` (Bug MOTIR-12375) — the event and its runs
+ * written inside the caller's transaction — and a direct call to it bypasses the
+ * seam exactly as a direct call to the other does, so the guard counts both.
+ */
+const ENGINE_DOORS = new Set(['dispatchEventToEngine', 'enqueueEventInTransaction']);
+
+/**
+ * Every `dispatchEventToEngine(...)` / `enqueueEventInTransaction(...)` CALL in
+ * one file, found on the TypeScript AST.
  *
  * ⚠️ IT COUNTS CALLS, NOT OCCURRENCES OF THE STRING, and that distinction is the
  * whole reason this is an AST walk rather than a grep. The tree names the
@@ -79,8 +87,8 @@ function dispatchCallCount(absPath: string): number {
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
       const named =
-        (ts.isIdentifier(callee) && callee.text === 'dispatchEventToEngine') ||
-        (ts.isPropertyAccessExpression(callee) && callee.name.text === 'dispatchEventToEngine');
+        (ts.isIdentifier(callee) && ENGINE_DOORS.has(callee.text)) ||
+        (ts.isPropertyAccessExpression(callee) && ENGINE_DOORS.has(callee.name.text));
       if (named) count += 1;
     }
     ts.forEachChild(node, visit);
@@ -95,7 +103,7 @@ describe('the emit seam — nothing reaches the dispatcher but sendEvent', () =>
   // times slower under v8 coverage instrumentation, which is the lane that
   // matters: a guard that only goes red in the coverage job reads as a flake.
   it(
-    'calls dispatchEventToEngine in exactly one file, counting CALLS rather than the string',
+    'calls the dispatcher’s emit functions in exactly one file, counting CALLS rather than the string',
     { timeout: 120_000 },
     () => {
       const files = SOURCE_ROOTS.flatMap((root) => sourceFilesUnder(join(REPO_ROOT, root)));

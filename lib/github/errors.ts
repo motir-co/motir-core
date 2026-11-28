@@ -62,6 +62,21 @@ export class GithubWebhookSignatureError extends Error {
 }
 
 /**
+ * The webhook inbox could not get a database connection to SAVE a verified
+ * delivery in time (Bug MOTIR-12375): the pool is saturated, so the delivery was
+ * not stored. The route answers 503 — the server is temporarily unable, not
+ * broken — and its log line names the delivery id, which is what a person needs
+ * to redeliver it from the App's Recent Deliveries. `cause` is the Prisma P2028.
+ */
+export class GithubWebhookInboxSaturatedError extends Error {
+  readonly code = 'GITHUB_WEBHOOK_INBOX_SATURATED' as const;
+  constructor(options?: { cause?: unknown }) {
+    super('The GitHub webhook inbox could not save the delivery in time.', options);
+    this.name = 'GithubWebhookInboxSaturatedError';
+  }
+}
+
+/**
  * The workspace has no GitHub App installation (Story 7.10 · MOTIR-1596). The
  * explicit item→PR link picker can offer no candidates — design/github Panel 5c's
  * disconnected-workspace banner. The two grants are independent, so this means
