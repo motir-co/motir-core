@@ -261,6 +261,19 @@ export const E2E_MOCK_SEAMS: readonly MockSeam[] = [
     },
   },
   {
+    // Story MOTIR-12262 · MOTIR-12345 — motir-ai's three SCIP upload-credential
+    // routes, which a person's mint, list and revoke on an imported repository cross
+    // from the webServer. Its state is ONE file (`MOTIR_SCIP_UPLOAD_STATE_PATH`) the
+    // spec runner's maintenance tick and its code-graph stand-in share, so a token
+    // the person revokes here is refused by the upload the runner makes there.
+    flag: 'E2E_TEST_SCIP_UPLOAD',
+    message: 'motir-ai SCIP upload-credential routes mocked.',
+    install: async (agent) => {
+      const { installScipUploadMock } = await import('@/lib/test-scip-upload-mock');
+      installScipUploadMock(agent);
+    },
+  },
+  {
     flag: 'E2E_TEST_AI_JOBS',
     message: 'motir-ai jobs seam mocked.',
     install: async (agent) => {
