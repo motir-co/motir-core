@@ -635,6 +635,140 @@ describe('a parent that delivers the pull request EXPLICITLY (Bug MOTIR-11902)',
   });
 });
 
+describe('unlinking a story whose child also delivers the pull request (Bug MOTIR-12372)', () => {
+  // The story is linked to its run's pull request in its own right, and so is a child. Unlinking
+  // the STORY removes its explicit row; the reconcile writes it straight back as an INHERITED one,
+  // because the child's link still asks the story's merge to close it. The explicit link is gone
+  // all the same, so the door answers that it removed it, and the child — whose own set the
+  // story's explicit row had taken (MOTIR-11624) — owns the pull request now and is asked about
+  // it in the same request.
+
+  /** A story and its child both linked to #40, green, the child In Review. */
+  async function sharedGreenPr(email: string, opts: { storyInReview?: boolean } = {}) {
+    const s = await makeScenario(email);
+    const parent = await create(s, 'story', 'The story');
+    const child = await create(s, 'subtask', 'The child', parent.id);
+    for (const item of [parent, child]) {
+      await workItemsService.updateStatus(item.id, 'in_progress', s.ctx);
+    }
+    const ref = `parent/${parent.identifier}`;
+    await link(parent.identifier, 40, ref);
+    await link(child.identifier, 40, ref);
+    await pullRequestEvent(40, ref);
+    await workItemsService.updateStatus(child.id, 'implemented', s.ctx);
+    if (opts.storyInReview) await workItemsService.updateStatus(parent.id, 'implemented', s.ctx);
+    await ci('sha-40', 40);
+    expect(await deliveries(parent.id)).toEqual(['#40']);
+    expect(await deliveries(child.id)).toEqual(['#40']);
+    // While the story delivers #40 in its own right, the pull request is the story's to merge.
+    expect(await awaitingOf(child.id)).toEqual([]);
+    return { s, parent, child };
+  }
+
+  const statusOf = async (id: string) =>
+    (await adminDb.workItem.findUniqueOrThrow({ where: { id } })).status;
+
+  it('reproduction: the agent door answers `removed: true`, keeps the story’s row as inherited, and asks the child at once', async () => {
+    const { s, parent, child } = await sharedGreenPr('12372-repro@example.com');
+    expect(await statusOf(child.id)).toBe('in_review');
+
+    expect(await unlink(s, parent, 40)).toMatchObject({ removed: true });
+
+    expect(await deliveries(parent.id)).toEqual(['#40 inherited']);
+    expect((await awaitingOf(child.id)).map((g) => g.subjectVersion)).toEqual([
+      'moooon/acme#40@sha-40',
+    ]);
+    // An inherited row is nobody's question (MOTIR-12091): the story is asked nothing.
+    expect(await awaitingOf(parent.id)).toEqual([]);
+  });
+
+  it("the picker's door (`unlinkPullRequest`) answers and settles the same way", async () => {
+    const { s, parent, child } = await sharedGreenPr('12372-picker@example.com');
+
+    expect(
+      await githubPullRequestService.unlinkPullRequest(parent.id, await prId(40), s.ctx),
+    ).toEqual({ removed: true });
+
+    expect(await deliveries(parent.id)).toEqual(['#40 inherited']);
+    expect((await awaitingOf(child.id)).map((g) => g.subjectVersion)).toEqual([
+      'moooon/acme#40@sha-40',
+    ]);
+  });
+
+  it("withdraws the story's own question as `set_changed` and hands the merge to the child", async () => {
+    const { s, parent, child } = await sharedGreenPr('12372-story-asked@example.com', {
+      storyInReview: true,
+    });
+    const [before] = await awaitingOf(parent.id);
+    expect(before!.subjectVersion).toBe('moooon/acme#40@sha-40');
+
+    expect(await unlink(s, parent, 40)).toMatchObject({ removed: true });
+
+    expect((await mergeGatesOf(parent.id)).find((g) => g.id === before!.id)).toMatchObject({
+      state: 'superseded',
+      supersededCause: 'set_changed',
+    });
+    expect(await awaitingOf(parent.id)).toEqual([]);
+    expect((await awaitingOf(child.id)).map((g) => g.subjectVersion)).toEqual([
+      'moooon/acme#40@sha-40',
+    ]);
+  });
+
+  it('a second unlink of the story finds only the inherited row and answers `removed: false`', async () => {
+    const { s, parent } = await sharedGreenPr('12372-again@example.com');
+    await unlink(s, parent, 40);
+
+    expect(await unlink(s, parent, 40)).toMatchObject({ removed: false });
+    expect(await deliveries(parent.id)).toEqual(['#40 inherited']);
+  });
+
+  it("the picker's door answers `removed: false` for a pair that was never linked", async () => {
+    const { s, child } = await sharedGreenPr('12372-picker-none@example.com');
+    const other = await create(s, 'task', 'Never linked');
+
+    expect(
+      await githubPullRequestService.unlinkPullRequest(other.id, await prId(40), s.ctx),
+    ).toEqual({ removed: false });
+    expect(await deliveries(child.id)).toEqual(['#40']);
+  });
+
+  it('a stale inherited row nothing justifies any more is removed, and says so', async () => {
+    // No descendant delivers #42, so the reconcile does not write the row back: the card
+    // really stopped delivering it.
+    const { s } = await sharedGreenPr('12372-stale@example.com');
+    const lone = await create(s, 'story', 'Lone');
+    await link(lone.identifier, 42, 'branch/42');
+    await adminDb.workItemDelivery.updateMany({
+      where: { workItemId: lone.id },
+      data: { inherited: true },
+    });
+
+    expect(await unlink(s, lone, 42)).toMatchObject({ removed: true });
+    expect(await deliveries(lone.id)).toEqual([]);
+  });
+
+  it('a card already In Review that is linked to a green pull request is asked about it in the same request', async () => {
+    const s = await makeScenario('12372-link-in-review@example.com');
+    const first = await create(s, 'task', 'First');
+    const second = await create(s, 'task', 'Second');
+    for (const item of [first, second]) {
+      await workItemsService.updateStatus(item.id, 'in_progress', s.ctx);
+    }
+    await link(first.identifier, 41, 'branch/41');
+    await pullRequestEvent(41, 'branch/41');
+    await workItemsService.updateStatus(first.id, 'implemented', s.ctx);
+    await ci('sha-41', 41);
+    await workItemsService.updateStatus(second.id, 'in_review', s.ctx);
+    expect(await awaitingOf(second.id)).toEqual([]);
+
+    await link(second.identifier, 41, 'branch/41');
+
+    expect((await awaitingOf(second.id)).map((g) => g.subjectVersion)).toEqual([
+      'moooon/acme#41@sha-41',
+    ]);
+  });
+});
+
 describe('deleting a child (Bug MOTIR-11901)', () => {
   it('reproduction: the story stops delivering the pull request its deleted child delivered', async () => {
     const s = await makeScenario('11901-delete@example.com');

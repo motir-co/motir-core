@@ -575,6 +575,30 @@ export const workItemDeliveryRepository = {
   },
 
   /**
+   * Remove ONE delivery and say what it WAS — `null` when no row joined the pair, else
+   * whether the row removed was `inherited` (Bug MOTIR-12372).
+   *
+   * An unlink needs the provenance as well as the count: removing an EXPLICIT row that the
+   * inheritance reconcile then writes straight back as an inherited one is still a removal
+   * (the card stopped delivering the pull request in its own right), while removing an
+   * inherited row the reconcile restores changed nothing. The read and the delete run on the
+   * caller's transaction, so nothing can change the row between them.
+   */
+  async removeWithProvenance(
+    workItemId: string,
+    githubPullRequestId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ inherited: boolean } | null> {
+    const row = await tx.workItemDelivery.findUnique({
+      where: { workItemId_githubPullRequestId: { workItemId, githubPullRequestId } },
+      select: { inherited: true },
+    });
+    if (!row) return null;
+    await tx.workItemDelivery.deleteMany({ where: { workItemId, githubPullRequestId } });
+    return { inherited: row.inherited };
+  },
+
+  /**
    * Remove ONE delivery only if it is INHERITED (MOTIR-11839) — a row the link door
    * wrote on an ancestor because a descendant was linked. A row someone linked to the
    * card in its own right is never reached, whatever the caller believed about it.

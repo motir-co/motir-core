@@ -714,7 +714,11 @@ export const githubPullRequestService = {
       if (!pr || pr.repo.organizationId !== organizationId)
         throw new GithubPullRequestNotFoundError(pullRequestId);
 
-      const count = await workItemDeliveryRepository.remove(workItemId, pullRequestId, tx);
+      const removed = await workItemDeliveryRepository.removeWithProvenance(
+        workItemId,
+        pullRequestId,
+        tx,
+      );
       // The row left the card, so the card's merge question about it goes too, in
       // the same transaction: a member left the set the approve-and-merge gate asked
       // about (MOTIR-5482). The per-pull-request gate retired with MOTIR-5611.
@@ -729,7 +733,9 @@ export const githubPullRequestService = {
       // The ancestors that inherited the pull request from this link lose it too,
       // and keep it only where it is still theirs — an explicit link of their
       // own, or another descendant still delivering it (MOTIR-11839).
-      const settled = count > 0 ? await settleUnlink(workItemId, pullRequestId, tx) : null;
+      const settled = removed
+        ? await settleUnlink(workItemId, pullRequestId, removed.inherited, tx)
+        : null;
       return { removed: settled !== null, settled: settled ?? [] };
     }).then(async (result) => {
       // The mirror of the link arm (MOTIR-3675): removing the last delivery makes
@@ -810,12 +816,18 @@ export const githubPullRequestService = {
       // is the only row it can reach. A pull request delivering four cards loses
       // the one named here and keeps the other three, which is the difference
       // between a correction and a retraction.
-      const count = await workItemDeliveryRepository.remove(input.workItemId, pr.id, tx);
+      const removed = await workItemDeliveryRepository.removeWithProvenance(
+        input.workItemId,
+        pr.id,
+        tx,
+      );
       // The same withdrawal the sibling arm makes (MOTIR-5482), and the same
       // recompute (MOTIR-5470) — all four link doors change the delivery set, so
       // all four re-decide the verdict folded over it.
       // The inherited rows follow, as on the sibling arm (MOTIR-11839).
-      const settled = count > 0 ? await settleUnlink(input.workItemId, pr.id, tx) : null;
+      const settled = removed
+        ? await settleUnlink(input.workItemId, pr.id, removed.inherited, tx)
+        : null;
       return { removed: settled !== null, pullRequestId: pr.id, settled: settled ?? [] };
     }).then(async (result) => {
       // The same post-commit refresh both other arms do (MOTIR-3675): removing the
@@ -944,24 +956,36 @@ function isUniqueViolation(err: unknown): boolean {
 /**
  * After an unlink removed a row: reconcile the inherited rows of that pull request and
  * run the set-change follow-up on every card whose set changed, the unlinked card
- * first. Answers whether the card really stopped delivering it.
+ * first. Answers whether the unlink removed anything the card shows.
  *
- * The removed row comes straight back when it was an INHERITED one a descendant still
- * justifies (MOTIR-11839). Nothing's set changed then, so nothing is settled — settling
- * would only withdraw and re-ask an unchanged question — and the unlink answers
- * `removed: false` rather than a removal the card does not show.
+ * WHAT WAS REMOVED decides it, not whether a row for the card is left (Bug MOTIR-12372):
+ *
+ *   · an INHERITED row a descendant still justifies comes straight back (MOTIR-11839).
+ *     Nothing's set changed, so nothing is settled — settling would only withdraw and
+ *     re-ask an unchanged question — and the unlink answers `removed: false`.
+ *   · an EXPLICIT row is a removal even when the reconcile writes the card an inherited
+ *     row in its place, because a child still delivers the pull request. The card's own
+ *     set lost the pull request (an inherited row is in no card's own set, MOTIR-12091),
+ *     and every descendant whose own set the explicit row had taken
+ *     (`withoutAncestorDeliveries`) now owns it — the reconcile names them, as holders
+ *     below the ancestor whose row it rewrote. All of them are settled here, so a child
+ *     In Review with green CI is asked its approve-and-merge question in this request
+ *     rather than by the reconcile sweep, which is a backstop nothing may rely on.
  *
  * Answers the cards it settled — the ones the post-commit promotion asks again
- * (MOTIR-12094) — or `null` when the card did not stop delivering it.
+ * (MOTIR-12094) — or `null` when the unlink changed nothing.
  */
 async function settleUnlink(
   workItemId: string,
   pullRequestId: string,
+  removedInherited: boolean,
   tx: Prisma.TransactionClient,
 ): Promise<string[] | null> {
   const changed = await reconcileInheritedDeliveries([pullRequestId], tx);
-  const rows = await workItemDeliveryRepository.listByPullRequest(pullRequestId, tx);
-  if (rows.some((row) => row.workItemId === workItemId)) return null;
+  if (removedInherited) {
+    const rows = await workItemDeliveryRepository.listByPullRequest(pullRequestId, tx);
+    if (rows.some((row) => row.workItemId === workItemId)) return null;
+  }
   const settled = [workItemId, ...changed];
   await settleDeliverySetChanges(settled, tx);
   return settled;
