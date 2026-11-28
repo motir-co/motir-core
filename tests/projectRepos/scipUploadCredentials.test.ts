@@ -507,6 +507,17 @@ describe('a Motir-hosted row — Motir manages the credential', () => {
     expect(outbound.filter((e) => e.endsWith('/revoke'))).toEqual([]);
   });
 
+  it('removeFromRepository deletes the Actions values and calls no motir-ai on a deployment without one', async () => {
+    const r = await row({ hosted: true });
+    hostedCredential(1);
+    installInActions();
+    vi.stubEnv('MOTIR_AI_URL', '');
+    await expect(scipUploadCredentialService.removeFromRepository(r.id)).resolves.toBeUndefined();
+    expect(repoActions.secrets(HOSTED).size).toBe(0);
+    expect(repoActions.variables(HOSTED).size).toBe(0);
+    expect(outbound.filter((e) => e.startsWith('ai:'))).toEqual([]);
+  });
+
   it('removeFromRepository rethrows a GitHub delete failure before any revoke', async () => {
     const r = await row({ hosted: true });
     hostedCredential(1);

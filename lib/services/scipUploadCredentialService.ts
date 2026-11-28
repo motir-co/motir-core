@@ -14,6 +14,7 @@ import {
 } from '@/lib/github/repositoryActionsConfig';
 import { isMotirHostedOwner } from '@/lib/git/hostOwnership';
 import { motirOwnedOrgLogins } from '@/lib/ciMetering/ownedOrgs';
+import { isMotirAiConfigured } from '@/lib/ai/availability';
 import {
   listCodeGraphUploadCredentials,
   mintCodeGraphUploadCredential,
@@ -287,7 +288,9 @@ export const scipUploadCredentialService = {
       projectRepoRepository.setScipUploadInstalledCredential(row.id, null, tx),
     );
 
-    if (!organizationId) return;
+    // A deployment with no motir-ai has no code graph to have minted a credential
+    // in, so there is nothing to revoke — and a takeover must not stop on one.
+    if (!organizationId || !isMotirAiConfigured()) return;
     const scope: CodeGraphUploadCredentialScope = {
       coreOrganizationId: organizationId,
       repoRef: `${githubRepo.owner}/${githubRepo.name}`,
