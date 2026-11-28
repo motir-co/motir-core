@@ -479,7 +479,11 @@ function definesTheError(src: string): boolean {
   return /export\s+class\s+PermissionDeniedError\b/.test(src);
 }
 
-function mapsPermissionDenied(src: string, routePath: string): boolean {
+function mapsPermissionDenied(
+  src: string,
+  modulePath: string,
+  seen: Set<string> = new Set([modulePath]),
+): boolean {
   if (src.includes('PermissionDeniedError') && !definesTheError(src)) return true;
   // ⚠️ BOTH IMPORT FORMS, and the second was a BLIND SPOT (MOTIR-1343).
   //
@@ -490,17 +494,27 @@ function mapsPermissionDenied(src: string, routePath: string): boolean {
   // the route") would have had somebody add a redundant arm to silence a guard
   // that was wrong, and left the actual blind spot in place for the next route
   // that reaches for a co-located mapper.
+  //
+  // ⚠️ AND THE WALK FOLLOWS A MAPPER THAT DELEGATES (MOTIR-12262). The SCIP
+  // upload-credential routes import `scipUploadRefusal`, which adds `retryable`
+  // to what `mapProjectRepoError` answers — the module with the arm is one
+  // import further down. One level saw only the wrapper, and printed the same
+  // wrong remedy. Each imported module is read once, so an import cycle ends.
   for (const [re, resolve] of [
     [/from '(@\/lib\/[^']+)'/g, (spec: string) => join(ROOT, `${spec.replace('@/', '')}.ts`)],
-    [/from '(\.[^']+)'/g, (spec: string) => join(dirname(routePath), `${spec}.ts`)],
+    [/from '(\.[^']+)'/g, (spec: string) => join(dirname(modulePath), `${spec}.ts`)],
   ] as const) {
     for (let m = re.exec(src); m !== null; m = re.exec(src)) {
+      const path = resolve(m[1]!);
+      if (seen.has(path)) continue;
+      seen.add(path);
+      let imported: string;
       try {
-        const imported = readFileSync(resolve(m[1]!), 'utf8');
-        if (imported.includes('PermissionDeniedError') && !definesTheError(imported)) return true;
+        imported = readFileSync(path, 'utf8');
       } catch {
-        // a directory import or a .tsx module — not an error mapper
+        continue; // a directory import or a .tsx module — not an error mapper
       }
+      if (mapsPermissionDenied(imported, path, seen)) return true;
     }
   }
   return false;
