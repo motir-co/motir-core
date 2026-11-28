@@ -1,7 +1,11 @@
 import type { Prisma } from '@/generated/prisma/client';
 import { getGitProvider } from '@/lib/git';
 import type { ChangeRequestMergeability, GitProviderId } from '@/lib/git/types';
-import { CONFLICTED_MERGEABLE_STATE } from '@/lib/github/mergeability';
+import {
+  CONFLICTED_MERGEABLE_STATE,
+  cannotLandReasonOf,
+  type CannotLandReason,
+} from '@/lib/github/mergeability';
 import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { workspaceMembershipRepository } from '@/lib/repositories/workspaceMembershipRepository';
@@ -13,7 +17,10 @@ import { promoteIfCiAlreadyGreen } from './ciPromotion';
 import { reconcileGatesFor } from './gateSetFor';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
 import { queueExitCardMoves, settleUnlandedOutcome } from './mergeQueueExitService';
-import { withdrawPullRequestApprovalGatesOnConflict } from './pullRequestApprovalGates';
+import {
+  withdrawPullRequestApprovalGatesOnConflict,
+  withdrawPullRequestApprovalGatesOnOutOfDate,
+} from './pullRequestApprovalGates';
 
 // THE HOST'S MERGEABILITY, ACTED ON (MOTIR-5914, for bug MOTIR-5907; design/github § 30).
 //
@@ -27,6 +34,15 @@ import { withdrawPullRequestApprovalGatesOnConflict } from './pullRequestApprova
 // The base-branch push (this service's job), the reconcile tick and the press-time read
 // (`pullRequestMergeService`) all call it, so the rule "a conflict is the CAN'T-LAND class
 // however it is found" (§ 30 rule 2) is written once.
+//
+// ⚠️ AND OUT OF DATE IS SETTLED THE SAME WAY (Bug MOTIR-12356). A base that requires
+// branches to be up to date answers `behind` for every open pull request the push left
+// behind it, and the host refuses those merges as surely as a conflicted one. It used to be
+// stored and left standing — the card In Review, its question awaiting, and the next re-ask
+// raising a fresh one over the behind head. It now withdraws as `out_of_date` through
+// {@link pullRequestMergeabilityService.withdrawForOutOfDate}, the conflict path's twin,
+// and the readers that decide whether a set can land share one predicate for both
+// (`lib/github/mergeability.ts`'s `cannotLandAt`).
 //
 // ⚠️ `null` IS "NOT COMPUTED YET", NEVER A CONFLICT. GitHub computes `mergeable` lazily —
 // asynchronously after the base moves — so a read may answer null; the job retries, and a
@@ -52,7 +68,9 @@ export interface SettleSummary {
   unknown: BaseMember[];
   /** Members stored `dirty` at their head by this pass. */
   conflicted: number;
-  /** Awaiting `pull_request_approval` gates superseded with `conflict`. */
+  /** Members stored `behind` at their head by this pass (MOTIR-12356). */
+  outOfDate: number;
+  /** Awaiting `pull_request_approval` gates superseded with `conflict` or `out_of_date`. */
   withdrawn: number;
   /** Cards moved `in_review → implemented`. */
   held: number;
@@ -64,14 +82,15 @@ export interface SettleSummary {
 export interface HeadSettleSummary {
   /**
    * `unknown` — the host has not computed yet (the job waits and asks again);
-   * `conflicted` / `clean` — a computed reading was stored at its head;
+   * `conflicted` / `out_of_date` / `clean` — a computed reading was stored at its head
+   *   (`out_of_date`: `behind` a base that requires it, MOTIR-12356);
    * `failed` — the read threw (left for the reconcile tick);
    * `skipped` — the provider has no merge path, or the row is gone.
    */
-  outcome: 'unknown' | 'conflicted' | 'clean' | 'failed' | 'skipped';
-  /** Awaiting `pull_request_approval` gates superseded with `conflict`. */
+  outcome: 'unknown' | 'conflicted' | 'out_of_date' | 'clean' | 'failed' | 'skipped';
+  /** Awaiting `pull_request_approval` gates superseded with `conflict` or `out_of_date`. */
   withdrawn: number;
-  /** Cards moved `in_review → implemented` by the conflict. */
+  /** Cards moved `in_review → implemented` by the can't-land reading. */
   held: number;
   /** Cards a clean reading released `implemented → in_review`. */
   promoted: number;
@@ -119,9 +138,11 @@ export const pullRequestMergeabilityService = {
   },
 
   /**
-   * Store a COMPUTED reading and, when it is a conflict, withdraw the question — both in
+   * Store a COMPUTED reading and, when it says the member cannot land — a conflict, or out
+   * of date with a base that requires it (MOTIR-12356) — withdraw the question, both in
    * one transaction (the reading first, so the withdrawal's re-ask already refuses the
-   * member). A `null` reading writes nothing. Returns what it did.
+   * member). A `null` reading writes nothing. Returns what it did: `cannotLand` names the
+   * reason, `conflicted` is its conflict half, which the press refuses `MERGE_CONFLICT` on.
    *
    * ⚠️ THE HEAD IT WAS READ AT IS STORED EITHER WAY (MOTIR-7005). An uncomputed reading
    * says nothing about mergeability, but it does say which commit the pull request is at,
@@ -134,6 +155,7 @@ export const pullRequestMergeabilityService = {
     reading: ChangeRequestMergeability,
   ): Promise<{
     conflicted: boolean;
+    cannotLand: CannotLandReason | null;
     withdrawn: number;
     moved: AppliedMove[];
     actor: ServiceContext | null;
@@ -146,9 +168,16 @@ export const pullRequestMergeabilityService = {
           await githubPullRequestRepository.setHeadSha(pullRequestId, headSha, tx);
         });
       }
-      return { conflicted: false, withdrawn: 0, moved: [], actor: null };
+      return { conflicted: false, cannotLand: null, withdrawn: 0, moved: [], actor: null };
     }
-    const conflicted = isConflictReading(reading);
+    // `mergeable: false` with no state word is still a conflict; store the word the
+    // readers key on so the readers agree with this one.
+    const mergeableState = isConflictReading(reading)
+      ? CONFLICTED_MERGEABLE_STATE
+      : (reading.mergeableState ?? 'clean');
+    // The reading is stored AT its head, so the word alone is the can't-land answer there —
+    // `cannotLandAt`'s, read over the row this pass writes.
+    const cannotLand = cannotLandReasonOf(mergeableState);
     const actor = await ownerContext(workspaceId);
     const outcome = await withSystemContext(async (tx) => {
       await bindWorkspaceContext(tx, workspaceId);
@@ -157,20 +186,16 @@ export const pullRequestMergeabilityService = {
       }
       await githubPullRequestRepository.setMergeability(
         pullRequestId,
-        {
-          // `mergeable: false` with no state word is still a conflict; store the word the
-          // readers key on so the three readers agree with this one.
-          mergeableState: conflicted
-            ? CONFLICTED_MERGEABLE_STATE
-            : (reading.mergeableState ?? 'clean'),
-          headSha: reading.headSha,
-        },
+        { mergeableState, headSha: reading.headSha },
         tx,
       );
-      const settled = conflicted
-        ? await this.withdrawForConflict(pullRequestId, actor, tx)
-        : { withdrawn: 0, moved: [] as AppliedMove[] };
-      // A conflict — or a clean reading that ends one — changes the to-fix answer of
+      const settled =
+        cannotLand === 'conflicted'
+          ? await this.withdrawForConflict(pullRequestId, actor, tx)
+          : cannotLand === 'out_of_date'
+            ? await this.withdrawForOutOfDate(pullRequestId, actor, tx)
+            : { withdrawn: 0, moved: [] as AppliedMove[] };
+      // A can't-land reading — or a clean reading that ends one — changes the to-fix answer of
       // every card this pull request delivers (MOTIR-6602). After the withdrawal, so the
       // recompute reads any move it made; each card is locked in the order it does.
       for (const ref of await resolveDeliveredWorkItems(pullRequestId, tx)) {
@@ -179,7 +204,7 @@ export const pullRequestMergeabilityService = {
       return settled;
     });
     await emitMoves(outcome.moved, actor);
-    return { conflicted, ...outcome, actor };
+    return { conflicted: cannotLand === 'conflicted', cannotLand, ...outcome, actor };
   },
 
   /**
@@ -188,7 +213,8 @@ export const pullRequestMergeabilityService = {
    *
    * A `dirty` answer is {@link settleReading}'s, exactly as the base-branch push and the
    * reconcile tick settle one: stored at its head, the question withdrawn, a card in
-   * review held at Implemented, and the to-fix reason recomputed to `conflicted`.
+   * review held at Implemented, and the to-fix reason recomputed to `conflicted`. A
+   * `behind` answer is settled the same way, as `out_of_date` (MOTIR-12356).
    *
    * ⚠️ A CLEAN ANSWER IS WHAT THE PROMOTION WAS WAITING FOR, SO IT RELEASES IT. The
    * promotion holds while the reading is owed at the head (`isMergeabilityOwedAt`), and
@@ -211,9 +237,9 @@ export const pullRequestMergeabilityService = {
     if (!reading) return { outcome: 'skipped', ...none };
     if (!isComputedReading(reading)) return { outcome: 'unknown', ...none };
     const settled = await this.settleReading(workspaceId, member.pullRequestId, reading);
-    if (settled.conflicted) {
+    if (settled.cannotLand !== null) {
       return {
-        outcome: 'conflicted',
+        outcome: settled.cannotLand,
         ...none,
         withdrawn: settled.withdrawn,
         held: settled.moved.length,
@@ -282,20 +308,21 @@ export const pullRequestMergeabilityService = {
     actor: ServiceContext | null,
     tx: Prisma.TransactionClient,
   ): Promise<{ withdrawn: number; moved: AppliedMove[] }> {
-    const refs = await resolveDeliveredWorkItems(pullRequestId, tx);
-    // LOCK ORDER — each card's awaiting gates, then the card (ADR §6d amendment, rule 8),
-    // the order `applyStatusTransition` takes them in.
-    for (const ref of refs) await queueExitCardMoves.lockCard(ref.id, tx);
-    const withdrawn = await withdrawPullRequestApprovalGatesOnConflict(pullRequestId, tx);
-    const moved: AppliedMove[] = [];
-    if (!actor) return { withdrawn, moved };
-    for (const ref of refs) {
-      const item = await workItemRepository.findById(ref.id, tx);
-      if (!item || item.status !== 'in_review') continue;
-      const settled = await settleUnlandedOutcome(item, 'cant_land', actor, tx);
-      if (settled.transition) moved.push({ ...settled.transition, workItemId: item.id });
-    }
-    return { withdrawn, moved };
+    return withdrawAndHold(pullRequestId, withdrawPullRequestApprovalGatesOnConflict, actor, tx);
+  },
+
+  /**
+   * {@link withdrawForConflict}'s twin for a member OUT OF DATE with a base that requires
+   * it (Bug MOTIR-12356): the same withdrawal and the same Implemented hold, written
+   * `out_of_date`. The caller has persisted the `behind` reading first, so the re-ask the
+   * withdrawal makes refuses the member.
+   */
+  async withdrawForOutOfDate(
+    pullRequestId: string,
+    actor: ServiceContext | null,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ withdrawn: number; moved: AppliedMove[] }> {
+    return withdrawAndHold(pullRequestId, withdrawPullRequestApprovalGatesOnOutOfDate, actor, tx);
   },
 
   /** The members a push to `baseRef` must re-read. */
@@ -313,7 +340,14 @@ export const pullRequestMergeabilityService = {
    * reconcile tick — one member's host failure never stops the others.
    */
   async settleBaseMembers(workspaceId: string, members: BaseMember[]): Promise<SettleSummary> {
-    const summary: SettleSummary = { unknown: [], conflicted: 0, withdrawn: 0, held: 0, failed: 0 };
+    const summary: SettleSummary = {
+      unknown: [],
+      conflicted: 0,
+      outOfDate: 0,
+      withdrawn: 0,
+      held: 0,
+      failed: 0,
+    };
     for (const member of members) {
       let reading: ChangeRequestMergeability | null;
       try {
@@ -332,13 +366,41 @@ export const pullRequestMergeabilityService = {
         continue;
       }
       const settled = await this.settleReading(workspaceId, member.pullRequestId, reading);
-      if (settled.conflicted) summary.conflicted += 1;
+      if (settled.cannotLand === 'conflicted') summary.conflicted += 1;
+      if (settled.cannotLand === 'out_of_date') summary.outOfDate += 1;
       summary.withdrawn += settled.withdrawn;
       summary.held += settled.moved.length;
     }
     return summary;
   },
 };
+
+/**
+ * The can't-land withdrawal both causes share: lock each delivered card, withdraw its
+ * gates through `withdrawGates` (which writes the cause), and hold a card at `in_review`
+ * at Implemented through `settleUnlandedOutcome`'s `cant_land` arm.
+ */
+async function withdrawAndHold(
+  pullRequestId: string,
+  withdrawGates: (pullRequestId: string, tx: Prisma.TransactionClient) => Promise<number>,
+  actor: ServiceContext | null,
+  tx: Prisma.TransactionClient,
+): Promise<{ withdrawn: number; moved: AppliedMove[] }> {
+  const refs = await resolveDeliveredWorkItems(pullRequestId, tx);
+  // LOCK ORDER — each card's awaiting gates, then the card (ADR §6d amendment, rule 8),
+  // the order `applyStatusTransition` takes them in.
+  for (const ref of refs) await queueExitCardMoves.lockCard(ref.id, tx);
+  const withdrawn = await withdrawGates(pullRequestId, tx);
+  const moved: AppliedMove[] = [];
+  if (!actor) return { withdrawn, moved };
+  for (const ref of refs) {
+    const item = await workItemRepository.findById(ref.id, tx);
+    if (!item || item.status !== 'in_review') continue;
+    const settled = await settleUnlandedOutcome(item, 'cant_land', actor, tx);
+    if (settled.transition) moved.push({ ...settled.transition, workItemId: item.id });
+  }
+  return { withdrawn, moved };
+}
 
 /** The workspace owner — the actor a system status write runs as, the same fallback the
  *  status sync and the queue-exit path use. */

@@ -372,6 +372,34 @@ export async function withdrawPullRequestApprovalGatesOnConflict(
   pullRequestId: string,
   tx: Prisma.TransactionClient,
 ): Promise<number> {
+  return withdrawPullRequestApprovalGatesCannotLand(pullRequestId, 'conflict', tx);
+}
+
+/**
+ * WITHDRAW on OUT OF DATE: the host reports a member `behind` a base branch that requires
+ * branches to be up to date (Bug MOTIR-12356). The CAN'T-LAND class exactly as a conflict
+ * is — the host refuses the merge however green the set is — so it withdraws the same
+ * gates, as `out_of_date`, and the re-ask raises nothing while the reading stands
+ * (`mergeCandidateHead` refuses a member `behind` at its head, `cannotLandAt`). The repair
+ * differs, which is why the cause does: merging the base and pushing replaces the reading,
+ * and the clean answer at the new head with CI green asks again.
+ *
+ * GATES ONLY, for {@link withdrawPullRequestApprovalGatesOnConflict}'s reason; the hold is
+ * `pullRequestMergeabilityService.withdrawForOutOfDate`'s.
+ */
+export async function withdrawPullRequestApprovalGatesOnOutOfDate(
+  pullRequestId: string,
+  tx: Prisma.TransactionClient,
+): Promise<number> {
+  return withdrawPullRequestApprovalGatesCannotLand(pullRequestId, 'out_of_date', tx);
+}
+
+/** The body both can't-land withdrawals share — only the cause they write differs. */
+async function withdrawPullRequestApprovalGatesCannotLand(
+  pullRequestId: string,
+  cause: 'conflict' | 'out_of_date',
+  tx: Prisma.TransactionClient,
+): Promise<number> {
   let withdrawn = 0;
   for (const { workItemId } of await workItemDeliveryRepository.listByPullRequest(
     pullRequestId,
@@ -380,15 +408,15 @@ export async function withdrawPullRequestApprovalGatesOnConflict(
     withdrawn += await approvalGateRepository.supersedeAwaitingByWorkItem(
       workItemId,
       KIND,
-      'conflict',
+      cause,
       tx,
     );
-    await withdrawAgentReview(workItemId, 'conflict', tx);
+    await withdrawAgentReview(workItemId, cause, tx);
     if (await acceptanceNoLongerOwed(workItemId, tx)) {
       await approvalGateRepository.supersedeAwaitingByWorkItem(
         workItemId,
         ACCEPTANCE_KIND,
-        'conflict',
+        cause,
         tx,
       );
     }

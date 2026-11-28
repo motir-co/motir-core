@@ -38,6 +38,7 @@ import { mergeCandidateHead } from '@/lib/services/mergeGates';
 import { pullRequestMergeabilityService } from '@/lib/services/pullRequestMergeabilityService';
 import { raisePullRequestApprovalGate } from '@/lib/services/pullRequestApprovalGates';
 import { resolveRunTargetFor } from '@/lib/services/runTarget';
+import { reconcileGatesFor } from '@/lib/services/gateSetFor';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
 import { _resetInstallationTokenCache } from '@/lib/github/appAuth';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
@@ -942,6 +943,161 @@ describe('a CONFLICTED member is not a merge candidate (MOTIR-5913)', () => {
     expect(await statusOf(item.id)).toBe('in_review');
     expect(await awaitingVersions(item.id)).toEqual(['moooon/acme#33@sha-2']);
     expect((await gatesOf(item.id)).filter((g) => g.state === 'awaiting')).toHaveLength(1);
+  });
+});
+
+// AN OUT-OF-DATE MEMBER IS NOT A MERGE CANDIDATE EITHER (Bug MOTIR-12356). `behind` a base
+// that requires branches to be up to date is refused at the press as surely as `dirty`, and
+// MOTIR-10054 already held the PROMOTION on it — but a card promoted before its base moved was
+// re-asked over the behind head by the next re-ask, and the base-push reading left its
+// question standing. One predicate (`cannotLandAt`) now answers for all three readers.
+describe('an OUT-OF-DATE member is not a merge candidate (MOTIR-12356)', () => {
+  const openGreen = {
+    state: 'open',
+    merged: false,
+    draft: false,
+    repo: { provider: 'github' },
+    headSha: 'sha-a',
+    checkRuns: [
+      {
+        id: 'c1',
+        pullRequestId: 'p1',
+        commitSha: 'sha-a',
+        checkName: 'ci / vitest',
+        conclusion: 'success',
+        status: 'completed',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ],
+  } as unknown as Parameters<typeof mergeCandidateHead>[0] & object;
+
+  it('`behind` AT the head has no merge head; at an OLDER head it is still a candidate', () => {
+    expect(
+      mergeCandidateHead({
+        ...openGreen,
+        mergeableState: 'behind',
+        mergeableStateHeadSha: 'sha-a',
+      }),
+    ).toBeNull();
+    expect(
+      mergeCandidateHead({
+        ...openGreen,
+        mergeableState: 'behind',
+        mergeableStateHeadSha: 'sha-old',
+      }),
+    ).toBe('sha-a');
+  });
+
+  const storeReading = async (number: number, mergeableState: string, headSha: string) =>
+    adminDb.githubPullRequest.update({
+      where: { id: await prId(number) },
+      data: { mergeableState, mergeableStateHeadSha: headSha },
+    });
+  const fixReasonOf = async (workItemId: string) =>
+    (await adminDb.workItem.findUniqueOrThrow({ where: { id: workItemId } })).fixReason;
+
+  it('a card IN REVIEW whose member is stored `behind` at its head is re-asked NOTHING — the reconcile raises no gate over it', async () => {
+    const s = await makeScenario('mg-12356-reask@example.com');
+    const item = await cardWithPrs(s, 'Promoted, then the base moved', [51]);
+    await ci({ conclusion: 'success', headSha: 'sha-a', number: 51 });
+    expect(await statusOf(item.id)).toBe('in_review');
+    // The production state of motir-infra#172: a `behind` reading stored at the head while
+    // the card sits In Review, and the question gone — here withdrawn behind the product's
+    // back so the re-ask is the only thing under test.
+    await storeReading(51, 'behind', 'sha-a');
+    await adminDb.approvalGate.updateMany({
+      where: { workItemId: item.id, state: 'awaiting' },
+      data: { state: 'superseded', supersededCause: 'ci_rerunning' },
+    });
+
+    const raised = await withWorkspaceContext(s.ctx, async (tx) => {
+      const fresh = await tx.workItem.findUniqueOrThrow({ where: { id: item.id } });
+      return reconcileGatesFor(fresh, tx);
+    });
+
+    expect(raised).toEqual([]);
+    expect(await awaitingVersions(item.id)).toEqual([]);
+  });
+
+  it('the RESOLVING PATH end to end: `behind` withdraws the asked gate as `out_of_date` and holds the card; the push that brings it up to date and goes green asks exactly ONCE', async () => {
+    const s = await makeScenario('mg-12356-e2e@example.com');
+    const item = await cardWithPrs(s, 'Out of date then updated', [52]);
+    await ci({ conclusion: 'success', headSha: 'sha-a', number: 52 });
+    expect(await awaitingVersions(item.id)).toEqual(['moooon/acme#52@sha-a']);
+
+    // The base moved, and the host now reports the member behind it at its head.
+    await pullRequestMergeabilityService.settleReading(s.workspace.id, await prId(52), {
+      mergeable: true,
+      mergeableState: 'behind',
+      headSha: 'sha-a',
+    });
+    expect((await gatesOf(item.id)).map((g) => [g.state, g.supersededCause])).toEqual([
+      ['superseded', 'out_of_date'],
+    ]);
+    expect(await statusOf(item.id)).toBe('implemented');
+    expect(await fixReasonOf(item.id)).toBe('out_of_date');
+    // Green again at the SAME commits asks nobody: they are still behind.
+    await ci({ conclusion: 'success', headSha: 'sha-a', number: 52 });
+    expect(await statusOf(item.id)).toBe('implemented');
+    expect(await awaitingVersions(item.id)).toEqual([]);
+
+    // The base is merged in and pushed; CI goes green at the new head.
+    const headRef = `subtask/${item.identifier}-52`;
+    await githubWebhookService.handleEvent(
+      'pull_request',
+      pullRequestPayload('synchronize', 52, headRef, { head: { ref: headRef, sha: 'sha-b' } }),
+    );
+    await ci({ conclusion: 'success', headSha: 'sha-b', number: 52 });
+    expect(await statusOf(item.id)).toBe('implemented');
+
+    stubHostReading({ mergeable: true, mergeableState: 'clean', headSha: 'sha-b' });
+    await runHeadMovedJob(s.workspace.id, 52, 'sha-b');
+
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(await awaitingVersions(item.id)).toEqual(['moooon/acme#52@sha-b']);
+    expect((await gatesOf(item.id)).filter((g) => g.state === 'awaiting')).toHaveLength(1);
+    expect(await fixReasonOf(item.id)).toBeNull();
+  });
+
+  it('a push onto a base that requires it, answered `behind` by the re-read: the job says `out_of_date`, To fix lists it, and green there promotes nothing', async () => {
+    const s = await makeScenario('mg-12356-head@example.com');
+    const item = await cardWithPrs(s, 'Pushed behind a strict base', [53]);
+    const headRef = `subtask/${item.identifier}-53`;
+    await githubWebhookService.handleEvent(
+      'pull_request',
+      pullRequestPayload('synchronize', 53, headRef, { head: { ref: headRef, sha: 'sha-b' } }),
+    );
+
+    stubHostReading({ mergeable: true, mergeableState: 'behind', headSha: 'sha-b' });
+    const { result } = await runHeadMovedJob(s.workspace.id, 53, 'sha-b');
+
+    expect(result).toMatchObject({ outcome: 'out_of_date', passes: 1, promoted: 0 });
+    expect(await fixReasonOf(item.id)).toBe('out_of_date');
+    await ci({ conclusion: 'success', headSha: 'sha-b', number: 53 });
+    expect(await statusOf(item.id)).toBe('implemented');
+    expect(await gatesOf(item.id)).toEqual([]);
+  });
+
+  it('a card IN REVIEW pushed behind a strict base is moved to Implemented, its question withdrawn and held', async () => {
+    const s = await makeScenario('mg-12356-in-review@example.com');
+    const item = await cardWithPrs(s, 'Asked, then pushed behind', [54]);
+    await ci({ conclusion: 'success', headSha: 'sha-a', number: 54 });
+    expect(await statusOf(item.id)).toBe('in_review');
+    const headRef = `subtask/${item.identifier}-54`;
+    await githubWebhookService.handleEvent(
+      'pull_request',
+      pullRequestPayload('synchronize', 54, headRef, { head: { ref: headRef, sha: 'sha-b' } }),
+    );
+    await ci({ conclusion: 'success', headSha: 'sha-b', number: 54 });
+
+    stubHostReading({ mergeable: true, mergeableState: 'behind', headSha: 'sha-b' });
+    const { result } = await runHeadMovedJob(s.workspace.id, 54, 'sha-b');
+
+    expect(result).toMatchObject({ outcome: 'out_of_date', held: 1 });
+    expect(await statusOf(item.id)).toBe('implemented');
+    expect(await awaitingVersions(item.id)).toEqual([]);
+    expect(await fixReasonOf(item.id)).toBe('out_of_date');
   });
 });
 

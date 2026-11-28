@@ -16989,6 +16989,7 @@
         "member_closed": "A pull request closed, so this question was withdrawn.",
         "member_drafted": "A pull request went back to draft, so this question was withdrawn.",
         "conflict": "A pull request conflicts with its base branch, so this question was withdrawn.",
+        "out_of_date": "A pull request is behind its base branch, which requires it to be up to date, so this question was withdrawn.",
         "set_changed": "The pull requests changed, so this question was withdrawn.",
         "pulled_back": "The work was pulled back out of review, so this question was withdrawn.",
         "ci_failed": "The checks on these commits failed, so this question was withdrawn.",
@@ -17286,6 +17287,7 @@
         "portConflict": "{pr} conflicts with {base}, so this question was withdrawn. Nothing was approved.",
         "portConflictNoBase": "{pr} conflicts with its base branch, so this question was withdrawn. Nothing was approved.",
         "citeConflict": "Nobody decided it. A push that resolves the conflict and goes green asks again.",
+        "citeOutOfDate": "Nobody decided it. Once the base branch is merged into it and pushed, Motir asks again when its checks are green.",
         "portQueueFailed": "{pr} left the merge queue for a failure, so this question was withdrawn. Nothing was approved.",
         "citeQueueFailed": "Nobody decided it. A push whose checks go green asks again."
       },

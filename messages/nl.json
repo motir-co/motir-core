@@ -16992,6 +16992,7 @@
         "member_closed": "Er is een pull request gesloten, dus deze vraag is ingetrokken.",
         "member_drafted": "Een pull request is teruggezet naar concept, dus deze vraag is ingetrokken.",
         "conflict": "Een pull request conflicteert met de basisbranch, dus deze vraag is ingetrokken.",
+        "out_of_date": "Een pull request loopt achter op de basisbranch, die eist dat hij bijgewerkt is, dus deze vraag is ingetrokken.",
         "set_changed": "De pull requests zijn gewijzigd, dus deze vraag is ingetrokken.",
         "pulled_back": "Het werk is teruggehaald uit review, dus deze vraag is ingetrokken.",
         "ci_failed": "De checks op deze commits zijn mislukt, dus deze vraag is ingetrokken.",
@@ -17289,6 +17290,7 @@
         "portConflict": "{pr} conflicteert met {base}, dus deze vraag is ingetrokken. Er is niets goedgekeurd.",
         "portConflictNoBase": "{pr} conflicteert met de basisbranch, dus deze vraag is ingetrokken. Er is niets goedgekeurd.",
         "citeConflict": "Niemand heeft erover beslist. Een push die het conflict oplost en groen wordt, vraagt het opnieuw.",
+        "citeOutOfDate": "Niemand heeft erover beslist. Zodra de basisbranch erin is gehaald en gepusht, vraagt Motir het opnieuw wanneer de checks groen zijn.",
         "portQueueFailed": "{pr} heeft de merge-wachtrij verlaten door een fout, dus deze vraag is ingetrokken. Er is niets goedgekeurd.",
         "citeQueueFailed": "Niemand heeft erover beslist. Een push waarvan de checks groen worden, vraagt het opnieuw."
       },

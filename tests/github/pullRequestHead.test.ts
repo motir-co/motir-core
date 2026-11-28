@@ -11,6 +11,9 @@ import {
   pullRequestHead,
 } from '@/lib/github/pullRequestHead';
 import {
+  cannotLandAt,
+  cannotLandAtCurrentHead,
+  cannotLandReasonOf,
   isConflictedAtCurrentHead,
   isMergeabilityOwedAt,
   isMergeabilityOwedAtCurrentHead,
@@ -201,6 +204,49 @@ describe('isOutOfDateAtCurrentHead', () => {
     expect(isOutOfDateAt({ mergeableState: 'behind', mergeableStateHeadSha: null }, null)).toBe(
       false,
     );
+  });
+});
+
+// THE ONE CAN'T-LAND PREDICATE (Bug MOTIR-12356): a conflict or an out-of-date reading at the
+// head, under the same head rule — what the merge candidate, the CI promotion's hold and the
+// mergeability settle all read.
+describe('cannotLandAt / cannotLandAtCurrentHead / cannotLandReasonOf', () => {
+  const at = (mergeableState: string | null, mergeableStateHeadSha: string | null) => ({
+    headSha: B,
+    checkRuns: [run(B, 'success')],
+    mergeableState,
+    mergeableStateHeadSha,
+  });
+
+  it('names `dirty` a conflict and `behind` out of date, at the head', () => {
+    expect(cannotLandAtCurrentHead(at('dirty', B))).toBe('conflicted');
+    expect(cannotLandAtCurrentHead(at('behind', B))).toBe('out_of_date');
+  });
+
+  it('says nothing of a clean, pending, unread or other-head reading', () => {
+    expect(cannotLandAtCurrentHead(at('clean', B))).toBeNull();
+    expect(cannotLandAtCurrentHead(at('unknown', B))).toBeNull();
+    expect(cannotLandAtCurrentHead(at(null, null))).toBeNull();
+    expect(cannotLandAtCurrentHead(at('dirty', A))).toBeNull();
+    expect(cannotLandAtCurrentHead(at('behind', A))).toBeNull();
+  });
+
+  it("with no known head, the reading's own head stands", () => {
+    expect(cannotLandAt({ mergeableState: 'behind', mergeableStateHeadSha: A }, null)).toBe(
+      'out_of_date',
+    );
+    expect(cannotLandAt({ mergeableState: 'dirty', mergeableStateHeadSha: A }, null)).toBe(
+      'conflicted',
+    );
+    expect(cannotLandAt({ mergeableState: 'dirty', mergeableStateHeadSha: null }, null)).toBeNull();
+  });
+
+  it('reads a bare state word without a head rule', () => {
+    expect(cannotLandReasonOf('dirty')).toBe('conflicted');
+    expect(cannotLandReasonOf('behind')).toBe('out_of_date');
+    expect(cannotLandReasonOf('clean')).toBeNull();
+    expect(cannotLandReasonOf('unknown')).toBeNull();
+    expect(cannotLandReasonOf(null)).toBeNull();
   });
 });
 

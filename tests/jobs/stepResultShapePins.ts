@@ -211,10 +211,13 @@ export interface RetiredStepId {
  * new union still holds, so a replay reads exactly as it did.
  */
 export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
+  // Bug MOTIR-12356 WIDENED the outcome by `out_of_date` (a `behind` reading is settled like
+  // a conflict) and KEPT the id: a memo written before it carries one of the older outcomes,
+  // all still in the union, and the job reads only `outcome !== 'unknown'` from it.
   '`head-settle-${pass}`': {
     file: 'lib/jobs/definitions/pullRequestHeadMoved.ts',
     shape:
-      '{ gatesRaised: number; held: number; outcome: "clean" | "conflicted" | "failed" | "skipped" | "unknown"; promoted: number; withdrawn: number }',
+      '{ gatesRaised: number; held: number; outcome: "clean" | "conflicted" | "failed" | "out_of_date" | "skipped" | "unknown"; promoted: number; withdrawn: number }',
   },
   // A merge starts a production release (MOTIR-10031): one try per wait while
   // another release of the application is in flight.
@@ -239,10 +242,10 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ outcome: "posted"; statuses: Array<"failure" | "in_progress" | "inactive" | "pending" | "success"> } | { outcome: "release_not_found" } | { outcome: "up_to_date" }',
   },
-  '`settle-${pass}`': {
+  '`settle-v2-${pass}`': {
     file: 'lib/jobs/definitions/pullRequestBaseMoved.ts',
     shape:
-      '{ conflicted: number; failed: number; held: number; unknown: Array<{ number: number; pullRequestId: string }>; withdrawn: number }',
+      '{ conflicted: number; failed: number; held: number; outOfDate: number; unknown: Array<{ number: number; pullRequestId: string }>; withdrawn: number }',
   },
   'advance-wedged-index-runs': {
     file: 'lib/jobs/definitions/migrateOnboardingSweep.ts',
@@ -1110,6 +1113,13 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
  * table.
  */
 export const RETIRED_STEP_IDS: Record<string, RetiredStepId> = {
+  '`settle-${pass}`': {
+    shape:
+      '{ conflicted: number; failed: number; held: number; unknown: Array<{ number: number; pullRequestId: string }>; withdrawn: number }',
+    supersededBy: '`settle-v2-${pass}`',
+    reason:
+      "Bug MOTIR-12356 added `outOfDate` to the base-branch settle's summary, which the job sums into its total. A memo written before it has no such field, so a run resumed across the deploy would add `undefined`. A pass is safe to repeat (the base-moved job's own header), so the step re-executes under the new id.",
+  },
   'index-fleet-boot-preflight': {
     shape:
       '{ detail: string; reference: string; verdict: "indeterminate" } | { detail: string; reference: string; verdict: "unpullable" } | { detail: string; verdict: "not_applicable" } | { digest: null | string; reference: string; verdict: "bootable" }',

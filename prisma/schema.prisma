@@ -5854,6 +5854,11 @@ enum ApprovalGateSupersedeCause {
   /// `dirty` at its head, found by a base-branch push or at the press (MOTIR-5914,
   /// for bug MOTIR-5907; design/github § 30).
   conflict
+  /// A member pull request is OUT OF DATE with a base branch that requires branches to be
+  /// up to date — the host reports it `behind` at its head, found by a base-branch push,
+  /// a push's re-read, the reconcile tick or at the press (Bug MOTIR-12356). Can't-land
+  /// like `conflict`, but its repair is to merge the base and push, not to resolve.
+  out_of_date
   /// A delivery row joined or left the card.
   set_changed
   /// CI reported a terminal FAILURE at the very commits the gate asked about

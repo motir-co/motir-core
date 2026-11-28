@@ -16992,6 +16992,7 @@
         "member_closed": "Se cerró un pull request, así que esta pregunta se retiró.",
         "member_drafted": "Un pull request volvió a borrador, así que esta pregunta se retiró.",
         "conflict": "Un pull request tiene conflictos con su rama base, así que esta pregunta se retiró.",
+        "out_of_date": "Un pull request va por detrás de su rama base, que exige que esté al día, así que esta pregunta se retiró.",
         "set_changed": "Los pull requests cambiaron, así que esta pregunta se retiró.",
         "pulled_back": "El trabajo se sacó de revisión, así que esta pregunta se retiró.",
         "ci_failed": "Las comprobaciones de estos commits fallaron, así que esta pregunta se retiró.",
@@ -17289,6 +17290,7 @@
         "portConflict": "{pr} tiene conflictos con {base}, así que esta pregunta se retiró. No se aprobó nada.",
         "portConflictNoBase": "{pr} tiene conflictos con su rama base, así que esta pregunta se retiró. No se aprobó nada.",
         "citeConflict": "Nadie la decidió. Un push que resuelva el conflicto y quede en verde vuelve a preguntar.",
+        "citeOutOfDate": "Nadie la decidió. Cuando se incorpore la rama base y se haga push, Motir volverá a preguntar en cuanto sus comprobaciones estén en verde.",
         "portQueueFailed": "{pr} salió de la cola de fusión por un fallo, así que esta pregunta se retiró. No se aprobó nada.",
         "citeQueueFailed": "Nadie la decidió. Un push cuyas comprobaciones queden en verde vuelve a preguntar."
       },

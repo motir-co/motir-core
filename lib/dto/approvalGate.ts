@@ -179,6 +179,9 @@ export type ApprovalGateSupersedeCauseDTO =
   | 'member_closed'
   | 'member_drafted'
   | 'conflict'
+  /** A member is `behind` a base branch that requires branches to be up to date, so the set
+   *  cannot land until the base is merged in and pushed (MOTIR-12356). */
+  | 'out_of_date'
   | 'set_changed'
   | 'pulled_back'
   /** CI reported a terminal FAILURE at the commits the gate asked about (MOTIR-6271). */

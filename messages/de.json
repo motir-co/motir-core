@@ -16992,6 +16992,7 @@
         "member_closed": "Ein Pull Request wurde geschlossen, daher wurde diese Frage zurückgezogen.",
         "member_drafted": "Ein Pull Request ist wieder ein Entwurf, daher wurde diese Frage zurückgezogen.",
         "conflict": "Ein Pull Request steht in Konflikt mit seinem Basis-Branch, daher wurde diese Frage zurückgezogen.",
+        "out_of_date": "Ein Pull Request liegt hinter seinem Basis-Branch, der verlangt, dass er auf dessen Stand ist, daher wurde diese Frage zurückgezogen.",
         "set_changed": "Die Pull Requests haben sich geändert, daher wurde diese Frage zurückgezogen.",
         "pulled_back": "Die Arbeit wurde aus der Prüfung zurückgeholt, daher wurde diese Frage zurückgezogen.",
         "ci_failed": "Die Checks für diese Commits sind fehlgeschlagen, daher wurde diese Frage zurückgezogen.",
@@ -17289,6 +17290,7 @@
         "portConflict": "{pr} steht in Konflikt mit {base}, daher wurde diese Frage zurückgezogen. Es wurde nichts genehmigt.",
         "portConflictNoBase": "{pr} steht in Konflikt mit seinem Basis-Branch, daher wurde diese Frage zurückgezogen. Es wurde nichts genehmigt.",
         "citeConflict": "Niemand hat sie entschieden. Ein Push, der den Konflikt löst und grün wird, fragt erneut.",
+        "citeOutOfDate": "Niemand hat sie entschieden. Sobald der Basis-Branch in ihn geholt und gepusht ist, fragt Motir erneut, wenn seine Checks grün sind.",
         "portQueueFailed": "{pr} hat die Merge-Queue wegen eines Fehlers verlassen, daher wurde diese Frage zurückgezogen. Es wurde nichts genehmigt.",
         "citeQueueFailed": "Niemand hat sie entschieden. Ein Push, dessen Checks grün werden, fragt erneut."
       },

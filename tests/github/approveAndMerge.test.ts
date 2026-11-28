@@ -1258,6 +1258,67 @@ describe('a conflict found AT THE PRESS writes nothing (MOTIR-5915)', () => {
   });
 });
 
+// OUT OF DATE AT THE PRESS IS REFUSED THE SAME WAY (Bug MOTIR-12356). The press-time read
+// goes through `settleReading`, which now withdraws the question over a member `behind` a base
+// that requires it — so the press must refuse before it decides, as it does for a conflict,
+// rather than decide a gate that was withdrawn under it.
+describe('a member OUT OF DATE at the press writes nothing (MOTIR-12356)', () => {
+  function stubReads(answers: Record<number, Partial<ChangeRequestMergeability>>) {
+    return vi.spyOn(github, 'readChangeRequestMergeability').mockImplementation(async (args) => ({
+      mergeable: true,
+      mergeableState: 'clean',
+      headSha: null,
+      ...(answers[args.number] ?? {}),
+    }));
+  }
+
+  it('a `behind` member refuses MERGE_OUT_OF_DATE at the press: nothing approved, the gate withdrawn as `out_of_date`, the card at Implemented and To fix `out_of_date`, no merge attempted', async () => {
+    const { item, approval } = await pressable();
+    stubReads({ 7: { mergeable: true, mergeableState: 'behind', headSha: HEAD_WEB } });
+    const merge = stubHost({
+      7: { outcome: 'merged', commitSha: 'x' },
+      12: { outcome: 'merged', commitSha: 'y' },
+    });
+
+    await expect(
+      pullRequestMergeService.approveAndMerge(
+        { stamp: DECIDED_WITHOUT_A_READER, gateId: approval.id, source: 'ui' },
+        fx.ctx,
+      ),
+    ).rejects.toMatchObject({ tag: 'MERGE_OUT_OF_DATE', atPress: true, conflicts: [] });
+    const gate = await gateRow(approval.id);
+    expect([gate.state, gate.supersededCause, gate.decidedAt]).toEqual([
+      'superseded',
+      'out_of_date',
+      null,
+    ]);
+    const card = await adminDb.workItem.findUniqueOrThrow({ where: { id: item.id } });
+    expect([card.status, card.fixReason]).toEqual(['implemented', 'out_of_date']);
+    expect(merge).not.toHaveBeenCalled();
+  });
+
+  it('a `dirty` member beside a `behind` one is refused as the CONFLICT, which names it', async () => {
+    const { approval } = await pressable();
+    stubReads({
+      7: { mergeable: true, mergeableState: 'behind', headSha: HEAD_WEB },
+      12: { mergeable: false, mergeableState: 'dirty', headSha: HEAD_API },
+    });
+    const merge = stubHost({});
+
+    await expect(
+      pullRequestMergeService.approveAndMerge(
+        { stamp: DECIDED_WITHOUT_A_READER, gateId: approval.id, source: 'ui' },
+        fx.ctx,
+      ),
+    ).rejects.toMatchObject({
+      tag: 'MERGE_CONFLICT',
+      atPress: true,
+      conflicts: [{ pullRequest: 'acme/api#12' }],
+    });
+    expect(merge).not.toHaveBeenCalled();
+  });
+});
+
 // THE PRIMARY PRESS ASKS THE HOST FIRST TOO (Bug MOTIR-7006). A press on a design, decision
 // or acceptance gate decides the approve-to-merge gate beside it and merges — so MOTIR-5915's
 // read has to run on THAT press as well, before the primary is decided. Observed on

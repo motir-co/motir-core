@@ -3,7 +3,7 @@ import { getGitProvider } from '@/lib/git';
 import { providerSupportsMerge } from '@/lib/git/provider';
 import type { GitProviderId } from '@/lib/git/types';
 import { pullRequestHead, prCiStateAtHead } from '@/lib/github/pullRequestHead';
-import { isConflictedAt } from '@/lib/github/mergeability';
+import { cannotLandAt } from '@/lib/github/mergeability';
 import {
   githubPullRequestRepository,
   type GithubPullRequestWithInstallation,
@@ -67,8 +67,15 @@ export interface AutoMergeRequest {
  * ⚠️ AND NEITHER IS A MEMBER THE HOST REPORTS CONFLICTED AT THAT HEAD (MOTIR-5913, for
  * bug MOTIR-5907). A green pull request that no longer combines with its base can only
  * be refused when pressed, so it is asked about nobody — `lib/github/mergeability.ts`
- * holds the rule the three readers share. `null` stays a candidate, for the draft
- * arm's reason: an answer nobody has computed is not a conflict. *
+ * holds the rule the readers share. `null` stays a candidate, for the draft
+ * arm's reason: an answer nobody has computed is not a conflict.
+ *
+ * ⚠️ NOR A MEMBER OUT OF DATE WITH A BASE THAT REQUIRES IT, AT THAT HEAD (Bug
+ * MOTIR-12356). The host refuses a `behind` merge exactly as it refuses a conflicted one,
+ * and the promotion already held it (MOTIR-10054) — but a card promoted BEFORE the base
+ * moved was re-asked over the behind head by the next re-ask (an `agent_review` approval,
+ * a reconcile). Both states are `cannotLandAt`'s, so neither is a candidate.
+ *
  * ⚠️ AND "GREEN AT ITS HEAD" MEANS THE PULL REQUEST'S HEAD (MOTIR-7005). A push that
  * produced no check rows leaves the newest rows at the old commit; that commit is not
  * the pull request, so its green makes nothing a candidate — `prCiStateAtHead` answers
@@ -101,7 +108,7 @@ export function mergeCandidateHead(
     return null;
   }
   const head = pullRequestHead(pr)!;
-  return isConflictedAt(pr, head) ? null : head;
+  return cannotLandAt(pr, head) === null ? head : null;
 }
 
 /**

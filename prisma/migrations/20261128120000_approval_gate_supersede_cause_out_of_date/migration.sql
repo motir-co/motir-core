@@ -1,0 +1,12 @@
+-- Bug MOTIR-12356 — a pull request OUT OF DATE with a base branch that requires branches to
+-- be up to date (`mergeable_state: behind`) cannot land, exactly as a conflicted one cannot:
+-- the host refuses the merge however green its checks are. MOTIR-10054 held the CI promotion
+-- on it and recorded it at the press, but the base-branch push, the reconcile tick and a
+-- push's re-read stored the reading and left the approve-and-merge question standing — and
+-- the next re-ask raised a fresh one over the behind head.
+--
+-- `approval_gate_supersede_cause` is a CLOSED vocabulary with one value per writing path and
+-- no value meaning "unsaid" (§6b, MOTIR-5658), so the new withdrawal owes a new value.
+-- `conflict` would be the nearest lie: nothing conflicts, the branch only has to be brought up
+-- to date. Expand-only.
+ALTER TYPE "approval_gate_supersede_cause" ADD VALUE IF NOT EXISTS 'out_of_date';

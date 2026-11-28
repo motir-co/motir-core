@@ -16992,6 +16992,7 @@
         "member_closed": "Una pull request è stata chiusa, quindi questa domanda è stata ritirata.",
         "member_drafted": "Una pull request è tornata in bozza, quindi questa domanda è stata ritirata.",
         "conflict": "Una pull request è in conflitto con il suo branch di base, quindi questa domanda è stata ritirata.",
+        "out_of_date": "Una pull request è indietro rispetto al suo branch di base, che richiede che sia aggiornata, quindi questa domanda è stata ritirata.",
         "set_changed": "Le pull request sono cambiate, quindi questa domanda è stata ritirata.",
         "pulled_back": "Il lavoro è stato tolto dalla revisione, quindi questa domanda è stata ritirata.",
         "ci_failed": "I controlli su questi commit non sono riusciti, quindi questa domanda è stata ritirata.",
@@ -17289,6 +17290,7 @@
         "portConflict": "{pr} è in conflitto con {base}, quindi questa domanda è stata ritirata. Non è stato approvato nulla.",
         "portConflictNoBase": "{pr} è in conflitto con il suo branch di base, quindi questa domanda è stata ritirata. Non è stato approvato nulla.",
         "citeConflict": "Nessuno l’ha decisa. Un push che risolve il conflitto e diventa verde la ripropone.",
+        "citeOutOfDate": "Nessuno l’ha decisa. Quando il branch di base sarà integrato e inviato con un push, Motir la riproporrà appena i suoi controlli saranno verdi.",
         "portQueueFailed": "{pr} è uscita dalla coda di merge per un errore, quindi questa domanda è stata ritirata. Non è stato approvato nulla.",
         "citeQueueFailed": "Nessuno l’ha decisa. Un push i cui controlli diventano verdi la ripropone."
       },

@@ -281,6 +281,39 @@ describe('§12.2 — a green set with the switch on asks the REVIEW, not the mer
   });
 });
 
+// A PASS OVER A SET THAT CANNOT LAND ASKS NOBODY (Bug MOTIR-12356). Observed on
+// motir-infra#172: the base moved while the review was awaiting, the base-push read stored
+// `behind` at the head, and 76 ms after the agent's pass a person was asked to approve a merge
+// GitHub could only refuse as out of date. The pass re-asks through `mergeCandidateHead`,
+// which now refuses a member `behind` at its head as it refuses a `dirty` one.
+describe('§12.4 — a pass over a member OUT OF DATE at its head raises no merge gate (MOTIR-12356)', () => {
+  it('the agent’s PASS is recorded, and no approve-and-merge gate is raised over the behind head', async () => {
+    const { s, item, review } = await reviewing('pass-behind', 69);
+    // The stored reading alone — the state the production row was in when the pass landed.
+    await adminDb.githubPullRequest.updateMany({
+      where: { number: 69 },
+      data: { mergeableState: 'behind', mergeableStateHeadSha: 'sha-a' },
+    });
+
+    const result = await agentVerdict(s, review.id, version(69, 'sha-a'), 'pass');
+
+    expect(result.gate.state).toBe('approved');
+    expect(await gatesOf(item.id, MERGE)).toHaveLength(0);
+  });
+
+  it('a `dirty` reading holds the same pass the same way — one predicate for both', async () => {
+    const { s, item, review } = await reviewing('pass-dirty', 70);
+    await adminDb.githubPullRequest.updateMany({
+      where: { number: 70 },
+      data: { mergeableState: 'dirty', mergeableStateHeadSha: 'sha-a' },
+    });
+
+    await agentVerdict(s, review.id, version(70, 'sha-a'), 'pass');
+
+    expect(await gatesOf(item.id, MERGE)).toHaveLength(0);
+  });
+});
+
 describe('§12.4 — what each decision does', () => {
   it('the agent’s PASS raises exactly one approve-and-merge gate at the SAME version', async () => {
     const { s, item, review } = await reviewing('pass', 64);

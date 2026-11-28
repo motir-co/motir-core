@@ -16992,6 +16992,7 @@
         "member_closed": "Um pull request foi fechado, então esta pergunta foi retirada.",
         "member_drafted": "Um pull request voltou para rascunho, então esta pergunta foi retirada.",
         "conflict": "Um pull request tem conflito com o branch base, então esta pergunta foi retirada.",
+        "out_of_date": "Um pull request está atrás do branch base, que exige que ele esteja atualizado, então esta pergunta foi retirada.",
         "set_changed": "Os pull requests mudaram, então esta pergunta foi retirada.",
         "pulled_back": "O trabalho foi retirado da revisão, então esta pergunta foi retirada.",
         "ci_failed": "As verificações destes commits falharam, então esta pergunta foi retirada.",
@@ -17289,6 +17290,7 @@
         "portConflict": "{pr} tem conflito com {base}, então esta pergunta foi retirada. Nada foi aprovado.",
         "portConflictNoBase": "{pr} tem conflito com o branch base, então esta pergunta foi retirada. Nada foi aprovado.",
         "citeConflict": "Ninguém a decidiu. Um push que resolva o conflito e fique verde pergunta novamente.",
+        "citeOutOfDate": "Ninguém a decidiu. Depois que o branch base for trazido para ele e enviado com push, o Motir perguntará novamente quando as verificações estiverem verdes.",
         "portQueueFailed": "{pr} saiu da fila de merge por uma falha, então esta pergunta foi retirada. Nada foi aprovado.",
         "citeQueueFailed": "Ninguém a decidiu. Um push cujas verificações fiquem verdes pergunta novamente."
       },
