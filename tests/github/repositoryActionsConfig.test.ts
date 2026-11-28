@@ -117,6 +117,21 @@ describe('deleteSecret', () => {
   });
 });
 
+describe('hasSecret (MOTIR-12357)', () => {
+  it('answers presence only — true after a write, false once gone — and throws on a refusal', async () => {
+    expect(await repositoryActionsConfigClient.hasSecret(REPO, 'S')).toBe(false);
+    await repositoryActionsConfigClient.putSecret(REPO, 'S', TOKEN);
+    expect(await repositoryActionsConfigClient.hasSecret(REPO, 'S')).toBe(true);
+    await repositoryActionsConfigClient.deleteSecret(REPO, 'S');
+    expect(await repositoryActionsConfigClient.hasSecret(REPO, 'S')).toBe(false);
+    github.failNext('GET', '/secrets/S', 403);
+    await expect(repositoryActionsConfigClient.hasSecret(REPO, 'S')).rejects.toMatchObject({
+      code: 'REPOSITORY_ACTIONS_CONFIG_FAILED',
+      status: 403,
+    });
+  });
+});
+
 describe('ensureVariable and deleteVariable', () => {
   it('creates, leaves unchanged, then corrects a drifted value', async () => {
     expect(await repositoryActionsConfigClient.ensureVariable(REPO, 'V', 'fly')).toBe('created');

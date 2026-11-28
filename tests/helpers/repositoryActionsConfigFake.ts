@@ -102,6 +102,12 @@ export function createRepositoryActionsConfigFake(): RepositoryActionsConfigFake
           held.set(name, sodium.to_string(opened));
           return new Response(null, { status: existed ? 204 : 201 });
         }
+        if (method === 'GET' && name) {
+          // GitHub answers a secret's metadata, never its value.
+          return held.has(name)
+            ? json(200, { name, created_at: '2026-11-28T00:00:00Z' })
+            : json(404, { message: 'Not Found' });
+        }
         if (method === 'DELETE' && name) {
           if (!held.delete(name)) return json(404, { message: 'Not Found' });
           return new Response(null, { status: 204 });

@@ -57,10 +57,10 @@ import type {
 //             nothing into the repository, and the token is written to no row and no
 //             log line.
 //   HOSTED    (a repository Motir hosts) — Motir mints, installs and keeps the
-//             credential itself (`scipUploadMaintenanceService`, MOTIR-12357). A
-//             person's mint or revoke is refused `scip_upload_credential_managed_by_motir`
-//             after the permission check and before any outbound call; the list
-//             answers read-only, marking the credential the row records as installed.
+//             credential itself (`scipUploadManagedCredentialService`, MOTIR-12357),
+//             and it has no person-facing surface: a person's mint, list and revoke
+//             are refused `scip_upload_credential_managed_by_motir` after the
+//             permission check and before any outbound call.
 //
 // The takeover saga's step (`removeFromRepository`) ends Motir's hold on a hosted
 // repository's credential before the transfer: the Actions values go, then every

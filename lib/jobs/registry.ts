@@ -74,6 +74,7 @@ import { planTargetLockSweep } from './definitions/planTargetLockSweep';
 import { impersonationExpirySweep } from './definitions/impersonationExpirySweep';
 import { supervisionSweep } from './definitions/supervisionSweep';
 import { abandonedPlanSweep } from './definitions/abandonedPlanSweep';
+import { scipUploadCredentialMaintenance } from './definitions/scipUploadCredentialMaintenance';
 import { codeGraphDriftSweep } from './definitions/codeGraphDriftSweep';
 import { previewEnablementSweep } from './definitions/previewEnablementSweep';
 import { previewEffect, previewReaper, previewStart } from './definitions/previewLifecycle';
@@ -215,6 +216,8 @@ export const jobDefinitions = [
   supervisionSweep,
   abandonedPlanSweep,
   codeGraphDriftSweep,
+  // Motir keeps a hosted repository's SCIP upload credential (MOTIR-12357).
+  scipUploadCredentialMaintenance,
   // The preview enablement sweep (Story MOTIR-5766 · MOTIR-5775).
   previewEnablementSweep,
   // The preview lifecycle (Story MOTIR-5766 · MOTIR-5776).
