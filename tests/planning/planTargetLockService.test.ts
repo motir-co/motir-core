@@ -670,6 +670,137 @@ describe('release', () => {
   });
 });
 
+describe('every to-do category target is parked, and its release restores it (MOTIR-12355)', () => {
+  // THE RULE BOTH PLANNERS NOW STATE: a target whose status is in the TO-DO
+  // CATEGORY goes to `planning` when a pass opens on it. Both claim doors take
+  // that category, and `blocked` is a label rather than a lock (readiness is
+  // computed from edges), so a Blocked card whose blockers close mid-pass is
+  // claimable — and buildable against the shape being replaced — unless the pass
+  // parks it. The runbook planner (motir-meta plan.py) left a Blocked target
+  // unparked on a stale "no edge into planning" table; the hosted session never
+  // did, and these cases pin that it does not start to.
+  //
+  // `blocked` is reached through the default workflow's own edges, and
+  // `blocked → planning` is one of the re-planning edges MOTIR-5643 added. A
+  // project's OWN to-do category status counts too — and the park is asked of
+  // that project's graph (`shouldHoldStatus`), so the custom case carries its
+  // edge into `planning` the way a project configuring one would.
+
+  /** A custom to-do category status, with `todo → it`, and — unless `toPlanning`
+   *  is false — `it → planning`. The project is `restricted`, the default. */
+  async function customTodoStatus(key: string, toPlanning = true) {
+    const idOf = async (k: string) =>
+      (
+        await adminDb.workflowStatus.findFirstOrThrow({
+          where: { projectId: fx.projectId, key: k },
+        })
+      ).id;
+    const custom = await adminDb.workflowStatus.create({
+      data: {
+        workspaceId: fx.workspaceId,
+        projectId: fx.projectId,
+        key,
+        label: key,
+        category: 'todo',
+        position: 'a0V',
+      },
+    });
+    const edge = (fromStatusId: string, toStatusId: string) =>
+      adminDb.workflowTransition.create({
+        data: { workspaceId: fx.workspaceId, projectId: fx.projectId, fromStatusId, toStatusId },
+      });
+    await edge(await idOf('todo'), custom.id);
+    if (toPlanning) await edge(custom.id, await idOf(PLANNING_STATUS_KEY));
+  }
+
+  async function storyAt(status: string) {
+    const story = await makeItem('story', `Invoices at ${status}`);
+    if (status !== 'todo') await workItemsService.updateStatus(story.id, status, fx.ctx);
+    expect(await statusOf(story.id)).toBe(status);
+    return story;
+  }
+
+  it.each([['todo'], ['blocked'], ['triage']])(
+    'opening a session on a target at `%s` parks it at `planning`, and the release gives `%s` back',
+    { timeout: DB_TEST_TIMEOUT_MS },
+    async (status) => {
+      if (status === 'triage') await customTodoStatus('triage');
+      const category = await adminDb.workflowStatus.findFirstOrThrow({
+        where: { projectId: fx.projectId, key: status },
+      });
+      expect(category.category).toBe('todo');
+      const story = await storyAt(status);
+
+      const session = await makeSession('A', [story.identifier]);
+      const outcomes = await planTargetLockService.acquireForScope(
+        session.id,
+        [story.identifier],
+        ctxFor(fx),
+      );
+
+      expect(outcomes).toEqual([
+        expect.objectContaining({ disposition: 'acquired', statusHeld: true }),
+      ]);
+      expect(await statusOf(story.id)).toBe(PLANNING_STATUS_KEY);
+      expect(await lockRow(story.id)).toMatchObject({
+        sessionId: session.id,
+        priorStatus: status,
+        statusHeld: true,
+      });
+
+      const released = await planTargetLockService.releaseForSession(session.id, ctxFor(fx));
+      expect(released).toEqual([{ workItemId: story.id, outcome: 'restored' }]);
+      expect(await statusOf(story.id)).toBe(status);
+      expect(await lockRow(story.id)).toBeNull();
+    },
+  );
+
+  it(
+    'a parked Blocked target is out of the dispatch claim for as long as the session holds it',
+    { timeout: DB_TEST_TIMEOUT_MS },
+    async () => {
+      const story = await storyAt('blocked');
+      const session = await makeSession('A', [story.identifier]);
+      await planTargetLockService.acquireForScope(session.id, [story.identifier], ctxFor(fx));
+
+      const claim = await workItemsService.claimWorkItem(fx.projectId, story.identifier, fx.ctx);
+      expect(claim.outcome).toBe('not_claimable');
+
+      await planTargetLockService.releaseForSession(session.id, ctxFor(fx));
+      expect(await statusOf(story.id)).toBe('blocked');
+    },
+  );
+
+  it(
+    'a custom to-do status the project gave NO edge into `planning` is held, not moved',
+    { timeout: DB_TEST_TIMEOUT_MS },
+    async () => {
+      // The project's graph is the authority on a status it defined itself: the
+      // lease still holds the target exclusively, and nothing walks it through
+      // another status to reach `planning` (`shouldHoldStatus`).
+      await customTodoStatus('intake', false);
+      const story = await storyAt('intake');
+      const session = await makeSession('A', [story.identifier]);
+
+      const outcomes = await planTargetLockService.acquireForScope(
+        session.id,
+        [story.identifier],
+        ctxFor(fx),
+      );
+
+      expect(outcomes).toEqual([
+        expect.objectContaining({ disposition: 'acquired', statusHeld: false }),
+      ]);
+      expect(await statusOf(story.id)).toBe('intake');
+      expect(await lockRow(story.id)).toMatchObject({ sessionId: session.id, statusHeld: false });
+      await expect(
+        planTargetLockService.releaseForSession(session.id, ctxFor(fx)),
+      ).resolves.toEqual([{ workItemId: story.id, outcome: 'left_as_is' }]);
+      expect(await statusOf(story.id)).toBe('intake');
+    },
+  );
+});
+
 describe('the heartbeat', () => {
   it(
     'pushes the session lease out so a long conversation is not swept',
