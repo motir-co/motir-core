@@ -19,9 +19,8 @@ import {
   type DeliveredPullRequest,
 } from './deliveryVerdict';
 import {
-  isConflictedAtCurrentHead,
+  cannotLandAtCurrentHead,
   isMergeabilityOwedAtCurrentHead,
-  isOutOfDateAtCurrentHead,
 } from '@/lib/github/mergeability';
 import { deliverySetIsGreen, deliveryStateForPromotion } from '@/lib/workItems/deliverySet';
 import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
@@ -356,11 +355,12 @@ function heldByDraft(byId: Map<string, DeliveredPullRequest>, status: string): b
 function heldByConflict(byId: Map<string, DeliveredPullRequest>): boolean {
   for (const pr of byId.values()) {
     if (pr.state !== 'open' || pr.merged) continue;
-    if (isConflictedAtCurrentHead(pr) || isMergeabilityOwedAtCurrentHead(pr)) return true;
-    // ⚠️ AND SO IS A MEMBER OUT OF DATE WITH A BASE THAT REQUIRES IT (Bug MOTIR-10054):
-    // the host refuses its merge however green it is, so it is brought up to date — by a
-    // push, which re-reads it — before anybody is asked. To fix lists it meanwhile.
-    if (isOutOfDateAtCurrentHead(pr)) return true;
+    // `dirty` OR — Bug MOTIR-10054 — `behind` a base that requires branches to be up to
+    // date: the host refuses either merge however green it is, so it is brought up to
+    // date by a push, which re-reads it, before anybody is asked. To fix lists it
+    // meanwhile. One predicate, the one the merge candidate and the settle read too
+    // (MOTIR-12356).
+    if (cannotLandAtCurrentHead(pr) !== null || isMergeabilityOwedAtCurrentHead(pr)) return true;
   }
   return false;
 }

@@ -39,7 +39,7 @@ export const DECISION_GATE_KINDS = ['decision_approval', 'decision_confirmation'
  * The supersede causes that mean the DOCUMENT CHANGED under an awaiting gate — a
  * republish of the page (or a confirmation body whose stamp moved), and a push that
  * moved a file decision's head. Every other cause (`pulled_back`, `ci_failed`,
- * `ci_rerunning`, `conflict`, `member_closed`, `member_drafted`, `set_changed`,
+ * `ci_rerunning`, `conflict`, `out_of_date`, `member_closed`, `member_drafted`, `set_changed`,
  * `withdrawn`, `unknown`) withdraws the SAME question and is not a correction.
  */
 export const CORRECTING_SUPERSEDE_CAUSES: ReadonlySet<string> = new Set([

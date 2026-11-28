@@ -36,14 +36,25 @@ export const pullRequestBaseMoved = defineJob(
     let pending = await ctx.step.run('list-members', () =>
       services.pullRequestMergeability.listBaseMembers(data),
     );
-    const total = { members: pending.length, conflicted: 0, withdrawn: 0, held: 0, failed: 0 };
+    const total = {
+      members: pending.length,
+      conflicted: 0,
+      outOfDate: 0,
+      withdrawn: 0,
+      held: 0,
+      failed: 0,
+    };
     for (let pass = 0; pass <= BASE_MOVED_RETRY_WAITS_MS.length && pending.length > 0; pass++) {
       if (pass > 0) await ctx.step.sleep(`wait-${pass}`, BASE_MOVED_RETRY_WAITS_MS[pass - 1]!);
       const members = pending;
-      const summary = await ctx.step.run(`settle-${pass}`, () =>
+      // `settle-v2-`: the result gained `outOfDate` (Bug MOTIR-12356), so a memo written
+      // before it would add `undefined` to the total. A pass is safe to repeat (above), so a
+      // resumed run re-executing it under the new id is the correct cost.
+      const summary = await ctx.step.run(`settle-v2-${pass}`, () =>
         services.pullRequestMergeability.settleBaseMembers(data.workspaceId, members),
       );
       total.conflicted += summary.conflicted;
+      total.outOfDate += summary.outOfDate;
       total.withdrawn += summary.withdrawn;
       total.held += summary.held;
       total.failed += summary.failed;

@@ -768,6 +768,9 @@ export const PRESS_READ_RETRY_WAITS_MS = [1_000, 1_000] as const;
  *    (`pullRequestMergeabilityService.settleReading`), and the press is refused
  *    `MERGE_CONFLICT` marked `atPress` — nothing was decided, so a reload shows the
  *    withdrawn frame, never the awaiting one;
+ *  · `behind` a base that requires branches to be up to date → the same, as `out_of_date`
+ *    (Bug MOTIR-12356): stored, withdrawn and held by `settleReading`, and the press refused
+ *    `MERGE_OUT_OF_DATE` marked `atPress`;
  *  · `mergeable: null` → asked again {@link PRESS_READ_RETRY_WAITS_MS}, then the press
  *    PROCEEDS: "not computed" is never a conflict, and the post-merge classification still
  *    catches one that appears between this read and the merge;
@@ -840,13 +843,17 @@ async function refusePrimaryPressOnConflict(gateId: string, ctx: ServiceContext)
 }
 
 /** Ask the host about every open member of `deliveries`, settle each computed reading, and
- *  refuse the press on `gateId` with `MERGE_CONFLICT` `atPress` when any member conflicts. */
+ *  refuse the press on `gateId` with `MERGE_CONFLICT` `atPress` when any member conflicts —
+ *  else with `MERGE_OUT_OF_DATE` `atPress` when any member is `behind` a base that requires
+ *  it (Bug MOTIR-12356): `settleReading` has withdrawn the question for either, so the
+ *  press decides nothing and says why rather than meeting a withdrawn gate. */
 async function refuseIfMembersConflict(
   gateId: string,
   deliveries: Awaited<ReturnType<typeof workItemDeliveryRepository.listByWorkItemWithChecks>>,
   ctx: ServiceContext,
 ): Promise<void> {
   const conflicts: MergeConflictMember[] = [];
+  let outOfDate = false;
   for (const delivery of deliveries) {
     if (delivery.pullRequest.state !== 'open' || delivery.pullRequest.merged) continue;
     const reading = await readAtPress(delivery.githubPullRequestId);
@@ -856,15 +863,19 @@ async function refuseIfMembersConflict(
       delivery.githubPullRequestId,
       reading,
     );
-    if (settled.conflicted) {
+    if (settled.cannotLand === 'conflicted') {
       conflicts.push({
         pullRequest: `${delivery.repo.owner}/${delivery.repo.name}#${delivery.pullRequest.number}`,
         baseRef: delivery.pullRequest.baseRef,
       });
     }
+    if (settled.cannotLand === 'out_of_date') outOfDate = true;
   }
   if (conflicts.length > 0) {
     throw new ApprovalGateMergeRefusedError(gateId, 'MERGE_CONFLICT', { atPress: true, conflicts });
+  }
+  if (outOfDate) {
+    throw new ApprovalGateMergeRefusedError(gateId, 'MERGE_OUT_OF_DATE', { atPress: true });
   }
 }
 

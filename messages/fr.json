@@ -16992,6 +16992,7 @@
         "member_closed": "Une pull request a été fermée, cette question a donc été retirée.",
         "member_drafted": "Une pull request est repassée en brouillon, cette question a donc été retirée.",
         "conflict": "Une pull request est en conflit avec sa branche de base, cette question a donc été retirée.",
+        "out_of_date": "Une pull request est en retard sur sa branche de base, qui exige qu'elle soit à jour, cette question a donc été retirée.",
         "set_changed": "Les pull requests ont changé, cette question a donc été retirée.",
         "pulled_back": "Le travail a été retiré de la revue, cette question a donc été retirée.",
         "ci_failed": "Les vérifications sur ces commits ont échoué, cette question a donc été retirée.",
@@ -17289,6 +17290,7 @@
         "portConflict": "{pr} est en conflit avec {base}, cette question a donc été retirée. Rien n'a été approuvé.",
         "portConflictNoBase": "{pr} est en conflit avec sa branche de base, cette question a donc été retirée. Rien n'a été approuvé.",
         "citeConflict": "Personne ne l'a tranchée. Un push qui résout le conflit et passe au vert reposera la question.",
+        "citeOutOfDate": "Personne ne l'a tranchée. Une fois la branche de base intégrée et poussée, Motir reposera la question quand ses vérifications seront au vert.",
         "portQueueFailed": "{pr} est sortie de la file de fusion à la suite d'un échec, cette question a donc été retirée. Rien n'a été approuvé.",
         "citeQueueFailed": "Personne ne l'a tranchée. Un push dont les vérifications passent au vert reposera la question."
       },

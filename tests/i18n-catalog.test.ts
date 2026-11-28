@@ -838,6 +838,8 @@ const BANNED_WORD_ALLOWLIST: Partial<Record<Locale, Record<string, string>>> = {
       'problem — 出了问题 / 有问题 / 遇到问题, not a work item',
     'approvalGate.withdrawn.cause.conflict':
       'problem — 出了问题 / 有问题 / 遇到问题, not a work item',
+    'approvalGate.withdrawn.cause.out_of_date':
+      'problem — 出了问题 / 有问题 / 遇到问题, not a work item',
     'approvalGate.withdrawn.cause.set_changed':
       'problem — 出了问题 / 有问题 / 遇到问题, not a work item',
     'approvalGate.withdrawn.cause.pulled_back':

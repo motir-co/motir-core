@@ -269,6 +269,30 @@ describe('`ci_rerunning` — the set left green without going red', () => {
   });
 });
 
+// `out_of_date` (Bug MOTIR-12356): a member is `behind` a base that requires branches to be up
+// to date. Its own sentence (never `conflict`'s: nothing conflicts), naming nobody — the rows
+// carry no out-of-date flag — and a cite that says what asks again: the base merged in and
+// pushed, then green. Not the plain re-ask on green, which these commits can never reach.
+describe('`out_of_date` — a member behind a base that requires it', () => {
+  it('says what the cause records, and cites the merge-the-base re-ask while a member is open', () => {
+    expect(copyFor('out_of_date', [open(CORE), open(AI)])).toEqual({
+      meta: pra('meta.withdrawnUnknown', { count: 2 }),
+      sentence: gate('withdrawn.cause.out_of_date'),
+      cite: pra('withdrawn.citeOutOfDate'),
+    });
+  });
+
+  it('with no member left open, the shared cite — nothing is left to bring up to date', () => {
+    expect(copyFor('out_of_date', [closed(CORE)]).cite).toEqual(gate('withdrawn.portCite'));
+  });
+
+  it('on a done-category card the cite is the shared one', () => {
+    expect(copyFor('out_of_date', [open(CORE)], { terminal: true }).cite).toEqual(
+      gate('withdrawn.portCite'),
+    );
+  });
+});
+
 // THE REVIEW PATH'S CAUSES HAVE WORDS (Story MOTIR-10327 · MOTIR-10345): a gate the review
 // agent withdrew — the gate switched off, or a send-back at the asked version — reads
 // `withdrawn.cause.<cause>` like every other cause. Found by the story's recording, where the

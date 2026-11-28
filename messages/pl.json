@@ -16992,6 +16992,7 @@
         "member_closed": "Pull request został zamknięty, więc to pytanie zostało wycofane.",
         "member_drafted": "Pull request wrócił do wersji roboczej, więc to pytanie zostało wycofane.",
         "conflict": "Pull request jest w konflikcie ze swoją gałęzią bazową, więc to pytanie zostało wycofane.",
+        "out_of_date": "Pull request pozostaje w tyle za swoją gałęzią bazową, która wymaga, aby był aktualny, więc to pytanie zostało wycofane.",
         "set_changed": "Zmienił się zestaw pull requestów, więc to pytanie zostało wycofane.",
         "pulled_back": "Praca została wycofana z przeglądu, więc to pytanie zostało wycofane.",
         "ci_failed": "Testy tych commitów nie powiodły się, więc to pytanie zostało wycofane.",
@@ -17289,6 +17290,7 @@
         "portConflict": "{pr} jest w konflikcie z {base}, więc to pytanie zostało wycofane. Nic nie zostało zatwierdzone.",
         "portConflictNoBase": "{pr} jest w konflikcie ze swoją gałęzią bazową, więc to pytanie zostało wycofane. Nic nie zostało zatwierdzone.",
         "citeConflict": "Nikt o nim nie zdecydował. Wypchnięcie, które rozwiąże konflikt i będzie zielone, spowoduje ponowne pytanie.",
+        "citeOutOfDate": "Nikt o nim nie zdecydował. Gdy gałąź bazowa zostanie do niego wprowadzona i wypchnięta, Motir zapyta ponownie, kiedy testy będą zielone.",
         "portQueueFailed": "{pr} opuścił kolejkę scalania z powodu błędu, więc to pytanie zostało wycofane. Nic nie zostało zatwierdzone.",
         "citeQueueFailed": "Nikt o nim nie zdecydował. Wypchnięcie, którego testy będą zielone, spowoduje ponowne pytanie."
       },

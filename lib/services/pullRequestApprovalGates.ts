@@ -398,6 +398,49 @@ export async function withdrawPullRequestApprovalGatesOnConflict(
 }
 
 /**
+ * WITHDRAW on OUT OF DATE: the host reports a member `behind` a base branch that requires
+ * branches to be up to date (Bug MOTIR-12356). The CAN'T-LAND class exactly as a conflict
+ * is — the host refuses the merge however green the set is — so it withdraws the same
+ * gates, as `out_of_date`, and the re-ask raises nothing while the reading stands
+ * (`mergeCandidateHead` refuses a member `behind` at its head, `cannotLandAt`). The repair
+ * differs, which is why the cause does: merging the base and pushing replaces the reading,
+ * and the clean answer at the new head with CI green asks again.
+ *
+ * GATES ONLY, for {@link withdrawPullRequestApprovalGatesOnConflict}'s reason; the hold is
+ * `pullRequestMergeabilityService.withdrawForOutOfDate`'s.
+ */
+export async function withdrawPullRequestApprovalGatesOnOutOfDate(
+  pullRequestId: string,
+  tx: Prisma.TransactionClient,
+): Promise<number> {
+  // Each cause is written as a literal at its own call site — the supersede-cause guard
+  // (`tests/approvalGates/supersedeCause.test.ts`) holds every withdrawal to that.
+  let withdrawn = 0;
+  for (const { workItemId } of await workItemDeliveryRepository.listByPullRequest(
+    pullRequestId,
+    tx,
+  )) {
+    withdrawn += await approvalGateRepository.supersedeAwaitingByWorkItem(
+      workItemId,
+      KIND,
+      'out_of_date',
+      tx,
+    );
+    await withdrawAgentReview(workItemId, 'out_of_date', tx);
+    if (await acceptanceNoLongerOwed(workItemId, tx)) {
+      await approvalGateRepository.supersedeAwaitingByWorkItem(
+        workItemId,
+        ACCEPTANCE_KIND,
+        'out_of_date',
+        tx,
+      );
+    }
+    await reraiseAfterWithdrawal(workItemId, tx);
+  }
+  return withdrawn;
+}
+
+/**
  * WITHDRAW on a RED BUILD: CI reported a terminal FAILURE at the commits the question was
  * asked about (MOTIR-6271; `approval-gates.md` §8's amendment, decision 2).
  *

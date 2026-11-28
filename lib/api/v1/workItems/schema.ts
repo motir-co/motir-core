@@ -1722,6 +1722,7 @@ const APPROVAL_GATE_SUPERSEDE_CAUSE_VALUES = [
   'member_closed',
   'member_drafted',
   'conflict',
+  'out_of_date',
   'set_changed',
   'pulled_back',
   'ci_failed',

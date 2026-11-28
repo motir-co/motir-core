@@ -178,6 +178,17 @@ export function withdrawnMergeCopy({
               cite: pra('withdrawn.citeConflict'),
             };
       }
+      case 'out_of_date':
+        // A MEMBER BEHIND A BASE THAT REQUIRES IT TO BE UP TO DATE (Bug MOTIR-12356). The
+        // rows carry no out-of-date flag (`WithdrawnMember` draws the Development block, and
+        // its `conflicted` is the conflict pill alone), so the sentence says what the CAUSE
+        // records and names nobody. The cite says what asks again: not a green check at
+        // these commits — the host refuses them however green — but the base merged in and
+        // pushed, then green. With nothing left open, the shared *Nobody decided it.*
+        return {
+          ...unrecorded('out_of_date'),
+          cite: open.length > 0 ? pra('withdrawn.citeOutOfDate') : gate('withdrawn.portCite'),
+        };
       case 'ci_failed':
         // A RED BUILD AT THE ASKED-ABOUT COMMITS (MOTIR-6271). The members carry no CI
         // verdict on this row — `WithdrawnMember` is what the Development block draws, and

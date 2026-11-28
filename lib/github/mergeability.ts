@@ -1,9 +1,11 @@
 // THE HOST'S MERGEABILITY, READ ONE WAY (MOTIR-5913, for bug MOTIR-5907).
 //
 // `GithubPullRequest.mergeableState` is GitHub's answer to *can this merge into its
-// base right now?*, stored with the head it was read at. Three readers act on it — the
-// merge-candidate predicate (`mergeCandidateHead`), CI promotion (`isPromotable`) and
-// `motir fix`'s repair predicate — and they must agree, so the rule lives here once.
+// base right now?*, stored with the head it was read at. Four readers act on it — the
+// merge-candidate predicate (`mergeCandidateHead`), CI promotion (`isPromotable`), the
+// mergeability settle that withdraws the question (`settleReading`) and `motir fix`'s
+// repair predicate — and they must agree, so the rule lives here once: the first three
+// read {@link cannotLandAt} (MOTIR-12356).
 //
 // ⚠️ A CONFLICT IS `dirty` AT THE MEMBER'S CURRENT HEAD, AND NOTHING ELSE. `null` is
 // "not asked / not computed yet" and is never a conflict (the MOTIR-5699 rule for
@@ -76,6 +78,53 @@ export function isOutOfDateAt(pr: StoredMergeability, headSha: string | null): b
 /** {@link isOutOfDateAt} at the pull request's head ({@link pullRequestHead}). */
 export function isOutOfDateAtCurrentHead(pr: StoredMergeability & PullRequestHeadSlice): boolean {
   return isOutOfDateAt(pr, pullRequestHead(pr));
+}
+
+/** Why the host will refuse to merge a pull request whatever its checks say. */
+export type CannotLandReason = 'conflicted' | 'out_of_date';
+
+/**
+ * The can't-land reason a stored state WORD names, or null — `dirty` is a conflict,
+ * `behind` is out of date, and every other word (a clean answer, `unknown`, `null`) is
+ * neither. The head rule is the caller's: {@link cannotLandAt} applies it to a stored row,
+ * and the mergeability service applies it to a reading it has just stored at its head.
+ */
+export function cannotLandReasonOf(mergeableState: string | null): CannotLandReason | null {
+  if (mergeableState === CONFLICTED_MERGEABLE_STATE) return 'conflicted';
+  if (mergeableState === OUT_OF_DATE_MERGEABLE_STATE) return 'out_of_date';
+  return null;
+}
+
+/**
+ * THE ONE CAN'T-LAND PREDICATE (Bug MOTIR-12356) — why the stored reading says this pull
+ * request cannot merge AT `headSha`, or null when it says nothing of the kind. It is
+ * {@link isConflictedAt} or {@link isOutOfDateAt}, read once, under their shared head rule.
+ *
+ * ⚠️ EVERY READER THAT DECIDES WHETHER THE SET CAN LAND READS THIS, NOT ITS HALVES. The
+ * merge candidate (`mergeCandidateHead`, which the approve-and-merge raise reads), the CI
+ * promotion's hold (`ciPromotion`'s `heldByConflict`) and the mergeability settle
+ * (`pullRequestMergeabilityService.settleReading`, by {@link cannotLandReasonOf}) each
+ * used to name the states they knew about, and a new can't-land state reached some of them
+ * and not the others four times — a draft (MOTIR-5699), a conflict (MOTIR-5907), the head
+ * (MOTIR-7005) and out-of-date (MOTIR-12356, which `behind` reached only at the promotion
+ * and the press). A state added here reaches all three. To fix keeps its two reasons apart
+ * (`repairPredicate`), because the reason is what it names; the readers above only ask
+ * whether.
+ */
+export function cannotLandAt(
+  pr: StoredMergeability,
+  headSha: string | null,
+): CannotLandReason | null {
+  if (isConflictedAt(pr, headSha)) return 'conflicted';
+  if (isOutOfDateAt(pr, headSha)) return 'out_of_date';
+  return null;
+}
+
+/** {@link cannotLandAt} at the pull request's head ({@link pullRequestHead}). */
+export function cannotLandAtCurrentHead(
+  pr: StoredMergeability & PullRequestHeadSlice,
+): CannotLandReason | null {
+  return cannotLandAt(pr, pullRequestHead(pr));
 }
 
 /**

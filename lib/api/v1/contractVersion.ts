@@ -1358,5 +1358,15 @@
  *   list). A client older than this version reads it as any other 409 refusal.
  *
  *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.93.0` after `1.92.0` above.
+ *
+ * - `1.94.0` — Bug MOTIR-12356 adds `out_of_date` to the approval-gate record's supersede
+ *   cause: an approve-and-merge question is withdrawn when the host reports a member
+ *   `behind` a base branch that requires branches to be up to date, as it is withdrawn as
+ *   `conflict` when a member conflicts.
+ *
+ *   Additive: a new member of an enum every client must tolerate (§8's allowed list).
+ *
+ *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.94.0` after `1.93.0` above. If
+ *   a sibling has taken it since, RENUMBER this entry — it names the ENUM MEMBER.
  */
-export const V1_CONTRACT_VERSION = '1.93.0';
+export const V1_CONTRACT_VERSION = '1.94.0';

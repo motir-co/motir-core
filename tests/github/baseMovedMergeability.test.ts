@@ -325,6 +325,93 @@ describe('a push to the base withdraws the question over a member it put in conf
   });
 });
 
+// OUT OF DATE IS CAN'T-LAND TOO (Bug MOTIR-12356). A base that requires branches to be up
+// to date answers `behind` for a member the push left behind it, and the host refuses that
+// merge however green it is. Observed on motir-infra#172: the reading was stored and the gate
+// left standing, and the next re-ask raised a fresh one over the behind head.
+describe('a push to the base withdraws the question over a member it left OUT OF DATE (MOTIR-12356)', () => {
+  it('a `behind` member: the WHOLE gate goes as `out_of_date`, the card holds at Implemented, and To fix reads `out_of_date`', async () => {
+    const { item, gate, repo, members } = await inReview();
+    stubHost({
+      7: [{ mergeable: true, mergeableState: 'behind', headSha: members[7]!.head }],
+      12: [{ mergeable: true, mergeableState: 'clean', headSha: members[12]!.head }],
+    });
+
+    const { result } = await runJob({
+      workspaceId: fx.workspaceId,
+      repoId: repo.id,
+      baseRef: 'main',
+    });
+
+    expect(result).toMatchObject({
+      members: 2,
+      conflicted: 0,
+      outOfDate: 1,
+      withdrawn: 1,
+      held: 1,
+      stillUnknown: 0,
+    });
+    const row = await gateRow(gate.id);
+    expect([row.state, row.supersededCause]).toEqual(['superseded', 'out_of_date']);
+    const card = await adminDb.workItem.findUniqueOrThrow({ where: { id: item.id } });
+    expect([card.status, card.fixReason]).toEqual(['implemented', 'out_of_date']);
+    expect(await stored(members[7]!.prId)).toEqual(['behind', members[7]!.head]);
+    expect(
+      (await approvalGatesService.listAwaitingMe({ ...fx.ctx, projectId: fx.projectId })).items,
+    ).toEqual([]);
+    // No fresh gate was raised over the set while a member stands `behind`.
+    expect(
+      await adminDb.approvalGate.count({ where: { workItemId: item.id, state: 'awaiting' } }),
+    ).toBe(0);
+  });
+
+  it('a `dirty` member still withdraws as `conflict`, and a `behind` one beside it finds nothing left to withdraw', async () => {
+    const { item, gate, repo, members } = await inReview();
+    stubHost({
+      7: [{ mergeable: false, mergeableState: 'dirty', headSha: members[7]!.head }],
+      12: [{ mergeable: true, mergeableState: 'behind', headSha: members[12]!.head }],
+    });
+
+    const { result } = await runJob({
+      workspaceId: fx.workspaceId,
+      repoId: repo.id,
+      baseRef: 'main',
+    });
+
+    expect(result).toMatchObject({ conflicted: 1, outOfDate: 1, withdrawn: 1, held: 1 });
+    expect((await gateRow(gate.id)).supersededCause).toBe('conflict');
+    const card = await adminDb.workItem.findUniqueOrThrow({ where: { id: item.id } });
+    // To fix names the conflict first: it is the repair that needs new commits.
+    expect([card.status, card.fixReason]).toEqual(['implemented', 'conflicted']);
+  });
+
+  it('the settle answers WHY it withdrew: `out_of_date` is not a conflict', async () => {
+    const { members } = await inReview([7]);
+
+    const settled = await pullRequestMergeabilityService.settleReading(
+      fx.workspaceId,
+      members[7]!.prId,
+      { mergeable: true, mergeableState: 'behind', headSha: members[7]!.head },
+    );
+
+    expect(settled).toMatchObject({ conflicted: false, cannotLand: 'out_of_date', withdrawn: 1 });
+    expect(settled.moved).toHaveLength(1);
+  });
+
+  it('a CLEAN reading withdraws nothing and says nothing cannot land', async () => {
+    const { gate, members } = await inReview([7]);
+
+    const settled = await pullRequestMergeabilityService.settleReading(
+      fx.workspaceId,
+      members[7]!.prId,
+      { mergeable: true, mergeableState: 'clean', headSha: members[7]!.head },
+    );
+
+    expect(settled).toMatchObject({ conflicted: false, cannotLand: null, withdrawn: 0 });
+    expect((await gateRow(gate.id)).state).toBe('awaiting');
+  });
+});
+
 describe('the withdrawal primitive is the ONE entry point', () => {
   it('a card NOT waiting on a person (pulled back to In Progress) is not moved, and ends asking nothing', async () => {
     const { item, members } = await inReview([7]);
