@@ -274,6 +274,9 @@ process.env['MOTIR_HOSTED_RUN_JOURNAL_PATH'] ??= MOTIR_HOSTED_RUN_JOURNAL_PATH;
 process.env['MOTIR_SCIP_UPLOAD_STATE_PATH'] ??= path.resolve(
   'out/playwright-output-acceptance/.scip-upload-state.json',
 );
+// The job worker answers from it too (`scipUploadSeamEnv`): its hourly maintenance
+// mints a hosted repository's credential, and the AWS handover withdraws it.
+process.env['E2E_JOB_WORKER_SCIP_UPLOAD_SEAM'] ??= '1';
 // The ORG TIER fixture (Story MOTIR-10838 · MOTIR-10849): ONE file both the
 // planner-model seam (motir-ai's org override `qualifies`) and the hosted-run seam
 // (motir-core's `POST /v1/admin/orgs/tiers`) answer from, in the webServer and in

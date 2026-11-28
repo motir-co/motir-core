@@ -405,6 +405,26 @@ export function githubTakeoverSeamEnv(): Record<string, string> {
   };
 }
 
+/**
+ * THE SCIP UPLOAD-CREDENTIAL SEAM, MIRRORED INTO THE WORKER (Story MOTIR-12262 ·
+ * MOTIR-12345). Two of this worker's jobs reach motir-ai's upload-credential
+ * routes: the hourly maintenance mints and installs a Motir-hosted repository's
+ * credential, and the AWS handover's transfer step withdraws it — lists and
+ * revokes — before a repository moves. Without the seam both reach the lane's
+ * deliberately unresolvable motir-ai host, and the transfer step fails on
+ * `EAI_AGAIN`. The seam (`lib/test-scip-upload-mock.ts`) answers from ONE state
+ * file, so this copy agrees with the webServer's and with the spec's own tick.
+ *
+ * Opt-in (`E2E_JOB_WORKER_SCIP_UPLOAD_SEAM=1`, set by
+ * `playwright.acceptance.config.ts`), because only that lane's server installs it.
+ */
+export function scipUploadSeamEnv(): Record<string, string> {
+  if (process.env['E2E_JOB_WORKER_SCIP_UPLOAD_SEAM'] !== '1') return {};
+  const state = process.env['MOTIR_SCIP_UPLOAD_STATE_PATH'];
+  if (!state) return {};
+  return { E2E_TEST_SCIP_UPLOAD: '1', MOTIR_SCIP_UPLOAD_STATE_PATH: state };
+}
+
 /** A fresh RSA private key (PKCS#8 PEM) for an App JWT nothing will verify. */
 function generateAppPrivateKey(): string {
   const { privateKey } = generateKeyPairSync('rsa', {
@@ -648,6 +668,8 @@ export async function startJobWorker(): Promise<void> {
       ...takeoverHandoverSeamEnv(),
       // A takeover's GitHub calls — see `githubTakeoverSeamEnv`.
       ...githubTakeoverSeamEnv(),
+      // motir-ai's SCIP upload-credential routes — see `scipUploadSeamEnv`.
+      ...scipUploadSeamEnv(),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -783,6 +805,8 @@ export async function startSpecJobWorker(routingFile: string): Promise<Date> {
       ...takeoverHandoverSeamEnv(),
       // A takeover's GitHub calls — see `githubTakeoverSeamEnv`.
       ...githubTakeoverSeamEnv(),
+      // motir-ai's SCIP upload-credential routes — see `scipUploadSeamEnv`.
+      ...scipUploadSeamEnv(),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

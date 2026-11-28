@@ -19,6 +19,7 @@ import {
   SCIP_UPLOAD_TOKEN_SECRET,
 } from '@/lib/codeGraph/scipUploadActionsNames';
 import { SCIP_UPLOAD_CREDENTIAL_MAINTENANCE_CRON } from '@/lib/jobs/definitions/scipUploadCredentialMaintenance';
+import { SEED_SOURCE_ORGANIZATION } from '@/lib/projectRepos/vocabulary';
 import { githubInstallationService } from '@/lib/services/githubInstallationService';
 import { projectsService } from '@/lib/services/projectsService';
 import { usersService } from '@/lib/services/usersService';
@@ -148,6 +149,12 @@ async function seedRoom(slug: string): Promise<Seed> {
   });
   const billingRow = await link(String(base + 2), `billing-${slug}`, 'api');
   const docsRow = await link(String(base + 3), `docs-${slug}`, 'other');
+  // Picked from the organisation, as the room's Add repository records it: the
+  // room files a row under "From your organisation" by this source alone.
+  await adminDb.projectRepo.updateMany({
+    where: { id: { in: [billingRow.id, docsRow.id] } },
+    data: { seedSource: SEED_SOURCE_ORGANIZATION },
+  });
 
   // A workspace VIEWER on the project: a member without `repository:manage`.
   const viewerEmail = `scip-viewer-${slug}@example.com`;
