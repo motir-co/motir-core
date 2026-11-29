@@ -220,6 +220,14 @@ export interface NormalizedPushEvent {
   providerRepoId: string;
   branch: string;
   headSha: string | null;
+  /** WHEN THIS PUSH HAPPENED, as the host stamped it (Bug MOTIR-12387) — GitHub's
+   *  `repository.pushed_at`. It ORDERS the default-branch head write: the host
+   *  does not deliver webhooks in order, and a late delivery of an older push
+   *  must not move the stored head backwards.
+   *  `null` / absent where the payload carries no usable time (GitLab's push hook
+   *  has no per-push timestamp) — the head write then cannot be ordered, and
+   *  behaves as it did before the field existed. */
+  pushedAt?: Date | null;
 }
 
 // ── A REVIEW on a change request (Story MOTIR-4910 · MOTIR-5595) ─────────────

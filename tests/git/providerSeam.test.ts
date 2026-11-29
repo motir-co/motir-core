@@ -390,7 +390,32 @@ describe('github.parsePushEvent (MOTIR-893)', () => {
         after: SHA,
         repository: { id: 555 },
       }),
-    ).toEqual({ providerRepoId: '555', branch: 'main', headSha: SHA });
+    ).toEqual({ providerRepoId: '555', branch: 'main', headSha: SHA, pushedAt: null });
+  });
+
+  it('reads `repository.pushed_at` as EPOCH SECONDS, the push payload’s shape (MOTIR-12387)', () => {
+    expect(
+      github.parsePushEvent({
+        ref: 'refs/heads/main',
+        after: SHA,
+        repository: { id: 555, pushed_at: 1_795_000_000 },
+      })?.pushedAt,
+    ).toEqual(new Date(1_795_000_000 * 1000));
+  });
+
+  it('accepts an ISO `pushed_at`, and maps an unusable one to null', () => {
+    const at = (pushed_at: unknown) =>
+      github.parsePushEvent({
+        ref: 'refs/heads/main',
+        after: SHA,
+        repository: { id: 555, pushed_at },
+      })?.pushedAt;
+    expect(at('2026-11-28T13:15:04Z')).toEqual(new Date('2026-11-28T13:15:04Z'));
+    expect(at('not a date')).toBeNull();
+    expect(at(0)).toBeNull();
+    expect(at(-5)).toBeNull();
+    expect(at(Number.NaN)).toBeNull();
+    expect(at(null)).toBeNull();
   });
 
   it('keeps a slashed branch name intact', () => {
@@ -424,6 +449,7 @@ describe('github.parsePushEvent (MOTIR-893)', () => {
       providerRepoId: '555',
       branch: 'main',
       headSha: null,
+      pushedAt: null,
     });
   });
 });

@@ -732,10 +732,19 @@ export const githubWebhookService = {
     // to the default branch is exactly the one that must not be skipped.
     // Best-effort — a failed field write must not fail the ack for a delivery
     // GitHub will not resend.
+    //
+    // ⚠️ ORDERED BY THE PUSH'S OWN `pushed_at` (Bug MOTIR-12387): a late delivery
+    // of an OLDER push writes nothing, so the stored head never moves backwards
+    // under a graph already indexed at the newer commit.
     if (push.headSha && push.branch === resolved.defaultBranch) {
       try {
         await withSystemContext((tx) =>
-          githubRepoRepository.setDefaultBranchHeadSha(resolved.repoRowId, push.headSha!, tx),
+          githubRepoRepository.setDefaultBranchHeadSha(
+            resolved.repoRowId,
+            push.headSha!,
+            push.pushedAt ?? null,
+            tx,
+          ),
         );
       } catch (err) {
         console.error('[github-webhook] could not record the default-branch head', err);

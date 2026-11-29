@@ -8907,6 +8907,21 @@ model GithubRepo {
   /// repository as `indexed` rather than inventing a `stale` from missing data.
   defaultBranchHeadSha String? @map("default_branch_head_sha")
 
+  /// WHEN THE PUSH THAT SET `defaultBranchHeadSha` HAPPENED — the push payload's
+  /// `repository.pushed_at` (Bug MOTIR-12387).
+  ///
+  /// The ORDERING KEY of the head write. GitHub does not deliver webhooks in
+  /// order, so two pushes landing close together can arrive older-last, and an
+  /// unconditional write moved the stored head BACKWARDS — a graph indexed at the
+  /// newer commit then read `stale` with "0 commits behind". The head is written
+  /// only when a delivery's push is NEWER than this one
+  /// (`githubRepoRepository.setDefaultBranchHeadSha`).
+  ///
+  /// NULL on every row from before this column, and after a delivery that carried
+  /// no `pushed_at`: a null never refuses a head write, so those rows keep
+  /// updating exactly as they did.
+  defaultBranchHeadPushedAt DateTime? @map("default_branch_head_pushed_at")
+
   /// THE HEAD THE CODE GRAPH WAS BUILT FROM — the other half.
   ///
   /// ⚠️ IT IS THE HEAD OBSERVED WHEN THE INDEX RUN STARTED, not when it finished,

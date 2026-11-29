@@ -1,0 +1,14 @@
+-- Bug MOTIR-12387 — `github_repo.default_branch_head_pushed_at`, the ordering key of the
+-- default-branch head write.
+--
+-- GitHub does not deliver webhooks in order. When two pushes land close together and the
+-- OLDER delivery is processed last, the unconditional head write moved
+-- `default_branch_head_sha` backwards: a code graph indexed at the newer commit then read
+-- `stale` with "0 commits behind", and a catch-up refresh would have rebuilt it at the older
+-- commit. The push handler now stores the push payload's `repository.pushed_at` beside the
+-- head and writes the head only when a delivery's push is newer than the stored one.
+--
+-- Nullable and expand-only: every existing row starts NULL, and a NULL never refuses a head
+-- write, so existing repositories keep updating. No backfill — a row takes its first value
+-- on its next default-branch push.
+ALTER TABLE "github_repo" ADD COLUMN "default_branch_head_pushed_at" TIMESTAMP(3);
