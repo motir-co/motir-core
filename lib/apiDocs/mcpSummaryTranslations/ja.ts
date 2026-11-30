@@ -96,9 +96,9 @@ export const ja: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'クエリ周辺のホスト型コードグラフ。ホスト型計画者自身の回答をページ分けして返し、見つからない場合もすべて名前付きの状態で示されます。',
+      'ホスト型コードグラフでクエリに一致するシンボルと、その直接の呼び出し元・呼び出し先(1ホップ)。ホスト型計画者自身の回答をページ分けして返し、見つからない場合もすべて名前付きの状態で示されます。',
     source:
-      "The hosted code graph around a query — the hosted planner's own answer, paged, every absence a named state.",
+      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
@@ -111,6 +111,18 @@ export const ja: McpSummaryTranslations = {
       'インデックス済みのファイル内容のうち、テキストまたはパターンに一致する行。シンボル検索では見えない文字列リテラル、コメント、コード以外のファイルも含みます。ホスト型計画者自身の回答をページ分けして返します。',
     source:
       "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+  },
+  code_callers: {
+    summary:
+      'code_explore または code_search が出力した id で指定したシンボルの直接の呼び出し元。1ホップで、ホスト型計画者自身の回答をページ分けして返します。',
+    source:
+      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+  },
+  code_callees: {
+    summary:
+      'code_explore または code_search が出力した id で指定したシンボルの直接の呼び出し先。1ホップで、ホスト型計画者自身の回答をページ分けして返します。',
+    source:
+      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:

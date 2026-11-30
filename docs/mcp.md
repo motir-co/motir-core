@@ -335,7 +335,7 @@ state.
 ## Tool catalog
 
 The server reports itself as `{ name: "motir", version: "0.1.0" }` in the MCP
-`initialize` handshake and registers **123 tools**.
+`initialize` handshake and registers **125 tools**.
 
 **Dual-content convention.** Every successful tool result carries **both** a
 human-readable `text` block (a compact summary a person watching the session can
@@ -6517,6 +6517,12 @@ graph-read credential**: only core ids, repo refs and the tool's arguments cross
 the boundary (`docs/decisions/code-graph-service.md`, item 2 and its MOTIR-7860
 amendment).
 
+**`code_explore` answers ONE hop** (MOTIR-12404): the symbols matching the query,
+plus their direct callers and callees, with the call edges between them. Each
+symbol carries an `id`; an edge end on another page is printed with its name,
+`file:line` and `id`. To go further, call `code_callers` / `code_callees` (below)
+with an `id` it returned, one hop at a time.
+
 **Input**
 
 | Field        | Type    | Required | Notes                                                                                                  |
@@ -6621,6 +6627,32 @@ read those with `read_file` before calling a list complete. The states are
 | `state`               | Meaning                                                                                                                                  | Extra fields                             |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `content_not_indexed` | The repository is indexed, but its graph was built before file contents were stored. NOT an empty match: its next index run stores them. | `repoRef`, `indexState`, `commitsBehind` |
+
+**Permission: `ai:plan`, at the door and in the service**, as the two graph reads.
+**Read-only**, closed-world.
+
+#### `code_callers` and `code_callees`
+
+**One hop from a node id** (MOTIR-12411): the direct callers (what calls it) or
+callees (what it calls) of a symbol whose `id=` a `code_explore` or `code_search`
+line printed, each with its kind, file, line and own `id`, so the agent can walk
+another hop. They are the hosted planner's own `code_callers` / `code_callees`,
+run in motir-ai behind `POST /v1/code-graph/read`, and an `ok` answer's text is
+that executor's bytes verbatim.
+
+**Input**
+
+| Field        | Type    | Required | Notes                                                                                                        |
+| ------------ | ------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `projectKey` | string  | yes      | Project key, e.g. `"ACME"`.                                                                                  |
+| `nodeId`     | string  | yes      | An `id=` that `code_explore` / `code_search` printed, exactly. Repo-qualified (`<repo>::<id>`) when several. |
+| `repo`       | string  | no       | The repository a BARE `nodeId` belongs to; core qualifies the id with it. Must be in the project's set.      |
+| `cursor`     | string  | no       | The `cursor` a page line printed, passed back exactly, with the same other arguments.                        |
+| `limit`      | integer | no       | The page size.                                                                                               |
+
+**Output.** The states are `code_explore`'s. A bare `nodeId` on a project with
+several indexed repositories answers `ok` with the executor's text asking for a
+repo-qualified id; an id from a repository outside the set is `repo_not_in_set`.
 
 **Permission: `ai:plan`, at the door and in the service**, as the two graph reads.
 **Read-only**, closed-world.

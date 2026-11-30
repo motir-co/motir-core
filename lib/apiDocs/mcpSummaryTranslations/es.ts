@@ -97,9 +97,9 @@ export const es: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'El grafo de código alojado en torno a una consulta: la respuesta propia del planificador alojado, paginada, con cada ausencia como un estado con nombre.',
+      'Los símbolos que coinciden con una consulta en el grafo de código alojado, con sus llamadores y llamados directos (un salto): la respuesta propia del planificador alojado, paginada, con cada ausencia como un estado con nombre.',
     source:
-      "The hosted code graph around a query — the hosted planner's own answer, paged, every absence a named state.",
+      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
@@ -112,6 +112,18 @@ export const es: McpSummaryTranslations = {
       'Líneas que coinciden con un texto o un patrón en el contenido indexado de los archivos (literales de cadena, comentarios y archivos que no son código, que la búsqueda de símbolos no ve): la respuesta propia del planificador alojado, paginada.',
     source:
       "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+  },
+  code_callers: {
+    summary:
+      'Los llamadores directos de un símbolo, por el id que imprimió code_explore o code_search: un salto, la respuesta propia del planificador alojado, paginada.',
+    source:
+      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+  },
+  code_callees: {
+    summary:
+      'Los llamados directos de un símbolo, por el id que imprimió code_explore o code_search: un salto, la respuesta propia del planificador alojado, paginada.',
+    source:
+      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:

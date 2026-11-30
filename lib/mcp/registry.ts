@@ -150,6 +150,8 @@ import {
   CODE_EXPLORE_TOOL_NAME,
   CODE_SEARCH_TOOL_NAME,
   CODE_GREP_TOOL_NAME,
+  CODE_CALLERS_TOOL_NAME,
+  CODE_CALLEES_TOOL_NAME,
   registerCodeGraphRead,
 } from './tools/codeGraphRead';
 import { SKELETON_TOOL_NAME, registerSkeleton } from './tools/skeleton';
@@ -322,6 +324,8 @@ export const MCP_TOOL_NAMES = [
   CODE_EXPLORE_TOOL_NAME,
   CODE_SEARCH_TOOL_NAME,
   CODE_GREP_TOOL_NAME,
+  CODE_CALLERS_TOOL_NAME,
+  CODE_CALLEES_TOOL_NAME,
   SKELETON_TOOL_NAME,
   LIST_FOLDERS_TOOL_NAME,
   GET_SECTION_SETS_TOOL_NAME,
@@ -617,7 +621,8 @@ export function registerMcpTools(
   registerReadDependencySource(target, resolveContext);
   // MOTIR-7862 — the hosted code graph, through motir-ai's graph-read route: the
   // planner executor's own text for `code_explore` / `code_search`, and (MOTIR-10066)
-  // `code_grep` over the indexed file contents. `ai:plan`.
+  // `code_grep` over the indexed file contents, and (MOTIR-12411) `code_callers` /
+  // `code_callees`, one hop from a node id. `ai:plan`.
   registerCodeGraphRead(target, resolveContext);
   // The ORIENTING read (MOTIR-3100) — the whole project's tree shape in one
   // call, over the same `aiBoundaryService.readPlanTree` the internal

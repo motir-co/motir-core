@@ -415,6 +415,11 @@ contents, through the same `POST /v1/code-graph/read` — is gated on `ai:plan` 
 the hosted planner's own `code_grep` already shows those lines to every `ai:plan` holder, and
 `read_file` already shows them the whole file.
 
+**A ninth and a tenth (MOTIR-12411, 2026-11-30):** the `code_callers` / `code_callees` MCP tools —
+one hop from a node id, through the same `POST /v1/code-graph/read` — are gated on `ai:plan` for
+the same reason: the hosted planner's own `code_callers` / `code_callees` already show those
+answers to every `ai:plan` holder.
+
 **A seventh and an eighth (MOTIR-11647, Story MOTIR-11497, 2026-11-17) are withdrawn
 (MOTIR-12265, 2026-11-26):** the two MCP tools that wrote and read the organisation's name
 record were removed with the record itself, once both planners verify each code name against the

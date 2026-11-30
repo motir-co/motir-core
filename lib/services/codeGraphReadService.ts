@@ -128,6 +128,8 @@ function enrich(
 export interface CodeGraphReadArgs {
   /** `code_explore` / `code_search`. */
   query?: string;
+  /** `code_callers` / `code_callees` (MOTIR-12411): the node id to walk one hop from. */
+  nodeId?: string;
   /** `code_grep` (MOTIR-10066): the text or RE2 pattern searched for in file contents. */
   pattern?: string;
   regex?: boolean;
@@ -137,6 +139,21 @@ export interface CodeGraphReadArgs {
   repo?: string;
   cursor?: string;
   limit?: number;
+}
+
+/** The tools that walk one hop from a node id rather than search (MOTIR-12411). */
+function isTraversal(tool: CodeGraphReadTool): boolean {
+  return tool === 'code_callers' || tool === 'code_callees';
+}
+
+/**
+ * The node id a traversal sends. A bare id with `repo` given is qualified with that
+ * repository (`<owner/name>::<id>`, the form explore and search print on a project
+ * with several repositories); an id that is already qualified is sent as given, so
+ * the executor answers for the repository it names.
+ */
+function nodeIdFor(nodeId: string, repoFilter: string[] | undefined): string {
+  return repoFilter && !nodeId.includes('::') ? `${repoFilter[0]}::${nodeId}` : nodeId;
 }
 
 export const codeGraphReadService = {
@@ -192,12 +209,15 @@ export const codeGraphReadService = {
         repoRefs: repoSet,
         args: {
           ...(args.query !== undefined ? { query: args.query } : {}),
+          ...(args.nodeId !== undefined ? { nodeId: nodeIdFor(args.nodeId, repoFilter) } : {}),
           ...(args.pattern !== undefined ? { pattern: args.pattern } : {}),
           ...(args.regex !== undefined ? { regex: args.regex } : {}),
           ...(args.caseInsensitive !== undefined ? { caseInsensitive: args.caseInsensitive } : {}),
           ...(args.path !== undefined ? { path: args.path } : {}),
           ...(args.cursor !== undefined ? { cursor: args.cursor } : {}),
-          ...(repoFilter ? { repos: repoFilter } : {}),
+          // A traversal reads the ONE repository its node id names, so `repo` qualifies a
+          // bare id instead of narrowing a search.
+          ...(repoFilter && !isTraversal(tool) ? { repos: repoFilter } : {}),
           ...(args.limit !== undefined ? { limit: args.limit } : {}),
         },
       });

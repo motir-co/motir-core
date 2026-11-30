@@ -73,6 +73,8 @@ SUMMARIES = {
     "code_explore": "Explore the hosted code graph around a query — the hosted planner's own answer, paged, every absence a named state.",
     "code_search": "Search the hosted code graph for symbols by name — the hosted planner's own answer, paged.",
     "code_grep": "Search the indexed file contents for text — string literals, comments and non-code files the symbol search cannot see.",
+    "code_callers": "The direct callers of a symbol by its id — one hop, each with its own id to walk further.",
+    "code_callees": "The direct callees of a symbol by its id — one hop, each with its own id to walk further.",
     "list_sprints": "A project's sprints with state, goal, window and issue count, and the ids the sprint tools take.",
     "validate_sprint": "Is this sprint finishable? Names every in-sprint item still gated by work outside it.",
     "validate_work_item": "Is this epic, story, task or bug finishable? Names the out-of-subtree work still gating it.",

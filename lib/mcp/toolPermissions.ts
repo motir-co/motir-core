@@ -477,6 +477,11 @@ export const TOOL_PERMISSIONS: Record<McpToolName, PermissionKey> = {
   // planner's own `code_grep` shows every `ai:plan` holder these lines, which
   // `read_file` already shows them file by file.
   code_grep: 'ai:plan',
+  // MOTIR-12411 — the two one-hop traversals by node id, the same argument: the
+  // hosted planner's own `code_callers` / `code_callees` show every `ai:plan`
+  // holder these answers.
+  code_callers: 'ai:plan',
+  code_callees: 'ai:plan',
 
   // ── ai:view_plan — the plan AUTHOR write that has a door ─────────────────
   // `plansService.addProposals` (and `markPlanned`, which `final: true` also

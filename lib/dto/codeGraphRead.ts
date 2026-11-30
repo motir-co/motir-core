@@ -9,9 +9,16 @@ import type { CodeContextRepoDTO } from '@/lib/dto/codeContext';
 
 /**
  * The graph tools the door serves. `code_grep` (MOTIR-10066) searches the indexed
- * FILE CONTENTS rather than the symbol index. The rest of the family is a follow-up.
+ * FILE CONTENTS rather than the symbol index; `code_callers` / `code_callees`
+ * (MOTIR-12411) walk one hop from a node id explore or search returned.
+ * `code_impact` and `code_node` are not served.
  */
-export type CodeGraphReadTool = 'code_explore' | 'code_search' | 'code_grep';
+export type CodeGraphReadTool =
+  | 'code_explore'
+  | 'code_search'
+  | 'code_grep'
+  | 'code_callers'
+  | 'code_callees';
 
 /**
  * HOW FAR ONE REPOSITORY'S GRAPH TRAILS ITS DEFAULT BRANCH, as data (MOTIR-10094).

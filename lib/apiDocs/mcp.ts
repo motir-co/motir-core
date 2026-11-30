@@ -733,11 +733,11 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     descriptionFingerprint: '8908258fbd2f',
   },
   code_explore: {
+    // Re-pinned for MOTIR-12411, summary WIDENED: explore answers the matching symbols and ONE
+    // hop (MOTIR-12404), and the description says `code_callers` / `code_callees` go further.
     summary:
-      "The hosted code graph around a query — the hosted planner's own answer, paged, every absence a named state.",
-    // Re-pinned for MOTIR-10094: the description now names the `drift` entry a read off a graph
-    // behind its default branch carries. The summary was re-read and still says what the tool does.
-    descriptionFingerprint: '829f9a5594b5',
+      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
+    descriptionFingerprint: '98ec781cfe69',
   },
   code_search: {
     summary:
@@ -752,6 +752,20 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // Re-pinned for MOTIR-10094: the description now names the `drift` entry a read off a graph
     // behind its default branch carries. The summary was re-read and still says what the tool does.
     descriptionFingerprint: 'bb73c179712f',
+  },
+  code_callers: {
+    // MOTIR-12411 — one hop from a node id, on the MCP.
+    summary:
+      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+    // Pinned from the LIVE handshake, never hand-computed.
+    descriptionFingerprint: '1fe3dc5bfdd5',
+  },
+  code_callees: {
+    // MOTIR-12411 — one hop from a node id, on the MCP.
+    summary:
+      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+    // Pinned from the LIVE handshake, never hand-computed.
+    descriptionFingerprint: '0e83a01d5fab',
   },
   skeleton: {
     // Re-pinned for MOTIR-5410: the description now names the folder placement

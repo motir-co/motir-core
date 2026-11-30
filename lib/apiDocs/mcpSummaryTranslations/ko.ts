@@ -96,9 +96,9 @@ export const ko: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      '쿼리 주변의 호스팅된 코드 그래프 — 호스팅된 계획자 자신의 답변이며, 페이지 단위로 제공되고 모든 부재는 이름이 있는 state로 표시됩니다.',
+      '호스팅된 코드 그래프에서 쿼리와 일치하는 심볼과 그 직접 호출자 및 피호출자(한 단계) — 호스팅된 계획자 자신의 답변이며, 페이지 단위로 제공되고 모든 부재는 이름이 있는 state로 표시됩니다.',
     source:
-      "The hosted code graph around a query — the hosted planner's own answer, paged, every absence a named state.",
+      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
@@ -111,6 +111,18 @@ export const ko: McpSummaryTranslations = {
       '색인된 파일 내용에서 텍스트나 패턴과 일치하는 줄 — 심볼 검색으로는 보이지 않는 문자열 리터럴, 주석, 코드가 아닌 파일 포함 — 호스팅된 계획자 자신의 답변이며, 페이지 단위로 제공됩니다.',
     source:
       "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+  },
+  code_callers: {
+    summary:
+      'code_explore 또는 code_search가 출력한 id로 지정한 심볼의 직접 호출자 — 한 단계, 호스팅된 계획자 자신의 답변이며 페이지 단위로 제공됩니다.',
+    source:
+      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+  },
+  code_callees: {
+    summary:
+      'code_explore 또는 code_search가 출력한 id로 지정한 심볼의 직접 피호출자 — 한 단계, 호스팅된 계획자 자신의 답변이며 페이지 단위로 제공됩니다.',
+    source:
+      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:

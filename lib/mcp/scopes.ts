@@ -214,6 +214,8 @@ export const TOOL_SCOPES: Record<McpToolName, TokenScope> = {
   code_explore: 'read',
   code_search: 'read',
   code_grep: 'read',
+  code_callers: 'read',
+  code_callees: 'read',
   skeleton: 'read',
   list_folders: 'read',
   get_section_sets: 'read',

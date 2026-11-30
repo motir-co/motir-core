@@ -97,9 +97,9 @@ export const fr: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      "Le graphe de code hébergé autour d'une requête — la propre réponse du planificateur hébergé, paginée, chaque absence étant un état nommé.",
+      'Les symboles correspondant à une requête dans le graphe de code hébergé, avec leurs appelants et appelés directs (un saut) — la propre réponse du planificateur hébergé, paginée, chaque absence étant un état nommé.',
     source:
-      "The hosted code graph around a query — the hosted planner's own answer, paged, every absence a named state.",
+      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
@@ -112,6 +112,18 @@ export const fr: McpSummaryTranslations = {
       'Les lignes correspondant à un texte ou à un motif dans le contenu indexé des fichiers — littéraux de chaîne, commentaires et fichiers qui ne sont pas du code, que la recherche de symboles ne voit pas — la propre réponse du planificateur hébergé, paginée.',
     source:
       "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+  },
+  code_callers: {
+    summary:
+      "Les appelants directs d'un symbole, par l'id qu'a affiché code_explore ou code_search — un saut, la propre réponse du planificateur hébergé, paginée.",
+    source:
+      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+  },
+  code_callees: {
+    summary:
+      "Les appelés directs d'un symbole, par l'id qu'a affiché code_explore ou code_search — un saut, la propre réponse du planificateur hébergé, paginée.",
+    source:
+      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:

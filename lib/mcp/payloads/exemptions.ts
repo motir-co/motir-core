@@ -158,6 +158,12 @@ export const EXEMPT_TOOLS = {
   code_grep:
     'Returns the hosted planner\u2019s own `code_grep` TEXT verbatim, or a named `state` \u2014 the ' +
     'same reason as `code_explore` (MOTIR-10066).',
+  code_callers:
+    'Returns the hosted planner\u2019s own `code_callers` TEXT verbatim, or a named `state` \u2014 the ' +
+    'same reason as `code_explore` (MOTIR-12411).',
+  code_callees:
+    'Returns the hosted planner\u2019s own `code_callees` TEXT verbatim, or a named `state` \u2014 the ' +
+    'same reason as `code_explore` (MOTIR-12411).',
   publish_design_result:
     'Returns the published RESULT\u2019s receipt \u2014 `{ id, workItemKey, assetCount, ' +
     'noteTruncated, createdAt }`. \u26a0\ufe0f `/api/v1` NOW PUBLISHES DESIGN COMPONENTS ' +

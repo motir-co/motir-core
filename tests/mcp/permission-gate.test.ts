@@ -115,6 +115,7 @@ describe('permissionDenial — pure decision over the whole registry', () => {
     // MOTIR-7861 adds `read_file` on the same argument: the hosted planner's own
     // `read_file` already shows every `ai:plan` holder that file text. MOTIR-7862
     // adds `code_explore` / `code_search` the same way, MOTIR-10066 `code_grep`,
+    // MOTIR-12411 `code_callers` / `code_callees`,
     // and MOTIR-10069 `list_changed_files` — the hosted planner's own listing —
     // and MOTIR-10237 `get_code_history`, the commit metadata off the same host —
     // and MOTIR-10242's two dependency reads, the hosted planner's own. (MOTIR-11647's
@@ -124,6 +125,8 @@ describe('permissionDenial — pure decision over the whole registry', () => {
     expect([...blocked].sort()).toEqual(
       [
         'append_plan_turn',
+        'code_callees',
+        'code_callers',
         'code_explore',
         'code_grep',
         'code_search',

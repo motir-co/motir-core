@@ -97,9 +97,9 @@ export const pt: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'O grafo de código hospedado em torno de uma consulta — a própria resposta do planejador hospedado, paginada, toda ausência um estado nomeado.',
+      'Os símbolos que correspondem a uma consulta no grafo de código hospedado, com seus chamadores e chamados diretos (um salto) — a própria resposta do planejador hospedado, paginada, toda ausência um estado nomeado.',
     source:
-      "The hosted code graph around a query — the hosted planner's own answer, paged, every absence a named state.",
+      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
@@ -112,6 +112,18 @@ export const pt: McpSummaryTranslations = {
       'Linhas que correspondem a um texto ou padrão no conteúdo indexado dos arquivos — literais de string, comentários e arquivos que não são código, que a busca de símbolos não vê — a própria resposta do planejador hospedado, paginada.',
     source:
       "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+  },
+  code_callers: {
+    summary:
+      'Os chamadores diretos de um símbolo, pelo id que code_explore ou code_search imprimiu — um salto, a própria resposta do planejador hospedado, paginada.',
+    source:
+      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+  },
+  code_callees: {
+    summary:
+      'Os chamados diretos de um símbolo, pelo id que code_explore ou code_search imprimiu — um salto, a própria resposta do planejador hospedado, paginada.',
+    source:
+      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:

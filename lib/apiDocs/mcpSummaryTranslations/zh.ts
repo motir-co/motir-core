@@ -87,9 +87,9 @@ export const zh: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      '围绕一次查询的托管代码图：托管规划器自己的回答，分页返回，每种缺失都是一个有名称的状态。',
+      '托管代码图中与查询匹配的符号,及其直接调用者和被调用者(一跳):托管规划器自己的回答,分页返回,每种缺失都是一个有名称的状态。',
     source:
-      "The hosted code graph around a query — the hosted planner's own answer, paged, every absence a named state.",
+      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary: '托管代码图中与名称匹配的符号：托管规划器自己的回答，分页返回。',
@@ -101,6 +101,18 @@ export const zh: McpSummaryTranslations = {
       '在已索引的文件内容中与文本或模式匹配的行——包括符号搜索看不到的字符串字面量、注释和非代码文件——托管规划器自身的回答，分页返回。',
     source:
       "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+  },
+  code_callers: {
+    summary:
+      '按 code_explore 或 code_search 输出的 id 指定的符号的直接调用者:一跳,托管规划器自己的回答,分页返回。',
+    source:
+      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+  },
+  code_callees: {
+    summary:
+      '按 code_explore 或 code_search 输出的 id 指定的符号的直接被调用者:一跳,托管规划器自己的回答,分页返回。',
+    source:
+      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary: '在会话分支的拉取请求合并之后收尾：记录在该分支上的每个工作项都转为已完成。',
