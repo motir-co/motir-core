@@ -13,7 +13,7 @@ import { EXEMPT_TOOLS } from '@/lib/mcp/payloads/exemptions';
 import { mcpToolArgs } from '../helpers/mcpToolArgs';
 
 // THE CODE-READ TOOL TABLES (Story MOTIR-7858 · Subtask MOTIR-7865) — every home
-// keyed by an MCP tool name carries all four code-read tools (`code_grep` since
+// keyed by an MCP tool name carries every code-read tool (`code_callers` / `code_callees` since MOTIR-12411, `code_grep` since
 // MOTIR-10066), with the value the story decided. No DB.
 //
 // ⚠️ THE HOME LIST IS A MEASUREMENT, not a memory. It is the output of
@@ -44,6 +44,8 @@ const CODE_READ_TOOLS = [
   'code_explore',
   'code_search',
   'code_grep',
+  'code_callers',
+  'code_callees',
 ] as const;
 
 const catalogue = new Map(mcpToolRows().map((r) => [r.name as string, r]));

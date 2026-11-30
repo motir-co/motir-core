@@ -604,6 +604,8 @@ describe('MCP story suite — real /api/mcp endpoint', () => {
         code_explore: { projectKey: 'PROD', query: 'readFile' },
         code_search: { projectKey: 'PROD', query: 'readFile' },
         code_grep: { projectKey: 'PROD', pattern: 'readFile' },
+        code_callers: { projectKey: 'PROD', nodeId: 'function:readFile' },
+        code_callees: { projectKey: 'PROD', nodeId: 'function:readFile' },
         skeleton: { projectKey: 'PROD' },
         // MOTIR-5409 — `list_folders` is a browse read that executes on the caller's own
         // project; the three writes are `work_item:edit`-gated, and a folder id that

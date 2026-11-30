@@ -931,6 +931,80 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
     additionalProperties: false,
     $schema: 'http://json-schema.org/draft-07/schema#',
   },
+  code_callees: {
+    type: 'object',
+    properties: {
+      projectKey: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'The project key the sprint belongs to — the prefix chosen for that project at creation (e.g. "ACME"), not a reserved value.',
+      },
+      nodeId: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'The node to walk from: the `id=` a `code_explore` or `code_search` line printed, passed exactly as printed (on a project with several repositories it is repo-qualified, `<repo>::<id>`).',
+      },
+      repo: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. The repository a BARE `nodeId` belongs to — its bare name ("motir-core") or `owner/name`, case-insensitively. Ignored when `nodeId` is already repo-qualified.',
+      },
+      cursor: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Fetch the NEXT PAGE of an earlier result: pass the `cursor` printed on that result’s page line, exactly as printed, with the same other arguments. Omit for page 1.',
+      },
+      limit: {
+        type: 'integer',
+        minimum: 1,
+        description: 'OPTIONAL. The page size — how many symbols to return per page.',
+      },
+    },
+    required: ['projectKey', 'nodeId'],
+    additionalProperties: false,
+    $schema: 'http://json-schema.org/draft-07/schema#',
+  },
+  code_callers: {
+    type: 'object',
+    properties: {
+      projectKey: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'The project key the sprint belongs to — the prefix chosen for that project at creation (e.g. "ACME"), not a reserved value.',
+      },
+      nodeId: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'The node to walk from: the `id=` a `code_explore` or `code_search` line printed, passed exactly as printed (on a project with several repositories it is repo-qualified, `<repo>::<id>`).',
+      },
+      repo: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. The repository a BARE `nodeId` belongs to — its bare name ("motir-core") or `owner/name`, case-insensitively. Ignored when `nodeId` is already repo-qualified.',
+      },
+      cursor: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Fetch the NEXT PAGE of an earlier result: pass the `cursor` printed on that result’s page line, exactly as printed, with the same other arguments. Omit for page 1.',
+      },
+      limit: {
+        type: 'integer',
+        minimum: 1,
+        description: 'OPTIONAL. The page size — how many symbols to return per page.',
+      },
+    },
+    required: ['projectKey', 'nodeId'],
+    additionalProperties: false,
+    $schema: 'http://json-schema.org/draft-07/schema#',
+  },
   code_explore: {
     type: 'object',
     properties: {
@@ -5593,6 +5667,8 @@ export const MCP_TOOL_TITLES: Record<keyof typeof TOOL_PERMISSIONS, string> = {
   close_work_item_continue: 'Close a continue',
   close_work_item_repair: 'Close a repair',
   close_work_item_run: 'Close your run of a work item',
+  code_callees: 'Find the callees of a symbol',
+  code_callers: 'Find the callers of a symbol',
   code_explore: 'Explore the code graph',
   code_grep: 'Search the file contents',
   code_search: 'Search the code graph',
@@ -5822,6 +5898,8 @@ export const MCP_TOOL_ANNOTATIONS: Record<keyof typeof TOOL_PERMISSIONS, McpTool
     idempotentHint: true,
     openWorldHint: false,
   },
+  code_callees: { title: 'Find the callees of a symbol', readOnlyHint: true, openWorldHint: false },
+  code_callers: { title: 'Find the callers of a symbol', readOnlyHint: true, openWorldHint: false },
   code_explore: { title: 'Explore the code graph', readOnlyHint: true, openWorldHint: false },
   code_grep: { title: 'Search the file contents', readOnlyHint: true, openWorldHint: false },
   code_search: { title: 'Search the code graph', readOnlyHint: true, openWorldHint: false },

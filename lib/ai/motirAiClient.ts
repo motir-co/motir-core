@@ -1441,12 +1441,16 @@ export async function getCodeAudit(query: CodeAuditQuery): Promise<RawCodeAuditS
 export interface CodeGraphReadRequest {
   coreWorkspaceId: string;
   coreProjectId: string;
-  tool: 'code_explore' | 'code_search' | 'code_grep';
+  tool: 'code_explore' | 'code_search' | 'code_grep' | 'code_callers' | 'code_callees';
   /** The project's whole realized repository set — bound by core, never by the agent. */
   repoRefs: string[];
-  /** `query` for explore/search; `pattern` (+ `regex` / `caseInsensitive` / `path`) for grep. */
+  /**
+   * `query` for explore/search; `pattern` (+ `regex` / `caseInsensitive` / `path`) for grep;
+   * `nodeId` for callers/callees (MOTIR-12411).
+   */
   args: {
     query?: string;
+    nodeId?: string;
     pattern?: string;
     regex?: boolean;
     caseInsensitive?: boolean;

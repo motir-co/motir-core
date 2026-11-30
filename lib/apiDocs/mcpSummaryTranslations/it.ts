@@ -98,9 +98,9 @@ export const it: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'Il grafo del codice ospitato attorno a una query: la risposta del planner ospitato stesso, paginata, con ogni assenza come stato nominato.',
+      'I simboli che corrispondono a una query nel grafo del codice ospitato, con i loro chiamanti e chiamati diretti (un passo): la risposta del planner ospitato stesso, paginata, con ogni assenza come stato nominato.',
     source:
-      "The hosted code graph around a query — the hosted planner's own answer, paged, every absence a named state.",
+      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
@@ -113,6 +113,18 @@ export const it: McpSummaryTranslations = {
       'Le righe che corrispondono a un testo o a un pattern nei contenuti indicizzati dei file (letterali stringa, commenti e file che non sono codice, che la ricerca dei simboli non vede): la risposta del planner ospitato stesso, paginata.',
     source:
       "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+  },
+  code_callers: {
+    summary:
+      "I chiamanti diretti di un simbolo, tramite l'id stampato da code_explore o code_search: un passo, la risposta del planner ospitato stesso, paginata.",
+    source:
+      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+  },
+  code_callees: {
+    summary:
+      "I chiamati diretti di un simbolo, tramite l'id stampato da code_explore o code_search: un passo, la risposta del planner ospitato stesso, paginata.",
+    source:
+      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:

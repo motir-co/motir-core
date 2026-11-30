@@ -97,9 +97,9 @@ export const nl: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'De gehoste codegraaf rond een zoekopdracht — het eigen antwoord van de gehoste planner, gepagineerd, elke afwezigheid een benoemde status.',
+      'De symbolen die bij een zoekopdracht passen in de gehoste codegraaf, met hun directe aanroepers en aangeroepenen (één stap) — het eigen antwoord van de gehoste planner, gepagineerd, elke afwezigheid een benoemde status.',
     source:
-      "The hosted code graph around a query — the hosted planner's own answer, paged, every absence a named state.",
+      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
@@ -112,6 +112,18 @@ export const nl: McpSummaryTranslations = {
       'Regels die een tekst of patroon raken in de geïndexeerde bestandsinhoud — tekenreeksliteralen, commentaar en bestanden die geen code zijn, die het zoeken op symbolen niet ziet — het eigen antwoord van de gehoste planner, gepagineerd.',
     source:
       "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+  },
+  code_callers: {
+    summary:
+      'De directe aanroepers van een symbool, via het id dat code_explore of code_search toonde — één stap, het eigen antwoord van de gehoste planner, gepagineerd.',
+    source:
+      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+  },
+  code_callees: {
+    summary:
+      'De directe aangeroepenen van een symbool, via het id dat code_explore of code_search toonde — één stap, het eigen antwoord van de gehoste planner, gepagineerd.',
+    source:
+      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:

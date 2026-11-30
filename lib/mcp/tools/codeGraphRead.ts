@@ -28,10 +28,17 @@ import { projectKeyField } from './sprintRef';
 // string literals, comments, function bodies and files that are not code — which
 // the symbol index behind the other two cannot answer. Same door, same states,
 // plus `content_not_indexed` for a graph built before contents were stored.
+//
+// `code_callers` / `code_callees` (MOTIR-12411) walk ONE hop from a node id that
+// explore or search printed. Explore answers the matching symbols and one hop
+// (MOTIR-12404), so an agent that wants to go further picks an id and calls these,
+// exactly as the hosted planner does. Same door, same states.
 
 export const CODE_EXPLORE_TOOL_NAME = 'code_explore';
 export const CODE_SEARCH_TOOL_NAME = 'code_search';
 export const CODE_GREP_TOOL_NAME = 'code_grep';
+export const CODE_CALLERS_TOOL_NAME = 'code_callers';
+export const CODE_CALLEES_TOOL_NAME = 'code_callees';
 
 const queryField = z
   .string()
@@ -62,6 +69,33 @@ const exploreSchema = {
 };
 const searchSchema = {
   ...exploreSchema,
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe('OPTIONAL. The page size — how many symbols to return per page.'),
+};
+
+const traverseSchema = {
+  projectKey: projectKeyField,
+  nodeId: z
+    .string()
+    .min(1)
+    .describe(
+      'The node to walk from: the `id=` a `code_explore` or `code_search` line printed, passed ' +
+        'exactly as printed (on a project with several repositories it is repo-qualified, ' +
+        '`<repo>::<id>`).',
+    ),
+  repo: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'OPTIONAL. The repository a BARE `nodeId` belongs to — its bare name ("motir-core") or ' +
+        '`owner/name`, case-insensitively. Ignored when `nodeId` is already repo-qualified.',
+    ),
+  cursor: cursorField,
   limit: z
     .number()
     .int()
@@ -210,6 +244,7 @@ async function run(
       args.projectKey.trim().toUpperCase(),
       {
         ...(args.query !== undefined ? { query: args.query } : {}),
+        ...(args.nodeId !== undefined ? { nodeId: args.nodeId } : {}),
         ...(args.pattern !== undefined ? { pattern: args.pattern } : {}),
         ...(args.regex !== undefined ? { regex: args.regex } : {}),
         ...(args.caseInsensitive !== undefined ? { caseInsensitive: args.caseInsensitive } : {}),
@@ -238,6 +273,14 @@ export const runCodeGrep = (
   args: { projectKey: string } & CodeGraphReadArgs,
   ctx: ServiceContext,
 ): Promise<CallToolResult> => run('code_grep', args, ctx);
+export const runCodeCallers = (
+  args: { projectKey: string } & CodeGraphReadArgs,
+  ctx: ServiceContext,
+): Promise<CallToolResult> => run('code_callers', args, ctx);
+export const runCodeCallees = (
+  args: { projectKey: string } & CodeGraphReadArgs,
+  ctx: ServiceContext,
+): Promise<CallToolResult> => run('code_callees', args, ctx);
 
 const STATES =
   'Every answer carries a `state`: `ok` (the text, plus `drift` when a repository read is behind ' +
@@ -257,8 +300,10 @@ export function registerCodeGraphRead(server: McpServer, resolveContext: McpCont
     {
       title: 'Explore the code graph',
       description:
-        "Explore a project's hosted code graph around a query: the matching symbols with their " +
-        'files and lines, and how they connect (calls, imports). It is the hosted planner’s own ' +
+        "Explore a project's hosted code graph around a query: the symbols matching it, with " +
+        'their files and lines, PLUS their direct callers and callees (ONE hop), with the call ' +
+        'edges between them. Each symbol carries an `id`; to go further, call `code_callers` / ' +
+        '`code_callees` with an `id` it returned, one hop at a time. It is the hosted planner’s own ' +
         '`code_explore` (motir-ai), so the answer is the same text that planner reads for the same ' +
         'query, repository set and graph commit. Results PAGE: a result with more than one page ' +
         'prints `page k of N` and a `cursor` to pass back for the next. ' +
@@ -323,5 +368,47 @@ export function registerCodeGraphRead(server: McpServer, resolveContext: McpCont
         return toToolError(err);
       }
     },
+  );
+  const traversal = (
+    name: typeof CODE_CALLERS_TOOL_NAME | typeof CODE_CALLEES_TOOL_NAME,
+    title: string,
+    what: string,
+    runTool: typeof runCodeCallers,
+  ) =>
+    server.registerTool(
+      name,
+      {
+        title,
+        description:
+          `${what} — ONE hop, each with its kind, file and line and its own \`id\`, so you can ` +
+          'walk another hop from it. `nodeId` is an `id=` that `code_explore` or `code_search` ' +
+          'printed (or an earlier call of this tool), passed exactly. Start with `code_explore` to ' +
+          `find the symbols and their direct callers and callees; use this to go further. It is ` +
+          `the hosted planner’s own \`${name}\` (motir-ai). Results PAGE: a result with more ` +
+          'than one page prints `page k of N` and a `cursor` to pass back for the next. ' +
+          STATES +
+          ' Read-only; gated on the planning permission. The project key resolves inside the ' +
+          'token’s own workspace.',
+        inputSchema: traverseSchema,
+      },
+      async (args, extra) => {
+        try {
+          return await runTool(args, resolveContext(extra));
+        } catch (err) {
+          return toToolError(err);
+        }
+      },
+    );
+  traversal(
+    CODE_CALLERS_TOOL_NAME,
+    'Find the callers of a symbol',
+    'The direct CALLERS of a symbol in the hosted code graph: what calls it',
+    runCodeCallers,
+  );
+  traversal(
+    CODE_CALLEES_TOOL_NAME,
+    'Find the callees of a symbol',
+    'The direct CALLEES of a symbol in the hosted code graph: what it calls',
+    runCodeCallees,
   );
 }

@@ -11,6 +11,8 @@ import { EXEMPT_TOOLS } from '@/lib/mcp/payloads/exemptions';
 import { isBillableTool } from '@/lib/mcp/rateLimitGate';
 import { PERMISSION_NOT_GRANTED_CODE } from '@/lib/mcp/permissionGate';
 import {
+  CODE_CALLEES_TOOL_NAME,
+  CODE_CALLERS_TOOL_NAME,
   CODE_EXPLORE_TOOL_NAME,
   CODE_GREP_TOOL_NAME,
   CODE_SEARCH_TOOL_NAME,
@@ -858,8 +860,149 @@ describe('the DRIFT a read carries when the graph trails the default branch (MOT
     const client = await connectClient(fx.ctx);
     const { tools } = await client.listTools();
     await client.close();
-    for (const name of [CODE_EXPLORE_TOOL_NAME, CODE_SEARCH_TOOL_NAME, CODE_GREP_TOOL_NAME]) {
+    for (const name of [
+      CODE_EXPLORE_TOOL_NAME,
+      CODE_SEARCH_TOOL_NAME,
+      CODE_GREP_TOOL_NAME,
+      CODE_CALLERS_TOOL_NAME,
+      CODE_CALLEES_TOOL_NAME,
+    ]) {
       expect(tools.find((t) => t.name === name)!.description).toContain('`changedPaths`');
     }
+  });
+});
+
+describe('code_callers / code_callees — one hop from a node id (MOTIR-12411)', () => {
+  const TRAVERSALS = [
+    [CODE_CALLERS_TOOL_NAME, 'callers'],
+    [CODE_CALLEES_TOOL_NAME, 'callees'],
+  ] as const;
+  const QUALIFIED = `${OWNER}/motir-core::function:readFile`;
+
+  it.each(TRAVERSALS)(
+    '%s is registered like the other reads, takes nodeId, and its description says where the id comes from',
+    async (name, noun) => {
+      const client = await connectClient(fx.ctx);
+      const { tools } = await client.listTools();
+      await client.close();
+      const tool = tools.find((t) => t.name === name);
+      expect(tool, `${name} is not registered`).toBeTruthy();
+      expect(tool!.annotations?.readOnlyHint).toBe(true);
+      expect(tool!.annotations?.openWorldHint).toBe(false);
+      expect(MCP_TOOL_NAMES).toContain(name);
+      expect(TOOL_PERMISSIONS[name]).toBe('ai:plan');
+      expect(TOOL_SCOPES[name]).toBe('read');
+      expect(EXEMPT_TOOLS).toHaveProperty(name);
+      expect(isBillableTool(name)).toBe(false);
+      expect(Object.keys(tool!.inputSchema.properties ?? {}).sort()).toEqual(
+        ['cursor', 'limit', 'nodeId', 'projectKey', 'repo'].sort(),
+      );
+      expect(tool!.inputSchema.required).toEqual(['projectKey', 'nodeId']);
+      const description = tool!.description!;
+      expect(description).toContain(`The direct ${noun.toUpperCase()} of a symbol`);
+      expect(description).toContain('ONE hop');
+      expect(description).toContain('`code_explore` or `code_search`');
+    },
+  );
+
+  it('code_explore’s description says it answers ONE hop and how to go further', async () => {
+    const client = await connectClient(fx.ctx);
+    const { tools } = await client.listTools();
+    await client.close();
+    const explore = tools.find((t) => t.name === CODE_EXPLORE_TOOL_NAME)!.description!;
+    expect(explore).toContain('PLUS their direct callers and callees (ONE hop)');
+    expect(explore).toContain('call `code_callers` / `code_callees` with an `id` it returned');
+    expect(explore).not.toContain('how they connect (calls, imports)');
+  });
+
+  it.each(TRAVERSALS)(
+    '%s sends tool, args.nodeId and the whole bound set, and passes the text through byte-equal',
+    async (name) => {
+      const TEXT = `2 ${name.slice(5)}:\n[1] load · function · lib/load.ts:3 · id=${OWNER}/motir-core::function:load`;
+      aiReply = () => okText({ state: 'ok', text: TEXT });
+      const res = await callTool(name, fx.ctx, {
+        projectKey: fx.projectIdentifier,
+        nodeId: QUALIFIED,
+        cursor: 'c1',
+        limit: 5,
+      });
+      expect(dtoOf(res)).toEqual({ state: 'ok', text: TEXT, commits: [] });
+      expect(summaryOf(res)).toBe(TEXT);
+      expect(aiCalls).toHaveLength(1);
+      expect(aiCalls[0]!.url).toBe(`${AI_URL}/v1/code-graph/read`);
+      expect(aiCalls[0]!.body).toEqual({
+        coreWorkspaceId: fx.workspaceId,
+        coreProjectId: fx.projectId,
+        tool: name,
+        repoRefs: SET,
+        args: { nodeId: QUALIFIED, cursor: 'c1', limit: 5 },
+      });
+    },
+  );
+
+  it('`repo` qualifies a bare node id instead of narrowing; an already-qualified id is sent as given', async () => {
+    aiReply = () => okText({ state: 'ok', text: 'x' });
+    await callTool(CODE_CALLERS_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      nodeId: 'function:readFile',
+      repo: 'motir-core',
+    });
+    await callTool(CODE_CALLEES_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      nodeId: `${OWNER}/motir-ai::function:x`,
+      repo: 'motir-core',
+    });
+    expect(aiCalls.map((c) => c.body.args)).toEqual([
+      { nodeId: QUALIFIED },
+      { nodeId: `${OWNER}/motir-ai::function:x` },
+    ]);
+  });
+
+  it('the route’s named states render as they do for the other reads', async () => {
+    aiReply = () => okText({ state: 'repo_not_in_set', repoRef: 'someone/else' });
+    const outOfSet = await callTool(CODE_CALLERS_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      nodeId: 'someone/else::function:x',
+    });
+    expect(outOfSet.isError).toBeFalsy();
+    expect(dtoOf(outOfSet)['state']).toBe('repo_not_in_set');
+
+    aiReply = () => okText({ state: 'invalid_cursor' });
+    const badCursor = await callTool(CODE_CALLEES_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      nodeId: QUALIFIED,
+      cursor: 'nope',
+    });
+    expect(dtoOf(badCursor)).toEqual({ state: 'invalid_cursor' });
+    expect(summaryOf(badCursor)).toContain('That cursor was not issued for this read');
+  });
+
+  it('an unknown repo is repo_not_in_set and an empty nodeId is refused, before any ai call', async () => {
+    const res = await callTool(CODE_CALLERS_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      nodeId: 'function:x',
+      repo: 'someone/else',
+    });
+    expect(dtoOf(res)).toEqual({ state: 'repo_not_in_set', repo: 'someone/else', available: SET });
+    const empty = await callTool(CODE_CALLEES_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      nodeId: '',
+    });
+    expect(empty.isError).toBe(true);
+    expect(aiCalls).toEqual([]);
+  });
+
+  it('a token whose grant lacks ai:plan is refused at the door, before any ai call', async () => {
+    for (const [name] of TRAVERSALS) {
+      const denied = await callTool(
+        name,
+        fx.ctx,
+        { projectKey: fx.projectIdentifier, nodeId: QUALIFIED },
+        GRANTABLE_PERMISSIONS.filter((k) => k !== 'ai:plan'),
+      );
+      expect(denied.isError).toBe(true);
+      expect(JSON.stringify(denied.content)).toContain(PERMISSION_NOT_GRANTED_CODE);
+    }
+    expect(aiCalls).toEqual([]);
   });
 });
