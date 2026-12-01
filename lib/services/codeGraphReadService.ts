@@ -60,7 +60,7 @@ function matchRepo(repo: string, repoSet: readonly string[]): string | null {
  * A boundary failure → its reason code; `null` for one that must stay an error.
  *
  * ⚠️ THE REASON NAMES THE SERVICE THAT FAILED (MOTIR-12460). motir-ai WAITS OUT a
- * code-graph outage — up to `MOTIR_CODEGRAPH_READ_WAIT_MS`, 180 s by default
+ * code-graph outage — up to its read wait, 180 s by default
  * (motir-ai `src/codegraphV2/codegraphV2GraphStore.ts`) — far past this client's
  * 30 s deadline, so a graph outage reached core as a TIMEOUT and read
  * `ai_unreachable` while motir-ai was healthy. A timeout alone cannot tell the two
