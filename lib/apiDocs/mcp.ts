@@ -678,10 +678,10 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
   },
   read_file: {
     summary:
-      "One file's text, or a directory's immediate entries, from a repository in the project's set, at a ref — capped and line-ranged like the hosted planner's read, every absence a named outcome.",
-    // Re-pinned for MOTIR-10143: the description now says a file over 1 MB is read only by
-    // range. The summary was re-read and still says what the tool does.
-    descriptionFingerprint: 'a3b5e1fed782',
+      "One file's text, or a directory's immediate entries — the way to find a file that is not code — from a repository in the project's set, at a ref, capped and line-ranged like the hosted planner's read, every absence a named outcome.",
+    // Re-pinned for MOTIR-12445, summary WIDENED: the description now says listing a directory
+    // is how a file that is not code is found, with `code_search` on its name the fallback.
+    descriptionFingerprint: 'f33092085ce1',
   },
   list_changed_files: {
     // MOTIR-10069 — the hosted planner's `list_changed_files`, on the MCP.
@@ -733,18 +733,18 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     descriptionFingerprint: '8908258fbd2f',
   },
   code_explore: {
-    // Re-pinned for MOTIR-12411, summary WIDENED: explore answers the matching symbols and ONE
-    // hop (MOTIR-12404), and the description says `code_callers` / `code_callees` go further.
+    // Re-pinned for MOTIR-12445, summary REWRITTEN: explore takes ONE symbol by its exact name
+    // (found with `code_grep`) or a node id, and answers its definitions and one hop.
     summary:
-      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
-    descriptionFingerprint: '98ec781cfe69',
+      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
+    descriptionFingerprint: '26064d3fbfd6',
   },
   code_search: {
     summary:
-      "Symbols matching a name in the hosted code graph — the hosted planner's own answer, paged.",
-    // Re-pinned for MOTIR-10094: the description now names the `drift` entry a read off a graph
-    // behind its default branch carries. The summary was re-read and still says what the tool does.
-    descriptionFingerprint: '0976e4761ef1',
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
+    // Re-pinned for MOTIR-12445, summary REWRITTEN: search answers partial names and files by
+    // path words, and is the slow fallback after `code_grep` and `code_explore`.
+    descriptionFingerprint: '44f2e130c10a',
   },
   code_grep: {
     summary:
@@ -756,16 +756,18 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
   code_callers: {
     // MOTIR-12411 — one hop from a node id, on the MCP.
     summary:
-      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
-    // Pinned from the LIVE handshake, never hand-computed.
-    descriptionFingerprint: '1fe3dc5bfdd5',
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+    // Re-pinned for MOTIR-12445: the id comes from `code_explore` on a name found with
+    // `code_grep`; `code_search` is named only as the fallback. Summary re-read and narrowed.
+    descriptionFingerprint: '6dbc452b0fc9',
   },
   code_callees: {
     // MOTIR-12411 — one hop from a node id, on the MCP.
     summary:
-      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
-    // Pinned from the LIVE handshake, never hand-computed.
-    descriptionFingerprint: '0e83a01d5fab',
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+    // Re-pinned for MOTIR-12445: the id comes from `code_explore` on a name found with
+    // `code_grep`; `code_search` is named only as the fallback. Summary re-read and narrowed.
+    descriptionFingerprint: 'a47f2ea738b8',
   },
   skeleton: {
     // Re-pinned for MOTIR-5410: the description now names the folder placement

@@ -355,8 +355,8 @@ export function registerReadFile(server: McpServer, resolveContext: McpContextRe
         'ref (the repository’s default branch unless you name another) — the same read the hosted ' +
         'planner makes. Use it to CHECK a code fact before you write it into a card. Pointed at a ' +
         'DIRECTORY it LISTS the immediate entries (names and file / dir / symlink / submodule) — the ' +
-        'way to find a file that is not code (a CI workflow, a Dockerfile, a config) when ' +
-        '`code_search` on its name did not. `repo` is the ' +
+        'way to find a file that is not code (a CI workflow, a Dockerfile, a config): list its ' +
+        'directory first, and fall back to `code_search` on its name. `repo` is the ' +
         'bare name or `owner/name` of a repository in the project’s set. Ask for a line RANGE ' +
         '(`startLine` / `endLine`, 1-based, inclusive) when you know where to look: output is capped ' +
         'at 24,000 characters and a cut read ends with a sentence saying so. A file over 1 MB is ' +

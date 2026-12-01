@@ -98,15 +98,15 @@ export const it: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'I simboli che corrispondono a una query nel grafo del codice ospitato, con i loro chiamanti e chiamati diretti (un passo): la risposta del planner ospitato stesso, paginata, con ogni assenza come stato nominato.',
+      'Un simbolo del grafo del codice ospitato, tramite il suo nome esatto (maiuscole e minuscole distinte, trovato prima con code_grep) o un id di nodo: le sue definizioni con i loro chiamanti e chiamati diretti (un passo), la risposta del planner ospitato stesso, paginata, con ogni assenza come stato nominato.',
     source:
-      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
+      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
-      'I simboli che corrispondono a un nome nel grafo del codice ospitato: la risposta del planner ospitato stesso, paginata.',
+      'Simboli tramite una parte del nome, o file tramite le parole del loro percorso, nel grafo del codice ospitato: il ripiego lento dopo code_grep e code_explore, la risposta del planner ospitato stesso, paginata.',
     source:
-      "Symbols matching a name in the hosted code graph — the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
   },
   code_grep: {
     summary:
@@ -116,15 +116,15 @@ export const it: McpSummaryTranslations = {
   },
   code_callers: {
     summary:
-      "I chiamanti diretti di un simbolo, tramite l'id stampato da code_explore o code_search: un passo, la risposta del planner ospitato stesso, paginata.",
+      "I chiamanti diretti di un simbolo, tramite l'id stampato da code_explore: un passo, la risposta del planner ospitato stesso, paginata.",
     source:
-      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   code_callees: {
     summary:
-      "I chiamati diretti di un simbolo, tramite l'id stampato da code_explore o code_search: un passo, la risposta del planner ospitato stesso, paginata.",
+      "I chiamati diretti di un simbolo, tramite l'id stampato da code_explore: un passo, la risposta del planner ospitato stesso, paginata.",
     source:
-      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:
@@ -391,9 +391,9 @@ export const it: McpSummaryTranslations = {
   },
   read_file: {
     summary:
-      'Il testo di un file, o le voci immediate di una directory, di un repository dell’insieme del Progetto, a un ref, con limiti di dimensione e intervalli di righe come la lettura del planner ospitato, con ogni assenza come esito nominato.',
+      'Il testo di un file, o le voci immediate di una directory (il modo di trovare un file che non è codice), di un repository dell’insieme del Progetto, a un ref, con limiti di dimensione e intervalli di righe come la lettura del planner ospitato, con ogni assenza come esito nominato.',
     source:
-      "One file's text, or a directory's immediate entries, from a repository in the project's set, at a ref — capped and line-ranged like the hosted planner's read, every absence a named outcome.",
+      "One file's text, or a directory's immediate entries — the way to find a file that is not code — from a repository in the project's set, at a ref, capped and line-ranged like the hosted planner's read, every absence a named outcome.",
   },
   list_changed_files: {
     summary:

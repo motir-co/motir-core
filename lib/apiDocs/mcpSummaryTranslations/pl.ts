@@ -97,15 +97,15 @@ export const pl: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'Symbole pasujące do zapytania w hostowanym grafie kodu wraz z ich bezpośrednio wywołującymi i wywoływanymi (jeden krok) — własna odpowiedź hostowanego planisty, stronicowana, każda nieobecność jako nazwany stan.',
+      'Jeden symbol w hostowanym grafie kodu, według jego dokładnej nazwy (z rozróżnieniem wielkości liter, znalezionej najpierw przez code_grep) lub id węzła — jego definicje wraz z bezpośrednio wywołującymi i wywoływanymi (jeden krok), własna odpowiedź hostowanego planisty, stronicowana, każda nieobecność jako nazwany stan.',
     source:
-      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
+      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
-      'Symbole pasujące do nazwy w hostowanym grafie kodu — własna odpowiedź hostowanego planisty, stronicowana.',
+      'Symbole według części nazwy lub pliki według słów ich ścieżki w hostowanym grafie kodu — powolne wyjście awaryjne po code_grep i code_explore, własna odpowiedź hostowanego planisty, stronicowana.',
     source:
-      "Symbols matching a name in the hosted code graph — the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
   },
   code_grep: {
     summary:
@@ -115,15 +115,15 @@ export const pl: McpSummaryTranslations = {
   },
   code_callers: {
     summary:
-      'Bezpośrednio wywołujący dany symbol, według id wypisanego przez code_explore lub code_search — jeden krok, własna odpowiedź hostowanego planisty, stronicowana.',
+      'Bezpośrednio wywołujący dany symbol, według id wypisanego przez code_explore — jeden krok, własna odpowiedź hostowanego planisty, stronicowana.',
     source:
-      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   code_callees: {
     summary:
-      'Bezpośrednio wywoływane przez dany symbol, według id wypisanego przez code_explore lub code_search — jeden krok, własna odpowiedź hostowanego planisty, stronicowana.',
+      'Bezpośrednio wywoływane przez dany symbol, według id wypisanego przez code_explore — jeden krok, własna odpowiedź hostowanego planisty, stronicowana.',
     source:
-      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:
@@ -386,9 +386,9 @@ export const pl: McpSummaryTranslations = {
   },
   read_file: {
     summary:
-      'Tekst jednego pliku lub bezpośrednie wpisy katalogu z repozytorium ze zbioru Projektu, w danym ref — z limitem i zakresem linii jak odczyt hostowanego planisty, każda nieobecność jako nazwany wynik.',
+      'Tekst jednego pliku lub bezpośrednie wpisy katalogu (sposób na znalezienie pliku, który nie jest kodem) z repozytorium ze zbioru Projektu, w danym ref — z limitem i zakresem linii jak odczyt hostowanego planisty, każda nieobecność jako nazwany wynik.',
     source:
-      "One file's text, or a directory's immediate entries, from a repository in the project's set, at a ref — capped and line-ranged like the hosted planner's read, every absence a named outcome.",
+      "One file's text, or a directory's immediate entries — the way to find a file that is not code — from a repository in the project's set, at a ref, capped and line-ranged like the hosted planner's read, every absence a named outcome.",
   },
   list_changed_files: {
     summary:
