@@ -944,7 +944,7 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         type: 'string',
         minLength: 1,
         description:
-          'The node to walk from: the `id=` a `code_explore` or `code_search` line printed, passed exactly as printed (on a project with several repositories it is repo-qualified, `<repo>::<id>`).',
+          'The node to walk from: the `id=` that `code_explore` printed for a name found with `code_grep` (or that an earlier `code_callers` / `code_callees` call printed), passed exactly as printed (on a project with several repositories it is repo-qualified, `<repo>::<id>`). An id from `code_search`, the fallback, is accepted too.',
       },
       repo: {
         type: 'string',
@@ -981,7 +981,7 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         type: 'string',
         minLength: 1,
         description:
-          'The node to walk from: the `id=` a `code_explore` or `code_search` line printed, passed exactly as printed (on a project with several repositories it is repo-qualified, `<repo>::<id>`).',
+          'The node to walk from: the `id=` that `code_explore` printed for a name found with `code_grep` (or that an earlier `code_callers` / `code_callees` call printed), passed exactly as printed (on a project with several repositories it is repo-qualified, `<repo>::<id>`). An id from `code_search`, the fallback, is accepted too.',
       },
       repo: {
         type: 'string',
@@ -1018,7 +1018,13 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         type: 'string',
         minLength: 1,
         description:
-          'What to look for: a symbol, a concept, or a few words naming the code you want.',
+          'The symbol’s EXACT name, case-sensitive, as `code_grep` found it in the source (e.g. "RepoService"). Not a phrase, a concept or a fragment. Pass exactly one of `query` and `nodeId`.',
+      },
+      nodeId: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OR the node to explore from: the `id=` that `code_explore` printed for a name found with `code_grep` (or that an earlier `code_callers` / `code_callees` call printed), passed exactly as printed (on a project with several repositories it is repo-qualified, `<repo>::<id>`). An id from `code_search`, the fallback, is accepted too. Pass exactly one of `query` and `nodeId`.',
       },
       repo: {
         type: 'string',
@@ -1033,7 +1039,7 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
           'OPTIONAL. Fetch the NEXT PAGE of an earlier result: pass the `cursor` printed on that result’s page line, exactly as printed, with the same other arguments. Omit for page 1.',
       },
     },
-    required: ['projectKey', 'query'],
+    required: ['projectKey'],
     additionalProperties: false,
     $schema: 'http://json-schema.org/draft-07/schema#',
   },
@@ -1103,7 +1109,7 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         type: 'string',
         minLength: 1,
         description:
-          'What to look for: a symbol, a concept, or a few words naming the code you want.',
+          'Part of a symbol’s name, or words of a file’s path. The slow fallback: when you know the name, find it exactly with `code_grep` and `code_explore` instead.',
       },
       repo: {
         type: 'string',

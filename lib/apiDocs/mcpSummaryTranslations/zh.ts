@@ -87,14 +87,15 @@ export const zh: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      '托管代码图中与查询匹配的符号,及其直接调用者和被调用者(一跳):托管规划器自己的回答,分页返回,每种缺失都是一个有名称的状态。',
+      '托管代码图中的一个符号,按其精确名称(区分大小写,先用 code_grep 找到)或节点 id 指定:它的定义及其直接调用者和被调用者(一跳),托管规划器自己的回答,分页返回,每种缺失都是一个有名称的状态。',
     source:
-      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
+      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
-    summary: '托管代码图中与名称匹配的符号：托管规划器自己的回答，分页返回。',
+    summary:
+      '托管代码图中按名称的一部分匹配的符号,或按路径中的词匹配的文件:code_grep 和 code_explore 之后的慢速后备手段,托管规划器自己的回答,分页返回。',
     source:
-      "Symbols matching a name in the hosted code graph — the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
   },
   code_grep: {
     summary:
@@ -104,15 +105,15 @@ export const zh: McpSummaryTranslations = {
   },
   code_callers: {
     summary:
-      '按 code_explore 或 code_search 输出的 id 指定的符号的直接调用者:一跳,托管规划器自己的回答,分页返回。',
+      '按 code_explore 输出的 id 指定的符号的直接调用者:一跳,托管规划器自己的回答,分页返回。',
     source:
-      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   code_callees: {
     summary:
-      '按 code_explore 或 code_search 输出的 id 指定的符号的直接被调用者:一跳,托管规划器自己的回答,分页返回。',
+      '按 code_explore 输出的 id 指定的符号的直接被调用者:一跳,托管规划器自己的回答,分页返回。',
     source:
-      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary: '在会话分支的拉取请求合并之后收尾：记录在该分支上的每个工作项都转为已完成。',
@@ -356,9 +357,9 @@ export const zh: McpSummaryTranslations = {
   },
   read_file: {
     summary:
-      '读取项目 repository 集合中某个仓库在指定 ref 下的一个文件的文本或一个目录的直接条目，与托管规划器的读取一样有长度上限并按行范围读取，每种缺失都是一个有名称的结果。',
+      '读取项目 repository 集合中某个仓库在指定 ref 下的一个文件的文本或一个目录的直接条目(查找非代码文件的方式),与托管规划器的读取一样有长度上限并按行范围读取,每种缺失都是一个有名称的结果。',
     source:
-      "One file's text, or a directory's immediate entries, from a repository in the project's set, at a ref — capped and line-ranged like the hosted planner's read, every absence a named outcome.",
+      "One file's text, or a directory's immediate entries — the way to find a file that is not code — from a repository in the project's set, at a ref, capped and line-ranged like the hosted planner's read, every absence a named outcome.",
   },
   list_changed_files: {
     summary:

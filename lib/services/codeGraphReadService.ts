@@ -126,9 +126,12 @@ function enrich(
 }
 
 export interface CodeGraphReadArgs {
-  /** `code_explore` / `code_search`. */
+  /** `code_explore` (an exact symbol name) / `code_search` (a partial name or path words). */
   query?: string;
-  /** `code_callers` / `code_callees` (MOTIR-12411): the node id to walk one hop from. */
+  /**
+   * `code_callers` / `code_callees` (MOTIR-12411): the node id to walk one hop from;
+   * `code_explore` (MOTIR-12445): the one node to explore, instead of `query`.
+   */
   nodeId?: string;
   /** `code_grep` (MOTIR-10066): the text or RE2 pattern searched for in file contents. */
   pattern?: string;
@@ -139,11 +142,6 @@ export interface CodeGraphReadArgs {
   repo?: string;
   cursor?: string;
   limit?: number;
-}
-
-/** The tools that walk one hop from a node id rather than search (MOTIR-12411). */
-function isTraversal(tool: CodeGraphReadTool): boolean {
-  return tool === 'code_callers' || tool === 'code_callees';
 }
 
 /**
@@ -215,9 +213,9 @@ export const codeGraphReadService = {
           ...(args.caseInsensitive !== undefined ? { caseInsensitive: args.caseInsensitive } : {}),
           ...(args.path !== undefined ? { path: args.path } : {}),
           ...(args.cursor !== undefined ? { cursor: args.cursor } : {}),
-          // A traversal reads the ONE repository its node id names, so `repo` qualifies a
-          // bare id instead of narrowing a search.
-          ...(repoFilter && !isTraversal(tool) ? { repos: repoFilter } : {}),
+          // A read from a node id (a traversal, or explore by id) reads the ONE repository
+          // its id names, so `repo` qualifies a bare id instead of narrowing a search.
+          ...(repoFilter && args.nodeId === undefined ? { repos: repoFilter } : {}),
           ...(args.limit !== undefined ? { limit: args.limit } : {}),
         },
       });

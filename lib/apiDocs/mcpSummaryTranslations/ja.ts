@@ -96,15 +96,15 @@ export const ja: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'ホスト型コードグラフでクエリに一致するシンボルと、その直接の呼び出し元・呼び出し先(1ホップ)。ホスト型計画者自身の回答をページ分けして返し、見つからない場合もすべて名前付きの状態で示されます。',
+      'ホスト型コードグラフ内の1つのシンボルを、正確な名前(大文字と小文字を区別し、先に code_grep で見つけたもの)またはノード id で指定し、その定義と直接の呼び出し元・呼び出し先(1ホップ)を返します。ホスト型計画者自身の回答をページ分けして返し、見つからない場合もすべて名前付きの状態で示されます。',
     source:
-      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
+      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
-      'ホスト型コードグラフ内で、名前に一致するシンボル。ホスト型計画者自身の回答をページ分けして返します。',
+      'ホスト型コードグラフ内で、名前の一部に一致するシンボル、またはパスの語に一致するファイル。code_grep と code_explore の後に使う低速な代替手段で、ホスト型計画者自身の回答をページ分けして返します。',
     source:
-      "Symbols matching a name in the hosted code graph — the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
   },
   code_grep: {
     summary:
@@ -114,15 +114,15 @@ export const ja: McpSummaryTranslations = {
   },
   code_callers: {
     summary:
-      'code_explore または code_search が出力した id で指定したシンボルの直接の呼び出し元。1ホップで、ホスト型計画者自身の回答をページ分けして返します。',
+      'code_explore が出力した id で指定したシンボルの直接の呼び出し元。1ホップで、ホスト型計画者自身の回答をページ分けして返します。',
     source:
-      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   code_callees: {
     summary:
-      'code_explore または code_search が出力した id で指定したシンボルの直接の呼び出し先。1ホップで、ホスト型計画者自身の回答をページ分けして返します。',
+      'code_explore が出力した id で指定したシンボルの直接の呼び出し先。1ホップで、ホスト型計画者自身の回答をページ分けして返します。',
     source:
-      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:
@@ -385,9 +385,9 @@ export const ja: McpSummaryTranslations = {
   },
   read_file: {
     summary:
-      'プロジェクトの集合に含まれるリポジトリから、ref を指定して1ファイルのテキスト、またはディレクトリの直下のエントリを読みます。ホスト型計画者の読み取りと同様に上限と行範囲があり、見つからない場合もすべて名前付きの結果で示されます。',
+      'プロジェクトの集合に含まれるリポジトリから、ref を指定して1ファイルのテキスト、またはディレクトリの直下のエントリ(コードではないファイルを見つける方法)を読みます。ホスト型計画者の読み取りと同様に上限と行範囲があり、見つからない場合もすべて名前付きの結果で示されます。',
     source:
-      "One file's text, or a directory's immediate entries, from a repository in the project's set, at a ref — capped and line-ranged like the hosted planner's read, every absence a named outcome.",
+      "One file's text, or a directory's immediate entries — the way to find a file that is not code — from a repository in the project's set, at a ref, capped and line-ranged like the hosted planner's read, every absence a named outcome.",
   },
   list_changed_files: {
     summary:

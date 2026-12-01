@@ -901,7 +901,15 @@ describe('code_callers / code_callees — one hop from a node id (MOTIR-12411)',
       const description = tool!.description!;
       expect(description).toContain(`The direct ${noun.toUpperCase()} of a symbol`);
       expect(description).toContain('ONE hop');
-      expect(description).toContain('`code_explore` or `code_search`');
+      expect(description).toContain('`nodeId` is an `id=` that `code_explore` printed');
+      expect(description).toContain('Find the symbol’s real name with `code_grep`');
+      expect(description).toContain('`code_search` is only the slow fallback for a partial name');
+      expect(description).not.toContain('`code_explore` or `code_search`');
+      const nodeId = (tool!.inputSchema.properties as Record<string, { description: string }>)[
+        'nodeId'
+      ]!.description;
+      expect(nodeId).toContain('that `code_explore` printed for a name found with `code_grep`');
+      expect(nodeId).toContain('An id from `code_search`, the fallback, is accepted too.');
     },
   );
 
@@ -1005,4 +1013,109 @@ describe('code_callers / code_callees — one hop from a node id (MOTIR-12411)',
     }
     expect(aiCalls).toEqual([]);
   });
+});
+
+describe('grep for the name, explore it exactly, search as the fallback (MOTIR-12445)', () => {
+  const QUALIFIED = `${OWNER}/motir-core::function:readFile`;
+
+  async function listed() {
+    const client = await connectClient(fx.ctx);
+    const { tools } = await client.listTools();
+    await client.close();
+    const byName = (name: string) => tools.find((t) => t.name === name)!;
+    const field = (name: string, f: string) =>
+      (byName(name).inputSchema.properties as Record<string, { description: string }>)[f]!
+        .description;
+    return { byName, field };
+  }
+
+  it('code_explore says exact name or node id, grep first, and what an empty page means', async () => {
+    const { byName, field } = await listed();
+    const explore = byName(CODE_EXPLORE_TOOL_NAME).description!;
+    expect(explore).toContain('by its EXACT name (case-sensitive) or by a node id');
+    expect(explore).toContain('Find the real name with `code_grep` first');
+    expect(explore).toContain(
+      'an EMPTY page means no symbol is defined with exactly that name — find it with ' +
+        '`code_grep`, or try `code_search` for a partial name',
+    );
+    expect(explore).toContain('Pass exactly one of `query` and `nodeId`.');
+    expect(explore).not.toMatch(/around a query|concept|a few words|phrase naming/);
+    expect(field(CODE_EXPLORE_TOOL_NAME, 'query')).toContain(
+      'The symbol’s EXACT name, case-sensitive, as `code_grep` found it',
+    );
+    expect(field(CODE_EXPLORE_TOOL_NAME, 'query')).not.toContain('a few words naming');
+    // The node id reads as the traversals' does.
+    expect(field(CODE_EXPLORE_TOOL_NAME, 'nodeId')).toContain(
+      field(CODE_CALLERS_TOOL_NAME, 'nodeId').replace(/^The node to walk from: /, ''),
+    );
+  });
+
+  it('code_explore lists query and nodeId and requires only projectKey', async () => {
+    const { byName } = await listed();
+    const explore = byName(CODE_EXPLORE_TOOL_NAME);
+    expect(Object.keys(explore.inputSchema.properties ?? {}).sort()).toEqual(
+      ['cursor', 'nodeId', 'projectKey', 'query', 'repo'].sort(),
+    );
+    expect(explore.inputSchema.required).toEqual(['projectKey']);
+  });
+
+  it('code_search is the slow fallback for partial names and path words, never the start', async () => {
+    const { byName, field } = await listed();
+    const search = byName(CODE_SEARCH_TOOL_NAME).description!;
+    expect(search).toContain('by PART of a symbol’s name, or for files by the words of their path');
+    expect(search).toContain('It is the SLOW FALLBACK, never the starting point');
+    expect(search).toContain('find a symbol’s real name with `code_grep`');
+    expect(field(CODE_SEARCH_TOOL_NAME, 'query')).toContain(
+      'Part of a symbol’s name, or words of a file’s path. The slow fallback',
+    );
+    expect(byName(CODE_SEARCH_TOOL_NAME).inputSchema.required).toEqual(['projectKey', 'query']);
+  });
+
+  it('read_file finds a non-code file by listing its directory, code_search the fallback', async () => {
+    const { byName } = await listed();
+    const readFile = byName('read_file').description!;
+    expect(readFile).toContain(
+      'list its directory first, and fall back to `code_search` on its name',
+    );
+    expect(readFile).not.toContain('when `code_search` on its name did not');
+  });
+
+  it('code_explore with nodeId sends it — qualified by repo when bare — with no query and no repos', async () => {
+    aiReply = () => okText({ state: 'ok', text: 'one hop' });
+    const bare = await callTool(CODE_EXPLORE_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      nodeId: 'function:readFile',
+      repo: 'motir-core',
+    });
+    expect(dtoOf(bare)).toEqual({ state: 'ok', text: 'one hop', commits: [] });
+    expect(summaryOf(bare)).toBe('one hop');
+    await callTool(CODE_EXPLORE_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      nodeId: QUALIFIED,
+      cursor: 'c1',
+    });
+    expect(aiCalls.map((c) => [c.body.tool, c.body.repoRefs, c.body.args])).toEqual([
+      ['code_explore', SET, { nodeId: QUALIFIED }],
+      ['code_explore', SET, { nodeId: QUALIFIED, cursor: 'c1' }],
+    ]);
+  });
+
+  it.each([
+    ['neither', {}],
+    ['both', { query: 'readFile', nodeId: QUALIFIED }],
+  ])(
+    'code_explore with %s of query and nodeId is a tool error, and motir-ai is not called',
+    async (_, seed) => {
+      const res = await callTool(CODE_EXPLORE_TOOL_NAME, fx.ctx, {
+        projectKey: fx.projectIdentifier,
+        ...seed,
+      });
+      expect(res.isError).toBe(true);
+      expect(JSON.stringify(res.content)).toContain('BAD_REQUEST');
+      expect(summaryOf(res)).toContain(
+        'Pass exactly one of `query` (the symbol’s exact name, found with `code_grep`) and `nodeId`',
+      );
+      expect(aiCalls).toEqual([]);
+    },
+  );
 });

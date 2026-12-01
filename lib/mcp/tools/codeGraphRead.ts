@@ -10,7 +10,7 @@ import type {
 import { codeGraphReadService, type CodeGraphReadArgs } from '@/lib/services/codeGraphReadService';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import type { McpContextResolver } from '../context';
-import { toToolError, toolOk } from '../toolResult';
+import { toToolError, toolError, toolOk } from '../toolResult';
 import { exempt } from '../payloads/define';
 import { projectKeyField } from './sprintRef';
 
@@ -30,9 +30,15 @@ import { projectKeyField } from './sprintRef';
 // plus `content_not_indexed` for a graph built before contents were stored.
 //
 // `code_callers` / `code_callees` (MOTIR-12411) walk ONE hop from a node id that
-// explore or search printed. Explore answers the matching symbols and one hop
-// (MOTIR-12404), so an agent that wants to go further picks an id and calls these,
-// exactly as the hosted planner does. Same door, same states.
+// explore printed. Explore answers the matching symbols and one hop (MOTIR-12404),
+// so an agent that wants to go further picks an id and calls these, exactly as the
+// hosted planner does. Same door, same states.
+//
+// The order every description tells (MOTIR-12445), the hosted planner's own:
+// find the real name with `code_grep`, explore it by that EXACT name
+// (case-sensitive) or by a node id, walk on with callers / callees by id, and
+// reach for `code_search` only as the slow fallback for a partial name or a file
+// by the words of its path.
 
 export const CODE_EXPLORE_TOOL_NAME = 'code_explore';
 export const CODE_SEARCH_TOOL_NAME = 'code_search';
@@ -40,10 +46,35 @@ export const CODE_GREP_TOOL_NAME = 'code_grep';
 export const CODE_CALLERS_TOOL_NAME = 'code_callers';
 export const CODE_CALLEES_TOOL_NAME = 'code_callees';
 
-const queryField = z
+/** The words a node id is described by, wherever a tool takes one. */
+const NODE_ID_SOURCE =
+  'the `id=` that `code_explore` printed for a name found with `code_grep` (or that an earlier ' +
+  '`code_callers` / `code_callees` call printed), passed exactly as printed (on a project with ' +
+  'several repositories it is repo-qualified, `<repo>::<id>`). An id from `code_search`, the ' +
+  'fallback, is accepted too.';
+const exploreQueryField = z
   .string()
   .min(1)
-  .describe('What to look for: a symbol, a concept, or a few words naming the code you want.');
+  .optional()
+  .describe(
+    'The symbol’s EXACT name, case-sensitive, as `code_grep` found it in the source (e.g. ' +
+      '"RepoService"). Not a phrase, a concept or a fragment. Pass exactly one of `query` and ' +
+      '`nodeId`.',
+  );
+const exploreNodeIdField = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    `OR the node to explore from: ${NODE_ID_SOURCE} Pass exactly one of \`query\` and \`nodeId\`.`,
+  );
+const searchQueryField = z
+  .string()
+  .min(1)
+  .describe(
+    'Part of a symbol’s name, or words of a file’s path. The slow fallback: when you know the ' +
+      'name, find it exactly with `code_grep` and `code_explore` instead.',
+  );
 const repoField = z
   .string()
   .min(1)
@@ -63,12 +94,16 @@ const cursorField = z
 
 const exploreSchema = {
   projectKey: projectKeyField,
-  query: queryField,
+  query: exploreQueryField,
+  nodeId: exploreNodeIdField,
   repo: repoField,
   cursor: cursorField,
 };
 const searchSchema = {
-  ...exploreSchema,
+  projectKey: projectKeyField,
+  query: searchQueryField,
+  repo: repoField,
+  cursor: cursorField,
   limit: z
     .number()
     .int()
@@ -79,14 +114,7 @@ const searchSchema = {
 
 const traverseSchema = {
   projectKey: projectKeyField,
-  nodeId: z
-    .string()
-    .min(1)
-    .describe(
-      'The node to walk from: the `id=` a `code_explore` or `code_search` line printed, passed ' +
-        'exactly as printed (on a project with several repositories it is repo-qualified, ' +
-        '`<repo>::<id>`).',
-    ),
+  nodeId: z.string().min(1).describe(`The node to walk from: ${NODE_ID_SOURCE}`),
   repo: z
     .string()
     .min(1)
@@ -261,10 +289,22 @@ async function run(
   }
 }
 
+/** The refusal for an explore that names neither a symbol nor a node, or both. */
+export const EXPLORE_ONE_SEED_MESSAGE =
+  'Pass exactly one of `query` (the symbol’s exact name, found with `code_grep`) and `nodeId` ' +
+  '(an `id=` that `code_explore` printed).';
+
 export const runCodeExplore = (
   args: { projectKey: string } & CodeGraphReadArgs,
   ctx: ServiceContext,
-): Promise<CallToolResult> => run('code_explore', args, ctx);
+): Promise<CallToolResult> => {
+  // Exactly one seed — an MCP input schema is a raw shape with no cross-field
+  // refinement, so the xor lives here, refused before motir-ai is called.
+  if ((args.query === undefined) === (args.nodeId === undefined)) {
+    return Promise.resolve(toolError('BAD_REQUEST', EXPLORE_ONE_SEED_MESSAGE));
+  }
+  return run('code_explore', args, ctx);
+};
 export const runCodeSearch = (
   args: { projectKey: string } & CodeGraphReadArgs,
   ctx: ServiceContext,
@@ -300,12 +340,16 @@ export function registerCodeGraphRead(server: McpServer, resolveContext: McpCont
     {
       title: 'Explore the code graph',
       description:
-        "Explore a project's hosted code graph around a query: the symbols matching it, with " +
-        'their files and lines, PLUS their direct callers and callees (ONE hop), with the call ' +
-        'edges between them. Each symbol carries an `id`; to go further, call `code_callers` / ' +
-        '`code_callees` with an `id` it returned, one hop at a time. It is the hosted planner’s own ' +
-        '`code_explore` (motir-ai), so the answer is the same text that planner reads for the same ' +
-        'query, repository set and graph commit. Results PAGE: a result with more than one page ' +
+        "Explore a project's hosted code graph from ONE symbol, by its EXACT name (case-sensitive) " +
+        'or by a node id: that symbol’s definitions, with their files and lines, PLUS their direct ' +
+        'callers and callees (ONE hop), with the call edges between them. Find the real name with ' +
+        '`code_grep` first: explore matches no partial or differently-cased name, so an EMPTY page ' +
+        'means no symbol is defined with exactly that name — find it with `code_grep`, or try ' +
+        '`code_search` for a partial name. Pass exactly one of `query` and `nodeId`. Each symbol ' +
+        'carries an `id`; to go further, call `code_callers` / `code_callees` with an `id` it ' +
+        'returned, one hop at a time. It is the hosted planner’s own `code_explore` (motir-ai), so ' +
+        'the answer is the same text that planner reads for the same name, repository set and ' +
+        'graph commit. Results PAGE: a result with more than one page ' +
         'prints `page k of N` and a `cursor` to pass back for the next. ' +
         STATES +
         ' Read-only; gated on the planning permission. The project key resolves inside the ' +
@@ -325,8 +369,12 @@ export function registerCodeGraphRead(server: McpServer, resolveContext: McpCont
     {
       title: 'Search the code graph',
       description:
-        "Search a project's hosted code graph for symbols by name: each match with its kind, file " +
-        'and line, and a qualified id. It is the hosted planner’s own `code_search` (motir-ai), so ' +
+        "Search a project's hosted code graph by PART of a symbol’s name, or for files by the " +
+        'words of their path: each match with its kind, file and line, and a qualified id. It is ' +
+        'the SLOW FALLBACK, never the starting point: find a symbol’s real name with `code_grep` ' +
+        'and explore it by that exact name with `code_explore`. Reach for this when you hold only ' +
+        'part of a name, or for a file that is not code once listing its directory with ' +
+        '`read_file` has not found it. It is the hosted planner’s own `code_search` (motir-ai), so ' +
         'the answer is the text that planner reads. `limit` sets the page size; a result with more ' +
         'than one page prints `page k of N` and a `cursor` to pass back for the next. ' +
         STATES +
@@ -381,9 +429,11 @@ export function registerCodeGraphRead(server: McpServer, resolveContext: McpCont
         title,
         description:
           `${what} — ONE hop, each with its kind, file and line and its own \`id\`, so you can ` +
-          'walk another hop from it. `nodeId` is an `id=` that `code_explore` or `code_search` ' +
-          'printed (or an earlier call of this tool), passed exactly. Start with `code_explore` to ' +
-          `find the symbols and their direct callers and callees; use this to go further. It is ` +
+          'walk another hop from it. Find the symbol’s real name with `code_grep`, call ' +
+          '`code_explore` with that exact name (case-sensitive) for its definitions and their ' +
+          'direct callers and callees, then use this to go further: `nodeId` is an `id=` that ' +
+          '`code_explore` printed (or an earlier call of this tool), passed exactly. `code_search` ' +
+          `is only the slow fallback for a partial name. It is ` +
           `the hosted planner’s own \`${name}\` (motir-ai). Results PAGE: a result with more ` +
           'than one page prints `page k of N` and a `cursor` to pass back for the next. ' +
           STATES +
