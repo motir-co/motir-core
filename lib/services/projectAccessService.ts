@@ -5,6 +5,7 @@ import { projectRepository } from '@/lib/repositories/projectRepository';
 import { projectMembershipRepository } from '@/lib/repositories/projectMembershipRepository';
 import { workspaceMembershipRepository } from '@/lib/repositories/workspaceMembershipRepository';
 import { composeOwnerReach } from '@/lib/workspaces/membershipGate';
+import { isMotirSystemUser } from '@/lib/ai/systemPrincipal';
 import { withOrgServiceWriteContext } from '@/lib/organizations/context';
 import { withWorkspaceContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 import { customRolePermissionsOf } from '@/lib/workspaces/roles';
@@ -89,6 +90,9 @@ export interface AccessActorContext {
   tokenProjectId?: string;
   /** See {@link ServiceContext.tokenGrant} — read by {@link holdsRecordView}. */
   tokenGrant?: readonly PermissionKey[];
+  /** See {@link ServiceContext.systemOperatorGrant} — honoured in
+   *  {@link resolveInputs} for the Motir system account only. */
+  systemOperatorGrant?: readonly PermissionKey[];
 }
 
 /**
@@ -191,7 +195,26 @@ async function resolveInputs(
     // request time and never stored on a membership, so a cancel reopens every
     // write on the next request with nothing to restore.
     organizationClosing: await isWorkspaceOrgClosing(project.workspaceId, tx),
+    ...(await systemOperatorGrantOf(ctx, tx)),
   };
+}
+
+/**
+ * The SYSTEM OPERATOR grant the actor carries into the policy (MOTIR-12452), or
+ * nothing. Honoured ONLY when the acting user IS the Motir system account — asked
+ * of the actor's own resolved id, never of anything a caller sends — so a person's
+ * or a token's context carrying the field gains nothing. The policy itself drops
+ * any key outside `SYSTEM_OPERATOR_PERMISSIONS`. No read at all for the
+ * overwhelming majority of contexts, which carry no grant.
+ */
+async function systemOperatorGrantOf(
+  ctx: AccessActorContext,
+  tx: Prisma.TransactionClient,
+): Promise<Pick<ProjectAccessInputs, 'systemOperatorGrant'>> {
+  const grant = ctx.systemOperatorGrant;
+  if (!grant || grant.length === 0) return {};
+  if (!(await isMotirSystemUser(ctx.userId, tx))) return {};
+  return { systemOperatorGrant: grant };
 }
 
 /** Whether the org owning `workspaceId` is closing — see `resolvePermissions`. */

@@ -80,4 +80,16 @@ export interface ServiceContext {
    * write.
    */
   viaMonitorConnectionId?: string;
+  /**
+   * The SYSTEM OPERATOR grant (MOTIR-12452): keys an operator path adds to the
+   * Motir system account's role set on a project it can already enter. Built
+   * ONLY by `motirSystemOperatorContext` (`lib/ai/serviceAuth.ts`), for the AWS
+   * deploy check's own repository.
+   *
+   * ⚠️ It WIDENS, unlike the token fields above, so it is honoured only for the
+   * Motir system account: `projectAccessService` asks `isMotirSystemUser` of
+   * `userId` before it lets a key through, and drops any key outside
+   * `SYSTEM_OPERATOR_PERMISSIONS`. On any other actor it is ignored.
+   */
+  systemOperatorGrant?: readonly PermissionKey[];
 }

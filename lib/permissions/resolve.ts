@@ -127,7 +127,34 @@ export interface ProjectPermissionInputs {
    * gets the narrower answer, never the wider one.
    */
   readPath?: 'member' | 'public';
+  /**
+   * The keys a MOTIR SYSTEM OPERATOR context adds on top of the actor's role set
+   * (MOTIR-12452) — see {@link SYSTEM_OPERATOR_PERMISSIONS}. Set only by
+   * `projectAccessService`'s resolution, and only after it has proved the actor
+   * IS the Motir system account; absent for every other actor, which is every
+   * person and every token. A key outside {@link SYSTEM_OPERATOR_PERMISSIONS} is
+   * dropped, never granted.
+   */
+  systemOperatorGrant?: readonly PermissionKey[];
 }
+
+/**
+ * The CLOSED set of keys an operator path may add to the Motir system account
+ * (MOTIR-12452). The account is provisioned as a plain `member` of the meta
+ * workspace (`scripts/plan-seed/systemPrincipal.ts`), so in the workspace that
+ * holds Motir's own projects it does NOT ride the Manager rail it rides
+ * everywhere else (`composeOwnerReach` admits it as a Manager only where it has
+ * no row). The AWS deploy check is operator tooling that creates and removes its
+ * own throwaway repository there, which needs `repository:manage`; the role row
+ * stays a member, and this set is the whole of what the operator context adds.
+ *
+ * ⚠️ A key is added here only with the operator path that needs it, and
+ * `tests/permissions/systemOperatorGrant.test.ts` pins both this set and the one
+ * file allowed to build the context that carries it.
+ */
+export const SYSTEM_OPERATOR_PERMISSIONS: readonly PermissionKey[] = ['repository:manage'];
+
+const SYSTEM_OPERATOR_SET: ReadonlySet<PermissionKey> = new Set(SYSTEM_OPERATOR_PERMISSIONS);
 
 /**
  * What a closing organization leaves ANY actor: the `viewer` role's set — the
@@ -265,6 +292,14 @@ function resolveOpen(i: ProjectPermissionInputs): ReadonlySet<PermissionKey> {
   // holder can enter.
   const base = customRoleBase(i.customRolePermissions) ?? WORKSPACE_ROLE_PERMISSIONS[role];
   for (const key of base) held.add(key);
+
+  // The SYSTEM OPERATOR grant (MOTIR-12452) — only for an ENTRANT (it is never a
+  // way into a project), only the closed operator set, and BEFORE the closing
+  // intersection in `resolvePermissions`, so a closing organization takes it away
+  // like every other write key.
+  for (const key of i.systemOperatorGrant ?? []) {
+    if (SYSTEM_OPERATOR_SET.has(key)) held.add(key);
+  }
 
   // The IMPLICATIONS, applied last (MOTIR-3629). `work_item:delete` confers
   // `work_item:archive`: destroying a subtree irreversibly strictly dominates

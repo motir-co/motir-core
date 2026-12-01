@@ -3,6 +3,9 @@ import { db } from '@/lib/db';
 import { motirOwnedOrgLogins } from '@/lib/ciMetering/ownedOrgs';
 import { repoDeletionClient } from '@/lib/github/repoDeletion';
 import { MOTIR_SYSTEM_USER_EMAIL } from '@/lib/ai/systemPrincipal';
+import { motirSystemContext } from '@/lib/ai/serviceAuth';
+import { PermissionDeniedError } from '@/lib/projects/errors';
+import { projectRepoCreationService } from '@/lib/services/projectRepoCreationService';
 import { SEED_SOURCE_INITIALISED } from '@/lib/projectRepos/vocabulary';
 import {
   AWS_DEPLOY_CHECK_REPOSITORY_PREFIX,
@@ -16,6 +19,7 @@ import { projectRepoProvisioningService } from '@/lib/services/projectRepoProvis
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import { seedSystemPrincipal } from '@/scripts/plan-seed/systemPrincipal';
 import { makeWorkItemFixture, type WorkItemFixture } from '../fixtures/workItemFixtures';
+import { createTestProject } from '../fixtures/projectFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 
@@ -31,7 +35,12 @@ import { truncateAuthTables } from '../helpers/db';
 //   3. a failed establish comes back as `failed` with the pass's own reason;
 //   4. `remove` deletes the check's row and its GitHub repository through the
 //      Repositories room's own delete, as the system account, and keeps any row
-//      whose name is not the check's; an absent row is `absent`.
+//      whose name is not the check's; an absent row is `absent`;
+//   5. (MOTIR-12452) in a project of the workspace where the system account is
+//      seeded a plain `member` — production's shape: the staging projects sit in
+//      Motir's own workspace beside the meta project — `ensure` and `remove` pass
+//      the doors' REAL `repository:manage` gate, which the bare system context is
+//      refused, with no role added by the test.
 //
 // The host boundaries are faked where they are crossed: the establish pass's
 // GitHub work (`establishSet` — its own suites drive it against GitHub), the
@@ -186,7 +195,11 @@ describe('ensure', () => {
       where: { email: MOTIR_SYSTEM_USER_EMAIL },
     });
     const [, ctx] = vi.mocked(projectRepoProvisioningService.establishSet).mock.calls[0]!;
-    expect(ctx).toEqual({ userId: system.id, workspaceId: fx.workspaceId });
+    expect(ctx).toEqual({
+      userId: system.id,
+      workspaceId: fx.workspaceId,
+      systemOperatorGrant: ['repository:manage'],
+    });
   });
 
   it('a re-run answers the same repository and leaves no second one; the other shape is its own', async () => {
@@ -286,5 +299,64 @@ describe('remove', () => {
 
   it('answers `absent` for an id that names no row', async () => {
     expect(await awsDeployCheckRepositoryService.remove('cmnorow0000000000000000')).toBe('absent');
+  });
+});
+
+describe('in Motir’s own workspace, where the system account is seeded a member (MOTIR-12452)', () => {
+  // Production's shape: the staging project (TEST) sits in the `moooon` workspace
+  // beside the meta project, and the seed enrols the system account there as a
+  // plain `member` (`seedSystemPrincipal`, unchanged). With a stored row it does
+  // not ride the Manager rail, and a `member` holds no `repository:manage`.
+  let staging: { projectId: string; identifier: string };
+
+  beforeEach(async () => {
+    const metaHere = await createTestProject({
+      workspaceId: fx.workspaceId,
+      actorUserId: fx.ownerId,
+      identifier: 'MOTIR',
+    });
+    await seedSystemPrincipal({ workspaceId: fx.workspaceId, projectId: metaHere.id });
+    staging = { projectId: fx.projectId, identifier: fx.projectIdentifier };
+    const system = await adminDb.user.findUniqueOrThrow({
+      where: { email: MOTIR_SYSTEM_USER_EMAIL },
+    });
+    // The account is a member of THIS workspace — the row production has.
+    await expect(
+      adminDb.workspaceMembership.findFirstOrThrow({
+        where: { userId: system.id, workspaceId: fx.workspaceId },
+      }),
+    ).resolves.toMatchObject({ workspaceRole: 'member', accessScope: 'full' });
+  });
+
+  it('the bare system context is refused the creation door’s repository:manage gate', async () => {
+    const refusal = projectRepoCreationService.createProjectRepositoryFromStarter(
+      { projectKey: staging.identifier, name: 'motir-deploy-check-aws-function', role: 'other' },
+      await motirSystemContext(fx.workspaceId),
+    );
+    await expect(refusal).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(refusal).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+    expect(await adminDb.projectRepo.count()).toBe(0);
+  });
+
+  it('`ensure` creates the check’s repository through the real gate', async () => {
+    const made = await awsDeployCheckRepositoryService.ensure(args('function'));
+    expect(made).toMatchObject({ outcome: 'created', state: 'created' });
+    const row = await adminDb.projectRepo.findUniqueOrThrow({ where: { id: made.repositoryId } });
+    expect(row.projectId).toBe(staging.projectId);
+    expect(await awsDeployCheckRepositoryService.ensure(args('function'))).toMatchObject({
+      repositoryId: made.repositoryId,
+      outcome: 'already_settled',
+    });
+  });
+
+  it('`remove` deletes it through the real gate', async () => {
+    const made = await awsDeployCheckRepositoryService.ensure(args('container'));
+    expect(await awsDeployCheckRepositoryService.remove(made.repositoryId)).toBe('removed');
+    expect(await adminDb.projectRepo.findUnique({ where: { id: made.repositoryId } })).toBeNull();
+    expect(repoDeletionClient.deleteRepo).toHaveBeenCalledWith({
+      installationId: INSTALLATION_ID,
+      owner: MOTIR_ORG,
+      repo: 'motir-deploy-check-aws-container',
+    });
   });
 });
