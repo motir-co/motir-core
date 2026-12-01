@@ -108,12 +108,22 @@ function costs(over: Partial<CostsPageDTO> = {}): CostsPageDTO {
 const render = async (searchParams: Record<string, string>) =>
   decode(await renderToHtml(await Page({ searchParams: Promise.resolve(searchParams) })));
 
+// The page defaults to the CURRENT UTC month, and the panels below assert November 2026 (the
+// fixture's month), so the clock is pinned there; only `Date` is faked, never the timers the
+// server render and the database client run on.
+const FIXTURE_NOW = new Date('2026-11-18T12:00:00Z');
+
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(FIXTURE_NOW);
   currentSession = null;
   await truncateAuthTables();
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 afterAll(async () => {
   await db.$disconnect();

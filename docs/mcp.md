@@ -6261,7 +6261,7 @@ read: the outcome is `directory`, never the host's own listing JSON as `found`
 text (which is what GitHub's contents endpoint used to hand back). GitLab answers
 the same path the same way, from its repository tree. It is how a file that is not
 code — a CI workflow, a Dockerfile, a config — is found when its exact path is not
-known and `code_search` on its name did not return it.
+known: list its directory first, and fall back to `code_search` on its name.
 
 **Permission: `ai:plan`, at the door and in the service** — the same gate as
 `get_code_health`, on the same argument: the hosted planner already shows this
@@ -6517,21 +6517,41 @@ graph-read credential**: only core ids, repo refs and the tool's arguments cross
 the boundary (`docs/decisions/code-graph-service.md`, item 2 and its MOTIR-7860
 amendment).
 
-**`code_explore` answers ONE hop** (MOTIR-12404): the symbols matching the query,
-plus their direct callers and callees, with the call edges between them. Each
-symbol carries an `id`; an edge end on another page is printed with its name,
+**The order (MOTIR-12445)** — the one the hosted planner is told:
+
+1. find a symbol's real name with [`code_grep`](#code_grep);
+2. call `code_explore` with that **exact name (case-sensitive)**, or with a node
+   id you already hold, for its definitions and one hop;
+3. walk further with [`code_callers` / `code_callees`](#code_callers-and-code_callees) by id;
+4. use `code_search` only as the **slow fallback**: for a partial name, or for a
+   file by the words of its path.
+
+**`code_explore` answers ONE hop** (MOTIR-12404) from ONE symbol, named by its
+exact name or by a node id: that symbol's definitions, plus their direct callers
+and callees, with the call edges between them. It matches no partial or
+differently-cased name, so an **empty page means no symbol is defined with
+exactly that name** — motir-ai's answer then says to find it with `code_grep`, or
+to try `code_search`, and core passes that text through verbatim. Each symbol
+carries an `id`; an edge end on another page is printed with its name,
 `file:line` and `id`. To go further, call `code_callers` / `code_callees` (below)
 with an `id` it returned, one hop at a time.
 
-**Input**
+**`code_search` is the slow fallback, never the starting point**: it answers
+symbols by PART of a name and files by the words of their path.
 
-| Field        | Type    | Required | Notes                                                                                                  |
-| ------------ | ------- | -------- | ------------------------------------------------------------------------------------------------------ |
-| `projectKey` | string  | yes      | Project key, e.g. `"ACME"`.                                                                            |
-| `query`      | string  | yes      | A symbol, a concept, or a few words naming the code.                                                   |
-| `repo`       | string  | no       | ONE repository in the project's set — bare name or `owner/name`, case-insensitively. Omit to read all. |
-| `cursor`     | string  | no       | The `cursor` a page line printed, passed back exactly, with the same other arguments.                  |
-| `limit`      | integer | no       | `code_search` only: the page size.                                                                     |
+**Input** — `code_explore` takes **exactly one of `query` and `nodeId`**; a call
+with neither or both is refused as a tool error (`BAD_REQUEST`), and motir-ai is
+not called. An MCP input schema has no cross-field rule, so the listed schema
+requires only `projectKey`.
+
+| Field        | Type    | Required                       | Notes                                                                                                                                                                                       |
+| ------------ | ------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projectKey` | string  | yes                            | Project key, e.g. `"ACME"`.                                                                                                                                                                 |
+| `query`      | string  | `code_explore`: one of the two | `code_explore`: the symbol's EXACT name, case-sensitive, as `code_grep` found it — not a phrase or a fragment. `code_search` (required there): part of a symbol's name, or words of a path. |
+| `nodeId`     | string  | `code_explore`: one of the two | `code_explore` only: an `id=` that `code_explore` printed, exactly. Repo-qualified (`<repo>::<id>`) when several; a bare one is qualified with `repo`, as for the traversals.               |
+| `repo`       | string  | no                             | ONE repository in the project's set — bare name or `owner/name`, case-insensitively. Omit to read all. With `nodeId`, it qualifies a bare id instead of narrowing.                          |
+| `cursor`     | string  | no                             | The `cursor` a page line printed, passed back exactly, with the same other arguments.                                                                                                       |
+| `limit`      | integer | no                             | `code_search` only: the page size.                                                                                                                                                          |
 
 **Paging.** A result with more than one page prints `page k of N` and a
 `cursor`; pass it back for the next page. A cursor names one repository.
@@ -6634,21 +6654,22 @@ read those with `read_file` before calling a list complete. The states are
 #### `code_callers` and `code_callees`
 
 **One hop from a node id** (MOTIR-12411): the direct callers (what calls it) or
-callees (what it calls) of a symbol whose `id=` a `code_explore` or `code_search`
-line printed, each with its kind, file, line and own `id`, so the agent can walk
-another hop. They are the hosted planner's own `code_callers` / `code_callees`,
+callees (what it calls) of a symbol whose `id=` `code_explore` printed for a name
+found with `code_grep` (or an earlier traversal printed), each with its kind, file,
+line and own `id`, so the agent can walk another hop. An id from `code_search`, the
+slow fallback, is accepted too. They are the hosted planner's own `code_callers` / `code_callees`,
 run in motir-ai behind `POST /v1/code-graph/read`, and an `ok` answer's text is
 that executor's bytes verbatim.
 
 **Input**
 
-| Field        | Type    | Required | Notes                                                                                                        |
-| ------------ | ------- | -------- | ------------------------------------------------------------------------------------------------------------ |
-| `projectKey` | string  | yes      | Project key, e.g. `"ACME"`.                                                                                  |
-| `nodeId`     | string  | yes      | An `id=` that `code_explore` / `code_search` printed, exactly. Repo-qualified (`<repo>::<id>`) when several. |
-| `repo`       | string  | no       | The repository a BARE `nodeId` belongs to; core qualifies the id with it. Must be in the project's set.      |
-| `cursor`     | string  | no       | The `cursor` a page line printed, passed back exactly, with the same other arguments.                        |
-| `limit`      | integer | no       | The page size.                                                                                               |
+| Field        | Type    | Required | Notes                                                                                                                  |
+| ------------ | ------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `projectKey` | string  | yes      | Project key, e.g. `"ACME"`.                                                                                            |
+| `nodeId`     | string  | yes      | An `id=` that `code_explore` (or an earlier traversal) printed, exactly. Repo-qualified (`<repo>::<id>`) when several. |
+| `repo`       | string  | no       | The repository a BARE `nodeId` belongs to; core qualifies the id with it. Must be in the project's set.                |
+| `cursor`     | string  | no       | The `cursor` a page line printed, passed back exactly, with the same other arguments.                                  |
+| `limit`      | integer | no       | The page size.                                                                                                         |
 
 **Output.** The states are `code_explore`'s. A bare `nodeId` on a project with
 several indexed repositories answers `ok` with the executor's text asking for a

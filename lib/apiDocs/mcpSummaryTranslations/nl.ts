@@ -97,15 +97,15 @@ export const nl: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'De symbolen die bij een zoekopdracht passen in de gehoste codegraaf, met hun directe aanroepers en aangeroepenen (één stap) — het eigen antwoord van de gehoste planner, gepagineerd, elke afwezigheid een benoemde status.',
+      'Eén symbool in de gehoste codegraaf, via de exacte naam (hoofdlettergevoelig, eerst gevonden met code_grep) of een node-id — de definities met hun directe aanroepers en aangeroepenen (één stap), het eigen antwoord van de gehoste planner, gepagineerd, elke afwezigheid een benoemde status.',
     source:
-      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
+      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
-      'Symbolen die bij een naam passen in de gehoste codegraaf — het eigen antwoord van de gehoste planner, gepagineerd.',
+      'Symbolen via een deel van hun naam, of bestanden via de woorden van hun pad, in de gehoste codegraaf — de trage uitwijk na code_grep en code_explore, het eigen antwoord van de gehoste planner, gepagineerd.',
     source:
-      "Symbols matching a name in the hosted code graph — the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
   },
   code_grep: {
     summary:
@@ -115,15 +115,15 @@ export const nl: McpSummaryTranslations = {
   },
   code_callers: {
     summary:
-      'De directe aanroepers van een symbool, via het id dat code_explore of code_search toonde — één stap, het eigen antwoord van de gehoste planner, gepagineerd.',
+      'De directe aanroepers van een symbool, via het id dat code_explore toonde — één stap, het eigen antwoord van de gehoste planner, gepagineerd.',
     source:
-      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   code_callees: {
     summary:
-      'De directe aangeroepenen van een symbool, via het id dat code_explore of code_search toonde — één stap, het eigen antwoord van de gehoste planner, gepagineerd.',
+      'De directe aangeroepenen van een symbool, via het id dat code_explore toonde — één stap, het eigen antwoord van de gehoste planner, gepagineerd.',
     source:
-      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:
@@ -387,9 +387,9 @@ export const nl: McpSummaryTranslations = {
   },
   read_file: {
     summary:
-      'De tekst van één bestand, of de directe items van een map, uit een repository in de set van het Project, bij een ref — begrensd en per regelbereik zoals de leesactie van de gehoste planner, elke afwezigheid een benoemde uitkomst.',
+      'De tekst van één bestand, of de directe items van een map — de manier om een bestand te vinden dat geen code is — uit een repository in de set van het Project, bij een ref, begrensd en per regelbereik zoals de leesactie van de gehoste planner, elke afwezigheid een benoemde uitkomst.',
     source:
-      "One file's text, or a directory's immediate entries, from a repository in the project's set, at a ref — capped and line-ranged like the hosted planner's read, every absence a named outcome.",
+      "One file's text, or a directory's immediate entries — the way to find a file that is not code — from a repository in the project's set, at a ref, capped and line-ranged like the hosted planner's read, every absence a named outcome.",
   },
   list_changed_files: {
     summary:

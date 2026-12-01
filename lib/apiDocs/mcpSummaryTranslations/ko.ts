@@ -96,15 +96,15 @@ export const ko: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      '호스팅된 코드 그래프에서 쿼리와 일치하는 심볼과 그 직접 호출자 및 피호출자(한 단계) — 호스팅된 계획자 자신의 답변이며, 페이지 단위로 제공되고 모든 부재는 이름이 있는 state로 표시됩니다.',
+      '호스팅된 코드 그래프의 심볼 하나를 정확한 이름(대소문자 구분, 먼저 code_grep으로 찾은 이름) 또는 노드 id로 지정하여 그 정의와 직접 호출자 및 피호출자(한 단계)를 반환합니다 — 호스팅된 계획자 자신의 답변이며, 페이지 단위로 제공되고 모든 부재는 이름이 있는 state로 표시됩니다.',
     source:
-      "The symbols matching a query in the hosted code graph, with their direct callers and callees (one hop) — the hosted planner's own answer, paged, every absence a named state.",
+      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
-      '호스팅된 코드 그래프에서 이름이 일치하는 심볼 — 호스팅된 계획자 자신의 답변이며, 페이지 단위로 제공됩니다.',
+      '호스팅된 코드 그래프에서 이름의 일부로 심볼을, 경로의 단어로 파일을 찾습니다 — code_grep과 code_explore 다음의 느린 대안이며, 호스팅된 계획자 자신의 답변으로 페이지 단위로 제공됩니다.',
     source:
-      "Symbols matching a name in the hosted code graph — the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
   },
   code_grep: {
     summary:
@@ -114,15 +114,15 @@ export const ko: McpSummaryTranslations = {
   },
   code_callers: {
     summary:
-      'code_explore 또는 code_search가 출력한 id로 지정한 심볼의 직접 호출자 — 한 단계, 호스팅된 계획자 자신의 답변이며 페이지 단위로 제공됩니다.',
+      'code_explore가 출력한 id로 지정한 심볼의 직접 호출자 — 한 단계, 호스팅된 계획자 자신의 답변이며 페이지 단위로 제공됩니다.',
     source:
-      "The direct callers of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   code_callees: {
     summary:
-      'code_explore 또는 code_search가 출력한 id로 지정한 심볼의 직접 피호출자 — 한 단계, 호스팅된 계획자 자신의 답변이며 페이지 단위로 제공됩니다.',
+      'code_explore가 출력한 id로 지정한 심볼의 직접 피호출자 — 한 단계, 호스팅된 계획자 자신의 답변이며 페이지 단위로 제공됩니다.',
     source:
-      "The direct callees of a symbol, by the id code_explore or code_search printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
   },
   complete_session: {
     summary:
@@ -382,9 +382,9 @@ export const ko: McpSummaryTranslations = {
   },
   read_file: {
     summary:
-      '프로젝트 세트에 속한 리포지토리의 파일 하나의 텍스트 또는 디렉터리의 바로 아래 항목을 ref 기준으로 읽습니다 — 호스팅된 계획자의 읽기처럼 크기가 제한되고 줄 범위를 지정하며, 모든 부재는 이름이 있는 outcome으로 표시됩니다.',
+      '프로젝트 세트에 속한 리포지토리의 파일 하나의 텍스트 또는 디렉터리의 바로 아래 항목(코드가 아닌 파일을 찾는 방법)을 ref 기준으로 읽습니다 — 호스팅된 계획자의 읽기처럼 크기가 제한되고 줄 범위를 지정하며, 모든 부재는 이름이 있는 outcome으로 표시됩니다.',
     source:
-      "One file's text, or a directory's immediate entries, from a repository in the project's set, at a ref — capped and line-ranged like the hosted planner's read, every absence a named outcome.",
+      "One file's text, or a directory's immediate entries — the way to find a file that is not code — from a repository in the project's set, at a ref, capped and line-ranged like the hosted planner's read, every absence a named outcome.",
   },
   list_changed_files: {
     summary:
