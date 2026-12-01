@@ -6,6 +6,7 @@ import {
   MotirAiUnauthorizedError,
   MotirAiBadRequestError,
   MotirAiCodeGraphRefusedError,
+  MotirAiCodeGraphUnavailableError,
   MotirAiJobNotFoundError,
   MotirAiUnavailableError,
   MotirAiOutOfCreditsError,
@@ -133,7 +134,7 @@ const EXPECTED_MAPPING: Record<string, new (...args: never[]) => MotirAiError> =
   model_unreachable: MotirAiBadRequestError, // 422 — a different model or a gateway fix, never a retry
   ai_job_abandoned: MotirAiUnavailableError, // 500 — same class as ai_job_failed; the DISCRIMINATION is the code, not the type
   internal_error: MotirAiUnavailableError,
-  codegraph_unavailable: MotirAiUnavailableError, // 503 — the code-graph forward retries it
+  codegraph_unavailable: MotirAiCodeGraphUnavailableError, // 503 — retried, and named for the graph service (MOTIR-12460)
   codegraph_repository_not_registered: MotirAiCodeGraphRefusedError, // 409 — never a retry
   upload_credential_limit_reached: MotirAiCodeGraphRefusedError, // 409 — revoke one first
 };

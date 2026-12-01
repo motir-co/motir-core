@@ -25,6 +25,36 @@ export class MotirAiUnavailableError extends MotirAiError {
   }
 }
 
+/**
+ * A call motir-ai did not ANSWER within the client's own deadline (MOTIR-12460).
+ * A `MotirAiUnavailableError`, so every retry budget that reasons about an
+ * unavailable motir-ai treats it as before; its own class exists because a
+ * deadline is the one unavailability that does not prove motir-ai is down. A
+ * call motir-ai is still working on — a code-graph read it is waiting out a
+ * graph-service outage for — times out exactly as a dead motir-ai does, and only
+ * the caller can ask which (`codeGraphReadService` probes motir-ai's health).
+ */
+export class MotirAiTimeoutError extends MotirAiUnavailableError {
+  constructor(readonly timeoutMs: number) {
+    super(`motir-ai did not respond within ${timeoutMs}ms`);
+    this.name = 'MotirAiTimeoutError';
+  }
+}
+
+/**
+ * motir-ai's 503 `codegraph_unavailable` (motir-ai MOTIR-12054): motir-ai ANSWERED,
+ * and what it could not reach was motir-codegraph (MOTIR-12460). Still a
+ * `MotirAiUnavailableError` — it is retryable and every caller's retry budget
+ * keeps reading it so — with its own class so a reader can name the service that
+ * is actually down instead of blaming motir-ai.
+ */
+export class MotirAiCodeGraphUnavailableError extends MotirAiUnavailableError {
+  constructor(detail: string) {
+    super(detail);
+    this.name = 'MotirAiCodeGraphUnavailableError';
+  }
+}
+
 // Missing/invalid config (URL or service token) — a deploy misconfiguration.
 export class MotirAiConfigError extends MotirAiError {
   readonly code = 'MOTIR_AI_CONFIG' as const;
@@ -523,9 +553,11 @@ export function errorFromProblem(p: Problem): MotirAiError {
     // lost-machine distinction itself is kept on `JobView.lostMachine` (MOTIR-8304).
     case 'ai_job_abandoned':
     // `codegraph_unavailable` (503; motir-ai MOTIR-12054) — motir-ai could not reach
-    // motir-codegraph. Named so a reader sees it is the code-graph forward's one
-    // retryable answer; the 5xx fallback below would give the same class by accident.
+    // motir-codegraph. The code-graph forward's one retryable answer, so still an
+    // unavailable error; its own subclass keeps the code, so a reader can say the
+    // GRAPH service is down rather than motir-ai (MOTIR-12460).
     case 'codegraph_unavailable':
+      return new MotirAiCodeGraphUnavailableError(p.detail ?? p.title);
     case 'internal_error':
       return new MotirAiUnavailableError(p.detail ?? p.title);
     default:

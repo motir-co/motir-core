@@ -17,6 +17,7 @@ import {
   CODE_GREP_TOOL_NAME,
   CODE_SEARCH_TOOL_NAME,
 } from '@/lib/mcp/tools/codeGraphRead';
+import { MOTIR_AI_REQUEST_TIMEOUT_MS } from '@/lib/ai/motirAiClient';
 import { githubInstallationService } from '@/lib/services/githubInstallationService';
 import { _resetChangedFilesCache } from '@/lib/services/repoChangesService';
 import { codeGraphReadDriftService } from '@/lib/services/codeGraphReadDriftService';
@@ -56,7 +57,11 @@ interface AiCall {
   };
 }
 const aiCalls: AiCall[] = [];
-let aiReply: () => Response | Promise<Response>;
+let aiReply: (init?: RequestInit) => Response | Promise<Response>;
+// motir-ai's static `GET /health`, which the read probes only when it timed out
+// (MOTIR-12460); counted apart from the read calls above.
+let healthReply: () => Response | Promise<Response>;
+let healthCalls = 0;
 const okText = (body: unknown) =>
   new Response(JSON.stringify(body), {
     status: 200,
@@ -126,19 +131,25 @@ beforeEach(async () => {
   await truncateAuthTables();
   aiCalls.length = 0;
   aiReply = () => okText({ state: 'ok', text: 'unset' });
+  healthReply = () => okText({ status: 'ok' });
+  healthCalls = 0;
   vi.stubEnv('MOTIR_AI_URL', AI_URL);
   vi.stubEnv('MOTIR_AI_SERVICE_TOKEN', SERVICE_TOKEN);
   const realFetch = globalThis.fetch;
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
     if (new URL(url).origin !== AI_URL) return realFetch(input, init);
+    if (new URL(url).pathname === '/health') {
+      healthCalls += 1;
+      return healthReply();
+    }
     const headers = (init?.headers ?? {}) as Record<string, string>;
     aiCalls.push({
       url,
       auth: headers['Authorization'] ?? null,
       body: JSON.parse(String(init?.body)) as AiCall['body'],
     });
-    return aiReply();
+    return aiReply(init);
   });
   fx = await makeWorkItemFixture();
   await seedRepoSet(fx);
@@ -389,6 +400,88 @@ describe('code_explore / code_search — the read', () => {
     expect(dtoOf(unconfigured)).toEqual({
       state: 'graph_unavailable',
       reason: 'ai_not_configured',
+    });
+  });
+
+  // MOTIR-12460. motir-ai waits out a code-graph outage for up to 180 s, far past
+  // core's 30 s deadline, so the outage reached core as a timeout and read
+  // `ai_unreachable` while motir-ai was healthy. These drive the real timer.
+  describe('the reason names the service that failed (MOTIR-12460)', () => {
+    /** A read motir-ai never answers: it settles only when core's own deadline aborts it. */
+    const hangUntilAborted = (init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(init.signal?.reason ?? new Error('aborted')),
+        );
+      });
+
+    /** Run one read whose motir-ai call hangs, and fire core's deadline once it is in flight. */
+    async function readPastTheDeadline(): Promise<CallToolResult> {
+      aiReply = hangUntilAborted;
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      try {
+        const pending = callTool(CODE_SEARCH_TOOL_NAME, fx.ctx, {
+          projectKey: fx.projectIdentifier,
+          query: 'q',
+        });
+        await vi.waitFor(() => expect(aiCalls).toHaveLength(1), { timeout: 10_000 });
+        await vi.advanceTimersByTimeAsync(MOTIR_AI_REQUEST_TIMEOUT_MS);
+        return await pending;
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+
+    it('a read that outlasts the deadline while motir-ai is healthy is codegraph_timeout', async () => {
+      const res = await readPastTheDeadline();
+      expect(dtoOf(res)).toEqual({ state: 'graph_unavailable', reason: 'codegraph_timeout' });
+      expect(healthCalls).toBe(1);
+    });
+
+    it('a timeout with motir-ai draining (its /health 503) is ai_unreachable', async () => {
+      healthReply = () => new Response(JSON.stringify({ status: 'draining' }), { status: 503 });
+      const res = await readPastTheDeadline();
+      expect(dtoOf(res)).toEqual({ state: 'graph_unavailable', reason: 'ai_unreachable' });
+      expect(healthCalls).toBe(1);
+    });
+
+    it('a timeout with motir-ai not answering at all is ai_unreachable', async () => {
+      healthReply = () => {
+        throw new TypeError('fetch failed');
+      };
+      const res = await readPastTheDeadline();
+      expect(dtoOf(res)).toEqual({ state: 'graph_unavailable', reason: 'ai_unreachable' });
+      expect(healthCalls).toBe(1);
+    });
+
+    it('motir-ai’s 503 codegraph_unavailable is codegraph_unavailable, with no health probe', async () => {
+      aiReply = () =>
+        new Response(
+          JSON.stringify({
+            code: 'codegraph_unavailable',
+            status: 503,
+            title: 'Code graph unavailable',
+          }),
+          { status: 503, headers: { 'content-type': 'application/problem+json' } },
+        );
+      const res = await callTool(CODE_EXPLORE_TOOL_NAME, fx.ctx, {
+        projectKey: fx.projectIdentifier,
+        query: 'q',
+      });
+      expect(dtoOf(res)).toEqual({ state: 'graph_unavailable', reason: 'codegraph_unavailable' });
+      expect(healthCalls).toBe(0);
+    });
+
+    it('a refused connection and a 5xx stay ai_unreachable, with no health probe', async () => {
+      aiReply = () => {
+        throw new TypeError('fetch failed');
+      };
+      const thrown = await callTool(CODE_SEARCH_TOOL_NAME, fx.ctx, {
+        projectKey: fx.projectIdentifier,
+        query: 'q',
+      });
+      expect(dtoOf(thrown)).toEqual({ state: 'graph_unavailable', reason: 'ai_unreachable' });
+      expect(healthCalls).toBe(0);
     });
   });
 
