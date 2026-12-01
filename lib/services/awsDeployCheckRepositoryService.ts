@@ -1,4 +1,4 @@
-import { motirSystemContext } from '@/lib/ai/serviceAuth';
+import { motirSystemOperatorContext } from '@/lib/ai/serviceAuth';
 import type { ReleaseShape } from '@motir/orchestrator';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
@@ -23,9 +23,13 @@ import { withSystemContext } from '@/lib/workspaces/context';
 // (`hostedRepositoryRemovalService`).
 //
 // The actor is the Motir system account bound to the project's workspace
-// (`motirSystemContext`, MOTIR-9329): the check is operator tooling run from a
-// worker task, with no person signed in, and the system account is the identity
-// Motir already writes into a tenant's tree as. Nothing here re-derives a rule of
+// (MOTIR-9329): the check is operator tooling run from a worker task, with no
+// person signed in, and the system account is the identity Motir already writes
+// into a tenant's tree as. It acts through `motirSystemOperatorContext`
+// (MOTIR-12452), which adds `repository:manage` and nothing else: the staging
+// projects live in Motir's own workspace, where the account is seeded as a plain
+// `member` and so is refused the two doors' `repository:manage` gate. The grant is
+// honoured for the system account alone, and this file is its only builder. Nothing here re-derives a rule of
 // the two doors — name rules, seed compatibility, the paid-plan gate, the hosted
 // GitHub organisation, the claim and the delete sequence all stay where they ship.
 
@@ -116,7 +120,7 @@ export const awsDeployCheckRepositoryService = {
    */
   async ensure(args: AwsDeployCheckRepositoryArgs): Promise<AwsDeployCheckRepository> {
     const project = await projectOf(args.organizationId, args.projectKey);
-    const ctx = await motirSystemContext(project.workspaceId);
+    const ctx = await motirSystemOperatorContext(project.workspaceId);
     const result = await projectRepoCreationService.createProjectRepositoryFromStarter(
       {
         projectKey: project.identifier,
@@ -150,7 +154,7 @@ export const awsDeployCheckRepositoryService = {
     if (!row.name.startsWith(AWS_DEPLOY_CHECK_REPOSITORY_PREFIX)) return 'kept';
     await hostedRepositoryRemovalService.remove(
       repositoryId,
-      await motirSystemContext(row.workspaceId),
+      await motirSystemOperatorContext(row.workspaceId),
     );
     return 'removed';
   },

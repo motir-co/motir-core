@@ -7,6 +7,7 @@ import { withSystemContext, withUserContext } from '@/lib/workspaces/context';
 import { projectsService } from '@/lib/services/projectsService';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import type { ProjectDTO } from '@/lib/dto/projects';
+import { SYSTEM_OPERATOR_PERMISSIONS } from '@/lib/permissions/resolve';
 
 // The TENANT-LESS service-auth path the AI uses to write AS the Motir system
 // principal (MOTIR-1451 — the foundation MOTIR-1450's `POST
@@ -79,6 +80,24 @@ export async function motirSystemUserId(): Promise<string> {
  */
 export async function motirSystemContext(workspaceId: string): Promise<ServiceContext> {
   return { userId: await motirSystemUserId(), workspaceId };
+}
+
+/**
+ * The AWS deploy check's OPERATOR context (MOTIR-12452): the Motir system account
+ * bound to `workspaceId`, carrying the system operator grant — `repository:manage`,
+ * the closed `SYSTEM_OPERATOR_PERMISSIONS` set — so the check can create and remove
+ * its own repository in a project of Motir's own workspace, where the account is
+ * provisioned as a plain `member` and so does not ride the Manager rail.
+ *
+ * ⚠️ OPERATOR PATHS ONLY. Its one caller is `awsDeployCheckRepositoryService`,
+ * pinned by `tests/permissions/systemOperatorGrant.test.ts`; no request-driven code
+ * may build it. The same trusted-`workspaceId` rule as {@link motirSystemContext}.
+ */
+export async function motirSystemOperatorContext(workspaceId: string): Promise<ServiceContext> {
+  return {
+    ...(await motirSystemContext(workspaceId)),
+    systemOperatorGrant: SYSTEM_OPERATOR_PERMISSIONS,
+  };
 }
 
 /**
