@@ -53,7 +53,7 @@ function repo(overrides: Partial<CodeContextRepoDTO> = {}): CodeContextRepoDTO {
 
 /** The visible text of the rendered list, tags stripped and entities decoded. */
 async function textFor(repos: CodeContextRepoDTO[]): Promise<string> {
-  const html = await renderToHtml(await CodeRepositories({ repos }));
+  const html = await renderToHtml(await CodeRepositories({ repos, searchIndexes: {} }));
   return html
     .replace(/<[^>]+>/g, ' ')
     .replace(/&quot;/g, '"')
@@ -89,7 +89,7 @@ describe('a repository refused for size', () => {
   });
 
   it('renders `codegraph.json` and the example as <code>, from the catalogue', async () => {
-    const html = await renderToHtml(await CodeRepositories({ repos: [repo()] }));
+    const html = await renderToHtml(await CodeRepositories({ repos: [repo()], searchIndexes: {} }));
     expect(html).toMatch(
       /<code class="font-mono text-xs text-\(--el-text\)">codegraph\.json<\/code>/,
     );

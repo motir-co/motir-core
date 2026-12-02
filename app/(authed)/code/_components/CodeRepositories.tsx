@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { FolderGit2, TriangleAlert } from 'lucide-react';
@@ -5,7 +6,12 @@ import { Pill } from '@/components/ui/Pill';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GithubMark } from '@/components/icons/GithubMark';
 import { GitlabMark } from '@/components/icons/GitlabMark';
-import type { CodeContextRepoDTO } from '@/lib/dto/codeContext';
+import type {
+  CodeContextRepoDTO,
+  CodeSearchIndexDTO,
+  CodeSearchIndexesDTO,
+  CodeSearchIndexFailureDTO,
+} from '@/lib/dto/codeContext';
 import { formatGraphSize } from '@/lib/codeGraph/formatGraphSize';
 
 // THE REPOSITORIES SECTION (Story MOTIR-1754 · MOTIR-1768).
@@ -151,7 +157,127 @@ function RefusedForSizeBlock({
   );
 }
 
-export async function CodeRepositories({ repos }: { repos: CodeContextRepoDTO[] }) {
+type RepositoriesT = Awaited<ReturnType<typeof getTranslations<'code.repositories'>>>;
+
+/**
+ * Every time on a search line: the service's own timestamp, ABSOLUTE, at the
+ * locale's medium date and short time (design/code-context §18.4). Never relative —
+ * "5 minutes ago" would read so for ever on a page nobody reloads. Pinned to UTC,
+ * the zone every absolute time on the app renders in (`i18n/request.ts`).
+ */
+function formatSearchTime(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(iso));
+}
+
+/** A job id at the git short-sha length (§18.4): a full uuid would wrap the row. */
+const SHORT_JOB_ID_LENGTH = 8;
+
+const monoCode = (chunks: ReactNode) => (
+  <code className="font-mono text-xs text-(--el-text)">{chunks}</code>
+);
+
+/** §18.4 `lastFailure` — appended to either line, the service's words verbatim. */
+function failureSentence(failure: CodeSearchIndexFailureDTO, locale: string, t: RepositoriesT) {
+  return t.rich('searchIndex.lastFailure', {
+    failedAt: formatSearchTime(failure.failedAt, locale),
+    reason: failure.reason,
+    message: failure.message,
+    code: monoCode,
+  });
+}
+
+/**
+ * ⚠️ WHETHER THE REPOSITORY'S SEARCH ANSWERS (Bug MOTIR-12245 · design MOTIR-12506,
+ * design/code-context §18, `code-context--search-index.mock.html`).
+ *
+ * A SECOND fact beside the chip, never folded into it: "Indexed" claims a graph
+ * exists, never that search answers, so a current graph can carry a missing-index
+ * warning and a stale one none (§18.3). A row carries at most one freshness warning
+ * (unchanged) and at most ONE search line, its last child but for a size refusal.
+ *
+ *  - `building` (state 2) — a NEUTRAL full-width line, secondary ink, no glyph:
+ *    something is building the index and nothing is wrong with the product.
+ *  - `missing` (state 3) — the warning: §10.1's ink and `TriangleAlert`, then the
+ *    incomplete-layers sentence and the re-index remedy in the secondary ink. The
+ *    remedy is a sentence, not a button — the section keeps its one affordance (§3).
+ *  - either with a last failure (state 4) — one more sentence, verbatim.
+ *
+ * Like §10.1 it promises nothing about when: a build that keeps losing its leases may
+ * never finish (MOTIR-12236). `answering`, `null` and `unavailable` draw no line here.
+ */
+function SearchIndexLine({
+  search,
+  locale,
+  t,
+}: {
+  search: CodeSearchIndexDTO;
+  locale: string;
+  t: RepositoriesT;
+}) {
+  if (search.state === 'building') {
+    const { job } = search;
+    const jobId = job.jobId.slice(0, SHORT_JOB_ID_LENGTH);
+    return (
+      <p className="basis-full font-sans text-sm text-(--el-text-secondary)">
+        {job.startedAt !== null
+          ? t.rich('searchIndex.building.jobStarted', {
+              jobId,
+              startedAt: formatSearchTime(job.startedAt, locale),
+              code: monoCode,
+            })
+          : t.rich('searchIndex.building.jobQueued', {
+              jobId,
+              enqueuedAt: formatSearchTime(job.enqueuedAt, locale),
+              code: monoCode,
+            })}
+        {search.lastFailure !== null ? (
+          <> {failureSentence(search.lastFailure, locale, t)}</>
+        ) : null}
+      </p>
+    );
+  }
+  if (search.state !== 'missing') return null;
+  return (
+    <div className="flex basis-full items-start gap-1.5 font-sans text-sm">
+      <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)" aria-hidden />
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="text-(--el-warning-text)">{t('searchIndex.missing.title')}</p>
+        <p className="text-(--el-text-secondary)">
+          {search.incompleteSince !== null ? (
+            <>
+              {t('searchIndex.incomplete', {
+                count: search.incompleteLayers,
+                since: formatSearchTime(search.incompleteSince, locale),
+              })}{' '}
+            </>
+          ) : null}
+          {t('searchIndex.missing.remedy')}
+        </p>
+        {search.lastFailure !== null ? (
+          <p className="text-(--el-text-secondary)">
+            {failureSentence(search.lastFailure, locale, t)}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export async function CodeRepositories({
+  repos,
+  searchIndexes,
+}: {
+  repos: CodeContextRepoDTO[];
+  /**
+   * Each repository's search answer, by `repoRef` (MOTIR-12245). A ref absent from
+   * the map, or `null`, says nothing about search and draws nothing.
+   */
+  searchIndexes: CodeSearchIndexesDTO;
+}) {
   const t = await getTranslations('code.repositories');
   const locale = await getLocale();
   const labels = {
@@ -187,6 +313,7 @@ export async function CodeRepositories({ repos }: { repos: CodeContextRepoDTO[] 
         {repos.map((repo) => {
           const drift = driftLine(repo.indexState, repo.commitsBehind, t);
           const notUpdating = notUpdatingLine(repo, t);
+          const search = searchIndexes[repo.repoRef] ?? null;
           return (
             <li
               key={repo.repoRef}
@@ -230,6 +357,19 @@ export async function CodeRepositories({ repos }: { repos: CodeContextRepoDTO[] 
                   {notUpdating}
                 </span>
               ) : null}
+
+              {/* ⚠️ THE STATUS READ FAILED (§18.5): one secondary-ink sentence in the
+                  drift line's place and ink, no glyph. A bare row would read as
+                  "search answers", and a warning would claim a defect nobody saw. */}
+              {search?.state === 'unavailable' ? (
+                <span className="shrink-0 font-sans text-sm text-(--el-text-secondary)">
+                  {t('searchIndex.unavailable')}
+                </span>
+              ) : null}
+
+              {/* The search line is the row's last child — except a size refusal,
+                  whose block stays last with this line directly above it (§18.6). */}
+              {search !== null ? <SearchIndexLine search={search} locale={locale} t={t} /> : null}
 
               {repo.graphTooLarge !== null ? (
                 <RefusedForSizeBlock

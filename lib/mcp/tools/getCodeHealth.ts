@@ -53,6 +53,28 @@ function conventionLine(convention: PlanningCodeHealthRepoDTO['convention']): st
   return `convention: v${convention.convention.version}`;
 }
 
+/**
+ * Whether the repository's search answers (MOTIR-12245), as the summary's clause —
+ * the same facts the `/code` row draws (design/code-context §18), in the tool's own
+ * terse register. Nothing for a search that answers or was not read: "index
+ * indexed" alone already reads as it did before the member.
+ */
+function searchLine(search: PlanningCodeHealthRepoDTO['searchIndex']): string | null {
+  if (search === null || search.state === 'answering') return null;
+  if (search.state === 'unavailable') return `search: status unavailable (${search.code})`;
+  const failure = search.lastFailure
+    ? `; last rebuild failed ${search.lastFailure.failedAt} (${search.lastFailure.reason}): ${search.lastFailure.message}`
+    : '';
+  if (search.state === 'building') {
+    const { job } = search;
+    const when = job.startedAt !== null ? `started ${job.startedAt}` : `queued ${job.enqueuedAt}`;
+    return `search: unavailable, index being built (job ${job.jobId}, ${when})${failure}`;
+  }
+  const layers = `${search.incompleteLayers} layer${search.incompleteLayers === 1 ? '' : 's'} without a search index`;
+  const since = search.incompleteSince !== null ? ` since ${search.incompleteSince}` : '';
+  return `search: unavailable, search index missing (${layers}${since}); re-index to queue a rebuild${failure}`;
+}
+
 /** Compact human summary — the project, then one line per repository. */
 export function summarizeCodeHealth(health: PlanningCodeHealthDTO): string {
   const head = `${health.project.key} — ${health.project.name}`;
@@ -64,7 +86,14 @@ export function summarizeCodeHealth(health: PlanningCodeHealthDTO): string {
       `index ${repo.indexState}` +
       (repo.commitsBehind !== null ? ` (${repo.commitsBehind} behind)` : '') +
       (repo.refreshFailing ? ' · refresh failing' : '');
-    return `- ${repo.repoRef} · ${index} · ${auditLine(repo.audit)} · ${conventionLine(repo.convention)}`;
+    const search = searchLine(repo.searchIndex);
+    return [
+      `- ${repo.repoRef}`,
+      index,
+      ...(search !== null ? [search] : []),
+      auditLine(repo.audit),
+      conventionLine(repo.convention),
+    ].join(' · ');
   });
   return [head, ...lines].join('\n');
 }
@@ -96,6 +125,9 @@ export function registerGetCodeHealth(server: McpServer, resolveContext: McpCont
         "The PLANNING read of a project's code health — what the hosted planner reads for every " +
         'planning session, in one call. Returns each repository in the project’s set with its ' +
         'code-graph INDEX state (`indexState`, `indexedAt`, `commitsBehind`, `refreshFailing`), ' +
+        'whether its SEARCH answers (`searchIndex`: `answering`, `building` or `missing` with the ' +
+        'rebuild job and last failure, `unavailable`, or null when not read — `indexed` alone never ' +
+        'says code_search can answer), ' +
         'its latest code-health AUDIT summary, and its current derived CODING CONVENTION. The ' +
         'audit and convention sections each carry a `state`: `present` (the content rides along), ' +
         '`absent` (nothing derived yet — not an error), or `unavailable` (that one read failed, ' +

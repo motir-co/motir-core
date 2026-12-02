@@ -16952,6 +16952,19 @@
         "lastGraph": "Motir blijft plannen op basis van de laatste codegraaf die het heeft geïndexeerd.",
         "remedy": "Sluit gegenereerde of testpaden uit in een <code>codegraph.json</code> in de root van de repository, bijvoorbeeld <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, of neem contact op met Motir."
       },
+      "searchIndex": {
+        "building": {
+          "jobStarted": "De zoekindex wordt gebouwd: taak <code>{jobId}</code>, gestart op {startedAt}.",
+          "jobQueued": "De zoekindex wacht om gebouwd te worden: taak <code>{jobId}</code>, in de wachtrij gezet op {enqueuedAt}."
+        },
+        "missing": {
+          "title": "Zoeken kan voor deze repository niet antwoorden: de zoekindex ontbreekt.",
+          "remedy": "Het opnieuw indexeren van de repository zet een herbouw in de wachtrij."
+        },
+        "incomplete": "{count, plural, one {# laag van de codegraaf heeft sinds {since} geen zoekindex.} other {# lagen van de codegraaf hebben geen zoekindex, de oudste sinds {since}.}}",
+        "lastFailure": "De laatste herbouw is mislukt op {failedAt} (<code>{reason}</code>): {message}",
+        "unavailable": "Kon niet lezen of zoeken voor deze repository antwoordt."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

@@ -12,6 +12,7 @@ import { allSettledOrThrow } from '@/lib/async/allSettledOrThrow';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { resolveCodeContextState } from '@/lib/services/codeContextService';
+import { readProjectCodeSearchIndexes } from '@/lib/services/codeSearchIndexService';
 import type {
   CodeAuditSurfaceDTO,
   ConventionSurfaceDTO,
@@ -130,9 +131,16 @@ export default async function CodePage({
   //
   // The `ai:configure` check rides the SAME wave: it needs only the project, so
   // it must not add a serial read to the page's chain (MOTIR-3449's ratchet).
-  const [codeContext, held] = await allSettledOrThrow([
+  //
+  // ⚠️ SO DOES THE SEARCH-INDEX READ (MOTIR-12245, design/code-context §18). It is
+  // the page's one motir-ai read on the Repositories side, and it needs only the
+  // project too, so it joins this wave rather than adding a step after it. It
+  // never rejects on a motir-ai failure: each repository's failed read is that
+  // row's own `unavailable` sentence (§18.5).
+  const [codeContext, held, searchIndexes] = await allSettledOrThrow([
     resolveCodeContextState(ctx.projectId, svcCtx),
     projectAccessService.getPermissions(ctx.projectId, svcCtx),
+    readProjectCodeSearchIndexes(ctx.projectId, svcCtx),
   ]);
   const repoRefs = codeContext.repos.map((repo) => repo.repoRef);
 
@@ -182,7 +190,7 @@ export default async function CodePage({
         label={t('sectionsLabel')}
         repositoriesLabel={t('tabs.repositories')}
         healthLabel={t('tabs.health')}
-        repositories={<CodeRepositories repos={codeContext.repos} />}
+        repositories={<CodeRepositories repos={codeContext.repos} searchIndexes={searchIndexes} />}
         health={
           healthDenied ? (
             <EmptyState title={t('adminOnlyTitle')} description={t('adminOnlyDescription')} />

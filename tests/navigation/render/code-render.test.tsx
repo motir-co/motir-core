@@ -32,6 +32,9 @@ const { getAudit, getConvention } = vi.hoisted(() => ({
   getAudit: vi.fn(),
   getConvention: vi.fn(),
 }));
+const { readProjectCodeSearchIndexes } = vi.hoisted(() => ({
+  readProjectCodeSearchIndexes: vi.fn(async () => ({})),
+}));
 const { getPermissions } = vi.hoisted(() => ({ getPermissions: vi.fn() }));
 const { redirect } = vi.hoisted(() => ({
   redirect: vi.fn((path: string) => {
@@ -49,6 +52,7 @@ vi.mock('next-intl/server', async () => ({
 vi.mock('@/lib/auth', () => ({ getSession }));
 vi.mock('@/lib/projects', () => ({ getActiveProject }));
 vi.mock('@/lib/services/codeContextService', () => ({ resolveCodeContextState }));
+vi.mock('@/lib/services/codeSearchIndexService', () => ({ readProjectCodeSearchIndexes }));
 vi.mock('@/lib/services/projectAccessService', () => ({
   projectAccessService: { getPermissions },
 }));

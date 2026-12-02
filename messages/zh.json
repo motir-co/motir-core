@@ -16943,6 +16943,19 @@
         "lastGraph": "Motir 会继续基于上一次成功建立索引的代码图进行规划。",
         "remedy": "可在仓库根目录的 <code>codegraph.json</code> 中排除生成文件或测试路径，例如 <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>，或联系 Motir。"
       },
+      "searchIndex": {
+        "building": {
+          "jobStarted": "正在构建搜索索引：任务 <code>{jobId}</code>，开始于 {startedAt}。",
+          "jobQueued": "搜索索引正在等待构建：任务 <code>{jobId}</code>，排队于 {enqueuedAt}。"
+        },
+        "missing": {
+          "title": "该仓库的搜索无法应答：其搜索索引缺失。",
+          "remedy": "重新为该仓库建立索引会将一次重建加入队列。"
+        },
+        "incomplete": "{count, plural, other {代码图中有 # 层没有搜索索引，最早的一层自 {since} 起。}}",
+        "lastFailure": "上一次重建失败于 {failedAt}（<code>{reason}</code>）：{message}",
+        "unavailable": "无法读取该仓库的搜索是否能应答。"
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

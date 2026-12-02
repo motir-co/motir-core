@@ -37,9 +37,11 @@ import type {
 
 const getCodeAuditMock = vi.fn<(q: Record<string, unknown>) => Promise<RawCodeAuditSurface>>();
 const getConventionMock = vi.fn<(q: Record<string, unknown>) => Promise<RawConventionSurface>>();
+const readIndexStatusMock = vi.fn<(q: Record<string, unknown>) => Promise<unknown>>();
 vi.mock('@/lib/ai/motirAiClient', () => ({
   getCodeAudit: (q: Record<string, unknown>) => getCodeAuditMock(q),
   getConvention: (q: Record<string, unknown>) => getConventionMock(q),
+  readCodeGraphIndexStatus: (q: Record<string, unknown>) => readIndexStatusMock(q),
   refreshCodeAudit: vi.fn(),
 }));
 
@@ -215,6 +217,8 @@ beforeEach(async () => {
   await truncateAuthTables();
   getCodeAuditMock.mockReset();
   getConventionMock.mockReset();
+  readIndexStatusMock.mockReset();
+  vi.unstubAllEnvs();
   getCodeAuditMock.mockResolvedValue(EMPTY_AUDIT);
   getConventionMock.mockResolvedValue(EMPTY_CONVENTION);
 });
@@ -277,7 +281,10 @@ describe('get_code_health — the answer (criteria 2, 3, 5, 7)', () => {
       expect(repo.indexState).toBe(expected.indexState);
       expect(repo.commitsBehind).toBe(expected.commitsBehind);
       expect(repo.refreshFailing).toBe(expected.refreshFailing);
+      // Never indexed: there is no published graph whose search could be read.
+      expect(repo.searchIndex).toBeNull();
     }
+    expect(readIndexStatusMock).not.toHaveBeenCalled();
   });
 
   it('present for the repo the store has, absent for the one it has not — no findings key', async () => {
@@ -374,6 +381,55 @@ describe('get_code_health — a boundary failure degrades ONE section (criterion
     expect(a!.convention).toEqual({ state: 'absent' });
     expect(b!.audit).toMatchObject({ state: 'present', createdAt: '2026-10-01T00:00:00.000Z' });
     expect(text(res)).toContain('audit: unavailable (MOTIR_AI_UNAVAILABLE)');
+  });
+});
+
+describe('get_code_health — whether search answers (Bug MOTIR-12245)', () => {
+  it('carries the derived search answer per repository, and says so in the summary', async () => {
+    vi.stubEnv('MOTIR_AI_URL', 'https://ai.example.test');
+    vi.stubEnv('MOTIR_AI_SERVICE_TOKEN', 'svc-token');
+    const fx = await makeWorkItemFixture();
+    await seedRepoSet(fx);
+    // Both repositories have a built graph; motir-ai answers alpha's search is
+    // missing and beta's read fails.
+    await adminDb.githubRepo.updateMany({
+      where: { workspaceId: fx.workspaceId },
+      data: { indexedAt: new Date('2026-12-01T00:00:00.000Z') },
+    });
+    readIndexStatusMock.mockImplementation((q) =>
+      q['repoRef'] === REPO_A
+        ? Promise.resolve({
+            indexedCommit: {
+              commit: 'a'.repeat(40),
+              publishedAt: '2026-12-01T00:00:00.000Z',
+              searchIndex: {
+                state: 'missing',
+                answeringCommit: null,
+                incompleteLayers: 2,
+                incompleteSince: '2026-11-30T00:00:00.000Z',
+                job: null,
+                lastFailure: null,
+              },
+            },
+          })
+        : Promise.reject(new MotirAiUnavailableError('connection refused')),
+    );
+
+    const res = await callTool(fx.ctx, { projectKey: fx.projectIdentifier });
+    const [a, b] = healthOf(res).repos;
+
+    expect(a!.searchIndex).toEqual({
+      state: 'missing',
+      incompleteLayers: 2,
+      incompleteSince: '2026-11-30T00:00:00.000Z',
+      lastFailure: null,
+    });
+    expect(b!.searchIndex).toEqual({ state: 'unavailable', code: 'MOTIR_AI_UNAVAILABLE' });
+    // The audit and convention sections are untouched by the search read.
+    expect(b!.audit).toEqual({ state: 'absent' });
+    const summary = (res.content[0] as { text: string }).text;
+    expect(summary).toContain('search: unavailable, search index missing (2 layers');
+    expect(summary).toContain('search: status unavailable (MOTIR_AI_UNAVAILABLE)');
   });
 });
 
