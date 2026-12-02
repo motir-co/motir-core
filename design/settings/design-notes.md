@@ -22,6 +22,7 @@ the same primitives — no Pencil→code gap.
 | **Auto-translate room**                 | **`auto-translate.mock.html`** (HTML mock)                                     | A PROJECT-settings room, **Translation** (`/settings/project/translation`, Automation group, below Hosted agent): the Auto-translate work content switch that commits at once, its no-credit callout, its read-only rendering for a member without `project:administer`, and the read-back of who changed it (who · from → to · when, newest first, capped). Two keys: write `project:administer`, view `project:browse`. Multi-panel (access path · arrival · off · on · in flight + failed · no credit · read-only · refused door · read-back states · dark · ~400px). **MOTIR-8822.**                                                                                      |
 | **Appearance — Typography by language** | **`appearance--fonts-by-language.mock.html`** (HTML mock, a DELTA)             | Amends the Appearance pane: no new field. The Typography axis lists the type pairings on a Latin-language page, and that language's fonts (Automatic first, each previewed in its own face) on a Japanese, Korean or Chinese page. Revision 3, after review. Multi-panel (en · ja · ja picked · ko · zh · couldn't sync · face loading · stale pick · dark · ~400px). **Gates MOTIR-7899.**                                                                                                                                                                                                                                                                                   |
 | **Members — pending invitations**       | **`members-pending-invitations--pending-list.mock.html`** (HTML mock, a DELTA) | Amends the Members card: a Pending invitations block under the members list, each invitation's email delivery state, and a Resend button, with who sees it, the confirmation and refusal toasts, Show all and a narrow width. Multi-panel (Manager · pill legend · Full non-Manager · absent/empty · resend · refusals · show all + narrow).                                                                                                                                                                                                                                                                                                                                  |
+| **Hosted agent — every function**       | **`hosted-agent--every-function.mock.html`** (HTML mock, a DELTA)              | Amends the Hosted agent room (`hosted-agent.mock.html`): the project overrides all ten of the organisation's AI-model functions (Planning-side: Planning · Guide · Debug · Ask; Run-side: Review agent · Trivial · Low · Medium · High · Design run), each row naming where an inherited model comes from (organisation or platform). Multi-panel (door · ready · choosing · withdrawn · read-only · locked · unreadable · loading · ~400px). **MOTIR-12497.**                                                                                                                                                                                                                |
 
 ## Why the whole area (the corner that was cut, then fixed)
 
@@ -3909,3 +3910,178 @@ the `+` / `−` glyph as well as the tint, never by colour alone.
 - **Owner-lost permissions show before saving.** Opening the picker with the bound project's current
   offer locks a held-but-ungrantable key up front; Panel 6 is the race where the offer changed after
   the modal opened.
+
+---
+
+## Hosted agent — a project overrides every organisation AI-model choice — `hosted-agent--every-function.mock.html` (MOTIR-12497)
+
+A DELTA. It amends § _Hosted agent room — `hosted-agent.mock.html` (MOTIR-6991)_ above and its mock,
+[`hosted-agent.mock.html`](hosted-agent.mock.html). It draws only what changes: the room's first card
+grows from four difficulty rows to the ten functions of the organisation's AI models room
+(`design/org-admin/org-admin--ai-models.mock.html`, § _Settings › Organisation › AI models_ in
+`design/org-admin/design-notes.md`), each row says whether it carries this project's own choice or
+inherits one and from where, and the card gains the organisation room's **locked** face. The page
+head, the Auto-fix row under the card, the rail row and the route are unchanged.
+
+**Design system — read first.** Files read: `package.json` (depends on `@motir/design-system`
+`workspace:*`, version `0.24.1` in `packages/design-system/package.json`) and `app/globals.css`
+(imports `@motir/design-system/theme.css`). **Verdict: ON MOTIR DESIGN.** Built with `renderMock`
+from `@motir/design-system/mock` at the default axes (`warm-editorial` · `motir` · `motir`, the root
+layout's applied defaults), `boardWidth: 'full'`. Every part is the package's (`Combobox`, `Pill`,
+`Button`) or the product's own shipped part (`components/settings/SettingsCard.tsx`, and the row,
+group head, locked panel and callout markup of `OrgAiModelsRoom` and `HostedAgentSettingsEditor`).
+The one part drawn by hand is the `Combobox`'s **open menu** in Panel 2: the shipped menu portals
+to `document.body` after mount, so a static render cannot open it; its classes are copied from the
+shipped panel and option rows. Nothing is missing, so nothing is proposed as an addition, and no
+token is added.
+
+### Entry path
+
+No new door. The room is reached as today: **Settings › Project › Automation › Motir agent** (rail
+row `hosted-agent`, glyph `Cloud`, drawn in `hosted-agent.mock.html` Panel 0) and the ⌘K deep link
+`settings-hosted-agent`. The keys are unchanged: view `work_item:edit`, write `ai:configure`.
+
+### The panels
+
+| panel | state                                                                                                                                               |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | **The door** — unchanged, stated                                                                                                                    |
+| 1     | **Ready** — ten rows in two groups; two project overrides, the rest inheriting from the organisation or the platform; Design run follows difficulty |
+| 2     | **Choosing** — Guide's menu open with the inherited model marked; Guide staged as an override, Low staged back to inherit; footer dirty             |
+| 3     | **Withdrawn** — Ask and High hold a saved project choice that is no longer offered                                                                  |
+| 4     | **Read-only** — `work_item:edit` without `ai:configure`                                                                                             |
+| 5     | **Locked** — the organisation is below the tier; no row and no model id; with and without kept choices                                              |
+| 6     | **Unreadable** — Motir AI did not answer; one peach callout, no rows                                                                                |
+| 7     | **Loading** — both reads in flight                                                                                                                  |
+| 8     | **~400px** — rows stack: name and description, the select full width, then source and Reset                                                         |
+
+Dark theme is the token flip; no dark board is drawn. The **empty** answer (Motir AI offers no
+model on a side) keeps the shipped rule from the base section: the rows of that side take the
+picker's empty face and the plain `emptyBody` callout.
+
+### The rows
+
+- **Order and names are the organisation room's**, read from its keys so they cannot drift:
+  **Planning-side** (`group.planning.*`): Planning · Guide · Debug · Ask. **Run-side**
+  (`group.runs.*`): Review agent, the **Agent run** sub-head, Trivial · Low · Medium · High
+  (indented, the shipped `labels.difficulty.*`), then Design run. Descriptions are
+  `settings.organization.aiModels.fn.*.desc` and `agentRun.*`, reused by key.
+- **Each side offers its own list**: the Planning-side rows offer the planning-model list, the
+  Run-side rows the run-model list (the two the organisation room reads).
+- **The select always shows the effective model**, the model a job of that function really uses —
+  never a blank and never a model no job will use. Design run with no choice at any layer shows
+  _Follows the work item's difficulty_ (the organisation room's `byDifficulty`).
+- **The source pill** says where that model comes from:
+  - _Project override_ (lavender tint) — this project's stored choice, offered.
+  - _Inherits from organisation_ (neutral) — no project choice; the organisation chose it.
+  - _Inherits platform default_ (neutral) — no project or organisation choice.
+  - _Follows difficulty_ (neutral) — Design run with no choice at any layer.
+- **Picking the inherited model is a reset.** The open menu marks it with the option's
+  `description` line — _Inherited from {org}_ or _Platform default_ — and choosing it stores
+  nothing, so a project override never names the model it overrides (the base section's rule,
+  extended to the organisation layer).
+- **Reset to inherit** (ghost sm, `RotateCcw`; `aria-label` _Reset {function} to inherit_) appears on
+  any row holding a stored project choice, offered or withdrawn, for an editor only. It stages the
+  row; the footer's explicit **Save changes** saves it with the rest. A staged row shows _Not saved
+  yet_ (the organisation room's staged line).
+- **Withdrawn**: a stored project choice that its side no longer offers. The select and the pill
+  show what jobs use instead (organisation or platform); a warning `Pill` _No longer offered_ flags
+  the row, and a note under it names the struck id and the fallback. Editors read _Reset to clear
+  it_; a viewer reads _until a project admin resets it_. The choice stays stored and applies again
+  if the model comes back.
+- **The precedence callout** under the rows states the rule a job follows, first match wins: the
+  person's pick on Run → this project's choice → the organisation's choice → the platform default.
+  The shipped no-difficulty callout stays above it, unchanged.
+
+### The faces — one per card, as in the organisation room
+
+**Unreadable beats locked, which beats ready.** Either side failing to read (the planning side lives
+in Motir AI) shows the unreadable face; a split qualification (one side ready, one locked) shows
+locked. The **locked** and **unreadable** faces take **no model data**: like `OrgAiModelsRoom`'s
+`LockedPanel` and `UnavailableCard`, they are components whose props carry the organisation's name,
+its plan name and `keptChoices` only, so no model id can reach them. Neither shows a row.
+
+- **Locked** applies whenever the organisation does not qualify for model choice (not meta, and on
+  Standard or below). It covers **all ten rows, the four difficulty rows included**: below the tier,
+  stored project choices are kept but not used. When the project holds kept choices, one strong
+  line says so. There is no _See plans_ button: the reader is a project member who may not reach the
+  organisation's billing, so the panel names who can change the plan instead. It reads the same to
+  editors and viewers, and shows no footer.
+- **Read-only**: the shipped lock banner, every select disabled, no Reset, no footer. Pills and the
+  withdrawn note still show, so a member can see why the Run picker preselects a model.
+
+### Copy — `en` (`settings.hostedAgent.*`)
+
+Changed strings replace the shipped value in the same key; new keys are marked _new_. Reused keys
+are read from where they live today.
+
+| key                                                                          | string                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `card.title` (changed)                                                       | Models by function                                                                                                                                                                                                                                                                                                     |
+| `card.subtitle` (changed)                                                    | Each function uses {org}’s choice, or the platform default, unless this project overrides it.                                                                                                                                                                                                                          |
+| `col.function` (new; replaces `col.difficulty`) · `col.model` · `col.source` | Function · Model · Source (`aria-hidden` heads where the layout shows them)                                                                                                                                                                                                                                            |
+| `modelFor` (changed)                                                         | Model for {function}                                                                                                                                                                                                                                                                                                   |
+| `source.override` (changed)                                                  | Project override                                                                                                                                                                                                                                                                                                       |
+| `source.org` (new)                                                           | Inherits from organisation                                                                                                                                                                                                                                                                                             |
+| `source.default` (changed)                                                   | Inherits platform default                                                                                                                                                                                                                                                                                              |
+| `source.byDifficulty` (new)                                                  | Follows difficulty                                                                                                                                                                                                                                                                                                     |
+| `optionInheritedOrg` (new; replaces `optionDefault`)                         | Inherited from {org}                                                                                                                                                                                                                                                                                                   |
+| `optionInheritedPlatform` (new)                                              | Platform default                                                                                                                                                                                                                                                                                                       |
+| `byDifficulty` (new)                                                         | Follows the work item’s difficulty                                                                                                                                                                                                                                                                                     |
+| `reset` (changed)                                                            | Reset to inherit                                                                                                                                                                                                                                                                                                       |
+| `resetAria` (new)                                                            | Reset {function} to inherit                                                                                                                                                                                                                                                                                            |
+| `staged` (new)                                                               | Not saved yet                                                                                                                                                                                                                                                                                                          |
+| `withdrawnChip` (new)                                                        | No longer offered                                                                                                                                                                                                                                                                                                      |
+| `withdrawn.org` (new; replaces `withdrawn`)                                  | This project’s choice, `<id>{model}</id>`, is no longer offered, so {function} uses {org}’s choice, `<mono>{fallback}</mono>`. Reset to clear it.                                                                                                                                                                      |
+| `withdrawn.platform` (new)                                                   | This project’s choice, `<id>{model}</id>`, is no longer offered, so {function} uses the platform default, `<mono>{fallback}</mono>`. Reset to clear it.                                                                                                                                                                |
+| `withdrawn.orgRead` (new)                                                    | This project’s choice, `<id>{model}</id>`, is no longer offered, so {function} uses {org}’s choice, `<mono>{fallback}</mono>`, until a project admin resets it.                                                                                                                                                        |
+| `withdrawn.platformRead` (new)                                               | This project’s choice, `<id>{model}</id>`, is no longer offered, so {function} uses the platform default, `<mono>{fallback}</mono>`, until a project admin resets it.                                                                                                                                                  |
+| `precedence` (new)                                                           | `<b>Which model a job uses</b>`, first match wins: the person’s pick on Run → this project’s choice → {org}’s choice → the platform default.                                                                                                                                                                           |
+| `locked.title` (new)                                                         | Choosing models is part of Pro and above                                                                                                                                                                                                                                                                               |
+| `locked.body` (new)                                                          | {org} is on {plan}. On Pro and above, a project admin can choose which model each Motir AI function uses on this project. Until then this project uses the platform defaults.                                                                                                                                          |
+| `locked.bodyNoPlan` (new)                                                    | On Pro and above, a project admin can choose which model each Motir AI function uses on this project. Until then this project uses the platform defaults.                                                                                                                                                              |
+| `locked.notApplying` (new)                                                   | This project’s saved choices are kept. They apply again when {org} moves to Pro or above.                                                                                                                                                                                                                              |
+| `locked.whoChanges` (new)                                                    | An owner or admin of {org} can change its plan.                                                                                                                                                                                                                                                                        |
+| `unavailableBody` (changed)                                                  | Couldn’t reach Motir AI, so no model is shown and nothing can be saved. Nothing has changed.                                                                                                                                                                                                                           |
+| reused                                                                       | `title`, `pageDescription`, `noDifficulty`, `readOnlyBanner`, `emptyBody`, `savedTitle`/`savedDesc`, `errorTitle`/`saveError`; `runs.hosted.picker.retry` (Try again); `aiPlanning.footer.*`; `common.cancel`; `settings.organization.aiModels.group.*`, `fn.*`, `agentRun.*`, `loadingTrigger`; `labels.difficulty.*` |
+
+Every other locale follows in the build card, in the same keys.
+
+### Primitives, colour tokens and shape tokens
+
+The base section's table holds for every element it lists (card, select, open menu, pills, Reset,
+withdrawn line, callouts, footer, skeleton). New or changed elements:
+
+| element                                  | primitive / source                     | colour (`--el-*`)                                                                                                                                                | shape                                                                                        |
+| ---------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| group head                               | `OrgAiModelsRoom` `GroupHead` markup   | title `--el-text-eyebrow`; list `--el-text-secondary`; rule `--el-border`                                                                                        | —                                                                                            |
+| Agent run sub-head                       | `OrgAiModelsRoom` agent-run row markup | `--el-text` · `--el-text-secondary`; rule `--el-border-soft`                                                                                                     | —                                                                                            |
+| row name · description                   | `OrgAiModelsRoom` `RowName` markup     | `--el-text` · `--el-text-secondary`; difficulty rows indented `pl-4`                                                                                             | row height ≥ `--height-control`                                                              |
+| _Inherits …_ / _Follows difficulty_ pill | `Pill tone="neutral"`                  | `--el-chip-bg`, `--el-chip-border`, `--el-text-secondary`                                                                                                        | `--radius-badge`, `--spacing-chip-x/y`                                                       |
+| _No longer offered_ chip                 | `Pill severity="warning"`              | warning tint, `--el-text-strong`                                                                                                                                 | `--radius-badge`, `--spacing-chip-x/y`                                                       |
+| _Not saved yet_                          | text                                   | `--el-text-secondary`                                                                                                                                            | —                                                                                            |
+| precedence callout                       | `Callout` plain, `Info`                | `--el-surface`, `--el-border`, `--el-text-secondary`; bold lead `--el-text`                                                                                      | `--radius-card`, `--spacing-card-padding-12/8`                                               |
+| locked panel                             | `OrgAiModelsRoom` `LockedPanel` markup | `--el-surface`, `--el-border`; glyph tile `--el-tint-lavender` + `--el-text-strong`; title `--el-text`; body `--el-text-secondary`; kept line `--el-text-strong` | `--radius-card`, `--spacing-card-padding-16`; tile `--radius-control`, `--height-control-32` |
+
+**Contrast.** Every text ink on a non-white surface is `--el-text-secondary`, `--el-text-identifier`
+or `--el-text-strong`; `--el-text-muted` appears only as a trigger placeholder on the white
+`--el-page-bg` trigger (and in the shipped `SettingsCard` subtitle, which this card does not change),
+and `--el-text-faint` nowhere.
+
+### Layout
+
+The page keeps its shipped `max-w-[42rem]` column. From the `@lg` container width a row is three
+columns — `minmax(0,10rem)` name · `minmax(0,15rem)` select · `minmax(0,1fr)` source — every cell
+top-aligned so a long description never pushes the pill off the select's line; the source cell wraps
+its pill, chip, staged line and Reset. Below `@lg` the row stacks (Panel 8).
+
+### GIVES / TAKES
+
+| to                  | GIVES / TAKES                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MOTIR-12498 (build) | **GIVES** the panels, the row and face rules, the copy and the tokens above. **TAKES** a read per side that answers, for each function, the project's stored choice (or none), whether it is withdrawn, the effective model and its source (`project` · `org` · `platform`, plus difficulty-following for Design run), and the side's offered list; and the three states — `ready` (with `canEdit` from `ai:configure`), `locked` (`keptChoices` only, no model id) and `unreadable` — reused from `lib/dto/orgAiModels.ts`. The precedence it draws (project above organisation for every function, Design run included) differs from today's `lib/hosted/resolveHostedModel.ts`, where `org_design` sits above the project override and the project has no review layer; changing that is the build card's. |
+
+### Scope
+
+**Drawn:** the card's ten rows, its faces and the narrow layout. **Not drawn:** storage, routes and
+resolution (MOTIR-12498); the dark board (the token flip); the rail row and ⌘K row (unchanged).
