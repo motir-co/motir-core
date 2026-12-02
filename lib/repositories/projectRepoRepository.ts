@@ -1479,8 +1479,10 @@ export const projectRepoRepository = {
   /**
    * A row's HOSTING IDENTITY for the AWS adapter (MOTIR-10010): its seed source
    * (a customer repository is never hosted), the organisation its workspace
-   * belongs to, and its realized GitHub repository's id, if any. A platform read
-   * by id alone — the caller holds a `withSystemContext` transaction.
+   * belongs to, and its realized GitHub repository's id and owner login, if any
+   * (the owner picks the installation the owner-id read goes through,
+   * MOTIR-12469). A platform read by id alone — the caller holds a
+   * `withSystemContext` transaction.
    */
   async findHostingIdentityInTx(
     id: string,
@@ -1489,13 +1491,14 @@ export const projectRepoRepository = {
     seedSource: string;
     organizationId: string;
     githubRepositoryId: string | null;
+    githubOwnerLogin: string | null;
   } | null> {
     const row = await tx.projectRepo.findUnique({
       where: { id },
       select: {
         seedSource: true,
         workspace: { select: { organizationId: true } },
-        githubRepo: { select: { repoId: true } },
+        githubRepo: { select: { repoId: true, owner: true } },
       },
     });
     if (!row) return null;
@@ -1503,6 +1506,7 @@ export const projectRepoRepository = {
       seedSource: row.seedSource,
       organizationId: row.workspace.organizationId,
       githubRepositoryId: row.githubRepo?.repoId ?? null,
+      githubOwnerLogin: row.githubRepo?.owner ?? null,
     };
   },
 

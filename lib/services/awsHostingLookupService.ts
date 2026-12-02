@@ -32,8 +32,9 @@ async function identityOf(repositoryId: string) {
 }
 
 export interface AwsHostingLookupDeps {
-  /** The owner id of a GitHub repository; the default asks GitHub. */
-  ownerIdOf?: (githubRepositoryId: string) => Promise<string>;
+  /** The owner id of a GitHub repository, read through the installation of the
+   *  org `ownerLogin` names; the default asks GitHub. */
+  ownerIdOf?: (githubRepositoryId: string, ownerLogin: string | null) => Promise<string>;
 }
 
 export const awsHostingLookupService = {
@@ -53,10 +54,13 @@ export const awsHostingLookupService = {
     repositoryId: string,
     deps: AwsHostingLookupDeps = {},
   ): Promise<GithubRepositoryIds | null> {
-    const { githubRepositoryId } = await identityOf(repositoryId);
+    const { githubRepositoryId, githubOwnerLogin } = await identityOf(repositoryId);
     if (!githubRepositoryId) return null;
     const ownerIdOf = deps.ownerIdOf ?? githubRepositoryOwnerId;
-    return { githubRepositoryId, githubOwnerId: await ownerIdOf(githubRepositoryId) };
+    return {
+      githubRepositoryId,
+      githubOwnerId: await ownerIdOf(githubRepositoryId, githubOwnerLogin),
+    };
   },
 
   /** The organisation's tenant account id while a takeover is handing it over

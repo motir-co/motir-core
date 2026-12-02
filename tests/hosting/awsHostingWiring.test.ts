@@ -1,19 +1,25 @@
 // MOTIR-10010 — what the AWS hosting adapter asks Motir, wired: the repository
 // row's organisation, whether it is a customer repository, its GitHub ids, and
 // the tenant account answer; plus the GitHub owner-id read. Against the real
-// database for the rows; GitHub is a stubbed fetch.
+// database for the rows; GitHub is a stubbed fetch. The owner-id read goes
+// through the installation of the org the repository lives in (MOTIR-12469):
+// `ownedOrgTargetFor` runs for real over fleet account rows, and only the token
+// mint behind `resolveOrgAuth` is stood in.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CustomerRepositoryRefusedError,
   GithubRepositoryIdsMissingError,
 } from '@motir/orchestrator';
 import { TENANT_ACCOUNT_REGION } from '@/lib/ciFleet/hostingTenantAccounts';
+import { resetOwnedOrgCache } from '@/lib/ciMetering/ownedOrgs';
+import type { GithubOrgTarget } from '@/lib/github/orgTarget';
 import { RepositoryOwnerIdApiError, githubRepositoryOwnerId } from '@/lib/github/repositoryOwnerId';
 import {
   createConfiguredAwsHostingPort,
   getAwsDatabaseUsageReader,
 } from '@/lib/orchestrator/awsHosting';
 import { hostingTenantAccountRepository } from '@/lib/repositories/hostingTenantAccountRepository';
+import { fleetShardService } from '@/lib/services/fleetShardService';
 import { withSystemContext } from '@/lib/workspaces/context';
 import {
   HostingRepositoryNotFoundError,
@@ -23,13 +29,57 @@ import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 
-vi.mock('@/lib/github/orgTarget', () => ({
-  resolveOrgAuth: async () => ({ org: 'motir-hosted', installationId: '1', token: 'ghs_never' }),
-}));
+// No target is `provisioningAuth()` — the fallback org's installation; a target
+// is a token minted from THAT installation, so the token names which one it was.
+const resolveOrgAuth = vi.hoisted(() =>
+  vi.fn(async (target?: GithubOrgTarget) =>
+    target
+      ? {
+          org: target.org,
+          installationId: target.installationId,
+          token: `ghs_${target.installationId}`,
+        }
+      : { org: 'motir-hosted', installationId: '1', token: 'ghs_never' },
+  ),
+);
+vi.mock('@/lib/github/orgTarget', () => ({ resolveOrgAuth }));
+
+/** The fallback provisioning org, and a tenant's ASSIGNED org (a fleet account's). */
+const FALLBACK_ORG = 'motir-hosted';
+const ASSIGNED_ORG = 'Motir-Ratelimit-A';
+const ASSIGNED_INSTALLATION = '88001';
 
 let seq = 0;
 
-async function seedRepo(seedSource: string, githubRepoId?: string) {
+/** A fleet account whose GitHub org is the tenant's assigned org. */
+async function seedAssignedOrgAccount() {
+  await fleetShardService.createShard({
+    name: 'ci-runner-ratelimit-a',
+    fleetKind: 'ci_runner',
+    provider: 'fly',
+    state: 'active',
+    githubOrg: ASSIGNED_ORG,
+    githubInstallationId: ASSIGNED_INSTALLATION,
+    flyOrg: 'motir',
+    flyApp: 'motir-ci-ratelimit-a',
+    flyRegion: 'iad',
+    credentialRef: 'FLEET_SHARD_TEST_TOKEN',
+    limits: { machineLimit: 50 },
+  });
+}
+
+// Rows from another file in the shard can point at an account with
+// `onDelete: Restrict`; unbind them before the delete (as ownedOrgs.test.ts does).
+async function clearAccounts() {
+  const unbind = { where: { fleetShardId: { not: null } }, data: { fleetShardId: null } };
+  await adminDb.agentInstance.updateMany(unbind);
+  await adminDb.fleetInFlightSlot.updateMany(unbind);
+  await adminDb.ciRunnerProvisioningIntent.updateMany(unbind);
+  await adminDb.fleetShard.deleteMany({});
+  resetOwnedOrgCache();
+}
+
+async function seedRepo(seedSource: string, githubRepoId?: string, owner: string = FALLBACK_ORG) {
   seq += 1;
   const fx = await makeWorkItemFixture({ name: `Hosting ${seq}` });
   const { organizationId } = await adminDb.workspace.findUniqueOrThrow({
@@ -42,7 +92,7 @@ async function seedRepo(seedSource: string, githubRepoId?: string) {
       data: {
         installationId: `inst-${fx.workspaceId}`,
         workspaceId: fx.workspaceId,
-        accountLogin: 'motir-hosted',
+        accountLogin: owner,
         accountType: 'Organization',
         provider: 'github',
       },
@@ -53,7 +103,7 @@ async function seedRepo(seedSource: string, githubRepoId?: string) {
         workspaceId: fx.workspaceId,
         organizationId,
         repoId: githubRepoId,
-        owner: 'motir-hosted',
+        owner,
         name: `repo-${seq}`,
         defaultBranch: 'main',
         archived: false,
@@ -77,11 +127,15 @@ async function seedRepo(seedSource: string, githubRepoId?: string) {
 
 beforeEach(async () => {
   await truncateAuthTables();
+  await clearAccounts();
+  resolveOrgAuth.mockClear();
+  vi.stubEnv('GITHUB_FALLBACK_ORG', FALLBACK_ORG);
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  await clearAccounts();
 });
 
 afterAll(async () => {
@@ -94,9 +148,35 @@ describe('awsHostingLookupService', () => {
 
     expect(await awsHostingLookupService.organizationOf(repositoryId)).toBe(organizationId);
     expect(await awsHostingLookupService.isCustomerRepository(repositoryId)).toBe(false);
-    expect(
-      await awsHostingLookupService.githubIdsOf(repositoryId, { ownerIdOf: async () => '9002' }),
-    ).toEqual({ githubRepositoryId: '7001', githubOwnerId: '9002' });
+    const ownerIdOf = vi.fn(async () => '9002');
+    expect(await awsHostingLookupService.githubIdsOf(repositoryId, { ownerIdOf })).toEqual({
+      githubRepositoryId: '7001',
+      githubOwnerId: '9002',
+    });
+    // The owner login the row mirrored travels with the id: it picks the installation.
+    expect(ownerIdOf).toHaveBeenCalledWith('7001', FALLBACK_ORG);
+  });
+
+  it("reads an assigned-org repository's owner through THAT org's installation (MOTIR-12469)", async () => {
+    await seedAssignedOrgAccount();
+    // Mirrored as GitHub echoes it — a different casing than the account row's.
+    const { repositoryId } = await seedRepo('blank', '7101', 'motir-ratelimit-a');
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
+      Response.json({ owner: { id: 9101 } }),
+    );
+    vi.stubGlobal('fetch', fetch);
+
+    expect(await awsHostingLookupService.githubIdsOf(repositoryId)).toEqual({
+      githubRepositoryId: '7101',
+      githubOwnerId: '9101',
+    });
+    expect(resolveOrgAuth).toHaveBeenCalledWith({
+      org: ASSIGNED_ORG,
+      installationId: ASSIGNED_INSTALLATION,
+      role: 'provisioning',
+    });
+    const headers = fetch.mock.calls[0]![1]!.headers as Record<string, string>;
+    expect(headers['authorization']).toBe(`Bearer ghs_${ASSIGNED_INSTALLATION}`);
   });
 
   it('calls a repository seeded from the organisation a customer repository', async () => {
@@ -128,10 +208,36 @@ describe('githubRepositoryOwnerId', () => {
     return fetch;
   };
 
-  it('reads the owner id by the immutable repository id', async () => {
+  const authorizationOf = (fetch: ReturnType<typeof stubFetch>) =>
+    (fetch.mock.calls[0]![1]!.headers as Record<string, string>)['authorization'];
+
+  it('reads the owner id by the immutable repository id, in the fallback org as before', async () => {
     const fetch = stubFetch(async () => Response.json({ owner: { id: 9002 } }));
-    expect(await githubRepositoryOwnerId('7001')).toBe('9002');
+    expect(await githubRepositoryOwnerId('7001', FALLBACK_ORG)).toBe('9002');
     expect(String(fetch.mock.calls[0]![0])).toBe('https://api.github.com/repositories/7001');
+    // No target: `provisioningAuth()`, the fallback org's installation.
+    expect(resolveOrgAuth).toHaveBeenCalledWith(undefined);
+    expect(authorizationOf(fetch)).toBe('Bearer ghs_never');
+  });
+
+  it("reads an assigned org's repository through that org's installation, not the fallback one", async () => {
+    await seedAssignedOrgAccount();
+    const fetch = stubFetch(async () => Response.json({ owner: { id: 9101 } }));
+    expect(await githubRepositoryOwnerId('7101', 'motir-ratelimit-a')).toBe('9101');
+    expect(resolveOrgAuth).toHaveBeenCalledWith({
+      org: ASSIGNED_ORG,
+      installationId: ASSIGNED_INSTALLATION,
+      role: 'provisioning',
+    });
+    expect(authorizationOf(fetch)).toBe(`Bearer ghs_${ASSIGNED_INSTALLATION}`);
+  });
+
+  it('falls back to the provisioning installation for an owner no fleet account names, or none', async () => {
+    const fetch = stubFetch(async () => Response.json({ owner: { id: 9002 } }));
+    expect(await githubRepositoryOwnerId('7001', 'somebody-else')).toBe('9002');
+    expect(await githubRepositoryOwnerId('7001', null)).toBe('9002');
+    expect(resolveOrgAuth.mock.calls).toEqual([[undefined], [undefined]]);
+    expect(authorizationOf(fetch)).toBe('Bearer ghs_never');
   });
 
   it.each([
@@ -141,7 +247,7 @@ describe('githubRepositoryOwnerId', () => {
     ['no owner id', async () => Response.json({ owner: {} })],
   ])('throws the typed error for %s, never the token', async (_, impl) => {
     stubFetch(impl);
-    const error = await githubRepositoryOwnerId('7001').catch((err: unknown) => err);
+    const error = await githubRepositoryOwnerId('7001', FALLBACK_ORG).catch((err: unknown) => err);
     expect(error).toBeInstanceOf(RepositoryOwnerIdApiError);
     expect(String((error as Error).message)).not.toContain('ghs_never');
   });
