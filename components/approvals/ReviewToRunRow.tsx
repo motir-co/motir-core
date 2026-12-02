@@ -167,6 +167,7 @@ function ReviewToRunLine({ row, onChanged }: { row: ReviewToRunRowDTO; onChanged
       <span className="relative z-10 ml-auto flex flex-wrap items-center justify-end gap-2">
         {hostedShown ? (
           <ReviewHostedRow
+            itemKey={row.identifier}
             starting={press.starting}
             onPress={() => void press.start()}
             refused={press.refusal?.kind === 'noCapacity'}

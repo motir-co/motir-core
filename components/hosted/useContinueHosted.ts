@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { reReadAfter, useHostedModels } from './HostedModelsProvider';
+import { reReadAfter, useHostedDoorModel, useHostedModels } from './HostedModelsProvider';
 import {
   continueRefusalOf,
   continueStateMoved,
@@ -38,8 +38,9 @@ export function useContinueHosted(
   opts: UseContinueHostedOptions = {},
 ): UseContinueHostedValue {
   const hostedModels = useHostedModels();
-  // The preselect Continue hosted always had — not the card's resolution (MOTIR-6996).
-  const selectedModel = hostedModels?.continueModel ?? null;
+  // The continued card's own difficulty model, as a model-less continue resolves it
+  // (MOTIR-12500) — or the person's pick.
+  const selectedModel = useHostedDoorModel('continue', continueTarget)?.selectedModel ?? null;
   const { onStarted, onStateMoved } = opts;
   const [refusal, setRefusal] = useState<ContinueHostedRefusal | null>(null);
   const [starting, setStarting] = useState(false);

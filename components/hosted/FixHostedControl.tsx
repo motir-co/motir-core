@@ -4,8 +4,8 @@ import { useCallback, useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Cloud } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { HostedHeldLine, HostedModelPicker } from './HostedModelPicker';
-import { reReadAfter, useHostedModels } from './HostedModelsProvider';
+import { HostedHeldLine, HostedModelPicker, HostedModelProvenance } from './HostedModelPicker';
+import { reReadAfter, useHostedDoorModel, useHostedModels } from './HostedModelsProvider';
 import {
   ModelsEmpty,
   ModelsUnavailable,
@@ -63,7 +63,8 @@ export function useFixHosted(
   opts: UseFixHostedOptions = {},
 ): UseFixHostedValue {
   const hostedModels = useHostedModels();
-  const selectedModel = hostedModels?.selectedModel ?? null;
+  // The card's own difficulty model on every surface (MOTIR-12500) — or the person's pick.
+  const selectedModel = useHostedDoorModel('fix', itemKey)?.selectedModel ?? null;
   const { onStarted, onStateMoved } = opts;
   const [refusal, setRefusal] = useState<FixHostedRefusal | null>(null);
   const [starting, setStarting] = useState(false);
@@ -103,11 +104,14 @@ export function useFixHosted(
  *  selected model holds the button with the *Held Run line* (MOTIR-9630, design N8),
  *  which gives way to a standing no-capacity refusal (`refused`). */
 export function FixHostedButtonRow({
+  itemKey,
   starting,
   onPress,
   testId = 'fix-hosted-door',
   refused = false,
 }: {
+  /** The card the repair is for — its difficulty model is preselected (MOTIR-12500). */
+  itemKey: string;
   starting: boolean;
   onPress: () => void;
   testId?: string;
@@ -117,24 +121,28 @@ export function FixHostedButtonRow({
   const t = useTranslations('github.development.fix.hosted');
   const tDoor = useTranslations('runs.hosted.door');
   const hosted = useHostedModels();
+  const door = useHostedDoorModel('fix', itemKey);
   const heldId = useId();
-  if (!hosted) return null;
-  const modelsReady = hosted.models.state === 'ok' && hosted.models.models.length > 0;
-  const held = isHeld(hosted.models, hosted.selectedModel);
-  const heldLine = held && !refused ? hosted.selectedModel : null;
+  const lineId = useId();
+  if (!hosted || !door) return null;
+  const modelsReady = door.models.state === 'ok' && door.models.models.length > 0;
+  const held = isHeld(door.models, door.selectedModel);
+  const heldLine = held && !refused ? door.selectedModel : null;
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid={testId}>
       <HostedModelPicker
-        models={hosted.models}
-        value={hosted.selectedModel}
+        models={door.models}
+        value={door.selectedModel}
         onChange={hosted.setChosen}
         disabled={starting}
+        provenance={door.provenance}
+        describedBy={lineId}
       />
       <Button
         type="button"
         variant="primary"
         size="sm"
-        disabled={!modelsReady || starting || !hosted.selectedModel || held}
+        disabled={!modelsReady || starting || !door.selectedModel || held}
         loading={starting}
         onClick={onPress}
         leftIcon={<Cloud className="size-3.5" aria-hidden="true" />}
@@ -144,6 +152,7 @@ export function FixHostedButtonRow({
         {starting ? tDoor('starting') : t('button')}
       </Button>
       <HostedHeldLine model={heldLine} id={heldId} />
+      <HostedModelProvenance provenance={door.provenance} id={lineId} />
     </div>
   );
 }
@@ -244,6 +253,7 @@ export function FixHostedControl({
   return (
     <div className="flex flex-col gap-2" data-testid="fix-hosted-control">
       <FixHostedButtonRow
+        itemKey={itemKey}
         starting={press.starting}
         onPress={() => void press.start()}
         refused={press.refusal?.kind === 'noCapacity'}

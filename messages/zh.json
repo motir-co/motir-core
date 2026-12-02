@@ -16589,6 +16589,8 @@
         "orgDesignFromLeaves": "<b>组织的设计运行模型</b>：所有未完成的子项都是设计类工作项",
         "platformDesign": "<b>设计运行模型</b>：设计类工作项",
         "platformDesignFromLeaves": "<b>设计运行模型</b>：所有未完成的子项都是设计类工作项",
+        "orgReview": "<b>组织的评审代理模型</b>：评审",
+        "platformReview": "<b>评审代理模型</b>：评审",
         "noCapacityTag": "暂无容量",
         "noCapacityReason": "目前没有智能体运行容量，请稍后再试。",
         "allHeldBody": "目前没有模型有智能体运行容量。请稍后再试；本地运行不受影响。"

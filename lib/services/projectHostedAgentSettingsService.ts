@@ -165,7 +165,9 @@ export const projectHostedAgentSettingsService = {
    * qualifies) and motir-ai's offer; a design run (every unfinished leaf a design
    * card) takes the design-run branch first. `null` when nothing is offered.
    * Reads only — the caller has already authorized the card. Pass `offer` when
-   * the caller already holds motir-ai's answer, so one request asks it once.
+   * the caller already holds motir-ai's answer, so one request asks it once, and
+   * `org` when it already holds the organisation's layer (null: it does not
+   * qualify), so a read resolving many cards reads the layer once (MOTIR-12500).
    *
    * Throws: `HostedModelsUnavailableError` (motir-ai cannot answer and no `offer`).
    */
@@ -173,6 +175,7 @@ export const projectHostedAgentSettingsService = {
     workItemId: string,
     ctx: WorkspaceContext,
     offer?: HostedModelOffer,
+    org?: OrgHostedModelLayer | null,
   ): Promise<ResolvedWorkItemHostedModelDto | null> {
     const read = await withWorkspaceContext(ctx, async (tx) => {
       const [item] = await workItemRepository.findByIds([workItemId], tx);
@@ -192,12 +195,15 @@ export const projectHostedAgentSettingsService = {
       WORK_ITEM_DIFFICULTIES,
     );
     const design = isDesignRun(read.leaves);
-    const [offered, org] = await Promise.all([offer ?? readOffer(), readLayer(ctx)]);
+    const [offered, layer] = await Promise.all([
+      offer ?? readOffer(),
+      org === undefined ? readLayer(ctx) : org,
+    ]);
     const resolved = resolveHostedModel({
       difficulty,
       overrides: toHostedModelOverrides(read.overrides),
       offered,
-      org,
+      org: layer,
       design,
     });
     if (!resolved) return null;

@@ -16598,6 +16598,8 @@
         "orgDesignFromLeaves": "<b>Modèle d’exécution de design de l’organisation</b> : chaque feuille non terminée est un élément de design",
         "platformDesign": "<b>Modèle d’exécution de design</b> : un élément de design",
         "platformDesignFromLeaves": "<b>Modèle d’exécution de design</b> : chaque feuille non terminée est un élément de design",
+        "orgReview": "<b>Modèle d’agent de revue de l’organisation</b> : une revue",
+        "platformReview": "<b>Modèle d’agent de revue</b> : une revue",
         "noCapacityTag": "Aucune capacité",
         "noCapacityReason": "Aucune capacité d'exécution d'agent pour le moment. Réessayez dans un instant.",
         "allHeldBody": "Aucun modèle n'a de capacité d'exécution d'agent pour le moment. Réessayez dans un instant ; les exécutions locales ne sont pas affectées."

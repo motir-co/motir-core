@@ -12,9 +12,14 @@ import {
 import type { ReactNode } from 'react';
 import {
   preselectedModel,
+  preselectFrom,
+  provenanceOf,
+  readCardResolutions,
   readModels,
-  withoutResolution,
+  type HostedCardResolution,
+  type HostedDoorPurpose,
   type HostedModelsState,
+  type HostedResolvedModel,
 } from './hostedModels';
 
 // THE HOSTED MODEL LIST, ONCE PER PAGE (MOTIR-6879; `design/runs/design-notes.md`
@@ -29,10 +34,19 @@ import {
 //
 // ⚠️ THE CARD'S OWN MODEL (Story MOTIR-6989 · MOTIR-6996). Given the page's
 // `workItemKey`, the one read also carries that card's resolved preselection, and
-// Run hosted opens on it. Continue hosted keeps the preselect it always had
-// (`continueModel`): a continuation is not re-resolved. A person's own pick is
-// `chosen`, and no read — early, late or a reload — ever overwrites it while the
-// list still offers it.
+// Run hosted opens on it. A person's own pick is `chosen`, and no read — early,
+// late or a reload — ever overwrites it while the list still offers it.
+//
+// ⚠️ EVERY OTHER DOOR OPENS ON ITS OWN CARD'S SETTING (Bug MOTIR-12500). Continue,
+// Fix and *Review with Motir agent* read their preselection through
+// `useHostedDoorModel(purpose, key)`: the door registers its card, and the provider
+// reads every registered card's resolutions in ONE `GET /api/hosted-runs/models/
+// resolved` — Continue and Fix open on the card's difficulty model, Review on the
+// Review agent model, exactly what the server runs when no model is sent. MOTIR-6996's
+// "a continuation is not re-resolved" carve-out is gone: it made every Continue run on
+// motir-ai's default whatever the organisation chose. Until a door's card has
+// answered, the door reads `loading`, so an untouched press never sends a model the
+// door has not shown.
 //
 // ⚠️ THE CAPACITY VERDICT IS KEPT FRESH QUIETLY (Story MOTIR-9541 · MOTIR-9630;
 // `design/runs/design-notes.md` § The label clearing in place). Every model carries
@@ -55,9 +69,10 @@ export interface HostedModelsValue {
   /** The chosen model, else the list's preselection (the card's resolved model
    *  first) — what Run hosted sends. */
   selectedModel: string | null;
-  /** The chosen model, else the preselection WITHOUT the card's resolution —
-   *  what Continue hosted sends (MOTIR-6996 leaves the continue path as it was). */
-  continueModel: string | null;
+  /** The resolutions read for the cards the page's doors registered (MOTIR-12500). */
+  cards: Readonly<Record<string, HostedCardResolution>>;
+  /** Register a door's card for the resolutions read; the returned call releases it. */
+  registerCard: (key: string) => () => void;
   /** Re-read the list in place (a retry, or a model withdrawn since page load). */
   reloadModels: () => void;
   /** Re-read the list QUIETLY — never through `loading` — for the capacity verdict. */
@@ -73,6 +88,53 @@ export function reReadAfter(refusal: { kind: string }, hosted: HostedModelsValue
 }
 
 const HostedModelsContext = createContext<HostedModelsValue | null>(null);
+
+/** What one Continue, Fix or Review door draws and sends (MOTIR-12500). */
+export interface HostedDoorModel {
+  /** The list as this door draws it — `loading` until its card's resolutions arrive. */
+  models: HostedModelsState;
+  /** The chosen model, else this door's own preselection — shown, and sent on a press. */
+  selectedModel: string | null;
+  /** Where the preselection came from, for the door's line — null draws none. */
+  provenance: HostedResolvedModel | null;
+}
+
+/** The door's view from the page's list, its card's resolutions and the person's pick. */
+export function doorModelOf(
+  hosted: Pick<HostedModelsValue, 'models' | 'chosen' | 'cards'>,
+  purpose: HostedDoorPurpose,
+  key: string | null,
+): HostedDoorModel {
+  const card = key ? hosted.cards[key] : undefined;
+  if (key && !card && hosted.models.state === 'ok' && hosted.chosen === null) {
+    return { models: { state: 'loading' }, selectedModel: null, provenance: null };
+  }
+  const resolution = (purpose === 'review' ? card?.review : card?.resolved) ?? null;
+  const selectedModel = hosted.chosen ?? preselectFrom(hosted.models, resolution);
+  return {
+    models: hosted.models,
+    selectedModel,
+    provenance: provenanceOf(hosted.models, resolution, selectedModel),
+  };
+}
+
+/**
+ * ONE door's model (MOTIR-12500): registers `key` for the resolutions read while the
+ * door is mounted and answers what the door draws and sends. Null where no
+ * `HostedModelsProvider` is mounted.
+ */
+export function useHostedDoorModel(
+  purpose: HostedDoorPurpose,
+  key: string | null,
+): HostedDoorModel | null {
+  const hosted = useContext(HostedModelsContext);
+  const registerCard = hosted?.registerCard;
+  useEffect(() => {
+    if (!registerCard || !key) return;
+    return registerCard(key);
+  }, [registerCard, key]);
+  return hosted ? doorModelOf(hosted, purpose, key) : null;
+}
 
 /** The page's model list, or null where no `HostedModelsProvider` is mounted. */
 export function useHostedModels(): HostedModelsValue | null {
@@ -100,6 +162,52 @@ function useVisibleInterval(enabled: boolean, refresh: () => void): void {
       if (timer !== null) clearInterval(timer);
     };
   }, [enabled, refresh]);
+}
+
+/**
+ * The registered cards and their resolutions (MOTIR-12500). Doors register and release
+ * their card; every card registered and not yet read is read in one request, so a page
+ * of twenty doors asks once, and a row that arrives later asks for itself alone. A read
+ * that lost to a reset is dropped.
+ */
+function useCardResolutions() {
+  const [counts, setCounts] = useState<ReadonlyMap<string, number>>(new Map());
+  const [cards, setCards] = useState<Record<string, HostedCardResolution>>({});
+  const asked = useRef(new Set<string>());
+  const generation = useRef(0);
+
+  const registerCard = useCallback((key: string) => {
+    const bump = (by: number) =>
+      setCounts((prev) => {
+        const next = new Map(prev);
+        const n = (next.get(key) ?? 0) + by;
+        if (n > 0) next.set(key, n);
+        else next.delete(key);
+        return next;
+      });
+    bump(1);
+    return () => bump(-1);
+  }, []);
+
+  const resetCards = useCallback(() => {
+    generation.current += 1;
+    asked.current = new Set();
+    setCards({});
+  }, []);
+
+  useEffect(() => {
+    const missing = [...counts.keys()].filter((k) => !asked.current.has(k));
+    if (missing.length === 0) return;
+    for (const k of missing) asked.current.add(k);
+    const gen = generation.current;
+    void (async () => {
+      const read = await readCardResolutions(missing);
+      if (gen !== generation.current) return;
+      setCards((prev) => ({ ...prev, ...read }));
+    })();
+  }, [counts, cards]);
+
+  return { cards, registerCard, resetCards };
 }
 
 export function HostedModelsProvider({
@@ -158,8 +266,13 @@ export function HostedModelsProvider({
 
   const setChosen = useCallback((id: string) => setChosenState(id), []);
 
+  const { cards, registerCard, resetCards } = useCardResolutions();
+  const reload = useCallback(() => {
+    resetCards();
+    reloadModels();
+  }, [reloadModels, resetCards]);
+
   const selectedModel = chosen ?? preselectedModel(models);
-  const continueModel = chosen ?? preselectedModel(withoutResolution(models));
 
   const value = useMemo<HostedModelsValue>(
     () => ({
@@ -167,11 +280,12 @@ export function HostedModelsProvider({
       chosen,
       setChosen,
       selectedModel,
-      continueModel,
-      reloadModels,
+      cards,
+      registerCard,
+      reloadModels: reload,
       refreshModels,
     }),
-    [models, chosen, setChosen, selectedModel, continueModel, reloadModels, refreshModels],
+    [models, chosen, setChosen, selectedModel, cards, registerCard, reload, refreshModels],
   );
 
   return <HostedModelsContext.Provider value={value}>{children}</HostedModelsContext.Provider>;
