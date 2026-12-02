@@ -34,6 +34,7 @@ import {
   MotirAiConfigError,
   MotirAiConflictError,
   MotirAiInsufficientBalanceError,
+  MotirAiTimeoutError,
   MotirAiUnauthorizedError,
   MotirAiUnavailableError,
   PlatformLessonNotFoundError,
@@ -238,7 +239,9 @@ function describeTransportFailure(err: unknown): string {
 /**
  * `fetch` with a deadline, mapping BOTH a transport failure and a timeout to
  * `MotirAiUnavailableError` — the single typed error every caller (and every
- * job retry budget) already understands.
+ * job retry budget) already understands. The timeout is its subclass
+ * `MotirAiTimeoutError` (MOTIR-12460), because a deadline alone does not say
+ * whether motir-ai is down or still working.
  */
 async function aiFetch(
   input: string,
@@ -252,12 +255,41 @@ async function aiFetch(
   } catch (err) {
     // The abort is OURS, so report the deadline rather than the opaque
     // "This operation was aborted" the runtime throws.
-    if (controller.signal.aborted) {
-      throw new MotirAiUnavailableError(`motir-ai did not respond within ${timeoutMs}ms`);
-    }
+    if (controller.signal.aborted) throw new MotirAiTimeoutError(timeoutMs);
     throw new MotirAiUnavailableError(describeTransportFailure(err), { cause: err });
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * How long {@link isMotirAiAnswering} waits for motir-ai's `/health`. Short: the
+ * route is static (motir-ai `src/app.ts`), so a live process answers it at once,
+ * and the probe runs after a call has already spent its whole deadline.
+ */
+export const MOTIR_AI_HEALTH_PROBE_TIMEOUT_MS = 5_000;
+
+/**
+ * Is motir-ai ANSWERING right now? One unauthenticated `GET /health` (MOTIR-12460).
+ * `true` only on a 2xx: a draining task's 503, a transport failure, a timeout and a
+ * missing `MOTIR_AI_URL` are all `false`. It never throws, because its one job is
+ * to tell a caller holding a {@link MotirAiTimeoutError} whether motir-ai itself is
+ * down or was busy with something it waits on.
+ */
+export async function isMotirAiAnswering(): Promise<boolean> {
+  try {
+    const res = await aiFetch(
+      `${motirAiBaseUrl()}/health`,
+      { method: 'GET' },
+      MOTIR_AI_HEALTH_PROBE_TIMEOUT_MS,
+    );
+    // The status is the answer; release the body rather than leave the socket held.
+    await res.body?.cancel();
+    return res.ok;
+  } catch {
+    // Every failure here IS the answer (`false`): the probe exists to classify a
+    // failure the caller already holds, so nothing is swallowed that matters.
+    return false;
   }
 }
 
