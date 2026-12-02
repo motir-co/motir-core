@@ -810,6 +810,177 @@ No new entry. Both faces appear inside the turn the person is already reading in
 The component, the reading of the signal, and its tests ([MOTIR-8141]); what the signal is called
 and how it is set (the motir-ai cards); the Code page, state E's panels and the audit face.
 
+## 18. MOTIR-12506 — the repository row when SEARCH answers at no commit (delta)
+
+**Design card [MOTIR-12506]; built by [MOTIR-12245]. A DELTA, not an edit.** Drawn in
+`design/code-context/code-context--search-index.mock.html`. It amends §4 (FRESHNESS, the
+repository row) and panel R of `design/code-context/code-context.mock.html`, and it composes the
+refused-for-size block of [MOTIR-7126]'s published notes (see 18.0) without changing it. Neither
+mock is edited.
+
+### 18.0 Design system, and which notes this extends
+
+**Design system (dispatch step 1).** Read `package.json` (depends on `@motir/design-system`
+`workspace:*`) and `app/globals.css` (imports `@motir/design-system/theme.css`). Both hold, so the
+verdict is **branch (a), on Motir Design**: version **0.24.1**
+(`packages/design-system/package.json`). It exports `@motir/design-system/mock`, so the delta is
+rendered with `renderMock` (`boardWidth: 'full'`). The axes are the package defaults
+(`warm-editorial` / `motir` / `motir`): the root layout applies each signed-in member's own
+appearance and the project declares no axes of its own. Every part drawn is shipped: the row is the
+real `CodeRepositories` server component (`app/(authed)/code/_components/CodeRepositories.tsx` at
+`a74c671`), the access-path panel is the real `CodeSections` (the package's `Segmented`) under the
+page header, and the new line uses lucide's `TriangleAlert` exactly as the shipped lines do. **No
+proposed addition to `@motir/design-system`, and no product-local component beyond the line
+itself.**
+
+**⚠️ A numbering clash in this file, recorded rather than fixed.** [MOTIR-7126]'s refused-for-size
+section was published as **§17** of its own copy of these notes (with
+`code-context--graph-too-large.mock.html`), and the shipped component cites it as "§17" and
+"§17.3". That copy was never committed: the committed §17 is [MOTIR-8137]'s outage state. In this
+section, **"§17 (refused for size)"** means [MOTIR-7126]'s published section, read through
+`get_design MOTIR-7126`. Its rules quoted here: the block is full width (`basis-full`) and the
+row's **last** child, and it **replaces** the not-updating line ("a row carries ONE warning — the
+specific one").
+
+### 18.1 What the row is told, and what it is not
+
+The data is motir-ai's `indexedCommit.searchIndex` (`motir-ai/docs/contract.md`, the
+`GET /v1/code-graph/index-status` section, shipped by [MOTIR-12239]), passed through from
+motir-codegraph's §9 member ([MOTIR-12237]): `state` (`complete` · `building` · `missing`),
+`answeringCommit`, `incompleteLayers`, `incompleteSince`, `job` and the `index_search` job's
+`lastFailure`. This design draws what each combination shows and does not redefine a field. How
+motir-core reads it (live per repository, or persisted at the index handoff) is [MOTIR-12245]'s
+choice; a read that fails is a state of its own (18.2, state 7).
+
+**The one test the row applies: `answeringCommit === null`.** Only then does a default-branch
+search answer `graph_warming`, so only then is a line drawn. Every other value of the member, and a
+member of `null`, leaves the row exactly as it ships.
+
+### 18.2 The states
+
+| #   | the member says                                                     | chip (shipped, unchanged)    | the new line                                                                    | panel   |
+| --- | ------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------- | ------- |
+| 1   | `answeringCommit` null, `building`, `job` running                   | as derived (Indexed/Stale/…) | **rebuilding** block: title, the job sentence, the incomplete-layers sentence   | 1       |
+| 1b  | the same, `job` queued (`startedAt` null)                           | as derived                   | as 1, with the queued sentence                                                  | 1b      |
+| 2   | `answeringCommit` null, `missing` — or `building` with `job` null   | as derived                   | **missing** block: title, the incomplete-layers sentence, the re-index remedy   | 2       |
+| 3   | 1 or 2 with a search-index `lastFailure`                            | as derived                   | the same block plus a third sentence: when it failed, its `reason`, its message | 3       |
+| 4   | `building` with `answeringCommit` set (an older head still answers) | as derived                   | **none** — the row reads exactly as today                                       | 4 (top) |
+| 4b  | the member is `null` (a service that predates it)                   | as derived                   | **none** — the row reads exactly as today                                       | 4 (bot) |
+| 5   | `complete` with `answeringCommit` set (recovery)                    | as derived                   | **none** — the block is gone; the ordinary Indexed or Stale row                 | 5       |
+| 6   | 1–3 on a row that is also Stale, not updating, refused, or Indexing | as derived                   | the block, placed per 18.3                                                      | 6       |
+| 7   | the index-status read itself failed or timed out                    | as derived                   | **unavailable** sentence, inline beside the chips, secondary ink, no glyph      | 7       |
+
+**Which chips can carry it.** The member exists only on a published graph (`indexedCommit` is
+`null` otherwise), so the block appears under **Indexed**, **Stale**, and **Indexing…** when a new
+head is being indexed over an existing graph (panel 6, last row) — never under **Never indexed**.
+The chip is never chosen or changed by this design; `lib/codeGraph/indexState.ts` stays the only
+derivation (§4.1), and an Indexed chip beside a searchless line is correct: "Indexed" claims a graph
+exists, never that search answers (§4.1's own wording).
+
+**`building` with no `job` is drawn as missing (state 2)**, because codegraph's contract defines
+`missing` as "nothing will complete it until a refresh queues a job", and a `building` member with
+no job is the same fact seen a moment earlier. motir-ai already answers both the same way.
+
+**Panel 3 draws one row of each** (a rebuild in flight that follows a failed one, and a missing
+index whose last rebuild failed), so a person can tell a rebuild that keeps failing from one that
+has not run: the failure sentence is present in the first and absent in panel 1.
+
+### 18.3 Placement, register and the one-warning rule
+
+- **A full-width block, not an inline item.** The line carries up to three sentences (the title,
+  the job or layers sentence, and the failure), so it takes §17 (refused for size)'s shape: a
+  `basis-full` block under the name, provider, chip and drift items, never squeezed beside them.
+  At 360 px (the narrow panels) it wraps inside the row, and the chips above it wrap as they ship.
+- **Order inside the row.** Name · provider · chip · drift line · not-updating line (all inline,
+  unchanged) → **the search block** → the refused-for-size block, **which stays the row's last
+  child** as §17.3 (refused for size) says. The search block is inserted before it, so nothing
+  about the existing block moves.
+- **Register.** The title is `text-(--el-warning-text)` with the shipped `TriangleAlert` in
+  `text-(--el-warning)`, 3.5 × 3.5, top-aligned (`mt-0.5`) — the same ink and glyph as the
+  not-updating line and the size block, the warning rung of §10. The second and third sentences are
+  `text-(--el-text-secondary)`, which clears AA on the card surface in both themes. The job id and
+  the failure `reason` are `<code>` in `font-mono text-xs text-(--el-text)`, as the size block's
+  `codegraph.json` is. No red, no destructive family, no border or fill of its own, nothing
+  blocking, nothing announced (`role` none: it is a static fact of the row, like the shipped lines).
+- **⚠️ The one-warning rule, and why this line is not the second warning it forbids.** §10.1 and
+  §17.3 (refused for size) settle that a row carries ONE warning **about its graph's freshness**:
+  the size refusal replaces the not-updating line because both report the same failed refresh, and
+  the specific one wins. The search line reports a **different fact** — the graph may be perfectly
+  current and search still cannot answer, and a stale graph may search fine. Folding it into the
+  freshness warning would hide one of two independent defects. So the rule is restated, not broken:
+  **a row carries at most ONE freshness warning (not-updating OR refused-for-size, the specific one
+  winning, unchanged) and at most ONE search warning (this block).** Panel 6 draws every
+  combination a row may carry: Stale + drift + search; Stale + not-updating + search; Stale +
+  refused-for-size + search (no not-updating line, per §17.3); Indexing + search.
+- **The section keeps its one affordance** (§3 as amended by [MOTIR-4866]): the manage link under
+  the list. The re-index remedy is a sentence, not a button. Panel 0 shows the access path
+  unchanged — the Code row opens `/code` on Repositories and the searchless repository is one row
+  among the project's others.
+
+### 18.4 The copy — message keys and meaning
+
+All new keys under `code.repositories.searchIndex`. Every time is the member's own timestamp
+rendered by the locale's date-time formatter (`dateStyle: 'medium'`, `timeStyle: 'short'`, the
+viewer's time zone), absolute, never relative: a relative age needs a live clock and would read
+"5 minutes ago" for ever on a page nobody reloads.
+
+| key                     | en                                                                                                                                                            | meaning                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rebuilding.title`      | Search can’t answer for this repository: its search index is being rebuilt.                                                                                   | States 1/1b. The consequence first (search cannot answer), then why; a job is running.                                                                 |
+| `rebuilding.jobStarted` | Rebuild job `<code>{jobId}</code>` started {startedAt}.                                                                                                       | State 1. `{jobId}` is the first 8 characters of `job.jobId`; `{startedAt}` is `job.startedAt`.                                                         |
+| `rebuilding.jobQueued`  | Rebuild job `<code>{jobId}</code>` was queued {enqueuedAt} and has not started.                                                                               | State 1b (`job.startedAt` null). `{enqueuedAt}` is `job.enqueuedAt`.                                                                                   |
+| `missing.title`         | Search can’t answer for this repository: its search index is missing.                                                                                         | State 2: nothing will complete the index until a re-index queues a rebuild.                                                                            |
+| `incomplete` (plural)   | one: `# layer of the code graph has had no search index since {since}.` · other: `# layers of the code graph have no search index, the oldest since {since}.` | States 1–3. `#` is `incompleteLayers`, `{since}` is `incompleteSince`. Omitted if `incompleteSince` is null.                                           |
+| `missing.remedy`        | Re-indexing the repository queues a rebuild.                                                                                                                  | State 2 only. The remedy, as a fact; it promises no outcome or time.                                                                                   |
+| `lastFailure` (rich)    | The last rebuild failed {failedAt} (`<code>{reason}</code>`): {message}                                                                                       | State 3. `{reason}` is `lastFailure.reason` verbatim (`attempts_exhausted`, `search_index_failed`, …); `{message}` is the service's sentence verbatim. |
+| `unavailable`           | Couldn’t read whether search answers for this repository.                                                                                                     | State 7. Claims neither that search answers nor that it is broken.                                                                                     |
+
+- **The job id is shortened to 8 characters** (the git short-sha convention the page's readers
+  already know); the full id is in the job ledger, and a 36-character uuid would wrap the row at
+  every width.
+- **Promise-nothing, as §10.1 and §17 (refused for size).** No "yet", "shortly", "catching up",
+  "check back" or "will retry" in any string: a rebuild that keeps losing its leases may never
+  finish ([MOTIR-12236]). "Is being rebuilt" states what is happening now, and the job sentence
+  says when it started, so a rebuild running for days reads as one.
+- **The remedy is drawn on a refused-for-size row too** (panel 6, third row). It stays true: the
+  search rebuild indexes layers already published, and does not re-run the refused graph build.
+- `{reason}` and `{message}` are shown as the service wrote them, the same rule §17's size title
+  follows for its numbers: the row reports, it does not translate an operator code into a guess.
+- The other locales get these keys through the normal translation pass; nothing here is
+  English-only.
+
+### 18.5 State 7 — the decision
+
+**When the status read fails, the row says so in one secondary-ink sentence beside the chips**,
+the same place and ink as the drift line, with no glyph. Leaving the row bare would read as
+"search answers" (state 4's rendering), and a warning would claim a defect nobody observed. The
+chip and every other row element still come from motir-core's own data, so they render as usual.
+
+### 18.6 What this amendment does NOT decide
+
+- How motir-core reads the member, and the `get_code_health` field and summary line for the same
+  states ([MOTIR-12245]; it may reuse these strings).
+- Whether a re-index control exists anywhere; this section adds no action.
+- The planner's pre-session graph check, which reads [MOTIR-12245]'s value, never this design.
+- The four chips, the drift line, the not-updating line and the refused-for-size block: composed,
+  not changed.
+
+### 18.7 How this asset was produced
+
+A throwaway vitest generator (deleted before the commit) rendered the shipped `CodeRepositories`
+with `next-intl/server` mocked onto `messages/en.json` plus the keys in 18.4, spliced the
+prototype line (`SearchIndexBlock`, the markup 18.3 specifies) into each row with happy-dom —
+before the refused-for-size block when there is one — and passed the panels to `renderMock`. Dark
+panels sit in a `data-appearance-scope data-theme="dark"` wrapper. Timestamps and ids are
+illustrative values, rendered in UTC.
+
+[MOTIR-12506]: https://app.motir.co/items/MOTIR-12506
+[MOTIR-12245]: https://app.motir.co/items/MOTIR-12245
+[MOTIR-12239]: https://app.motir.co/items/MOTIR-12239
+[MOTIR-12237]: https://app.motir.co/items/MOTIR-12237
+[MOTIR-12236]: https://app.motir.co/items/MOTIR-12236
+[MOTIR-7126]: https://app.motir.co/items/MOTIR-7126
+[MOTIR-4866]: https://app.motir.co/items/MOTIR-4866
 [MOTIR-8136]: https://app.motir.co/items/MOTIR-8136
 [MOTIR-8137]: https://app.motir.co/items/MOTIR-8137
 [MOTIR-8141]: https://app.motir.co/items/MOTIR-8141
