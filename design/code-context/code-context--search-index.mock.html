@@ -6248,14 +6248,12 @@
                             </svg>
                             <div class="flex min-w-0 flex-col gap-1">
                               <p class="text-(--el-warning-text)">
-                                Search can’t answer for this repository: its search index is being
-                                rebuilt.
+                                Search can’t answer for this repository: its search index is
+                                missing.
                               </p>
                               <p class="text-(--el-text-secondary)">
-                                Rebuild job
-                                <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>
-                                started Dec 2, 2026, 9:58 PM. 1 layer of the code graph has had no
-                                search index since Dec 2, 2026, 9:57 PM.
+                                3 layers of the code graph have no search index, the oldest since
+                                Nov 28, 2026, 9:12 AM. Re-indexing the repository queues a rebuild.
                               </p>
                             </div>
                           </div>
@@ -6371,10 +6369,11 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="1 · Rebuild in flight — answeringCommit null, building with a running job — light"
+        aria-label="1 · A rebuild while an older index answers — building with answeringCommit set (the normal rebuild): search keeps answering, so the row is exactly as it ships, with no line"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          1 · Rebuild in flight — answeringCommit null, building with a running job — light
+          1 · A rebuild while an older index answers — building with answeringCommit set (the normal
+          rebuild): search keeps answering, so the row is exactly as it ships, with no line
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -6426,8 +6425,12 @@
                     class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
                     >Indexed</span
                   >
-                  <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                    <svg
+                </li>
+                <li
+                  class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) px-(--spacing-card-padding) py-(--spacing-card-padding-12)"
+                >
+                  <span class="flex min-w-0 items-center gap-2"
+                    ><svg
                       xmlns="http://www.w3.org/2000/svg"
                       width="24"
                       height="24"
@@ -6437,27 +6440,38 @@
                       stroke-width="2"
                       stroke-linecap="round"
                       stroke-linejoin="round"
-                      class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
+                      class="lucide lucide-folder-git2 lucide-folder-git-2 h-4 w-4 shrink-0 text-(--el-text-secondary)"
                       aria-hidden="true"
                     >
+                      <path d="M18 19a5 5 0 0 1-5-5v8"></path>
                       <path
-                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+                        d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
                       ></path>
-                      <path d="M12 9v4"></path>
-                      <path d="M12 17h.01"></path>
-                    </svg>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is being rebuilt.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        Rebuild job
-                        <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started Dec
-                        2, 2026, 9:58 PM. 1 layer of the code graph has had no search index since
-                        Dec 2, 2026, 9:57 PM.
-                      </p>
-                    </div>
-                  </div>
+                      <circle cx="13" cy="12" r="2"></circle>
+                      <circle cx="20" cy="19" r="2"></circle></svg
+                    ><span class="truncate font-medium text-(--el-text-strong)"
+                      >motir-co/motir-ai</span
+                    ></span
+                  ><span
+                    class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
+                    ><svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                      class="h-3.5 w-3.5"
+                    >
+                      <path
+                        fill-rule="evenodd"
+                        clip-rule="evenodd"
+                        d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.39 1.24-3.23-.13-.3-.54-1.53.11-3.19 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.05.14 3 .4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.89.12 3.19.77.84 1.23 1.92 1.23 3.23 0 4.62-2.81 5.64-5.49 5.94.43.37.82 1.1.82 2.22 0 1.6-.02 2.89-.02 3.29 0 .32.22.7.83.58A12.01 12.01 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z"
+                      ></path></svg
+                    >GitHub</span
+                  ><span
+                    class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-peach) text-(--el-text-strong) border-transparent"
+                    >Stale</span
+                  ><span class="shrink-0 font-sans text-sm text-(--el-text-secondary)"
+                    >2 commits behind</span
+                  >
                 </li>
               </ul>
               <p class="text-sm text-(--el-text-secondary)">
@@ -6473,10 +6487,139 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="1 · Rebuild in flight — answeringCommit null, building with a running job — dark"
+        aria-label="2 · Index being built with nothing older to answer from — building with a job, answeringCommit null (a first search index): one neutral secondary-ink line naming the job, started (top) or queued (bottom); no warning — light"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          1 · Rebuild in flight — answeringCommit null, building with a running job — dark
+          2 · Index being built with nothing older to answer from — building with a job,
+          answeringCommit null (a first search index): one neutral secondary-ink line naming the
+          job, started (top) or queued (bottom); no warning — light
+        </h2>
+        <div
+          class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
+        >
+          <div class="w-full bg-(--el-page-bg) px-(--spacing-card-padding) py-6">
+            <div class="flex flex-col gap-3">
+              <ul class="flex flex-col gap-2" aria-label="Repositories this project works on">
+                <li
+                  class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) px-(--spacing-card-padding) py-(--spacing-card-padding-12)"
+                >
+                  <span class="flex min-w-0 items-center gap-2"
+                    ><svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      class="lucide lucide-folder-git2 lucide-folder-git-2 h-4 w-4 shrink-0 text-(--el-text-secondary)"
+                      aria-hidden="true"
+                    >
+                      <path d="M18 19a5 5 0 0 1-5-5v8"></path>
+                      <path
+                        d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
+                      ></path>
+                      <circle cx="13" cy="12" r="2"></circle>
+                      <circle cx="20" cy="19" r="2"></circle></svg
+                    ><span class="truncate font-medium text-(--el-text-strong)"
+                      >motir-co/motir-core</span
+                    ></span
+                  ><span
+                    class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
+                    ><svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                      class="h-3.5 w-3.5"
+                    >
+                      <path
+                        fill-rule="evenodd"
+                        clip-rule="evenodd"
+                        d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.39 1.24-3.23-.13-.3-.54-1.53.11-3.19 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.05.14 3 .4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.89.12 3.19.77.84 1.23 1.92 1.23 3.23 0 4.62-2.81 5.64-5.49 5.94.43.37.82 1.1.82 2.22 0 1.6-.02 2.89-.02 3.29 0 .32.22.7.83.58A12.01 12.01 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z"
+                      ></path></svg
+                    >GitHub</span
+                  ><span
+                    class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                    >Indexed</span
+                  >
+                  <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                    The search index is being built: job
+                    <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, started Dec 2,
+                    2026, 9:58 PM.
+                  </p>
+                </li>
+                <li
+                  class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) px-(--spacing-card-padding) py-(--spacing-card-padding-12)"
+                >
+                  <span class="flex min-w-0 items-center gap-2"
+                    ><svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      class="lucide lucide-folder-git2 lucide-folder-git-2 h-4 w-4 shrink-0 text-(--el-text-secondary)"
+                      aria-hidden="true"
+                    >
+                      <path d="M18 19a5 5 0 0 1-5-5v8"></path>
+                      <path
+                        d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
+                      ></path>
+                      <circle cx="13" cy="12" r="2"></circle>
+                      <circle cx="20" cy="19" r="2"></circle></svg
+                    ><span class="truncate font-medium text-(--el-text-strong)"
+                      >motir-co/motir-ai</span
+                    ></span
+                  ><span
+                    class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
+                    ><svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                      class="h-3.5 w-3.5"
+                    >
+                      <path
+                        fill-rule="evenodd"
+                        clip-rule="evenodd"
+                        d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.39 1.24-3.23-.13-.3-.54-1.53.11-3.19 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.05.14 3 .4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.89.12 3.19.77.84 1.23 1.92 1.23 3.23 0 4.62-2.81 5.64-5.49 5.94.43.37.82 1.1.82 2.22 0 1.6-.02 2.89-.02 3.29 0 .32.22.7.83.58A12.01 12.01 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z"
+                      ></path></svg
+                    >GitHub</span
+                  ><span
+                    class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                    >Indexed</span
+                  >
+                  <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                    The search index is waiting to be built: job
+                    <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, queued Dec 2,
+                    2026, 9:57 PM.
+                  </p>
+                </li>
+              </ul>
+              <p class="text-sm text-(--el-text-secondary)">
+                <a
+                  href="/settings/project/repositories"
+                  class="text-(--el-link) underline-offset-2 hover:underline"
+                  >Manage this project’s repositories</a
+                >
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section
+        class="flex flex-col gap-3"
+        aria-label="2 · Index being built with nothing older to answer from — building with a job, answeringCommit null (a first search index): one neutral secondary-ink line naming the job, started (top) or queued (bottom); no warning — dark"
+      >
+        <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
+          2 · Index being built with nothing older to answer from — building with a job,
+          answeringCommit null (a first search index): one neutral secondary-ink line naming the
+          job, started (top) or queued (bottom); no warning — dark
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -6535,8 +6678,17 @@
                       class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
                       >Indexed</span
                     >
-                    <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                      <svg
+                    <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                      The search index is being built: job
+                      <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, started Dec
+                      2, 2026, 9:58 PM.
+                    </p>
+                  </li>
+                  <li
+                    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) px-(--spacing-card-padding) py-(--spacing-card-padding-12)"
+                  >
+                    <span class="flex min-w-0 items-center gap-2"
+                      ><svg
                         xmlns="http://www.w3.org/2000/svg"
                         width="24"
                         height="24"
@@ -6546,28 +6698,41 @@
                         stroke-width="2"
                         stroke-linecap="round"
                         stroke-linejoin="round"
-                        class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
+                        class="lucide lucide-folder-git2 lucide-folder-git-2 h-4 w-4 shrink-0 text-(--el-text-secondary)"
                         aria-hidden="true"
                       >
+                        <path d="M18 19a5 5 0 0 1-5-5v8"></path>
                         <path
-                          d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+                          d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
                         ></path>
-                        <path d="M12 9v4"></path>
-                        <path d="M12 17h.01"></path>
-                      </svg>
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <p class="text-(--el-warning-text)">
-                          Search can’t answer for this repository: its search index is being
-                          rebuilt.
-                        </p>
-                        <p class="text-(--el-text-secondary)">
-                          Rebuild job
-                          <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started
-                          Dec 2, 2026, 9:58 PM. 1 layer of the code graph has had no search index
-                          since Dec 2, 2026, 9:57 PM.
-                        </p>
-                      </div>
-                    </div>
+                        <circle cx="13" cy="12" r="2"></circle>
+                        <circle cx="20" cy="19" r="2"></circle></svg
+                      ><span class="truncate font-medium text-(--el-text-strong)"
+                        >motir-co/motir-ai</span
+                      ></span
+                    ><span
+                      class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        class="h-3.5 w-3.5"
+                      >
+                        <path
+                          fill-rule="evenodd"
+                          clip-rule="evenodd"
+                          d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.39 1.24-3.23-.13-.3-.54-1.53.11-3.19 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.05.14 3 .4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.89.12 3.19.77.84 1.23 1.92 1.23 3.23 0 4.62-2.81 5.64-5.49 5.94.43.37.82 1.1.82 2.22 0 1.6-.02 2.89-.02 3.29 0 .32.22.7.83.58A12.01 12.01 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z"
+                        ></path></svg
+                      >GitHub</span
+                    ><span
+                      class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                      >Indexed</span
+                    >
+                    <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                      The search index is waiting to be built: job
+                      <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, queued Dec
+                      2, 2026, 9:57 PM.
+                    </p>
                   </li>
                 </ul>
                 <p class="text-sm text-(--el-text-secondary)">
@@ -6584,11 +6749,12 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="1 · Rebuild in flight — answeringCommit null, building with a running job — 360 px, where the row wraps"
+        aria-label="2 · Index being built with nothing older to answer from — building with a job, answeringCommit null (a first search index): one neutral secondary-ink line naming the job, started (top) or queued (bottom); no warning — 360 px, where the row wraps"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          1 · Rebuild in flight — answeringCommit null, building with a running job — 360 px, where
-          the row wraps
+          2 · Index being built with nothing older to answer from — building with a job,
+          answeringCommit null (a first search index): one neutral secondary-ink line naming the
+          job, started (top) or queued (bottom); no warning — 360 px, where the row wraps
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -6640,64 +6806,12 @@
                     class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
                     >Indexed</span
                   >
-                  <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                      ></path>
-                      <path d="M12 9v4"></path>
-                      <path d="M12 17h.01"></path>
-                    </svg>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is being rebuilt.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        Rebuild job
-                        <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started Dec
-                        2, 2026, 9:58 PM. 1 layer of the code graph has had no search index since
-                        Dec 2, 2026, 9:57 PM.
-                      </p>
-                    </div>
-                  </div>
+                  <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                    The search index is being built: job
+                    <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, started Dec 2,
+                    2026, 9:58 PM.
+                  </p>
                 </li>
-              </ul>
-              <p class="text-sm text-(--el-text-secondary)">
-                <a
-                  href="/settings/project/repositories"
-                  class="text-(--el-link) underline-offset-2 hover:underline"
-                  >Manage this project’s repositories</a
-                >
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section
-        class="flex flex-col gap-3"
-        aria-label="1b · Rebuild queued, not started — the same line names when the job was queued"
-      >
-        <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          1b · Rebuild queued, not started — the same line names when the job was queued
-        </h2>
-        <div
-          class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
-        >
-          <div class="w-full bg-(--el-page-bg) px-(--spacing-card-padding) py-6">
-            <div class="flex flex-col gap-3">
-              <ul class="flex flex-col gap-2" aria-label="Repositories this project works on">
                 <li
                   class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) px-(--spacing-card-padding) py-(--spacing-card-padding-12)"
                 >
@@ -6722,7 +6836,7 @@
                       <circle cx="13" cy="12" r="2"></circle>
                       <circle cx="20" cy="19" r="2"></circle></svg
                     ><span class="truncate font-medium text-(--el-text-strong)"
-                      >motir-co/motir-core</span
+                      >motir-co/motir-ai</span
                     ></span
                   ><span
                     class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
@@ -6742,38 +6856,11 @@
                     class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
                     >Indexed</span
                   >
-                  <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                      ></path>
-                      <path d="M12 9v4"></path>
-                      <path d="M12 17h.01"></path>
-                    </svg>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is being rebuilt.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        Rebuild job
-                        <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> was queued
-                        Dec 2, 2026, 9:57 PM and has not started. 1 layer of the code graph has had
-                        no search index since Dec 2, 2026, 9:57 PM.
-                      </p>
-                    </div>
-                  </div>
+                  <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                    The search index is waiting to be built: job
+                    <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, queued Dec 2,
+                    2026, 9:57 PM.
+                  </p>
                 </li>
               </ul>
               <p class="text-sm text-(--el-text-secondary)">
@@ -6789,11 +6876,11 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="2 · Index missing — answeringCommit null and missing (building with no job reads the same) — light"
+        aria-label="3 · Index missing — answeringCommit null and missing (building with no job reads the same): the warning, how incomplete, and the re-index remedy — light"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          2 · Index missing — answeringCommit null and missing (building with no job reads the same)
-          — light
+          3 · Index missing — answeringCommit null and missing (building with no job reads the
+          same): the warning, how incomplete, and the re-index remedy — light
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -6890,11 +6977,11 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="2 · Index missing — answeringCommit null and missing (building with no job reads the same) — dark"
+        aria-label="3 · Index missing — answeringCommit null and missing (building with no job reads the same): the warning, how incomplete, and the re-index remedy — dark"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          2 · Index missing — answeringCommit null and missing (building with no job reads the same)
-          — dark
+          3 · Index missing — answeringCommit null and missing (building with no job reads the
+          same): the warning, how incomplete, and the re-index remedy — dark
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -6999,11 +7086,11 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="2 · Index missing — answeringCommit null and missing (building with no job reads the same) — 360 px, where the row wraps"
+        aria-label="3 · Index missing — answeringCommit null and missing (building with no job reads the same): the warning, how incomplete, and the re-index remedy — 360 px, where the row wraps"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          2 · Index missing — answeringCommit null and missing (building with no job reads the same)
-          — 360 px, where the row wraps
+          3 · Index missing — answeringCommit null and missing (building with no job reads the
+          same): the warning, how incomplete, and the re-index remedy — 360 px, where the row wraps
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -7100,11 +7187,12 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="3 · Last failure — the rebuild in flight and the missing index, each carrying a search-index last failure — light"
+        aria-label="4 · Last failure — the missing index carrying a search-index last failure (top); a build that follows a failed one stays neutral and adds the same failure sentence (bottom) — light"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          3 · Last failure — the rebuild in flight and the missing index, each carrying a
-          search-index last failure — light
+          4 · Last failure — the missing index carrying a search-index last failure (top); a build
+          that follows a failed one stays neutral and adds the same failure sentence (bottom) —
+          light
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -7178,19 +7266,17 @@
                     </svg>
                     <div class="flex min-w-0 flex-col gap-1">
                       <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is being rebuilt.
+                        Search can’t answer for this repository: its search index is missing.
                       </p>
                       <p class="text-(--el-text-secondary)">
-                        Rebuild job
-                        <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started Dec
-                        2, 2026, 9:58 PM. 1 layer of the code graph has had no search index since
-                        Dec 2, 2026, 9:57 PM.
+                        3 layers of the code graph have no search index, the oldest since Nov 28,
+                        2026, 9:12 AM. Re-indexing the repository queues a rebuild.
                       </p>
                       <p class="text-(--el-text-secondary)">
-                        The last rebuild failed Dec 2, 2026, 9:52 PM (<code
+                        The last rebuild failed Nov 28, 2026, 10:41 AM (<code
                           class="font-mono text-xs text-(--el-text)"
-                          >search_index_failed</code
-                        >): canceling statement due to statement timeout
+                          >attempts_exhausted</code
+                        >): The job lost its lease on its last attempt.
                       </p>
                     </div>
                   </div>
@@ -7239,42 +7325,14 @@
                     class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
                     >Indexed</span
                   >
-                  <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                      ></path>
-                      <path d="M12 9v4"></path>
-                      <path d="M12 17h.01"></path>
-                    </svg>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is missing.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        3 layers of the code graph have no search index, the oldest since Nov 28,
-                        2026, 9:12 AM. Re-indexing the repository queues a rebuild.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        The last rebuild failed Nov 28, 2026, 10:41 AM (<code
-                          class="font-mono text-xs text-(--el-text)"
-                          >attempts_exhausted</code
-                        >): The job lost its lease on its last attempt.
-                      </p>
-                    </div>
-                  </div>
+                  <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                    The search index is being built: job
+                    <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, started Dec 2,
+                    2026, 9:58 PM. The last rebuild failed Dec 2, 2026, 9:52 PM (<code
+                      class="font-mono text-xs text-(--el-text)"
+                      >search_index_failed</code
+                    >): canceling statement due to statement timeout
+                  </p>
                 </li>
               </ul>
               <p class="text-sm text-(--el-text-secondary)">
@@ -7290,11 +7348,11 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="3 · Last failure — the rebuild in flight and the missing index, each carrying a search-index last failure — dark"
+        aria-label="4 · Last failure — the missing index carrying a search-index last failure (top); a build that follows a failed one stays neutral and adds the same failure sentence (bottom) — dark"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          3 · Last failure — the rebuild in flight and the missing index, each carrying a
-          search-index last failure — dark
+          4 · Last failure — the missing index carrying a search-index last failure (top); a build
+          that follows a failed one stays neutral and adds the same failure sentence (bottom) — dark
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -7334,90 +7392,6 @@
                         <circle cx="20" cy="19" r="2"></circle></svg
                       ><span class="truncate font-medium text-(--el-text-strong)"
                         >motir-co/motir-core</span
-                      ></span
-                    ><span
-                      class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
-                      ><svg
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                        aria-hidden="true"
-                        class="h-3.5 w-3.5"
-                      >
-                        <path
-                          fill-rule="evenodd"
-                          clip-rule="evenodd"
-                          d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.39 1.24-3.23-.13-.3-.54-1.53.11-3.19 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.05.14 3 .4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.89.12 3.19.77.84 1.23 1.92 1.23 3.23 0 4.62-2.81 5.64-5.49 5.94.43.37.82 1.1.82 2.22 0 1.6-.02 2.89-.02 3.29 0 .32.22.7.83.58A12.01 12.01 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z"
-                        ></path></svg
-                      >GitHub</span
-                    ><span
-                      class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
-                      >Indexed</span
-                    >
-                    <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                        ></path>
-                        <path d="M12 9v4"></path>
-                        <path d="M12 17h.01"></path>
-                      </svg>
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <p class="text-(--el-warning-text)">
-                          Search can’t answer for this repository: its search index is being
-                          rebuilt.
-                        </p>
-                        <p class="text-(--el-text-secondary)">
-                          Rebuild job
-                          <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started
-                          Dec 2, 2026, 9:58 PM. 1 layer of the code graph has had no search index
-                          since Dec 2, 2026, 9:57 PM.
-                        </p>
-                        <p class="text-(--el-text-secondary)">
-                          The last rebuild failed Dec 2, 2026, 9:52 PM (<code
-                            class="font-mono text-xs text-(--el-text)"
-                            >search_index_failed</code
-                          >): canceling statement due to statement timeout
-                        </p>
-                      </div>
-                    </div>
-                  </li>
-                  <li
-                    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) px-(--spacing-card-padding) py-(--spacing-card-padding-12)"
-                  >
-                    <span class="flex min-w-0 items-center gap-2"
-                      ><svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        class="lucide lucide-folder-git2 lucide-folder-git-2 h-4 w-4 shrink-0 text-(--el-text-secondary)"
-                        aria-hidden="true"
-                      >
-                        <path d="M18 19a5 5 0 0 1-5-5v8"></path>
-                        <path
-                          d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
-                        ></path>
-                        <circle cx="13" cy="12" r="2"></circle>
-                        <circle cx="20" cy="19" r="2"></circle></svg
-                      ><span class="truncate font-medium text-(--el-text-strong)"
-                        >motir-co/motir-ai</span
                       ></span
                     ><span
                       class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
@@ -7474,6 +7448,59 @@
                       </div>
                     </div>
                   </li>
+                  <li
+                    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) px-(--spacing-card-padding) py-(--spacing-card-padding-12)"
+                  >
+                    <span class="flex min-w-0 items-center gap-2"
+                      ><svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="lucide lucide-folder-git2 lucide-folder-git-2 h-4 w-4 shrink-0 text-(--el-text-secondary)"
+                        aria-hidden="true"
+                      >
+                        <path d="M18 19a5 5 0 0 1-5-5v8"></path>
+                        <path
+                          d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
+                        ></path>
+                        <circle cx="13" cy="12" r="2"></circle>
+                        <circle cx="20" cy="19" r="2"></circle></svg
+                      ><span class="truncate font-medium text-(--el-text-strong)"
+                        >motir-co/motir-ai</span
+                      ></span
+                    ><span
+                      class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        class="h-3.5 w-3.5"
+                      >
+                        <path
+                          fill-rule="evenodd"
+                          clip-rule="evenodd"
+                          d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.39 1.24-3.23-.13-.3-.54-1.53.11-3.19 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.05.14 3 .4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.89.12 3.19.77.84 1.23 1.92 1.23 3.23 0 4.62-2.81 5.64-5.49 5.94.43.37.82 1.1.82 2.22 0 1.6-.02 2.89-.02 3.29 0 .32.22.7.83.58A12.01 12.01 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z"
+                        ></path></svg
+                      >GitHub</span
+                    ><span
+                      class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                      >Indexed</span
+                    >
+                    <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                      The search index is being built: job
+                      <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, started Dec
+                      2, 2026, 9:58 PM. The last rebuild failed Dec 2, 2026, 9:52 PM (<code
+                        class="font-mono text-xs text-(--el-text)"
+                        >search_index_failed</code
+                      >): canceling statement due to statement timeout
+                    </p>
+                  </li>
                 </ul>
                 <p class="text-sm text-(--el-text-secondary)">
                   <a
@@ -7489,11 +7516,12 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="3 · Last failure — the rebuild in flight and the missing index, each carrying a search-index last failure — 360 px, where the row wraps"
+        aria-label="4 · Last failure — the missing index carrying a search-index last failure (top); a build that follows a failed one stays neutral and adds the same failure sentence (bottom) — 360 px, where the row wraps"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          3 · Last failure — the rebuild in flight and the missing index, each carrying a
-          search-index last failure — 360 px, where the row wraps
+          4 · Last failure — the missing index carrying a search-index last failure (top); a build
+          that follows a failed one stays neutral and adds the same failure sentence (bottom) — 360
+          px, where the row wraps
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -7567,19 +7595,17 @@
                     </svg>
                     <div class="flex min-w-0 flex-col gap-1">
                       <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is being rebuilt.
+                        Search can’t answer for this repository: its search index is missing.
                       </p>
                       <p class="text-(--el-text-secondary)">
-                        Rebuild job
-                        <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started Dec
-                        2, 2026, 9:58 PM. 1 layer of the code graph has had no search index since
-                        Dec 2, 2026, 9:57 PM.
+                        3 layers of the code graph have no search index, the oldest since Nov 28,
+                        2026, 9:12 AM. Re-indexing the repository queues a rebuild.
                       </p>
                       <p class="text-(--el-text-secondary)">
-                        The last rebuild failed Dec 2, 2026, 9:52 PM (<code
+                        The last rebuild failed Nov 28, 2026, 10:41 AM (<code
                           class="font-mono text-xs text-(--el-text)"
-                          >search_index_failed</code
-                        >): canceling statement due to statement timeout
+                          >attempts_exhausted</code
+                        >): The job lost its lease on its last attempt.
                       </p>
                     </div>
                   </div>
@@ -7628,42 +7654,14 @@
                     class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
                     >Indexed</span
                   >
-                  <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                      ></path>
-                      <path d="M12 9v4"></path>
-                      <path d="M12 17h.01"></path>
-                    </svg>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is missing.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        3 layers of the code graph have no search index, the oldest since Nov 28,
-                        2026, 9:12 AM. Re-indexing the repository queues a rebuild.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        The last rebuild failed Nov 28, 2026, 10:41 AM (<code
-                          class="font-mono text-xs text-(--el-text)"
-                          >attempts_exhausted</code
-                        >): The job lost its lease on its last attempt.
-                      </p>
-                    </div>
-                  </div>
+                  <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                    The search index is being built: job
+                    <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, started Dec 2,
+                    2026, 9:58 PM. The last rebuild failed Dec 2, 2026, 9:52 PM (<code
+                      class="font-mono text-xs text-(--el-text)"
+                      >search_index_failed</code
+                    >): canceling statement due to statement timeout
+                  </p>
                 </li>
               </ul>
               <p class="text-sm text-(--el-text-secondary)">
@@ -7679,11 +7677,11 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="4 · No new line — building with an older answeringCommit (top) and a search-index member of null from a service that predates it (bottom) both read exactly as Indexed today"
+        aria-label="5 · No new line — a search-index member of null (a service that predates it) reads exactly as Indexed today"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          4 · No new line — building with an older answeringCommit (top) and a search-index member
-          of null from a service that predates it (bottom) both read exactly as Indexed today
+          5 · No new line — a search-index member of null (a service that predates it) reads exactly
+          as Indexed today
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -7736,51 +7734,6 @@
                     >Indexed</span
                   >
                 </li>
-                <li
-                  class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) px-(--spacing-card-padding) py-(--spacing-card-padding-12)"
-                >
-                  <span class="flex min-w-0 items-center gap-2"
-                    ><svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-folder-git2 lucide-folder-git-2 h-4 w-4 shrink-0 text-(--el-text-secondary)"
-                      aria-hidden="true"
-                    >
-                      <path d="M18 19a5 5 0 0 1-5-5v8"></path>
-                      <path
-                        d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
-                      ></path>
-                      <circle cx="13" cy="12" r="2"></circle>
-                      <circle cx="20" cy="19" r="2"></circle></svg
-                    ><span class="truncate font-medium text-(--el-text-strong)"
-                      >motir-co/motir-ai</span
-                    ></span
-                  ><span
-                    class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
-                    ><svg
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
-                      class="h-3.5 w-3.5"
-                    >
-                      <path
-                        fill-rule="evenodd"
-                        clip-rule="evenodd"
-                        d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.39 1.24-3.23-.13-.3-.54-1.53.11-3.19 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.05.14 3 .4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.89.12 3.19.77.84 1.23 1.92 1.23 3.23 0 4.62-2.81 5.64-5.49 5.94.43.37.82 1.1.82 2.22 0 1.6-.02 2.89-.02 3.29 0 .32.22.7.83.58A12.01 12.01 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z"
-                      ></path></svg
-                    >GitHub</span
-                  ><span
-                    class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
-                    >Indexed</span
-                  >
-                </li>
               </ul>
               <p class="text-sm text-(--el-text-secondary)">
                 <a
@@ -7795,10 +7748,10 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="5 · Recovery — complete with answeringCommit set: the line is gone and the row is the ordinary Indexed (top) or Stale (bottom) row"
+        aria-label="6 · Recovery — complete with answeringCommit set: the line is gone and the row is the ordinary Indexed (top) or Stale (bottom) row"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          5 · Recovery — complete with answeringCommit set: the line is gone and the row is the
+          6 · Recovery — complete with answeringCommit set: the line is gone and the row is the
           ordinary Indexed (top) or Stale (bottom) row
         </h2>
         <div
@@ -7913,12 +7866,12 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="6 · Coexistence — Stale with drift; not updating; refused for size; Indexing a new head. The freshness warning keeps its place, the search block is a second, separate fact under the chips, and the size block stays last — light"
+        aria-label="7 · Coexistence — Stale with drift; not updating; Indexing a new head. The freshness warning keeps its place, and the search line is a second, separate fact under the chips — light"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          6 · Coexistence — Stale with drift; not updating; refused for size; Indexing a new head.
-          The freshness warning keeps its place, the search block is a second, separate fact under
-          the chips, and the size block stays last — light
+          7 · Coexistence — Stale with drift; not updating; Indexing a new head. The freshness
+          warning keeps its place, and the search line is a second, separate fact under the chips —
+          light
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -7994,13 +7947,11 @@
                     </svg>
                     <div class="flex min-w-0 flex-col gap-1">
                       <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is being rebuilt.
+                        Search can’t answer for this repository: its search index is missing.
                       </p>
                       <p class="text-(--el-text-secondary)">
-                        Rebuild job
-                        <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started Dec
-                        2, 2026, 9:58 PM. 1 layer of the code graph has had no search index since
-                        Dec 2, 2026, 9:57 PM.
+                        3 layers of the code graph have no search index, the oldest since Nov 28,
+                        2026, 9:12 AM. Re-indexing the repository queues a rebuild.
                       </p>
                     </div>
                   </div>
@@ -8133,119 +8084,6 @@
                       <circle cx="13" cy="12" r="2"></circle>
                       <circle cx="20" cy="19" r="2"></circle></svg
                     ><span class="truncate font-medium text-(--el-text-strong)"
-                      >motir-co/motir-gateway</span
-                    ></span
-                  ><span
-                    class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
-                    ><svg
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
-                      class="h-3.5 w-3.5"
-                    >
-                      <path
-                        fill-rule="evenodd"
-                        clip-rule="evenodd"
-                        d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.39 1.24-3.23-.13-.3-.54-1.53.11-3.19 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.05.14 3 .4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.89.12 3.19.77.84 1.23 1.92 1.23 3.23 0 4.62-2.81 5.64-5.49 5.94.43.37.82 1.1.82 2.22 0 1.6-.02 2.89-.02 3.29 0 .32.22.7.83.58A12.01 12.01 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z"
-                      ></path></svg
-                    >GitHub</span
-                  ><span
-                    class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-peach) text-(--el-text-strong) border-transparent"
-                    >Stale</span
-                  ><span class="shrink-0 font-sans text-sm text-(--el-text-secondary)"
-                    >1 commit behind</span
-                  >
-                  <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                      ></path>
-                      <path d="M12 9v4"></path>
-                      <path d="M12 17h.01"></path>
-                    </svg>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is missing.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        3 layers of the code graph have no search index, the oldest since Nov 28,
-                        2026, 9:12 AM. Re-indexing the repository queues a rebuild.
-                      </p>
-                    </div>
-                  </div>
-                  <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                      ></path>
-                      <path d="M12 9v4"></path>
-                      <path d="M12 17h.01"></path>
-                    </svg>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <p class="text-(--el-warning-text)">
-                        The last index was refused: the code graph was 1.4 GiB, and the supported
-                        maximum is 1 GiB.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        Motir keeps planning against the last code graph it indexed. Exclude
-                        generated or test paths in a
-                        <code class="font-mono text-xs text-(--el-text)">codegraph.json</code> at
-                        the repository root, for example
-                        <code class="font-mono text-xs text-(--el-text)"
-                          >"exclude": ["tests/", "fixtures/"]</code
-                        >, or contact Motir.
-                      </p>
-                    </div>
-                  </div>
-                </li>
-                <li
-                  class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) px-(--spacing-card-padding) py-(--spacing-card-padding-12)"
-                >
-                  <span class="flex min-w-0 items-center gap-2"
-                    ><svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-folder-git2 lucide-folder-git-2 h-4 w-4 shrink-0 text-(--el-text-secondary)"
-                      aria-hidden="true"
-                    >
-                      <path d="M18 19a5 5 0 0 1-5-5v8"></path>
-                      <path
-                        d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
-                      ></path>
-                      <circle cx="13" cy="12" r="2"></circle>
-                      <circle cx="20" cy="19" r="2"></circle></svg
-                    ><span class="truncate font-medium text-(--el-text-strong)"
                       >motir-co/motir-codegraph</span
                     ></span
                   ><span
@@ -8266,38 +8104,11 @@
                     class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
                     >Indexing…</span
                   >
-                  <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                      ></path>
-                      <path d="M12 9v4"></path>
-                      <path d="M12 17h.01"></path>
-                    </svg>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is being rebuilt.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        Rebuild job
-                        <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started Dec
-                        2, 2026, 9:58 PM. 1 layer of the code graph has had no search index since
-                        Dec 2, 2026, 9:57 PM.
-                      </p>
-                    </div>
-                  </div>
+                  <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                    The search index is being built: job
+                    <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, started Dec 2,
+                    2026, 9:58 PM.
+                  </p>
                 </li>
               </ul>
               <p class="text-sm text-(--el-text-secondary)">
@@ -8313,12 +8124,12 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="6 · Coexistence — Stale with drift; not updating; refused for size; Indexing a new head. The freshness warning keeps its place, the search block is a second, separate fact under the chips, and the size block stays last — dark"
+        aria-label="7 · Coexistence — Stale with drift; not updating; Indexing a new head. The freshness warning keeps its place, and the search line is a second, separate fact under the chips — dark"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          6 · Coexistence — Stale with drift; not updating; refused for size; Indexing a new head.
-          The freshness warning keeps its place, the search block is a second, separate fact under
-          the chips, and the size block stays last — dark
+          7 · Coexistence — Stale with drift; not updating; Indexing a new head. The freshness
+          warning keeps its place, and the search line is a second, separate fact under the chips —
+          dark
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -8401,14 +8212,11 @@
                       </svg>
                       <div class="flex min-w-0 flex-col gap-1">
                         <p class="text-(--el-warning-text)">
-                          Search can’t answer for this repository: its search index is being
-                          rebuilt.
+                          Search can’t answer for this repository: its search index is missing.
                         </p>
                         <p class="text-(--el-text-secondary)">
-                          Rebuild job
-                          <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started
-                          Dec 2, 2026, 9:58 PM. 1 layer of the code graph has had no search index
-                          since Dec 2, 2026, 9:57 PM.
+                          3 layers of the code graph have no search index, the oldest since Nov 28,
+                          2026, 9:12 AM. Re-indexing the repository queues a rebuild.
                         </p>
                       </div>
                     </div>
@@ -8541,119 +8349,6 @@
                         <circle cx="13" cy="12" r="2"></circle>
                         <circle cx="20" cy="19" r="2"></circle></svg
                       ><span class="truncate font-medium text-(--el-text-strong)"
-                        >motir-co/motir-gateway</span
-                      ></span
-                    ><span
-                      class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
-                      ><svg
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                        aria-hidden="true"
-                        class="h-3.5 w-3.5"
-                      >
-                        <path
-                          fill-rule="evenodd"
-                          clip-rule="evenodd"
-                          d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.39 1.24-3.23-.13-.3-.54-1.53.11-3.19 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.05.14 3 .4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.89.12 3.19.77.84 1.23 1.92 1.23 3.23 0 4.62-2.81 5.64-5.49 5.94.43.37.82 1.1.82 2.22 0 1.6-.02 2.89-.02 3.29 0 .32.22.7.83.58A12.01 12.01 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z"
-                        ></path></svg
-                      >GitHub</span
-                    ><span
-                      class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-peach) text-(--el-text-strong) border-transparent"
-                      >Stale</span
-                    ><span class="shrink-0 font-sans text-sm text-(--el-text-secondary)"
-                      >1 commit behind</span
-                    >
-                    <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                        ></path>
-                        <path d="M12 9v4"></path>
-                        <path d="M12 17h.01"></path>
-                      </svg>
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <p class="text-(--el-warning-text)">
-                          Search can’t answer for this repository: its search index is missing.
-                        </p>
-                        <p class="text-(--el-text-secondary)">
-                          3 layers of the code graph have no search index, the oldest since Nov 28,
-                          2026, 9:12 AM. Re-indexing the repository queues a rebuild.
-                        </p>
-                      </div>
-                    </div>
-                    <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                        ></path>
-                        <path d="M12 9v4"></path>
-                        <path d="M12 17h.01"></path>
-                      </svg>
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <p class="text-(--el-warning-text)">
-                          The last index was refused: the code graph was 1.4 GiB, and the supported
-                          maximum is 1 GiB.
-                        </p>
-                        <p class="text-(--el-text-secondary)">
-                          Motir keeps planning against the last code graph it indexed. Exclude
-                          generated or test paths in a
-                          <code class="font-mono text-xs text-(--el-text)">codegraph.json</code> at
-                          the repository root, for example
-                          <code class="font-mono text-xs text-(--el-text)"
-                            >"exclude": ["tests/", "fixtures/"]</code
-                          >, or contact Motir.
-                        </p>
-                      </div>
-                    </div>
-                  </li>
-                  <li
-                    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) px-(--spacing-card-padding) py-(--spacing-card-padding-12)"
-                  >
-                    <span class="flex min-w-0 items-center gap-2"
-                      ><svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        class="lucide lucide-folder-git2 lucide-folder-git-2 h-4 w-4 shrink-0 text-(--el-text-secondary)"
-                        aria-hidden="true"
-                      >
-                        <path d="M18 19a5 5 0 0 1-5-5v8"></path>
-                        <path
-                          d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
-                        ></path>
-                        <circle cx="13" cy="12" r="2"></circle>
-                        <circle cx="20" cy="19" r="2"></circle></svg
-                      ><span class="truncate font-medium text-(--el-text-strong)"
                         >motir-co/motir-codegraph</span
                       ></span
                     ><span
@@ -8674,39 +8369,11 @@
                       class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
                       >Indexing…</span
                     >
-                    <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                        ></path>
-                        <path d="M12 9v4"></path>
-                        <path d="M12 17h.01"></path>
-                      </svg>
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <p class="text-(--el-warning-text)">
-                          Search can’t answer for this repository: its search index is being
-                          rebuilt.
-                        </p>
-                        <p class="text-(--el-text-secondary)">
-                          Rebuild job
-                          <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started
-                          Dec 2, 2026, 9:58 PM. 1 layer of the code graph has had no search index
-                          since Dec 2, 2026, 9:57 PM.
-                        </p>
-                      </div>
-                    </div>
+                    <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                      The search index is being built: job
+                      <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, started Dec
+                      2, 2026, 9:58 PM.
+                    </p>
                   </li>
                 </ul>
                 <p class="text-sm text-(--el-text-secondary)">
@@ -8723,12 +8390,12 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="6 · Coexistence — Stale with drift; not updating; refused for size; Indexing a new head. The freshness warning keeps its place, the search block is a second, separate fact under the chips, and the size block stays last — 360 px, where the row wraps"
+        aria-label="7 · Coexistence — Stale with drift; not updating; Indexing a new head. The freshness warning keeps its place, and the search line is a second, separate fact under the chips — 360 px, where the row wraps"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          6 · Coexistence — Stale with drift; not updating; refused for size; Indexing a new head.
-          The freshness warning keeps its place, the search block is a second, separate fact under
-          the chips, and the size block stays last — 360 px, where the row wraps
+          7 · Coexistence — Stale with drift; not updating; Indexing a new head. The freshness
+          warning keeps its place, and the search line is a second, separate fact under the chips —
+          360 px, where the row wraps
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -8804,13 +8471,11 @@
                     </svg>
                     <div class="flex min-w-0 flex-col gap-1">
                       <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is being rebuilt.
+                        Search can’t answer for this repository: its search index is missing.
                       </p>
                       <p class="text-(--el-text-secondary)">
-                        Rebuild job
-                        <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started Dec
-                        2, 2026, 9:58 PM. 1 layer of the code graph has had no search index since
-                        Dec 2, 2026, 9:57 PM.
+                        3 layers of the code graph have no search index, the oldest since Nov 28,
+                        2026, 9:12 AM. Re-indexing the repository queues a rebuild.
                       </p>
                     </div>
                   </div>
@@ -8943,119 +8608,6 @@
                       <circle cx="13" cy="12" r="2"></circle>
                       <circle cx="20" cy="19" r="2"></circle></svg
                     ><span class="truncate font-medium text-(--el-text-strong)"
-                      >motir-co/motir-gateway</span
-                    ></span
-                  ><span
-                    class="flex shrink-0 items-center gap-1.5 font-sans text-xs text-(--el-text-secondary)"
-                    ><svg
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
-                      class="h-3.5 w-3.5"
-                    >
-                      <path
-                        fill-rule="evenodd"
-                        clip-rule="evenodd"
-                        d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.39 1.24-3.23-.13-.3-.54-1.53.11-3.19 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.05.14 3 .4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.89.12 3.19.77.84 1.23 1.92 1.23 3.23 0 4.62-2.81 5.64-5.49 5.94.43.37.82 1.1.82 2.22 0 1.6-.02 2.89-.02 3.29 0 .32.22.7.83.58A12.01 12.01 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z"
-                      ></path></svg
-                    >GitHub</span
-                  ><span
-                    class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-peach) text-(--el-text-strong) border-transparent"
-                    >Stale</span
-                  ><span class="shrink-0 font-sans text-sm text-(--el-text-secondary)"
-                    >1 commit behind</span
-                  >
-                  <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                      ></path>
-                      <path d="M12 9v4"></path>
-                      <path d="M12 17h.01"></path>
-                    </svg>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is missing.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        3 layers of the code graph have no search index, the oldest since Nov 28,
-                        2026, 9:12 AM. Re-indexing the repository queues a rebuild.
-                      </p>
-                    </div>
-                  </div>
-                  <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                      ></path>
-                      <path d="M12 9v4"></path>
-                      <path d="M12 17h.01"></path>
-                    </svg>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <p class="text-(--el-warning-text)">
-                        The last index was refused: the code graph was 1.4 GiB, and the supported
-                        maximum is 1 GiB.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        Motir keeps planning against the last code graph it indexed. Exclude
-                        generated or test paths in a
-                        <code class="font-mono text-xs text-(--el-text)">codegraph.json</code> at
-                        the repository root, for example
-                        <code class="font-mono text-xs text-(--el-text)"
-                          >"exclude": ["tests/", "fixtures/"]</code
-                        >, or contact Motir.
-                      </p>
-                    </div>
-                  </div>
-                </li>
-                <li
-                  class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) px-(--spacing-card-padding) py-(--spacing-card-padding-12)"
-                >
-                  <span class="flex min-w-0 items-center gap-2"
-                    ><svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-folder-git2 lucide-folder-git-2 h-4 w-4 shrink-0 text-(--el-text-secondary)"
-                      aria-hidden="true"
-                    >
-                      <path d="M18 19a5 5 0 0 1-5-5v8"></path>
-                      <path
-                        d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
-                      ></path>
-                      <circle cx="13" cy="12" r="2"></circle>
-                      <circle cx="20" cy="19" r="2"></circle></svg
-                    ><span class="truncate font-medium text-(--el-text-strong)"
                       >motir-co/motir-codegraph</span
                     ></span
                   ><span
@@ -9076,38 +8628,11 @@
                     class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
                     >Indexing…</span
                   >
-                  <div class="flex basis-full items-start gap-1.5 font-sans text-sm">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="lucide lucide-triangle-alert mt-0.5 h-3.5 w-3.5 shrink-0 text-(--el-warning)"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                      ></path>
-                      <path d="M12 9v4"></path>
-                      <path d="M12 17h.01"></path>
-                    </svg>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <p class="text-(--el-warning-text)">
-                        Search can’t answer for this repository: its search index is being rebuilt.
-                      </p>
-                      <p class="text-(--el-text-secondary)">
-                        Rebuild job
-                        <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code> started Dec
-                        2, 2026, 9:58 PM. 1 layer of the code graph has had no search index since
-                        Dec 2, 2026, 9:57 PM.
-                      </p>
-                    </div>
-                  </div>
+                  <p class="basis-full font-sans text-sm text-(--el-text-secondary)">
+                    The search index is being built: job
+                    <code class="font-mono text-xs text-(--el-text)">7c1e4b2a</code>, started Dec 2,
+                    2026, 9:58 PM.
+                  </p>
                 </li>
               </ul>
               <p class="text-sm text-(--el-text-secondary)">
@@ -9123,10 +8648,10 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="7 · Status read unavailable — the index-status read failed or timed out: one secondary-ink sentence beside the chips, neither a warning nor a claim that search answers (shown on an Indexed and a Stale row) — light"
+        aria-label="8 · Status read unavailable — the index-status read failed or timed out: one secondary-ink sentence beside the chips, neither a warning nor a claim that search answers (shown on an Indexed and a Stale row) — light"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          7 · Status read unavailable — the index-status read failed or timed out: one secondary-ink
+          8 · Status read unavailable — the index-status read failed or timed out: one secondary-ink
           sentence beside the chips, neither a warning nor a claim that search answers (shown on an
           Indexed and a Stale row) — light
         </h2>
@@ -9246,10 +8771,10 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="7 · Status read unavailable — the index-status read failed or timed out: one secondary-ink sentence beside the chips, neither a warning nor a claim that search answers (shown on an Indexed and a Stale row) — dark"
+        aria-label="8 · Status read unavailable — the index-status read failed or timed out: one secondary-ink sentence beside the chips, neither a warning nor a claim that search answers (shown on an Indexed and a Stale row) — dark"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          7 · Status read unavailable — the index-status read failed or timed out: one secondary-ink
+          8 · Status read unavailable — the index-status read failed or timed out: one secondary-ink
           sentence beside the chips, neither a warning nor a claim that search answers (shown on an
           Indexed and a Stale row) — dark
         </h2>
@@ -9377,10 +8902,10 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="7 · Status read unavailable — the index-status read failed or timed out: one secondary-ink sentence beside the chips, neither a warning nor a claim that search answers (shown on an Indexed and a Stale row) — 360 px, where the row wraps"
+        aria-label="8 · Status read unavailable — the index-status read failed or timed out: one secondary-ink sentence beside the chips, neither a warning nor a claim that search answers (shown on an Indexed and a Stale row) — 360 px, where the row wraps"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          7 · Status read unavailable — the index-status read failed or timed out: one secondary-ink
+          8 · Status read unavailable — the index-status read failed or timed out: one secondary-ink
           sentence beside the chips, neither a warning nor a claim that search answers (shown on an
           Indexed and a Stale row) — 360 px, where the row wraps
         </h2>
