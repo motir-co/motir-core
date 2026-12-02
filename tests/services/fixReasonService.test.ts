@@ -18,6 +18,7 @@ import {
   fixingWhileRepairing,
   priorWhileRepairing,
   notePreviewOf,
+  outOfDateWhileFixing,
   raisedHeadsOf,
   REVIEW_AGENT_REVIEWER_NAME,
   reviewerNameOf,
@@ -26,6 +27,7 @@ import {
   sentBackReviewRefOf,
   type AnsweredMember,
 } from '@/lib/workItems/fixReason';
+import type { RepairPullRequestDto } from '@/lib/dto/workItemRepair';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
 import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
 import { githubCheckRunRepository } from '@/lib/repositories/githubCheckRunRepository';
@@ -2155,6 +2157,282 @@ describe('Fixing — a quick green landed first on a push answering a queue exit
 // a check delivered `queued`, a pending row the reconcile created, a row older than the column
 // — is no evidence. So the host's own word is recorded: the reconcile marks a head whose whole
 // check set it confirmed decided, and the rebuild refuses that head, on every arm.
+describe('Fixing — the base moves while a pushed fix’s CI runs (Bug MOTIR-12501)', () => {
+  // A base that requires branches to be up to date: another pull request merges into it a
+  // few minutes into the pushed fix's checks, and the host reads the fix `behind` at its
+  // new head. The out-of-date reading is not a CI verdict — the fix is still being checked —
+  // so the card stays Fixing, now naming the out-of-date base the merge still owes.
+
+  /** The host's reading, written the way the app writes it. */
+  const reads = (pullRequestId: string, mergeableState: string, headSha: string) =>
+    adminDb.$transaction((tx) =>
+      githubPullRequestRepository.setMergeability(pullRequestId, { mergeableState, headSha }, tx),
+    );
+  /** The push as `synchronize` records it: the new head, its reading pending. */
+  const pushes = (pullRequestId: string, headSha = PUSHED) =>
+    adminDb.$transaction(async (tx) => {
+      await tx.githubPullRequest.update({ where: { id: pullRequestId }, data: { headSha } });
+      await githubPullRequestRepository.markMergeabilityPending(pullRequestId, headSha, tx);
+    });
+
+  /** `ci_failed` raised on head A, then a push to B whose checks are running. */
+  async function fixRunning(fx: WorkItemFixture) {
+    const made = await cardWith(fx, 'implemented', { Vitest: 'failure' });
+    const red = await recompute(fx, made.card.id);
+    expect(red).toMatchObject({
+      fixReason: 'ci_failed',
+      fixDetail: { fixing: false, raisedHeads: { [made.pr.id]: HEAD } },
+    });
+    await pushes(made.pr.id);
+    const check = await ciStarts(made.pr.id);
+    expect(await recompute(fx, made.card.id)).toEqual({
+      fixReason: 'ci_failed',
+      fixDetail: { ...red.fixDetail, fixing: true },
+    });
+    return { ...made, red, check };
+  }
+
+  it('the card’s reproduction: behind at the running head keeps Fixing, and the detail says out of date', async () => {
+    const fx = await makeWorkItemFixture();
+    const { card, pr, red } = await fixRunning(fx);
+
+    await reads(pr.id, 'behind', PUSHED);
+    const value = await recompute(fx, card.id);
+
+    expect(value).toEqual({
+      fixReason: 'out_of_date',
+      fixDetail: {
+        ...red.fixDetail,
+        check: null,
+        base: pr.baseRef,
+        fixing: true,
+        // Still the head the failure was raised on: the push it waits on has not decided.
+        raisedHeads: { [pr.id]: HEAD },
+      },
+    });
+    expect(await stored(card.id)).toEqual(value);
+    expect((await homeService.listToFix(hctx(fx))).items.map((i) => i.id)).toEqual([card.id]);
+    // The claim is untouched: an out-of-date member is a repair `motir fix` can take.
+    expect(
+      await workItemRepairService.claimRepair(fx.projectId, card.identifier, fx.ctx),
+    ).toMatchObject({ outcome: 'claimed' });
+  });
+
+  it('holds across recomputes while CI keeps running, writing nothing', async () => {
+    const fx = await makeWorkItemFixture();
+    const { card, pr } = await fixRunning(fx);
+    await reads(pr.id, 'behind', PUSHED);
+    const value = await recompute(fx, card.id);
+    const row = await adminDb.workItem.findUniqueOrThrow({ where: { id: card.id } });
+
+    expect(await recompute(fx, card.id)).toEqual(value);
+    expect(
+      (await adminDb.workItem.findUniqueOrThrow({ where: { id: card.id } })).updatedAt,
+    ).toEqual(row.updatedAt);
+  });
+
+  it('green at B leaves out_of_date, fixing off, raised on B', async () => {
+    const fx = await makeWorkItemFixture();
+    const { card, pr, check } = await fixRunning(fx);
+    await reads(pr.id, 'behind', PUSHED);
+    expect((await recompute(fx, card.id)).fixDetail?.fixing).toBe(true);
+
+    await finishes(check.id, 'success');
+
+    expect(await recompute(fx, card.id)).toMatchObject({
+      fixReason: 'out_of_date',
+      fixDetail: { base: pr.baseRef, fixing: false, raisedHeads: { [pr.id]: PUSHED } },
+    });
+  });
+
+  it('red at B decides it: fixing off, raised on B, by the usual priority', async () => {
+    const fx = await makeWorkItemFixture();
+    const { card, pr, check } = await fixRunning(fx);
+    await reads(pr.id, 'behind', PUSHED);
+    expect((await recompute(fx, card.id)).fixDetail?.fixing).toBe(true);
+
+    await finishes(check.id, 'failure');
+
+    // Out of date outranks a red build (`FIX_REASON_PRIORITY`): one merge of the base
+    // re-runs the checks that failed.
+    expect(await recompute(fx, card.id)).toMatchObject({
+      fixReason: 'out_of_date',
+      fixDetail: { fixing: false, raisedHeads: { [pr.id]: PUSHED } },
+    });
+  });
+
+  it('merging the base after the green is Fixing out_of_date while its CI runs, then clears', async () => {
+    const fx = await makeWorkItemFixture();
+    const { card, pr, check } = await fixRunning(fx);
+    await reads(pr.id, 'behind', PUSHED);
+    await recompute(fx, card.id);
+    await finishes(check.id, 'success');
+    expect((await recompute(fx, card.id)).fixReason).toBe('out_of_date');
+
+    const LATER = 'f'.repeat(40);
+    await pushes(pr.id, LATER);
+    const merged = await ciStarts(pr.id, LATER);
+    expect(await recompute(fx, card.id)).toMatchObject({
+      fixReason: 'out_of_date',
+      fixDetail: { fixing: true, raisedHeads: { [pr.id]: PUSHED } },
+    });
+    await finishes(merged.id, 'success');
+    expect(await recompute(fx, card.id)).toEqual({ fixReason: null, fixDetail: null });
+  });
+
+  it('out of date with no running CI at a moved head is unchanged — out_of_date, not Fixing', async () => {
+    const fx = await makeWorkItemFixture();
+    // Behind at the head, checks decided there: nothing was pushed.
+    const made = await cardWith(fx, 'implemented');
+    await reads(made.pr.id, 'behind', HEAD);
+    expect(await recompute(fx, made.card.id)).toMatchObject({
+      fixReason: 'out_of_date',
+      fixDetail: { fixing: false, raisedHeads: { [made.pr.id]: HEAD } },
+    });
+    // CI re-running at the RECORDED head while behind: a re-run proves no push.
+    await adminDb.githubCheckRun.updateMany({
+      where: { pullRequestId: made.pr.id },
+      data: { conclusion: 'pending' },
+    });
+    expect(await recompute(fx, made.card.id)).toMatchObject({
+      fixReason: 'out_of_date',
+      fixDetail: { fixing: false },
+    });
+  });
+
+  it('a card with nothing stored before the base moved is not Fixing — no fix was pushed', async () => {
+    const fx = await makeWorkItemFixture();
+    const made = await cardWith(fx, 'implemented');
+    expect(await recompute(fx, made.card.id)).toEqual({ fixReason: null, fixDetail: null });
+    await pushes(made.pr.id);
+    await ciStarts(made.pr.id);
+    await reads(made.pr.id, 'behind', PUSHED);
+
+    expect(await recompute(fx, made.card.id)).toMatchObject({
+      fixReason: 'out_of_date',
+      fixDetail: { fixing: false, raisedHeads: { [made.pr.id]: PUSHED } },
+    });
+  });
+
+  it('a conflict at the running head is still raised as it was — not Fixing', async () => {
+    const fx = await makeWorkItemFixture();
+    const { card, pr } = await fixRunning(fx);
+    await reads(pr.id, 'dirty', PUSHED);
+
+    expect(await recompute(fx, card.id)).toMatchObject({
+      fixReason: 'conflicted',
+      fixDetail: { fixing: false },
+    });
+  });
+
+  it('with two pull requests: the pushed one running and behind, the other green, is Fixing out_of_date 1 of 2', async () => {
+    const fx = await makeWorkItemFixture();
+    const card = await createTestWorkItem(fx, { kind: 'story', title: 'two repos' });
+    await setStatus(card.id, 'implemented');
+    const web = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const api = await connectRepairRepo(fx, `api-${randomToken(4)}`);
+    const red = await deliveredPr(fx, card.id, web, {
+      headRef: `subtask/${randomToken(4)}`,
+      checks: { Vitest: 'failure' },
+    });
+    await deliveredPr(fx, card.id, api, {
+      headRef: `subtask/${randomToken(4)}`,
+      checks: { Vitest: 'success' },
+    });
+    expect((await recompute(fx, card.id)).fixReason).toBe('ci_failed');
+    await pushes(red.id);
+    await ciStarts(red.id);
+    await reads(red.id, 'behind', PUSHED);
+
+    expect(await recompute(fx, card.id)).toMatchObject({
+      fixReason: 'out_of_date',
+      fixDetail: { fixing: true, affected: 1, total: 2 },
+    });
+  });
+
+  it('the pure half: only an out-of-date-only hand-over with a moved running head is Fixing', () => {
+    const member = (over: Partial<RepairPullRequestDto>): RepairPullRequestDto => ({
+      conflicted: false,
+      outOfDate: true,
+      repo: 'acme/web',
+      number: 1,
+      url: 'https://github.com/acme/web/pull/1',
+      headRef: 'subtask/x',
+      baseRef: 'main',
+      ci: 'running',
+      failingChecks: [],
+      queueExit: null,
+      ...over,
+    });
+    const prior = {
+      fixReason: 'ci_failed' as const,
+      fixDetail: {
+        groupKey: 'prs:abc',
+        repair: 'fix' as const,
+        check: 'Vitest',
+        queueReason: null,
+        base: null,
+        reviewerName: null,
+        notePreview: null,
+        gate: null,
+        reviewRef: null,
+        ...NO_DEAD_RUN,
+        affected: 1,
+        total: 1,
+        fixing: false,
+        raisedHeads: { pr1: HEAD },
+      },
+    };
+    const raised = {
+      fixReason: 'out_of_date' as const,
+      fixDetail: { ...prior.fixDetail, check: null, base: 'main', raisedHeads: { pr1: HEAD } },
+    };
+    const moved = [{ pullRequestId: 'pr1', headSha: PUSHED }];
+
+    expect(outOfDateWhileFixing(raised, [member({})], prior, moved)).toEqual({
+      fixReason: 'out_of_date',
+      fixDetail: { ...raised.fixDetail, fixing: true },
+    });
+    // A red, conflicted or queue-held member is a verdict of its own.
+    const verdicts: Array<Partial<RepairPullRequestDto>> = [
+      { ci: 'failing' },
+      { conflicted: true },
+      {
+        queueExit: {
+          rawReason: 'CI_FAILURE',
+          disposition: 'failure',
+          exitedAt: '2026-12-02T20:00:00.000Z',
+          headSha: PUSHED,
+          failingCheckName: null,
+          failingCheckUrl: null,
+        },
+      },
+    ];
+    for (const over of verdicts) {
+      expect(outOfDateWhileFixing(raised, [member(over)], prior, moved)).toBeNull();
+    }
+    // A member out of date whose own CI has decided is not waiting on any check.
+    expect(outOfDateWhileFixing(raised, [member({ ci: 'passing' })], prior, moved)).toBeNull();
+    // No moved head, no recorded heads, no prior reason: no push to keep Fixing for.
+    expect(
+      outOfDateWhileFixing(raised, [member({})], prior, [{ pullRequestId: 'pr1', headSha: HEAD }]),
+    ).toBeNull();
+    expect(
+      outOfDateWhileFixing(
+        raised,
+        [member({})],
+        { ...prior, fixDetail: { ...prior.fixDetail, raisedHeads: null } },
+        moved,
+      ),
+    ).toBeNull();
+    expect(
+      outOfDateWhileFixing(raised, [member({})], { fixReason: null, fixDetail: null }, moved),
+    ).toBeNull();
+    // Nothing raised (no hand-over) stays nothing.
+    expect(outOfDateWhileFixing(raised, [], prior, moved)).toBeNull();
+  });
+});
+
 describe('Fixing — a head the host confirmed decided answers its own verdict (Bug MOTIR-10797)', () => {
   /** The host's answer about `sha`, written the way the app writes it (the reconcile). */
   const hostReports = (
