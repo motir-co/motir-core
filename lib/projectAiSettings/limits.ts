@@ -83,17 +83,18 @@ export function resolveFinalCheck(value: boolean | null | undefined): boolean {
 // The same resolution as the final-check default above, for the same reason:
 // `Project.aiPlanningCadence` is nullable with no database default, NULL means
 // "never written", and EVERY reader — the mapper, the job-envelope producer, the
-// project-state report plan.py reads — resolves it here, so the "story when
-// unset" rule is stated ONCE and no reader can plan a project one step at a time
-// because it forgot the default.
+// project-state report plan.py reads — resolves it here, so the "subtask when
+// unset" rule is stated ONCE and no reader can plan a whole story at a time
+// because it forgot the default. The default was `story` until MOTIR-12492 made
+// it `subtask`: a project that never chose plans one step and stops.
 
-/** The two cadences a project can plan at. `story` is today's walk. */
+/** The two cadences a project can plan at: a whole story, or one subtask. */
 export const AI_PLANNING_CADENCES = ['story', 'subtask'] as const;
 
 /** A project's planning cadence, as every reader sees it once resolved. */
 export type AiPlanningCadenceValue = (typeof AI_PLANNING_CADENCES)[number];
 
-export const AI_PLANNING_CADENCE_DEFAULT: AiPlanningCadenceValue = 'story';
+export const AI_PLANNING_CADENCE_DEFAULT: AiPlanningCadenceValue = 'subtask';
 
 /** Whether `value` is one of the two cadences — the write-side membership check. */
 export function isPlanningCadence(value: unknown): value is AiPlanningCadenceValue {
@@ -105,8 +106,8 @@ export function isPlanningCadence(value: unknown): value is AiPlanningCadenceVal
  *
  * `null` / `undefined` (never written — including every row that predates the
  * column) and any value outside the two cadences resolve to
- * {@link AI_PLANNING_CADENCE_DEFAULT}, i.e. `story`. Only an explicit `subtask`
- * changes the walk.
+ * {@link AI_PLANNING_CADENCE_DEFAULT}, i.e. `subtask`. Only an explicit `story`
+ * plans a whole story at a time.
  */
 export function resolvePlanningCadence(value: unknown): AiPlanningCadenceValue {
   return isPlanningCadence(value) ? value : AI_PLANNING_CADENCE_DEFAULT;

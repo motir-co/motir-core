@@ -3797,7 +3797,7 @@
         "cadence": {
           "story": {
             "label": "Story",
-            "help": "Plant jeweils eine ganze Story: legt die Arbeit an und schreibt jedes ihrer Elemente aus, so wie die Planung heute arbeitet."
+            "help": "Plant jeweils eine ganze Story: legt die Arbeit an und schreibt jedes ihrer Elemente aus, bevor der Plan übergeben wird."
           },
           "subtask": {
             "label": "Unteraufgabe",

@@ -21,7 +21,7 @@ import {
 // carries the cadence the project held when it was submitted, which is what
 // keeps a running plan's walk fixed when the setting is saved mid-plan.
 
-/** A project's planning cadence: `story` (today's walk) or `subtask` (one step). */
+/** A project's planning cadence: `story` (a whole story) or `subtask` (one step, the default). */
 export type PlanningCadence = AiPlanningCadenceValue;
 
 /**
@@ -36,15 +36,15 @@ export const PLANNING_CADENCE_CONTEXT_FIELD = 'planningCadence' as const;
  * Resolve the cadence this project's next plan walks at.
  *
  * ALWAYS returns a resolved cadence — never `undefined` — and the caller sends it
- * unconditionally, `story` included: an ABSENT field means *the producer predates
- * this contract*, and the consumer reads it as `story` too, but only a present
- * value states what the project chose.
+ * unconditionally, whichever cadence it is: an ABSENT field means *the producer
+ * predates this contract*, and the consumer reads that as `story`, so only a
+ * present value carries the `subtask` default (MOTIR-12492) across the boundary.
  *
  * A project that cannot be read — missing, or outside the caller's workspace,
  * which row-level security answers as no row — resolves to the default
- * (`story`) rather than throwing: this is a setting on a submit that is already
- * happening, and planning a whole story costs time, while failing the plan costs
- * the plan.
+ * (`subtask`) rather than throwing: this is a setting on a submit that is already
+ * happening, and planning one step costs a later pass, while failing the plan
+ * costs the plan.
  */
 export async function resolvePlanningCadenceForJob(
   projectId: string,

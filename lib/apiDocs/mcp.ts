@@ -655,9 +655,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
   get_project_state: {
     summary:
       "A project's planning preconditions — established, code connected, indexed, repo set, the active starter library — and its organisation's content language, before you plan.",
-    // Re-pinned for MOTIR-12204's summary re-read: the description gained the
-    // planning cadence; the summary above stays true as written.
-    descriptionFingerprint: '2e33c1c5ddcf',
+    // Re-pinned for MOTIR-12492's summary re-read: the description now says an
+    // unset cadence reads `subtask`; the summary above stays true as written.
+    descriptionFingerprint: '628e8c36b424',
   },
   get_code_health: {
     summary:

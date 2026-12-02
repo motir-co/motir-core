@@ -44,7 +44,8 @@ function dto(over: Partial<ProjectAiSettingsDto> = {}): ProjectAiSettingsDto {
     aiRecordPlanningMistakes: true,
     // MOTIR-11264 — ON by default, resolved from a NULL column the same way.
     aiFinalCheck: true,
-    aiPlanningCadence: 'story',
+    // MOTIR-12492 — `subtask` by default, resolved from a NULL column the same way.
+    aiPlanningCadence: 'subtask',
     ...over,
   };
 }
@@ -342,7 +343,7 @@ describe('AiPlanningSettingsEditor — save', () => {
       aiGenerateExplanations: false,
       aiRecordPlanningMistakes: true, // ON, and sent on every save
       aiFinalCheck: true, // ON, and sent on every save (MOTIR-11264)
-      aiPlanningCadence: 'story', // sent on every save (MOTIR-12206)
+      aiPlanningCadence: 'subtask', // sent on every save (MOTIR-12206)
     });
     // Optimistic + reconciled: the footer settles back to not-dirty.
     await waitFor(() => expect(saveButton().disabled).toBe(true));
@@ -806,71 +807,81 @@ describe('AiPlanningSettingsEditor — the planning cadence (MOTIR-12206)', () =
       unknown
     >;
 
-  it('sits in the Planner card after the final check, Story selected by default, with its copy', () => {
+  it('sits in the Planner card after the final check, Subtask selected by default, with its copy', () => {
     mount();
     const field = screen.getByTestId('ai-planning-cadence');
     // After the final-check row, in document order.
     const row = screen.getByTestId('ai-planning-final-check-row');
     expect(row.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(story().getAttribute('aria-checked')).toBe('true');
-    expect(subtask().getAttribute('aria-checked')).toBe('false');
+    expect(subtask().getAttribute('aria-checked')).toBe('true');
+    expect(story().getAttribute('aria-checked')).toBe('false');
     // Roving tabindex: Tab lands on the selected option only.
-    expect(story().tabIndex).toBe(0);
-    expect(subtask().tabIndex).toBe(-1);
+    expect(subtask().tabIndex).toBe(0);
+    expect(story().tabIndex).toBe(-1);
     const copy = enMessages.settings.aiPlanning.planner;
     expect(field.textContent).toContain(copy.cadenceHint);
     expect(field.textContent).toContain(copy.cadence.story.help);
     expect(field.textContent).toContain(copy.cadence.subtask.help);
     expect(field.textContent).toContain(copy.cadenceScopeNote);
-    expect(story().textContent).toContain(copy.cadenceDefault);
+    // MOTIR-12492 — the Default pill marks Subtask, and only Subtask.
+    expect(subtask().textContent).toContain(copy.cadenceDefault);
+    expect(story().textContent).not.toContain(copy.cadenceDefault);
     expect(group().getAttribute('aria-describedby')!.split(' ')).toHaveLength(2);
     expect(saveButton().disabled).toBe(true);
   });
 
-  it('switching to Subtask makes the page dirty and Save sends it; back to Story sends `story`', async () => {
-    fetchMock.mockResolvedValueOnce(okResponse(dto({ aiPlanningCadence: 'subtask' })));
+  it('the Default pill stays on Subtask when the project saved Story', () => {
+    mount({ aiPlanningCadence: 'story' });
+    const copy = enMessages.settings.aiPlanning.planner;
+    expect(story().getAttribute('aria-checked')).toBe('true');
+    expect(subtask().textContent).toContain(copy.cadenceDefault);
+    expect(story().textContent).not.toContain(copy.cadenceDefault);
+  });
+
+  it('switching to Story makes the page dirty and Save sends it; back to Subtask sends `subtask`', async () => {
+    fetchMock.mockResolvedValueOnce(okResponse(dto({ aiPlanningCadence: 'story' })));
     mount();
 
-    fireEvent.click(subtask());
-    expect(subtask().getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(story());
+    expect(story().getAttribute('aria-checked')).toBe('true');
     expect(screen.getByTestId('ai-planning-footer-hint').textContent).toBe('Unsaved changes');
     fireEvent.click(saveButton());
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(sentBody(0)['aiPlanningCadence']).toBe('subtask');
+    expect(sentBody(0)['aiPlanningCadence']).toBe('story');
     // Saved: the control keeps the pick, the page is clean, and the saved toast shows.
     await waitFor(() => expect(saveButton().disabled).toBe(true));
-    expect(subtask().getAttribute('aria-checked')).toBe('true');
+    expect(story().getAttribute('aria-checked')).toBe('true');
 
-    fireEvent.click(story());
+    fireEvent.click(subtask());
     fireEvent.click(saveButton());
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(sentBody(1)['aiPlanningCadence']).toBe('story');
+    expect(sentBody(1)['aiPlanningCadence']).toBe('subtask');
   });
 
   it('Cancel returns the pick to the saved value', () => {
-    mount({ aiPlanningCadence: 'subtask' });
-    expect(subtask().getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(story());
+    mount({ aiPlanningCadence: 'story' });
+    expect(story().getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(subtask());
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(subtask().getAttribute('aria-checked')).toBe('true');
+    expect(story().getAttribute('aria-checked')).toBe('true');
     expect(saveButton().disabled).toBe(true);
   });
 
   it('the arrow keys move the selection and the focus, wrapping', () => {
     mount();
-    story().focus();
-    fireEvent.keyDown(story(), { key: 'ArrowRight' });
-    expect(subtask().getAttribute('aria-checked')).toBe('true');
-    expect(document.activeElement).toBe(subtask());
-    fireEvent.keyDown(subtask(), { key: 'ArrowDown' });
+    subtask().focus();
+    fireEvent.keyDown(subtask(), { key: 'ArrowRight' });
     expect(story().getAttribute('aria-checked')).toBe('true');
-    fireEvent.keyDown(story(), { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(story());
+    fireEvent.keyDown(story(), { key: 'ArrowDown' });
     expect(subtask().getAttribute('aria-checked')).toBe('true');
-    fireEvent.keyDown(subtask(), { key: 'ArrowUp' });
+    fireEvent.keyDown(subtask(), { key: 'ArrowLeft' });
     expect(story().getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(story(), { key: 'ArrowUp' });
+    expect(subtask().getAttribute('aria-checked')).toBe('true');
     // Any other key leaves the selection where it is.
-    fireEvent.keyDown(story(), { key: 'Tab' });
-    expect(story().getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(subtask(), { key: 'Tab' });
+    expect(subtask().getAttribute('aria-checked')).toBe('true');
   });
 
   it.each([
@@ -880,30 +891,30 @@ describe('AiPlanningSettingsEditor — the planning cadence (MOTIR-12206)', () =
     fail();
     mount();
 
-    fireEvent.click(subtask());
+    fireEvent.click(story());
     fireEvent.click(saveButton());
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    // The committed value is still Story: the pick stays and the page is dirty again.
+    // The committed value is still Subtask: the pick stays and the page is dirty again.
     await waitFor(() => expect(saveButton().disabled).toBe(false));
     expect(screen.getByTestId('ai-planning-footer-hint').textContent).toBe('Unsaved changes');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(story().getAttribute('aria-checked')).toBe('true');
+    expect(subtask().getAttribute('aria-checked')).toBe('true');
   });
 
   it.each([
     ['a member without ai:configure', { isAdmin: false }],
     ['a project with Motir AI not connected', { aiConfigured: false }],
   ])('for %s it shows the saved value, disabled, and sends nothing', (_who, props) => {
-    mount({ aiPlanningCadence: 'subtask' }, props);
+    mount({ aiPlanningCadence: 'story' }, props);
     expect(group().getAttribute('aria-disabled')).toBe('true');
-    expect(subtask().getAttribute('aria-checked')).toBe('true');
+    expect(story().getAttribute('aria-checked')).toBe('true');
     for (const option of [story(), subtask()]) {
       expect(option.getAttribute('aria-disabled')).toBe('true');
       expect(option.tabIndex).toBe(-1);
     }
-    fireEvent.click(story());
-    fireEvent.keyDown(subtask(), { key: 'ArrowLeft' });
-    expect(subtask().getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(subtask());
+    fireEvent.keyDown(story(), { key: 'ArrowRight' });
+    expect(story().getAttribute('aria-checked')).toBe('true');
     expect(fetchMock).not.toHaveBeenCalled();
     // Faint ink is disabled text, and the element says so (the 1.4.3 exemption).
     expect(screen.getByText('Planning cadence').getAttribute('aria-disabled')).toBe('true');

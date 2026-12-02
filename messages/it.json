@@ -3797,7 +3797,7 @@
         "cadence": {
           "story": {
             "label": "Storia",
-            "help": "Pianifica un’intera storia alla volta: organizza il lavoro e ne scrive ogni parte, come funziona la pianificazione oggi."
+            "help": "Pianifica un’intera storia alla volta: organizza il lavoro e ne scrive ogni parte prima di consegnare il piano."
           },
           "subtask": {
             "label": "Sottoattività",

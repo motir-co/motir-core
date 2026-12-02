@@ -77,8 +77,9 @@ describe('Project AI-settings columns — defaults (MOTIR-915)', () => {
       aiRecordPlanningMistakes: true,
       // ON the same way: a NULL column the mapper resolves (MOTIR-11264).
       aiFinalCheck: true,
-      // `story` the same way: a NULL column the mapper resolves (MOTIR-12204).
-      aiPlanningCadence: 'story',
+      // `subtask` the same way: a NULL column the mapper resolves (MOTIR-12204,
+      // default `subtask` since MOTIR-12492).
+      aiPlanningCadence: 'subtask',
     });
   });
 
@@ -301,7 +302,7 @@ describe('projectAiSettingsService.updateAiSettings — the write path', () => {
 
   // ── MOTIR-12204 · the planning cadence ────────────────────────────────────────
 
-  it('the planning cadence: a row that predates the column reads as story', async () => {
+  it('the planning cadence: a row that predates the column reads as subtask', async () => {
     const fx = await makeFixture();
     await adminDb.project.update({
       where: { id: fx.projectId },
@@ -309,7 +310,7 @@ describe('projectAiSettingsService.updateAiSettings — the write path', () => {
     });
 
     const settings = await projectAiSettingsService.getAiSettings(fx.projectIdentifier, ctxFor(fx));
-    expect(settings.aiPlanningCadence).toBe('story');
+    expect(settings.aiPlanningCadence).toBe('subtask');
   });
 
   it('the planning cadence: subtask persists, story persists in turn, and another field leaves it alone', async () => {
@@ -317,7 +318,7 @@ describe('projectAiSettingsService.updateAiSettings — the write path', () => {
     const cadenceOnRow = async () =>
       (await adminDb.project.findUniqueOrThrow({ where: { id: fx.projectId } })).aiPlanningCadence;
 
-    // Another field first: the column stays NULL rather than acquiring a story.
+    // Another field first: the column stays NULL rather than acquiring a value.
     await projectAiSettingsService.updateAiSettings(
       fx.projectIdentifier,
       { aiSprintLengthDays: 4 },
@@ -536,11 +537,11 @@ describe('projectAiSettingsService — tenancy + admin gates', () => {
     ).rejects.toBeInstanceOf(PermissionDeniedError);
 
     // MOTIR-12204: and the planning cadence — a member reads it, cannot save it.
-    expect(read.aiPlanningCadence).toBe('story');
+    expect(read.aiPlanningCadence).toBe('subtask');
     await expect(
       projectAiSettingsService.updateAiSettings(
         fx.projectIdentifier,
-        { aiPlanningCadence: 'subtask' },
+        { aiPlanningCadence: 'story' },
         ctxFor(fx, member.id),
       ),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
@@ -549,7 +550,7 @@ describe('projectAiSettingsService — tenancy + admin gates', () => {
     expect(after.aiAutoPlanEnabled).toBe(false);
     expect(after.aiRecordPlanningMistakes).toBe(true);
     expect(after.aiFinalCheck).toBe(true);
-    expect(after.aiPlanningCadence).toBe('story');
+    expect(after.aiPlanningCadence).toBe('subtask');
   });
 
   it('names `ai:configure` on the refusal — not the umbrella, and not `ai:plan`', async () => {

@@ -615,11 +615,12 @@ export interface JobContextBag {
   finalCheck?: boolean;
   // HOW FAR THIS PROJECT'S PLANS WALK (Story MOTIR-12203 · MOTIR-12204 producer
   // ↔ the hosted planner's cadence walk) — the wire form of
-  // `Project.aiPlanningCadence`. `story` is today's walk (lay a level, author every
-  // child, drill the first child); `subtask` plans one step and stops, leaving the
-  // cards it laid and did not author to land at To plan on approve.
+  // `Project.aiPlanningCadence`. `story` walks a whole story (lay a level, author
+  // every child, drill the first child); `subtask` — the default since MOTIR-12492
+  // — plans one step and stops, leaving the cards it laid and did not author to
+  // land at To plan on approve.
   //
-  // Every planning producer sends it UNCONDITIONALLY, `story` included: ABSENT
+  // Every planning producer sends it UNCONDITIONALLY, whichever cadence: ABSENT
   // reads as `story` on the far side, and that fallback exists for version skew
   // alone. Resolved at SUBMIT time and never stored on the plan, so a running plan
   // keeps the value it was submitted with. Sent wherever `finalCheck` is sent. The

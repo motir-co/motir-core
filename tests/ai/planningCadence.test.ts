@@ -84,12 +84,13 @@ async function seedProject(): Promise<{
 }
 
 describe('resolvePlanningCadence — the one place the default lives', () => {
-  it('reads an unset or unknown value as story and a known value as itself', () => {
-    expect(AI_PLANNING_CADENCE_DEFAULT).toBe('story');
-    expect(resolvePlanningCadence(null)).toBe('story');
-    expect(resolvePlanningCadence(undefined)).toBe('story');
-    expect(resolvePlanningCadence('epic')).toBe('story');
-    expect(resolvePlanningCadence(1)).toBe('story');
+  it('reads an unset or unknown value as subtask and a known value as itself (MOTIR-12492)', () => {
+    expect(AI_PLANNING_CADENCE_DEFAULT).toBe('subtask');
+    expect(resolvePlanningCadence(null)).toBe('subtask');
+    expect(resolvePlanningCadence(undefined)).toBe('subtask');
+    expect(resolvePlanningCadence('epic')).toBe('subtask');
+    expect(resolvePlanningCadence('Story')).toBe('subtask');
+    expect(resolvePlanningCadence(1)).toBe('subtask');
     expect(resolvePlanningCadence('subtask')).toBe('subtask');
     expect(resolvePlanningCadence('story')).toBe('story');
   });
@@ -103,11 +104,11 @@ describe('resolvePlanningCadence — the one place the default lives', () => {
 });
 
 describe('resolvePlanningCadenceForJob — the setting, resolved at submit time', () => {
-  it('a project that has never touched the setting resolves to story', async () => {
+  it('a project that has never touched the setting resolves to subtask', async () => {
     const seed = await seedProject();
 
     // The state every project that predates the column is in — asserted on the
-    // row, so this is the real unset case and not a written `story`.
+    // row, so this is the real unset case and not a written `subtask`.
     const row = await adminDb.project.findUniqueOrThrow({ where: { id: seed.projectId } });
     expect(row.aiPlanningCadence).toBeNull();
 
@@ -116,19 +117,12 @@ describe('resolvePlanningCadenceForJob — the setting, resolved at submit time'
         userId: seed.userId,
         workspaceId: seed.workspaceId,
       }),
-    ).resolves.toBe('story');
+    ).resolves.toBe('subtask');
   });
 
-  it('an explicit subtask resolves to subtask, and saving story resolves to story', async () => {
+  it('an explicit story resolves to story, and saving subtask resolves to subtask', async () => {
     const seed = await seedProject();
     const ctx = { userId: seed.userId, workspaceId: seed.workspaceId };
-
-    await projectAiSettingsService.updateAiSettings(
-      seed.identifier,
-      { aiPlanningCadence: 'subtask' },
-      ctx,
-    );
-    await expect(resolvePlanningCadenceForJob(seed.projectId, ctx)).resolves.toBe('subtask');
 
     await projectAiSettingsService.updateAiSettings(
       seed.identifier,
@@ -136,36 +130,43 @@ describe('resolvePlanningCadenceForJob — the setting, resolved at submit time'
       ctx,
     );
     await expect(resolvePlanningCadenceForJob(seed.projectId, ctx)).resolves.toBe('story');
-  });
-
-  it('a project that cannot be read resolves to story rather than throwing', async () => {
-    const seed = await seedProject();
-    await expect(
-      resolvePlanningCadenceForJob('pj_does_not_exist', {
-        userId: seed.userId,
-        workspaceId: seed.workspaceId,
-      }),
-    ).resolves.toBe('story');
-  });
-});
-
-describe('get_project_state — the door plan.py reads the cadence through', () => {
-  it('reports story for a never-written project and subtask once saved, in both forms', async () => {
-    const seed = await seedProject();
-    const ctx = { userId: seed.userId, workspaceId: seed.workspaceId };
-
-    const before = await projectStateService.getProjectState(seed.identifier, ctx);
-    expect(before.planningCadence).toBe('story');
-    expect(summarizeProjectState(before)).toContain('Planning cadence: story');
 
     await projectAiSettingsService.updateAiSettings(
       seed.identifier,
       { aiPlanningCadence: 'subtask' },
       ctx,
     );
+    await expect(resolvePlanningCadenceForJob(seed.projectId, ctx)).resolves.toBe('subtask');
+  });
+
+  it('a project that cannot be read resolves to subtask rather than throwing', async () => {
+    const seed = await seedProject();
+    await expect(
+      resolvePlanningCadenceForJob('pj_does_not_exist', {
+        userId: seed.userId,
+        workspaceId: seed.workspaceId,
+      }),
+    ).resolves.toBe('subtask');
+  });
+});
+
+describe('get_project_state — the door plan.py reads the cadence through', () => {
+  it('reports subtask for a never-written project and story once saved, in both forms', async () => {
+    const seed = await seedProject();
+    const ctx = { userId: seed.userId, workspaceId: seed.workspaceId };
+
+    const before = await projectStateService.getProjectState(seed.identifier, ctx);
+    expect(before.planningCadence).toBe('subtask');
+    expect(summarizeProjectState(before)).toContain('Planning cadence: subtask');
+
+    await projectAiSettingsService.updateAiSettings(
+      seed.identifier,
+      { aiPlanningCadence: 'story' },
+      ctx,
+    );
     const after = await projectStateService.getProjectState(seed.identifier, ctx);
-    expect(after.planningCadence).toBe('subtask');
-    expect(summarizeProjectState(after)).toContain('Planning cadence: subtask');
+    expect(after.planningCadence).toBe('story');
+    expect(summarizeProjectState(after)).toContain('Planning cadence: story');
   });
 });
 

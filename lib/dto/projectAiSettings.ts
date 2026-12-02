@@ -28,9 +28,9 @@ import type { PlanningCadence } from '@/lib/ai/planningCadence';
  *   before they are proposed (Story MOTIR-11262 · MOTIR-11264). Resolved the
  *   same way: the nullable column reads as `true` until a project turns it off.
  * - `aiPlanningCadence` — how far the planner plans before it hands a plan over
- *   for review (Story MOTIR-12203 · MOTIR-12204): `story` (today's walk) or
+ *   for review (Story MOTIR-12203 · MOTIR-12204): `story` (a whole story) or
  *   `subtask` (one step). Resolved the same way: the nullable column reads as
- *   `story` until a project chooses `subtask`.
+ *   `subtask` until a project chooses `story` (MOTIR-12492).
  */
 export interface ProjectAiSettingsDto {
   aiAutoPlanEnabled: boolean;
