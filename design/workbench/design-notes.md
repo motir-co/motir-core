@@ -4601,9 +4601,9 @@ Reused unchanged: `toRun.tag`, `toRun.open`, `toRun.sentence`, `approvalGate.age
 
 Fixture items use `ACME-n` keys, so they link to nothing.
 
-## 46 · THE APPROVE LANDS — a short motion on the frame when your Approve succeeds, and the row's settle when you come back to the list (`approval-overlay--approve-lands.mock.html`, 2026-12-02, MOTIR-12502)
+## 46 · THE APPROVE LANDS — a short motion on the frame when your Approve succeeds, the pull requests' Merging and each one's merge, and the row's settle when you come back to the list (`approval-overlay--approve-lands.mock.html`, 2026-12-02, MOTIR-12502)
 
-**Design system (step 1).** Read `package.json` (`"@motir/design-system": "workspace:*"`) and `app/globals.css` (`@import '@motir/design-system/theme.css'`): both hold, so this project is **on Motir Design**, version 0.24.1 (`packages/design-system/package.json`). Axes from `app/layout.tsx` (the applied `data-style` / `data-palette` / `data-type`): `warm-editorial` · `motir` · `motir`. The package exports `@motir/design-system/mock`, so the mock is rendered with `renderMock` (`boardWidth: 'full'`). Every part in it is the REAL shipped component with the real `en` catalogue, at motir-core `main` @ `b298115c`: the overlay's `ExitRow` above the universal frame `ApprovalGateControl` in its `fill` layout (the composition `ApprovalOverlay` mounts in its full-size `Modal`), and `ApprovalsList` → `ApprovalRow` for the Waiting on you rows, settled through the real `lib/approvals/decidedGates.ts` store. The frame's pending and refused phases are its own state, so the generator seeded them; nothing else was changed. The design result's PORT is a quiet stand-in for the published mock it renders. The motion is the proposed CSS itself (§ 46.6), passed to `renderMock` as page CSS: the stills are those keyframes frozen at a moment, and the live cells loop them. **No part is missing from the package and no component is proposed:** the motion is two attributes and three keyframes on the shipped frame and row.
+**Design system (step 1).** Read `package.json` (`"@motir/design-system": "workspace:*"`) and `app/globals.css` (`@import '@motir/design-system/theme.css'`): both hold, so this project is **on Motir Design**, version 0.24.1 (`packages/design-system/package.json`). Axes from `app/layout.tsx` (the applied `data-style` / `data-palette` / `data-type`): `warm-editorial` · `motir` · `motir`. The package exports `@motir/design-system/mock`, so the mock is rendered with `renderMock` (`boardWidth: 'full'`). Every part in it is the REAL shipped component with the real `en` catalogue, at motir-core `main` @ `b298115c`: the overlay's `ExitRow` above the universal frame `ApprovalGateControl` in its `fill` layout (the composition `ApprovalOverlay` mounts in its full-size `Modal`), and `ApprovalsList` → `ApprovalRow` for the Waiting on you rows, settled through the real `lib/approvals/decidedGates.ts` store. The frame's pending and refused phases are its own state, so the generator seeded them; nothing else was changed. The design result's PORT is a quiet stand-in for the published mock it renders. The motion is the proposed CSS itself (§ 46.7), passed to `renderMock` as page CSS: the stills are those keyframes frozen at a moment, and the live cells loop them. The approve-and-merge frame is the same `ApprovalGateControl` with its real port, `DevelopmentSectionBody` under `MergeOutcomeProvider`, so every Merging, Merged and Queued to merge pill is the shipped `MergeOutcomeSlot` / `PullRequestRow` markup. **No part is missing from the package and no component is proposed:** the motion is a handful of data attributes and five keyframes on the shipped frame, rows and pills.
 
 **AMENDS, and edits no mock:**
 
@@ -4619,9 +4619,12 @@ The delta mock **`design/workbench/approval-overlay--approve-lands.mock.html`** 
 | **A2** | Pending: _Recording_ on the info tint, every verb disabled. No motion                                                                                    |
 | **A3** | During: the landing frozen at 0 ms, 110 ms and 400 ms, and a live cell that plays it every 3 s                                                           |
 | **A4** | After: `E` at rest, exactly as shipped                                                                                                                   |
+| **P1** | Approve and merge: before, then _Merging_ on every row while the press is in flight, the sheen frozen mid-sweep and live                                 |
+| **P2** | The merge lands: #412 merged and #88 queued, frozen at 110 ms and 400 ms and live; at rest; and both merged at once, live                                |
+| **P3** | The queue merges #88 while the overlay is still open: that row alone plays the merged landing                                                            |
 | **R1** | The Waiting on you row: before, the settle at 110 ms and 400 ms after the overlay closed, live, and settled at rest                                      |
 | **K1** | The quiet variant (manual work _Done_; a choice's _Chosen_ is the same): no pop, no ring, frozen at 110 ms and live                                      |
-| **M1** | Reduced motion: the frame and the row at first paint, `E` / settled, with the held success outline                                                       |
+| **M1** | Reduced motion: the frame and the row at first paint, `E` / settled, with the held success outline; _Merging_ still; the merged row outlined             |
 | **N1** | Never animates: changes requested, withdrawn `G`, refusal `H` (decided by someone else first; the send failed), and a row decided elsewhere seen on load |
 
 **Access path.** Unchanged: the Workbench's first tab, **Waiting on you**, whose row opens the overlay (§ 22, § 28 DECISION 6). The frame and the row are the two places an Approve is pressed and seen, and both are drawn.
@@ -4655,36 +4658,54 @@ The same wash token and the same pop as the frame, so the two read as ONE moment
 
 ### 46.3 PER KIND — the same motion, or the quiet one
 
-| Kind and verb                                                 | Landing                                                                                                  |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `plan_approval` · Approve                                     | **Full**                                                                                                 |
-| `design_result` · Approve                                     | **Full**                                                                                                 |
-| `pull_request_approval` · Approve (approve-and-merge)         | **Full** — on the approval's success, not on the merge, which lands later and is not this frame's moment |
-| `decision_approval` · Approve                                 | **Full**                                                                                                 |
-| `decision_confirmation` · Confirm (_Confirmed_)               | **Full**                                                                                                 |
-| `acceptance_result` · Approve                                 | **Full**                                                                                                 |
-| `decision_choice` · an option chosen (_Chosen_)               | **Quiet**: the record arrives and washes; the pill does not pop and has no ring                          |
-| `manual_work` · Mark done (_Done_)                            | **Quiet**, as a choice                                                                                   |
-| any kind · Request changes, Overturn, Decline                 | **None**                                                                                                 |
-| any kind · withdrawn (`G`), refused (`H`), or system-approved | **None**                                                                                                 |
+| Kind and verb                                                 | Landing                                                                                                                                       |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plan_approval` · Approve                                     | **Full**                                                                                                                                      |
+| `design_result` · Approve                                     | **Full**                                                                                                                                      |
+| `pull_request_approval` · Approve (approve-and-merge)         | **Full** for the frame when the press answers, plus _Merging_ while it is in flight and each pull request's own landing as it merges (§ 46.4) |
+| `decision_approval` · Approve                                 | **Full**                                                                                                                                      |
+| `decision_confirmation` · Confirm (_Confirmed_)               | **Full**                                                                                                                                      |
+| `acceptance_result` · Approve                                 | **Full**                                                                                                                                      |
+| `decision_choice` · an option chosen (_Chosen_)               | **Quiet**: the record arrives and washes; the pill does not pop and has no ring                                                               |
+| `manual_work` · Mark done (_Done_)                            | **Quiet**, as a choice                                                                                                                        |
+| any kind · Request changes, Overturn, Decline                 | **None**                                                                                                                                      |
+| any kind · withdrawn (`G`), refused (`H`), or system-approved | **None**                                                                                                                                      |
 
 **Why the quiet variant.** A choice picks one option of several, and Mark done reports your own work finished: neither is a verdict on somebody else's work, so the celebration the pop adds would overstate them. They still get the hand-over, which is feedback, not praise. Their rows settle with the wash alone (`data-approval-settled="quiet"` keeps the pill still).
 
-### 46.4 WHAT NEVER ANIMATES
+### 46.4 PULL REQUESTS — _Merging_ moves, and each pull request lands as it merges
+
+Approve and merge is the one Approve whose press is long and whose result is more than the gate: the press merges each linked pull request now or adds it to its repository's merge queue, and only then writes the approval. The frame's landing (§ 46.1) is the approval; the merge gets its own motion, on the rows in the port, which `DevelopmentGateFrame` already drives through `MergeOutcomeProvider` (`outcomeFor`: `merging` while the press is in flight, then `merged`, `enqueued` → _Queued to merge_, or a refusal).
+
+| Moment                                                      | Element                                                      | Motion                                                                                                                                                                                                | Duration · easing                                                                                     |
+| ----------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Merging** — the press is in flight (P1)                   | each row's _Merging_ pill (`data-merge-pending`)             | `approval-merging-sheen`: a soft band of `--el-info` at 28% sweeps across the pill, left to right, on a loop. It is progress, so it is the only looping motion here, and it carries no success colour | `calc(var(--transition-slow) * 5)` (1.25 s) per sweep · `linear`, `infinite`, until the press answers |
+| **Merged** — this row's pull request merged (P2)            | the row's leading glyph (`data-merge-glyph`)                 | `approval-merge-glyph`: the new merge glyph turns in from a quarter turn and scales from 0.6 while it fades in                                                                                        | `--transition-slow` · `--canvas-ease-enter`                                                           |
+|                                                             | the row's state pill, Open → _Merged_ (`data-approval-pill`) | `approval-pill-land`, the frame's own pop and success ring                                                                                                                                            | `--transition-slow` · `--canvas-ease-enter`                                                           |
+|                                                             | the whole row (`data-merge-landed="merged"`)                 | `approval-band-wash`, the frame's own                                                                                                                                                                 | `calc(var(--transition-slow) * 2.4)` · `ease-out`                                                     |
+| **Queued** — added to its merge queue (P2)                  | the _Queued to merge_ pill (`data-merge-queued`)             | `approval-band-arrive` only: no pop, no ring, no wash. Nothing has merged yet, so nothing celebrates                                                                                                  | `--transition-duration` · `--canvas-ease-enter`                                                       |
+| **The queue merges it** while the same overlay is open (P3) | that row                                                     | the Merged landing above, on that row alone. The frame does not land again                                                                                                                            | as Merged                                                                                             |
+
+**Order.** The rows land top to bottom, `--merge-stagger` = 80 ms × the row's index, so two pull requests merged by one press read as two merges rather than one flash. The frame's own landing starts with the first row. The longest landing (two rows) ends at 830 ms.
+
+**A refused row** (conflict, failing check, out of date, a queue that rejects it) gets no motion: the press's refusal is drawn in place as shipped, and the sheen simply stops.
+
+### 46.5 WHAT NEVER ANIMATES
 
 The landing plays **only on this tab's own successful Approve** (or _Confirm_ / _Chosen_ / _Done_), and the rule is enforced by where the trigger comes from, not by the state:
 
-1. **Pending** (A2): the shipped _Recording_ phase. The server has not answered; nothing lands, and the landing has no spinner of its own (a verb with `pendingLabel` keeps the shipped `Button loading`).
+1. **Pending** (A2): the shipped _Recording_ phase. The server has not answered; nothing lands, and the landing has no spinner of its own; the one in-flight motion is the approve-and-merge rows' _Merging_ sheen, § 46.4 (a verb with `pendingLabel` keeps the shipped `Button loading`).
 2. **A refusal, `H`** (N1): the press returns a `GateRefusal` — already decided by someone else, superseded, stale subject, or a send that threw (`UNEXPECTED`). The frame draws the refusal in place, as shipped. **An `APPROVAL_GATE_ALREADY_DECIDED` whose winner also approved still does not land**: it was not your Approve.
 3. **Request changes, Overturn, Decline** (N1): decisions, but not ones to celebrate; they reach their record with no motion.
 4. **Withdrawn, `G`**: written by the product, never a person.
 5. **A gate decided elsewhere** — by another member, on GitHub, by a system approval, in another tab — and seen **on load**, through **the live list** (§ 26's held and arrival paths) or on the item page: it paints its settled state still (N1, last cell). The decided-gate store keeps the decision for the life of the tab, so a remount (closing and reopening the overlay, a navigation back) must not replay it either.
+6. **A merge seen rather than made here**: a pull request already merged or queued when the overlay opens, merged on GitHub, or merged by its queue after the overlay was closed, paints its pill still. Only the rows of this tab's own Approve and merge, while that overlay stays open, land (P3).
 
-### 46.5 REDUCED MOTION
+### 46.6 REDUCED MOTION
 
-Under `prefers-reduced-motion: reduce` nothing scales, slides or fades. The frame paints `E` in one frame and the **record strip carries a 2 px `--el-success` outline** (`outline-offset: -2px`), **held 1200 ms and then removed with no fade**; the row does the same when the overlay closes (M1). It is the canvas's held deepen outline (`design/ai-planning/design-notes.md` § 23.5): a STATE, not a motion, so it is the one rule outside the `no-preference` gate, as the canvas's is. The quiet variant takes the same outline. The preference is read live (`lib/hooks/usePrefersReducedMotion.ts`), and the keyframes are gated in CSS (`@media (prefers-reduced-motion: no-preference)`), so a mid-landing preference change cannot strand a half-played state.
+Under `prefers-reduced-motion: reduce` nothing scales, slides or fades. The frame paints `E` in one frame and the **record strip carries a 2 px `--el-success` outline** (`outline-offset: -2px`), **held 1200 ms and then removed with no fade**; the row does the same when the overlay closes (M1). It is the canvas's held deepen outline (`design/ai-planning/design-notes.md` § 23.5): a STATE, not a motion, so it is the one rule outside the `no-preference` gate, as the canvas's is. The quiet variant takes the same outline. On approve and merge, _Merging_ is a still pill (no sheen, M1), and each row that merges carries the same held outline for 1200 ms; a queued row gets none. The preference is read live (`lib/hooks/usePrefersReducedMotion.ts`), and the keyframes are gated in CSS (`@media (prefers-reduced-motion: no-preference)`), so a mid-landing preference change cannot strand a half-played state.
 
-### 46.6 THE CSS — what `app/globals.css` gains
+### 46.7 THE CSS — what `app/globals.css` gains
 
 The mock carries this block verbatim (its _PROPOSED_ section); the mock-only freeze and loop rules beside it are not part of it.
 
@@ -4732,29 +4753,80 @@ The mock carries this block verbatim (its _PROPOSED_ section); the mock-only fre
   outline: 2px solid var(--el-success);
   outline-offset: -2px;
 }
+
+/* The approve-and-merge rows (§ 46.4) */
+@keyframes approval-merging-sheen {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes approval-merge-glyph {
+  from {
+    rotate: -90deg;
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-merge-pending] {
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--el-info) 28%, transparent) 50%,
+      transparent 70%
+    );
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: approval-merging-sheen calc(var(--transition-slow) * 5) linear infinite;
+  }
+  [data-merge-landed='merged'] {
+    animation: approval-band-wash calc(var(--transition-slow) * 2.4) ease-out
+      var(--merge-stagger, 0ms) both;
+  }
+  [data-merge-landed='merged'] [data-approval-pill] {
+    animation: approval-pill-land var(--transition-slow) var(--canvas-ease-enter)
+      var(--merge-stagger, 0ms) both;
+  }
+  [data-merge-landed='merged'] [data-merge-glyph] {
+    animation: approval-merge-glyph var(--transition-slow) var(--canvas-ease-enter)
+      var(--merge-stagger, 0ms) both;
+  }
+  [data-merge-landed='queued'] [data-merge-queued] {
+    animation: approval-band-arrive var(--transition-duration) var(--canvas-ease-enter)
+      var(--merge-stagger, 0ms) both;
+  }
+}
+[data-approval-held][data-merge-landed='merged'] {
+  outline: 2px solid var(--el-success);
+  outline-offset: -2px;
+}
 ```
 
 The pill uses the independent `scale` property, so it composes with any `transform` a style puts on a pill; the strip uses `translate`, for the same reason.
 
-### 46.7 TOKENS — no new token
+### 46.8 TOKENS — no new token
 
-`--el-success` (the ring, at 45% → 0% through `color-mix`, and the reduced-motion outline: a 3:1 graphic) · `--el-success-surface` (the wash; it resolves to `--color-tint-mint`, under which the record's `--el-text` / `--el-text-secondary` inks and the _Approved_ pill's `severity="success"` already clear AA, as § 22's settled tints do) · `--transition-slow`, `--transition-duration` (durations, per style) · `--canvas-ease-enter` (the shipped decelerate, `app/globals.css`). No colour is invented and no shape token changes: the pill keeps `--radius-badge` and its chip padding, the strip its own.
+`--el-info` (the _Merging_ sheen, at 28% through `color-mix` over the pill's `--el-tint-sky`; the pill's `--el-text-strong` label stays above AA under it) · `--el-success` (the ring, at 45% → 0% through `color-mix`, and the reduced-motion outline: a 3:1 graphic) · `--el-success-surface` (the wash; it resolves to `--color-tint-mint`, under which the record's `--el-text` / `--el-text-secondary` inks and the _Approved_ pill's `severity="success"` already clear AA, as § 22's settled tints do) · `--transition-slow`, `--transition-duration` (durations, per style) · `--canvas-ease-enter` (the shipped decelerate, `app/globals.css`). No colour is invented and no shape token changes: the pill keeps `--radius-badge` and its chip padding, the strip its own.
 
-### 46.8 DECISIONS THIS ASSET MAKES
+### 46.9 DECISIONS THIS ASSET MAKES
 
 1. **Feedback, not a flourish.** Two elements move for at most 750 ms, both on the band the decision changes. No confetti, no full-frame flash, no toast: the overlay is a review surface and the port stays still.
-2. **The trigger is the frame's own success, carried as an attribute for one render**, not inferred from the gate's state: a state is equally `approved` when it was decided elsewhere, which must not animate (§ 46.4).
+2. **The trigger is the frame's own success, carried as an attribute for one render**, not inferred from the gate's state: a state is equally `approved` when it was decided elsewhere, which must not animate (§ 46.5).
 3. **The row plays on the overlay's close, not on the announcement**, because the announcement happens under the overlay.
 4. **Style tokens for durations, the shipped constant for easing**, matching the canvas motion's rule.
 5. **A quieter variant for choices and manual work**, rather than one motion for every kind or none for them.
 6. **Reduced motion keeps a cue** (the held outline) rather than nothing: the reader who asked for less motion still learns the decision landed.
+7. **Merging moves, and each merge lands on its own row.** The press can take seconds, so a still _Merging_ reads as stuck; a sheen (progress) rather than a spinner keeps the shipped pill and its words. The merge outcome lands where it is shown, per row and in order, because one press can merge one pull request and queue another, and only a merge is celebrated.
 
-### 46.9 GIVES / TAKES
+### 46.10 GIVES / TAKES
 
-| key         | GIVES / TAKES                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MOTIR-12502 | **GIVES** this design: § 46.1–46.7 and `approval-overlay--approve-lands.mock.html`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| MOTIR-12503 | **TAKES** it: add § 46.6's block to `app/globals.css`; in `ApprovalGateControl.run`, when the press resolves with no refusal on a verb whose decision is `approve` / `confirm` / `choose` (or a `perform` verb that approves), mark the next decided render with `data-approval-landed` (`full`, or `quiet` for `decision_choice` and `manual_work`) and tag the state pill and the decided `RecordStrip` with `data-approval-pill` / `data-approval-record`; clear the attribute after the landing (`animationend`, or 1200 ms under reduced motion, which also removes `data-approval-held`). Carry the origin through `lib/approvals/decidedGates.ts` (an `ownPress` flag on the announcement, so `useDecidedGateState`'s readers can tell this tab's Approve from a decision seen elsewhere), and have `ApprovalRow` play `data-approval-settled` ONCE when the overlay closes over a gate it announced, never on mount from a store entry. Tests: the landing attribute appears only on a successful approve, never on request changes, a refusal, a withdrawal, a system approval or a remount |
+| key         | GIVES / TAKES                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MOTIR-12502 | **GIVES** this design: § 46.1–46.8 and `approval-overlay--approve-lands.mock.html`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| MOTIR-12503 | **TAKES** it: add § 46.7's block to `app/globals.css`; in `ApprovalGateControl.run`, when the press resolves with no refusal on a verb whose decision is `approve` / `confirm` / `choose` (or a `perform` verb that approves), mark the next decided render with `data-approval-landed` (`full`, or `quiet` for `decision_choice` and `manual_work`) and tag the state pill and the decided `RecordStrip` with `data-approval-pill` / `data-approval-record`; clear the attribute after the landing (`animationend`, or 1200 ms under reduced motion, which also removes `data-approval-held`). Carry the origin through `lib/approvals/decidedGates.ts` (an `ownPress` flag on the announcement, so `useDecidedGateState`'s readers can tell this tab's Approve from a decision seen elsewhere), and have `ApprovalRow` play `data-approval-settled` ONCE when the overlay closes over a gate it announced, never on mount from a store entry. For approve and merge, in `DevelopmentGateFrame` / `MergeOutcomeSlot`: tag the _Merging_ pill with `data-merge-pending` while `outcomeFor` answers `merging`; when an outcome arrives during this frame's own press (and, for a queued row, when its pull request later turns merged while the same overlay stays mounted) tag that `li` with `data-merge-landed` (`merged` or `queued`) and `--merge-stagger: <index × 80ms>`, its state pill with `data-approval-pill` and its leading glyph with `data-merge-glyph`, or the _Queued to merge_ pill with `data-merge-queued`; never on a row that was merged or queued when the frame mounted. Tests: the landing attribute appears only on a successful approve, never on request changes, a refusal, a withdrawal, a system approval or a remount |
 
 **Out of scope:** the overlay's layout, every state at rest, the item page's Approval section and the planning rail (they decide through the same frame and inherit the landing when they mount it, but drawing them is not this card's), and any code.
 
