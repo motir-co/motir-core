@@ -31,6 +31,12 @@
 // (`lib/test-org-tier-fixture.ts`) the hosted-run seam's tier read also answers
 // from, so the room and the run-side resolver can never disagree; a
 // non-qualifying org's write is refused `permission_denied`, as motir-ai does.
+//
+// And ONE project's overrides (Story MOTIR-12498): `GET` / `PUT
+// /v1/projects/:id/planner-model-overrides`, layered on the org's effective answer
+// exactly as motir-ai's resolver does — the project's stored choice applies only
+// while its org qualifies and the model is still plannable, and a PUT is all or
+// nothing, refused `permission_denied` for a non-qualifying org.
 
 import { readFixtureFileSync, writeFixtureFileSync } from '@/lib/test-fixture-file';
 import { orgTierOf, tierQualifies } from '@/lib/test-org-tier-fixture';
@@ -65,6 +71,8 @@ export interface PlannerModelFixture {
   functions?: Partial<Record<PlannerFunctionFixtureKey, PlannerChoiceFixture>>;
   /** Each organisation's planning-side overrides, keyed by motir-core's org id. */
   orgOverrides?: Record<string, Partial<Record<OrgFunctionFixtureKey, PlannerChoiceFixture>>>;
+  /** Each project's planning-side overrides, keyed by motir-core's project id (MOTIR-12498). */
+  projectOverrides?: Record<string, Partial<Record<OrgFunctionFixtureKey, PlannerChoiceFixture>>>;
 }
 
 /** A stored per-function choice, as the fixture keeps it. */
@@ -221,6 +229,38 @@ function orgOverridesToWire(fixture: PlannerModelFixture, orgId: string) {
   };
 }
 
+/** motir-ai's project override read: the org's answer as the inherited layer,
+ *  the project's own stored choice above it while the org qualifies. */
+function projectOverridesToWire(fixture: PlannerModelFixture, projectId: string, orgId: string) {
+  const org = orgOverridesToWire(fixture, orgId);
+  const offeredIds = new Set(org.offered.map((m) => m.id));
+  const stored = fixture.projectOverrides?.[projectId] ?? {};
+  return {
+    known: true,
+    qualifies: org.qualifies,
+    functions: ORG_FUNCTIONS.map((fn) => {
+      const own = stored[fn];
+      const inheritedRow = org.effective.find((e) => e.function === fn)!;
+      const inherited = { model: inheritedRow.model, source: inheritedRow.source };
+      const applies = org.qualifies && !!own && offeredIds.has(own.model);
+      return {
+        function: fn,
+        override: own
+          ? {
+              model: own.model,
+              offered: offeredIds.has(own.model),
+              updatedAt: own.updatedAt ?? SEEDED_AT,
+              updatedByCoreUserId: own.updatedByCoreUserId ?? '',
+            }
+          : null,
+        inherited,
+        effective: applies ? { model: own.model, source: 'project' } : inherited,
+      };
+    }),
+    offered: org.offered,
+  };
+}
+
 function toWire(fixture: PlannerModelFixture) {
   const offered = plannable(fixture);
   const offeredIds = new Set(offered.map((m) => m.id));
@@ -260,6 +300,14 @@ const orgOf = (p: string) => {
   const m = ORG_OVERRIDES.exec(p.split('?')[0] ?? '');
   return m ? decodeURIComponent(m[1]!) : null;
 };
+
+const PROJECT_OVERRIDES = /^\/v1\/projects\/([^/?]+)\/planner-model-overrides$/;
+const projectOf = (p: string) => {
+  const m = PROJECT_OVERRIDES.exec(p.split('?')[0] ?? '');
+  return m ? decodeURIComponent(m[1]!) : null;
+};
+const queryOf = (p: string, key: string) =>
+  new URLSearchParams(p.split('?')[1] ?? '').get(key) ?? '';
 
 /** Parse a PUT body, or answer the 400 motir-ai would. */
 function bodyOf<T>(raw: unknown): T | Reply {
@@ -491,6 +539,71 @@ export function installPlannerModelBoundaryMock(agent: MockAgent): void {
         data: { function: fn, previousModel, model, updatedAt: now },
         responseOptions: json,
       };
+    })
+    .persist();
+  pool
+    .intercept({ path: (p) => projectOf(p) !== null, method: 'GET' })
+    .reply<object>((req) => {
+      const fixture = readFixture();
+      if (fixture.unavailable) return problem(503, 'upstream_unavailable', 'motir-ai is down');
+      return {
+        statusCode: 200,
+        data: projectOverridesToWire(
+          fixture,
+          projectOf(req.path)!,
+          queryOf(req.path, 'coreOrganizationId'),
+        ),
+        responseOptions: json,
+      };
+    })
+    .persist();
+
+  pool
+    .intercept({ path: (p) => projectOf(p) !== null, method: 'PUT' })
+    .reply<object>((req) => {
+      const fixture = readFixture();
+      if (fixture.unavailable) return problem(503, 'upstream_unavailable', 'motir-ai is down');
+      const projectId = projectOf(req.path)!;
+      const body = bodyOf<{
+        coreOrganizationId?: string;
+        changes?: { function?: string; model?: string | null }[];
+        actorCoreUserId?: string;
+      }>(req.body);
+      if (isReply(body)) return body;
+      const changes = body.changes ?? [];
+      if (
+        !body.coreOrganizationId ||
+        !body.actorCoreUserId ||
+        changes.length === 0 ||
+        changes.some(
+          (c) =>
+            !ORG_FUNCTIONS.includes(c.function as OrgFunctionFixtureKey) || c.model === undefined,
+        )
+      ) {
+        return problem(400, 'validation_error', 'expected { changes, actorCoreUserId }');
+      }
+      if (!tierQualifies(orgTierOf(body.coreOrganizationId))) {
+        return problem(403, 'permission_denied', 'this organization may not choose its models');
+      }
+      for (const c of changes) {
+        const refused = refuseModel(fixture, c.model ?? null);
+        if (refused) return refused;
+      }
+      const overrides = { ...fixture.projectOverrides };
+      const own = { ...overrides[projectId] };
+      const now = new Date().toISOString();
+      const written = changes.map((c) => {
+        const fn = c.function as OrgFunctionFixtureKey;
+        const previousModel = own[fn]?.model ?? null;
+        if (c.model == null) delete own[fn];
+        else
+          own[fn] = { model: c.model, updatedAt: now, updatedByCoreUserId: body.actorCoreUserId };
+        return { function: fn, previousModel, model: c.model ?? null, updatedAt: now };
+      });
+      overrides[projectId] = own;
+      fixture.projectOverrides = overrides;
+      writeFixture(fixture);
+      return { statusCode: 200, data: { changes: written }, responseOptions: json };
     })
     .persist();
 }

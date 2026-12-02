@@ -3875,6 +3875,41 @@
         "errorGeneric": "To się nie udało, więc nic nie zostało zmienione. Spróbuj ponownie za chwilę.",
         "factSwitchedOffBy": "Wyłączona",
         "factKeptBy": "Zachowana"
+      },
+      "models": {
+        "card": {
+          "title": "Model planowania",
+          "subtitle": "Planowanie używa wyboru {org} lub domyślnego modelu platformy, chyba że ten projekt go zastąpi."
+        },
+        "precedence": "<b>Jaki model planuje ten projekt</b>, wygrywa pierwsze dopasowanie: wybór tego projektu → wybór {org} → domyślny model platformy.",
+        "unavailableBody": "Nie udało się połączyć z Motir AI, więc modelu planowania nie można wyświetlić ani zmienić. Nic się nie zmieniło. Resztę tej strony nadal można zapisać.",
+        "modelFor": "Model dla {function}",
+        "source": {
+          "override": "Zastąpienie projektu",
+          "org": "Dziedziczony z organizacji",
+          "default": "Dziedziczony domyślny model platformy",
+          "byDifficulty": "Według trudności"
+        },
+        "optionInheritedOrg": "Dziedziczony z {org}",
+        "optionInheritedPlatform": "Domyślny model platformy",
+        "byDifficulty": "Według trudności elementu roboczego",
+        "reset": "Przywróć dziedziczenie",
+        "resetAria": "Przywróć dziedziczenie dla {function}",
+        "staged": "Jeszcze niezapisane",
+        "withdrawnChip": "Już nieoferowany",
+        "withdrawn": {
+          "org": "Wybór tego projektu, <id>{model}</id>, nie jest już oferowany, więc {function} używa wyboru {org}, <mono>{fallback}</mono>. Przywróć dziedziczenie, aby go usunąć.",
+          "platform": "Wybór tego projektu, <id>{model}</id>, nie jest już oferowany, więc {function} używa domyślnego modelu platformy, <mono>{fallback}</mono>. Przywróć dziedziczenie, aby go usunąć.",
+          "orgRead": "Wybór tego projektu, <id>{model}</id>, nie jest już oferowany, więc {function} używa wyboru {org}, <mono>{fallback}</mono>, dopóki administrator projektu go nie zresetuje.",
+          "platformRead": "Wybór tego projektu, <id>{model}</id>, nie jest już oferowany, więc {function} używa domyślnego modelu platformy, <mono>{fallback}</mono>, dopóki administrator projektu go nie zresetuje."
+        },
+        "locked": {
+          "title": "Wybór modeli jest częścią planu Pro i wyższych",
+          "body": "{org} ma plan {plan}. W planie Pro i wyższych administrator projektu może wybrać, jaki model planuje ten projekt. Do tego czasu planuje on z domyślnym modelem platformy.",
+          "bodyNoPlan": "W planie Pro i wyższych administrator projektu może wybrać, jaki model planuje ten projekt. Do tego czasu planuje on z domyślnym modelem platformy.",
+          "notApplying": "Zapisane wybory tego projektu są zachowane. Zaczną znowu obowiązywać, gdy {org} przejdzie na plan Pro lub wyższy.",
+          "whoChanges": "Właściciel lub administrator {org} może zmienić jej plan."
+        }
       }
     },
     "translation": {
@@ -3934,27 +3969,33 @@
     },
     "hostedAgent": {
       "title": "Agent Motir",
-      "pageDescription": "Którego modelu używa uruchomienie agenta Motir. Przycisk Uruchom wstępnie wybiera go na podstawie trudności elementu roboczego; osoba uruchamiająca może wybrać inny.",
+      "pageDescription": "Jakich modeli używają Motir AI i uruchomienia agenta Motir w tym projekcie. Przycisk Uruchom wstępnie wybiera model uruchomienia według trudności elementu roboczego; osoba, która je uruchamia, może wybrać inny.",
       "card": {
-        "title": "Model według trudności",
-        "subtitle": "Każdy poziom trudności używa domyślnego modelu platformy, chyba że go zastąpisz. Element nadrzędny używa modelu najwyższej trudności spośród swoich elementów końcowych."
+        "title": "Modele według funkcji",
+        "subtitle": "Każda funkcja używa wyboru {org} lub domyślnego modelu platformy, chyba że ten projekt go zastąpi."
       },
       "col": {
-        "difficulty": "Trudność",
+        "function": "Funkcja",
         "model": "Model",
         "source": "Źródło"
       },
-      "modelFor": "Model dla trudności {difficulty}",
+      "modelFor": "Model dla {function}",
       "source": {
-        "default": "Domyślny platformy",
-        "override": "Zastąpiony"
+        "override": "Zastąpienie projektu",
+        "org": "Dziedziczony z organizacji",
+        "default": "Dziedziczony domyślny model platformy",
+        "byDifficulty": "Według trudności"
       },
-      "optionDefault": "Domyślny platformy dla trudności {difficulty}",
-      "reset": "Przywróć domyślny",
-      "withdrawn": "Zapisany model <id>{model}</id> nie jest już oferowany, więc uruchomienia o trudności {difficulty} używają modelu domyślnego platformy. Przywróć domyślny, aby to wyczyścić.",
+      "reset": "Przywróć dziedziczenie",
+      "withdrawn": {
+        "org": "Wybór tego projektu, <id>{model}</id>, nie jest już oferowany, więc {function} używa wyboru {org}, <mono>{fallback}</mono>. Przywróć dziedziczenie, aby go usunąć.",
+        "platform": "Wybór tego projektu, <id>{model}</id>, nie jest już oferowany, więc {function} używa domyślnego modelu platformy, <mono>{fallback}</mono>. Przywróć dziedziczenie, aby go usunąć.",
+        "orgRead": "Wybór tego projektu, <id>{model}</id>, nie jest już oferowany, więc {function} używa wyboru {org}, <mono>{fallback}</mono>, dopóki administrator projektu go nie zresetuje.",
+        "platformRead": "Wybór tego projektu, <id>{model}</id>, nie jest już oferowany, więc {function} używa domyślnego modelu platformy, <mono>{fallback}</mono>, dopóki administrator projektu go nie zresetuje."
+      },
       "noDifficulty": "Element roboczy bez trudności używa domyślnego modelu platformy, <id>{model}</id> — modelu, który selektor Uruchom oznacza jako <b>Domyślny</b>.",
       "readOnlyBanner": "Tylko administrator projektu może zmieniać ustawienia agenta Motir.",
-      "unavailableBody": "Nie udało się połączyć z Motir AI, więc nie można teraz wyświetlić ani zmienić modeli agenta Motir. Uruchomienia agenta Motir są wyłączone, dopóki usługa nie odpowie.",
+      "unavailableBody": "Nie udało się połączyć z Motir AI, więc żaden model nie jest wyświetlany i żadnego nie można zmienić. Nic się nie zmieniło.",
       "emptyBody": "Żaden model nie może obecnie uruchomić elementu roboczego w agencie Motir, więc nie ma czego wybierać.",
       "savedTitle": "Zapisano ustawienia agenta Motir",
       "savedDesc": "Nowe uruchomienia agenta Motir używają tych modeli.",
@@ -3963,6 +4004,26 @@
       "autoFix": {
         "label": "Napraw czerwony pull request w agencie przypisanym do elementu roboczego.",
         "help": "Gdy pull request staje się czerwony, a ostatnie uruchomienie elementu roboczego odbyło się w zalogowanym i działającym agencie, Motir rozpoczyna naprawę w tym agencie. Wyłączone (domyślnie) — nic nie startuje samo."
+      },
+      "group": {
+        "assist": {
+          "title": "Motir AI",
+          "list": "Guide, Debug i Ask. Wybierane z listy modeli planowania platformy"
+        }
+      },
+      "optionInheritedOrg": "Dziedziczony z {org}",
+      "optionInheritedPlatform": "Domyślny model platformy",
+      "byDifficulty": "Według trudności elementu roboczego",
+      "resetAria": "Przywróć dziedziczenie dla {function}",
+      "staged": "Jeszcze niezapisane",
+      "withdrawnChip": "Już nieoferowany",
+      "precedence": "<b>Jakiego modelu używa zadanie</b>, wygrywa pierwsze dopasowanie: wybór osoby w Uruchom (tylko uruchomienia) → wybór tego projektu → wybór {org} → domyślny model platformy.",
+      "locked": {
+        "title": "Wybór modeli jest częścią planu Pro i wyższych",
+        "body": "{org} ma plan {plan}. W planie Pro i wyższych administrator projektu może wybrać, jakiego modelu używa każda funkcja Motir AI i każde uruchomienie w tym projekcie. Do tego czasu ten projekt używa domyślnych modeli platformy.",
+        "bodyNoPlan": "W planie Pro i wyższych administrator projektu może wybrać, jakiego modelu używa każda funkcja Motir AI i każde uruchomienie w tym projekcie. Do tego czasu ten projekt używa domyślnych modeli platformy.",
+        "notApplying": "Zapisane wybory tego projektu są zachowane. Zaczną znowu obowiązywać, gdy {org} przejdzie na plan Pro lub wyższy.",
+        "whoChanges": "Właściciel lub administrator {org} może zmienić jej plan."
       }
     },
     "connectedApps": {
@@ -16594,6 +16655,8 @@
         "overrideFromLeaves": "Nadpisanie projektu dla poziomu <b>{difficulty}</b>, najwyższej trudności wśród jego liści",
         "orgLevel": "Domyślne ustawienie organizacji dla poziomu <b>{difficulty}</b>",
         "orgLevelFromLeaves": "Domyślne ustawienie organizacji dla poziomu <b>{difficulty}</b>, najwyższej trudności wśród jego liści",
+        "projectDesign": "<b>Model przebiegu projektowego projektu</b>: element projektowy",
+        "projectDesignFromLeaves": "<b>Model przebiegu projektowego projektu</b>: każdy nieukończony liść jest elementem projektowym",
         "orgDesign": "<b>Model przebiegu projektowego organizacji</b>: element projektowy",
         "orgDesignFromLeaves": "<b>Model przebiegu projektowego organizacji</b>: każdy nieukończony liść jest elementem projektowym",
         "platformDesign": "<b>Model przebiegu projektowego</b>: element projektowy",

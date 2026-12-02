@@ -37,7 +37,7 @@ describe('toOrgRunModelRowDTO', () => {
     for (const level of ['trivial', 'low', 'medium', 'high'] as const) {
       const resolved = resolveHostedModel({
         difficulty: level,
-        overrides: { trivial: null, low: null, medium: null, high: null },
+        project: null,
         offered: offer(),
         org: {
           levels: { trivial: null, low: 'm-c', medium: null, high: null },

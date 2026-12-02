@@ -1710,6 +1710,52 @@ export interface OrgPlannerModelOverrideWriteResult {
   updatedAt: string;
 }
 
+/** Where a planning function's model came from, the project layer included (MOTIR-12498). */
+export type ProjectPlannerModelSource =
+  | 'project'
+  | 'org'
+  | 'function_default'
+  | 'audience'
+  | 'fallback';
+
+/** One function of `GET /v1/projects/:coreProjectId/planner-model-overrides` (motir-ai MOTIR-12498). */
+export interface ProjectPlannerModelFunctionRead {
+  function: OrgPlannerFunction;
+  /** The project's stored override, or null when it inherits. */
+  override: {
+    model: string;
+    offered: boolean;
+    updatedAt: string;
+    updatedByCoreUserId: string;
+  } | null;
+  /** What a job of this function would run on with no project override. */
+  inherited: { model: string; source: ProjectPlannerModelSource };
+  /** What a job of this function on this project runs on now. */
+  effective: { model: string; source: ProjectPlannerModelSource };
+}
+
+/** `GET /v1/projects/:coreProjectId/planner-model-overrides` (motir-ai MOTIR-12498). */
+export interface ProjectPlannerModelOverridesRead {
+  /** False for an org motir-ai has never seen (or erased). */
+  known: boolean;
+  /** Whether the project's ORG qualifies for model choice — the project's only gate. */
+  qualifies: boolean;
+  functions: ProjectPlannerModelFunctionRead[];
+  offered: PlannerOfferedModel[];
+}
+
+/** The project a planner-model door addresses, by its three core ids. */
+export interface ProjectPlannerModelAddress {
+  coreOrganizationId: string;
+  coreWorkspaceId: string;
+  coreProjectId: string;
+}
+
+/** The `PUT /v1/projects/:coreProjectId/planner-model-overrides` answer — every change, previous → new. */
+export interface ProjectPlannerModelOverridesWriteResult {
+  changes: OrgPlannerModelOverrideWriteResult[];
+}
+
 /** The `PUT /v1/planner-model-settings` body. */
 export interface PlannerModelWriteInput {
   audience: PlannerAudience;

@@ -6,11 +6,11 @@ import type {
   PlatformRunModelProjectUseDTO,
 } from '@/lib/dto/platformRunModel';
 import type { PlatformRunModelRow } from '@/lib/repositories/platformRunModelRepository';
-import type { ProjectHostedModelOverridesRow } from '@/lib/repositories/projectRepository';
+import type { ProjectHostedModelLevelsRow } from '@/lib/repositories/projectRepository';
 
 const LEVELS: readonly WorkItemDifficultyDto[] = ['trivial', 'low', 'medium', 'high'];
 
-const COLUMN: Record<WorkItemDifficultyDto, keyof ProjectHostedModelOverridesRow> = {
+const COLUMN: Record<WorkItemDifficultyDto, keyof ProjectHostedModelLevelsRow> = {
   trivial: 'hostedModelTrivial',
   low: 'hostedModelLow',
   medium: 'hostedModelMedium',
@@ -20,7 +20,7 @@ const COLUMN: Record<WorkItemDifficultyDto, keyof ProjectHostedModelOverridesRow
 export type ProjectOverrideRow = {
   identifier: string;
   name: string;
-} & ProjectHostedModelOverridesRow;
+} & ProjectHostedModelLevelsRow;
 
 /** The live projects that override a level to `model`, each with its levels. */
 export function projectUsesOf(

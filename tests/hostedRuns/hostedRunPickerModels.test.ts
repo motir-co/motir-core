@@ -21,6 +21,7 @@ import { createTestUser } from '../fixtures/userFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { setProjectAccess } from '../helpers/projectAccess';
+import { qualifyOrgForModelChoice } from '../helpers/modelChoice';
 
 // THE RUN HOSTED PICKER'S READ carries the card's resolved model (Story MOTIR-6989
 // · MOTIR-6996) — `hostedRunPickerService.readModels` and
@@ -135,6 +136,7 @@ describe('hostedRunPickerService.readModels', () => {
 
   it("resolves a High leaf to the project's override for High", async () => {
     const fx = await makeWorkItemFixture();
+    await qualifyOrgForModelChoice(fx.workspace.organizationId);
     await projectHostedAgentSettingsService.update(
       fx.projectIdentifier,
       { high: 'claude-opus-5' },
@@ -196,6 +198,7 @@ describe('hostedRunPickerService.readModels', () => {
 
   it('answers resolved: null for a card in a project the caller cannot browse — no leak', async () => {
     const fx = await makeWorkItemFixture();
+    await qualifyOrgForModelChoice(fx.workspace.organizationId);
     const item = await leaf(fx, 'high');
     await adminDb.project.update({
       where: { id: fx.projectId },
@@ -244,6 +247,7 @@ describe('GET /api/hosted-runs/models?workItem=', () => {
 
   it("adds the card's resolution to the list", async () => {
     const fx = await makeWorkItemFixture();
+    await qualifyOrgForModelChoice(fx.workspace.organizationId);
     requireCompliantWorkspaceContext.mockResolvedValue({ ok: true, ctx: ctxFor(fx) });
     await projectHostedAgentSettingsService.update(
       fx.projectIdentifier,

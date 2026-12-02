@@ -2279,6 +2279,12 @@ model Project {
   hostedModelLow                   String?               @map("hosted_model_low")
   hostedModelMedium                String?               @map("hosted_model_medium")
   hostedModelHigh                  String?               @map("hosted_model_high")
+  /// The project's REVIEW-AGENT and DESIGN-RUN model overrides (MOTIR-12498), the
+  /// layer above the organisation's `hosted_review_model` / `hosted_design_model`.
+  /// Like the four levels, NULL inherits, a withdrawn id is skipped, and every
+  /// project override applies only while the organisation qualifies for model choice.
+  hostedReviewModel                String?               @map("hosted_review_model")
+  hostedDesignModel                String?               @map("hosted_design_model")
   /// RECORD PLANNING MISTAKES — whether this project's planner writes down what
   /// it got wrong (Story MOTIR-3331 · MOTIR-3349). When enabled, a planning run
   /// that corrects itself captures a TENANT lesson for this project

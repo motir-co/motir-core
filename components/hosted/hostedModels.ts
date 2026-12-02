@@ -148,7 +148,8 @@ export function provenanceFor(
   if (models.state !== 'ok' || !models.resolved || value === null) return null;
   const r = models.resolved;
   // A design-run source names the design run, not a difficulty (MOTIR-10843).
-  const designSource = r.source === 'org_design' || r.source === 'platform_design';
+  const designSource =
+    r.source === 'project_design' || r.source === 'org_design' || r.source === 'platform_design';
   const levelSource =
     r.source === 'override' || r.source === 'org_level' || r.source === 'platform_level';
   if (!designSource && !(levelSource && r.difficulty !== null)) return null;
@@ -157,6 +158,7 @@ export function provenanceFor(
 }
 
 const SOURCES = new Set([
+  'project_design',
   'org_design',
   'platform_design',
   'override',

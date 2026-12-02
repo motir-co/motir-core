@@ -3875,6 +3875,41 @@
         "errorGeneric": "Das hat nicht geklappt, daher wurde nichts geändert. Versuchen Sie es gleich noch einmal.",
         "factSwitchedOffBy": "Deaktiviert",
         "factKeptBy": "Beibehalten"
+      },
+      "models": {
+        "card": {
+          "title": "Planungsmodell",
+          "subtitle": "Die Planung verwendet die Wahl von {org} oder den Plattformstandard, sofern dieses Projekt sie nicht überschreibt."
+        },
+        "precedence": "<b>Welches Modell dieses Projekt plant</b>, der erste Treffer gilt: die Wahl dieses Projekts → die Wahl von {org} → der Plattformstandard.",
+        "unavailableBody": "Motir AI war nicht erreichbar, daher kann das Planungsmodell weder angezeigt noch geändert werden. Es hat sich nichts geändert. Der Rest dieser Seite lässt sich weiterhin speichern.",
+        "modelFor": "Modell für {function}",
+        "source": {
+          "override": "Projektüberschreibung",
+          "org": "Von der Organisation geerbt",
+          "default": "Plattformstandard geerbt",
+          "byDifficulty": "Folgt der Schwierigkeit"
+        },
+        "optionInheritedOrg": "Geerbt von {org}",
+        "optionInheritedPlatform": "Plattformstandard",
+        "byDifficulty": "Folgt der Schwierigkeit des Arbeitselements",
+        "reset": "Auf geerbten Wert zurücksetzen",
+        "resetAria": "{function} auf geerbten Wert zurücksetzen",
+        "staged": "Noch nicht gespeichert",
+        "withdrawnChip": "Nicht mehr angeboten",
+        "withdrawn": {
+          "org": "Die Wahl dieses Projekts, <id>{model}</id>, wird nicht mehr angeboten, daher verwendet {function} die Wahl von {org}, <mono>{fallback}</mono>. Setzen Sie sie zurück, um sie zu entfernen.",
+          "platform": "Die Wahl dieses Projekts, <id>{model}</id>, wird nicht mehr angeboten, daher verwendet {function} den Plattformstandard, <mono>{fallback}</mono>. Setzen Sie sie zurück, um sie zu entfernen.",
+          "orgRead": "Die Wahl dieses Projekts, <id>{model}</id>, wird nicht mehr angeboten, daher verwendet {function} die Wahl von {org}, <mono>{fallback}</mono>, bis ein Projektadmin sie zurücksetzt.",
+          "platformRead": "Die Wahl dieses Projekts, <id>{model}</id>, wird nicht mehr angeboten, daher verwendet {function} den Plattformstandard, <mono>{fallback}</mono>, bis ein Projektadmin sie zurücksetzt."
+        },
+        "locked": {
+          "title": "Die Modellwahl ist Teil von Pro und höher",
+          "body": "{org} ist im Tarif {plan}. Ab Pro kann ein Projektadmin wählen, welches Modell dieses Projekt plant. Bis dahin plant es mit dem Plattformstandard.",
+          "bodyNoPlan": "Ab Pro kann ein Projektadmin wählen, welches Modell dieses Projekt plant. Bis dahin plant es mit dem Plattformstandard.",
+          "notApplying": "Die gespeicherten Auswahlen dieses Projekts bleiben erhalten. Sie gelten wieder, sobald {org} zu Pro oder höher wechselt.",
+          "whoChanges": "Ein Inhaber oder Admin von {org} kann den Tarif ändern."
+        }
       }
     },
     "translation": {
@@ -3934,27 +3969,33 @@
     },
     "hostedAgent": {
       "title": "Motir-Agent",
-      "pageDescription": "Welches Modell ein Motir-Agent-Lauf verwendet. „Ausführen“ wählt es anhand der Schwierigkeit des Arbeitselements vor; wer den Lauf startet, kann trotzdem ein anderes wählen.",
+      "pageDescription": "Welche Modelle Motir AI und Motir-Agent-Läufe in diesem Projekt verwenden. „Ausführen“ wählt das Modell eines Laufs anhand der Schwierigkeit des Arbeitselements vor; wer den Lauf startet, kann trotzdem ein anderes wählen.",
       "card": {
-        "title": "Modell nach Schwierigkeit",
-        "subtitle": "Jede Schwierigkeit läuft mit dem Plattformstandard, sofern Sie ihn nicht überschreiben. Ein übergeordnetes Arbeitselement verwendet das Modell der höchsten Schwierigkeit unter seinen Blattelementen."
+        "title": "Modelle nach Funktion",
+        "subtitle": "Jede Funktion verwendet die Wahl von {org} oder den Plattformstandard, sofern dieses Projekt sie nicht überschreibt."
       },
       "col": {
-        "difficulty": "Schwierigkeit",
+        "function": "Funktion",
         "model": "Modell",
         "source": "Quelle"
       },
-      "modelFor": "Modell für {difficulty}",
+      "modelFor": "Modell für {function}",
       "source": {
-        "default": "Plattformstandard",
-        "override": "Überschrieben"
+        "override": "Projektüberschreibung",
+        "org": "Von der Organisation geerbt",
+        "default": "Plattformstandard geerbt",
+        "byDifficulty": "Folgt der Schwierigkeit"
       },
-      "optionDefault": "Plattformstandard für {difficulty}",
-      "reset": "Auf Standard zurücksetzen",
-      "withdrawn": "Das gespeicherte Modell <id>{model}</id> wird nicht mehr angeboten, daher verwenden Läufe mit {difficulty} den Plattformstandard. Setzen Sie es zurück, um es zu entfernen.",
+      "reset": "Auf geerbten Wert zurücksetzen",
+      "withdrawn": {
+        "org": "Die Wahl dieses Projekts, <id>{model}</id>, wird nicht mehr angeboten, daher verwendet {function} die Wahl von {org}, <mono>{fallback}</mono>. Setzen Sie sie zurück, um sie zu entfernen.",
+        "platform": "Die Wahl dieses Projekts, <id>{model}</id>, wird nicht mehr angeboten, daher verwendet {function} den Plattformstandard, <mono>{fallback}</mono>. Setzen Sie sie zurück, um sie zu entfernen.",
+        "orgRead": "Die Wahl dieses Projekts, <id>{model}</id>, wird nicht mehr angeboten, daher verwendet {function} die Wahl von {org}, <mono>{fallback}</mono>, bis ein Projektadmin sie zurücksetzt.",
+        "platformRead": "Die Wahl dieses Projekts, <id>{model}</id>, wird nicht mehr angeboten, daher verwendet {function} den Plattformstandard, <mono>{fallback}</mono>, bis ein Projektadmin sie zurücksetzt."
+      },
       "noDifficulty": "Ein Arbeitselement ohne Schwierigkeit läuft mit dem Plattformstandard <id>{model}</id> – dem Modell, das die Auswahl bei „Ausführen“ als <b>Standard</b> kennzeichnet.",
       "readOnlyBanner": "Nur ein Projektadministrator kann die Einstellungen des Motir-Agenten ändern.",
-      "unavailableBody": "Motir AI war nicht erreichbar, daher können die Motir-Agent-Modelle derzeit weder angezeigt noch geändert werden. Motir-Agent-Läufe sind deaktiviert, bis der Dienst antwortet.",
+      "unavailableBody": "Motir AI war nicht erreichbar, daher wird kein Modell angezeigt und keines kann geändert werden. Es hat sich nichts geändert.",
       "emptyBody": "Derzeit kann kein Modell ein Arbeitselement im Motir-Agenten ausführen, daher gibt es nichts zu wählen.",
       "savedTitle": "Einstellungen des Motir-Agenten gespeichert",
       "savedDesc": "Neue Motir-Agent-Läufe verwenden diese Modelle.",
@@ -3963,6 +4004,26 @@
       "autoFix": {
         "label": "Einen roten Pull Request im eigenen Agenten des Arbeitselements reparieren.",
         "help": "Wird ein Pull Request rot und lief der letzte Lauf des Arbeitselements in einem angemeldeten, laufenden Agenten, startet Motir die Reparatur in diesem Agenten. Aus – die Standardeinstellung – startet nichts von selbst."
+      },
+      "group": {
+        "assist": {
+          "title": "Motir AI",
+          "list": "Guide, Debug und Ask. Aus der Planungsmodell-Liste der Plattform gewählt"
+        }
+      },
+      "optionInheritedOrg": "Geerbt von {org}",
+      "optionInheritedPlatform": "Plattformstandard",
+      "byDifficulty": "Folgt der Schwierigkeit des Arbeitselements",
+      "resetAria": "{function} auf geerbten Wert zurücksetzen",
+      "staged": "Noch nicht gespeichert",
+      "withdrawnChip": "Nicht mehr angeboten",
+      "precedence": "<b>Welches Modell ein Job verwendet</b>, der erste Treffer gilt: die Auswahl der Person bei „Ausführen“ (nur Läufe) → die Wahl dieses Projekts → die Wahl von {org} → der Plattformstandard.",
+      "locked": {
+        "title": "Die Modellwahl ist Teil von Pro und höher",
+        "body": "{org} ist im Tarif {plan}. Ab Pro kann ein Projektadmin wählen, welches Modell jede Motir AI-Funktion und jeder Lauf in diesem Projekt verwendet. Bis dahin verwendet dieses Projekt die Plattformstandards.",
+        "bodyNoPlan": "Ab Pro kann ein Projektadmin wählen, welches Modell jede Motir AI-Funktion und jeder Lauf in diesem Projekt verwendet. Bis dahin verwendet dieses Projekt die Plattformstandards.",
+        "notApplying": "Die gespeicherten Auswahlen dieses Projekts bleiben erhalten. Sie gelten wieder, sobald {org} zu Pro oder höher wechselt.",
+        "whoChanges": "Ein Inhaber oder Admin von {org} kann den Tarif ändern."
       }
     },
     "connectedApps": {
@@ -16594,6 +16655,8 @@
         "overrideFromLeaves": "Projektvorgabe für <b>{difficulty}</b>, den höchsten Schwierigkeitsgrad unter seinen Blattelementen",
         "orgLevel": "Organisationsvorgabe für <b>{difficulty}</b>",
         "orgLevelFromLeaves": "Organisationsvorgabe für <b>{difficulty}</b>, den höchsten Schwierigkeitsgrad unter seinen Blattelementen",
+        "projectDesign": "<b>Design-Lauf-Modell des Projekts</b>: ein Design-Element",
+        "projectDesignFromLeaves": "<b>Design-Lauf-Modell des Projekts</b>: jedes offene Blattelement ist ein Design-Element",
         "orgDesign": "<b>Design-Lauf-Modell der Organisation</b>: ein Design-Element",
         "orgDesignFromLeaves": "<b>Design-Lauf-Modell der Organisation</b>: jedes offene Blattelement ist ein Design-Element",
         "platformDesign": "<b>Design-Lauf-Modell</b>: ein Design-Element",

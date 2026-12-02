@@ -4,13 +4,15 @@ import { resetDatabase } from './_helpers/db-reset';
 import { signIn } from './_helpers/shell-session';
 import { seedHostedRun, type HostedRunSeed } from './_helpers/hosted-run-seed';
 import { resetHostedRunJournal, writeHostedRunFixture } from './_helpers/hosted-run-boundary';
+import { setProjectOrgTier } from './_helpers/org-tier';
 import { workItemsService } from '@/lib/services/workItemsService';
 
 // A HOSTED RUN PICKS ITS MODEL FROM THE LEAF'S DIFFICULTY (Story MOTIR-6989 ·
 // MOTIR-6998) — the story's acceptance receipt.
 //
 // The walk: the Motir agent settings room shows the four levels on the platform
-// default; Low is overridden and saved; Run hosted on a Low subtask preselects
+// default (the org is on Pro — since MOTIR-12498 a project's model choices apply
+// only while its organisation qualifies); Low is overridden and saved; Run hosted on a Low subtask preselects
 // the override and says so; on a High subtask it preselects motir-ai's platform
 // High model; Low is reset. It STOPS AT THE PICKER — no container is started
 // (the start path is covered by its integration gate, MOTIR-6994).
@@ -87,9 +89,14 @@ function modelsRead(page: Page, itemKey: string): Promise<Response> {
 }
 
 interface SettingsBody {
-  offeredModels: string[];
-  levels: { level: string; override: string | null; platformDefault: string | null }[];
+  runs: {
+    state: string;
+    offered: { id: string }[];
+    rows: { key: string; model: string | null; inheritedModel: string | null }[];
+  };
 }
+
+const runRow = (body: SettingsBody, key: string) => body.runs.rows.find((r) => r.key === key);
 
 interface ModelsBody {
   models: { id: string }[];
@@ -135,6 +142,7 @@ test('a project overrides Low, Run hosted follows the difficulty, and Low is res
     `HMD${Date.now().toString(36)}`,
   );
   const leaves = await seedLeaves(seed);
+  await setProjectOrgTier(seed.projectId, 'pro');
   await signIn(page, seed.email, seed.password);
 
   await chapter('Project settings → Motir agent: every level on the platform default', async () => {
@@ -146,15 +154,16 @@ test('a project overrides Low, Run hosted follows the difficulty, and Low is res
     expect(res.status()).toBe(200);
     const body = (await res.json()) as SettingsBody;
     // The stub answered: these ids and per-level defaults exist only in the fixture.
-    expect(body.offeredModels).toEqual([SWIFT, BALANCED, DEEP, CAREFUL]);
-    expect(body.levels.find((l) => l.level === 'low')?.platformDefault).toBe(SWIFT);
-    expect(body.levels.find((l) => l.level === 'high')?.platformDefault).toBe(DEEP);
-    expect(body.levels.every((l) => l.override === null)).toBe(true);
+    expect(body.runs.state).toBe('ready');
+    expect(body.runs.offered.map((m) => m.id)).toEqual([SWIFT, BALANCED, DEEP, CAREFUL]);
+    expect(runRow(body, 'low')?.inheritedModel).toBe(SWIFT);
+    expect(runRow(body, 'high')?.inheritedModel).toBe(DEEP);
+    expect(body.runs.rows.every((r) => r.model === null)).toBe(true);
 
     await expect(page.getByRole('heading', { name: 'Motir agent', level: 1 })).toBeVisible();
     for (const level of LEVELS) {
-      await expect(levelRow(page, level)).toContainText('Platform default');
-      await expect(levelRow(page, level)).not.toContainText('Override');
+      await expect(levelRow(page, level)).toContainText('Inherits platform default');
+      await expect(levelRow(page, level)).not.toContainText('Project override');
     }
     await expect(levelSelect(page, 'Low')).toContainText(SWIFT);
     await expect(levelSelect(page, 'High')).toContainText(DEEP);
@@ -171,16 +180,16 @@ test('a project overrides Low, Run hosted follows the difficulty, and Low is res
     const res = await saved;
     expect(res.status()).toBe(200);
     const body = (await res.json()) as SettingsBody;
-    expect(body.levels.find((l) => l.level === 'low')?.override).toBe(CAREFUL);
-    await expect(levelRow(page, 'Low')).toContainText('Override');
+    expect(runRow(body, 'low')?.model).toBe(CAREFUL);
+    await expect(levelRow(page, 'Low')).toContainText('Project override');
     await beat();
 
     const reread = settingsRead(page, seed.projectKey, 'GET');
     await page.reload();
     expect((await reread).status()).toBe(200);
     await expect(levelSelect(page, 'Low')).toContainText(CAREFUL);
-    await expect(levelRow(page, 'Low')).toContainText('Override');
-    await expect(levelRow(page, 'High')).toContainText('Platform default');
+    await expect(levelRow(page, 'Low')).toContainText('Project override');
+    await expect(levelRow(page, 'High')).toContainText('Inherits platform default');
   });
 
   await chapter('A Low subtask: Run hosted preselects the project override', async () => {
@@ -214,13 +223,13 @@ test('a project overrides Low, Run hosted follows the difficulty, and Low is res
     await expect(pickerTrigger(page)).toHaveAccessibleDescription('From difficulty: High');
   });
 
-  await chapter('Back in settings, reset Low to the platform default', async () => {
+  await chapter('Back in settings, reset Low to inherit the platform default', async () => {
     const read = settingsRead(page, seed.projectKey, 'GET');
     await page.goto(ROOM);
     expect((await read).status()).toBe(200);
-    await expect(levelRow(page, 'Low')).toContainText('Override');
+    await expect(levelRow(page, 'Low')).toContainText('Project override');
 
-    await levelRow(page, 'Low').getByRole('button', { name: 'Reset to default' }).click();
+    await levelRow(page, 'Low').getByRole('button', { name: 'Reset Low to inherit' }).click();
     await expect(levelSelect(page, 'Low')).toContainText(SWIFT);
     await beat();
 
@@ -229,8 +238,8 @@ test('a project overrides Low, Run hosted follows the difficulty, and Low is res
     const res = await saved;
     expect(res.status()).toBe(200);
     const body = (await res.json()) as SettingsBody;
-    expect(body.levels.find((l) => l.level === 'low')?.override).toBeNull();
-    await expect(levelRow(page, 'Low')).toContainText('Platform default');
-    await expect(levelRow(page, 'Low')).not.toContainText('Override');
+    expect(runRow(body, 'low')?.model).toBeNull();
+    await expect(levelRow(page, 'Low')).toContainText('Inherits platform default');
+    await expect(levelRow(page, 'Low')).not.toContainText('Project override');
   });
 });

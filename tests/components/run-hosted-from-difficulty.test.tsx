@@ -171,6 +171,15 @@ describe('the door opens on the resolved model and says why', () => {
       { source: 'org_level' as const, fromLeaves: true },
       'Organisation default for High, the highest difficulty among its leaves',
     ],
+    // The project's own design-run model (MOTIR-12498) sits above the organisation's.
+    [
+      { source: 'project_design' as const, design: true },
+      'Project design-run model: a design work item',
+    ],
+    [
+      { source: 'project_design' as const, design: true, fromLeaves: true },
+      'Project design-run model: every unfinished leaf is a design work item',
+    ],
     [
       { source: 'org_design' as const, design: true },
       'Organisation design-run model: a design work item',

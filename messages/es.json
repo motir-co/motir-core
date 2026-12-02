@@ -3875,6 +3875,41 @@
         "errorGeneric": "No se ha podido completar, así que no se ha cambiado nada. Vuelve a intentarlo en un momento.",
         "factSwitchedOffBy": "Desactivada",
         "factKeptBy": "Conservada"
+      },
+      "models": {
+        "card": {
+          "title": "Modelo de planificación",
+          "subtitle": "La planificación usa la elección de {org}, o el predeterminado de la plataforma, salvo que este proyecto la anule."
+        },
+        "precedence": "<b>Qué modelo planifica este proyecto</b>, gana la primera coincidencia: la elección de este proyecto → la elección de {org} → el predeterminado de la plataforma.",
+        "unavailableBody": "No se pudo conectar con Motir AI, así que el modelo de planificación no se puede mostrar ni cambiar. No ha cambiado nada. El resto de esta página se sigue guardando.",
+        "modelFor": "Modelo para {function}",
+        "source": {
+          "override": "Anulación del proyecto",
+          "org": "Heredado de la organización",
+          "default": "Heredado de la plataforma",
+          "byDifficulty": "Sigue la dificultad"
+        },
+        "optionInheritedOrg": "Heredado de {org}",
+        "optionInheritedPlatform": "Predeterminado de la plataforma",
+        "byDifficulty": "Sigue la dificultad del elemento de trabajo",
+        "reset": "Restablecer a heredado",
+        "resetAria": "Restablecer {function} a heredado",
+        "staged": "Aún sin guardar",
+        "withdrawnChip": "Ya no se ofrece",
+        "withdrawn": {
+          "org": "La elección de este proyecto, <id>{model}</id>, ya no se ofrece, así que {function} usa la elección de {org}, <mono>{fallback}</mono>. Restablécela para quitarla.",
+          "platform": "La elección de este proyecto, <id>{model}</id>, ya no se ofrece, así que {function} usa el predeterminado de la plataforma, <mono>{fallback}</mono>. Restablécela para quitarla.",
+          "orgRead": "La elección de este proyecto, <id>{model}</id>, ya no se ofrece, así que {function} usa la elección de {org}, <mono>{fallback}</mono>, hasta que un administrador del proyecto la restablezca.",
+          "platformRead": "La elección de este proyecto, <id>{model}</id>, ya no se ofrece, así que {function} usa el predeterminado de la plataforma, <mono>{fallback}</mono>, hasta que un administrador del proyecto la restablezca."
+        },
+        "locked": {
+          "title": "Elegir modelos forma parte de Pro y superiores",
+          "body": "{org} está en {plan}. En Pro y superiores, un administrador del proyecto puede elegir qué modelo planifica este proyecto. Hasta entonces, planifica con el predeterminado de la plataforma.",
+          "bodyNoPlan": "En Pro y superiores, un administrador del proyecto puede elegir qué modelo planifica este proyecto. Hasta entonces, planifica con el predeterminado de la plataforma.",
+          "notApplying": "Las elecciones guardadas de este proyecto se conservan. Vuelven a aplicarse cuando {org} pase a Pro o superior.",
+          "whoChanges": "Un propietario o administrador de {org} puede cambiar su plan."
+        }
       }
     },
     "translation": {
@@ -3934,27 +3969,33 @@
     },
     "hostedAgent": {
       "title": "Agente Motir",
-      "pageDescription": "Qué modelo usa una ejecución del agente Motir. El botón Ejecutar lo preselecciona según la dificultad del elemento de trabajo; quien inicia la ejecución puede elegir otro.",
+      "pageDescription": "Qué modelos usan Motir AI y las ejecuciones del agente Motir en este proyecto. El botón Ejecutar preselecciona el modelo de una ejecución según la dificultad del elemento de trabajo; quien inicia la ejecución puede elegir otro.",
       "card": {
-        "title": "Modelo según la dificultad",
-        "subtitle": "Cada dificultad usa el valor predeterminado de la plataforma, salvo que lo sustituyas. Un elemento de trabajo principal usa el modelo de la dificultad más alta entre sus elementos finales."
+        "title": "Modelos por función",
+        "subtitle": "Cada función usa la elección de {org}, o el predeterminado de la plataforma, salvo que este proyecto la anule."
       },
       "col": {
-        "difficulty": "Dificultad",
+        "function": "Función",
         "model": "Modelo",
         "source": "Origen"
       },
-      "modelFor": "Modelo para {difficulty}",
+      "modelFor": "Modelo para {function}",
       "source": {
-        "default": "Predeterminado de la plataforma",
-        "override": "Personalizado"
+        "override": "Anulación del proyecto",
+        "org": "Heredado de la organización",
+        "default": "Heredado de la plataforma",
+        "byDifficulty": "Sigue la dificultad"
       },
-      "optionDefault": "Predeterminado de la plataforma para {difficulty}",
-      "reset": "Restablecer el predeterminado",
-      "withdrawn": "El modelo guardado, <id>{model}</id>, ya no se ofrece, así que las ejecuciones de dificultad {difficulty} usan el predeterminado de la plataforma. Restablécelo para borrarlo.",
+      "reset": "Restablecer a heredado",
+      "withdrawn": {
+        "org": "La elección de este proyecto, <id>{model}</id>, ya no se ofrece, así que {function} usa la elección de {org}, <mono>{fallback}</mono>. Restablécela para quitarla.",
+        "platform": "La elección de este proyecto, <id>{model}</id>, ya no se ofrece, así que {function} usa el predeterminado de la plataforma, <mono>{fallback}</mono>. Restablécela para quitarla.",
+        "orgRead": "La elección de este proyecto, <id>{model}</id>, ya no se ofrece, así que {function} usa la elección de {org}, <mono>{fallback}</mono>, hasta que un administrador del proyecto la restablezca.",
+        "platformRead": "La elección de este proyecto, <id>{model}</id>, ya no se ofrece, así que {function} usa el predeterminado de la plataforma, <mono>{fallback}</mono>, hasta que un administrador del proyecto la restablezca."
+      },
       "noDifficulty": "Un elemento de trabajo sin dificultad usa el predeterminado de la plataforma, <id>{model}</id>, el modelo que el selector de Ejecutar marca como <b>Predeterminado</b>.",
       "readOnlyBanner": "Solo un administrador del proyecto puede cambiar la configuración del agente Motir.",
-      "unavailableBody": "No se pudo conectar con Motir AI, así que ahora no se pueden mostrar ni cambiar los modelos del agente Motir. Las ejecuciones del agente Motir están desactivadas hasta que responda.",
+      "unavailableBody": "No se pudo conectar con Motir AI, así que no se muestra ningún modelo y no se puede cambiar ninguno. No ha cambiado nada.",
       "emptyBody": "Ahora mismo ningún modelo puede ejecutar un elemento de trabajo en el agente Motir, así que no hay nada que elegir.",
       "savedTitle": "Configuración del agente Motir guardada",
       "savedDesc": "Las nuevas ejecuciones del agente Motir usan estos modelos.",
@@ -3963,6 +4004,26 @@
       "autoFix": {
         "label": "Corregir un pull request en rojo en el Agente propio del elemento de trabajo.",
         "help": "Cuando un pull request se pone en rojo y la última ejecución del elemento de trabajo fue en un Agente con la sesión iniciada y en marcha, Motir inicia la corrección en ese Agente. Desactivado (el valor predeterminado), nada se inicia por sí solo."
+      },
+      "group": {
+        "assist": {
+          "title": "Motir AI",
+          "list": "Guide, Debug y Ask. Se eligen de la lista de modelos de planificación de la plataforma"
+        }
+      },
+      "optionInheritedOrg": "Heredado de {org}",
+      "optionInheritedPlatform": "Predeterminado de la plataforma",
+      "byDifficulty": "Sigue la dificultad del elemento de trabajo",
+      "resetAria": "Restablecer {function} a heredado",
+      "staged": "Aún sin guardar",
+      "withdrawnChip": "Ya no se ofrece",
+      "precedence": "<b>Qué modelo usa un trabajo</b>, gana la primera coincidencia: la elección de la persona en Ejecutar (solo ejecuciones) → la elección de este proyecto → la elección de {org} → el predeterminado de la plataforma.",
+      "locked": {
+        "title": "Elegir modelos forma parte de Pro y superiores",
+        "body": "{org} está en {plan}. En Pro y superiores, un administrador del proyecto puede elegir qué modelo usa cada función de Motir AI y cada ejecución en este proyecto. Hasta entonces, este proyecto usa los predeterminados de la plataforma.",
+        "bodyNoPlan": "En Pro y superiores, un administrador del proyecto puede elegir qué modelo usa cada función de Motir AI y cada ejecución en este proyecto. Hasta entonces, este proyecto usa los predeterminados de la plataforma.",
+        "notApplying": "Las elecciones guardadas de este proyecto se conservan. Vuelven a aplicarse cuando {org} pase a Pro o superior.",
+        "whoChanges": "Un propietario o administrador de {org} puede cambiar su plan."
       }
     },
     "connectedApps": {
@@ -16594,6 +16655,8 @@
         "overrideFromLeaves": "Valor del proyecto para <b>{difficulty}</b>, la mayor dificultad entre sus hojas",
         "orgLevel": "Valor de la organización para <b>{difficulty}</b>",
         "orgLevelFromLeaves": "Valor de la organización para <b>{difficulty}</b>, la mayor dificultad entre sus hojas",
+        "projectDesign": "<b>Modelo de ejecución de diseño del proyecto</b>: un elemento de diseño",
+        "projectDesignFromLeaves": "<b>Modelo de ejecución de diseño del proyecto</b>: cada hoja sin terminar es un elemento de diseño",
         "orgDesign": "<b>Modelo de ejecución de diseño de la organización</b>: un elemento de diseño",
         "orgDesignFromLeaves": "<b>Modelo de ejecución de diseño de la organización</b>: cada hoja sin terminar es un elemento de diseño",
         "platformDesign": "<b>Modelo de ejecución de diseño</b>: un elemento de diseño",

@@ -131,6 +131,7 @@ describe('orgHostedModelResolutionService.readOrgLayer', () => {
       organizationId: fx.workspace.organizationId,
       qualifies: false,
       layer: null,
+      project: null,
     });
     expect(tierCalls).toBe(0);
   });
@@ -201,7 +202,7 @@ describe('resolveForWorkItem with the org layer', () => {
     });
   });
 
-  it('a design leaf runs on the org design-run model, ahead of the project override', async () => {
+  it("a design leaf runs on the org design-run model, ahead of the project's LEVEL override", async () => {
     const fx = await makeWorkItemFixture();
     await setOrg(fx, { hostedDesignModel: FABLE });
     await service.update(fx.projectIdentifier, { low: GLM }, ctxFor(fx));
@@ -268,19 +269,32 @@ describe('the picker read and the project room', () => {
     const fx = await makeWorkItemFixture();
     await setOrg(fx, { hostedModelHigh: FABLE, hostedModelLow: 'withdrawn-model' });
     const dto = await service.get(fx.projectIdentifier, ctxFor(fx));
-    const level = (l: string) => dto.levels.find((x) => x.level === l)!;
+    if (dto.runs.state !== 'ready') throw new Error('runs not ready');
+    const rows = dto.runs.rows;
+    const level = (l: string) => rows.find((x) => x.key === l)!;
     expect(level('high')).toMatchObject({
-      platformDefault: FABLE,
-      inheritedFrom: 'organization',
-      effective: FABLE,
-      source: 'org_level',
+      inheritedModel: FABLE,
+      inheritedSource: 'org',
+      effectiveModel: FABLE,
+      effectiveSource: 'org',
     });
     // A withdrawn org value is skipped: the platform level shows through.
     expect(level('low')).toMatchObject({
-      platformDefault: SONNET,
-      inheritedFrom: 'platform',
-      source: 'platform_level',
+      inheritedModel: SONNET,
+      inheritedSource: 'platform',
+      effectiveSource: 'platform',
     });
-    expect(level('medium')).toMatchObject({ inheritedFrom: 'platform' });
+    expect(level('medium')).toMatchObject({ inheritedSource: 'platform' });
+  });
+
+  it('a project with its own choices asks for the tier even when the org stored none (MOTIR-12498)', async () => {
+    const fx = await makeWorkItemFixture();
+    await adminDb.project.update({ where: { id: fx.projectId }, data: { hostedModelHigh: GLM } });
+    const item = await leaf(fx, 'high', 'code');
+    expect(await service.resolveForWorkItem(item.id, ctxFor(fx))).toMatchObject({
+      model: GLM,
+      source: 'override',
+    });
+    expect(tierCalls).toBe(1);
   });
 });

@@ -2,52 +2,111 @@ import type { WorkItemDifficultyDto } from '@/lib/dto/workItems';
 import type { HostedModelSource } from '@/lib/hosted/resolveHostedModel';
 import type { AgentCapacityReason } from '@/lib/hostedRuns/capacityReasons';
 
-// DTOs for a project's HOSTED-AGENT settings (Story MOTIR-6989 · MOTIR-6993): the
-// model a hosted run uses for each leaf difficulty, what the project overrode,
-// and what motir-ai's platform default is. The shape the settings room
-// (MOTIR-6995) reads and `GET /api/projects/[key]/hosted-agent-settings` answers.
+// DTOs for a project's MODEL OVERRIDES (Story MOTIR-6989 · MOTIR-6993, widened by
+// MOTIR-12498): for every function the organisation's AI models room names, the
+// project's own choice, what it inherits and what a job really uses. The shape
+// `GET /api/projects/[key]/hosted-agent-settings` answers and two rooms read — the
+// Motir agent room (Guide · Debug · Ask and every run function) and the AI planning
+// room's Planning model card (Planning), design MOTIR-12497.
 
-/** One difficulty level's row. */
-export interface HostedAgentLevelSettingDto {
-  level: WorkItemDifficultyDto;
-  /** The project's saved override, or null for "use the platform default". */
-  override: string | null;
-  /** Whether that override is on motir-ai's offered list right now. `true` when
-   *  there is no override, so the flag reads "nothing to warn about". */
-  overrideOffered: boolean;
-  /** What the level INHERITS without a project override (MOTIR-10843): the
-   *  organisation's own choice while it qualifies and it is offered, else motir-ai's
-   *  platform default — null when neither is offered. */
-  platformDefault: string | null;
-  /** Where `platformDefault` comes from. */
-  inheritedFrom: 'organization' | 'platform';
-  /** The model a hosted run on a leaf of this level uses, or null when nothing is offered. */
-  effective: string | null;
-  /** Why `effective` won; null when nothing is offered. */
-  source: HostedModelSource | null;
+/** The planning-side functions, in the rooms' order. Planning sits on AI planning. */
+export const PROJECT_PLANNER_MODEL_KEYS = ['planning', 'guide', 'debug', 'ask'] as const;
+export type ProjectPlannerModelKeyDto = (typeof PROJECT_PLANNER_MODEL_KEYS)[number];
+
+/** The run-side functions, in the Motir agent room's order. */
+export const PROJECT_RUN_MODEL_KEYS = [
+  'review',
+  'trivial',
+  'low',
+  'medium',
+  'high',
+  'design',
+] as const;
+export type ProjectRunModelKeyDto = (typeof PROJECT_RUN_MODEL_KEYS)[number];
+
+export type ProjectModelKeyDto = ProjectPlannerModelKeyDto | ProjectRunModelKeyDto;
+
+export const PROJECT_MODEL_KEYS: readonly ProjectModelKeyDto[] = [
+  ...PROJECT_PLANNER_MODEL_KEYS,
+  ...PROJECT_RUN_MODEL_KEYS,
+];
+
+export function isProjectModelKey(value: unknown): value is ProjectModelKeyDto {
+  return typeof value === 'string' && (PROJECT_MODEL_KEYS as readonly string[]).includes(value);
 }
 
-/** One model motir-ai offers, with its provider — the room's select labels it
- *  `id` + `provider`, Run hosted's labelling (MOTIR-6995). */
+export function isProjectPlannerModelKey(value: unknown): value is ProjectPlannerModelKeyDto {
+  return (
+    typeof value === 'string' && (PROJECT_PLANNER_MODEL_KEYS as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * Where a row's model comes from: this project's stored choice, its organisation's,
+ * the platform's, or — the Design run row only, with no choice at any layer — the
+ * work item's difficulty, which a settings row does not have.
+ */
+export type ProjectModelSourceDto = 'project' | 'org' | 'platform' | 'by_difficulty';
+
+/** One function's row while the organisation qualifies. */
+export interface ProjectModelRowDto {
+  key: ProjectModelKeyDto;
+  /** The project's stored choice, or null when it inherits. */
+  model: string | null;
+  /** True only for a stored choice its list no longer offers. */
+  withdrawn: boolean;
+  /** What a job of this function on this project uses; null when nothing is offered
+   *  (or, for Design run, when it follows the difficulty). */
+  effectiveModel: string | null;
+  effectiveSource: ProjectModelSourceDto | null;
+  /** What the function would use with no project choice — the menu marks it, and
+   *  choosing it is a reset. */
+  inheritedModel: string | null;
+  inheritedSource: Exclude<ProjectModelSourceDto, 'project'> | null;
+}
+
+/** One model a list offers, with its provider. */
 export interface HostedAgentOfferedModelDto {
   id: string;
   provider: string;
 }
 
+/**
+ * One list's read — three states, each built on its own, as the organisation room's
+ * (`lib/dto/orgAiModels.ts`):
+ * - `ready` — the organisation qualifies: every row and the models it may pick from;
+ *   `canEdit` from `ai:configure`.
+ * - `locked` — it does not: whether this project has kept choices on the list, and
+ *   NO model id anywhere.
+ * - `unreadable` — the tier or the offer could not be read.
+ */
+export type ProjectModelListDto =
+  | {
+      state: 'ready';
+      canEdit: boolean;
+      rows: ProjectModelRowDto[];
+      offered: HostedAgentOfferedModelDto[];
+    }
+  | { state: 'locked'; keptChoices: boolean }
+  | { state: 'unreadable' };
+
 export interface ProjectHostedAgentSettingsDto {
-  /** The four levels, easiest first (`WORK_ITEM_DIFFICULTIES`' order). */
-  levels: HostedAgentLevelSettingDto[];
-  /** The offered bare model ids — the only values an override may take. */
-  offeredModels: string[];
-  /** The same list with each model's provider, in motir-ai's order (MOTIR-6995). */
-  offered: HostedAgentOfferedModelDto[];
-  /** What a leaf with NO difficulty runs on: motir-ai's single default, else the first offered. */
-  noDifficulty: { effective: string | null; source: HostedModelSource | null };
+  /** For the rooms' copy only ("{org}'s choice", "{org} is on {plan}"). */
+  organization: { name: string; planName: string | null };
+  /** Planning — the AI planning room's card. */
+  planning: ProjectModelListDto;
+  /** Guide · Debug · Ask — the Motir agent room's Motir AI group. */
+  assist: ProjectModelListDto;
+  /** Review agent · Trivial · Low · Medium · High · Design run. */
+  runs: ProjectModelListDto;
+  /** What a leaf with NO difficulty runs on (motir-ai's single default, else the first
+   *  offered); null when the run offer could not be read. */
+  noDifficulty: { effective: string | null; source: HostedModelSource | null } | null;
 }
 
-/** A partial patch: an absent level is untouched, `null` resets it to the platform default. */
+/** A partial patch: an absent key is untouched, `null` resets it to inherit. */
 export type UpdateProjectHostedAgentSettingsInput = Partial<
-  Record<WorkItemDifficultyDto, string | null>
+  Record<ProjectModelKeyDto, string | null>
 >;
 
 /** A card's resolved model and the difficulty it was resolved from. */

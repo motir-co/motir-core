@@ -24,6 +24,7 @@ import { SettingsCard } from '@/components/settings/SettingsCard';
 import { SwitchRow } from '@/components/settings/SwitchRow';
 import { FinalCheckSettingAnchor } from './FinalCheckSettingAnchor';
 import { PlanningCadenceField } from './PlanningCadenceField';
+import { PlanningModelCard, usePlanningModel } from './PlanningModelCard';
 import { useToast } from '@/components/ui/Toast';
 import {
   AI_AUTO_PLAN_THRESHOLD_MAX,
@@ -57,10 +58,13 @@ import type { PlanningCadence } from '@/lib/ai/planningCadence';
 //   * AI sprint planning — aiSprintPlanningEnabled + aiSprintLengthDays
 //   * Planner            — aiGenerateExplanations (the Story-7.4 column
 //                          SURFACED here, never duplicated) + the
-//                          data-practice callout. NO model control: the model
-//                          that plans is a platform setting, never a project one
-//                          (MOTIR-7228; design-notes AMENDMENT 2026-10, which
-//                          also re-argues why the callout stays on this card)
+//                          data-practice callout (design-notes AMENDMENT 2026-10
+//                          argues why the callout stays on this card)
+//   * Planning model     — the project's override of its organisation's planning
+//                          model (MOTIR-12498, design-notes AMENDMENT 2026-12,
+//                          which reverses 2026-10's "no model control"). Its own
+//                          read and write (`./PlanningModelCard`); its staged
+//                          change joins this page's one footer
 //   * Planning mistakes  — aiRecordPlanningMistakes (Story MOTIR-3331 ·
 //                          MOTIR-3352)
 //
@@ -236,16 +240,47 @@ export function AiPlanningSettingsEditor({
     AI_SPRINT_LENGTH_DAYS_MAX,
   );
   const valid = thresholdValid && sprintLengthValid;
-  const dirty = !aiSettingsEqual(working, committed);
-  const canSave = isAdmin && !locked && dirty && valid && !saving;
+  const model = usePlanningModel(projectKey);
+  const settingsDirty = !aiSettingsEqual(working, committed);
+  const dirty = settingsDirty || model.dirty;
+  const canSave = isAdmin && dirty && valid && !saving && (!settingsDirty || !locked);
 
+  const { cancel: cancelModel, save: saveModel } = model;
   const reset = useCallback(() => {
     setWorking(committed);
     setServerError(null);
-  }, [committed]);
+    cancelModel();
+  }, [committed, cancelModel]);
+
+  // The Planning model card's staged change saves on its own door, beside the
+  // settings PATCH; a settings-only or model-only save sends just the one.
+  const saveModelOnly = useCallback(() => {
+    setSaving(true);
+    void saveModel().then((ok) => {
+      setSaving(false);
+      toast(
+        ok
+          ? {
+              variant: 'success',
+              title: t('aiPlanning.savedTitle'),
+              description: t('aiPlanning.savedDesc', { project: projectName }),
+            }
+          : {
+              variant: 'error',
+              title: t('aiPlanning.errorTitle'),
+              description: t('aiPlanning.saveError'),
+            },
+      );
+    });
+  }, [saveModel, toast, t, projectName]);
 
   const save = useCallback(() => {
-    if (!isAdmin || locked || !valid) return;
+    if (!isAdmin || !valid) return;
+    if (!settingsDirty) {
+      saveModelOnly();
+      return;
+    }
+    if (locked) return;
     const prev = committed;
     const next = working;
     // Optimistic: the committed snapshot flips now; reconcile / revert on the
@@ -270,7 +305,16 @@ export function AiPlanningSettingsEditor({
     })
       .then(async (res) => {
         if (res.ok) {
+          const modelSaved = await saveModel();
           setSaving(false);
+          if (!modelSaved) {
+            toast({
+              variant: 'error',
+              title: t('aiPlanning.errorTitle'),
+              description: t('aiPlanning.saveError'),
+            });
+            return;
+          }
           toast({
             variant: 'success',
             title: t('aiPlanning.savedTitle'),
@@ -306,7 +350,20 @@ export function AiPlanningSettingsEditor({
           description: t('aiPlanning.saveError'),
         });
       });
-  }, [isAdmin, locked, valid, committed, working, projectKey, projectName, t, toast]);
+  }, [
+    isAdmin,
+    locked,
+    valid,
+    settingsDirty,
+    saveModelOnly,
+    saveModel,
+    committed,
+    working,
+    projectKey,
+    projectName,
+    t,
+    toast,
+  ]);
 
   const notConnected = !aiConfigured ? <NotConnectedBanner /> : null;
 
@@ -450,6 +507,7 @@ export function AiPlanningSettingsEditor({
 
       {/* ── Card 3 · Planner ───────────────────────────────────────────────── */}
       <SettingsCard
+        testId="ai-planning-planner"
         icon={<Bot className="size-[17px]" aria-hidden />}
         title={t('aiPlanning.planner.title')}
         subtitle={t('aiPlanning.planner.subtitle')}
@@ -557,6 +615,9 @@ export function AiPlanningSettingsEditor({
           ) : null}
         </Callout>
       </SettingsCard>
+
+      {/* ── Card 3½ · Planning model (MOTIR-12498; saves through the footer) ── */}
+      <PlanningModelCard state={model} isAdmin={isAdmin} saving={saving} />
 
       {/* ── Card 4 · Planning mistakes (+ the shared footer) ────────────────── */}
       <SettingsCard

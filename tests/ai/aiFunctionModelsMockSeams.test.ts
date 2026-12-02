@@ -8,9 +8,11 @@ import {
   getAgentModels,
   getOrgPlannerModelOverrides,
   getPlannerModelSettings,
+  getProjectPlannerModelOverrides,
   getRunModelDefaults,
   setOrgPlannerModelOverride,
   setPlannerFunctionModel,
+  setProjectPlannerModelOverrides,
   setRunModelDefault,
 } from '@/lib/ai/motirAiClient';
 import {
@@ -346,5 +348,112 @@ describe('the hosted-run seam: run-model defaults, the tier read and unavailable
     expect(await fetchOrgTiers([PRO_ORG])).toBeNull();
     // The offer degrades rather than throws: the picker's unavailable face.
     expect(await getAgentModels()).toMatchObject({ state: 'unavailable' });
+  });
+});
+
+describe('the planner-model seam: one project’s overrides (MOTIR-12498)', () => {
+  const at = (coreOrganizationId: string, coreProjectId = 'proj_1') => ({
+    coreOrganizationId,
+    coreWorkspaceId: 'ws_1',
+    coreProjectId,
+  });
+
+  it('inherits the org’s answer, stores a batch, and applies it above the org', async () => {
+    await setOrgPlannerModelOverride(PRO_ORG, {
+      function: 'guide',
+      model: SONNET,
+      actorCoreUserId: 'u_owner',
+    });
+    const before = await getProjectPlannerModelOverrides(at(PRO_ORG));
+    expect(before.qualifies).toBe(true);
+    expect(before.functions.find((f) => f.function === 'guide')).toEqual({
+      function: 'guide',
+      override: null,
+      inherited: { model: SONNET, source: 'org' },
+      effective: { model: SONNET, source: 'org' },
+    });
+
+    const written = await setProjectPlannerModelOverrides(at(PRO_ORG), {
+      changes: [
+        { function: 'planning', model: SONNET },
+        { function: 'guide', model: OPUS },
+      ],
+      actorCoreUserId: 'u_admin',
+    });
+    expect(written.changes).toEqual([
+      expect.objectContaining({ function: 'planning', previousModel: null, model: SONNET }),
+      expect.objectContaining({ function: 'guide', previousModel: null, model: OPUS }),
+    ]);
+    const after = await getProjectPlannerModelOverrides(at(PRO_ORG));
+    expect(after.functions.find((f) => f.function === 'guide')).toMatchObject({
+      override: { model: OPUS, offered: true, updatedByCoreUserId: 'u_admin' },
+      inherited: { model: SONNET, source: 'org' },
+      effective: { model: OPUS, source: 'project' },
+    });
+    // Another project of the same org is untouched.
+    const other = await getProjectPlannerModelOverrides(at(PRO_ORG, 'proj_2'));
+    expect(other.functions.every((f) => f.override === null)).toBe(true);
+
+    const cleared = await setProjectPlannerModelOverrides(at(PRO_ORG), {
+      changes: [{ function: 'guide', model: null }],
+      actorCoreUserId: 'u_admin',
+    });
+    expect(cleared.changes[0]).toMatchObject({ previousModel: OPUS, model: null });
+    expect(
+      read<PlannerModelFixture>(plannerPath).projectOverrides?.['proj_1']?.guide,
+    ).toBeUndefined();
+  });
+
+  it('below the tier: a stored choice is kept but not applied, and a write is refused', async () => {
+    const fixture = structuredClone(PLANNER);
+    fixture.projectOverrides = { proj_1: { planning: { model: SONNET } } };
+    write(plannerPath, fixture);
+    const r = await getProjectPlannerModelOverrides(at(STANDARD_ORG));
+    expect(r.qualifies).toBe(false);
+    expect(r.functions.find((f) => f.function === 'planning')).toMatchObject({
+      override: { model: SONNET, offered: true },
+      effective: { model: OPUS, source: 'audience' },
+    });
+    await expect(
+      setProjectPlannerModelOverrides(at(STANDARD_ORG), {
+        changes: [{ function: 'planning', model: OPUS }],
+        actorCoreUserId: 'u_admin',
+      }),
+    ).rejects.toBeInstanceOf(OrgModelChoiceNotQualifiedError);
+  });
+
+  it('an unoffered or unreachable model refuses the whole batch and writes nothing', async () => {
+    await expect(
+      setProjectPlannerModelOverrides(at(PRO_ORG), {
+        changes: [
+          { function: 'planning', model: SONNET },
+          { function: 'ask', model: 'not-a-model' },
+        ],
+        actorCoreUserId: 'u_admin',
+      }),
+    ).rejects.toBeInstanceOf(PlannerModelNotOfferedError);
+    await expect(
+      setProjectPlannerModelOverrides(at(PRO_ORG), {
+        changes: [{ function: 'debug', model: GLM }],
+        actorCoreUserId: 'u_admin',
+      }),
+    ).rejects.toBeInstanceOf(PlannerModelUnreachableError);
+    expect(read<PlannerModelFixture>(plannerPath).projectOverrides).toBeUndefined();
+    await expect(
+      setProjectPlannerModelOverrides(at(PRO_ORG), { changes: [], actorCoreUserId: 'u_admin' }),
+    ).rejects.toBeInstanceOf(PlannerModelNotOfferedError);
+  });
+
+  it('motir-ai down answers unavailable on both doors', async () => {
+    write(plannerPath, { ...structuredClone(PLANNER), unavailable: true });
+    await expect(getProjectPlannerModelOverrides(at(PRO_ORG))).rejects.toBeInstanceOf(
+      MotirAiUnavailableError,
+    );
+    await expect(
+      setProjectPlannerModelOverrides(at(PRO_ORG), {
+        changes: [{ function: 'planning', model: OPUS }],
+        actorCoreUserId: 'u_admin',
+      }),
+    ).rejects.toBeInstanceOf(MotirAiUnavailableError);
   });
 });

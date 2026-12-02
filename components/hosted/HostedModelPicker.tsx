@@ -41,7 +41,7 @@ import type { HostedModel, HostedModelsState, HostedResolvedModel } from './host
 
 /** The line's message key — a leaf's own difficulty or a parent's leaves', and who
  *  chose: the project, the organisation (MOTIR-10843) or the platform, or the
- *  design-run model of the organisation or the platform. */
+ *  design-run model of the project (MOTIR-12498), the organisation or the platform. */
 type ProvenanceKey =
   | 'fromDifficulty'
   | 'override'
@@ -49,6 +49,8 @@ type ProvenanceKey =
   | 'overrideFromLeaves'
   | 'orgLevel'
   | 'orgLevelFromLeaves'
+  | 'projectDesign'
+  | 'projectDesignFromLeaves'
   | 'orgDesign'
   | 'orgDesignFromLeaves'
   | 'platformDesign'
@@ -56,6 +58,8 @@ type ProvenanceKey =
 
 function provenanceKey(r: HostedResolvedModel): ProvenanceKey {
   switch (r.source) {
+    case 'project_design':
+      return r.fromLeaves ? 'projectDesignFromLeaves' : 'projectDesign';
     case 'org_design':
       return r.fromLeaves ? 'orgDesignFromLeaves' : 'orgDesign';
     case 'platform_design':

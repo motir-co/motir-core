@@ -3875,6 +3875,41 @@
         "errorGeneric": "操作未完成，因此未做任何變更。請稍後再試。",
         "factSwitchedOffBy": "已關閉",
         "factKeptBy": "已保留"
+      },
+      "models": {
+        "card": {
+          "title": "规划模型",
+          "subtitle": "除非此项目覆盖，规划使用 {org} 的选择或平台默认模型。"
+        },
+        "precedence": "<b>规划此项目的模型</b>，以第一个匹配项为准：此项目的选择 → {org} 的选择 → 平台默认模型。",
+        "unavailableBody": "无法连接 Motir AI，因此无法显示或更改规划模型。没有任何更改。此页面的其余设置仍可保存。",
+        "modelFor": "{function} 的模型",
+        "source": {
+          "override": "项目覆盖",
+          "org": "继承自组织",
+          "default": "继承平台默认",
+          "byDifficulty": "跟随难度"
+        },
+        "optionInheritedOrg": "继承自 {org}",
+        "optionInheritedPlatform": "平台默认",
+        "byDifficulty": "跟随工作项的难度",
+        "reset": "恢复为继承",
+        "resetAria": "将 {function} 恢复为继承",
+        "staged": "尚未保存",
+        "withdrawnChip": "已不再提供",
+        "withdrawn": {
+          "org": "此项目的选择 <id>{model}</id> 已不再提供，因此 {function} 使用 {org} 的选择 <mono>{fallback}</mono>。恢复为继承即可清除。",
+          "platform": "此项目的选择 <id>{model}</id> 已不再提供，因此 {function} 使用平台默认模型 <mono>{fallback}</mono>。恢复为继承即可清除。",
+          "orgRead": "此项目的选择 <id>{model}</id> 已不再提供，因此在项目管理员重置之前，{function} 使用 {org} 的选择 <mono>{fallback}</mono>。",
+          "platformRead": "此项目的选择 <id>{model}</id> 已不再提供，因此在项目管理员重置之前，{function} 使用平台默认模型 <mono>{fallback}</mono>。"
+        },
+        "locked": {
+          "title": "选择模型属于 Pro 及以上套餐",
+          "body": "{org} 当前使用 {plan} 套餐。在 Pro 及以上套餐中，项目管理员可以选择规划此项目的模型。在此之前，它使用平台默认模型进行规划。",
+          "bodyNoPlan": "在 Pro 及以上套餐中，项目管理员可以选择规划此项目的模型。在此之前，它使用平台默认模型进行规划。",
+          "notApplying": "此项目已保存的选择会被保留。{org} 升级到 Pro 或更高套餐后将再次生效。",
+          "whoChanges": "{org} 的所有者或管理员可以更改其套餐。"
+        }
       }
     },
     "translation": {
@@ -3934,27 +3969,33 @@
     },
     "hostedAgent": {
       "title": "Motir 智能体",
-      "pageDescription": "Motir 智能体运行使用哪个模型。“运行”按钮会根据工作项的难度预选模型；发起运行的人仍可以选择其他模型。",
+      "pageDescription": "此项目中 Motir AI 和 Motir 智能体运行使用的模型。“运行”按钮会根据工作项的难度预先选择运行的模型；发起运行的人仍可选择其他模型。",
       "card": {
-        "title": "按难度选择模型",
-        "subtitle": "除非你覆盖，否则每个难度都使用平台默认模型。父工作项使用其叶子工作项中最高难度对应的模型。"
+        "title": "按功能设置模型",
+        "subtitle": "除非此项目覆盖，每项功能都使用 {org} 的选择或平台默认模型。"
       },
       "col": {
-        "difficulty": "难度",
+        "function": "功能",
         "model": "模型",
         "source": "来源"
       },
-      "modelFor": "{difficulty}难度的模型",
+      "modelFor": "{function} 的模型",
       "source": {
-        "default": "平台默认",
-        "override": "覆盖"
+        "override": "项目覆盖",
+        "org": "继承自组织",
+        "default": "继承平台默认",
+        "byDifficulty": "跟随难度"
       },
-      "optionDefault": "{difficulty}难度的平台默认",
-      "reset": "恢复默认",
-      "withdrawn": "已保存的模型 <id>{model}</id> 已不再提供，因此{difficulty}难度的运行使用平台默认模型。恢复默认即可清除它。",
+      "reset": "恢复为继承",
+      "withdrawn": {
+        "org": "此项目的选择 <id>{model}</id> 已不再提供，因此 {function} 使用 {org} 的选择 <mono>{fallback}</mono>。恢复为继承即可清除。",
+        "platform": "此项目的选择 <id>{model}</id> 已不再提供，因此 {function} 使用平台默认模型 <mono>{fallback}</mono>。恢复为继承即可清除。",
+        "orgRead": "此项目的选择 <id>{model}</id> 已不再提供，因此在项目管理员重置之前，{function} 使用 {org} 的选择 <mono>{fallback}</mono>。",
+        "platformRead": "此项目的选择 <id>{model}</id> 已不再提供，因此在项目管理员重置之前，{function} 使用平台默认模型 <mono>{fallback}</mono>。"
+      },
       "noDifficulty": "没有难度的工作项使用平台默认模型 <id>{model}</id>——即“运行”选择器标记为<b>默认</b>的模型。",
       "readOnlyBanner": "只有项目管理员可以更改 Motir 智能体设置。",
-      "unavailableBody": "无法连接 Motir AI，因此暂时无法显示或更改 Motir 智能体模型。在它恢复响应之前，Motir 智能体运行不可用。",
+      "unavailableBody": "无法连接 Motir AI，因此不显示任何模型，也无法更改。没有任何更改。",
       "emptyBody": "目前没有模型可以在 Motir 智能体中运行工作项，因此没有可选的模型。",
       "savedTitle": "Motir 智能体设置已保存",
       "savedDesc": "新的 Motir 智能体运行将使用这些模型。",
@@ -3963,6 +4004,26 @@
       "autoFix": {
         "label": "在工作项自己的智能体中修复未通过的拉取请求。",
         "help": "当拉取请求的检查未通过，且该工作项上一次运行所在的智能体已登录并在线时，Motir 会在该智能体中启动修复。关闭（默认）时，不会自动启动任何修复。"
+      },
+      "group": {
+        "assist": {
+          "title": "Motir AI",
+          "list": "Guide、Debug 和 Ask。从平台的规划模型列表中选择"
+        }
+      },
+      "optionInheritedOrg": "继承自 {org}",
+      "optionInheritedPlatform": "平台默认",
+      "byDifficulty": "跟随工作项的难度",
+      "resetAria": "将 {function} 恢复为继承",
+      "staged": "尚未保存",
+      "withdrawnChip": "已不再提供",
+      "precedence": "<b>作业使用哪个模型</b>，以第一个匹配项为准：本人在“运行”中的选择（仅限运行）→ 此项目的选择 → {org} 的选择 → 平台默认模型。",
+      "locked": {
+        "title": "选择模型属于 Pro 及以上套餐",
+        "body": "{org} 当前使用 {plan} 套餐。在 Pro 及以上套餐中，项目管理员可以选择此项目中每项 Motir AI 功能和每次运行使用的模型。在此之前，此项目使用平台默认模型。",
+        "bodyNoPlan": "在 Pro 及以上套餐中，项目管理员可以选择此项目中每项 Motir AI 功能和每次运行使用的模型。在此之前，此项目使用平台默认模型。",
+        "notApplying": "此项目已保存的选择会被保留。{org} 升级到 Pro 或更高套餐后将再次生效。",
+        "whoChanges": "{org} 的所有者或管理员可以更改其套餐。"
       }
     },
     "connectedApps": {
@@ -16585,6 +16646,8 @@
         "overrideFromLeaves": "项目为<b>{difficulty}</b>难度设置的模型（其子项中的最高难度）",
         "orgLevel": "组织为<b>{difficulty}</b>难度设置的默认模型",
         "orgLevelFromLeaves": "组织为<b>{difficulty}</b>难度设置的默认模型（其子项中的最高难度）",
+        "projectDesign": "<b>项目的设计运行模型</b>：设计类工作项",
+        "projectDesignFromLeaves": "<b>项目的设计运行模型</b>：所有未完成的子项都是设计类工作项",
         "orgDesign": "<b>组织的设计运行模型</b>：设计类工作项",
         "orgDesignFromLeaves": "<b>组织的设计运行模型</b>：所有未完成的子项都是设计类工作项",
         "platformDesign": "<b>设计运行模型</b>：设计类工作项",

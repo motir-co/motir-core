@@ -3,6 +3,7 @@ import { test, expect } from './_helpers/promoted-regression';
 import { resetDatabase } from './_helpers/db-reset';
 import { signIn } from './_helpers/shell-session';
 import { seedHostedRun, type HostedRunSeed } from './_helpers/hosted-run-seed';
+import { setProjectOrgTier } from './_helpers/org-tier';
 import {
   fakeContainerCount,
   fakeContainerForRun,
@@ -203,6 +204,8 @@ test('a project whose High override names DeepSeek opens a High card on it and r
     `HDO${Date.now().toString(36)}`,
   );
   const leaf = await card(seed, 'Reconcile rounding across ledgers', 'high');
+  // A project's model choices apply only while its organisation qualifies (MOTIR-12498).
+  await setProjectOrgTier(seed.projectId, 'pro');
   await signIn(page, seed.email, seed.password);
 
   // The override through the settings room's own route (the room itself is

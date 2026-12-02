@@ -52,7 +52,11 @@ import { approvalGateRepository } from '@/lib/repositories/approvalGateRepositor
 import { dispatchRunEventRepository } from '@/lib/repositories/dispatchRunEventRepository';
 import { dispatchRunRepository } from '@/lib/repositories/dispatchRunRepository';
 import { workItemLinkRepository } from '@/lib/repositories/workItemLinkRepository';
-import { projectRepository } from '@/lib/repositories/projectRepository';
+import {
+  projectRepository,
+  type ProjectHostedModelOverridesRow,
+} from '@/lib/repositories/projectRepository';
+import { toProjectHostedModelLayer } from '@/lib/mappers/projectHostedAgentSettingsMappers';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { agentInstanceRunService } from '@/lib/services/agentInstanceRunService';
@@ -1090,18 +1094,14 @@ async function startReview(
   /* v8 ignore stop */
   const { item, project } = target;
 
-  // The review's model (MOTIR-10843): the organisation's review-agent model while
-  // it qualifies, else the platform review-agent model, else the run default. A
-  // chosen id goes through `preflight`'s `assertOffered` and capacity check like a
-  // build run's.
+  // The review's model (MOTIR-10843, MOTIR-12498): the project's review-agent model,
+  // then the organisation's, while the org qualifies, else the platform review-agent
+  // model, else the run default. A chosen id goes through `preflight`'s
+  // `assertOffered` and capacity check like a build run's.
   // A model the presser picked (MOTIR-11944) is taken through the same pre-flight, which
   // refuses one that is not offered (`HostedModelNotOfferedError`) before anything opens.
   const picked = input.model?.trim();
-  const reviewModel = picked
-    ? picked
-    : await hostedRunModelService.reviewModelFor(
-        (await orgHostedModelResolutionService.readOrgLayer(ctx)).layer,
-      );
+  const reviewModel = picked ? picked : await reviewModelForProject(project, ctx);
   const checked = await preflight({ model: reviewModel }, project.id, [item.id], ctx, 'read');
 
   // Two presses racing past the read above both reach this open with the SAME key
@@ -1651,4 +1651,17 @@ function bootFailureDetail(outcome: HostedAgentContainerOutcome): string {
   /* v8 ignore next -- boot() ends admission, pull and provision failures only; a SETTLED container is poll()'s, never boot()'s */
   if (outcome.outcome === 'settled') return `the container ended at boot (${outcome.reason})`;
   return `${outcome.outcome}: ${outcome.detail}`;
+}
+
+/** The review model for a project with nobody's pick: its own review-agent choice and
+ *  then its org's, each only while the org qualifies (MOTIR-12498). */
+async function reviewModelForProject(
+  project: ProjectHostedModelOverridesRow,
+  ctx: ServiceContext,
+): Promise<string | undefined> {
+  const layers = await orgHostedModelResolutionService.readOrgLayer(
+    ctx,
+    toProjectHostedModelLayer(project),
+  );
+  return hostedRunModelService.reviewModelFor(layers.layer, layers.project);
 }

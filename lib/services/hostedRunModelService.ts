@@ -142,14 +142,17 @@ export const hostedRunModelService = {
 
   /**
    * The model a hosted REVIEW is asked to run on (MOTIR-10843): `resolveReviewModel`
-   * over the narrowed offer — the organisation's review-agent model while it
-   * qualifies (`org` non-null) and it is offered, else the platform review-agent
+   * over the narrowed offer — the project's review-agent model, then the
+   * organisation's, while the org qualifies (each non-null) and it is offered
+   * (MOTIR-12498), else the platform review-agent
    * model, else the same default {@link defaultOffered} takes. `undefined` when the
    * offer is unanswered or empty: the start path's own model step then refuses it
    * with its typed error, exactly as before.
    */
   async reviewModelFor(
     org: Pick<OrgHostedModelLayer, 'review'> | null,
+    /** The project's layer while the org qualifies (MOTIR-12498); it wins over the org. */
+    project: Pick<OrgHostedModelLayer, 'review'> | null = null,
   ): Promise<string | undefined> {
     const read = await readOffer();
     if (read.state === 'unavailable') return undefined;
@@ -161,6 +164,7 @@ export const hostedRunModelService = {
           default: read.default,
         },
         org,
+        project,
       )?.model ?? undefined
     );
   },

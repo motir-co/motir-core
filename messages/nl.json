@@ -3875,6 +3875,41 @@
         "errorGeneric": "Dat is niet gelukt, dus er is niets gewijzigd. Probeer het zo opnieuw.",
         "factSwitchedOffBy": "Uitgeschakeld",
         "factKeptBy": "Behouden"
+      },
+      "models": {
+        "card": {
+          "title": "Planningsmodel",
+          "subtitle": "Planning gebruikt de keuze van {org}, of de platformstandaard, tenzij dit project die overschrijft."
+        },
+        "precedence": "<b>Welk model dit project plant</b>, de eerste overeenkomst wint: de keuze van dit project → de keuze van {org} → de platformstandaard.",
+        "unavailableBody": "Motir AI was niet bereikbaar, dus het planningsmodel kan niet worden getoond of gewijzigd. Er is niets veranderd. De rest van deze pagina kun je nog steeds opslaan.",
+        "modelFor": "Model voor {function}",
+        "source": {
+          "override": "Projectoverschrijving",
+          "org": "Overgenomen van organisatie",
+          "default": "Platformstandaard overgenomen",
+          "byDifficulty": "Volgt de moeilijkheid"
+        },
+        "optionInheritedOrg": "Overgenomen van {org}",
+        "optionInheritedPlatform": "Platformstandaard",
+        "byDifficulty": "Volgt de moeilijkheid van het werkitem",
+        "reset": "Terugzetten naar overgenomen",
+        "resetAria": "{function} terugzetten naar overgenomen",
+        "staged": "Nog niet opgeslagen",
+        "withdrawnChip": "Niet meer aangeboden",
+        "withdrawn": {
+          "org": "De keuze van dit project, <id>{model}</id>, wordt niet meer aangeboden, dus {function} gebruikt de keuze van {org}, <mono>{fallback}</mono>. Zet hem terug om hem te wissen.",
+          "platform": "De keuze van dit project, <id>{model}</id>, wordt niet meer aangeboden, dus {function} gebruikt de platformstandaard, <mono>{fallback}</mono>. Zet hem terug om hem te wissen.",
+          "orgRead": "De keuze van dit project, <id>{model}</id>, wordt niet meer aangeboden, dus {function} gebruikt de keuze van {org}, <mono>{fallback}</mono>, totdat een projectbeheerder hem terugzet.",
+          "platformRead": "De keuze van dit project, <id>{model}</id>, wordt niet meer aangeboden, dus {function} gebruikt de platformstandaard, <mono>{fallback}</mono>, totdat een projectbeheerder hem terugzet."
+        },
+        "locked": {
+          "title": "Modellen kiezen hoort bij Pro en hoger",
+          "body": "{org} heeft het abonnement {plan}. Vanaf Pro kan een projectbeheerder kiezen welk model dit project plant. Tot die tijd plant het met de platformstandaard.",
+          "bodyNoPlan": "Vanaf Pro kan een projectbeheerder kiezen welk model dit project plant. Tot die tijd plant het met de platformstandaard.",
+          "notApplying": "De opgeslagen keuzes van dit project blijven bewaard. Ze gelden weer zodra {org} naar Pro of hoger gaat.",
+          "whoChanges": "Een eigenaar of beheerder van {org} kan het abonnement wijzigen."
+        }
       }
     },
     "translation": {
@@ -3934,27 +3969,33 @@
     },
     "hostedAgent": {
       "title": "Motir-agent",
-      "pageDescription": "Welk model een Motir-agentrun gebruikt. De knop Run kiest het vooraf op basis van de moeilijkheid van het werkitem; wie de run start, kan nog een ander kiezen.",
+      "pageDescription": "Welke modellen Motir AI en Motir-agentruns in dit project gebruiken. De knop Run kiest het model van een run vooraf op basis van de moeilijkheid van het werkitem; wie de run start, kan nog steeds een ander kiezen.",
       "card": {
-        "title": "Model per moeilijkheid",
-        "subtitle": "Elke moeilijkheid draait op de platformstandaard, tenzij je die overschrijft. Een bovenliggend werkitem gebruikt het model van de hoogste moeilijkheid onder zijn onderste items."
+        "title": "Modellen per functie",
+        "subtitle": "Elke functie gebruikt de keuze van {org}, of de platformstandaard, tenzij dit project die overschrijft."
       },
       "col": {
-        "difficulty": "Moeilijkheid",
+        "function": "Functie",
         "model": "Model",
         "source": "Bron"
       },
-      "modelFor": "Model voor {difficulty}",
+      "modelFor": "Model voor {function}",
       "source": {
-        "default": "Platformstandaard",
-        "override": "Overschreven"
+        "override": "Projectoverschrijving",
+        "org": "Overgenomen van organisatie",
+        "default": "Platformstandaard overgenomen",
+        "byDifficulty": "Volgt de moeilijkheid"
       },
-      "optionDefault": "Platformstandaard voor {difficulty}",
-      "reset": "Terugzetten naar standaard",
-      "withdrawn": "Het opgeslagen model, <id>{model}</id>, wordt niet meer aangeboden, dus runs met {difficulty} gebruiken de platformstandaard. Zet terug om het te wissen.",
+      "reset": "Terugzetten naar overgenomen",
+      "withdrawn": {
+        "org": "De keuze van dit project, <id>{model}</id>, wordt niet meer aangeboden, dus {function} gebruikt de keuze van {org}, <mono>{fallback}</mono>. Zet hem terug om hem te wissen.",
+        "platform": "De keuze van dit project, <id>{model}</id>, wordt niet meer aangeboden, dus {function} gebruikt de platformstandaard, <mono>{fallback}</mono>. Zet hem terug om hem te wissen.",
+        "orgRead": "De keuze van dit project, <id>{model}</id>, wordt niet meer aangeboden, dus {function} gebruikt de keuze van {org}, <mono>{fallback}</mono>, totdat een projectbeheerder hem terugzet.",
+        "platformRead": "De keuze van dit project, <id>{model}</id>, wordt niet meer aangeboden, dus {function} gebruikt de platformstandaard, <mono>{fallback}</mono>, totdat een projectbeheerder hem terugzet."
+      },
       "noDifficulty": "Een werkitem zonder moeilijkheid draait op de platformstandaard, <id>{model}</id> — het model dat de Run-keuzelijst als <b>Standaard</b> markeert.",
       "readOnlyBanner": "Alleen een projectbeheerder kan de Motir-agent-instellingen wijzigen.",
-      "unavailableBody": "Motir AI is niet bereikbaar, dus de Motir-agentmodellen kunnen nu niet worden getoond of gewijzigd. Motir-agentruns staan uit totdat het antwoordt.",
+      "unavailableBody": "Motir AI was niet bereikbaar, dus er wordt geen model getoond en er kan er geen worden gewijzigd. Er is niets veranderd.",
       "emptyBody": "Op dit moment kan geen enkel model een werkitem in de Motir-agent uitvoeren, dus er valt niets te kiezen.",
       "savedTitle": "Motir-agent-instellingen opgeslagen",
       "savedDesc": "Nieuwe Motir-agentruns gebruiken deze modellen.",
@@ -3963,6 +4004,26 @@
       "autoFix": {
         "label": "Repareer een rode pull request in de eigen agent van het werkitem.",
         "help": "Als een pull request rood wordt en de laatste run van het werkitem in een ingelogde, actieve agent plaatsvond, start Motir de reparatie in die agent. Uit (de standaard) betekent dat er niets uit zichzelf start."
+      },
+      "group": {
+        "assist": {
+          "title": "Motir AI",
+          "list": "Guide, Debug en Ask. Gekozen uit de lijst met planningsmodellen van het platform"
+        }
+      },
+      "optionInheritedOrg": "Overgenomen van {org}",
+      "optionInheritedPlatform": "Platformstandaard",
+      "byDifficulty": "Volgt de moeilijkheid van het werkitem",
+      "resetAria": "{function} terugzetten naar overgenomen",
+      "staged": "Nog niet opgeslagen",
+      "withdrawnChip": "Niet meer aangeboden",
+      "precedence": "<b>Welk model een taak gebruikt</b>, de eerste overeenkomst wint: de keuze van de persoon bij Run (alleen runs) → de keuze van dit project → de keuze van {org} → de platformstandaard.",
+      "locked": {
+        "title": "Modellen kiezen hoort bij Pro en hoger",
+        "body": "{org} heeft het abonnement {plan}. Vanaf Pro kan een projectbeheerder kiezen welk model elke Motir AI-functie en elke run in dit project gebruikt. Tot die tijd gebruikt dit project de platformstandaarden.",
+        "bodyNoPlan": "Vanaf Pro kan een projectbeheerder kiezen welk model elke Motir AI-functie en elke run in dit project gebruikt. Tot die tijd gebruikt dit project de platformstandaarden.",
+        "notApplying": "De opgeslagen keuzes van dit project blijven bewaard. Ze gelden weer zodra {org} naar Pro of hoger gaat.",
+        "whoChanges": "Een eigenaar of beheerder van {org} kan het abonnement wijzigen."
       }
     },
     "connectedApps": {
@@ -16594,6 +16655,8 @@
         "overrideFromLeaves": "Projectoverschrijving voor <b>{difficulty}</b>, de hoogste moeilijkheid onder de onderliggende items",
         "orgLevel": "Organisatiestandaard voor <b>{difficulty}</b>",
         "orgLevelFromLeaves": "Organisatiestandaard voor <b>{difficulty}</b>, de hoogste moeilijkheid onder de onderliggende items",
+        "projectDesign": "<b>Ontwerprunmodel van het project</b>: een ontwerpitem",
+        "projectDesignFromLeaves": "<b>Ontwerprunmodel van het project</b>: elk onafgerond onderliggend item is een ontwerpitem",
         "orgDesign": "<b>Ontwerprunmodel van de organisatie</b>: een ontwerpitem",
         "orgDesignFromLeaves": "<b>Ontwerprunmodel van de organisatie</b>: elk onafgerond onderliggend item is een ontwerpitem",
         "platformDesign": "<b>Ontwerprunmodel</b>: een ontwerpitem",

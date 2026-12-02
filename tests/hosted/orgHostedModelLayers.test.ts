@@ -9,9 +9,13 @@ import {
   type OrgHostedModelLayer,
 } from '@/lib/hosted/resolveHostedModel';
 
+/** A project layer holding only per-level choices (MOTIR-12498's layer shape). */
+const proj = (levels: HostedModelsByDifficulty) => ({ levels, review: null, design: null });
+
 // THE ORGANISATION AND DESIGN LAYERS OF THE RESOLVER (story MOTIR-10838 ·
 // MOTIR-10843) — pure, so every new step of the precedence is walked here: the
-// design branch (org design → platform design) ahead of the project override, the
+// design branch (project design → org design → platform design, MOTIR-12498) ahead
+// of the project's per-level override, the
 // org's per-level default between the project override and the platform level,
 // a withdrawn org value skipped at its layer, the review model's own two-step
 // rule, which cards are design runs, and which tiers qualify.
@@ -59,12 +63,60 @@ const org = (over: Partial<OrgHostedModelLayer> = {}): OrgHostedModelLayer => ({
 
 const full = { ...none(), high: OVERRIDE };
 
-describe('resolveHostedModel — the design branch', () => {
-  it('a design run takes the org design-run model ahead of the project override', () => {
+describe('resolveHostedModel — the project layer above the org (MOTIR-12498)', () => {
+  const PROJECT_DESIGN = 'm-project-design';
+  const PROJECT_REVIEW = 'm-project-review';
+  const withProject = offer({
+    models: [...offer().models, PROJECT_DESIGN, PROJECT_REVIEW],
+  });
+
+  it("a design run takes the project's design-run model ahead of the org's", () => {
     expect(
       resolveHostedModel({
         difficulty: 'high',
-        overrides: full,
+        project: { levels: full, review: null, design: PROJECT_DESIGN },
+        offered: withProject,
+        org: org(),
+        design: true,
+      }),
+    ).toEqual({ model: PROJECT_DESIGN, source: 'project_design' });
+  });
+
+  it('a withdrawn project design model is skipped at its layer, down to the org', () => {
+    expect(
+      resolveHostedModel({
+        difficulty: 'high',
+        project: { levels: full, review: null, design: 'm-gone' },
+        offered: withProject,
+        org: org(),
+        design: true,
+      }),
+    ).toEqual({ model: ORG_DESIGN, source: 'org_design' });
+  });
+
+  it("a review takes the project's review model ahead of the org's; a withdrawn one is skipped", () => {
+    const project = { levels: none(), design: null };
+    expect(resolveReviewModel(withProject, org(), { ...project, review: PROJECT_REVIEW })).toEqual({
+      model: PROJECT_REVIEW,
+      source: 'project_review',
+    });
+    expect(resolveReviewModel(withProject, org(), { ...project, review: 'm-gone' })).toEqual({
+      model: ORG_REVIEW,
+      source: 'org_review',
+    });
+    expect(resolveReviewModel(withProject, org(), null)).toEqual({
+      model: ORG_REVIEW,
+      source: 'org_review',
+    });
+  });
+});
+
+describe('resolveHostedModel — the design branch', () => {
+  it('a design run takes the org design-run model ahead of the project LEVEL override', () => {
+    expect(
+      resolveHostedModel({
+        difficulty: 'high',
+        project: proj(full),
         offered: offer(),
         org: org(),
         design: true,
@@ -77,7 +129,7 @@ describe('resolveHostedModel — the design branch', () => {
       expect(
         resolveHostedModel({
           difficulty: 'high',
-          overrides: full,
+          project: proj(full),
           offered: offer(),
           org: layer,
           design: true,
@@ -90,7 +142,7 @@ describe('resolveHostedModel — the design branch', () => {
     expect(
       resolveHostedModel({
         difficulty: null,
-        overrides: none(),
+        project: null,
         offered: offer(),
         org: org({ design: 'm-gone' }),
         design: true,
@@ -102,7 +154,7 @@ describe('resolveHostedModel — the design branch', () => {
     expect(
       resolveHostedModel({
         difficulty: 'high',
-        overrides: full,
+        project: proj(full),
         offered: offer({ designRunDefault: null }),
         org: org({ design: null }),
         design: true,
@@ -114,7 +166,7 @@ describe('resolveHostedModel — the design branch', () => {
     expect(
       resolveHostedModel({
         difficulty: null,
-        overrides: none(),
+        project: null,
         offered: offer(),
         org: org(),
         design: false,
@@ -128,7 +180,7 @@ describe('resolveHostedModel — the org per-level default', () => {
     expect(
       resolveHostedModel({
         difficulty: 'high',
-        overrides: full,
+        project: proj(full),
         offered: offer(),
         org: org(),
         design: false,
@@ -140,7 +192,7 @@ describe('resolveHostedModel — the org per-level default', () => {
     expect(
       resolveHostedModel({
         difficulty: 'high',
-        overrides: none(),
+        project: null,
         offered: offer(),
         org: org(),
         design: false,
@@ -157,7 +209,7 @@ describe('resolveHostedModel — the org per-level default', () => {
       expect(
         resolveHostedModel({
           difficulty: 'high',
-          overrides: none(),
+          project: null,
           offered: offer(),
           org: layer,
           design: false,
@@ -170,7 +222,7 @@ describe('resolveHostedModel — the org per-level default', () => {
     expect(
       resolveHostedModel({
         difficulty: null,
-        overrides: none(),
+        project: null,
         offered: offer(),
         org: org(),
         design: false,
