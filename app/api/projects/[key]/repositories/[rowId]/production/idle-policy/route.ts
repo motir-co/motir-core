@@ -17,7 +17,10 @@ import { productionPanelService } from '@/lib/services/productionPanelService';
 // pre-check permission: the idle-policy service is the authority. Refusals: 400
 // (a malformed policy), 403 (not an administrator), 409
 // `HOSTING_IDLE_POLICY_UNSUPPORTED` (the target and shape cannot run it, named in
-// `details`), 409 `release_in_progress`, 409 `no_application`, 404 (a
+// `details`), 409 `release_in_progress`, 409 `no_application`, 409
+// `repository_taken_over` (the takeover's release freeze: the repository has
+// left Motir or its application is handing over, in grace or handed over —
+// MOTIR-12195), 404 (a
 // repository the viewer cannot have, or a customer one), 502 (the redeploy
 // failed — nothing changed). No session is 401.
 

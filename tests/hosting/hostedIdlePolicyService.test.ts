@@ -19,10 +19,11 @@ import {
   IdlePolicyUnsupportedForTargetError,
   NoProductionApplicationError,
   ReleaseInProgressError,
+  RepositoryTakenOverError,
 } from '@/lib/hosting/errors';
 import { HOSTED_IDLE_SECONDS_DEFAULT, type HostedIdlePolicy } from '@/lib/hosting/idlePolicy';
 import type { HostingManifest } from '@/lib/hosting/manifest';
-import type { HostingShape, HostingTarget } from '@/lib/hosting/vocabulary';
+import type { HostedApplicationState, HostingShape, HostingTarget } from '@/lib/hosting/vocabulary';
 import { resetDatabaseFakes } from '@/lib/orchestrator/database';
 import { getHostingDeployPort, resetHostingFakes } from '@/lib/orchestrator/hosting';
 import { hostedApplicationRepository } from '@/lib/repositories/hostedApplicationRepository';
@@ -540,5 +541,104 @@ describe('a customer repository', () => {
     expect(await adminDb.project.findUniqueOrThrow({ where: { id: fx.projectId } })).toEqual(
       project,
     );
+  });
+});
+
+// MOTIR-12195 — the takeover's release freeze (MOTIR-12127) covers the idle-policy
+// switch: it redeploys the serving release, so a repository that has been taken
+// over, or whose application is being handed over, is in its grace window or has
+// been handed over, refuses the change before anything is written or deployed.
+// The read stays open, so the Production panel can still show the policy.
+describe('a taken-over repository (the release freeze)', () => {
+  async function setState(projectRepositoryId: string, state: HostedApplicationState) {
+    await adminDb.hostedApplication.update({ where: { projectRepositoryId }, data: { state } });
+  }
+
+  it.each(['handing_over', 'grace', 'handed_over'] as const)(
+    'refuses a change while the application is %s, creating no release and storing nothing',
+    async (state) => {
+      const fx = await workspace();
+      const id = await repo(fx);
+      await deploy(id, SHA_A);
+      await setState(id, state);
+      const before = await application(id);
+      const spy = spyDeploys();
+
+      await expect(
+        service.setIdlePolicy({ projectRepositoryId: id, policy: ALWAYS_ON, actor: fx.ctx }),
+      ).rejects.toBeInstanceOf(RepositoryTakenOverError);
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(await releasesOf(id)).toHaveLength(1);
+      expect(await application(id)).toMatchObject({
+        idleMode: before.idleMode,
+        idleSeconds: before.idleSeconds,
+        currentReleaseId: before.currentReleaseId,
+      });
+    },
+  );
+
+  it('refuses before any write when nothing is serving, so the policy is not stored either', async () => {
+    const fx = await workspace();
+    const id = await repo(fx);
+    await hostedApplicationService.ensureApplication(id);
+    await setState(id, 'grace');
+    const before = await application(id);
+
+    await expect(
+      service.setIdlePolicy({ projectRepositoryId: id, policy: ALWAYS_ON, actor: fx.ctx }),
+    ).rejects.toBeInstanceOf(RepositoryTakenOverError);
+
+    expect(await application(id)).toMatchObject({
+      idleMode: before.idleMode,
+      idleSeconds: before.idleSeconds,
+    });
+  });
+
+  it('refuses a repository whose takeover has passed the transfer, whatever its application state', async () => {
+    const fx = await workspace();
+    const id = await repo(fx);
+    await deploy(id, SHA_A);
+    await adminDb.projectRepo.update({
+      where: { id },
+      data: { takeoverTransferredAt: new Date('2026-11-20T00:00:00Z') },
+    });
+    const spy = spyDeploys();
+
+    await expect(
+      service.setIdlePolicy({ projectRepositoryId: id, policy: ALWAYS_ON, actor: fx.ctx }),
+    ).rejects.toBeInstanceOf(RepositoryTakenOverError);
+
+    expect(spy).not.toHaveBeenCalled();
+    expect(await releasesOf(id)).toHaveLength(1);
+  });
+
+  it('refuses the meter’s system switch too, deploying nothing', async () => {
+    const fx = await workspace();
+    const id = await repo(fx);
+    await deploy(id, SHA_A);
+    await service.setIdlePolicy({ projectRepositoryId: id, policy: ALWAYS_ON, actor: fx.ctx });
+    await setState(id, 'grace');
+    const spy = spyDeploys();
+
+    await expect(
+      service.applyIdlePolicyAsSystem(id, { mode: 'suspend', idleSeconds: 600 }),
+    ).rejects.toBeInstanceOf(RepositoryTakenOverError);
+
+    expect(spy).not.toHaveBeenCalled();
+    expect(await application(id)).toMatchObject({ idleMode: 'always_on', idleSeconds: null });
+  });
+
+  it('still reads the policy, so the panel can show it', async () => {
+    const fx = await workspace();
+    const id = await repo(fx);
+    await deploy(id, SHA_A);
+    await setState(id, 'grace');
+
+    expect(
+      await service.readIdlePolicy({ projectRepositoryId: id, isAdministrator: true }),
+    ).toMatchObject({
+      policy: { mode: 'suspend', idleSeconds: HOSTED_IDLE_SECONDS_DEFAULT },
+    });
   });
 });
