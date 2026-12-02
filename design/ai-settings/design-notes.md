@@ -1002,3 +1002,21 @@ Two columns from `sm`; stacked, Story first, below it. The help lines wrap insid
   proposes) — the planner's and the review surface's work, not this page's.
 - Any per-plan override of the cadence. The setting is per project, and a running plan keeps the
   cadence it started with.
+
+# AMENDMENT 2026-12 — a Planning model card: the project overrides the organisation's planning model (MOTIR-12497)
+
+**Mock (a DELTA):** [`ai-planning-settings--planning-model.mock.html`](ai-planning-settings--planning-model.mock.html).
+**Amends:** the room as it ships after § _AMENDMENT 2026-10_ and § _AMENDMENT 2026-11_ above. The
+older mocks are records and are not edited.
+
+One new card, **Planning model**, directly after the **Planner** card and before **Planning
+mistakes**, with one row: the model that plans this project, as the project's override of the
+organisation's choice (or Inherit), with the organisation's tier gate. Its changes save through the
+page's one footer. **This reverses § _AMENDMENT 2026-10_'s "the planner model is no longer a project
+setting"** for the reason given in the spec.
+
+**The spec lives in one place for both rooms this card touches** — `design/settings/design-notes.md`
+§ _Project model overrides — Motir agent and AI planning (MOTIR-12497)_: design-system check, entry
+path, panels, row and face rules, copy (`settings.aiPlanning.models.*`), tokens and GIVES / TAKES.
+Its sibling delta is `design/settings/hosted-agent--model-overrides.mock.html` (Guide, Debug, Ask and
+every run function, on the Motir agent room).

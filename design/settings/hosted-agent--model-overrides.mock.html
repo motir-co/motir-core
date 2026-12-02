@@ -9,7 +9,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Motir agent: a project overrides every organisation AI-model choice</title>
+    <title>
+      Motir agent: a project overrides the organisation’s model for Guide, Debug, Ask and every run
+    </title>
     <style>
       /*! tailwindcss v4.3.0 | MIT License | https://tailwindcss.com */
       @layer properties;
@@ -420,8 +422,8 @@
         .min-h-\(--height-control\) {
           min-height: var(--height-control);
         }
-        .min-h-\[60rem\] {
-          min-height: 60rem;
+        .min-h-\[52rem\] {
+          min-height: 52rem;
         }
         .w-4 {
           width: calc(var(--spacing) * 4);
@@ -6488,7 +6490,8 @@
   <body class="bg-(--el-page-bg) text-(--el-text) font-sans antialiased">
     <main class="mx-auto flex w-full flex-col gap-8 p-8">
       <h1 class="font-sans text-2xl font-semibold text-(--el-text)">
-        Motir agent: a project overrides every organisation AI-model choice
+        Motir agent: a project overrides the organisation’s model for Guide, Debug, Ask and every
+        run
       </h1>
       <section
         class="flex flex-col gap-3"
@@ -6502,41 +6505,43 @@
         >
           <div class="flex flex-col gap-4">
             <p class="max-w-[52rem] text-sm leading-relaxed text-(--el-text-secondary)">
-              No new door. The room is reached from the same rail row as today (the Automation
-              group, under AI planning, glyph
+              No new door. The room is reached from the same rail row as today (Automation, glyph
               <code class="font-mono text-xs text-(--el-text)">Cloud</code>), drawn in
               <code class="font-mono text-xs text-(--el-text)">hosted-agent.mock.html</code> Panel
-              0, and from the ⌘K deep link
-              <code class="font-mono text-xs text-(--el-text)">settings-hosted-agent</code>. The
-              view key stays
-              <code class="font-mono text-xs text-(--el-text)">work_item:edit</code> and the write
-              key stays <code class="font-mono text-xs text-(--el-text)">ai:configure</code>. What
-              changes is the first card: it grows from four difficulty rows to the organisation
-              room’s ten functions in its two groups. The Auto-fix row under it is unchanged and not
-              drawn.
+              0, and from ⌘K
+              <code class="font-mono text-xs text-(--el-text)">settings-hosted-agent</code>. Keys
+              unchanged: view
+              <code class="font-mono text-xs text-(--el-text)">work_item:edit</code>, write
+              <code class="font-mono text-xs text-(--el-text)">ai:configure</code>. The first card
+              grows from four difficulty rows to nine functions: a Motir AI group (Guide, Debug,
+              Ask) and the organisation room’s Run-side group. Planning lives on the AI planning
+              room (the sibling mock
+              <code class="font-mono text-xs text-(--el-text)"
+                >design/ai-settings/ai-planning-settings--planning-model.mock.html</code
+              >). The Auto-fix row under the card is unchanged and not drawn.
             </p>
           </div>
         </div>
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="1 · Ready: ten functions in two groups, each naming where its model comes from"
+        aria-label="1 · Ready: nine functions in two groups, each naming where its model comes from"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          1 · Ready: ten functions in two groups, each naming where its model comes from
+          1 · Ready: nine functions in two groups, each naming where its model comes from
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
         >
           <div class="flex flex-col gap-4">
             <p class="max-w-[52rem] text-sm leading-relaxed text-(--el-text-secondary)">
-              Planning and Low carry this project’s own choice (lavender <b>Project override</b>,
-              with <b>Reset to inherit</b>). Every other row inherits: the select shows the model a
-              job really runs on, and the neutral pill says from where —
-              <b>Inherits from organisation</b> (Guide, Ask, Trivial) or
-              <b>Inherits platform default</b>. Design run with no choice anywhere follows the work
-              item’s difficulty. Names, descriptions, group heads and order are the organisation
-              room’s, read from its keys. Footer disabled until something changes.
+              Low carries this project’s own choice (lavender <b>Project override</b>, with
+              <b>Reset to inherit</b>). Every other row inherits: the select shows the model really
+              used, and the neutral pill says from where — <b>Inherits from organisation</b> (Guide,
+              Ask, Trivial) or <b>Inherits platform default</b>. Design run with no choice anywhere
+              follows the work item’s difficulty. Guide, Debug and Ask sit in their own
+              <b>Motir AI</b> group and offer the planning-model list; the Run-side group, its
+              names, descriptions and order are the organisation room’s, read from its keys.
             </p>
             <div
               class="w-full rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) px-(--spacing-card-padding) py-8"
@@ -6545,8 +6550,9 @@
                 <header class="flex flex-col gap-1">
                   <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Motir agent</h1>
                   <p class="text-(--el-text-secondary) font-sans text-sm">
-                    Which model a Motir agent run uses. The Run button preselects it from the work
-                    item’s difficulty; whoever starts the run can still pick another.
+                    Which models Motir AI and Motir agent runs use on this project. The Run button
+                    preselects a run’s model from the work item’s difficulty; whoever starts the run
+                    can still pick another.
                   </p>
                 </header>
                 <section
@@ -6587,90 +6593,13 @@
                         <div class="flex flex-col gap-0.5 border-b border-(--el-border) pt-1 pb-2">
                           <span
                             class="font-mono text-[11px] font-semibold tracking-[0.06em] text-(--el-text-eyebrow) uppercase"
-                            >Planning-side</span
+                            >Motir AI</span
                           ><span class="text-xs text-(--el-text-secondary)"
-                            >Chosen from the platform’s planning-model list</span
+                            >Guide, Debug and Ask. Chosen from the platform’s planning-model
+                            list</span
                           >
                         </div>
                         <ul class="m-0 flex list-none flex-col p-0">
-                          <li
-                            class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
-                          >
-                            <div
-                              class="flex min-h-(--height-control) flex-col justify-center gap-0.5"
-                            >
-                              <span class="text-sm font-medium text-(--el-text)">Planning</span
-                              ><span class="text-xs text-(--el-text-secondary)"
-                                >Every session of a plan: the walk and its repairs</span
-                              >
-                            </div>
-                            <div class="relative min-w-0 self-start">
-                              <div class="relative">
-                                <button
-                                  type="button"
-                                  role="combobox"
-                                  aria-haspopup="listbox"
-                                  aria-expanded="false"
-                                  aria-label="Model for Planning"
-                                  class="border-(--el-border) bg-(--el-page-bg) flex h-(--height-control) w-full items-center gap-2 rounded-(--radius-input) border px-(--spacing-control-x) text-sm focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-                                >
-                                  <span class="text-(--el-text) truncate">claude-opus-5-5</span
-                                  ><span
-                                    class="text-(--el-text-identifier) ml-auto truncate text-xs"
-                                    >anthropic</span
-                                  ><svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    class="lucide lucide-chevrons-up-down text-(--el-icon-muted) ml-auto h-4 w-4 shrink-0"
-                                    aria-hidden="true"
-                                  >
-                                    <path d="m7 15 5 5 5-5"></path>
-                                    <path d="m7 9 5-5 5 5"></path>
-                                  </svg>
-                                </button>
-                              </div>
-                            </div>
-                            <div
-                              class="flex min-h-(--height-control) flex-wrap items-center gap-2 self-start"
-                            >
-                              <span
-                                class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border border-transparent bg-(--el-tint-lavender) text-(--el-text-strong)"
-                                >Project override</span
-                              ><button
-                                type="button"
-                                data-variant="ghost"
-                                class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                                aria-label="Reset Planning to inherit"
-                              >
-                                <span aria-hidden="true" class="inline-flex"
-                                  ><svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    class="lucide lucide-rotate-ccw size-[14px] text-(--el-icon-muted)"
-                                    aria-hidden="true"
-                                  >
-                                    <path
-                                      d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
-                                    ></path>
-                                    <path d="M3 3v5h5"></path></svg></span
-                                ><span>Reset to inherit</span>
-                              </button>
-                            </div>
-                          </li>
                           <li
                             class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
                           >
@@ -7234,8 +7163,8 @@
                           <path d="M12 8h.01"></path></svg></span
                       ><span
                         ><b class="font-semibold text-(--el-text)">Which model a job uses</b>, first
-                        match wins: the person’s pick on Run → this project’s choice → Acme’s choice
-                        → the platform default.</span
+                        match wins: the person’s pick on Run (runs only) → this project’s choice →
+                        Acme’s choice → the platform default.</span
                       >
                     </div>
                   </div>
@@ -7267,33 +7196,34 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="2 · Choosing: Guide’s menu open, the inherited model marked; Low staged back to inherit"
+        aria-label="2 · Choosing: Review agent’s menu open, the inherited model marked; Low staged back to inherit"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          2 · Choosing: Guide’s menu open, the inherited model marked; Low staged back to inherit
+          2 · Choosing: Review agent’s menu open, the inherited model marked; Low staged back to
+          inherit
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
         >
           <div class="flex flex-col gap-4">
             <p class="max-w-[52rem] text-sm leading-relaxed text-(--el-text-secondary)">
-              The menu offers the side’s own list (planning models for the Planning-side group, run
-              models for the Run-side group). The model the row would inherit carries the line
-              <b>Inherited from Acme</b> (or <b>Platform default</b>); picking it is a reset, so an
-              override never names the model it overrides. Guide now reads
+              The menu offers the run-model list. The model the row would inherit carries
+              <b>Platform default</b> (or <b>Inherited from Acme</b>); picking it is a reset, so an
+              override never names the model it overrides. Review agent reads
               <b>Project override</b> and <b>Not saved yet</b>; Low has been reset and shows what it
               will inherit. The footer says there are unsaved changes.
             </p>
             <div
               class="w-full rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) px-(--spacing-card-padding) py-8"
             >
-              <div class="min-h-[60rem]">
+              <div class="min-h-[52rem]">
                 <div class="mx-auto flex w-full max-w-[42rem] flex-col gap-6">
                   <header class="flex flex-col gap-1">
                     <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Motir agent</h1>
                     <p class="text-(--el-text-secondary) font-sans text-sm">
-                      Which model a Motir agent run uses. The Run button preselects it from the work
-                      item’s difficulty; whoever starts the run can still pick another.
+                      Which models Motir AI and Motir agent runs use on this project. The Run button
+                      preselects a run’s model from the work item’s difficulty; whoever starts the
+                      run can still pick another.
                     </p>
                   </header>
                   <section
@@ -7336,90 +7266,13 @@
                           >
                             <span
                               class="font-mono text-[11px] font-semibold tracking-[0.06em] text-(--el-text-eyebrow) uppercase"
-                              >Planning-side</span
+                              >Motir AI</span
                             ><span class="text-xs text-(--el-text-secondary)"
-                              >Chosen from the platform’s planning-model list</span
+                              >Guide, Debug and Ask. Chosen from the platform’s planning-model
+                              list</span
                             >
                           </div>
                           <ul class="m-0 flex list-none flex-col p-0">
-                            <li
-                              class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
-                            >
-                              <div
-                                class="flex min-h-(--height-control) flex-col justify-center gap-0.5"
-                              >
-                                <span class="text-sm font-medium text-(--el-text)">Planning</span
-                                ><span class="text-xs text-(--el-text-secondary)"
-                                  >Every session of a plan: the walk and its repairs</span
-                                >
-                              </div>
-                              <div class="relative min-w-0 self-start">
-                                <div class="relative">
-                                  <button
-                                    type="button"
-                                    role="combobox"
-                                    aria-haspopup="listbox"
-                                    aria-expanded="false"
-                                    aria-label="Model for Planning"
-                                    class="border-(--el-border) bg-(--el-page-bg) flex h-(--height-control) w-full items-center gap-2 rounded-(--radius-input) border px-(--spacing-control-x) text-sm focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-                                  >
-                                    <span class="text-(--el-text) truncate">claude-opus-5-5</span
-                                    ><span
-                                      class="text-(--el-text-identifier) ml-auto truncate text-xs"
-                                      >anthropic</span
-                                    ><svg
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      width="24"
-                                      height="24"
-                                      viewBox="0 0 24 24"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      stroke-width="2"
-                                      stroke-linecap="round"
-                                      stroke-linejoin="round"
-                                      class="lucide lucide-chevrons-up-down text-(--el-icon-muted) ml-auto h-4 w-4 shrink-0"
-                                      aria-hidden="true"
-                                    >
-                                      <path d="m7 15 5 5 5-5"></path>
-                                      <path d="m7 9 5-5 5 5"></path>
-                                    </svg>
-                                  </button>
-                                </div>
-                              </div>
-                              <div
-                                class="flex min-h-(--height-control) flex-wrap items-center gap-2 self-start"
-                              >
-                                <span
-                                  class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border border-transparent bg-(--el-tint-lavender) text-(--el-text-strong)"
-                                  >Project override</span
-                                ><button
-                                  type="button"
-                                  data-variant="ghost"
-                                  class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                                  aria-label="Reset Planning to inherit"
-                                >
-                                  <span aria-hidden="true" class="inline-flex"
-                                    ><svg
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      width="24"
-                                      height="24"
-                                      viewBox="0 0 24 24"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      stroke-width="2"
-                                      stroke-linecap="round"
-                                      stroke-linejoin="round"
-                                      class="lucide lucide-rotate-ccw size-[14px] text-(--el-icon-muted)"
-                                      aria-hidden="true"
-                                    >
-                                      <path
-                                        d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
-                                      ></path>
-                                      <path d="M3 3v5h5"></path></svg></span
-                                  ><span>Reset to inherit</span>
-                                </button>
-                              </div>
-                            </li>
                             <li
                               class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
                             >
@@ -7441,7 +7294,7 @@
                                     aria-label="Model for Guide"
                                     class="border-(--el-border) bg-(--el-page-bg) flex h-(--height-control) w-full items-center gap-2 rounded-(--radius-input) border px-(--spacing-control-x) text-sm focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
                                   >
-                                    <span class="text-(--el-text) truncate">claude-opus-5-5</span
+                                    <span class="text-(--el-text) truncate">claude-sonnet-5-5</span
                                     ><span
                                       class="text-(--el-text-identifier) ml-auto truncate text-xs"
                                       >anthropic</span
@@ -7463,99 +7316,14 @@
                                     </svg>
                                   </button>
                                 </div>
-                                <div
-                                  class="absolute top-full left-0 z-50 mt-1 w-max max-w-[18rem] rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding-4) shadow-(--shadow-elevated)"
-                                >
-                                  <div role="listbox" class="max-h-80 overflow-y-auto">
-                                    <div
-                                      role="option"
-                                      aria-selected="true"
-                                      class="flex items-center gap-2 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) text-sm text-(--el-text)"
-                                    >
-                                      <span class="truncate">claude-opus-5-5</span
-                                      ><span
-                                        class="ml-auto truncate text-xs text-(--el-text-identifier)"
-                                        >anthropic</span
-                                      ><svg
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        width="24"
-                                        height="24"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-width="2"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        class="lucide lucide-check ml-1 h-4 w-4 shrink-0 text-(--el-accent-on-surface)"
-                                        aria-hidden="true"
-                                      >
-                                        <path d="M20 6 9 17l-5-5"></path>
-                                      </svg>
-                                    </div>
-                                    <div
-                                      role="option"
-                                      aria-selected="false"
-                                      class="flex items-center gap-2 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) text-sm text-(--el-text) bg-(--el-option-active-bg)"
-                                    >
-                                      <span class="flex min-w-0 flex-col"
-                                        ><span class="truncate">claude-sonnet-5-5</span
-                                        ><span
-                                          class="max-w-[18rem] text-xs leading-snug whitespace-normal text-(--el-text-secondary)"
-                                          >Inherited from Acme</span
-                                        ></span
-                                      ><span
-                                        class="ml-auto truncate text-xs text-(--el-text-identifier)"
-                                        >anthropic</span
-                                      >
-                                    </div>
-                                    <div
-                                      role="option"
-                                      aria-selected="false"
-                                      class="flex items-center gap-2 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) text-sm text-(--el-text)"
-                                    >
-                                      <span class="truncate">claude-haiku-5-5</span
-                                      ><span
-                                        class="ml-auto truncate text-xs text-(--el-text-identifier)"
-                                        >anthropic</span
-                                      >
-                                    </div>
-                                  </div>
-                                </div>
                               </div>
                               <div
                                 class="flex min-h-(--height-control) flex-wrap items-center gap-2 self-start"
                               >
                                 <span
-                                  class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border border-transparent bg-(--el-tint-lavender) text-(--el-text-strong)"
-                                  >Project override</span
-                                ><span class="text-xs text-(--el-text-secondary)"
-                                  >Not saved yet</span
-                                ><button
-                                  type="button"
-                                  data-variant="ghost"
-                                  class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                                  aria-label="Reset Guide to inherit"
+                                  class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-chip-bg) text-(--el-text-secondary) border-(--el-chip-border)"
+                                  >Inherits from organisation</span
                                 >
-                                  <span aria-hidden="true" class="inline-flex"
-                                    ><svg
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      width="24"
-                                      height="24"
-                                      viewBox="0 0 24 24"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      stroke-width="2"
-                                      stroke-linecap="round"
-                                      stroke-linejoin="round"
-                                      class="lucide lucide-rotate-ccw size-[14px] text-(--el-icon-muted)"
-                                      aria-hidden="true"
-                                    >
-                                      <path
-                                        d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
-                                      ></path>
-                                      <path d="M3 3v5h5"></path></svg></span
-                                  ><span>Reset to inherit</span>
-                                </button>
                               </div>
                             </li>
                             <li
@@ -7701,7 +7469,7 @@
                                     aria-label="Model for Review agent"
                                     class="border-(--el-border) bg-(--el-page-bg) flex h-(--height-control) w-full items-center gap-2 rounded-(--radius-input) border px-(--spacing-control-x) text-sm focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
                                   >
-                                    <span class="text-(--el-text) truncate">claude-opus-5-5</span
+                                    <span class="text-(--el-text) truncate">claude-sonnet-5-5</span
                                     ><span
                                       class="text-(--el-text-identifier) ml-auto truncate text-xs"
                                       >anthropic</span
@@ -7723,14 +7491,110 @@
                                     </svg>
                                   </button>
                                 </div>
+                                <div
+                                  class="absolute top-full left-0 z-50 mt-1 w-max max-w-[18rem] rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding-4) shadow-(--shadow-elevated)"
+                                >
+                                  <div role="listbox" class="max-h-80 overflow-y-auto">
+                                    <div
+                                      role="option"
+                                      aria-selected="false"
+                                      class="flex items-center gap-2 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) text-sm text-(--el-text) bg-(--el-option-active-bg)"
+                                    >
+                                      <span class="flex min-w-0 flex-col"
+                                        ><span class="truncate">claude-opus-5-5</span
+                                        ><span
+                                          class="max-w-[18rem] text-xs leading-snug whitespace-normal text-(--el-text-secondary)"
+                                          >Platform default</span
+                                        ></span
+                                      ><span
+                                        class="ml-auto truncate text-xs text-(--el-text-identifier)"
+                                        >anthropic</span
+                                      >
+                                    </div>
+                                    <div
+                                      role="option"
+                                      aria-selected="true"
+                                      class="flex items-center gap-2 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) text-sm text-(--el-text)"
+                                    >
+                                      <span class="truncate">claude-sonnet-5-5</span
+                                      ><span
+                                        class="ml-auto truncate text-xs text-(--el-text-identifier)"
+                                        >anthropic</span
+                                      ><svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        width="24"
+                                        height="24"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        class="lucide lucide-check ml-1 h-4 w-4 shrink-0 text-(--el-accent-on-surface)"
+                                        aria-hidden="true"
+                                      >
+                                        <path d="M20 6 9 17l-5-5"></path>
+                                      </svg>
+                                    </div>
+                                    <div
+                                      role="option"
+                                      aria-selected="false"
+                                      class="flex items-center gap-2 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) text-sm text-(--el-text)"
+                                    >
+                                      <span class="truncate">claude-haiku-5-5</span
+                                      ><span
+                                        class="ml-auto truncate text-xs text-(--el-text-identifier)"
+                                        >anthropic</span
+                                      >
+                                    </div>
+                                    <div
+                                      role="option"
+                                      aria-selected="false"
+                                      class="flex items-center gap-2 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) text-sm text-(--el-text)"
+                                    >
+                                      <span class="truncate">glm-5</span
+                                      ><span
+                                        class="ml-auto truncate text-xs text-(--el-text-identifier)"
+                                        >z-ai</span
+                                      >
+                                    </div>
+                                  </div>
+                                </div>
                               </div>
                               <div
                                 class="flex min-h-(--height-control) flex-wrap items-center gap-2 self-start"
                               >
                                 <span
-                                  class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-chip-bg) text-(--el-text-secondary) border-(--el-chip-border)"
-                                  >Inherits platform default</span
+                                  class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border border-transparent bg-(--el-tint-lavender) text-(--el-text-strong)"
+                                  >Project override</span
+                                ><span class="text-xs text-(--el-text-secondary)"
+                                  >Not saved yet</span
+                                ><button
+                                  type="button"
+                                  data-variant="ghost"
+                                  class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
+                                  aria-label="Reset Review agent to inherit"
                                 >
+                                  <span aria-hidden="true" class="inline-flex"
+                                    ><svg
+                                      xmlns="http://www.w3.org/2000/svg"
+                                      width="24"
+                                      height="24"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-width="2"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      class="lucide lucide-rotate-ccw size-[14px] text-(--el-icon-muted)"
+                                      aria-hidden="true"
+                                    >
+                                      <path
+                                        d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
+                                      ></path>
+                                      <path d="M3 3v5h5"></path></svg></span
+                                  ><span>Reset to inherit</span>
+                                </button>
                               </div>
                             </li>
                             <li
@@ -8048,8 +7912,8 @@
                             <path d="M12 8h.01"></path></svg></span
                         ><span
                           ><b class="font-semibold text-(--el-text)">Which model a job uses</b>,
-                          first match wins: the person’s pick on Run → this project’s choice →
-                          Acme’s choice → the platform default.</span
+                          first match wins: the person’s pick on Run (runs only) → this project’s
+                          choice → Acme’s choice → the platform default.</span
                         >
                       </div>
                     </div>
@@ -8092,9 +7956,9 @@
             <p class="max-w-[52rem] text-sm leading-relaxed text-(--el-text-secondary)">
               Ask’s saved <code class="font-mono text-xs text-(--el-text)">claude-opus-5</code> and
               High’s saved <code class="font-mono text-xs text-(--el-text)">glm-4-6</code> are no
-              longer offered. The select shows what jobs use instead, the pill names that source,
-              the warning chip flags the row, and a note under it names the withdrawn id. The choice
-              stays stored until someone resets it, and applies again if the model comes back.
+              longer offered. The select shows what runs use instead, the pill names that source,
+              the warning chip flags the row, and a note names the withdrawn id. The choice stays
+              stored until someone resets it, and applies again if the model comes back.
             </p>
             <div
               class="w-full rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) px-(--spacing-card-padding) py-8"
@@ -8103,8 +7967,9 @@
                 <header class="flex flex-col gap-1">
                   <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Motir agent</h1>
                   <p class="text-(--el-text-secondary) font-sans text-sm">
-                    Which model a Motir agent run uses. The Run button preselects it from the work
-                    item’s difficulty; whoever starts the run can still pick another.
+                    Which models Motir AI and Motir agent runs use on this project. The Run button
+                    preselects a run’s model from the work item’s difficulty; whoever starts the run
+                    can still pick another.
                   </p>
                 </header>
                 <section
@@ -8145,90 +8010,13 @@
                         <div class="flex flex-col gap-0.5 border-b border-(--el-border) pt-1 pb-2">
                           <span
                             class="font-mono text-[11px] font-semibold tracking-[0.06em] text-(--el-text-eyebrow) uppercase"
-                            >Planning-side</span
+                            >Motir AI</span
                           ><span class="text-xs text-(--el-text-secondary)"
-                            >Chosen from the platform’s planning-model list</span
+                            >Guide, Debug and Ask. Chosen from the platform’s planning-model
+                            list</span
                           >
                         </div>
                         <ul class="m-0 flex list-none flex-col p-0">
-                          <li
-                            class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
-                          >
-                            <div
-                              class="flex min-h-(--height-control) flex-col justify-center gap-0.5"
-                            >
-                              <span class="text-sm font-medium text-(--el-text)">Planning</span
-                              ><span class="text-xs text-(--el-text-secondary)"
-                                >Every session of a plan: the walk and its repairs</span
-                              >
-                            </div>
-                            <div class="relative min-w-0 self-start">
-                              <div class="relative">
-                                <button
-                                  type="button"
-                                  role="combobox"
-                                  aria-haspopup="listbox"
-                                  aria-expanded="false"
-                                  aria-label="Model for Planning"
-                                  class="border-(--el-border) bg-(--el-page-bg) flex h-(--height-control) w-full items-center gap-2 rounded-(--radius-input) border px-(--spacing-control-x) text-sm focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-                                >
-                                  <span class="text-(--el-text) truncate">claude-opus-5-5</span
-                                  ><span
-                                    class="text-(--el-text-identifier) ml-auto truncate text-xs"
-                                    >anthropic</span
-                                  ><svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    class="lucide lucide-chevrons-up-down text-(--el-icon-muted) ml-auto h-4 w-4 shrink-0"
-                                    aria-hidden="true"
-                                  >
-                                    <path d="m7 15 5 5 5-5"></path>
-                                    <path d="m7 9 5-5 5 5"></path>
-                                  </svg>
-                                </button>
-                              </div>
-                            </div>
-                            <div
-                              class="flex min-h-(--height-control) flex-wrap items-center gap-2 self-start"
-                            >
-                              <span
-                                class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border border-transparent bg-(--el-tint-lavender) text-(--el-text-strong)"
-                                >Project override</span
-                              ><button
-                                type="button"
-                                data-variant="ghost"
-                                class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                                aria-label="Reset Planning to inherit"
-                              >
-                                <span aria-hidden="true" class="inline-flex"
-                                  ><svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    class="lucide lucide-rotate-ccw size-[14px] text-(--el-icon-muted)"
-                                    aria-hidden="true"
-                                  >
-                                    <path
-                                      d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
-                                    ></path>
-                                    <path d="M3 3v5h5"></path></svg></span
-                                ><span>Reset to inherit</span>
-                              </button>
-                            </div>
-                          </li>
                           <li
                             class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
                           >
@@ -8908,8 +8696,8 @@
                           <path d="M12 8h.01"></path></svg></span
                       ><span
                         ><b class="font-semibold text-(--el-text)">Which model a job uses</b>, first
-                        match wins: the person’s pick on Run → this project’s choice → Acme’s choice
-                        → the platform default.</span
+                        match wins: the person’s pick on Run (runs only) → this project’s choice →
+                        Acme’s choice → the platform default.</span
                       >
                     </div>
                   </div>
@@ -8951,9 +8739,9 @@
         >
           <div class="flex flex-col gap-4">
             <p class="max-w-[52rem] text-sm leading-relaxed text-(--el-text-secondary)">
-              The lock banner, every select disabled, no Reset, no footer. The pills still say where
-              each model comes from, so a member who sees a model on the Run picker can find out
-              why.
+              The lock banner, every select disabled, no Reset, no footer. The pills and the
+              withdrawn note still say where each model comes from, and the note says a project
+              admin resets it.
             </p>
             <div
               class="w-full rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) px-(--spacing-card-padding) py-8"
@@ -8962,8 +8750,9 @@
                 <header class="flex flex-col gap-1">
                   <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Motir agent</h1>
                   <p class="text-(--el-text-secondary) font-sans text-sm">
-                    Which model a Motir agent run uses. The Run button preselects it from the work
-                    item’s difficulty; whoever starts the run can still pick another.
+                    Which models Motir AI and Motir agent runs use on this project. The Run button
+                    preselects a run’s model from the work item’s difficulty; whoever starts the run
+                    can still pick another.
                   </p>
                 </header>
                 <section
@@ -9025,66 +8814,13 @@
                         <div class="flex flex-col gap-0.5 border-b border-(--el-border) pt-1 pb-2">
                           <span
                             class="font-mono text-[11px] font-semibold tracking-[0.06em] text-(--el-text-eyebrow) uppercase"
-                            >Planning-side</span
+                            >Motir AI</span
                           ><span class="text-xs text-(--el-text-secondary)"
-                            >Chosen from the platform’s planning-model list</span
+                            >Guide, Debug and Ask. Chosen from the platform’s planning-model
+                            list</span
                           >
                         </div>
                         <ul class="m-0 flex list-none flex-col p-0">
-                          <li
-                            class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
-                          >
-                            <div
-                              class="flex min-h-(--height-control) flex-col justify-center gap-0.5"
-                            >
-                              <span class="text-sm font-medium text-(--el-text)">Planning</span
-                              ><span class="text-xs text-(--el-text-secondary)"
-                                >Every session of a plan: the walk and its repairs</span
-                              >
-                            </div>
-                            <div class="relative min-w-0 self-start">
-                              <div class="relative">
-                                <button
-                                  type="button"
-                                  role="combobox"
-                                  aria-haspopup="listbox"
-                                  aria-expanded="false"
-                                  aria-label="Model for Planning"
-                                  disabled=""
-                                  class="border-(--el-border) bg-(--el-page-bg) flex h-(--height-control) w-full items-center gap-2 rounded-(--radius-input) border px-(--spacing-control-x) text-sm focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-                                >
-                                  <span class="text-(--el-text) truncate">claude-opus-5-5</span
-                                  ><span
-                                    class="text-(--el-text-identifier) ml-auto truncate text-xs"
-                                    >anthropic</span
-                                  ><svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    class="lucide lucide-chevrons-up-down text-(--el-icon-muted) ml-auto h-4 w-4 shrink-0"
-                                    aria-hidden="true"
-                                  >
-                                    <path d="m7 15 5 5 5-5"></path>
-                                    <path d="m7 9 5-5 5 5"></path>
-                                  </svg>
-                                </button>
-                              </div>
-                            </div>
-                            <div
-                              class="flex min-h-(--height-control) flex-wrap items-center gap-2 self-start"
-                            >
-                              <span
-                                class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border border-transparent bg-(--el-tint-lavender) text-(--el-text-strong)"
-                                >Project override</span
-                              >
-                            </div>
-                          </li>
                           <li
                             class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
                           >
@@ -9698,8 +9434,8 @@
                           <path d="M12 8h.01"></path></svg></span
                       ><span
                         ><b class="font-semibold text-(--el-text)">Which model a job uses</b>, first
-                        match wins: the person’s pick on Run → this project’s choice → Acme’s choice
-                        → the platform default.</span
+                        match wins: the person’s pick on Run (runs only) → this project’s choice →
+                        Acme’s choice → the platform default.</span
                       >
                     </div>
                   </div>
@@ -9722,10 +9458,9 @@
           <div class="flex flex-col gap-4">
             <p class="max-w-[52rem] text-sm leading-relaxed text-(--el-text-secondary)">
               The organisation does not qualify for model choice (not meta, and on Standard or
-              below). The card shows the locked panel and no rows: it takes no model data, so it
-              cannot print a model id. This covers the four difficulty rows too. Left: no kept
-              choices. Right: the project saved choices while the organisation qualified; they are
-              kept and not applied. Shown alike to editors and viewers.
+              below). The card shows the locked panel and no rows, so it cannot print a model id.
+              This covers the four difficulty rows too. Left: no kept choices. Right: choices saved
+              while the organisation qualified are kept and not applied.
             </p>
             <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
               <div
@@ -9735,8 +9470,9 @@
                   <header class="flex flex-col gap-1">
                     <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Motir agent</h1>
                     <p class="text-(--el-text-secondary) font-sans text-sm">
-                      Which model a Motir agent run uses. The Run button preselects it from the work
-                      item’s difficulty; whoever starts the run can still pick another.
+                      Which models Motir AI and Motir agent runs use on this project. The Run button
+                      preselects a run’s model from the work item’s difficulty; whoever starts the
+                      run can still pick another.
                     </p>
                   </header>
                   <section
@@ -9800,8 +9536,8 @@
                           </p>
                           <p class="max-w-[58ch] text-xs text-(--el-text-secondary)">
                             Acme is on Standard. On Pro and above, a project admin can choose which
-                            model each Motir AI function uses on this project. Until then this
-                            project uses the platform defaults.
+                            model each Motir AI function and run uses on this project. Until then
+                            this project uses the platform defaults.
                           </p>
                           <p class="max-w-[58ch] text-xs text-(--el-text-secondary)">
                             An owner or admin of Acme can change its plan.
@@ -9819,8 +9555,9 @@
                   <header class="flex flex-col gap-1">
                     <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Motir agent</h1>
                     <p class="text-(--el-text-secondary) font-sans text-sm">
-                      Which model a Motir agent run uses. The Run button preselects it from the work
-                      item’s difficulty; whoever starts the run can still pick another.
+                      Which models Motir AI and Motir agent runs use on this project. The Run button
+                      preselects a run’s model from the work item’s difficulty; whoever starts the
+                      run can still pick another.
                     </p>
                   </header>
                   <section
@@ -9884,8 +9621,8 @@
                           </p>
                           <p class="max-w-[58ch] text-xs text-(--el-text-secondary)">
                             Acme is on Standard. On Pro and above, a project admin can choose which
-                            model each Motir AI function uses on this project. Until then this
-                            project uses the platform defaults.
+                            model each Motir AI function and run uses on this project. Until then
+                            this project uses the platform defaults.
                           </p>
                           <p class="max-w-[58ch] text-xs text-(--el-text-strong)">
                             This project’s saved choices are kept. They apply again when Acme moves
@@ -9913,9 +9650,8 @@
         >
           <div class="flex flex-col gap-4">
             <p class="max-w-[52rem] text-sm leading-relaxed text-(--el-text-secondary)">
-              Either side failing to read (planning models live in Motir AI) shows one peach callout
-              with <b>Try again</b> and no rows. Unreadable wins over locked, which wins over ready,
-              as in the organisation room.
+              One peach callout with <b>Try again</b> and no rows. Unreadable wins over locked,
+              which wins over ready, as in the organisation room.
             </p>
             <div
               class="w-full rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) px-(--spacing-card-padding) py-8"
@@ -9924,8 +9660,9 @@
                 <header class="flex flex-col gap-1">
                   <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Motir agent</h1>
                   <p class="text-(--el-text-secondary) font-sans text-sm">
-                    Which model a Motir agent run uses. The Run button preselects it from the work
-                    item’s difficulty; whoever starts the run can still pick another.
+                    Which models Motir AI and Motir agent runs use on this project. The Run button
+                    preselects a run’s model from the work item’s difficulty; whoever starts the run
+                    can still pick another.
                   </p>
                 </header>
                 <section
@@ -9985,7 +9722,7 @@
                           <path d="M12 17h.01"></path></svg></span
                       ><span
                         ><span class="block"
-                          >Couldn’t reach Motir AI, so no model is shown and nothing can be saved.
+                          >Couldn’t reach Motir AI, so no model is shown and none can be changed.
                           Nothing has changed.</span
                         ><button
                           type="button"
@@ -10021,9 +9758,9 @@
           </div>
         </div>
       </section>
-      <section class="flex flex-col gap-3" aria-label="7 · Loading: both reads in flight">
+      <section class="flex flex-col gap-3" aria-label="7 · Loading">
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          7 · Loading: both reads in flight
+          7 · Loading
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -10036,8 +9773,9 @@
                 <header class="flex flex-col gap-1">
                   <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Motir agent</h1>
                   <p class="text-(--el-text-secondary) font-sans text-sm">
-                    Which model a Motir agent run uses. The Run button preselects it from the work
-                    item’s difficulty; whoever starts the run can still pick another.
+                    Which models Motir AI and Motir agent runs use on this project. The Run button
+                    preselects a run’s model from the work item’s difficulty; whoever starts the run
+                    can still pick another.
                   </p>
                 </header>
                 <section
@@ -10078,62 +9816,13 @@
                         <div class="flex flex-col gap-0.5 border-b border-(--el-border) pt-1 pb-2">
                           <span
                             class="font-mono text-[11px] font-semibold tracking-[0.06em] text-(--el-text-eyebrow) uppercase"
-                            >Planning-side</span
+                            >Motir AI</span
                           ><span class="text-xs text-(--el-text-secondary)"
-                            >Chosen from the platform’s planning-model list</span
+                            >Guide, Debug and Ask. Chosen from the platform’s planning-model
+                            list</span
                           >
                         </div>
                         <ul class="m-0 flex list-none flex-col p-0">
-                          <li
-                            class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
-                          >
-                            <div
-                              class="flex min-h-(--height-control) flex-col justify-center gap-0.5"
-                            >
-                              <span class="text-sm font-medium text-(--el-text)">Planning</span
-                              ><span class="text-xs text-(--el-text-secondary)"
-                                >Every session of a plan: the walk and its repairs</span
-                              >
-                            </div>
-                            <div class="min-w-0">
-                              <div class="relative">
-                                <button
-                                  type="button"
-                                  role="combobox"
-                                  aria-haspopup="listbox"
-                                  aria-expanded="false"
-                                  aria-label="Model for Planning"
-                                  disabled=""
-                                  class="border-(--el-border) bg-(--el-page-bg) flex h-(--height-control) w-full items-center gap-2 rounded-(--radius-input) border px-(--spacing-control-x) text-sm focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-                                >
-                                  <span class="text-(--el-text-muted) truncate"
-                                    >Loading models…</span
-                                  ><svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    class="lucide lucide-chevrons-up-down text-(--el-icon-muted) ml-auto h-4 w-4 shrink-0"
-                                    aria-hidden="true"
-                                  >
-                                    <path d="m7 15 5 5 5-5"></path>
-                                    <path d="m7 9 5-5 5 5"></path>
-                                  </svg>
-                                </button>
-                              </div>
-                            </div>
-                            <div class="flex min-h-(--height-control) items-center self-start">
-                              <span
-                                aria-hidden="true"
-                                class="block h-5 w-28 rounded-(--radius-badge) bg-(--el-muted)"
-                              ></span>
-                            </div>
-                          </li>
                           <li
                             class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
                           >
@@ -10623,8 +10312,9 @@
                 <header class="flex flex-col gap-1">
                   <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Motir agent</h1>
                   <p class="text-(--el-text-secondary) font-sans text-sm">
-                    Which model a Motir agent run uses. The Run button preselects it from the work
-                    item’s difficulty; whoever starts the run can still pick another.
+                    Which models Motir AI and Motir agent runs use on this project. The Run button
+                    preselects a run’s model from the work item’s difficulty; whoever starts the run
+                    can still pick another.
                   </p>
                 </header>
                 <section
@@ -10665,90 +10355,13 @@
                         <div class="flex flex-col gap-0.5 border-b border-(--el-border) pt-1 pb-2">
                           <span
                             class="font-mono text-[11px] font-semibold tracking-[0.06em] text-(--el-text-eyebrow) uppercase"
-                            >Planning-side</span
+                            >Motir AI</span
                           ><span class="text-xs text-(--el-text-secondary)"
-                            >Chosen from the platform’s planning-model list</span
+                            >Guide, Debug and Ask. Chosen from the platform’s planning-model
+                            list</span
                           >
                         </div>
                         <ul class="m-0 flex list-none flex-col p-0">
-                          <li
-                            class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
-                          >
-                            <div
-                              class="flex min-h-(--height-control) flex-col justify-center gap-0.5"
-                            >
-                              <span class="text-sm font-medium text-(--el-text)">Planning</span
-                              ><span class="text-xs text-(--el-text-secondary)"
-                                >Every session of a plan: the walk and its repairs</span
-                              >
-                            </div>
-                            <div class="relative min-w-0 self-start">
-                              <div class="relative">
-                                <button
-                                  type="button"
-                                  role="combobox"
-                                  aria-haspopup="listbox"
-                                  aria-expanded="false"
-                                  aria-label="Model for Planning"
-                                  class="border-(--el-border) bg-(--el-page-bg) flex h-(--height-control) w-full items-center gap-2 rounded-(--radius-input) border px-(--spacing-control-x) text-sm focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-                                >
-                                  <span class="text-(--el-text) truncate">claude-opus-5-5</span
-                                  ><span
-                                    class="text-(--el-text-identifier) ml-auto truncate text-xs"
-                                    >anthropic</span
-                                  ><svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    class="lucide lucide-chevrons-up-down text-(--el-icon-muted) ml-auto h-4 w-4 shrink-0"
-                                    aria-hidden="true"
-                                  >
-                                    <path d="m7 15 5 5 5-5"></path>
-                                    <path d="m7 9 5-5 5 5"></path>
-                                  </svg>
-                                </button>
-                              </div>
-                            </div>
-                            <div
-                              class="flex min-h-(--height-control) flex-wrap items-center gap-2 self-start"
-                            >
-                              <span
-                                class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border border-transparent bg-(--el-tint-lavender) text-(--el-text-strong)"
-                                >Project override</span
-                              ><button
-                                type="button"
-                                data-variant="ghost"
-                                class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                                aria-label="Reset Planning to inherit"
-                              >
-                                <span aria-hidden="true" class="inline-flex"
-                                  ><svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    class="lucide lucide-rotate-ccw size-[14px] text-(--el-icon-muted)"
-                                    aria-hidden="true"
-                                  >
-                                    <path
-                                      d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
-                                    ></path>
-                                    <path d="M3 3v5h5"></path></svg></span
-                                ><span>Reset to inherit</span>
-                              </button>
-                            </div>
-                          </li>
                           <li
                             class="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-(--el-border-soft) py-3 @lg:grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)]"
                           >
@@ -11428,8 +11041,8 @@
                           <path d="M12 8h.01"></path></svg></span
                       ><span
                         ><b class="font-semibold text-(--el-text)">Which model a job uses</b>, first
-                        match wins: the person’s pick on Run → this project’s choice → Acme’s choice
-                        → the platform default.</span
+                        match wins: the person’s pick on Run (runs only) → this project’s choice →
+                        Acme’s choice → the platform default.</span
                       >
                     </div>
                   </div>
