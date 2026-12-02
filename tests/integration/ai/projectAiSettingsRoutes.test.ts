@@ -96,8 +96,8 @@ describe('GET /api/projects/[key]/ai-settings', () => {
       aiRecordPlanningMistakes: true,
       // MOTIR-11264 — ON by default the same way.
       aiFinalCheck: true,
-      // MOTIR-12204 — `story` by default the same way.
-      aiPlanningCadence: 'story',
+      // MOTIR-12204 — `subtask` by default the same way (MOTIR-12492).
+      aiPlanningCadence: 'subtask',
     });
   });
 
@@ -145,7 +145,7 @@ describe('PATCH /api/projects/[key]/ai-settings', () => {
       aiGenerateExplanations: true,
       aiRecordPlanningMistakes: false,
       aiFinalCheck: false,
-      aiPlanningCadence: 'subtask',
+      aiPlanningCadence: 'story',
     });
 
     expect(res.status).toBe(200);
@@ -157,7 +157,7 @@ describe('PATCH /api/projects/[key]/ai-settings', () => {
       aiGenerateExplanations: true,
       aiRecordPlanningMistakes: false,
       aiFinalCheck: false,
-      aiPlanningCadence: 'subtask',
+      aiPlanningCadence: 'story',
     });
 
     // Read back through the service — the write really landed on the columns.
@@ -259,7 +259,7 @@ describe('PATCH /api/projects/[key]/ai-settings', () => {
     expect(settings).toMatchObject({
       aiAutoPlanThreshold: 5,
       aiSprintLengthDays: 2,
-      aiPlanningCadence: 'story',
+      aiPlanningCadence: 'subtask',
     });
   });
 
@@ -289,21 +289,21 @@ describe('PATCH /api/projects/[key]/ai-settings', () => {
     const fx = await makeWorkItemFixture({ name: 'Acme', identifier: 'PROD' });
     signInAs(fx);
 
-    const res = await patch(fx.projectIdentifier, { aiPlanningCadence: 'subtask' });
+    const res = await patch(fx.projectIdentifier, { aiPlanningCadence: 'story' });
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toMatchObject({ aiPlanningCadence: 'subtask' });
+    await expect(res.json()).resolves.toMatchObject({ aiPlanningCadence: 'story' });
     const reload = await get(fx.projectIdentifier);
-    await expect(reload.json()).resolves.toMatchObject({ aiPlanningCadence: 'subtask' });
+    await expect(reload.json()).resolves.toMatchObject({ aiPlanningCadence: 'story' });
 
     const member = await createTestUser({ email: 'member-cadence@example.com' });
     await adminDb.workspaceMembership.create({
       data: { userId: member.id, workspaceId: fx.workspaceId, workspaceRole: 'member' },
     });
     signInAs(fx, member.id);
-    const refused = await patch(fx.projectIdentifier, { aiPlanningCadence: 'story' });
+    const refused = await patch(fx.projectIdentifier, { aiPlanningCadence: 'subtask' });
     expect(refused.status).toBe(403);
     const after = await get(fx.projectIdentifier);
-    await expect(after.json()).resolves.toMatchObject({ aiPlanningCadence: 'subtask' });
+    await expect(after.json()).resolves.toMatchObject({ aiPlanningCadence: 'story' });
   });
 
   it('404s a cross-workspace key (no existence leak on the write path either)', async () => {
