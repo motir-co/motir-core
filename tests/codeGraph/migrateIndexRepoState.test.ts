@@ -13,7 +13,6 @@ const none: MigrateIndexRepoFacts = {
   hasSucceededIndex: false,
   hasRunningIndex: false,
   refreshFailing: false,
-  refusedForSize: false,
 };
 
 describe('deriveMigrateIndexRepoState', () => {
@@ -22,16 +21,14 @@ describe('deriveMigrateIndexRepoState', () => {
     expect(deriveMigrateIndexRepoState({ ...none, hasRunningIndex: true })).toBe('indexing');
     expect(deriveMigrateIndexRepoState({ ...none, hasSucceededIndex: true })).toBe('indexed');
     expect(deriveMigrateIndexRepoState({ ...none, refreshFailing: true })).toBe('failed');
-    expect(deriveMigrateIndexRepoState({ ...none, refusedForSize: true })).toBe('failed');
   });
 
-  it('a built graph wins over a later failed refresh or a size refusal', () => {
+  it('a built graph wins over a later failed refresh', () => {
     expect(
       deriveMigrateIndexRepoState({
         hasSucceededIndex: true,
         hasRunningIndex: false,
         refreshFailing: true,
-        refusedForSize: true,
       }),
     ).toBe('indexed');
   });
@@ -47,7 +44,6 @@ describe('deriveMigrateIndexRepoState', () => {
         hasSucceededIndex: false,
         hasRunningIndex: runningRunIds.has(crashedRunId),
         refreshFailing: deriveRefreshFailing({ indexingRunId: crashedRunId, terminalRunIds }),
-        refusedForSize: false,
       }),
     ).toBe('failed');
   });

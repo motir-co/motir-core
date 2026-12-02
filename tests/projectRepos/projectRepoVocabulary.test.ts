@@ -92,9 +92,6 @@ function row(over: Partial<ProjectRepoWithRealized> = {}): ProjectRepoWithRealiz
       indexPausedReason: null,
       indexPausedAt: null,
       // MOTIR-7129's size refusal — part of the shape, irrelevant to name resolution.
-      indexRefusedSizeBytes: null,
-      indexRefusedCapBytes: null,
-      indexRefusedAt: null,
       // MOTIR-10819's automatic retry ledger — part of the shape, irrelevant here.
       indexRetryAttempts: 0,
       indexRetryDispatchedAt: null,

@@ -3,10 +3,7 @@ import {
   readCodeGraphIndexStatus,
   type CodeGraphIndexStatus,
 } from '@/lib/ai/motirAiClient';
-import {
-  AI_PLAN_INDEX_PAUSE_REASON,
-  INDEX_SIZE_REFUSED_PAUSE_REASON,
-} from '@/lib/ciFleet/indexAllowance';
+import { AI_PLAN_INDEX_PAUSE_REASON } from '@/lib/ciFleet/indexAllowance';
 import { getGitProvider, requireRepoTarballUrlResolver, type ChangedFilesResult } from '@/lib/git';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { CODE_GRAPH_HANDOFF_INDEXED_BY } from '@/lib/repositories/jobRunRepository';
@@ -94,9 +91,6 @@ export const INDEX_HANDOFF_REGISTRATION_RETRY_MS = 3_000;
 
 /** The pause before re-asking a plan gate that could not answer. */
 export const INDEX_HANDOFF_PLAN_UNKNOWN_RETRY_MS = 30_000;
-
-/** The service's reason for a repository too large to index. */
-export const CODEGRAPH_SIZE_REFUSAL_REASON = 'repository_too_large';
 
 /**
  * A handed-off index that did not publish: the service failed the handed commit, or
@@ -294,10 +288,6 @@ export async function runIndexHandoffSteps(
       ...(settled.kind === 'superseded' ? { supersededBy: settled.publishedCommit } : {}),
     };
   }
-  if (settled.kind === 'refused_for_size') {
-    await pauseIndexingRepo(target.repoRef, target.organizationId, INDEX_SIZE_REFUSED_PAUSE_REASON);
-    return { indexed: false, reason: INDEX_SIZE_REFUSED_PAUSE_REASON, detail: settled.message };
-  }
   if (settled.kind === 'failed') {
     throw new IndexHandoffFailedError(
       target.repoRef,
@@ -436,14 +426,13 @@ async function handOff(
 type SettledOutcome =
   | { kind: 'published' }
   | { kind: 'superseded'; publishedCommit: string }
-  | { kind: 'refused_for_size'; message: string }
   | { kind: 'failed'; reason: string; message: string }
   | { kind: 'pending' };
 
 /**
  * What the service's status says about THE HANDED COMMIT. Published when it is the
- * indexed commit; still pending while a job for it is queued or running; refused or
- * failed when it is the last failure's commit. A failure of an OLDER commit is
+ * indexed commit; still pending while a job for it is queued or running; failed when
+ * it is the last failure's commit. A failure of an OLDER commit is
  * history, not this run's outcome.
  *
  * ⚠️ SUPERSEDED (MOTIR-11884). With no debounce, pushes are handed off one run each,
@@ -472,9 +461,9 @@ export function settledOutcome(
     failure?.commit === handedCommit &&
     Date.parse(failure.failedAt) >= Date.parse(handed.handedAt)
   ) {
-    return failure.reason === CODEGRAPH_SIZE_REFUSAL_REASON
-      ? { kind: 'refused_for_size', message: failure.message }
-      : { kind: 'failed', reason: failure.reason, message: failure.message };
+    // Every failure is a failure: motir-codegraph refuses no repository for its size
+    // (MOTIR-12509), so there is no reason here that pauses the repository instead.
+    return { kind: 'failed', reason: failure.reason, message: failure.message };
   }
   const published = status.indexedCommit;
   if (

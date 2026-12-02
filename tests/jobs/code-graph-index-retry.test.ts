@@ -304,24 +304,24 @@ describe('AC 2 — a failed refresh is re-dispatched as a refresh only when the 
   });
 });
 
-describe('AC 3 — a repository refused for size is never re-dispatched', () => {
-  it('is not selected, however long ago its run failed', async () => {
+describe('AC 3 — no repository is held back for its size (MOTIR-12509)', () => {
+  it('re-dispatches a repository whose retired refused-for-size stamp is still set', async () => {
     const seeded = await seedRepo('rt-size', 'huge');
-    await adminDb.githubRepo.update({
-      where: { id: seeded.repoId },
-      data: {
-        indexRefusedAt: longAgo(600),
-        indexRefusedSizeBytes: BigInt(3_000_000_000),
-        indexRefusedCapBytes: BigInt(2_000_000_000),
-      },
-    });
+    // The columns are `@ignore`d in the client; a row the clearing migration has
+    // not reached is written raw, as the retired path left it.
+    await adminDb.$executeRaw`
+      UPDATE "github_repo"
+      SET "index_refused_at" = ${longAgo(600)},
+          "index_refused_size_bytes" = 3000000000,
+          "index_refused_cap_bytes" = 2000000000
+      WHERE "id" = ${seeded.repoId}`;
     await failClaimedRun(seeded, { finishedAt: longAgo(600) });
     const { deps, indexes } = fakeDeps();
 
     const summary = await codeGraphIndexCatchUpService.retryFailed({ deps, now: NOW });
 
-    expect(summary.scanned).toBe(0);
-    expect(indexes).toEqual([]);
+    expect(summary.scanned).toBe(1);
+    expect(indexes).toEqual([expect.objectContaining({ repoOwner: 'moooon', repoName: 'huge' })]);
   });
 });
 

@@ -62,7 +62,7 @@ async function seedRepo(
   inst: { id: string; workspaceId: string | null },
   owner: string,
   name: string,
-  index: { indexingRunId?: string; indexRefusedAt?: Date } = {},
+  index: { indexingRunId?: string } = {},
 ) {
   const rand = randomToken(6);
   if (!inst.workspaceId) throw new Error('seedRepo needs a workspace-bound installation');
@@ -77,13 +77,6 @@ async function seedRepo(
       defaultBranch: 'main',
       archived: false,
       ...(index.indexingRunId ? { indexingRunId: index.indexingRunId } : {}),
-      ...(index.indexRefusedAt
-        ? {
-            indexRefusedAt: index.indexRefusedAt,
-            indexRefusedSizeBytes: BigInt(5),
-            indexRefusedCapBytes: BigInt(4),
-          }
-        : {}),
     },
   });
   return `${owner}/${name}`;
@@ -222,7 +215,6 @@ describe('migrateOnboardingService.getIndexStatus', () => {
     const indexing = await seedRepo(inst, 'acme', 'indexing', { indexingRunId: runningId });
     const failed = await seedRepo(inst, 'acme', 'failed', { indexingRunId: failedId });
     const crashed = await seedRepo(inst, 'acme', 'crashed', { indexingRunId: abandonedId });
-    const tooLarge = await seedRepo(inst, 'acme', 'large', { indexRefusedAt: new Date() });
     const queued = await seedRepo(inst, 'acme', 'queued');
     await seedSucceededIndexJob(fx, indexed);
 
@@ -233,11 +225,10 @@ describe('migrateOnboardingService.getIndexStatus', () => {
     expect(byRef.get(failed)).toBe('failed');
     // A crashed run leaves its pointer behind; `abandoned` is failed, never indexing.
     expect(byRef.get(crashed)).toBe('failed');
-    expect(byRef.get(tooLarge)).toBe('failed');
     expect(byRef.get(queued)).toBe('queued');
-    expect(status.total).toBe(6);
+    expect(status.total).toBe(5);
     expect(status.indexedCount).toBe(1);
-    expect(status.failedCount).toBe(3);
+    expect(status.failedCount).toBe(2);
     expect(status.hasRunning).toBe(true);
     expect(status.allIndexed).toBe(false);
   });

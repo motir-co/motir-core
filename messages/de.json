@@ -10627,7 +10627,6 @@
       "close": "Schließen",
       "retrying": "Wird erneut versucht …",
       "refusedNotConnected": "Dieses Repository ist nicht mehr mit dem Projekt verbunden. Prüfe die Verbindung und versuche es dann erneut.",
-      "refusedTooLarge": "Dieses Repository ist zu groß, als dass Motir es indexieren könnte.",
       "retryError": "Motir konnte das nicht neu starten. Versuche es gleich noch einmal.",
       "importHeading": "Import der Arbeitselemente",
       "importProgress": "{done} bisher"
@@ -16947,11 +16946,6 @@
       "emptyDescription": "Für dieses Projekt sind keine Repositorys konfiguriert. Fügen Sie eines hinzu, damit Motir beim Planen Ihren Code lesen kann.",
       "manageLink": "Repositorys dieses Projekts verwalten",
       "notUpdating": "Dieser Index wird nicht aktualisiert.",
-      "refusedForSize": {
-        "title": "Die letzte Indexierung wurde abgelehnt: Der Code-Graph war {size} groß, das unterstützte Maximum ist {cap}.",
-        "lastGraph": "Motir plant weiterhin anhand des zuletzt indexierten Code-Graphen.",
-        "remedy": "Schließen Sie generierte oder Testpfade in einer <code>codegraph.json</code> im Stammverzeichnis des Repositorys aus, zum Beispiel <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, oder wenden Sie sich an Motir."
-      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

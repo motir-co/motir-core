@@ -49,14 +49,6 @@ export type IndexPauseReason = `paused_index_${string}`;
  *  re-asks about. */
 export const AI_PLAN_INDEX_PAUSE_REASON: IndexPauseReason = 'paused_index_ai_plan_required';
 
-/** The pause recorded when motir-codegraph REFUSED the repository as too large to
- *  index (MOTIR-11883) — the service's own `repository_too_large` reason. Not an
- *  allowance stop: re-asking changes nothing, so the catch-up
- *  sweep never re-hands it. A later push or refresh of the repository still hands
- *  off, and lifts the pause when the service accepts the smaller tree. */
-export const INDEX_SIZE_REFUSED_PAUSE_REASON: IndexPauseReason =
-  'paused_index_repository_too_large';
-
 const HARD_STOP_PREFIX = 'hard_stop_';
 
 /**

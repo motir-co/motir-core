@@ -10627,7 +10627,6 @@
       "close": "Sluiten",
       "retrying": "Opnieuw proberen…",
       "refusedNotConnected": "Deze repository is niet meer met het project verbonden. Controleer de verbinding en probeer het opnieuw.",
-      "refusedTooLarge": "Deze repository is te groot voor Motir om te indexeren.",
       "retryError": "Motir kon dat niet opnieuw starten. Probeer het zo nog eens.",
       "importHeading": "Import van werkitems",
       "importProgress": "{done} tot nu toe"
@@ -16947,11 +16946,6 @@
       "emptyDescription": "Dit project heeft geen repository’s ingesteld. Voeg er een toe en Motir kan je code lezen wanneer het plant.",
       "manageLink": "De repository’s van dit project beheren",
       "notUpdating": "Deze index wordt niet bijgewerkt.",
-      "refusedForSize": {
-        "title": "De laatste indexering is geweigerd: de codegraaf was {size}, en het ondersteunde maximum is {cap}.",
-        "lastGraph": "Motir blijft plannen op basis van de laatste codegraaf die het heeft geïndexeerd.",
-        "remedy": "Sluit gegenereerde of testpaden uit in een <code>codegraph.json</code> in de root van de repository, bijvoorbeeld <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, of neem contact op met Motir."
-      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

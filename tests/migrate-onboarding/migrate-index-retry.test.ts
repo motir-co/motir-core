@@ -59,7 +59,7 @@ async function seedInstallation(fx: WorkItemFixture) {
 async function seedRepo(
   inst: { id: string; workspaceId: string | null },
   name: string,
-  index: { indexingRunId?: string; indexRefusedAt?: Date } = {},
+  index: { indexingRunId?: string } = {},
 ): Promise<string> {
   if (!inst.workspaceId) throw new Error('seedRepo needs a workspace-bound installation');
   await adminDb.githubRepo.create({
@@ -73,13 +73,6 @@ async function seedRepo(
       defaultBranch: 'main',
       archived: false,
       ...(index.indexingRunId ? { indexingRunId: index.indexingRunId } : {}),
-      ...(index.indexRefusedAt
-        ? {
-            indexRefusedAt: index.indexRefusedAt,
-            indexRefusedSizeBytes: BigInt(5),
-            indexRefusedCapBytes: BigInt(4),
-          }
-        : {}),
     },
   });
   return `acme/${name}`;
@@ -228,24 +221,6 @@ describe('migrateOnboardingService.retryIndex', () => {
     expect(err).toBeInstanceOf(MigrateIndexRetryRefusedError);
     expect((err as MigrateIndexRetryRefusedError).reason).toBe('not_connected');
     expect(mapMigrateError(err)?.status).toBe(409);
-    expect(mocks.enqueue).not.toHaveBeenCalled();
-  });
-
-  it('refuses a size-refused repo as refused_too_large (422) and enqueues nothing', async () => {
-    const { fx, run, inst } = await world();
-    const ref = await seedRepo(inst, 'huge', { indexRefusedAt: new Date() });
-
-    const err = await migrateOnboardingService
-      .retryIndex(run.id, ref, fx.ctx)
-      .catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(MigrateIndexRetryRefusedError);
-    expect((err as MigrateIndexRetryRefusedError).reason).toBe('refused_too_large');
-    const mapped = mapMigrateError(err);
-    expect(mapped?.status).toBe(422);
-    expect(await mapped?.json()).toMatchObject({
-      code: 'MIGRATE_INDEX_RETRY_REFUSED',
-      reason: 'refused_too_large',
-    });
     expect(mocks.enqueue).not.toHaveBeenCalled();
   });
 

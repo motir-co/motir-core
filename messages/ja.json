@@ -10624,7 +10624,6 @@
       "close": "閉じる",
       "retrying": "再試行しています…",
       "refusedNotConnected": "このリポジトリはもうプロジェクトに接続されていません。接続を確認してから、もう一度お試しください。",
-      "refusedTooLarge": "このリポジトリは大きすぎて、Motir ではインデックスできません。",
       "retryError": "Motir は再開できませんでした。少ししてからもう一度お試しください。",
       "importHeading": "作業項目のインポート",
       "importProgress": "これまでに {done} 件"
@@ -16944,11 +16943,6 @@
       "emptyDescription": "このプロジェクトにはリポジトリが設定されていません。追加すると、Motir は計画時にあなたのコードを読み取れるようになります。",
       "manageLink": "このプロジェクトのリポジトリを管理",
       "notUpdating": "このインデックスは更新されていません。",
-      "refusedForSize": {
-        "title": "前回のインデックスは拒否されました：コードグラフは {size} で、サポートされる上限は {cap} です。",
-        "lastGraph": "Motir は最後にインデックスしたコードグラフに基づいて計画を続けます。",
-        "remedy": "リポジトリのルートにある <code>codegraph.json</code> で、生成されたパスやテストのパスを除外してください（例：<code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>）。または Motir にお問い合わせください。"
-      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

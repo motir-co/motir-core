@@ -10627,7 +10627,6 @@
       "close": "Fechar",
       "retrying": "Tentando novamente…",
       "refusedNotConnected": "Este repositório não está mais conectado ao projeto. Verifique a conexão e tente novamente.",
-      "refusedTooLarge": "Este repositório é grande demais para o Motir indexar.",
       "retryError": "O Motir não conseguiu recomeçar. Tente de novo daqui a pouco.",
       "importHeading": "Importação de itens de trabalho",
       "importProgress": "{done} até agora"
@@ -16947,11 +16946,6 @@
       "emptyDescription": "Este projeto não tem repositórios configurados. Adicione um e o Motir poderá ler o seu código ao planejar.",
       "manageLink": "Gerenciar os repositórios deste projeto",
       "notUpdating": "Este índice não está sendo atualizado.",
-      "refusedForSize": {
-        "title": "A última indexação foi recusada: o grafo de código tinha {size}, e o máximo suportado é {cap}.",
-        "lastGraph": "O Motir continua planejando com base no último grafo de código que indexou.",
-        "remedy": "Exclua caminhos gerados ou de teste em um <code>codegraph.json</code> na raiz do repositório, por exemplo <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, ou entre em contato com o Motir."
-      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

@@ -28,7 +28,6 @@ function repo(overrides: Partial<CodeContextRepoDTO> = {}): CodeContextRepoDTO {
     indexedSha: INDEXED,
     defaultHead: HEAD,
     refreshFailing: false,
-    graphTooLarge: null,
     ...overrides,
   };
 }

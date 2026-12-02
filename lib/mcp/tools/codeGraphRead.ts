@@ -239,7 +239,6 @@ export function summarizeCodeGraphRead(dto: CodeGraphReadDTO): string {
         dto.indexState,
         dto.commitsBehind !== null ? `${dto.commitsBehind} commits behind` : null,
         dto.refreshFailing ? 'refresh failing' : null,
-        dto.graphTooLarge ? 'graph over the size cap' : null,
       ].filter((f): f is string => Boolean(f));
       return `${dto.repoRef} is not indexed yet${facts.length ? ` (${facts.join(', ')})` : ''} — read its files with \`read_file\` instead.`;
     }

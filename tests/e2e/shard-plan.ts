@@ -667,7 +667,6 @@ export const SPEC_COST_SECONDS: Readonly<Record<string, number>> = {
   // 20.4 s against a production build), not from a green CI run — there is none yet.
   // Recorded at ~1.5x per the calibration note. Re-measure from the first green
   // `playwright-report-bulk-*` artifact with it.
-  'graph-too-large.spec.ts': 30.0,
   // MOTIR-7693 — framed scroll containers under hand-drawn-indie, on the public
   // /tokens page (no sign-up). Measured LOCALLY (1 test, 1.8 s against `next dev`),
   // not from a green CI run. Rounded UP; re-measure from its first green bulk leg.

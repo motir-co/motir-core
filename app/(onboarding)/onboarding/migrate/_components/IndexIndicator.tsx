@@ -38,7 +38,7 @@ export const IMPORT_SOURCE_NAME: Record<MigrateLatestImportDto['source'], string
   csv: 'CSV',
 };
 
-type RetryRefusal = 'notConnected' | 'tooLarge' | 'generic';
+type RetryRefusal = 'notConnected' | 'generic';
 
 interface RowRetry {
   busy: boolean;
@@ -107,7 +107,6 @@ export function IndexIndicator({ runId, status, latestImport, onRetried }: Index
         if (body.status === 'queued') setRequeued((q) => ({ ...q, [repoRef]: status }));
         onRetried();
       } else if (res.status === 409) refusal = 'notConnected';
-      else if (res.status === 422) refusal = 'tooLarge';
       else refusal = 'generic';
     } catch {
       refusal = 'generic';
@@ -308,7 +307,6 @@ const ROW_STATE: Record<MigrateIndexRepoStatusDto, { key: string; className: str
 
 const REFUSAL_KEY: Record<RetryRefusal, string> = {
   notConnected: 'indexing.refusedNotConnected',
-  tooLarge: 'indexing.refusedTooLarge',
   generic: 'indexing.retryError',
 };
 

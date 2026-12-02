@@ -78,9 +78,6 @@ export async function settleIndexingRepo(
   } catch (err) {
     console.error('[index-fleet] could not settle the indexing repo', repoRef, err);
   }
-  // This is only reached on the INDEXED path, so a repository brought back under
-  // the supported maximum shows its normal status after this run (MOTIR-7130).
-  await clearRefusal(repoRef);
 }
 
 /** Record a hard-stop pause on the repository (MOTIR-4593). Never throws: the
@@ -107,16 +104,5 @@ export async function liftIndexingPause(repoRef: string): Promise<void> {
     await withSystemContext((tx) => githubRepoRepository.clearIndexPause(repoRef, tx));
   } catch (err) {
     console.error('[index-fleet] could not lift the index pause', repoRef, err);
-  }
-}
-
-/** Clear a recorded size refusal once a run has actually indexed (MOTIR-7130).
- *  Never throws. Only a run that indexed clears it: a run that failed for any
- *  other reason has not shown the graph got smaller. */
-async function clearRefusal(repoRef: string): Promise<void> {
-  try {
-    await withSystemContext((tx) => githubRepoRepository.clearIndexRefusal(repoRef, tx));
-  } catch (err) {
-    console.error('[index-fleet] could not clear the size refusal', repoRef, err);
   }
 }

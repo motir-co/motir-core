@@ -10627,7 +10627,6 @@
       "close": "Zamknij",
       "retrying": "Ponawianie…",
       "refusedNotConnected": "To repozytorium nie jest już połączone z projektem. Sprawdź połączenie i spróbuj ponownie.",
-      "refusedTooLarge": "To repozytorium jest za duże, by Motir mógł je zindeksować.",
       "retryError": "Motir nie mógł uruchomić tego ponownie. Spróbuj jeszcze raz za chwilę.",
       "importHeading": "Import elementów pracy",
       "importProgress": "Dotąd: {done}"
@@ -16947,11 +16946,6 @@
       "emptyDescription": "Ten projekt nie ma skonfigurowanych repozytoriów. Dodaj jedno, a Motir będzie mógł czytać Twój kod podczas planowania.",
       "manageLink": "Zarządzaj repozytoriami tego projektu",
       "notUpdating": "Ten indeks się nie aktualizuje.",
-      "refusedForSize": {
-        "title": "Ostatnie indeksowanie zostało odrzucone: graf kodu miał {size}, a obsługiwane maksimum to {cap}.",
-        "lastGraph": "Motir nadal planuje na podstawie ostatnio zindeksowanego grafu kodu.",
-        "remedy": "Wyklucz ścieżki generowane lub testowe w pliku <code>codegraph.json</code> w katalogu głównym repozytorium, na przykład <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, lub skontaktuj się z Motir."
-      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

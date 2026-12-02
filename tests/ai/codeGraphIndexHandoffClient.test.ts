@@ -189,10 +189,10 @@ const PUBLISHED = {
     startedAt: null,
   },
   lastFailure: {
-    reason: 'repository_too_large',
+    reason: 'fetch_failed',
     commit: null,
     kind: 'first_index',
-    message: 'too large',
+    message: 'fetch failed',
     failedAt: '2026-11-22T09:00:00.000Z',
   },
 };

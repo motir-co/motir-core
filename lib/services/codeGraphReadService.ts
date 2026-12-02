@@ -107,7 +107,6 @@ function enrich(
         indexState: repo?.indexState ?? null,
         commitsBehind: repo?.commitsBehind ?? null,
         refreshFailing: repo?.refreshFailing ?? null,
-        graphTooLarge: repo?.graphTooLarge ?? null,
       };
     }
     case 'content_not_indexed': {

@@ -10621,7 +10621,6 @@
       "close": "닫기",
       "retrying": "다시 시도하는 중…",
       "refusedNotConnected": "이 저장소는 더 이상 프로젝트에 연결되어 있지 않습니다. 연결을 확인한 뒤 다시 시도하세요.",
-      "refusedTooLarge": "이 저장소는 너무 커서 Motir가 인덱싱할 수 없습니다.",
       "retryError": "Motir가 다시 시작하지 못했습니다. 잠시 후 다시 시도하세요.",
       "importHeading": "작업 항목 가져오기",
       "importProgress": "지금까지 {done}개"
@@ -16941,11 +16940,6 @@
       "emptyDescription": "이 프로젝트에 구성된 저장소가 없습니다. 저장소를 추가하면 Motir가 계획할 때 코드를 읽을 수 있습니다.",
       "manageLink": "이 프로젝트의 저장소 관리",
       "notUpdating": "이 인덱스는 업데이트되지 않고 있습니다.",
-      "refusedForSize": {
-        "title": "마지막 인덱싱이 거부되었습니다: 코드 그래프가 {size}(으)로, 지원되는 최대 크기인 {cap}을(를) 초과했습니다.",
-        "lastGraph": "Motir는 마지막으로 인덱싱한 코드 그래프를 기준으로 계속 계획합니다.",
-        "remedy": "저장소 루트의 <code>codegraph.json</code>에서 생성된 경로나 테스트 경로를 제외하세요(예: <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>). 또는 Motir에 문의하세요."
-      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

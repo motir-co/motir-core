@@ -164,9 +164,6 @@ const ROW_STATE = {
   indexingRunId: true,
   indexPausedReason: true,
   indexPausedAt: true,
-  indexRefusedAt: true,
-  indexRefusedSizeBytes: true,
-  indexRefusedCapBytes: true,
 } as const;
 
 const rowState = () =>
@@ -283,7 +280,7 @@ describe('an open same-repository pull request hands off its live head', () => {
     expect(stepIds).toEqual(
       expect.arrayContaining([
         'resolve-target-v1',
-        'pr-gates-v1',
+        'pr-gates-v2',
         'pr-head-v1',
         'pr-head-diff-v1',
         'pr-handoff-v1',
@@ -404,8 +401,9 @@ describe('a first index, still isDefaultBranch: false, logged once without the U
     vi.spyOn(githubRepoRepository, 'findConnectedByOrganizationAndName').mockImplementation(
       async (...args) => {
         calls += 1;
-        // The gates read the row first; the comparison's read is the second.
-        if (calls === 2) throw new Error('db gone');
+        // The comparison's read is the only one: the gates read no row since
+        // MOTIR-12509 removed the size refusal.
+        if (calls === 1) throw new Error('db gone');
         return real(...args);
       },
     );
@@ -460,14 +458,16 @@ describe('hands off nothing', () => {
     nothingHanded();
   });
 
-  it.each([
-    ['indexRefusedAt set', { indexRefusedAt: new Date('2026-11-20T00:00:00Z') }],
-    ['the size pause', { indexPausedReason: 'paused_index_repository_too_large' }],
-  ])('a size refusal (%s) ends refused_for_size and leaves the row as it was', async (_l, row) => {
-    const { run, before } = await runPrHead(`prh-size-${Object.keys(row)[0]}`, row);
-    expect(run.result).toEqual({ handed: false, reason: 'refused_for_size' });
+  it('a size pause written before MOTIR-12509 no longer stops the head index', async () => {
+    // No repository is refused for its size any more; the gates read no row, so a
+    // legacy pause the clearing migration has not reached yet hands off anyway.
+    const { run, before } = await runPrHead('prh-legacy-size', {
+      indexPausedReason: 'paused_index_repository_too_large',
+      indexedHeadSha: null,
+    });
+    expect(run.result).toMatchObject({ handed: true, kind: 'first_index' });
+    expect(handoffWorld.handoffs).toHaveLength(1);
     expect(await rowState()).toEqual(before);
-    nothingHanded();
   });
 
   it('a target no-op verdict ends the run with it', async () => {
