@@ -1,3 +1,4 @@
+import { ownedOrgTargetFor } from '@/lib/ciMetering/ownedOrgs';
 import { githubFetch } from '@/lib/github/githubFetch';
 import { resolveOrgAuth } from '@/lib/github/orgTarget';
 
@@ -6,8 +7,16 @@ import { resolveOrgAuth } from '@/lib/github/orgTarget';
 // repository's own id. Motir stores the repository id (`GithubRepo.repoId`) but
 // not its owner's, so this asks GitHub by the immutable repository id. A hosted
 // repository is always one Motir provisioned (a customer repository is never
-// hosted), so the provisioning org's App token is the one that can read it. A
-// LEAF PRIMITIVE in the `lib/github/appAuth.ts` sense: services import it.
+// hosted), so a Motir Studio installation can read it — but WHICH installation
+// is the org the repository lives in (MOTIR-12469). Since MOTIR-8966 a tenant's
+// repositories are created in its ASSIGNED Motir-owned org through that org's own
+// installation, and the fallback org's installation cannot see them (GitHub
+// answers 404). So the read goes through `ownedOrgTargetFor(owner)`, the same
+// door the collaborator invite uses: a fleet account's org gets that account's
+// recorded installation, and the fallback org (or an owner Motir does not own)
+// gets `provisioningAuth()`, exactly as before. No App is guessed from a login:
+// the target is the installation the account row records. A LEAF PRIMITIVE in
+// the `lib/github/appAuth.ts` sense: services import it.
 
 const GITHUB_API = 'https://api.github.com';
 
@@ -29,9 +38,15 @@ export class RepositoryOwnerIdApiError extends Error {
 }
 
 /** The numeric id of the account that owns repository `repositoryId`, as a
- *  string. Anything but a readable repository with a numeric owner id throws. */
-export async function githubRepositoryOwnerId(repositoryId: string): Promise<string> {
-  const { token } = await resolveOrgAuth();
+ *  string, read through the installation of `ownerLogin`'s org — the owner login
+ *  Motir mirrored when it created the repository. Anything but a readable
+ *  repository with a numeric owner id throws; a fleet org whose token cannot be
+ *  minted throws `OrgTargetAuthError`, never a retry against the fallback org. */
+export async function githubRepositoryOwnerId(
+  repositoryId: string,
+  ownerLogin: string | null,
+): Promise<string> {
+  const { token } = await resolveOrgAuth(await ownedOrgTargetFor(ownerLogin));
   let res: Response;
   try {
     res = await githubFetch(
