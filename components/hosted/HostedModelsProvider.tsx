@@ -37,6 +37,12 @@ import {
 // Run hosted opens on it. A person's own pick is `chosen`, and no read — early,
 // late or a reload — ever overwrites it while the list still offers it.
 //
+// ⚠️ A PICK BELONGS TO ITS DOOR (Bug MOTIR-12500). Run hosted's pick is `chosen`; every
+// Continue, Fix and Review door keeps its own in `doorChoices`, keyed `purpose:key`
+// (`doorScope`). A hand pick on one Workbench row therefore changes that row alone, and
+// never Run hosted's door on the same page. The same reload rule drops each one the list
+// no longer offers.
+//
 // ⚠️ EVERY OTHER DOOR OPENS ON ITS OWN CARD'S SETTING (Bug MOTIR-12500). Continue,
 // Fix and *Review with Motir agent* read their preselection through
 // `useHostedDoorModel(purpose, key)`: the door registers its card, and the provider
@@ -63,9 +69,13 @@ export const HOSTED_CAPACITY_REFRESH_MS = 5000;
 
 export interface HostedModelsValue {
   models: HostedModelsState;
-  /** The model the person picked, or null while the preselection stands. */
+  /** The model the person picked on Run hosted's door, or null while the preselection
+   *  stands. The other doors keep their own (`doorChoices`). */
   chosen: string | null;
   setChosen: (id: string) => void;
+  /** Each Continue, Fix and Review door's own pick, by {@link doorScope} (MOTIR-12500). */
+  doorChoices: Readonly<Record<string, string>>;
+  setDoorChoice: (scope: string, id: string) => void;
   /** The chosen model, else the list's preselection (the card's resolved model
    *  first) — what Run hosted sends. */
   selectedModel: string | null;
@@ -99,18 +109,24 @@ export interface HostedDoorModel {
   provenance: HostedResolvedModel | null;
 }
 
+/** The slot a door's own pick is kept in: one per purpose and card (MOTIR-12500). */
+export function doorScope(purpose: HostedDoorPurpose, key: string | null): string {
+  return `${purpose}:${key ?? ''}`;
+}
+
 /** The door's view from the page's list, its card's resolutions and the person's pick. */
 export function doorModelOf(
-  hosted: Pick<HostedModelsValue, 'models' | 'chosen' | 'cards'>,
+  hosted: Pick<HostedModelsValue, 'models' | 'doorChoices' | 'cards'>,
   purpose: HostedDoorPurpose,
   key: string | null,
 ): HostedDoorModel {
   const card = key ? hosted.cards[key] : undefined;
-  if (key && !card && hosted.models.state === 'ok' && hosted.chosen === null) {
+  const chosen = hosted.doorChoices[doorScope(purpose, key)] ?? null;
+  if (key && !card && hosted.models.state === 'ok' && chosen === null) {
     return { models: { state: 'loading' }, selectedModel: null, provenance: null };
   }
   const resolution = (purpose === 'review' ? card?.review : card?.resolved) ?? null;
-  const selectedModel = hosted.chosen ?? preselectFrom(hosted.models, resolution);
+  const selectedModel = chosen ?? preselectFrom(hosted.models, resolution);
   return {
     models: hosted.models,
     selectedModel,
@@ -120,20 +136,23 @@ export function doorModelOf(
 
 /**
  * ONE door's model (MOTIR-12500): registers `key` for the resolutions read while the
- * door is mounted and answers what the door draws and sends. Null where no
- * `HostedModelsProvider` is mounted.
+ * door is mounted and answers what the door draws and sends, with `setChosen` writing
+ * this door's own pick and no other. Null where no `HostedModelsProvider` is mounted.
  */
 export function useHostedDoorModel(
   purpose: HostedDoorPurpose,
   key: string | null,
-): HostedDoorModel | null {
+): (HostedDoorModel & { setChosen: (id: string) => void }) | null {
   const hosted = useContext(HostedModelsContext);
   const registerCard = hosted?.registerCard;
+  const setDoorChoice = hosted?.setDoorChoice;
   useEffect(() => {
     if (!registerCard || !key) return;
     return registerCard(key);
   }, [registerCard, key]);
-  return hosted ? doorModelOf(hosted, purpose, key) : null;
+  const scope = doorScope(purpose, key);
+  const setChosen = useCallback((id: string) => setDoorChoice?.(scope, id), [setDoorChoice, scope]);
+  return hosted ? { ...doorModelOf(hosted, purpose, key), setChosen } : null;
 }
 
 /** The page's model list, or null where no `HostedModelsProvider` is mounted. */
@@ -225,6 +244,7 @@ export function HostedModelsProvider({
 }) {
   const [models, setModels] = useState<HostedModelsState>({ state: 'loading' });
   const [chosen, setChosenState] = useState<string | null>(null);
+  const [doorChoices, setDoorChoices] = useState<Readonly<Record<string, string>>>({});
   // A reload that resolves after a newer one must not win (CLAUDE.md § the app side).
   const loadSeq = useRef(0);
   // The list as last drawn — a failed quiet re-read keeps it (below).
@@ -243,9 +263,12 @@ export function HostedModelsProvider({
       if (quiet && read.state !== 'ok' && shown.current.state === 'ok') return;
       setModels(read);
       // A model the new list no longer offers is dropped; the preselection takes over.
-      setChosenState((prev) =>
-        prev && read.state === 'ok' && read.models.some((m) => m.id === prev) ? prev : null,
-      );
+      const offered = (id: string) => read.state === 'ok' && read.models.some((m) => m.id === id);
+      setChosenState((prev) => (prev && offered(prev) ? prev : null));
+      setDoorChoices((prev) => {
+        const kept = Object.entries(prev).filter(([, id]) => offered(id));
+        return kept.length === Object.keys(prev).length ? prev : Object.fromEntries(kept);
+      });
     },
     [workItemKey],
   );
@@ -265,6 +288,10 @@ export function HostedModelsProvider({
   useVisibleInterval(pollCapacity, refreshModels);
 
   const setChosen = useCallback((id: string) => setChosenState(id), []);
+  const setDoorChoice = useCallback(
+    (scope: string, id: string) => setDoorChoices((prev) => ({ ...prev, [scope]: id })),
+    [],
+  );
 
   const { cards, registerCard, resetCards } = useCardResolutions();
   const reload = useCallback(() => {
@@ -279,13 +306,26 @@ export function HostedModelsProvider({
       models,
       chosen,
       setChosen,
+      doorChoices,
+      setDoorChoice,
       selectedModel,
       cards,
       registerCard,
       reloadModels: reload,
       refreshModels,
     }),
-    [models, chosen, setChosen, selectedModel, cards, registerCard, reload, refreshModels],
+    [
+      models,
+      chosen,
+      setChosen,
+      doorChoices,
+      setDoorChoice,
+      selectedModel,
+      cards,
+      registerCard,
+      reload,
+      refreshModels,
+    ],
   );
 
   return <HostedModelsContext.Provider value={value}>{children}</HostedModelsContext.Provider>;

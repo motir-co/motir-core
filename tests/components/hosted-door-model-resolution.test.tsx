@@ -140,7 +140,10 @@ async function pick(row: HTMLElement, id: string) {
 
 describe('MOTIR-12500 — the hosted doors open on the AI-model settings', () => {
   /** What the probes last read — written by the probe components below. */
-  const seen: { hosted: HostedModelsValue | null; door: HostedDoorModel | null } = {
+  const seen: {
+    hosted: HostedModelsValue | null;
+    door: (HostedDoorModel & { setChosen: (id: string) => void }) | null;
+  } = {
     hosted: null,
     door: null,
   };
@@ -292,6 +295,57 @@ describe('MOTIR-12500 — the hosted doors open on the AI-model settings', () =>
         model: 'claude-sonnet-5-5',
       });
     });
+
+    it('a pick belongs to its own door: the other rows and Run hosted keep theirs', async () => {
+      render(
+        <HostedModelsProvider>
+          <Probe />
+          <FixHostedControl itemKey="ACME-1" />
+          <FixHostedControl itemKey="ACME-2" />
+          <ReviewDoor itemKey="ACME-1" />
+        </HostedModelsProvider>,
+      );
+      await act(async () => {});
+      const [first, second] = screen.getAllByTestId('fix-hosted-door');
+      await pick(first!, 'claude-opus-5-5');
+      expect(within(first!).getByRole('combobox').textContent).toContain('claude-opus-5-5');
+      // The other Fix row still opens on ITS card's model, with its line.
+      expect(within(second!).getByRole('combobox').textContent).toContain('claude-fable-5-2');
+      expect(within(second!).getByTestId('hosted-model-provenance')).toBeTruthy();
+      // The same card's Review door is a door of its own.
+      const reviewRow = screen.getByTestId('review-hosted-door');
+      expect(within(reviewRow).getByRole('combobox').textContent).toContain('claude-fable-5-2');
+      // Run hosted's slot is untouched.
+      expect(seen.hosted!.chosen).toBeNull();
+      expect(seen.hosted!.doorChoices).toEqual({ 'fix:ACME-1': 'claude-opus-5-5' });
+      await act(async () => {
+        fireEvent.click(within(second!).getByTestId('fix-hosted'));
+      });
+      expect(calls('POST /api/work-items/ACME-2/hosted-runs').map(bodyOf)[0]).toMatchObject({
+        model: 'claude-fable-5-2',
+      });
+    });
+
+    it('a door pick the new list drops falls back to that door’s preselection', async () => {
+      render(
+        <HostedModelsProvider>
+          <Probe />
+          <FixHostedControl itemKey="ACME-1" />
+        </HostedModelsProvider>,
+      );
+      await act(async () => {});
+      await pick(screen.getByTestId('fix-hosted-door'), 'claude-opus-5-5');
+      routes[MODELS] = () => ({
+        status: 200,
+        body: { models: LIST.filter((m) => m.id !== 'claude-opus-5-5'), default: null },
+      });
+      await act(async () => seen.hosted!.reloadModels());
+      await act(async () => {});
+      expect(seen.hosted!.doorChoices).toEqual({});
+      expect(
+        within(screen.getByTestId('fix-hosted-door')).getByRole('combobox').textContent,
+      ).toContain('claude-sonnet-5-5');
+    });
   });
 
   describe('the resolutions read', () => {
@@ -344,7 +398,7 @@ describe('MOTIR-12500 — the hosted doors open on the AI-model settings', () =>
       expect(seen.door!.models).toEqual({ state: 'loading' });
       expect(seen.door!.selectedModel).toBeNull();
       expect((screen.getByTestId('fix-hosted') as HTMLButtonElement).disabled).toBe(true);
-      await act(async () => seen.hosted!.setChosen('claude-fable-5-2'));
+      await act(async () => seen.door!.setChosen('claude-fable-5-2'));
       expect(seen.door!.selectedModel).toBe('claude-fable-5-2');
       await act(async () => release());
       expect(seen.door!.selectedModel).toBe('claude-fable-5-2');
@@ -480,7 +534,7 @@ describe('MOTIR-12500 — the hosted doors open on the AI-model settings', () =>
     });
 
     it('doorModelOf: no card waits for nothing, and an unready list is passed through', () => {
-      const base = { models: ok, chosen: null, cards: {} };
+      const base = { models: ok, doorChoices: {}, cards: {} };
       expect(doorModelOf(base, 'fix', null)).toEqual({
         models: ok,
         selectedModel: DEFAULT,

@@ -69,7 +69,7 @@ export function ContinueHostedButtonRow({
       <HostedModelPicker
         models={door.models}
         value={door.selectedModel}
-        onChange={hosted.setChosen}
+        onChange={door.setChosen}
         disabled={starting}
         provenance={door.provenance}
         describedBy={lineId}

@@ -69,7 +69,7 @@ import {
 } from '@/lib/services/hostedAgentContainerService';
 import { hostedRunKeyService } from '@/lib/services/hostedRunKeyService';
 import { hostedRunModelService, toOpenCodeModel } from '@/lib/services/hostedRunModelService';
-import { orgHostedModelResolutionService } from '@/lib/services/orgHostedModelResolutionService';
+import { hostedReviewModelService } from '@/lib/services/hostedReviewModelService';
 import { projectHostedAgentSettingsService } from '@/lib/services/projectHostedAgentSettingsService';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import { projectAccessService } from '@/lib/services/projectAccessService';
@@ -1090,18 +1090,16 @@ async function startReview(
   /* v8 ignore stop */
   const { item, project } = target;
 
-  // The review's model (MOTIR-10843): the organisation's review-agent model while
-  // it qualifies, else the platform review-agent model, else the run default. A
-  // chosen id goes through `preflight`'s `assertOffered` and capacity check like a
-  // build run's.
+  // The review's model (MOTIR-10843): the layers that apply to this card's PROJECT,
+  // through the one helper the Review door's preselection also calls (MOTIR-12500), so
+  // the door can only open on the model this press runs. A chosen id goes through
+  // `preflight`'s `assertOffered` and capacity check like a build run's.
   // A model the presser picked (MOTIR-11944) is taken through the same pre-flight, which
   // refuses one that is not offered (`HostedModelNotOfferedError`) before anything opens.
   const picked = input.model?.trim();
   const reviewModel = picked
     ? picked
-    : await hostedRunModelService.reviewModelFor(
-        (await orgHostedModelResolutionService.readOrgLayer(ctx)).layer,
-      );
+    : await hostedReviewModelService.modelForProject(project.id, ctx);
   const checked = await preflight({ model: reviewModel }, project.id, [item.id], ctx, 'read');
 
   // Two presses racing past the read above both reach this open with the SAME key
