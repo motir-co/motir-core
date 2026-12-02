@@ -1654,8 +1654,10 @@ function bootFailureDetail(outcome: HostedAgentContainerOutcome): string {
 }
 
 /** The review model for a project with nobody's pick: its own review-agent choice and
- *  then its org's, each only while the org qualifies (MOTIR-12498). */
-async function reviewModelForProject(
+ *  then its org's, each only while the org qualifies (MOTIR-12498). The ONE per-project
+ *  review resolution: every review door that starts or preselects a review without a
+ *  picked model reads it here, so a door never re-derives the precedence. */
+export async function reviewModelForProject(
   project: ProjectHostedModelOverridesRow,
   ctx: ServiceContext,
 ): Promise<string | undefined> {
