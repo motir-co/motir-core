@@ -611,6 +611,47 @@ export function fixingReasonOf(
 }
 
 /**
+ * FIXING SURVIVES A BASE THAT MOVES MID-CHECK (Bug MOTIR-12501) — the out-of-date reason the
+ * predicate's hand-over raised, Fixing, or null when the moved-head rule does not hold.
+ *
+ * ⚠️ WHY IT EXISTS. {@link fixingReasonOf} is asked only when the predicate refuses the card
+ * with nothing red. A base that requires branches to be up to date breaks that: another pull
+ * request merges into it while a pushed fix's checks run, the host reads the fix `behind` at
+ * its new head, and the predicate counts the member failing (`isOutOfDateAtCurrentHead`) — so
+ * the card was admitted on the `ci` class and stored `out_of_date` with `fixing: false`, and
+ * nothing said the fix was still being checked. An out-of-date reading is not a CI verdict:
+ * the merge of the base is still owed, and the fix is still undecided.
+ *
+ * So the answer is the `out_of_date` reason {@link pullRequestReasonOf} raised — the base it
+ * names, the members it counts, the heads it is raised on — with `fixing: true`, exactly when:
+ *  · every member handed over is failing ONLY by being out of date — no red build, conflict
+ *    or standing queue failure, each a verdict of its own that a push must answer;
+ *  · each of them is still undecided at its head (CI running there, or not reported yet), so
+ *    the out-of-date reading is about a head whose checks are running;
+ *  · the moved-head rule holds over the card's PRIOR answer ({@link fixingReasonOf}): a push
+ *    moved a running member off the head that answer recorded.
+ * When CI decides, the usual rules apply: green leaves `out_of_date` with Fixing off, red is
+ * re-raised by the usual priority.
+ */
+export function outOfDateWhileFixing(
+  raised: FixReasonValue,
+  members: readonly RepairPullRequestDto[],
+  prior: { fixReason: WorkItemFixReasonDto | null; fixDetail: FixDetailDto | null },
+  running: readonly RunningHead[],
+): FixReasonValue | null {
+  if (raised.fixReason !== 'out_of_date' || raised.fixDetail === null || members.length === 0) {
+    return null;
+  }
+  const onlyBehindWhileUndecided = members.every(
+    (m) =>
+      m.outOfDate && !m.conflicted && m.queueExit === null && (m.ci === 'running' || m.ci === null),
+  );
+  if (!onlyBehindWhileUndecided) return null;
+  if (fixingReasonOf(prior, running) === null) return null;
+  return { fixReason: raised.fixReason, fixDetail: { ...raised.fixDetail, fixing: true } };
+}
+
+/**
  * What a running member's PUSH ANSWERED, read from durable rows (Bugs MOTIR-10747 ·
  * MOTIR-10791) — each fact null when the member's history does not hold it. The caller reads
  * them only for members CI is running on at a moved head.

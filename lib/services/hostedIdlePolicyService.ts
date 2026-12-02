@@ -11,6 +11,7 @@ import {
   IdlePolicyUnsupportedForTargetError,
   NoProductionApplicationError,
   ReleaseInProgressError,
+  RepositoryTakenOverError,
 } from '@/lib/hosting/errors';
 import {
   HOSTED_IDLE_SECONDS_DEFAULT,
@@ -63,6 +64,14 @@ import { bindWorkspaceContext, withSystemContext } from '@/lib/workspaces/contex
 // A customer repository has no hosted application and no policy (Decision
 // MOTIR-5769, D1): both reads and writes refuse it, and nothing here writes the
 // project phase.
+//
+// ⚠️ A CHANGE IS A DEPLOY, SO THE TAKEOVER'S RELEASE FREEZE COVERS IT (MOTIR-12127
+// · MOTIR-12195). A repository that has left Motir, or whose application is
+// being handed over, is in its grace window or has been handed over, refuses
+// every write here — an administrator's and the meter's — with
+// `RepositoryTakenOverError` before anything is stored or deployed, as a
+// rollback does. The read stays open: the Production panel still shows the
+// policy the app runs.
 
 export interface IdlePolicyReadInput {
   projectRepositoryId: string;
@@ -85,6 +94,8 @@ interface RepositoryFacts {
   projectId: string;
   target: HostingTarget | null;
   shape: HostingShape | null;
+  /** The takeover's release freeze holds (MOTIR-12127): nothing deploys it. */
+  takenOver: boolean;
 }
 
 /** The repository's hosting facts, refusing an unknown one and a customer one. */
@@ -93,10 +104,24 @@ async function repositoryFacts(projectRepositoryId: string): Promise<RepositoryF
     projectRepoRepository.findDeployFactsInTx(projectRepositoryId, tx),
   );
   if (!repo) throw new ApplicationNotFoundError(projectRepositoryId);
-  if (deployEligibilityRefusal(repo) === 'customer_repository') {
+  const refusal = deployEligibilityRefusal(repo);
+  if (refusal === 'customer_repository') {
     throw new CustomerRepositoryNotDeployableError(projectRepositoryId);
   }
-  return { projectId: repo.projectId, target: repo.hostingTarget, shape: repo.hostingShape };
+  return {
+    projectId: repo.projectId,
+    target: repo.hostingTarget,
+    shape: repo.hostingShape,
+    takenOver: refusal === 'taken_over',
+  };
+}
+
+/** The facts a WRITE needs: also refusing a taken-over repository, before any
+ *  write or deploy — a change of policy redeploys the serving release. */
+async function writableRepositoryFacts(projectRepositoryId: string): Promise<RepositoryFacts> {
+  const facts = await repositoryFacts(projectRepositoryId);
+  if (facts.takenOver) throw new RepositoryTakenOverError(projectRepositoryId);
+  return facts;
 }
 
 /** The policy the target and shape cannot run, as the read model names it. */
@@ -192,7 +217,7 @@ async function setIdlePolicy(
   deps: IdlePolicyDeps = {},
 ): Promise<IdlePolicyDto> {
   const { projectRepositoryId, policy, actor } = input;
-  const facts = await repositoryFacts(projectRepositoryId);
+  const facts = await writableRepositoryFacts(projectRepositoryId);
   const app = await hostedApplicationService.getApplicationForRepositorySystem(projectRepositoryId);
   if (!app) throw new NoProductionApplicationError(projectRepositoryId);
   await assertMayChange(facts.projectId, projectRepositoryId, actor);
@@ -247,7 +272,9 @@ async function applyPlan(
   requestedById: string | null,
   deps: IdlePolicyDeps,
 ): Promise<'stored' | 'unchanged' | 'applied'> {
-  const facts = await repositoryFacts(projectRepositoryId);
+  // Read again at the write: a takeover that moved since the caller's check
+  // still refuses before the policy is stored or the release redeployed.
+  const facts = await writableRepositoryFacts(projectRepositoryId);
   const plan = await storeOrPlan(app, policy);
   if (plan.kind !== 'redeploy') return plan.kind;
   const release = await productionReleaseService.deployProductionRelease(
@@ -283,7 +310,7 @@ async function applyIdlePolicyAsSystem(
   policy: HostedIdlePolicy,
   deps: IdlePolicyDeps = {},
 ): Promise<'stored' | 'unchanged' | 'applied'> {
-  const facts = await repositoryFacts(projectRepositoryId);
+  const facts = await writableRepositoryFacts(projectRepositoryId);
   const app = await hostedApplicationService.getApplicationForRepositorySystem(projectRepositoryId);
   if (!app) throw new NoProductionApplicationError(projectRepositoryId);
   if (idlePolicyRefusal(app.target, facts.shape, policy)) {

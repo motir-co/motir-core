@@ -28,7 +28,7 @@ import { userRepository } from '@/lib/repositories/userRepository';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { dispatchRunRepository } from '@/lib/repositories/dispatchRunRepository';
 import { isRunAlive } from '@/lib/runs/runLiveness';
-import { evaluateRepair } from '@/lib/services/repairPredicate';
+import { evaluateRepair, runningMembersOf } from '@/lib/services/repairPredicate';
 import {
   describeDeadRunWithin,
   evaluateContinueWithin,
@@ -42,6 +42,7 @@ import {
   changesRequestedOf,
   deadRunReasonOf,
   fixingReasonOf,
+  outOfDateWhileFixing,
   fixingWhileRepairing,
   priorWhileRepairing,
   pullRequestReasonOf,
@@ -323,7 +324,28 @@ export async function deriveFixReason(
     // `acceptance_rerun` they are every open member, and when none is red the reason
     // is the reviewer's refusal the class exists for.
     const byMembers = pullRequestReasonOf(verdict.pullRequests, total);
-    if (byMembers) return raised(withFixGroupKey(byMembers, setKey));
+    if (byMembers) {
+      const value = raised(withFixGroupKey(byMembers, setKey));
+      // ⚠️ A BASE THAT MOVED WHILE A PUSHED FIX IS BEING CHECKED (Bug MOTIR-12501). A base
+      // that requires branches to be up to date reads the fix `behind` at its new head, and
+      // the predicate admits the card on the `ci` class for it — so the Fixing rule below,
+      // asked only on a refusal, was never reached and the tag vanished for the rest of the
+      // run. The out-of-date reason stays (the merge of the base is still owed) and keeps
+      // Fixing while the member's CI has not decided at a head the push moved.
+      const checking =
+        verdict.repairClass === 'ci'
+          ? outOfDateWhileFixing(
+              value,
+              verdict.pullRequests,
+              {
+                fixReason: (item.fixReason ?? null) as WorkItemFixReasonDto | null,
+                fixDetail: priorDetail,
+              },
+              runningMembersOf(open),
+            )
+          : null;
+      return checking ?? value;
+    }
     if (verdict.repairClass === 'acceptance_rerun' && verdict.acceptanceRefusal) {
       // The standing refusal the class was admitted on is the story's latest DECIDED
       // acceptance gate (`readStandingAcceptanceRefusal`) — read for WHO decided it.
