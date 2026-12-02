@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { Prisma } from '@/generated/prisma/client';
@@ -17,7 +17,7 @@ import { toOrganizationDeletionRequestDTO } from '@/lib/mappers/organizationDele
 import { withSystemContext, withUserContext } from '@/lib/workspaces/context';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
-import { REPO_ROOT, stripComments } from '../helpers/importGraph';
+import { REPO_ROOT } from '../helpers/importGraph';
 
 // The organization-deletion SUBSTRATE (Story MOTIR-6306 · Subtask MOTIR-6391)
 // against a REAL Postgres. The partial unique index, the RLS policy, the
@@ -27,6 +27,11 @@ import { REPO_ROOT, stripComments } from '../helpers/importGraph';
 // `organization_deletion_request` references `organization` and `user`, and
 // `truncateAuthTables` truncates both `… CASCADE`, which reaches it — no new
 // truncate target is owed.
+//
+// The source scan that keeps every other file off the table (only the repository
+// addresses the model) is a whole-tree read, not a database property, so it lives in
+// the structural-guard lane: `organizationDeletionRequestAccessGuard.test.ts`
+// (MOTIR-12466).
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REQUESTED_AT = new Date('2026-09-26T10:00:00.000Z');
@@ -493,43 +498,5 @@ describe('the organization row keeps its deletion record', () => {
       requestedByUserId: null,
       erasureDueAt: '2026-10-26T10:00:00.000Z',
     });
-  });
-});
-
-describe('only the repository reaches the table', () => {
-  const ACCESSOR = /\.organizationDeletionRequest\b/;
-  const SOURCE_DIRS = ['lib', 'app', 'components', 'scripts'];
-  const ALLOWED_PREFIX = path.join('lib', 'repositories') + path.sep;
-
-  function sourceFiles(dir: string): string[] {
-    const out: string[] = [];
-    const walk = (current: string) => {
-      for (const entry of readdirSync(current)) {
-        if (entry === 'node_modules' || entry.startsWith('.')) continue;
-        const full = path.join(current, entry);
-        if (statSync(full).isDirectory()) walk(full);
-        else if (/\.(ts|tsx)$/.test(entry)) out.push(path.relative(REPO_ROOT, full));
-      }
-    };
-    walk(path.join(REPO_ROOT, dir));
-    return out;
-  }
-
-  it('no file outside lib/repositories/ addresses the model', () => {
-    const offenders = SOURCE_DIRS.flatMap(sourceFiles)
-      .filter((file) => !file.startsWith(ALLOWED_PREFIX))
-      .filter((file) =>
-        ACCESSOR.test(stripComments(readFileSync(path.join(REPO_ROOT, file), 'utf8'))),
-      );
-    expect(offenders).toEqual([]);
-  });
-
-  it('the repository that IS allowed to exists', () => {
-    const found = sourceFiles('lib').filter((file) =>
-      ACCESSOR.test(stripComments(readFileSync(path.join(REPO_ROOT, file), 'utf8'))),
-    );
-    expect(found).toEqual([
-      path.join('lib', 'repositories', 'organizationDeletionRequestRepository.ts'),
-    ]);
   });
 });

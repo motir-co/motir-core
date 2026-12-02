@@ -231,6 +231,10 @@ const SELF_WALKING_MEMBERS = [
   // scanner and reads the caller set off `restRetry.ts` as text — so nothing
   // derives it.
   'tests/github/githubFetchGuard.test.ts',
+  // MOTIR-12466. Its own `git ls-files` over `lib`, `app`, `components` and
+  // `scripts`; it imports only `importGraph`'s `REPO_ROOT` and `stripComments` —
+  // so nothing derives it.
+  'tests/organizations/organizationDeletionRequestAccessGuard.test.ts',
 ] as const;
 
 describe('the structural-guard lane (MOTIR-3144)', () => {
