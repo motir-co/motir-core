@@ -472,6 +472,14 @@ export const STRUCTURAL_GUARD_SPECS = [
   // MOTIR-9427 — Story MOTIR-9359's coverage floor: it globs the coverage include
   // set through `tests/helpers/coverageGate.ts` and opens no database.
   'tests/ciFleet/agentRunnerPoolCoverageFloor.test.ts',
+  // ── tests/organizations/ — only the repository reaches the deletion table ──
+  // MOTIR-12466. Moved out of `organizationDeletionRequest.test.ts`, where its
+  // `readdirSync` walk of `lib/` + `app/` + `components/` + `scripts/` ran twice
+  // under the sharded job's 15 s `testTimeout` and reached 16.5 s on a loaded
+  // `Vitest (4/20)`. It now lists those roots once with `git ls-files` and reads
+  // each file once. No database, and it imports only `node:*` and `importGraph`'s
+  // `REPO_ROOT` / `stripComments`, so it carries no coverage into the merged report.
+  'tests/organizations/organizationDeletionRequestAccessGuard.test.ts',
 ] as const;
 
 /**
