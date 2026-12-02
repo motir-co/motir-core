@@ -86,8 +86,10 @@ export type RepairEvaluation =
 
 /** The open members whose CI has not decided at their head — `prCiStateAtHead` says
  *  `running`, or no row has reported at that head yet (`null`: the push is announced,
- *  its checks not yet). `isCiUndecidedAtHead` is the one rule. */
-function runningMembersOf(
+ *  its checks not yet). `isCiUndecidedAtHead` is the one rule. The stored To fix answer
+ *  reads it on the `ci` class too, for an out-of-date member still being checked
+ *  (MOTIR-12501). */
+export function runningMembersOf(
   openRows: ReadonlyArray<{ pullRequest: DeliveryWithChecks['pullRequest'] }>,
 ): RunningHead[] {
   return openRows
