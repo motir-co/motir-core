@@ -220,15 +220,27 @@ async function expectApprovedToPlan(planId: string, laid: Laid) {
 }
 
 describe('the cadence setting reaches every plan job (MOTIR-12213)', () => {
-  it('a never-written project submits `planningCadence: story`, the key PRESENT', T, async () => {
-    const row = await adminDb.project.findUniqueOrThrow({ where: { id: fx.projectId } });
-    expect(row.aiPlanningCadence).toBeNull();
+  it(
+    'a never-written project submits `planningCadence: subtask`, the key PRESENT (MOTIR-12492)',
+    T,
+    async () => {
+      const row = await adminDb.project.findUniqueOrThrow({ where: { id: fx.projectId } });
+      expect(row.aiPlanningCadence).toBeNull();
+
+      await aiGenerationService.startGeneration(me(), {});
+
+      const context = lastContext();
+      expect(Object.prototype.hasOwnProperty.call(context, WIRE_KEY)).toBe(true);
+      expect(context[WIRE_KEY]).toBe('subtask');
+    },
+  );
+
+  it('a saved `story` rides a generation submit', T, async () => {
+    await saveCadence('story');
 
     await aiGenerationService.startGeneration(me(), {});
 
-    const context = lastContext();
-    expect(Object.prototype.hasOwnProperty.call(context, WIRE_KEY)).toBe(true);
-    expect(context[WIRE_KEY]).toBe('story');
+    expect(lastContext()[WIRE_KEY]).toBe('story');
   });
 
   it('a saved `subtask` rides a generation submit', T, async () => {
@@ -287,20 +299,22 @@ describe('the cadence setting reaches every plan job (MOTIR-12213)', () => {
     expect(row.aiPlanningCadence).toBeNull();
   });
 
-  it('a project that does not exist resolves to story rather than throwing', T, async () => {
-    await expect(resolvePlanningCadenceForJob('pj_does_not_exist', owner())).resolves.toBe('story');
+  it('a project that does not exist resolves to subtask rather than throwing', T, async () => {
+    await expect(resolvePlanningCadenceForJob('pj_does_not_exist', owner())).resolves.toBe(
+      'subtask',
+    );
   });
 
-  it('get_project_state (the read plan.py takes) reports story, then subtask', T, async () => {
+  it('get_project_state (the read plan.py takes) reports subtask, then story', T, async () => {
     const read = async () =>
       (
         (await runGetProjectState({ projectKey: fx.projectIdentifier }, fx.ctx))
           .structuredContent as Record<string, unknown>
       )[WIRE_KEY];
 
-    expect(await read()).toBe('story');
-    await saveCadence('subtask');
     expect(await read()).toBe('subtask');
+    await saveCadence('story');
+    expect(await read()).toBe('story');
   });
 });
 
@@ -392,10 +406,10 @@ describe('the auto-plan cadence and the Planning cadence do not write each other
     const read = () => projectAiSettingsService.getAiSettings(fx.projectIdentifier, owner());
 
     await projectAiSettingsService.updateAiSettings(fx.projectIdentifier, autoPlan, owner());
-    expect(await read()).toMatchObject({ ...autoPlan, aiPlanningCadence: 'story' });
-
-    await saveCadence('subtask');
     expect(await read()).toMatchObject({ ...autoPlan, aiPlanningCadence: 'subtask' });
+
+    await saveCadence('story');
+    expect(await read()).toMatchObject({ ...autoPlan, aiPlanningCadence: 'story' });
 
     const changed = {
       aiAutoPlanEnabled: false,
@@ -404,6 +418,6 @@ describe('the auto-plan cadence and the Planning cadence do not write each other
       aiSprintLengthDays: 7,
     };
     await projectAiSettingsService.updateAiSettings(fx.projectIdentifier, changed, owner());
-    expect(await read()).toMatchObject({ ...changed, aiPlanningCadence: 'subtask' });
+    expect(await read()).toMatchObject({ ...changed, aiPlanningCadence: 'story' });
   });
 });

@@ -3008,7 +3008,7 @@
   "settings.aiPlanning.planner.cadenceHint": "How far Motir AI plans before it hands a plan over for your review.",
   "settings.aiPlanning.planner.cadenceDefault": "Default",
   "settings.aiPlanning.planner.cadence.story.label": "Story",
-  "settings.aiPlanning.planner.cadence.story.help": "Plans a whole story at a time: it lays the work out and writes every piece of it, as planning works today.",
+  "settings.aiPlanning.planner.cadence.story.help": "Plans a whole story at a time: it lays the work out and writes every piece of it before handing the plan over.",
   "settings.aiPlanning.planner.cadence.subtask.label": "Subtask",
   "settings.aiPlanning.planner.cadence.subtask.help": "Plans one step, then stops. The rest is laid out by title and waits as To plan for a later planning pass.",
   "settings.aiPlanning.planner.cadenceScopeNote": "A change applies to plans started after you save it. A plan that is already running keeps the cadence it started with.",

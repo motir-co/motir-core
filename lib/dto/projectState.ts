@@ -148,10 +148,10 @@ export interface ProjectStateDto {
   contentLanguage: Locale;
   /**
    * The project's PLANNING CADENCE (Story MOTIR-12203 · MOTIR-12204) — `story`
-   * (today's walk) or `subtask` (plan one step and stop), resolved through
+   * (a whole story) or `subtask` (plan one step and stop), resolved through
    * `resolvePlanningCadenceForJob`: the same value a hosted plan job is handed on
    * its context as `planningCadence`, so plan.py reads it here, once, before its
-   * walk starts. A project that never set it answers `story`.
+   * walk starts. A project that never set it answers `subtask` (MOTIR-12492).
    */
   planningCadence: PlanningCadence;
 }

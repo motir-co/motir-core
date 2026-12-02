@@ -21,7 +21,7 @@ import {
  * including every row that predates it) and resolves to ON here, so the DTO is
  * always a real boolean and the "on when unset" rule is applied at exactly one
  * place (MOTIR-3349, MOTIR-11264). `aiPlanningCadence` is resolved the same way,
- * to `story` when never written (MOTIR-12204).
+ * to `subtask` when never written (MOTIR-12204, MOTIR-12492).
  */
 export function toProjectAiSettingsDto(row: {
   aiAutoPlanEnabled: boolean;

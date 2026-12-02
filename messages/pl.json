@@ -3797,7 +3797,7 @@
         "cadence": {
           "story": {
             "label": "Historia",
-            "help": "Planuje całą historię naraz: rozkłada pracę i opisuje każdą jej część, tak jak działa planowanie dziś."
+            "help": "Planuje całą historię naraz: rozkłada pracę i opisuje każdą jej część, zanim przekaże plan."
           },
           "subtask": {
             "label": "Podzadanie",

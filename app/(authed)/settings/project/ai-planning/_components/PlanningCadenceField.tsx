@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Info } from 'lucide-react';
 import { Pill } from '@/components/ui/Pill';
 import type { PlanningCadence } from '@/lib/ai/planningCadence';
+import { AI_PLANNING_CADENCE_DEFAULT } from '@/lib/projectAiSettings/limits';
 
 // PlanningCadenceField — the Planner card's "Planning cadence" choice on
 // Settings › AI planning (design/ai-settings/design-notes.md § Planning
@@ -129,7 +130,7 @@ export function PlanningCadenceField({
                   className={`flex items-center gap-2 text-sm font-medium ${disabled ? 'text-(--el-text-faint)' : 'text-(--el-text)'}`}
                 >
                   {t(`aiPlanning.planner.cadence.${option}.label`)}
-                  {option === 'story' ? (
+                  {option === AI_PLANNING_CADENCE_DEFAULT ? (
                     <Pill tone="neutral">{t('aiPlanning.planner.cadenceDefault')}</Pill>
                   ) : null}
                 </span>

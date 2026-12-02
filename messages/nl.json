@@ -3797,7 +3797,7 @@
         "cadence": {
           "story": {
             "label": "Story",
-            "help": "Plant telkens een hele story: zet het werk uit en schrijft elk onderdeel ervan uit, zoals de planning nu werkt."
+            "help": "Plant telkens een hele story: zet het werk uit en schrijft elk onderdeel ervan uit voordat het plan wordt overgedragen."
           },
           "subtask": {
             "label": "Subtaak",

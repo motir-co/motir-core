@@ -133,7 +133,7 @@ export function registerGetProjectState(
         'to create. It is present for a project with no repositories, and `[]` only when no ' +
         'entry is active. It returns the project’s PLANNING CADENCE (`planningCadence`): ' +
         '`story` plans a whole story before handing it over, `subtask` plans one step and ' +
-        'stops; it reads `story` when the project never set it. Read-only — it reports ' +
+        'stops; it reads `subtask` when the project never set it. Read-only — it reports ' +
         'state, it never changes it. A project with nothing configured returns a well-formed ' +
         '"nothing configured" answer, never an error, so "there is no code" is ' +
         'distinguishable from "I could not look". Honors the same access checks as the UI; ' +

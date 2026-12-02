@@ -3,8 +3,8 @@
 //
 // ── WHAT A REVIEWER IS WATCHING FOR ─────────────────────────────────────────
 //
-// 1. Settings › AI planning: Planning cadence reads Story on a project that never
-//    saved one; Subtask and then Story each survive a reload; a member without
+// 1. Settings › AI planning: Planning cadence reads Subtask on a project that never
+//    saved one (the default since MOTIR-12492); Story and then Subtask each survive a reload; a member without
 //    ai:configure sees it read-only; in German the label and options are German.
 // 2. A plan started after Subtask is saved leaves with `planningCadence: 'subtask'`.
 // 3. A story planned one step at a time: its subtasks are laid (title and Scope
@@ -369,21 +369,19 @@ test('a project plans a story at a time or a subtask at a time, and Stop propose
   await signIn(page, seed.reader.email, 'plan-progress-e2e-pass-7');
 
   // ── 1. The setting ──────────────────────────────────────────────────────
-  await chapter('Planning cadence reads Story on a project that never saved one', async () => {
+  await chapter('Planning cadence reads Subtask on a project that never saved one', async () => {
     await openSettings(page);
     // The label sits above the group and names it through aria-labelledby.
     await expect(cadenceGroup(page)).toHaveAccessibleName(planner.cadenceLabel);
-    await expectCadence(page, planner.cadence.story.label);
-    await expect(option(page, planner.cadence.subtask.label)).toHaveAttribute(
+    await expectCadence(page, planner.cadence.subtask.label);
+    await expect(option(page, planner.cadence.story.label)).toHaveAttribute(
       'aria-checked',
       'false',
     );
     await beat();
   });
 
-  await chapter('Switch to Subtask and back to Story — each survives a reload', async () => {
-    await saveCadence(page, seed.projectKey, planner.cadence.subtask.label);
-    await beat();
+  await chapter('Switch to Story and back to Subtask — each survives a reload', async () => {
     await saveCadence(page, seed.projectKey, planner.cadence.story.label);
     await beat();
     await saveCadence(page, seed.projectKey, planner.cadence.subtask.label);

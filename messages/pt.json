@@ -3797,7 +3797,7 @@
         "cadence": {
           "story": {
             "label": "História",
-            "help": "Planeja uma história inteira por vez: organiza o trabalho e escreve cada parte dele, como o planejamento funciona hoje."
+            "help": "Planeja uma história inteira por vez: organiza o trabalho e escreve cada parte dele antes de entregar o plano."
           },
           "subtask": {
             "label": "Subtarefa",

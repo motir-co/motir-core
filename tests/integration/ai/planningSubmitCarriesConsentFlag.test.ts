@@ -278,12 +278,12 @@ describe('a project that turned the final check OFF sends `finalCheck: false` on
 });
 
 // The planning cadence (MOTIR-12204) crosses the same way: absent reads on the
-// far side as `story`. It is asserted on the three bypassing entrances, and so is
+// far side as `story`, so the `subtask` default (MOTIR-12492) only crosses when sent. It is asserted on the three bypassing entrances, and so is
 // the RESOLVED-AT-SUBMIT rule — a job already submitted keeps the cadence it was
 // handed when the setting is saved afterwards, and the next job carries the new
 // one.
 describe('every plan job carries the planning cadence it was submitted with', () => {
-  it('story on a never-written project, subtask once saved, and a submitted job keeps its value', async () => {
+  it('subtask on a never-written project, story once saved, and a submitted job keeps its value', async () => {
     const fx = await makeFixture();
     const c = projectCtx(fx);
     const settingsCtx = { userId: fx.ownerId, workspaceId: fx.workspaceId };
@@ -309,20 +309,20 @@ describe('every plan job carries the planning cadence it was submitted with', ()
         Object.prototype.hasOwnProperty.call(context, 'planningCadence'),
         `${name} did not send planningCadence at all`,
       ).toBe(true);
-      expect(context['planningCadence'], `${name} sent the wrong value`).toBe('story');
+      expect(context['planningCadence'], `${name} sent the wrong value`).toBe('subtask');
     }
 
     await projectAiSettingsService.updateAiSettings(
       fx.project.identifier,
-      { aiPlanningCadence: 'subtask' },
+      { aiPlanningCadence: 'story' },
       settingsCtx,
     );
     // The jobs submitted BEFORE the save keep the value they were handed.
     for (const [name, body] of Object.entries(before)) {
-      expect(ctxOf(body)['planningCadence'], `${name} changed after the save`).toBe('story');
+      expect(ctxOf(body)['planningCadence'], `${name} changed after the save`).toBe('subtask');
     }
     for (const [name, body] of Object.entries(await driveAll())) {
-      expect(ctxOf(body)['planningCadence'], `${name} sent the wrong value`).toBe('subtask');
+      expect(ctxOf(body)['planningCadence'], `${name} sent the wrong value`).toBe('story');
     }
   });
 });

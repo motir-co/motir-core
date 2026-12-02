@@ -3797,7 +3797,7 @@
         "cadence": {
           "story": {
             "label": "Story",
-            "help": "Planifie une story entière à la fois : il organise le travail et en rédige chaque élément, comme la planification fonctionne aujourd’hui."
+            "help": "Planifie une story entière à la fois : il organise le travail et en rédige chaque élément avant de remettre le plan."
           },
           "subtask": {
             "label": "Sous-tâche",
