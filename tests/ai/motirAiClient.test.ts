@@ -10,6 +10,8 @@ import {
   streamJob,
   MOTIR_AI_REQUEST_TIMEOUT_MS,
   MOTIR_AI_SUBMIT_BUDGET_MS,
+  MOTIR_AI_HEALTH_PROBE_TIMEOUT_MS,
+  isMotirAiAnswering,
   type RequestActor,
 } from '@/lib/ai/motirAiClient';
 import { verifyJobToken } from '@/lib/ai/jobToken';
@@ -18,6 +20,7 @@ import {
   MotirAiConfigError,
   MotirAiBadRequestError,
   MotirAiUnavailableError,
+  MotirAiTimeoutError,
   MotirAiJobFailedError,
   MotirAiJobNotFoundError,
 } from '@/lib/ai/errors';
@@ -741,6 +744,73 @@ describe('request deadlines', () => {
     );
     await vi.advanceTimersByTimeAsync(MOTIR_AI_REQUEST_TIMEOUT_MS);
     await assertion;
+  });
+
+  // MOTIR-12460: a deadline does not prove motir-ai is down, so it has its own
+  // class — still an unavailable error for every retry budget that reads one.
+  it('a deadline is a MotirAiTimeoutError carrying the deadline, and still unavailable', async () => {
+    vi.stubGlobal('fetch', hangingFetch());
+
+    const pending = getJob('job_1', 'pj_1');
+    const caught = pending.catch((err: unknown) => err);
+    await vi.advanceTimersByTimeAsync(MOTIR_AI_REQUEST_TIMEOUT_MS);
+    const err = await caught;
+    expect(err).toBeInstanceOf(MotirAiTimeoutError);
+    expect(err).toBeInstanceOf(MotirAiUnavailableError);
+    expect((err as MotirAiTimeoutError).timeoutMs).toBe(MOTIR_AI_REQUEST_TIMEOUT_MS);
+    expect((err as Error).name).toBe('MotirAiTimeoutError');
+  });
+
+  it('a transport failure is unavailable but NOT a timeout', async () => {
+    vi.useRealTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockRejectedValue(new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } })),
+    );
+    const err = await getJob('job_1', 'pj_1').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MotirAiUnavailableError);
+    expect(err).not.toBeInstanceOf(MotirAiTimeoutError);
+  });
+
+  it('the health probe gives up at MOTIR_AI_HEALTH_PROBE_TIMEOUT_MS and answers false', async () => {
+    vi.stubGlobal('fetch', hangingFetch());
+
+    const pending = isMotirAiAnswering();
+    await vi.advanceTimersByTimeAsync(MOTIR_AI_HEALTH_PROBE_TIMEOUT_MS);
+    await expect(pending).resolves.toBe(false);
+  });
+});
+
+// isMotirAiAnswering (MOTIR-12460) — one unauthenticated GET /health; true only on a 2xx.
+describe('isMotirAiAnswering', () => {
+  it('answers true on a 2xx from GET <url>/health, with no bearer', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'ok' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(isMotirAiAnswering()).resolves.toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://ai.example.test/health');
+    expect(init.method).toBe('GET');
+    expect(init.headers).toBeUndefined();
+  });
+
+  it('answers false on a draining task’s 503', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ status: 'draining' }, 503)));
+    await expect(isMotirAiAnswering()).resolves.toBe(false);
+  });
+
+  it('answers false on a transport failure, never throwing', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
+    await expect(isMotirAiAnswering()).resolves.toBe(false);
+  });
+
+  it('answers false when MOTIR_AI_URL is not set, never throwing', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    delete process.env['MOTIR_AI_URL'];
+    await expect(isMotirAiAnswering()).resolves.toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

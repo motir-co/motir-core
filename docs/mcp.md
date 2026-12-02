@@ -6567,7 +6567,17 @@ requires only `projectKey`.
 | `no_graph`          | No repository of the set has a graph.                                                                              | —                                                                           |
 | `stale_cursor`      | The code changed since that page — re-run without `cursor`.                                                        | —                                                                           |
 | `invalid_cursor`    | A cursor this read did not issue.                                                                                  | —                                                                           |
-| `graph_unavailable` | The graph could not be read: motir-ai's own reason, or `ai_unreachable` / `ai_not_configured` / `ai_error`.        | `reason`                                                                    |
+| `graph_unavailable` | The graph could not be read: motir-ai's own reason, or one of core's below.                                        | `reason`                                                                    |
+
+**Core's `graph_unavailable` reasons name the service that failed (MOTIR-12460).**
+
+| `reason`                | Means                                                                                                                                                                                                                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `codegraph_unavailable` | motir-ai answered 503 `codegraph_unavailable`: it could not reach the code-graph service.                                                                                                                                                                |
+| `codegraph_timeout`     | motir-ai did not answer within core's 30 s deadline, and its `/health` answers. motir-ai waits out a code-graph outage for up to its read wait (180 s by default), so the read was still waiting on the code-graph service: look there, not at motir-ai. |
+| `ai_unreachable`        | motir-ai itself did not answer: a refused or reset connection, a 5xx, or a timeout with its `/health` not answering either.                                                                                                                              |
+| `ai_not_configured`     | `MOTIR_AI_URL` or `MOTIR_AI_SERVICE_TOKEN` is not set on this deployment.                                                                                                                                                                                |
+| `ai_error`              | Any other refusal from motir-ai, such as a route an older motir-ai does not have.                                                                                                                                                                        |
 
 **The commit line (MOTIR-10122).** An `ok` answer carries `commits: [{ repoRef,
 indexedSha }]` — the commit each read repository's graph was built at, full id —
