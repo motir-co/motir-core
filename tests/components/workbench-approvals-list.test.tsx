@@ -672,9 +672,12 @@ describe('the Approvals list — the reviews to run and the hosted door', () => 
     renderToRun(toRun(true));
     await act(async () => {});
     expect(screen.getByTestId('review-with-motir-agent')).toBeTruthy();
-    expect(
-      fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/hosted-runs/models')),
-    ).toHaveLength(1);
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls.filter((u) => u === '/api/hosted-runs/models')).toHaveLength(1);
+    // …and its card's Review agent model once, for the door's preselection (MOTIR-12500).
+    expect(urls.filter((u) => u.startsWith('/api/hosted-runs/models/resolved'))).toEqual([
+      '/api/hosted-runs/models/resolved?cards=ACME-30',
+    ]);
   });
 
   it('no row offering the door asks for no models and draws the command only', async () => {

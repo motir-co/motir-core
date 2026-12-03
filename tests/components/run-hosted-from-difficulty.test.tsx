@@ -15,7 +15,6 @@ import {
   preselectedModel,
   provenanceFor,
   readModels,
-  withoutResolution,
   type HostedModelsState,
   type HostedResolvedModel,
 } from '@/components/hosted/hostedModels';
@@ -23,8 +22,9 @@ import {
 // RUN HOSTED PRESELECTS THE DIFFICULTY'S MODEL (Story MOTIR-6989 · MOTIR-6996;
 // `design/runs/run-section--from-difficulty.mock.html`, Panels F1–F6). The door
 // reads its card's resolved model with the list, opens on it, and says why in a
-// line under the picker; the line goes when the person picks another model, and
-// Continue hosted keeps the preselect it always had.
+// line under the picker; the line goes when the person picks another model.
+// Continue hosted follows its card's difficulty too since MOTIR-12500 (which dropped
+// MOTIR-6996's "a continuation is not re-resolved" carve-out).
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -339,8 +339,19 @@ describe('the provider — late reads never reset a pick', () => {
     fetchMock.mockImplementation(answer);
   });
 
-  it('Continue hosted keeps its old preselect — the default — beside a resolved Run hosted', async () => {
+  it('Continue hosted opens on its card’s difficulty model too, and an untouched press sends it (MOTIR-12500)', async () => {
     serve(resolved({ model: 'claude-fable-5-1', source: 'override' }));
+    routes['GET /api/hosted-runs/models/resolved'] = () => ({
+      status: 200,
+      body: {
+        cards: {
+          'PROD-42': {
+            resolved: resolved({ model: 'claude-fable-5-1', source: 'override' }),
+            review: null,
+          },
+        },
+      },
+    });
     render(
       <HostedModelsProvider workItemKey="PROD-42">
         <Probe />
@@ -349,14 +360,18 @@ describe('the provider — late reads never reset a pick', () => {
     );
     await act(async () => {});
     expect(hosted!.selectedModel).toBe('claude-fable-5-1');
-    expect(hosted!.continueModel).toBe(DEFAULT);
     const row = screen.getByTestId('continue-hosted-door');
-    expect(within(row).getByRole('combobox').textContent).toContain(DEFAULT);
-    expect(screen.queryByTestId('hosted-model-provenance')).toBeNull();
+    expect(within(row).getByRole('combobox').textContent).toContain('claude-fable-5-1');
+    expect(within(row).getByTestId('hosted-model-provenance').textContent).toBe(
+      'Project override for High',
+    );
     await act(async () => {
       fireEvent.click(screen.getByTestId('continue-hosted'));
     });
-    expect(calls(START).map(bodyOf)[0]).toMatchObject({ model: DEFAULT, mode: 'continue' });
+    expect(calls(START).map(bodyOf)[0]).toMatchObject({
+      model: 'claude-fable-5-1',
+      mode: 'continue',
+    });
   });
 });
 
@@ -384,11 +399,6 @@ describe('preselectedModel — total', () => {
     expect(preselectedModel({ state: 'loading' })).toBeNull();
     expect(preselectedModel({ state: 'unavailable' })).toBeNull();
     expect(preselectedModel(ok({ models: [], resolved: resolved() }))).toBeNull();
-  });
-  it('withoutResolution drops the card’s resolution and leaves other states alone', () => {
-    const state = ok({ resolved: resolved({ model: 'claude-fable-5-1' }) });
-    expect(preselectedModel(withoutResolution(state))).toBe(DEFAULT);
-    expect(withoutResolution({ state: 'loading' })).toEqual({ state: 'loading' });
   });
 });
 

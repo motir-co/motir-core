@@ -124,15 +124,17 @@ async function leaf(
   return item;
 }
 
-describe('orgHostedModelResolutionService.readOrgLayer', () => {
+describe('orgHostedModelResolutionService.openGate', () => {
   it('an org that stored nothing has no layer and never asks for its tier', async () => {
     const fx = await makeWorkItemFixture();
-    expect(await orgHostedModelResolutionService.readOrgLayer(ctxFor(fx))).toEqual({
-      organizationId: fx.workspace.organizationId,
-      qualifies: false,
-      layer: null,
-      project: null,
-    });
+    expect(await (await orgHostedModelResolutionService.openGate(ctxFor(fx))).layers(null)).toEqual(
+      {
+        organizationId: fx.workspace.organizationId,
+        qualifies: false,
+        layer: null,
+        project: null,
+      },
+    );
     expect(tierCalls).toBe(0);
   });
 
@@ -140,7 +142,7 @@ describe('orgHostedModelResolutionService.readOrgLayer', () => {
     const fx = await makeWorkItemFixture();
     await setOrg(fx, { isMeta: true, hostedModelHigh: FABLE, hostedReviewModel: GLM });
     tierAnswer = { status: 200, tierKey: 'free' };
-    const read = await orgHostedModelResolutionService.readOrgLayer(ctxFor(fx));
+    const read = await (await orgHostedModelResolutionService.openGate(ctxFor(fx))).layers(null);
     expect(read.qualifies).toBe(true);
     expect(read.layer).toEqual({
       levels: { trivial: null, low: null, medium: null, high: FABLE },
@@ -161,7 +163,7 @@ describe('orgHostedModelResolutionService.readOrgLayer', () => {
     ];
     for (const [answer, qualifies] of cases) {
       tierAnswer = answer;
-      const read = await orgHostedModelResolutionService.readOrgLayer(ctxFor(fx));
+      const read = await (await orgHostedModelResolutionService.openGate(ctxFor(fx))).layers(null);
       expect(read.qualifies).toBe(qualifies);
       expect(read.layer === null).toBe(!qualifies);
     }

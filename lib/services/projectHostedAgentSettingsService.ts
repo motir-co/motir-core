@@ -20,6 +20,7 @@ import { orgAiModelsRoomService } from '@/lib/services/orgAiModelsRoomService';
 import {
   orgHostedModelResolutionService,
   toOrgHostedModelLayer,
+  type OrgModelChoiceGate,
 } from '@/lib/services/orgHostedModelResolutionService';
 import { withOrgServiceWriteContext } from '@/lib/organizations/context';
 import { withWorkspaceContext, type WorkspaceContext } from '@/lib/workspaces/context';
@@ -349,7 +350,9 @@ export const projectHostedAgentSettingsService = {
    * motir-ai's offer; a design run (every unfinished leaf a design card) takes the
    * design-run branch first. `null` when nothing is offered. Reads only — the caller
    * has already authorized the card. Pass `offer` when the caller already holds
-   * motir-ai's answer, so one request asks it once.
+   * motir-ai's answer, so one request asks it once, and `gate` when it already opened
+   * the organisation's gate, so a read resolving many cards reads the org row and its
+   * tier once (MOTIR-12500).
    *
    * Throws: `HostedModelsUnavailableError` (motir-ai cannot answer and no `offer`).
    */
@@ -357,6 +360,7 @@ export const projectHostedAgentSettingsService = {
     workItemId: string,
     ctx: WorkspaceContext,
     offer?: HostedModelOffer,
+    gate?: OrgModelChoiceGate,
   ): Promise<ResolvedWorkItemHostedModelDto | null> {
     const read = await withWorkspaceContext(ctx, async (tx) => {
       const [item] = await workItemRepository.findByIds([workItemId], tx);
@@ -376,9 +380,12 @@ export const projectHostedAgentSettingsService = {
       WORK_ITEM_DIFFICULTIES,
     );
     const design = isDesignRun(read.leaves);
+    const overrides = toProjectHostedModelLayer(read.overrides);
     const [offered, layers] = await Promise.all([
       offer ?? readOffer(),
-      orgHostedModelResolutionService.readOrgLayer(ctx, toProjectHostedModelLayer(read.overrides)),
+      (gate ? Promise.resolve(gate) : orgHostedModelResolutionService.openGate(ctx)).then((g) =>
+        g.layers(overrides),
+      ),
     ]);
     const resolved = resolveHostedModel({
       difficulty,

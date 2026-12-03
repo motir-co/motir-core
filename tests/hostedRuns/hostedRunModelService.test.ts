@@ -1,6 +1,11 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAgentModels } from '@/lib/ai/motirAiClient';
-import { hostedRunModelService, toOpenCodeModel } from '@/lib/services/hostedRunModelService';
+import {
+  hostedRunModelService,
+  toHostedModelOffer,
+  toOpenCodeModel,
+} from '@/lib/services/hostedRunModelService';
+import { hostedReviewModelService } from '@/lib/services/hostedReviewModelService';
 import { HostedModelNotOfferedError, HostedModelsUnavailableError } from '@/lib/hostedRuns/errors';
 import { adminDb } from '../helpers/adminDb';
 
@@ -474,26 +479,42 @@ describe('the review-agent and design-run defaults (MOTIR-10843)', () => {
     });
   });
 
-  it("reviewModelFor: the org's offered review model, else the platform's", async () => {
-    expect(await hostedRunModelService.reviewModelFor({ review: 'claude-sonnet-4-6' })).toBe(
-      'claude-sonnet-4-6',
-    );
-    expect(await hostedRunModelService.reviewModelFor({ review: 'gone' })).toBe('claude-opus-5-5');
-    expect(await hostedRunModelService.reviewModelFor(null)).toBe('claude-opus-5-5');
+  // The review's model now resolves through `hostedReviewModelService` (MOTIR-12500),
+  // over this module's narrowed offer: the same answers `reviewModelFor` gave.
+  async function reviewModel(
+    org: { review: string | null } | null,
+    project: { review: string | null } | null = null,
+  ) {
+    const offered = await hostedRunModelService.listOfferedModels();
+    if (offered.state === 'unavailable') return undefined;
+    return hostedReviewModelService.resolve(toHostedModelOffer(offered), { org, project })?.model;
+  }
+
+  it("the review model: the org's offered review model, else the platform's", async () => {
+    expect(await reviewModel({ review: 'claude-sonnet-4-6' })).toBe('claude-sonnet-4-6');
+    expect(await reviewModel({ review: 'gone' })).toBe('claude-opus-5-5');
+    expect(await reviewModel(null)).toBe('claude-opus-5-5');
   });
 
-  it('reviewModelFor falls to the default with neither set, and answers undefined unreachable', async () => {
+  it("the project's offered review model wins over the org's (MOTIR-12498)", async () => {
+    expect(await reviewModel({ review: 'claude-sonnet-4-6' }, { review: 'claude-opus-5-5' })).toBe(
+      'claude-opus-5-5',
+    );
+    expect(await reviewModel({ review: 'claude-sonnet-4-6' }, { review: 'gone' })).toBe(
+      'claude-sonnet-4-6',
+    );
+  });
+
+  it('the review model falls to the default with neither set, and is untold unreachable', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => json(LIST)),
     );
-    expect(await hostedRunModelService.reviewModelFor(null)).toBe(LIST.default);
+    expect(await reviewModel(null)).toBe(LIST.default);
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => json({}, 503)),
     );
-    expect(
-      await hostedRunModelService.reviewModelFor({ review: 'claude-opus-5-5' }),
-    ).toBeUndefined();
+    expect(await reviewModel({ review: 'claude-opus-5-5' })).toBeUndefined();
   });
 });

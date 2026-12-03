@@ -1,5 +1,6 @@
 import type { ClaimActorDto } from '@/lib/dto/claim';
 import type { ResolvedWorkItemHostedModelDto } from '@/lib/dto/projectHostedAgentSettings';
+import type { ReviewModelSource } from '@/lib/hosted/resolveHostedModel';
 import { isWorkItemDifficulty } from '@/lib/issues/difficulty';
 import { AGENT_CAPACITY_REASONS, type AgentCapacityReason } from '@/lib/hostedRuns/capacityReasons';
 
@@ -13,8 +14,22 @@ import { AGENT_CAPACITY_REASONS, type AgentCapacityReason } from '@/lib/hostedRu
 
 /** The card's resolved preselection (MOTIR-6996): the model its difficulty maps
  *  to, why, and the difficulty it was resolved from — a straight read of the
- *  server's `resolveForWorkItem`, never re-derived here. */
-export type HostedResolvedModel = ResolvedWorkItemHostedModelDto;
+ *  server's `resolveForWorkItem`, never re-derived here. A review's resolution
+ *  (MOTIR-12500) takes the same shape with a review source and no difficulty. */
+export type HostedResolvedModel = Omit<ResolvedWorkItemHostedModelDto, 'source'> & {
+  source: ResolvedWorkItemHostedModelDto['source'] | ReviewModelSource;
+};
+
+/** What one card's hosted doors preselect (MOTIR-12500): `resolved` for Continue and
+ *  Fix (the card's difficulty, as `resolveForWorkItem` resolves it), `review` for
+ *  *Review with Motir agent* (`resolveReviewModel`). Null where it cannot be told. */
+export interface HostedCardResolution {
+  resolved: HostedResolvedModel | null;
+  review: HostedResolvedModel | null;
+}
+
+/** Which hosted door is asking — what it runs decides which resolution it opens on. */
+export type HostedDoorPurpose = 'continue' | 'fix' | 'review';
 
 /** Whether a hosted agent run on the model can start right now (Story MOTIR-9541 ·
  *  MOTIR-9630) — the verdict and its reason code, and nothing else: the parser below
@@ -93,10 +108,22 @@ export type FixHostedRefusal =
  * Total: any state, any list — null only when there is nothing to pick.
  */
 export function preselectedModel(models: HostedModelsState): string | null {
+  return preselectFrom(models, models.state === 'ok' ? (models.resolved ?? null) : null);
+}
+
+/**
+ * The same preselection from a resolution the door names (MOTIR-12500): a Continue,
+ * Fix or Review door's own card and purpose rather than the page's card. The resolved
+ * model when it is offered, else motir-ai's default, else the first offered.
+ */
+export function preselectFrom(
+  models: HostedModelsState,
+  resolution: HostedResolvedModel | null,
+): string | null {
   if (models.state !== 'ok' || models.models.length === 0) return null;
   const offered = (id: string | null | undefined): id is string =>
     !!id && models.models.some((m) => m.id === id);
-  if (offered(models.resolved?.model)) return models.resolved.model;
+  if (offered(resolution?.model)) return resolution.model;
   if (offered(models.default)) return models.default;
   return models.models[0]!.id;
 }
@@ -128,12 +155,6 @@ export function standingRefusal<R extends { kind: string; model?: string }>(
   return refusal;
 }
 
-/** The list without its card resolution — the preselect as it was before
- *  MOTIR-6996, which Continue hosted keeps (a continuation is not re-resolved). */
-export function withoutResolution(models: HostedModelsState): HostedModelsState {
-  return models.state === 'ok' ? { ...models, resolved: null } : models;
-}
-
 /**
  * The resolution the picker's line describes for `value`, or null when there is
  * no line: nothing resolved, a source that is neither about difficulty nor the
@@ -145,20 +166,41 @@ export function provenanceFor(
   models: HostedModelsState,
   value: string | null,
 ): HostedResolvedModel | null {
-  if (models.state !== 'ok' || !models.resolved || value === null) return null;
-  const r = models.resolved;
-  // A design-run source names the design run, not a difficulty (MOTIR-10843).
-  const designSource =
-    r.source === 'project_design' || r.source === 'org_design' || r.source === 'platform_design';
+  return provenanceOf(models, models.state === 'ok' ? (models.resolved ?? null) : null, value);
+}
+
+/**
+ * {@link provenanceFor} over a resolution the door names (MOTIR-12500). A review source
+ * names the Review agent setting it came from, the organisation's or the platform's, and
+ * like a design source it needs no difficulty.
+ */
+export function provenanceOf(
+  models: HostedModelsState,
+  r: HostedResolvedModel | null,
+  value: string | null,
+): HostedResolvedModel | null {
+  if (models.state !== 'ok' || !r || value === null) return null;
+  // A design-run source names the design run, not a difficulty (MOTIR-10843); a review
+  // source names the Review agent setting (MOTIR-12500).
+  const namedSource =
+    r.source === 'project_design' ||
+    r.source === 'org_design' ||
+    r.source === 'platform_design' ||
+    r.source === 'project_review' ||
+    r.source === 'org_review' ||
+    r.source === 'platform_review';
   const levelSource =
     r.source === 'override' || r.source === 'org_level' || r.source === 'platform_level';
-  if (!designSource && !(levelSource && r.difficulty !== null)) return null;
+  if (!namedSource && !(levelSource && r.difficulty !== null)) return null;
   if (r.model !== value || !models.models.some((m) => m.id === value)) return null;
   return r;
 }
 
 const SOURCES = new Set([
   'project_design',
+  'project_review',
+  'org_review',
+  'platform_review',
   'org_design',
   'platform_design',
   'override',
@@ -182,6 +224,55 @@ function resolvedOf(v: unknown): HostedResolvedModel | null {
     fromLeaves: o.fromLeaves === true,
     design: o.design === true,
   };
+}
+
+/** The wire `review` → the client's resolution shape, or null when absent or malformed. */
+function reviewOf(v: unknown): HostedResolvedModel | null {
+  const r = resolvedOf(v);
+  return r ? { ...r, difficulty: null, fromLeaves: false, design: false } : null;
+}
+
+/** The most keys one resolutions read carries — the route's own cap. */
+const RESOLUTION_CHUNK = 200;
+
+/**
+ * Read what each card's hosted doors preselect (MOTIR-12500), in chunks the route
+ * accepts. A key the answer does not carry, or a chunk that failed, reads both null:
+ * the door then preselects as the list alone would, and the press still sends what
+ * the door shows.
+ */
+export async function readCardResolutions(
+  keys: readonly string[],
+): Promise<Record<string, HostedCardResolution>> {
+  const out: Record<string, HostedCardResolution> = {};
+  const chunks: string[][] = [];
+  for (let i = 0; i < keys.length; i += RESOLUTION_CHUNK) {
+    chunks.push(keys.slice(i, i + RESOLUTION_CHUNK));
+  }
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const cards = await readResolutionChunk(chunk);
+      for (const key of chunk) {
+        const c = cards?.[key.toUpperCase()] as Record<string, unknown> | undefined;
+        out[key] = { resolved: resolvedOf(c?.resolved), review: reviewOf(c?.review) };
+      }
+    }),
+  );
+  return out;
+}
+
+async function readResolutionChunk(chunk: string[]): Promise<Record<string, unknown> | null> {
+  try {
+    const url = `/api/hosted-runs/models/resolved?cards=${chunk.map(encodeURIComponent).join(',')}`;
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { cards?: unknown };
+    return body.cards && typeof body.cards === 'object'
+      ? (body.cards as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 const REASONS: ReadonlySet<string> = new Set(AGENT_CAPACITY_REASONS);

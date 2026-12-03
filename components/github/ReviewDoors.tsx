@@ -66,6 +66,7 @@ export function ReviewDoors({
       <div className="flex flex-wrap items-center gap-2">
         {hostedShown ? (
           <ReviewHostedRow
+            itemKey={itemKey}
             starting={press.starting}
             onPress={() => void press.start()}
             refused={press.refusal?.kind === 'noCapacity'}

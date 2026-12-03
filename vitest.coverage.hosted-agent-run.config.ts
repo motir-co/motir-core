@@ -84,6 +84,10 @@ export default defineConfig({
       // banner announces and `HostedRunProvider` listens for — all under this lane's
       // `components/hosted/**` and provider floors.
       'tests/components/fix-hosted-door.test.tsx',
+      // Bug MOTIR-12500 — each Continue, Fix and Review door opens on its own card's
+      // resolution and keeps its own pick: `useHostedDoorModel`, `doorModelOf` and the
+      // resolutions read in `HostedModelsProvider`, all under this lane's floors.
+      'tests/components/hosted-door-model-resolution.test.tsx',
       // Story MOTIR-6864 · MOTIR-7027 — the cancel route (measured below) also takes a
       // run in an agent; its instance arm is driven by the agent run's lifecycle suite.
       'tests/agentInstances/agentInstanceRunLifecycle.test.ts',

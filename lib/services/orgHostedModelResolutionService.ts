@@ -65,12 +65,22 @@ function hasAnyChoice(layer: OrgHostedModelLayer | null): layer is OrgHostedMode
   );
 }
 
+/**
+ * One request's org gate (MOTIR-12500 · MOTIR-12498): the org row is read once, and its
+ * tier at most once and only when some layer has a choice to gate. A read resolving many
+ * cards (the picker's resolutions) opens ONE gate and asks it per card with that card's
+ * project layer, so a project's choices are gated exactly as on a single read without a
+ * tier request per card.
+ */
+export interface OrgModelChoiceGate {
+  organizationId: string;
+  /** The layers that apply alongside `project` (null: the project stores none here). */
+  layers(project: ProjectHostedModelLayer | null): Promise<OrgHostedModelResolution>;
+}
+
 export const orgHostedModelResolutionService = {
-  async readOrgLayer(
-    ctx: { userId: string; workspaceId: string },
-    /** The project's own layer (MOTIR-12498), gated on the same qualification. */
-    project: ProjectHostedModelLayer | null = null,
-  ): Promise<OrgHostedModelResolution> {
+  /** Open the gate for the caller's workspace: the org id and row now, the tier lazily. */
+  async openGate(ctx: { userId: string; workspaceId: string }): Promise<OrgModelChoiceGate> {
     const organizationId = await withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId },
       async (tx) => {
@@ -84,27 +94,39 @@ export const orgHostedModelResolutionService = {
     const row = await withOrgContext({ userId: ctx.userId, organizationId }, (tx) =>
       organizationRepository.findOrgHostedModelOverridesInTx(organizationId, tx),
     );
-    // `workspace.organization_id` is a foreign key, so the row exists; were it ever
-    // unreadable, the run falls to the platform layers rather than failing.
-    /* v8 ignore next */
-    if (!row) return { organizationId, qualifies: false, layer: null, project: null };
-    const layer = toOrgHostedModelLayer(row);
-    // Nothing stored at either layer ⇒ nothing to apply whatever the tier: skip the
-    // network read.
-    if (!hasAnyChoice(layer) && !hasAnyChoice(project)) {
-      return { organizationId, qualifies: false, layer: null, project: null };
-    }
-    let tierKey: string | null = null;
-    if (!row.isMeta) {
-      const tiers = await fetchOrgTiers([organizationId]);
-      tierKey = tiers?.get(organizationId) ?? null;
-    }
-    const qualifies = orgQualifiesForHostedModelChoice({ isMeta: row.isMeta, tierKey });
+    const layer = row ? toOrgHostedModelLayer(row) : null;
+    let qualification: Promise<boolean> | null = null;
+    const qualifies = (meta: boolean): Promise<boolean> => {
+      qualification ??= (async () => {
+        let tierKey: string | null = null;
+        if (!meta) {
+          const tiers = await fetchOrgTiers([organizationId]);
+          tierKey = tiers?.get(organizationId) ?? null;
+        }
+        return orgQualifiesForHostedModelChoice({ isMeta: meta, tierKey });
+      })();
+      return qualification;
+    };
     return {
       organizationId,
-      qualifies,
-      layer: qualifies ? layer : null,
-      project: qualifies ? project : null,
+      async layers(project) {
+        // `workspace.organization_id` is a foreign key, so the row exists; were it ever
+        // unreadable, the run falls to the platform layers rather than failing.
+        /* v8 ignore next */
+        if (!row || !layer) return { organizationId, qualifies: false, layer: null, project: null };
+        // Nothing stored at either layer ⇒ nothing to apply whatever the tier: skip the
+        // network read.
+        if (!hasAnyChoice(layer) && !hasAnyChoice(project)) {
+          return { organizationId, qualifies: false, layer: null, project: null };
+        }
+        const ok = await qualifies(row.isMeta);
+        return {
+          organizationId,
+          qualifies: ok,
+          layer: ok ? layer : null,
+          project: ok ? project : null,
+        };
+      },
     };
   },
 };

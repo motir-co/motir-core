@@ -16661,6 +16661,9 @@
         "orgDesignFromLeaves": "<b>Model przebiegu projektowego organizacji</b>: każdy nieukończony liść jest elementem projektowym",
         "platformDesign": "<b>Model przebiegu projektowego</b>: element projektowy",
         "platformDesignFromLeaves": "<b>Model przebiegu projektowego</b>: każdy nieukończony liść jest elementem projektowym",
+        "projectReview": "<b>Model agenta przeglądu projektu</b>: przegląd",
+        "orgReview": "<b>Model agenta przeglądu organizacji</b>: przegląd",
+        "platformReview": "<b>Model agenta przeglądu</b>: przegląd",
         "noCapacityTag": "Brak przepustowości",
         "noCapacityReason": "Brak przepustowości dla uruchomień agenta. Spróbuj ponownie za chwilę.",
         "allHeldBody": "Żaden model nie ma teraz przepustowości dla uruchomień agenta. Spróbuj ponownie za chwilę; nie dotyczy to uruchomień lokalnych."

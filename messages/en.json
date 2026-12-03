@@ -16658,6 +16658,9 @@
         "orgDesignFromLeaves": "<b>Organisation design-run model</b>: every unfinished leaf is a design work item",
         "platformDesign": "<b>Design-run model</b>: a design work item",
         "platformDesignFromLeaves": "<b>Design-run model</b>: every unfinished leaf is a design work item",
+        "projectReview": "<b>Project review-agent model</b>: a review",
+        "orgReview": "<b>Organisation review-agent model</b>: a review",
+        "platformReview": "<b>Review-agent model</b>: a review",
         "noCapacityTag": "No capacity",
         "noCapacityReason": "No agent-run capacity right now. Try again shortly.",
         "allHeldBody": "No model has agent-run capacity right now. Try again shortly; local runs are unaffected."

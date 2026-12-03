@@ -16661,6 +16661,9 @@
         "orgDesignFromLeaves": "<b>Modello di esecuzione design dell’organizzazione</b>: ogni foglia non completata è un elemento di design",
         "platformDesign": "<b>Modello di esecuzione design</b>: un elemento di design",
         "platformDesignFromLeaves": "<b>Modello di esecuzione design</b>: ogni foglia non completata è un elemento di design",
+        "projectReview": "<b>Modello dell’agente di revisione del progetto</b>: una revisione",
+        "orgReview": "<b>Modello dell’agente di revisione dell’organizzazione</b>: una revisione",
+        "platformReview": "<b>Modello dell’agente di revisione</b>: una revisione",
         "noCapacityTag": "Nessuna capacità",
         "noCapacityReason": "Al momento non c’è capacità per le esecuzioni dell’agente. Riprova tra poco.",
         "allHeldBody": "Al momento nessun modello ha capacità per le esecuzioni dell’agente. Riprova tra poco; le esecuzioni locali non sono interessate."

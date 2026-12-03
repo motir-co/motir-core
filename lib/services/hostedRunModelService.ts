@@ -7,7 +7,7 @@ import {
   type AgentModelDefaultsByDifficulty,
 } from '@/lib/ai/motirAiClient';
 import { platformRunModelRepository } from '@/lib/repositories/platformRunModelRepository';
-import { resolveReviewModel, type OrgHostedModelLayer } from '@/lib/hosted/resolveHostedModel';
+import type { HostedModelOffer } from '@/lib/hosted/resolveHostedModel';
 import {
   HostedModelNotOfferedError,
   HostedModelsUnavailableError,
@@ -63,6 +63,20 @@ export type OfferedModels =
  */
 export function toOpenCodeModel(model: Pick<AgentModel, 'id' | 'provider'>): string {
   return `${model.provider}/${model.id}`;
+}
+
+/** An `ok` offered read as the resolvers take it — the same answer, narrowed to ids. A
+ *  review's model is resolved from it by `hostedReviewModelService` (MOTIR-12500). */
+export function toHostedModelOffer(
+  offered: Extract<OfferedModels, { state: 'ok' }>,
+): HostedModelOffer {
+  return {
+    models: offered.models.map((m) => m.id),
+    default: offered.default,
+    defaultsByDifficulty: offered.defaultsByDifficulty,
+    reviewAgentDefault: offered.reviewAgentDefault,
+    designRunDefault: offered.designRunDefault,
+  };
 }
 
 /** motir-ai's answer narrowed to the run-model list — the one place the two meet. */
@@ -138,35 +152,6 @@ export const hostedRunModelService = {
       (read.default ? read.models.find((m) => m.id === read.default) : undefined) ?? read.models[0];
     if (!chosen) throw new HostedNoModelOfferedError();
     return chosen;
-  },
-
-  /**
-   * The model a hosted REVIEW is asked to run on (MOTIR-10843): `resolveReviewModel`
-   * over the narrowed offer — the project's review-agent model, then the
-   * organisation's, while the org qualifies (each non-null) and it is offered
-   * (MOTIR-12498), else the platform review-agent
-   * model, else the same default {@link defaultOffered} takes. `undefined` when the
-   * offer is unanswered or empty: the start path's own model step then refuses it
-   * with its typed error, exactly as before.
-   */
-  async reviewModelFor(
-    org: Pick<OrgHostedModelLayer, 'review'> | null,
-    /** The project's layer while the org qualifies (MOTIR-12498); it wins over the org. */
-    project: Pick<OrgHostedModelLayer, 'review'> | null = null,
-  ): Promise<string | undefined> {
-    const read = await readOffer();
-    if (read.state === 'unavailable') return undefined;
-    return (
-      resolveReviewModel(
-        {
-          models: read.models.map((m) => m.id),
-          reviewAgentDefault: read.reviewAgentDefault,
-          default: read.default,
-        },
-        org,
-        project,
-      )?.model ?? undefined
-    );
   },
 
   toOpenCodeModel,

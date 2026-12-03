@@ -16661,6 +16661,9 @@
         "orgDesignFromLeaves": "<b>Ontwerprunmodel van de organisatie</b>: elk onafgerond onderliggend item is een ontwerpitem",
         "platformDesign": "<b>Ontwerprunmodel</b>: een ontwerpitem",
         "platformDesignFromLeaves": "<b>Ontwerprunmodel</b>: elk onafgerond onderliggend item is een ontwerpitem",
+        "projectReview": "<b>Reviewagentmodel van het project</b>: een review",
+        "orgReview": "<b>Reviewagentmodel van de organisatie</b>: een review",
+        "platformReview": "<b>Reviewagentmodel</b>: een review",
         "noCapacityTag": "Geen capaciteit",
         "noCapacityReason": "Nu geen capaciteit voor agentruns. Probeer het zo opnieuw.",
         "allHeldBody": "Geen enkel model heeft nu capaciteit voor agentruns. Probeer het zo opnieuw; lokale runs worden niet beïnvloed."

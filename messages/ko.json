@@ -16655,6 +16655,9 @@
         "orgDesignFromLeaves": "<b>조직 디자인 실행 모델</b>: 완료되지 않은 모든 리프 항목이 디자인 항목",
         "platformDesign": "<b>디자인 실행 모델</b>: 디자인 항목",
         "platformDesignFromLeaves": "<b>디자인 실행 모델</b>: 완료되지 않은 모든 리프 항목이 디자인 항목",
+        "projectReview": "<b>프로젝트 리뷰 에이전트 모델</b>: 리뷰",
+        "orgReview": "<b>조직 리뷰 에이전트 모델</b>: 리뷰",
+        "platformReview": "<b>리뷰 에이전트 모델</b>: 리뷰",
         "noCapacityTag": "용량 없음",
         "noCapacityReason": "지금은 에이전트 실행 용량이 없습니다. 잠시 후 다시 시도하세요.",
         "allHeldBody": "지금은 에이전트 실행 용량이 있는 모델이 없습니다. 잠시 후 다시 시도하세요. 로컬 실행에는 영향이 없습니다."

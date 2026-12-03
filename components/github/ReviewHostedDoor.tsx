@@ -4,8 +4,16 @@ import { useCallback, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Bot } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { HostedHeldLine, HostedModelPicker } from '@/components/hosted/HostedModelPicker';
-import { reReadAfter, useHostedModels } from '@/components/hosted/HostedModelsProvider';
+import {
+  HostedHeldLine,
+  HostedModelPicker,
+  HostedModelProvenance,
+} from '@/components/hosted/HostedModelPicker';
+import {
+  reReadAfter,
+  useHostedDoorModel,
+  useHostedModels,
+} from '@/components/hosted/HostedModelsProvider';
 import { Notice, NotWritableNotice } from '@/components/hosted/ContinueHostedControl';
 import {
   isHeld,
@@ -45,7 +53,8 @@ export function useReviewWithMotirAgent(
   opts: { onStarted?: () => void; onStateMoved?: () => void } = {},
 ) {
   const hostedModels = useHostedModels();
-  const selectedModel = hostedModels?.selectedModel ?? null;
+  // The Review agent model a model-less review runs on (MOTIR-12500) — or the person's pick.
+  const selectedModel = useHostedDoorModel('review', itemKey)?.selectedModel ?? null;
   const { onStarted, onStateMoved } = opts;
   const [refusal, setRefusal] = useState<ReviewHostedRefusal | null>(null);
   const [starting, setStarting] = useState(false);
@@ -89,10 +98,13 @@ export function useReviewWithMotirAgent(
 /** Door 1's row — the picker and *Review with Motir agent*. Also drawn on Waiting on you's
  *  review-to-run row (MOTIR-12032). Mount under a `HostedModelsProvider`. */
 export function ReviewHostedRow({
+  itemKey,
   starting,
   onPress,
   refused,
 }: {
+  /** The item under review — its Review agent model is preselected (MOTIR-12500). */
+  itemKey: string;
   starting: boolean;
   onPress: () => void;
   refused: boolean;
@@ -100,24 +112,28 @@ export function ReviewHostedRow({
   const t = useTranslations('approvalGate.agentReview.doors');
   const tDoor = useTranslations('runs.hosted.door');
   const hosted = useHostedModels();
+  const door = useHostedDoorModel('review', itemKey);
   const heldId = useId();
-  if (!hosted) return null;
-  const modelsReady = hosted.models.state === 'ok' && hosted.models.models.length > 0;
-  const held = isHeld(hosted.models, hosted.selectedModel);
-  const heldLine = held && !refused ? hosted.selectedModel : null;
+  const lineId = useId();
+  if (!hosted || !door) return null;
+  const modelsReady = door.models.state === 'ok' && door.models.models.length > 0;
+  const held = isHeld(door.models, door.selectedModel);
+  const heldLine = held && !refused ? door.selectedModel : null;
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="review-hosted-door">
       <HostedModelPicker
-        models={hosted.models}
-        value={hosted.selectedModel}
-        onChange={hosted.setChosen}
+        models={door.models}
+        value={door.selectedModel}
+        onChange={door.setChosen}
         disabled={starting}
+        provenance={door.provenance}
+        describedBy={lineId}
       />
       <Button
         type="button"
         variant="primary"
         size="sm"
-        disabled={!modelsReady || starting || !hosted.selectedModel || held}
+        disabled={!modelsReady || starting || !door.selectedModel || held}
         loading={starting}
         onClick={onPress}
         leftIcon={<Bot className="size-3.5" aria-hidden="true" />}
@@ -127,6 +143,7 @@ export function ReviewHostedRow({
         {starting ? tDoor('starting') : t('motirAgent')}
       </Button>
       <HostedHeldLine model={heldLine} id={heldId} />
+      <HostedModelProvenance provenance={door.provenance} id={lineId} />
     </div>
   );
 }
