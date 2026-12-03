@@ -215,7 +215,12 @@ describe('what never lands (§ 46.5, N1)', () => {
     renderWithIntl(
       <Host
         answer={async () => ({
-          gate: { ...decided('withdrawn'), decidedById: null, decidedByLabel: null },
+          gate: {
+            ...decided('superseded'),
+            supersededCause: 'withdrawn',
+            decidedById: null,
+            decidedByLabel: null,
+          },
           refusal: null,
         })}
       />,

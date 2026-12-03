@@ -178,7 +178,7 @@ describe('what never settles (§ 46.5)', () => {
   });
 
   it('an own press whose gate came back WITHDRAWN settles still', () => {
-    const g = gate('withdrawn');
+    const g = { ...gate('superseded'), supersededCause: 'withdrawn' as const };
     render(<Probe gateId={g.id} />);
     act(() => announceGateDecided({ gate: g, filesKept: null, ownPress: true }));
     expect(settle()).toBe('none');

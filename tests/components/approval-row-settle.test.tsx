@@ -252,7 +252,13 @@ describe('what never settles (N1)', () => {
     renderWithIntl(<ApprovalRow record={{ section: 'awaiting', row }} />);
     act(() =>
       announceGateDecided({
-        gate: { ...approved(row), state: 'withdrawn', decidedById: null, decidedByLabel: null },
+        gate: {
+          ...approved(row),
+          state: 'superseded',
+          supersededCause: 'withdrawn',
+          decidedById: null,
+          decidedByLabel: null,
+        },
         filesKept: null,
         ownPress: true,
       }),
