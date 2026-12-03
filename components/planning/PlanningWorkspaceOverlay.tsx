@@ -31,6 +31,7 @@ import { useGuideOfferSeed } from '@/components/planning/useGuideOfferSeed';
 import { GUIDE_AUTO_SEND_PREFIX, guideWorkspaceLaunch } from '@/lib/planning/guideOfferLaunch';
 import type { PlanningSeedPickDTO } from '@/lib/dto/planningSeed';
 import { shallowPush } from '@/lib/navigation/shallowUrl';
+import { coverApprovalRows } from '@/lib/approvals/decidedGates';
 import { useCoordinatedRefresh } from '@/lib/navigation/coordinatedRefresh';
 import type { CanvasCrumb } from '@/lib/planning/projectCanvasModel';
 import { surfaceArrivalTrail } from '@/lib/planning/surfaceArrival';
@@ -231,6 +232,10 @@ export function PlanningWorkspaceOverlay({
   // The address decides, EXCEPT while a vetoed history pop is being answered.
   const launch = addressLaunch ?? heldLaunch;
   const open = launch !== null;
+  // THE SURFACE COVERS THE WORKBENCH LIST while it is open (Story MOTIR-12503; design
+  // `design/workbench/design-notes.md` § 46.2): a plan approved here settles its Waiting on
+  // you row as the surface closes, where the reader can see it, never under it.
+  useEffect(() => (open ? coverApprovalRows('planning-workspace') : undefined), [open]);
 
   // ── THE REFUSAL SEED (story MOTIR-6068 · MOTIR-6210) ─────────────────────────
   //

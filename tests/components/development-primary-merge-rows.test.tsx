@@ -71,6 +71,10 @@ vi.mock('@/lib/approvals/decidedGates', () => ({
   markGatePressPending: () => {},
   clearGatePressPending: () => {},
   useGatePressPending: () => false,
+  // The approve landing's row settle (MOTIR-12503) has nothing to play in a list here.
+  coverApprovalRows: () => () => {},
+  useOwnSettle: () => null,
+  finishOwnSettle: () => {},
 }));
 
 // The item page's late stack, with only its unrelated neighbours stubbed — the same set

@@ -48,6 +48,10 @@ vi.mock('@/lib/approvals/decidedGates', () => ({
   markGatePressPending: () => {},
   clearGatePressPending: () => {},
   useGatePressPending: () => false,
+  // The approve landing's row settle (MOTIR-12503) has nothing to play in a list here.
+  coverApprovalRows: () => () => {},
+  useOwnSettle: () => null,
+  finishOwnSettle: () => {},
 }));
 
 const { ApprovalOverlay } = await import('@/components/approvals/ApprovalOverlay');

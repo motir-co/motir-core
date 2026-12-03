@@ -1002,10 +1002,12 @@ function resolveAnchor(
 function announcePlanGateDecided(
   review: PlanReviewDto | null,
   state: 'approved' | 'declined',
+  /** This tab's own successful approve (MOTIR-12503; § 46.2) — a re-read never is. */
+  ownPress = false,
 ): void {
   const gate = review?.gate;
   if (!gate || gate.state !== 'awaiting') return;
-  announceGateStateDecided(gate.id, state);
+  announceGateStateDecided(gate.id, state, ownPress);
 }
 
 /**
@@ -3712,7 +3714,7 @@ export function usePlanChangeConversation({
       // ⚠️ BEFORE THE MOUNT CHECK (Bug MOTIR-9006). The decision is the PAGE's news, not
       // this overlay's: a reader who closed the overlay while a large plan materialized
       // still has the row under it, and it kept reading *Review* after the commit.
-      announcePlanGateDecided(review, 'approved');
+      announcePlanGateDecided(review, 'approved', true);
       if (gateId) clearGatePressPending(gateId);
       if (!mountedRef.current) return;
       setState((s) => ({

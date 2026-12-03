@@ -1,6 +1,13 @@
 'use client';
 
-import { createContext, useContext, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  type AnimationEvent,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { useTranslations } from 'next-intl';
 import {
   CircleEllipsis,
@@ -18,6 +25,13 @@ import { classOfQueueExit } from '@/lib/mergeQueue/queueExit';
 import type { PullRequestApprovalMemberDTO } from '@/lib/dto/approvalGate';
 import type { LinkedPullRequestDto } from '@/lib/dto/github';
 import { PR_STATE_META } from './prStateMeta';
+import {
+  APPROVAL_LANDING_END,
+  APPROVAL_LANDING_HOLD_MS,
+  MERGE_QUEUED_END,
+  useLandingTimeout,
+} from '@/lib/approvals/approvalLanding';
+import { usePrefersReducedMotion } from '@/lib/hooks/usePrefersReducedMotion';
 
 // A PULL-REQUEST ROW'S SECOND PILL SLOT, after Approve and merge (Story MOTIR-4909 ·
 // MOTIR-5484; `design/github/design-notes.md` §20 *The verbs and their states*, decision
@@ -35,11 +49,20 @@ import { PR_STATE_META } from './prStateMeta';
 // construction (decision 3), so after the press the CI pill has nothing left to say, and the
 // slot says what happened instead.
 
+/**
+ * THIS FRAME'S OWN PRESS merged or queued the row (Story MOTIR-12503; design § 46.4), so it
+ * lands, `staggerMs` after the press answered. Absent on every outcome a press here did not
+ * produce — a reload's, the quick view's, a merge seen on GitHub — which paint still.
+ */
+export interface MergeLanding {
+  staggerMs: number;
+}
+
 /** What one row shows once the frame has something to report about it. */
 export type RowMergeOutcome =
   | { kind: 'merging' }
-  | { kind: 'merged' }
-  | { kind: 'queued' }
+  | { kind: 'merged'; landing?: MergeLanding }
+  | { kind: 'queued'; landing?: MergeLanding }
   | {
       kind: 'refused' | 'notMergedYet';
       /** Retry this member's merge; `null` for a reader who may not decide. */
@@ -205,6 +228,82 @@ export function useShownPullRequestState(
   return state === 'open' && outcome?.kind === 'merged' ? 'merged' : state;
 }
 
+/** How a row lands (§ 46.4) — `merged` celebrates, `queued` only arrives. */
+type RowLanding = { kind: 'merged' | 'queued'; staggerMs: number };
+
+/**
+ * THE ROW'S LANDING, or `null` (Story MOTIR-12503; design § 46.4). Only an outcome this
+ * frame's own press produced carries one. A row the press QUEUED whose pull request the
+ * queue then merges while the same frame is open lands again as MERGED (P3) — that row
+ * alone, with no stagger; the frame does not land again.
+ */
+function useRowLanding(
+  repo: string,
+  number: number,
+  state: LinkedPullRequestDto['state'],
+): RowLanding | null {
+  const outcome = useContext(MergeOutcomeContext)?.get(rowKey(repo, number)) ?? null;
+  if (outcome?.kind !== 'merged' && outcome?.kind !== 'queued') return null;
+  if (!outcome.landing) return null;
+  if (outcome.kind === 'queued' && state === 'merged') return { kind: 'merged', staggerMs: 0 };
+  return { kind: outcome.kind, staggerMs: outcome.landing.staggerMs };
+}
+
+/**
+ * The pull-request row's own box — a client leaf around the server-rendered row, so the
+ * row can carry its landing (Story MOTIR-12503; design § 46.4): `data-merge-landed` and its
+ * `--merge-stagger` for the one landing, then nothing, so the row at rest is the shipped
+ * one. Under reduced motion a merged row holds the success outline instead (§ 46.6); a
+ * queued row gets none. Without a landing it renders exactly the `li` it was handed.
+ */
+export function MergeLandingRow({
+  repo,
+  number,
+  state,
+  className,
+  children,
+}: {
+  repo: string;
+  number: number;
+  state: LinkedPullRequestDto['state'];
+  className: string;
+  children: ReactNode;
+}) {
+  const landing = useRowLanding(repo, number, state);
+  const reducedMotion = usePrefersReducedMotion();
+  // Which landing this row has PLAYED — a queued row that later merges plays again.
+  const [played, setPlayed] = useState<RowLanding['kind'] | null>(null);
+  const shown = landing !== null && landing.kind !== played ? landing : null;
+  useLandingTimeout(
+    shown !== null,
+    () => setPlayed(shown?.kind ?? null),
+    APPROVAL_LANDING_HOLD_MS + (shown?.staggerMs ?? 0),
+    shown?.kind,
+  );
+  const style = shown
+    ? ({ '--merge-stagger': `${shown.staggerMs}ms` } as CSSProperties)
+    : undefined;
+  return (
+    <li
+      className={className}
+      data-merge-landed={shown?.kind}
+      data-approval-held={shown?.kind === 'merged' && reducedMotion ? '' : undefined}
+      style={style}
+      onAnimationEnd={(event: AnimationEvent<HTMLLIElement>) => {
+        if (!shown) return;
+        // A merged row ends on its own wash; a queued row on its pill's arrival.
+        const ends =
+          shown.kind === 'merged'
+            ? event.target === event.currentTarget && event.animationName === APPROVAL_LANDING_END
+            : event.animationName === MERGE_QUEUED_END;
+        if (ends) setPlayed(shown.kind);
+      }}
+    >
+      {children}
+    </li>
+  );
+}
+
 /** The row's leading state glyph — a client leaf, so it follows the press (MOTIR-12232). */
 export function PullRequestStateGlyph({
   repo,
@@ -216,7 +315,15 @@ export function PullRequestStateGlyph({
   state: LinkedPullRequestDto['state'];
 }) {
   const Glyph = PR_STATE_META[useShownPullRequestState(repo, number, state)].icon;
-  return <Glyph className="h-[17px] w-[17px] shrink-0 text-(--el-icon-muted)" aria-hidden />;
+  // `data-merge-glyph`: the glyph turns in when the row lands merged (§ 46.4). Inert unless
+  // the row carries `data-merge-landed="merged"`.
+  return (
+    <Glyph
+      className="h-[17px] w-[17px] shrink-0 text-(--el-icon-muted)"
+      aria-hidden
+      data-merge-glyph=""
+    />
+  );
 }
 
 /** The row's state pill — a client leaf, so it follows the press (MOTIR-12232). */
@@ -231,10 +338,16 @@ export function PullRequestStatePill({
 }) {
   const t = useTranslations('github');
   const shown = useShownPullRequestState(repo, number, state);
+  const landing = useRowLanding(repo, number, state);
   const meta = PR_STATE_META[shown];
   const Glyph = meta.icon;
+  // ⚠️ TAGGED ONLY ON A ROW WHOSE OUTCOME LANDED MERGED (§ 46.4), never on every row: the
+  // frame's own landing pops every `data-approval-pill` inside it, and the port's rows are
+  // inside it — an Open pill beside a queued merge must not pop. The tag stays for as long
+  // as the outcome carries its landing (the frame's life, not only the row's own animation);
+  // that is safe because the frame lands at most once per mount, so the pop never replays.
   return (
-    <Pill {...meta.pill}>
+    <Pill {...meta.pill} data-approval-pill={landing?.kind === 'merged' ? '' : undefined}>
       <Glyph className="h-3 w-3" aria-hidden />
       {t(`development.prState.${shown}`)}
     </Pill>
@@ -266,15 +379,19 @@ export function MergeOutcomeSlot({
 
   switch (outcome.kind) {
     case 'merging':
+      // `data-merge-pending`: the sheen while the press is in flight (§ 46.4) — progress, so
+      // the one looping motion; still under reduced motion.
       return (
-        <Pill status="in-progress">
+        <Pill status="in-progress" data-merge-pending="">
           <CircleEllipsis className="h-3 w-3" aria-hidden />
           {t('merging')}
         </Pill>
       );
     case 'queued':
+      // `data-merge-queued`: the pill arrives when this press queued it (§ 46.4) — inert unless
+      // the row carries `data-merge-landed="queued"`.
       return (
-        <Pill severity="warning">
+        <Pill severity="warning" data-merge-queued="">
           <Clock className="h-3 w-3" aria-hidden />
           {t('queued')}
         </Pill>

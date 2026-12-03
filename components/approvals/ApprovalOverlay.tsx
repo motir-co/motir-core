@@ -47,6 +47,7 @@ import type { StampComponent } from '@/lib/approvalGates/stamp';
 import {
   announceGateDecided,
   clearGatePressPending,
+  coverApprovalRows,
   markGatePressPending,
 } from '@/lib/approvals/decidedGates';
 import type {
@@ -440,6 +441,11 @@ export function ApprovalOverlay() {
   // An address missing either half OPENS and says the approval is not available
   // (Panel 5a) — never a guessed kind, because a card can carry more than one gate.
   const token = itemKey !== null && kind !== null ? tokenOf(itemKey, kind) : null;
+
+  // THE OVERLAY COVERS THE LIST while it is open (Story MOTIR-12503; design § 46.2): a
+  // settle announced under it would play where nobody sees it, so the store holds this
+  // tab's own approvals until the overlay closes, and the row plays as the reader returns.
+  useEffect(() => (open ? coverApprovalRows('approval-overlay') : undefined), [open]);
 
   const [load, setLoad] = useState<Load | null>(null);
   const [decided, setDecided] = useState<Decided | null>(null);
@@ -933,6 +939,10 @@ export function ApprovalOverlay() {
           // What the decision WROTE onto the card — the item page's status rail reads
           // this, never `outcomeRef`, which is a CHOICE's option id (MOTIR-5893).
           statusWritten: result.statusWritten,
+          // THIS TAB'S OWN PRESS (MOTIR-12503; § 46.2): the row under the overlay holds
+          // its settle and plays it as the overlay closes. The store lands only an
+          // approval, so a Request changes announced here settles still.
+          ownPress: true,
         });
         clearGatePressPending(gate.id);
         // A refusal that offers the seeded planner ASKS first (§10h; the design gate's
