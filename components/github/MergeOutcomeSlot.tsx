@@ -341,9 +341,11 @@ export function PullRequestStatePill({
   const landing = useRowLanding(repo, number, state);
   const meta = PR_STATE_META[shown];
   const Glyph = meta.icon;
-  // ⚠️ TAGGED ONLY WHILE THE ROW LANDS MERGED (§ 46.4), never always: the frame's own landing
-  // pops every `data-approval-pill` inside it, and the port's rows are inside it — an Open
-  // pill beside a queued merge must not pop.
+  // ⚠️ TAGGED ONLY ON A ROW WHOSE OUTCOME LANDED MERGED (§ 46.4), never on every row: the
+  // frame's own landing pops every `data-approval-pill` inside it, and the port's rows are
+  // inside it — an Open pill beside a queued merge must not pop. The tag stays for as long
+  // as the outcome carries its landing (the frame's life, not only the row's own animation);
+  // that is safe because the frame lands at most once per mount, so the pop never replays.
   return (
     <Pill {...meta.pill} data-approval-pill={landing?.kind === 'merged' ? '' : undefined}>
       <Glyph className="h-3 w-3" aria-hidden />

@@ -211,6 +211,22 @@ describe('what never lands (§ 46.5, N1)', () => {
     expect(record()).toBeNull();
   });
 
+  it('an Approve that finds the gate WITHDRAWN under it does not land', async () => {
+    renderWithIntl(
+      <Host
+        answer={async () => ({
+          gate: { ...decided('withdrawn'), decidedById: null, decidedByLabel: null },
+          refusal: null,
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await act(async () => {});
+    expect(frame()).toBeNull();
+    expect(pill()).toBeNull();
+    expect(record()).toBeNull();
+  });
+
   it('a refusal — already decided, even by a winner who ALSO approved — does not land', async () => {
     renderWithIntl(
       <Host

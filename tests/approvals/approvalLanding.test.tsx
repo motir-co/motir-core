@@ -177,6 +177,13 @@ describe('what never settles (§ 46.5)', () => {
     expect(settle()).toBe('none');
   });
 
+  it('an own press whose gate came back WITHDRAWN settles still', () => {
+    const g = gate('withdrawn');
+    render(<Probe gateId={g.id} />);
+    act(() => announceGateDecided({ gate: g, filesKept: null, ownPress: true }));
+    expect(settle()).toBe('none');
+  });
+
   it('an own press that sent the work back settles still: only an approval lands', () => {
     const g = gate('changes_requested');
     render(<Probe gateId={g.id} />);

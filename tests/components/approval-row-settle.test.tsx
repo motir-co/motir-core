@@ -247,6 +247,20 @@ describe('what never settles (N1)', () => {
     expect(rowEl(row).hasAttribute('data-approval-settled')).toBe(false);
   });
 
+  it('this tab’s own press on a gate that came back WITHDRAWN settles still', () => {
+    const row = waiting();
+    renderWithIntl(<ApprovalRow record={{ section: 'awaiting', row }} />);
+    act(() =>
+      announceGateDecided({
+        gate: { ...approved(row), state: 'withdrawn', decidedById: null, decidedByLabel: null },
+        filesKept: null,
+        ownPress: true,
+      }),
+    );
+    expect(rowEl(row).hasAttribute('data-approval-settled')).toBe(false);
+    expect(rowEl(row).hasAttribute('data-approval-held')).toBe(false);
+  });
+
   it('a row already decided on load (the room’s own records) paints still', () => {
     const row = waiting();
     renderWithIntl(
