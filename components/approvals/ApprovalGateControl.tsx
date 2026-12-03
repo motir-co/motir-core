@@ -20,6 +20,14 @@ import type { ApprovalGateDTO, ApprovalGateRefusalVerdictDTO } from '@/lib/dto/a
 import type { GateDecision } from '@/lib/dto/approvalGate';
 import type { GateRefusal } from '@/lib/approvalGates/refusals';
 import type { StampComponent } from '@/lib/approvalGates/stamp';
+import {
+  APPROVAL_LANDING_END,
+  approvalLandingVariant,
+  landsOnDecision,
+  useLandingTimeout,
+  type ApprovalLandingVariant,
+} from '@/lib/approvals/approvalLanding';
+import { usePrefersReducedMotion } from '@/lib/hooks/usePrefersReducedMotion';
 
 // THE UNIVERSAL APPROVAL FRAME (Story MOTIR-4778 · Subtask MOTIR-4792), built to
 // `design/work-items/approval-control.mock.html` + `design-notes.md`
@@ -428,6 +436,7 @@ function FrameHeader({
   pillProps,
   stateLabel,
   sectioned,
+  landingPill,
 }: {
   kindLabel: string;
   kindGlyph?: ReactNode;
@@ -436,6 +445,8 @@ function FrameHeader({
   stateLabel: ReactNode;
   /** The `section` form: the host's title names the kind, so band 1 does not. */
   sectioned: boolean;
+  /** The pill is the one a landing pops (MOTIR-12503; § 46.1) — the decided gate's. */
+  landingPill: boolean;
 }) {
   return (
     <div
@@ -451,7 +462,9 @@ function FrameHeader({
       )}
       <span className="text-xs text-(--el-text-secondary)">{subjectMeta}</span>
       <span className="ml-auto">
-        <Pill {...pillProps}>{stateLabel}</Pill>
+        <Pill {...pillProps} data-approval-pill={landingPill ? '' : undefined}>
+          {stateLabel}
+        </Pill>
       </span>
     </div>
   );
@@ -624,9 +637,19 @@ function PortBox({
  * Band 3's decided form — the provenance strip, carried from the shipped
  * acceptance panel so the two read as one gesture rather than two features.
  */
-function RecordStrip({ children, sectioned }: { children: ReactNode; sectioned: boolean }) {
+function RecordStrip({
+  children,
+  sectioned,
+  landing = false,
+}: {
+  children: ReactNode;
+  sectioned: boolean;
+  /** The DECIDED record a landing hands over to (MOTIR-12503; § 46.1). */
+  landing?: boolean;
+}) {
   return (
     <div
+      data-approval-record={landing ? '' : undefined}
       className={
         sectioned
           ? 'mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-(--el-border-soft) pt-3 text-xs text-(--el-text-secondary)'
@@ -1088,6 +1111,14 @@ export function ApprovalGateControl({
   const tGithub = useTranslations('approvalGate.pullRequestApproval.github');
   const tPort = useTranslations('approvalGate.port');
   const [ownPhase, setPhase] = useState<Phase>({ kind: 'awaiting' });
+  // THE APPROVE LANDS (Story MOTIR-12503; design `design/workbench/design-notes.md` § 46.1).
+  // ARMED by this frame's OWN press, when it answers success on a verb that lands — never
+  // from the gate's state, which is equally `approved` when somebody else decided it
+  // (§ 46.5). It lands on the render that carries the decided gate, and is disarmed once
+  // the landing is over, so the frame at rest is shipped `E`, byte for byte (A4). Local
+  // state: a remount of the frame (the overlay closed and reopened) never replays it.
+  const [landingArmed, setLandingArmed] = useState<ApprovalLandingVariant | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
   // A `note` verb's draft, and whether an empty press was just refused (MOTIR-5960).
   const [noteDraft, setNoteDraft] = useState('');
   const [noteRefused, setNoteRefused] = useState(false);
@@ -1237,8 +1268,22 @@ export function ApprovalGateControl({
     // gate, so there is no success branch to draw here — which is what keeps
     // this component free of the write's own state.
     setPhase(refusal ? { kind: 'refused', refusal } : { kind: 'awaiting' });
+    // ⚠️ ONLY A SUCCESS LANDS (§ 46.5 rules 2–3). A refusal — already decided, even by a
+    // winner who also approved — was not your Approve; Request changes, Overturn and Decline
+    // reach their record still. On success the caller has re-rendered us with the decided
+    // gate, so the landing plays on that render.
+    if (!refusal && landsOnDecision(verb.decision)) {
+      setLandingArmed(approvalLandingVariant(gate.kind));
+    }
     if (verb.perform) onRequestedVerbDone?.();
   }
+
+  // The landing plays only over an APPROVED gate: armed, then re-rendered approved. A press
+  // whose gate never turned approved (a re-asked merge) leaves nothing to land on.
+  const landing: ApprovalLandingVariant | null =
+    landingArmed !== null && gate.state === 'approved' ? landingArmed : null;
+  const clearLanding = () => setLandingArmed(null);
+  useLandingTimeout(landing !== null, clearLanding);
 
   // The kind's own awaiting word (MOTIR-6825), only while nothing is being recorded.
   const overridden = stateOverride && !withdrawn && !decided && phase.kind !== 'pending';
@@ -1325,6 +1370,22 @@ export function ApprovalGateControl({
       onKeyDown={(event) => {
         if (expanded && event.key === 'Escape') setExpanded(false);
       }}
+      data-approval-landed={landing ?? undefined}
+      // Reduced motion: no keyframe runs, and the record holds the success outline for the
+      // landing's life instead (§ 46.6).
+      data-approval-held={landing !== null && reducedMotion ? '' : undefined}
+      onAnimationEnd={(event) => {
+        // The record's wash is the landing's last part; a port's own animations bubble here
+        // too, and must not end it.
+        if (
+          landing !== null &&
+          event.animationName === APPROVAL_LANDING_END &&
+          event.target instanceof HTMLElement &&
+          event.target.hasAttribute('data-approval-record')
+        ) {
+          clearLanding();
+        }
+      }}
     >
       <FrameHeader
         kindLabel={kindLabel}
@@ -1333,6 +1394,7 @@ export function ApprovalGateControl({
         pillProps={pillProps}
         stateLabel={stateLabel}
         sectioned={sectioned}
+        landingPill={landing !== null}
       />
 
       {/* BAND 2 — THE PORT: one BOX (MOTIR-5032's floor, ceiling-with-own-scroll
@@ -1445,7 +1507,7 @@ export function ApprovalGateControl({
         </RecordStrip>
       ) : decided ? (
         <>
-          <RecordStrip sectioned={sectioned}>
+          <RecordStrip sectioned={sectioned} landing={landing !== null}>
             {/* WHO decided — and, for a decision synced out of GitHub, that it happened
               THERE (Story MOTIR-4910 · MOTIR-5599; design § 23, Panels G4–G6). The
               GitHub arm is a different SENTENCE rather than a suffix, because the band

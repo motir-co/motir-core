@@ -1,6 +1,13 @@
 'use client';
 
-import { Children, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  Children,
+  useRef,
+  useState,
+  type AnimationEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -32,7 +39,11 @@ import {
   markGatePressPending,
   useDecidedGateState,
   useGatePressPending,
+  finishOwnSettle,
+  useOwnSettle,
 } from '@/lib/approvals/decidedGates';
+import { APPROVAL_LANDING_END } from '@/lib/approvals/approvalLanding';
+import { usePrefersReducedMotion } from '@/lib/hooks/usePrefersReducedMotion';
 import { decideApprovalGateAction } from '@/app/(authed)/items/[key]/approvalGateActions';
 import { ManualWorkGlyph, useGuideDoor } from '@/components/approvals/ManualWorkGate';
 import { RefusalReasonCell, showsRefusalReason } from './RefusalReason';
@@ -549,7 +560,7 @@ function StatePill({ state, kind }: { state: ApprovalGateStateDTO; kind: Approva
   const tManual = useTranslations('approvalGate.manualWork');
   if (state === 'approved' && kind === 'decision_choice') {
     return (
-      <Pill severity="success" className={DECIDE_PILL}>
+      <Pill severity="success" className={DECIDE_PILL} data-approval-pill="">
         {tChoice('chosen')}
       </Pill>
     );
@@ -558,14 +569,14 @@ function StatePill({ state, kind }: { state: ApprovalGateStateDTO; kind: Approva
   // approved: a person did the work and said so. The frame's own pill says the same.
   if (state === 'approved' && kind === 'manual_work') {
     return (
-      <Pill severity="success" className={DECIDE_PILL}>
+      <Pill severity="success" className={DECIDE_PILL} data-approval-pill="">
         {tManual('state.markedDone')}
       </Pill>
     );
   }
   if (state === 'approved' && kind === 'decision_confirmation') {
     return (
-      <Pill severity="success" className={DECIDE_PILL}>
+      <Pill severity="success" className={DECIDE_PILL} data-approval-pill="">
         {tConfirm('confirmed')}
       </Pill>
     );
@@ -575,7 +586,7 @@ function StatePill({ state, kind }: { state: ApprovalGateStateDTO; kind: Approva
     // in the overlay above it cannot disagree about what a state looks like.
     case 'approved':
       return (
-        <Pill severity="success" className={DECIDE_PILL}>
+        <Pill severity="success" className={DECIDE_PILL} data-approval-pill="">
           {t('approved')}
         </Pill>
       );
@@ -620,6 +631,35 @@ function StatePill({ state, kind }: { state: ApprovalGateStateDTO; kind: Approva
   }
 }
 
+/**
+ * THE ROW'S SETTLE (Story MOTIR-12503; design `design/workbench/design-notes.md` § 46.2) — the
+ * attributes a row carries for the one landing of THIS tab's own approval, released by the
+ * decided-gate store as the overlay over it closes. The wash on the row and the pop on its
+ * Decide pill are `app/globals.css`'s; under reduced motion the row holds the success outline
+ * instead (§ 46.6). Only an APPROVED settled state plays: the store releases nothing else,
+ * and a decision seen elsewhere — on load, through the live list, on a remount — has nothing
+ * released, so it paints still (§ 46.5).
+ */
+function useRowSettle(gateId: string, settledState: ApprovalGateStateDTO | null) {
+  const released = useOwnSettle(gateId);
+  const reducedMotion = usePrefersReducedMotion();
+  const settle = released !== null && settledState === 'approved' ? released : null;
+  return {
+    'data-approval-settled': settle ?? undefined,
+    'data-approval-held': settle !== null && reducedMotion ? '' : undefined,
+    onAnimationEnd: (event: AnimationEvent<HTMLDivElement>) => {
+      // The ROW's own wash ends the settle; the pill's pop bubbles here too, and does not.
+      if (
+        settle !== null &&
+        event.target === event.currentTarget &&
+        event.animationName === APPROVAL_LANDING_END
+      ) {
+        finishOwnSettle(gateId);
+      }
+    },
+  };
+}
+
 /** ONE row — and the door to its approval. */
 export function ApprovalRow({
   record,
@@ -662,6 +702,10 @@ export function ApprovalRow({
   const { row } = record;
   const announcedState = useDecidedGateState(row.gateId);
   const pressPending = useGatePressPending(row.gateId);
+  const settleProps = useRowSettle(
+    row.gateId,
+    record.section === 'decided' ? record.row.state : announcedState,
+  );
   // A card-less row has no title to translate: an empty id registers nothing.
   const shownCardTitle = useSurfaceTitleText(row.workItem?.id ?? '', row.workItem?.title ?? '');
 
@@ -775,6 +819,7 @@ export function ApprovalRow({
           : 'md:grid md:h-11 md:items-center md:gap-x-4 md:gap-y-0 md:py-0 md:pr-4 md:pl-4',
       )}
       style={{ gridTemplateColumns: gridTemplate }}
+      {...settleProps}
     >
       <div role="cell" className="flex min-w-0 items-center gap-2">
         {/* THE DOOR (§ 22 Panel 9), stretched behind the cells. The one link that
@@ -1081,6 +1126,9 @@ function MarkDoneButton({
         gate: result.gate,
         filesKept: result.filesKept,
         statusWritten: result.statusWritten,
+        // This tab's own press, on the row itself (MOTIR-12503; § 46.3): nothing covers
+        // the row, so its quiet settle plays at once.
+        ownPress: true,
       });
       clearGatePressPending(gateId);
       router.refresh();
@@ -1176,6 +1224,7 @@ function PlanApprovalRow({
   const settledState: ApprovalGateStateDTO | null =
     record.section === 'decided' ? record.row.state : announcedState;
   const settled = settledState !== null || record.section === 'held';
+  const settleProps = useRowSettle(row.gateId, settledState);
   const timeIso = record.section === 'decided' ? record.row.decidedAt : record.row.waitingSince;
   const planHref = routes.plan(subject.planId);
   const qs = searchParams.toString();
@@ -1271,6 +1320,7 @@ function PlanApprovalRow({
           : 'md:grid md:h-11 md:items-center md:gap-x-4 md:gap-y-0 md:py-0 md:pr-4 md:pl-4',
       )}
       style={{ gridTemplateColumns: gridTemplate }}
+      {...settleProps}
     >
       <div role="cell" className="flex min-w-0 items-center gap-2">
         {/* THE DOOR (§22.2): `/plans/<id>` is the real href — a new tab opens the plan

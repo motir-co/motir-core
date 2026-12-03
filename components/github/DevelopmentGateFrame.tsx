@@ -40,6 +40,7 @@ import {
   type RowMergeOutcome,
 } from './MergeOutcomeSlot';
 import { hungCheckSentenceKey, QueueExitLine } from './QueueExitLine';
+import { MERGE_LANDING_STAGGER_MS } from '@/lib/approvals/approvalLanding';
 import { decisionDocumentShown } from './DecisionDocumentSlot';
 import { withdrawnMergeCopy, type WithdrawnMessage } from './withdrawnMergeCopy';
 import type { DecisionDocumentViewDTO } from '@/lib/dto/decisionDocument';
@@ -414,6 +415,12 @@ export function DevelopmentGateFrame({
     : null;
   const [pressing, setPressing] = useState(false);
   const [outcomes, setOutcomes] = useState<ReadonlyMap<string, PressOutcome>>(new Map());
+  // THE ROWS THIS FRAME'S OWN PRESS LANDED (Story MOTIR-12503; design § 46.4), by member,
+  // with each one's stagger. Only a press made HERE writes it — a pull request already merged
+  // or queued when the frame mounted, or merged on GitHub, has no entry and paints still
+  // (§ 46.5 rule 6). It lives as long as the frame, so a row this press QUEUED that its queue
+  // then merges while the frame is still open lands too (P3, `MergeLandingRow`).
+  const [landings, setLandings] = useState<ReadonlyMap<string, number>>(new Map());
   const [retrying, setRetrying] = useState<ReadonlySet<string>>(new Set());
   // Members whose latest press was *Queue again* rather than *Retry merge* (MOTIR-5635) —
   // what words their progress line and a refusal's title.
@@ -482,6 +489,13 @@ export function DevelopmentGateFrame({
       });
       if (queueAgain?.failure && !result.ok) clearOptimisticStatus();
       // ONLY THAT ROW: a retry reports one member, and the others keep what they showed.
+      // A retry this tab pressed that merged or queued lands too — that row alone (§ 46.4).
+      if (
+        result.ok &&
+        (result.member.outcome === 'merged' || result.member.outcome === 'enqueued')
+      ) {
+        setLandings((prev) => new Map(prev).set(subjectVersion, 0));
+      }
       if (result.ok || !throughConfirm) {
         setOutcomes((prev) =>
           new Map(prev).set(
@@ -581,6 +595,12 @@ export function DevelopmentGateFrame({
     failedHeld: () => ({ kind: 'failedHeld' }),
   };
 
+  /** The row's landing, when this frame's own press merged or queued it (§ 46.4). */
+  function landingOf(member: MemberVersion): { landing?: { staggerMs: number } } {
+    const staggerMs = landings.get(member.subjectVersion);
+    return staggerMs === undefined ? {} : { landing: { staggerMs } };
+  }
+
   function outcomeFor(member: MemberVersion): RowMergeOutcome | null {
     if (pressing) return { kind: 'merging' };
     const pressed = outcomes.get(member.subjectVersion);
@@ -590,9 +610,9 @@ export function DevelopmentGateFrame({
     if (pressed && !requeueRefused) {
       switch (pressed.outcome) {
         case 'merged':
-          return { kind: 'merged' };
+          return { kind: 'merged', ...landingOf(member) };
         case 'enqueued':
-          return { kind: 'queued' };
+          return { kind: 'queued', ...landingOf(member) };
         case 'refused':
           return { kind: 'refused', ...retryFor(member, pressed.pullRequestId) };
         case 'no_merge_gate':
@@ -643,7 +663,8 @@ export function DevelopmentGateFrame({
       });
       if (!result.ok) return result.refusal;
       setDecided(result.gate);
-      announceGateDecided({ gate: result.gate, filesKept: null });
+      // This tab's own press (MOTIR-12503; § 46.2): the row settles as the overlay closes.
+      announceGateDecided({ gate: result.gate, filesKept: null, ownPress: true });
       router.refresh();
       return null;
     }
@@ -664,6 +685,22 @@ export function DevelopmentGateFrame({
       if (!result.ok) return result.refusal;
       setDecided(result.gate);
       setOutcomes(new Map(result.members.map((m) => [m.subjectVersion, pressOutcomeOf(m)])));
+      // THE ROWS LAND TOP TO BOTTOM (§ 46.4), `MERGE_LANDING_STAGGER_MS` × the row's index, so
+      // two pull requests merged by one press read as two merges. A refused row gets none.
+      const landed = new Set(
+        result.members
+          .filter((m) => m.outcome === 'merged' || m.outcome === 'enqueued')
+          .map((m) => m.subjectVersion),
+      );
+      setLandings(
+        new Map(
+          members.flatMap((member, index) =>
+            landed.has(member.subjectVersion)
+              ? [[member.subjectVersion, index * MERGE_LANDING_STAGGER_MS] as const]
+              : [],
+          ),
+        ),
+      );
       // The rail, in the browser, from the status the decision RECORDED writing (MOTIR-5212).
       applyOptimisticStatus(result.gate.outcomeRef);
       // ⚠️ AND EVERY OTHER SURFACE WATCHING THIS GATE (MOTIR-5570, MOTIR-5440). Pressed
@@ -671,7 +708,7 @@ export function DevelopmentGateFrame({
       // component cannot reach and `router.refresh()` does not re-seed — so the row settles
       // in the SAME reconcile only because the decision is announced. `filesKept` is the
       // design kind's field and is null here: this gate keeps no files.
-      announceGateDecided({ gate: result.gate, filesKept: null });
+      announceGateDecided({ gate: result.gate, filesKept: null, ownPress: true });
       router.refresh();
       return null;
     }

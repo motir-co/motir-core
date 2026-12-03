@@ -28,6 +28,7 @@ import {
   type DevelopmentGateRead,
 } from './DevelopmentGateFrame';
 import {
+  MergeLandingRow,
   MergeOutcomeSlot,
   PersistedMergeOutcomes,
   PullRequestStateGlyph,
@@ -175,7 +176,14 @@ function PullRequestRow({
   // code link-out is drawn, and the access line under the preview line. Read, never derived.
   const access = readerAccessView(pr);
   return (
-    <li className="mt-2 flex items-center gap-2.5 gap-y-1 rounded-(--radius-control) border border-(--el-border) bg-(--el-surface) px-(--spacing-control-x) py-(--spacing-control-y) @max-[30rem]:flex-wrap">
+    // The row's own box is a client leaf (Story MOTIR-12503; design § 46.4), so a merge this
+    // tab's Approve and merge made lands on it; otherwise it is the shipped `li`.
+    <MergeLandingRow
+      repo={pr.repo}
+      number={pr.number}
+      state={pr.state}
+      className="mt-2 flex items-center gap-2.5 gap-y-1 rounded-(--radius-control) border border-(--el-border) bg-(--el-surface) px-(--spacing-control-x) py-(--spacing-control-y) @max-[30rem]:flex-wrap"
+    >
       {/* The state glyph and pill are client leaves (Bug MOTIR-12232): a press the host
           answered `merged` draws the row Merged at once, never Open beside a Merged pill. */}
       <PullRequestStateGlyph repo={pr.repo} number={pr.number} state={pr.state} />
@@ -284,7 +292,7 @@ function PullRequestRow({
         </a>
       ) : null}
       {action}
-    </li>
+    </MergeLandingRow>
   );
 }
 

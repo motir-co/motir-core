@@ -313,6 +313,113 @@ body {
     animation: canvas-fade-out var(--transition-duration) var(--canvas-ease-exit) forwards;
   }
 }
+/* THE APPROVE LANDS (Story MOTIR-12503; design `design/workbench/design-notes.md`
+   § 46, `approval-overlay--approve-lands.mock.html`). A short landing on the
+   approval frame when THIS tab's own Approve succeeds, the row's settle when the
+   overlay closes over it, and the approve-and-merge rows' Merging sheen and each
+   merge's own landing. The attributes are written by `ApprovalGateControl`,
+   `ApprovalRow` and `MergeOutcomeSlot` for one landing only, from the press
+   itself, never from a gate's state (§ 46.5): a gate decided elsewhere is
+   `approved` too, and must not move.
+
+   Static by default and added under `no-preference`, as the canvas's motion is.
+   Under reduced motion the record strip (and the settled row, and a merged pull
+   request row) holds a 2px success OUTLINE for 1200ms instead (§ 46.6), which is
+   a STATE, not a motion, so it is the one rule outside the gate. The durations
+   are the style's tokens; the easing is the canvas's shipped decelerate. */
+@keyframes approval-pill-land {
+  0% {
+    scale: 1;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--el-success) 45%, transparent);
+  }
+  45% {
+    scale: 1.08;
+  }
+  100% {
+    scale: 1;
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--el-success) 0%, transparent);
+  }
+}
+@keyframes approval-band-arrive {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+@keyframes approval-band-wash {
+  from {
+    background-color: var(--el-success-surface);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-approval-landed='full'] [data-approval-pill],
+  [data-approval-settled='full'] [data-approval-pill] {
+    animation: approval-pill-land var(--transition-slow) var(--canvas-ease-enter) both;
+  }
+  [data-approval-landed] [data-approval-record] {
+    animation:
+      approval-band-arrive var(--transition-duration) var(--canvas-ease-enter) both,
+      approval-band-wash calc(var(--transition-slow) * 2.4) ease-out var(--transition-duration) both;
+  }
+  [data-approval-settled] {
+    animation: approval-band-wash calc(var(--transition-slow) * 2.4) ease-out both;
+  }
+}
+[data-approval-held] [data-approval-record],
+[data-approval-held][data-approval-settled] {
+  outline: 2px solid var(--el-success);
+  outline-offset: -2px;
+}
+
+/* The approve-and-merge rows (§ 46.4) */
+@keyframes approval-merging-sheen {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes approval-merge-glyph {
+  from {
+    rotate: -90deg;
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-merge-pending] {
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--el-info) 28%, transparent) 50%,
+      transparent 70%
+    );
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: approval-merging-sheen calc(var(--transition-slow) * 5) linear infinite;
+  }
+  [data-merge-landed='merged'] {
+    animation: approval-band-wash calc(var(--transition-slow) * 2.4) ease-out
+      var(--merge-stagger, 0ms) both;
+  }
+  [data-merge-landed='merged'] [data-approval-pill] {
+    animation: approval-pill-land var(--transition-slow) var(--canvas-ease-enter)
+      var(--merge-stagger, 0ms) both;
+  }
+  [data-merge-landed='merged'] [data-merge-glyph] {
+    animation: approval-merge-glyph var(--transition-slow) var(--canvas-ease-enter)
+      var(--merge-stagger, 0ms) both;
+  }
+  [data-merge-landed='queued'] [data-merge-queued] {
+    animation: approval-band-arrive var(--transition-duration) var(--canvas-ease-enter)
+      var(--merge-stagger, 0ms) both;
+  }
+}
+[data-approval-held][data-merge-landed='merged'] {
+  outline: 2px solid var(--el-success);
+  outline-offset: -2px;
+}
 /* THE GUIDE CANVAS'S MOTION (Story MOTIR-7459 · MOTIR-7466; design
    `design/ai-chat/planning-workspace--guide.mock.html` panels 8–12 and the
    motion table in `design-notes.md` § Guide me through). Static by default and
