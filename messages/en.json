@@ -16951,6 +16951,19 @@
         "lastGraph": "Motir keeps planning against the last code graph it indexed.",
         "remedy": "Exclude generated or test paths in a <code>codegraph.json</code> at the repository root, for example <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, or contact Motir."
       },
+      "searchIndex": {
+        "building": {
+          "jobStarted": "The search index is being built: job <code>{jobId}</code>, started {startedAt}.",
+          "jobQueued": "The search index is waiting to be built: job <code>{jobId}</code>, queued {enqueuedAt}."
+        },
+        "missing": {
+          "title": "Search can’t answer for this repository: its search index is missing.",
+          "remedy": "Re-indexing the repository queues a rebuild."
+        },
+        "incomplete": "{count, plural, one {# layer of the code graph has had no search index since {since}.} other {# layers of the code graph have no search index, the oldest since {since}.}}",
+        "lastFailure": "The last rebuild failed {failedAt} (<code>{reason}</code>): {message}",
+        "unavailable": "Couldn’t read whether search answers for this repository."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

@@ -1873,6 +1873,49 @@ export async function revokeCodeGraphUploadCredential(
 export interface CodeGraphIndexedCommit {
   commit: string;
   publishedAt: string;
+  /**
+   * Whether a search of that commit answers (motir-ai `docs/contract.md`, the
+   * index-status section, MOTIR-12239). `null` when the service did not say — one
+   * deployed before the member answers no key at all, and reads as searchable.
+   */
+  searchIndex: CodeGraphSearchIndex | null;
+}
+
+/** The `index_search` job that would complete the head's search index: the running
+ *  one, else the oldest queued. */
+export interface CodeGraphSearchIndexJob {
+  jobId: string;
+  commit: string;
+  state: string;
+  enqueuedAt: string;
+  startedAt: string | null;
+}
+
+/** The newest failed `index_search` job of the incomplete commits — never the
+ *  top-level `lastFailure`, which reports no `index_search` job. */
+export interface CodeGraphSearchIndexFailure {
+  reason: string;
+  commit: string;
+  message: string;
+  failedAt: string;
+}
+
+/**
+ * `indexedCommit.searchIndex`, under the service's own names (MOTIR-12245).
+ * `indexed` alone never says a search answers: search and explore answer
+ * `503 graph_warming` until every layer of the head's chain is search-indexed, while
+ * every other read answers from the layer. **`answeringCommit` null is the one fact
+ * that means a default-branch search cannot answer.**
+ */
+export interface CodeGraphSearchIndex {
+  /** `complete`, `building` or `missing` — the service's literal. */
+  state: string;
+  /** The newest head whose search index is complete, or null when none answers. */
+  answeringCommit: string | null;
+  incompleteLayers: number;
+  incompleteSince: string | null;
+  job: CodeGraphSearchIndexJob | null;
+  lastFailure: CodeGraphSearchIndexFailure | null;
 }
 
 /** The service's queued or running job for the repository. */
@@ -1914,41 +1957,117 @@ function malformedStatus(field: string): MotirAiUnavailableError {
 }
 
 const isStrOrNull = (v: unknown): v is string | null => v === null || typeof v === 'string';
+const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 
 /** A nullable object field: null stays null, an object is checked member by member. */
 function statusObject<T>(
   body: Record<string, unknown>,
   field: string,
   members: Record<keyof T, (v: unknown) => boolean>,
+  parent?: string,
 ): T | null {
   const value = body[field];
+  const path = parent ? `${parent}.${field}` : field;
   if (value === null || value === undefined) return null;
-  if (typeof value !== 'object' || Array.isArray(value)) throw malformedStatus(field);
+  if (typeof value !== 'object' || Array.isArray(value)) throw malformedStatus(path);
   const record = value as Record<string, unknown>;
   for (const [key, check] of Object.entries(members) as [string, (v: unknown) => boolean][]) {
-    if (!check(record[key])) throw malformedStatus(`${field}.${key}`);
+    if (!check(record[key])) throw malformedStatus(`${path}.${key}`);
   }
   return Object.fromEntries(Object.keys(members).map((key) => [key, record[key]])) as T;
+}
+
+/**
+ * `indexedCommit.searchIndex` (MOTIR-12245): absent or null reads null (a service
+ * deployed before the member); present, it must be the contracted shape or the
+ * answer is malformed, never coerced.
+ */
+function searchIndexOf(indexedCommit: Record<string, unknown>): CodeGraphSearchIndex | null {
+  const value = indexedCommit['searchIndex'];
+  if (value === null || value === undefined) return null;
+  const field = 'indexedCommit.searchIndex';
+  if (typeof value !== 'object' || Array.isArray(value)) throw malformedStatus(field);
+  const record = value as Record<string, unknown>;
+  const scalars: Record<string, (v: unknown) => boolean> = {
+    state: isStr,
+    answeringCommit: isStrOrNull,
+    incompleteLayers: isCount,
+    incompleteSince: isStrOrNull,
+  };
+  for (const [key, check] of Object.entries(scalars)) {
+    if (!check(record[key])) throw malformedStatus(`${field}.${key}`);
+  }
+  return {
+    state: record['state'] as string,
+    answeringCommit: record['answeringCommit'] as string | null,
+    incompleteLayers: record['incompleteLayers'] as number,
+    incompleteSince: record['incompleteSince'] as string | null,
+    job: statusObject<CodeGraphSearchIndexJob>(
+      record,
+      'job',
+      {
+        jobId: isStr,
+        commit: isStr,
+        state: isStr,
+        enqueuedAt: isStr,
+        startedAt: isStrOrNull,
+      },
+      field,
+    ),
+    lastFailure: statusObject<CodeGraphSearchIndexFailure>(
+      record,
+      'lastFailure',
+      {
+        reason: isStr,
+        commit: isStr,
+        message: isStr,
+        failedAt: isStr,
+      },
+      field,
+    ),
+  };
+}
+
+/** The status answer's `indexedCommit`, its `searchIndex` included. */
+function indexedCommitOf(record: Record<string, unknown>): CodeGraphIndexedCommit | null {
+  const picked = statusObject<Omit<CodeGraphIndexedCommit, 'searchIndex'>>(
+    record,
+    'indexedCommit',
+    {
+      commit: isStr,
+      publishedAt: isStr,
+    },
+  );
+  if (picked === null) return null;
+  return {
+    ...picked,
+    searchIndex: searchIndexOf(record['indexedCommit'] as Record<string, unknown>),
+  };
 }
 
 /**
  * GET /v1/code-graph/index-status — the service's status of ONE repository, by
  * motir-core's organisation and the repository. A read: motir-ai creates nothing.
  * The body is validated, because the index job settles on it.
+ *
+ * `timeoutMs` shortens the deadline for a read on a page's render path
+ * (MOTIR-12245); the index job keeps the client's default.
  */
 export async function readCodeGraphIndexStatus(input: {
   coreOrganizationId: string;
   repoRef: string;
+  timeoutMs?: number;
 }): Promise<CodeGraphIndexStatus> {
   const { url, serviceToken } = config();
   const query = new URLSearchParams({
     coreOrganizationId: input.coreOrganizationId,
     repoRef: input.repoRef,
   });
-  const res = await aiFetch(`${url}/v1/code-graph/index-status?${query.toString()}`, {
-    method: 'GET',
-    headers: authHeaders(serviceToken),
-  });
+  const res = await aiFetch(
+    `${url}/v1/code-graph/index-status?${query.toString()}`,
+    { method: 'GET', headers: authHeaders(serviceToken) },
+    input.timeoutMs,
+  );
   if (!res.ok) throw errorFromProblem(await readProblem(res));
   const body = (await res.json()) as unknown;
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw malformedStatus('body');
@@ -1956,10 +2075,7 @@ export async function readCodeGraphIndexStatus(input: {
   if (!isStr(record['state'])) throw malformedStatus('state');
   return {
     state: record['state'],
-    indexedCommit: statusObject<CodeGraphIndexedCommit>(record, 'indexedCommit', {
-      commit: isStr,
-      publishedAt: isStr,
-    }),
+    indexedCommit: indexedCommitOf(record),
     inProgressJob: statusObject<CodeGraphInProgressJob>(record, 'inProgressJob', {
       jobId: isStr,
       kind: isStr,

@@ -16954,6 +16954,19 @@
         "lastGraph": "O Motir continua planejando com base no último grafo de código que indexou.",
         "remedy": "Exclua caminhos gerados ou de teste em um <code>codegraph.json</code> na raiz do repositório, por exemplo <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, ou entre em contato com o Motir."
       },
+      "searchIndex": {
+        "building": {
+          "jobStarted": "O índice de pesquisa está sendo criado: job <code>{jobId}</code>, iniciado em {startedAt}.",
+          "jobQueued": "O índice de pesquisa está aguardando para ser criado: job <code>{jobId}</code>, enfileirado em {enqueuedAt}."
+        },
+        "missing": {
+          "title": "A pesquisa não consegue responder para este repositório: o índice de pesquisa está ausente.",
+          "remedy": "Reindexar o repositório coloca uma reconstrução na fila."
+        },
+        "incomplete": "{count, plural, one {# camada do grafo de código está sem índice de pesquisa desde {since}.} other {# camadas do grafo de código estão sem índice de pesquisa, a mais antiga desde {since}.}}",
+        "lastFailure": "A última reconstrução falhou em {failedAt} (<code>{reason}</code>): {message}",
+        "unavailable": "Não foi possível ler se a pesquisa responde para este repositório."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

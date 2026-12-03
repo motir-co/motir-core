@@ -16954,6 +16954,19 @@
         "lastGraph": "Motir nadal planuje na podstawie ostatnio zindeksowanego grafu kodu.",
         "remedy": "Wyklucz ścieżki generowane lub testowe w pliku <code>codegraph.json</code> w katalogu głównym repozytorium, na przykład <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, lub skontaktuj się z Motir."
       },
+      "searchIndex": {
+        "building": {
+          "jobStarted": "Indeks wyszukiwania jest budowany: zadanie <code>{jobId}</code>, rozpoczęte {startedAt}.",
+          "jobQueued": "Indeks wyszukiwania czeka na zbudowanie: zadanie <code>{jobId}</code>, dodane do kolejki {enqueuedAt}."
+        },
+        "missing": {
+          "title": "Wyszukiwanie nie może odpowiedzieć dla tego repozytorium: brakuje jego indeksu wyszukiwania.",
+          "remedy": "Ponowne zaindeksowanie repozytorium dodaje odbudowę do kolejki."
+        },
+        "incomplete": "{count, plural, one {# warstwa grafu kodu nie ma indeksu wyszukiwania od {since}.} few {# warstwy grafu kodu nie mają indeksu wyszukiwania, najstarsza od {since}.} many {# warstw grafu kodu nie ma indeksu wyszukiwania, najstarsza od {since}.} other {# warstwy grafu kodu nie ma indeksu wyszukiwania, najstarsza od {since}.}}",
+        "lastFailure": "Ostatnia odbudowa nie powiodła się {failedAt} (<code>{reason}</code>): {message}",
+        "unavailable": "Nie udało się odczytać, czy wyszukiwanie odpowiada dla tego repozytorium."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

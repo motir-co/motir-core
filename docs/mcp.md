@@ -6154,7 +6154,7 @@ repository behind it contributes nothing), one entry carrying:
 | `repos`   | object[] | One per realized repository, in set order. `[]` when the set is empty. |
 
 Each `repos[]` entry is
-`{ repoRef, indexState, indexedAt, commitsBehind, refreshFailing, audit, convention }`,
+`{ repoRef, indexState, indexedAt, commitsBehind, refreshFailing, searchIndex, audit, convention }`,
 where `audit` and `convention` each carry a **`state`**:
 
 | `state`       | Meaning                                                                                                                                                                                                         |
@@ -6165,6 +6165,23 @@ where `audit` and `convention` each carry a **`state`**:
 
 `absent` and `unavailable` are kept apart on purpose: a planner must be able to
 tell "no audit yet" from "motir-ai could not be reached".
+
+**`searchIndex` — whether a search of the repository answers** (Bug MOTIR-12245).
+`indexState: "indexed"` claims a graph exists, never that search answers: codegraph
+publishes a commit before its search index is built, and `code_search` /
+`code_explore` refuse until it is. So this is a second, independent fact, read
+live from motir-ai's index status for every repository with a built graph. It is
+`null` when there is nothing to say — no built graph, a motir-ai deployed before
+the member, or no motir-ai configured — and otherwise carries a **`state`**:
+
+| `state`       | Meaning                                                                                                                                                                                |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `answering`   | Search answers, from `answeringCommit` (which may be older than the indexed commit while a rebuild runs).                                                                              |
+| `building`    | Nothing answers yet and a job is building the index: `job` (`{ jobId, commit, state, enqueuedAt, startedAt }`) and, when the previous build failed, `lastFailure`.                     |
+| `missing`     | Nothing answers and nothing is building it: `incompleteLayers`, `incompleteSince` and `lastFailure` (`{ reason, commit, message, failedAt }` or `null`). Re-indexing queues a rebuild. |
+| `unavailable` | The status read failed; `code` is the error's. Like the other sections it degrades this field only.                                                                                    |
+
+The summary line adds a `search: …` part for every state but `answering`.
 
 **A project with no repository returns `repos: []`**, and a summary saying so —
 never an error.

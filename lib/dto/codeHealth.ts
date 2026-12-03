@@ -4,7 +4,7 @@
 // ISO strings (they crossed the wire as JSON and the UI only formats them).
 
 import type { RepoAuditRowState } from '@/lib/codeHealth/repoAuditRows';
-import type { CodeContextRepoDTO } from '@/lib/dto/codeContext';
+import type { CodeContextRepoDTO, CodeSearchIndexDTO } from '@/lib/dto/codeContext';
 
 export interface ConventionProvenanceDTO {
   ruleId: string;
@@ -279,6 +279,12 @@ export interface PlanningCodeHealthRepoDTO extends Pick<
   CodeContextRepoDTO,
   'repoRef' | 'indexState' | 'indexedAt' | 'commitsBehind' | 'refreshFailing'
 > {
+  /**
+   * Whether the repository's SEARCH answers (MOTIR-12245) — `answering`, `building`,
+   * `missing` or `unavailable`, the `/code` row's own answer. `null` when nothing
+   * was said: no graph, no AI layer, or a service that predates the member.
+   */
+  searchIndex: CodeSearchIndexDTO | null;
   audit: PlanningCodeHealthAuditDTO;
   convention: PlanningCodeHealthConventionDTO;
 }

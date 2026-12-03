@@ -16954,6 +16954,19 @@
         "lastGraph": "Motir plant weiterhin anhand des zuletzt indexierten Code-Graphen.",
         "remedy": "Schließen Sie generierte oder Testpfade in einer <code>codegraph.json</code> im Stammverzeichnis des Repositorys aus, zum Beispiel <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, oder wenden Sie sich an Motir."
       },
+      "searchIndex": {
+        "building": {
+          "jobStarted": "Der Suchindex wird erstellt: Job <code>{jobId}</code>, gestartet am {startedAt}.",
+          "jobQueued": "Der Suchindex wartet auf die Erstellung: Job <code>{jobId}</code>, eingereiht am {enqueuedAt}."
+        },
+        "missing": {
+          "title": "Die Suche kann für dieses Repository nicht antworten: Sein Suchindex fehlt.",
+          "remedy": "Eine Neuindexierung des Repositorys stellt einen Neuaufbau in die Warteschlange."
+        },
+        "incomplete": "{count, plural, one {# Ebene des Code-Graphen hat seit {since} keinen Suchindex.} other {# Ebenen des Code-Graphen haben keinen Suchindex, die älteste seit {since}.}}",
+        "lastFailure": "Der letzte Neuaufbau ist am {failedAt} fehlgeschlagen (<code>{reason}</code>): {message}",
+        "unavailable": "Es konnte nicht gelesen werden, ob die Suche für dieses Repository antwortet."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

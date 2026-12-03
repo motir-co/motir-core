@@ -178,7 +178,7 @@ describe('handOffCodeGraphIndex', () => {
 
 const PUBLISHED = {
   state: 'indexed',
-  indexedCommit: { commit: COMMIT, publishedAt: '2026-11-22T10:00:00.000Z' },
+  indexedCommit: { commit: COMMIT, publishedAt: '2026-11-22T10:00:00.000Z', searchIndex: null },
   inProgressJob: {
     jobId: 'job_9',
     kind: 'push',
@@ -243,6 +243,134 @@ describe('readCodeGraphIndexStatus', () => {
       inProgressJob: null,
       lastFailure: null,
     });
+  });
+
+  it('a service that predates searchIndex (no key) reads it as null', async () => {
+    const { searchIndex: _omitted, ...older } = PUBLISHED.indexedCommit;
+    stubFetch(() => jsonResponse({ ...PUBLISHED, indexedCommit: older }));
+    const status = await readCodeGraphIndexStatus({ coreOrganizationId: 'org_1', repoRef: 'a/b' });
+    expect(status.indexedCommit?.searchIndex).toBeNull();
+  });
+
+  it('passes indexedCommit.searchIndex through under its own names, job and failure included (MOTIR-12245)', async () => {
+    const searchIndex = {
+      state: 'building',
+      answeringCommit: null,
+      incompleteLayers: 2,
+      incompleteSince: '2026-11-28T09:12:00.000Z',
+      job: {
+        jobId: '7c1e4b2a-0000-4000-8000-000000000001',
+        commit: COMMIT,
+        state: 'running',
+        enqueuedAt: '2026-12-02T21:57:00.000Z',
+        startedAt: '2026-12-02T21:58:00.000Z',
+        extra: 'dropped',
+      },
+      lastFailure: {
+        reason: 'search_index_failed',
+        commit: COMMIT,
+        message: 'canceling statement due to statement timeout',
+        failedAt: '2026-12-02T21:52:00.000Z',
+      },
+    };
+    stubFetch(() =>
+      jsonResponse({ ...PUBLISHED, indexedCommit: { ...PUBLISHED.indexedCommit, searchIndex } }),
+    );
+    const status = await readCodeGraphIndexStatus({ coreOrganizationId: 'org_1', repoRef: 'a/b' });
+    const { extra: _dropped, ...job } = searchIndex.job;
+    expect(status.indexedCommit?.searchIndex).toEqual({ ...searchIndex, job });
+  });
+
+  it('a searchIndex with no job and no failure reads both as null', async () => {
+    const searchIndex = {
+      state: 'missing',
+      answeringCommit: null,
+      incompleteLayers: 1,
+      incompleteSince: null,
+    };
+    stubFetch(() =>
+      jsonResponse({ ...PUBLISHED, indexedCommit: { ...PUBLISHED.indexedCommit, searchIndex } }),
+    );
+    const status = await readCodeGraphIndexStatus({ coreOrganizationId: 'org_1', repoRef: 'a/b' });
+    expect(status.indexedCommit?.searchIndex).toEqual({
+      ...searchIndex,
+      job: null,
+      lastFailure: null,
+    });
+  });
+
+  it('a timeoutMs shortens the read deadline to a timeout error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+          }),
+      ),
+    );
+    await expect(
+      readCodeGraphIndexStatus({ coreOrganizationId: 'org_1', repoRef: 'a/b', timeoutMs: 5 }),
+    ).rejects.toThrow('motir-ai did not respond within 5ms');
+  });
+
+  const SEARCH_INDEX = {
+    state: 'building',
+    answeringCommit: 'b'.repeat(40),
+    incompleteLayers: 0,
+    incompleteSince: null,
+    job: null,
+    lastFailure: null,
+  };
+  const withSearchIndex = (searchIndex: unknown) => ({
+    ...PUBLISHED,
+    indexedCommit: { ...PUBLISHED.indexedCommit, searchIndex },
+  });
+
+  it.each([
+    ['indexedCommit.searchIndex', withSearchIndex('complete')],
+    ['indexedCommit.searchIndex', withSearchIndex([])],
+    ['indexedCommit.searchIndex.state', withSearchIndex({ ...SEARCH_INDEX, state: null })],
+    [
+      'indexedCommit.searchIndex.answeringCommit',
+      withSearchIndex({ ...SEARCH_INDEX, answeringCommit: 1 }),
+    ],
+    [
+      'indexedCommit.searchIndex.incompleteLayers',
+      withSearchIndex({ ...SEARCH_INDEX, incompleteLayers: -1 }),
+    ],
+    [
+      'indexedCommit.searchIndex.incompleteLayers',
+      withSearchIndex({ ...SEARCH_INDEX, incompleteLayers: 1.5 }),
+    ],
+    [
+      'indexedCommit.searchIndex.incompleteSince',
+      withSearchIndex({ ...SEARCH_INDEX, incompleteSince: 7 }),
+    ],
+    ['indexedCommit.searchIndex.job', withSearchIndex({ ...SEARCH_INDEX, job: 'job' })],
+    [
+      'indexedCommit.searchIndex.job.commit',
+      withSearchIndex({
+        ...SEARCH_INDEX,
+        job: { jobId: 'j', commit: null, state: 'queued', enqueuedAt: 'x', startedAt: null },
+      }),
+    ],
+    [
+      'indexedCommit.searchIndex.lastFailure.message',
+      withSearchIndex({
+        ...SEARCH_INDEX,
+        lastFailure: { reason: 'r', commit: 'c', message: null, failedAt: 'x' },
+      }),
+    ],
+  ])('a malformed %s is unavailable, naming the field', async (field, body) => {
+    stubFetch(() => jsonResponse(body));
+    await expect(
+      readCodeGraphIndexStatus({ coreOrganizationId: 'org_1', repoRef: 'a/b' }),
+    ).rejects.toThrow(
+      new MotirAiUnavailableError(
+        `motir-ai returned a malformed '${field}' from GET /v1/code-graph/index-status`,
+      ),
+    );
   });
 
   it.each([

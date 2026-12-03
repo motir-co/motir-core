@@ -16951,6 +16951,19 @@
         "lastGraph": "Motir は最後にインデックスしたコードグラフに基づいて計画を続けます。",
         "remedy": "リポジトリのルートにある <code>codegraph.json</code> で、生成されたパスやテストのパスを除外してください（例：<code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>）。または Motir にお問い合わせください。"
       },
+      "searchIndex": {
+        "building": {
+          "jobStarted": "検索インデックスを作成しています：ジョブ <code>{jobId}</code>、{startedAt} に開始。",
+          "jobQueued": "検索インデックスの作成を待っています：ジョブ <code>{jobId}</code>、{enqueuedAt} にキュー登録。"
+        },
+        "missing": {
+          "title": "このリポジトリでは検索が応答できません：検索インデックスがありません。",
+          "remedy": "リポジトリを再インデックスすると、再構築がキューに入ります。"
+        },
+        "incomplete": "{count, plural, other {コードグラフの # 層に検索インデックスがありません。最も古いものは {since} からです。}}",
+        "lastFailure": "前回の再構築は {failedAt} に失敗しました（<code>{reason}</code>）：{message}",
+        "unavailable": "このリポジトリで検索が応答するかどうかを読み取れませんでした。"
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"
