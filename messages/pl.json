@@ -9520,6 +9520,14 @@
         "unavailable": {
           "chip": "Wyszukiwanie w kodzie niedostępne",
           "line": "Przed chwilą nie udało się odczytać kodu."
+        },
+        "search_index_building": {
+          "chip": "Trwa budowanie indeksu wyszukiwania",
+          "line": "Kod jest zaindeksowany, ale jego indeks wyszukiwania wciąż jest budowany i żaden wcześniejszy nie może jeszcze odpowiadać."
+        },
+        "search_index_missing": {
+          "chip": "Brak indeksu wyszukiwania",
+          "line": "Kod jest zaindeksowany, ale nie ma indeksu wyszukiwania. Zaindeksuj go ponownie z bazy kodu, aby zbudować nowy."
         }
       }
     },

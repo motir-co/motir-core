@@ -6,6 +6,9 @@ import { getGitProvider, providerSupportsRepoTarballUrl } from '@/lib/git';
 import type { GitProviderId } from '@/lib/git/types';
 import { enqueueCodeGraphRefresh } from '@/lib/github/indexEnqueue';
 import { resolveCodeContextState } from '@/lib/services/codeContextService';
+import { readProjectCodeSearchIndexes } from '@/lib/services/codeSearchIndexService';
+import type { CodeSearchIndexesDTO } from '@/lib/dto/codeContext';
+import { searchIndexFact, type CodeSearchIndexFact } from '@/lib/codeGraph/searchIndexState';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import { isEstablishedState } from '@/lib/projectRepos/vocabulary';
 import type { CodeGraphIndexState } from '@/lib/codeGraph/indexState';
@@ -294,6 +297,17 @@ export interface JobCodeRepoState extends JobCodeRepo {
   /** The graph's commit and the default branch's head (MOTIR-10094); `null` when unknown. */
   indexedSha: string | null;
   defaultHead: string | null;
+  /**
+   * WHETHER THE REPOSITORY'S SEARCH ANSWERS (MOTIR-12246) — `answering`, or
+   * `building` / `missing` when its search index answers at no commit (the
+   * `/code` row's and `get_code_health`'s own derivation, `searchIndexState.ts`).
+   * motir-ai's pre-session gate stops on the last two: an `indexed` graph whose
+   * `code_search` cannot answer is not a graph a session can plan over.
+   *
+   * ⚠️ ABSENT WHEN NOTHING WAS SAID — no built graph, no AI layer, a service that
+   * predates the member, or a status read that failed. Absence is never a block.
+   */
+  searchIndex?: CodeSearchIndexFact;
 }
 
 export interface JobPlanningCodeContext {
@@ -374,10 +388,11 @@ export async function resolvePlanningCodeContext(ctx: {
   const base = await resolveProjectCodeContext(ctx);
   if (!base) return undefined;
 
-  const state = await resolveCodeContextState(ctx.projectId, {
-    userId: ctx.userId,
-    workspaceId: ctx.workspaceId,
-  });
+  const actor = { userId: ctx.userId, workspaceId: ctx.workspaceId };
+  const [state, searchIndexes] = await Promise.all([
+    resolveCodeContextState(ctx.projectId, actor),
+    readPlanningSearchIndexes(ctx.projectId, actor),
+  ]);
   const byRef = new Map(state.repos.map((r) => [r.repoRef, r]));
 
   // ⚠️ THE "FRESHNESS UNAVAILABLE" BRANCH IS GONE. It returned an envelope with no
@@ -459,10 +474,44 @@ export async function resolvePlanningCodeContext(ctx: {
       commitsBehind: joined?.commitsBehind ?? null,
       indexedSha: joined?.indexedSha ?? null,
       defaultHead: joined?.defaultHead ?? null,
+      ...searchIndexEntry(searchIndexes[repo.repoRef]),
     });
   }
 
   return { repos };
+}
+
+/** The envelope's `searchIndex` key, or nothing at all when nothing was said. */
+function searchIndexEntry(
+  answer: CodeSearchIndexesDTO[string] | undefined,
+): Pick<JobCodeRepoState, 'searchIndex'> {
+  const fact = searchIndexFact(answer);
+  return fact === undefined ? {} : { searchIndex: fact };
+}
+
+/**
+ * The project's search answers for a PLANNING SUBMIT (MOTIR-12246) — the same live
+ * read `get_code_health` makes, so the gate and the tool cannot disagree.
+ *
+ * ⚠️ IT NEVER FAILS THE SUBMIT. `readProjectCodeSearchIndexes` already degrades one
+ * repository's failed boundary read to `unavailable`, and rethrows only a defect in
+ * motir-core. On the submit path even that is logged and dropped: every repository
+ * then carries no `searchIndex`, which the gate reads as nothing said — the planning
+ * envelope exactly as it was before the member existed.
+ */
+async function readPlanningSearchIndexes(
+  projectId: string,
+  actor: { userId: string; workspaceId: string },
+): Promise<CodeSearchIndexesDTO> {
+  try {
+    return await readProjectCodeSearchIndexes(projectId, actor);
+  } catch (err) {
+    console.error('[codeContext] search-index read failed at session start; planning proceeds', {
+      projectId,
+      err,
+    });
+    return {};
+  }
 }
 
 /** The workspace's installation id, or null — the enqueue's required key. */

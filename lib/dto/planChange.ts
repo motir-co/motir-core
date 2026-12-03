@@ -66,7 +66,9 @@ export type CodeUnsearchableStateDto =
   | 'refresh_failing'
   | 'paused'
   | 'provider_unsupported'
-  | 'unavailable';
+  | 'unavailable'
+  | 'search_index_building'
+  | 'search_index_missing';
 
 /** One turn on the thread, in `seq` order (0-based, gapless). `jobId` is set on a
  *  `system` submission marker and on an `assistant` turn (the job that produced

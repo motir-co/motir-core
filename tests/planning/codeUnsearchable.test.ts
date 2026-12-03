@@ -7,7 +7,7 @@ import {
 
 // The list of target repositories motir-ai stopped a planning phase on (Story
 // MOTIR-9165 · MOTIR-9167). Total over arbitrary JSON: anything that is not a
-// non-empty list of `{ repoRef, state }` with one of the six states reads as null.
+// non-empty list of `{ repoRef, state }` with one of the eight states reads as null.
 
 const repo = { repoRef: 'acme/web', state: 'never_indexed' };
 
@@ -36,7 +36,7 @@ describe('parseCodeUnsearchableRepos', () => {
     ['a string', 'acme/web'],
     ['an object', repo],
     ['an empty list', []],
-    ['a state outside the six', [{ repoRef: 'acme/web', state: 'stale' }]],
+    ['a state outside the eight', [{ repoRef: 'acme/web', state: 'stale' }]],
     ['a missing state', [{ repoRef: 'acme/web' }]],
     ['a blank ref', [{ repoRef: '  ', state: 'paused' }]],
     ['one bad entry among good ones', [repo, { repoRef: 'acme/x', state: 'nope' }]],

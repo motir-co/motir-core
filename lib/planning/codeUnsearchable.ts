@@ -12,6 +12,13 @@
 // The states are the closed vocabulary motir-ai's `codeSearchGate` and this repo
 // share. A graph that EXISTS but trails the default branch is NOT one of them:
 // planning goes on over a stale graph.
+//
+// ⚠️ A GRAPH THAT EXISTS CAN STILL BE UNSEARCHABLE (MOTIR-12246). Search answers from
+// a search index built after the graph publishes, so an indexed repository whose
+// search index answers at NO commit (`answeringCommit: null`) cannot be searched:
+// `search_index_building` while a rebuild job is building it with nothing older to
+// answer, `search_index_missing` when nothing is. A rebuild whose older head still
+// answers is searchable and is neither.
 
 export const CODE_UNSEARCHABLE_STATES = [
   'never_indexed',
@@ -20,6 +27,8 @@ export const CODE_UNSEARCHABLE_STATES = [
   'paused',
   'provider_unsupported',
   'unavailable',
+  'search_index_building',
+  'search_index_missing',
 ] as const;
 
 export type CodeUnsearchableState = (typeof CODE_UNSEARCHABLE_STATES)[number];

@@ -15,6 +15,7 @@ import {
   PlanChangeSessionNotFoundError,
 } from '@/lib/planChange/errors';
 import {
+  CODE_UNSEARCHABLE_STATES,
   parseCodeUnsearchableRepos,
   type CodeUnsearchableRepo,
 } from '@/lib/planning/codeUnsearchable';
@@ -221,7 +222,7 @@ function parseRepos(value: unknown): CodeUnsearchableRepo[] {
   const repos = parseCodeUnsearchableRepos(value);
   if (!repos) {
     throw new PlanChangeRunPauseShapeError(
-      '`repos` must be a non-empty list of { repoRef, state }, each state one of never_indexed, indexing, refresh_failing, paused, provider_unsupported, unavailable',
+      `\`repos\` must be a non-empty list of { repoRef, state }, each state one of ${CODE_UNSEARCHABLE_STATES.join(', ')}`,
     );
   }
   return repos;

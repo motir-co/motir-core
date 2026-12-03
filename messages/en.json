@@ -9517,6 +9517,14 @@
         "unavailable": {
           "chip": "Code search unavailable",
           "line": "The code couldn’t be read just now."
+        },
+        "search_index_building": {
+          "chip": "Search index building",
+          "line": "The code is indexed, but its search index is still being built and no earlier one can answer yet."
+        },
+        "search_index_missing": {
+          "chip": "Search index missing",
+          "line": "The code is indexed, but it has no search index. Re-index it from Codebase to rebuild one."
         }
       }
     },

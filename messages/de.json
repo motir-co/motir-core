@@ -9520,6 +9520,14 @@
         "unavailable": {
           "chip": "Codesuche nicht verfügbar",
           "line": "Der Code konnte gerade nicht gelesen werden."
+        },
+        "search_index_building": {
+          "chip": "Suchindex wird erstellt",
+          "line": "Der Code ist indexiert, aber sein Suchindex wird noch erstellt, und noch kann kein früherer antworten."
+        },
+        "search_index_missing": {
+          "chip": "Suchindex fehlt",
+          "line": "Der Code ist indexiert, hat aber keinen Suchindex. Indexieren Sie ihn über die Codebasis neu, um einen zu erstellen."
         }
       }
     },

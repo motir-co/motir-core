@@ -47,3 +47,22 @@ export function deriveCodeSearchIndex(status: CodeGraphIndexStatus): CodeSearchI
     lastFailure: searchIndex.lastFailure,
   };
 }
+
+/**
+ * What a PLANNING ENVELOPE says about a repository's search (MOTIR-12246): the
+ * derivation's state, for motir-ai's pre-session gate (`codeSearchGate.ts`) to
+ * stop on `building` / `missing`.
+ *
+ * ⚠️ `unavailable` AND "NOT READ" ARE BOTH SILENCE (`undefined`), never a block. A
+ * failed status read is no evidence the search cannot answer, and the gate's rule is
+ * that an entry nobody sent does not stop a person's planning; a service outage is
+ * the code tools' own `graph_unavailable` answer.
+ */
+export type CodeSearchIndexFact = 'answering' | 'building' | 'missing';
+
+export function searchIndexFact(
+  answer: CodeSearchIndexDTO | null | undefined,
+): CodeSearchIndexFact | undefined {
+  if (!answer || answer.state === 'unavailable') return undefined;
+  return answer.state;
+}

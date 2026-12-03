@@ -21,12 +21,24 @@ vi.mock('@/lib/github/indexEnqueue', async (importOriginal) => {
   };
 });
 
+// THE SEARCH-INDEX READ (MOTIR-12246) is motir-ai's, so it is the one boundary
+// stubbed here, at the client seam: whether the AI layer is configured, and what
+// its index-status answers. Unconfigured by default, which is every case above the
+// search-index block — the envelope those cases pin carries no `searchIndex`.
+const searchMocks = vi.hoisted(() => ({ configured: false, read: vi.fn() }));
+vi.mock('@/lib/ai/availability', () => ({ isMotirAiConfigured: () => searchMocks.configured }));
+vi.mock('@/lib/ai/motirAiClient', async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return { ...actual, readCodeGraphIndexStatus: searchMocks.read };
+});
+
 const { resolvePlanningCodeContext, resolveRefreshDisposition } =
   await import('@/lib/ai/codeContext');
 const { createTestWorkspace, createTestProject } = await import('./fixtures');
 const { githubInstallationService } = await import('@/lib/services/githubInstallationService');
 const { linkProjectRepo } = await import('./helpers/projectRepoLink');
 const { truncateAuthTables } = await import('./helpers/db');
+const { MotirAiUnavailableError } = await import('@/lib/ai/errors');
 
 const SHA_A = 'a'.repeat(40);
 const SHA_B = 'b'.repeat(40);
@@ -120,6 +132,8 @@ beforeEach(async () => {
   await truncateAuthTables();
   enqueueMock.mockReset();
   enqueueMock.mockResolvedValue(undefined);
+  searchMocks.configured = false;
+  searchMocks.read.mockReset();
 });
 
 afterAll(async () => {
@@ -488,5 +502,114 @@ describe('resolvePlanningCodeContext', () => {
     expect(code?.repos).toHaveLength(1);
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
+  });
+});
+
+// ── Whether the repository's SEARCH answers (MOTIR-12246) ────────────────────
+describe('resolvePlanningCodeContext — the search-index fact the pre-session gate reads', () => {
+  function searchIndex(fields: Record<string, unknown>) {
+    return {
+      indexedCommit: {
+        commit: SHA_A,
+        publishedAt: '2026-12-01T00:00:00.000Z',
+        searchIndex: {
+          state: 'building',
+          answeringCommit: null,
+          incompleteLayers: 2,
+          incompleteSince: '2026-12-01T00:00:00.000Z',
+          job: null,
+          lastFailure: null,
+          ...fields,
+        },
+      },
+    };
+  }
+
+  async function indexedProject() {
+    const { workspace, owner } = await createTestWorkspace();
+    const project = await createTestProject({ workspaceId: workspace.id, actorUserId: owner.id });
+    await connect(workspace.id);
+    await setHead(SHA_A);
+    await setIndexed(workspace.id, SHA_A);
+    await link(project.id, { userId: owner.id, workspaceId: workspace.id });
+    searchMocks.configured = true;
+    return () =>
+      resolvePlanningCodeContext({
+        userId: owner.id,
+        workspaceId: workspace.id,
+        projectId: project.id,
+      });
+  }
+
+  const JOB = {
+    jobId: 'job_1',
+    commit: SHA_A,
+    state: 'running',
+    enqueuedAt: '2026-12-01T00:00:00.000Z',
+    startedAt: null,
+  };
+
+  it('an INDEXED graph whose search index answers at no commit carries `missing`', async () => {
+    const resolve = await indexedProject();
+    searchMocks.read.mockResolvedValue(searchIndex({ state: 'incomplete' }));
+
+    const code = await resolve();
+
+    expect(code?.repos[0]).toMatchObject({
+      repoRef: 'acme/web',
+      indexState: 'indexed',
+      searchIndex: 'missing',
+    });
+    expect(searchMocks.read).toHaveBeenCalledWith(expect.objectContaining({ repoRef: 'acme/web' }));
+  });
+
+  it('a rebuild with a job and nothing older answering carries `building`', async () => {
+    const resolve = await indexedProject();
+    searchMocks.read.mockResolvedValue(searchIndex({ job: JOB }));
+
+    expect((await resolve())?.repos[0]?.searchIndex).toBe('building');
+  });
+
+  it('a rebuild whose OLDER head still answers carries `answering`, which the gate passes', async () => {
+    const resolve = await indexedProject();
+    searchMocks.read.mockResolvedValue(searchIndex({ job: JOB, answeringCommit: SHA_B }));
+
+    expect((await resolve())?.repos[0]?.searchIndex).toBe('answering');
+  });
+
+  it('a FAILED status read carries no `searchIndex` at all — silence, never a block', async () => {
+    const resolve = await indexedProject();
+    searchMocks.read.mockRejectedValue(new MotirAiUnavailableError('down'));
+
+    const repo = (await resolve())?.repos[0];
+
+    expect(repo).toMatchObject({ repoRef: 'acme/web', indexState: 'indexed' });
+    expect(repo).not.toHaveProperty('searchIndex');
+  });
+
+  it('a DEFECT in the read is logged and dropped: the planning submit still answers', async () => {
+    const resolve = await indexedProject();
+    searchMocks.read.mockRejectedValue(new TypeError('a motir-core defect'));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const repo = (await resolve())?.repos[0];
+
+    expect(repo).toMatchObject({ repoRef: 'acme/web', indexState: 'indexed' });
+    expect(repo).not.toHaveProperty('searchIndex');
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining('search-index read failed'),
+      expect.anything(),
+    );
+    logged.mockRestore();
+  });
+
+  it('an unconfigured AI layer reads nothing and carries nothing', async () => {
+    const resolve = await indexedProject();
+    searchMocks.configured = false;
+
+    const repo = (await resolve())?.repos[0];
+
+    expect(repo).not.toHaveProperty('searchIndex');
+    expect(searchMocks.read).not.toHaveBeenCalled();
   });
 });
