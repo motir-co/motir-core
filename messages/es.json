@@ -3817,7 +3817,8 @@
       "footer": {
         "save": "Guardar cambios",
         "dirtyHint": "Cambios sin guardar",
-        "invalidHint": "Corrige los campos resaltados para guardar"
+        "invalidHint": "Corrige los campos resaltados para guardar",
+        "scopeHint": "Guarda toda la configuración de esta página"
       },
       "savedTitle": "Configuración de planificación con IA guardada",
       "savedDesc": "Cadencia actualizada para {project}.",

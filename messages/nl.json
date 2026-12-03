@@ -3817,7 +3817,8 @@
       "footer": {
         "save": "Wijzigingen opslaan",
         "dirtyHint": "Niet-opgeslagen wijzigingen",
-        "invalidHint": "Corrigeer de gemarkeerde velden om op te slaan"
+        "invalidHint": "Corrigeer de gemarkeerde velden om op te slaan",
+        "scopeHint": "Slaat alle instellingen op deze pagina op"
       },
       "savedTitle": "AI-planningsinstellingen opgeslagen",
       "savedDesc": "Ritme bijgewerkt voor {project}.",

@@ -141,55 +141,60 @@ async function AiPlanningPaneBody({
     canViewLessonLibrary(ctx),
   ]);
 
-  return (
-    <>
-      <AiPlanningSettingsEditor
-        projectKey={projectKey}
-        projectName={projectName}
-        settings={settings}
-        isAdmin={canManage}
-        aiConfigured={isMotirAiConfigured()}
-        canViewLessons={canViewLessons}
-        /* The published provider table's absolute url, or `null` on a build with
-           no legal manifest (Story MOTIR-3665 · MOTIR-3670). Resolved HERE
-           because `lib/legal/links.ts` is `server-only` and the editor is a
-           client component — the same shape the other three legal-linking
-           surfaces use (MOTIR-4010), which also keeps the operator's document
-           list out of the client bundle.
-
-           It is NOT a new configuration key: the manifest already carries this
-           document, so an operator who has configured `/legal` at all has
-           configured this too. */
-        providerTableUrl={legalDocumentUrl('model-providers')}
-        pause={toPauseView(pause, (iso) => format.relativeTime(new Date(iso)))}
+  // THE DOOR to the lesson library (Subtask MOTIR-3338 · design §L3) —
+  // rendered only for an actor holding `lesson:view`, so a non-admin does not
+  // see it.
+  //
+  // ⚠️ The read is SKIPPED, not merely un-rendered, when the key is absent: the
+  // service would refuse it anyway (MOTIR-3337 asserts before it calls
+  // motir-ai), and asking for a payload we would then discard is the
+  // fetch-then-hide shape that card exists to rule out. Hiding is presentation;
+  // the destination page and the service are what protect it.
+  //
+  // MOTIR-3559 — and THIS is the family's only third tier. The read cannot
+  // begin until `canViewLessons` resolves out of the wave above, so the preview
+  // is genuinely later than the pane around it rather than merely further down
+  // it. Its own fallback is the card frame again, so the region it will occupy
+  // is drawn rather than left blank.
+  //
+  // MOTIR-12518 — it is passed INTO the editor as `afterCards` rather than
+  // rendered after it, so the editor's page-level save bar can be the page's
+  // LAST element (design-notes AMENDMENT 2026-12): a sticky bar only pins
+  // inside its own containing block. The boundary and the gate go with it,
+  // unchanged.
+  const lessonDoor = canViewLessons ? (
+    <Suspense fallback={<SettingsPaneFrame />}>
+      <LessonLibraryPreview
+        projectId={projectId}
+        wsCtx={wsCtx}
+        t={t}
+        formatWhen={(iso: string) => format.relativeTime(new Date(iso))}
       />
+    </Suspense>
+  ) : null;
 
-      {/* THE DOOR to the lesson library (Subtask MOTIR-3338 · design §L3) —
-          rendered only for an actor holding `lesson:view`, so a non-admin does
-          not see it.
+  return (
+    <AiPlanningSettingsEditor
+      projectKey={projectKey}
+      projectName={projectName}
+      settings={settings}
+      isAdmin={canManage}
+      aiConfigured={isMotirAiConfigured()}
+      canViewLessons={canViewLessons}
+      /* The published provider table's absolute url, or `null` on a build with
+         no legal manifest (Story MOTIR-3665 · MOTIR-3670). Resolved HERE
+         because `lib/legal/links.ts` is `server-only` and the editor is a
+         client component — the same shape the other three legal-linking
+         surfaces use (MOTIR-4010), which also keeps the operator's document
+         list out of the client bundle.
 
-          ⚠️ The read is SKIPPED, not merely un-rendered, when the key is absent:
-          the service would refuse it anyway (MOTIR-3337 asserts before it calls
-          motir-ai), and asking for a payload we would then discard is the
-          fetch-then-hide shape that card exists to rule out. Hiding is
-          presentation; the destination page and the service are what protect it.
-
-          MOTIR-3559 — and THIS is the family's only third tier. The read cannot
-          begin until `canViewLessons` resolves out of the wave above, so the
-          preview is genuinely later than the pane around it rather than merely
-          further down it. Its own fallback is the card frame again, so the
-          region it will occupy is drawn rather than left blank. */}
-      {canViewLessons ? (
-        <Suspense fallback={<SettingsPaneFrame />}>
-          <LessonLibraryPreview
-            projectId={projectId}
-            wsCtx={wsCtx}
-            t={t}
-            formatWhen={(iso: string) => format.relativeTime(new Date(iso))}
-          />
-        </Suspense>
-      ) : null}
-    </>
+         It is NOT a new configuration key: the manifest already carries this
+         document, so an operator who has configured `/legal` at all has
+         configured this too. */
+      providerTableUrl={legalDocumentUrl('model-providers')}
+      pause={toPauseView(pause, (iso) => format.relativeTime(new Date(iso)))}
+      afterCards={lessonDoor}
+    />
   );
 }
 

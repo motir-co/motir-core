@@ -49,8 +49,8 @@ import type { PlanningCadence } from '@/lib/ai/planningCadence';
 // write (assertCanManage), so `isAdmin` here only governs whether the edit
 // affordances render.
 //
-// FOUR cards, one shared footer on the LAST EDITABLE card governing the whole
-// page's dirty state — four decisions with different blast radius (when to
+// FIVE cards and ONE page-level save bar governing the whole page's dirty
+// state — decisions with different blast radius (when to
 // expand · how to pack sprints · whether explanations are drafted · whether
 // Motir writes down what it got wrong), and a project may want one without the
 // others:
@@ -64,17 +64,36 @@ import type { PlanningCadence } from '@/lib/ai/planningCadence';
 //                          model (MOTIR-12498, design-notes AMENDMENT 2026-12,
 //                          which reverses 2026-10's "no model control"). Its own
 //                          read and write (`./PlanningModelCard`); its staged
-//                          change joins this page's one footer
+//                          change joins this page's one save bar
 //   * Planning mistakes  — aiRecordPlanningMistakes (Story MOTIR-3331 ·
 //                          MOTIR-3352)
 //
-// ⚠️ THE FOOTER MOVED FROM `Planner` TO `Planning mistakes` (MOTIR-3352). The
-// rule is design-notes §4 as REFINED by §L3: the footer sits on the last
-// EDITABLE card. §L3 could say "which is the same card today, so nothing moves"
-// because the lessons DOOR it added is read-only — a Save button rendered
-// beneath a list would appear to govern the list. This card is editable, so it
-// is now the last one and the footer follows it. The door card still renders
-// BELOW this whole editor, from `page.tsx`, and is unaffected.
+// THE SAVE IS THE PAGE'S, NOT A CARD'S (MOTIR-12518, design-notes AMENDMENT
+// 2026-12 / MOTIR-12517, which RETIRES §4's "footer on the last card" and §L3's
+// "last EDITABLE card"). Cancel / Save changes is ONE bar OUTSIDE every
+// `SettingsCard`, and it is this editor's — and so the page's — LAST element:
+// after the five cards AND after the lessons door card, which `page.tsx` now
+// passes IN as `afterCards` so the bar can come after it. It is the RoleEditor
+// pinned bar reused (`--el-card` box, `--shadow-elevated`, `sticky`), fixed on
+// the window's foot at every scroll position: `bottom` is the shell's
+// `--shell-bottom-clearance` (MOTIR-2763), the same value the content wrapper
+// spends as its bottom padding, so pinned and at full scroll the bar sits at
+// the SAME height, and it clears the Plan-with-AI orb's band (never
+// `bottom-0`, which would put the orb over Save). It is present in the clean
+// state too, saying what it covers (`footer.scopeHint`). One save still
+// commits every card's staged edits — the settings PATCH plus the planning
+// model write — and Cancel resets both; there are no per-card saves.
+//
+// ⚠️ THE OVERFLOW TRAP (RoleEditor's header note). `position: sticky` pins
+// against the nearest SCROLLING ancestor — `AppLayout`'s `<main>` — and ANY
+// ancestor between that and the bar whose `overflow` is not `visible` kills
+// the pinning SILENTLY. So add no clipping wrapper on that path: not on this
+// editor's column, not in `page.tsx`. `SettingsCard`'s `overflow-hidden` is
+// fine — the cards are the bar's SIBLINGS, never its ancestors.
+//
+// Focus is never hidden under the pinned bar (WCAG 2.2 SC 2.4.11): every
+// descendant of the column carries a bottom scroll margin of the bar's height
+// plus its offset, so a control Tab scrolls into view lands above the bar.
 //
 // A dependent control is present but DISABLED, never hidden (the reader sees
 // what the switch unlocks); its group's explanatory callout appears only when
@@ -181,6 +200,7 @@ export function AiPlanningSettingsEditor({
   canViewLessons = false,
   pause = null,
   providerTableUrl = null,
+  afterCards = null,
 }: {
   projectKey: string;
   projectName: string;
@@ -205,6 +225,13 @@ export function AiPlanningSettingsEditor({
    * product, so it is a real arm rather than a defensive default.
    */
   providerTableUrl?: string | null;
+  /**
+   * What the page renders after the settings cards — the lessons door card
+   * (design §L3) — passed IN, so the save bar can be the page's LAST element
+   * and stay on the window's foot at every scroll position (MOTIR-12517).
+   * A server-rendered child of this client component; `null` renders nothing.
+   */
+  afterCards?: ReactNode;
 }) {
   const t = useTranslations('settings');
   const tc = useTranslations('common');
@@ -368,7 +395,10 @@ export function AiPlanningSettingsEditor({
   const notConnected = !aiConfigured ? <NotConnectedBanner /> : null;
 
   return (
-    <div className="flex flex-col gap-5" data-testid="ai-planning-settings">
+    <div
+      className="flex flex-col gap-5 [&_*]:scroll-mb-[calc(6rem+var(--shell-bottom-clearance,1.5rem))]"
+      data-testid="ai-planning-settings"
+    >
       {/* ── Card 1 · Auto-plan ─────────────────────────────────────────────── */}
       <SettingsCard
         icon={<Sparkles className="size-[17px]" aria-hidden />}
@@ -616,42 +646,14 @@ export function AiPlanningSettingsEditor({
         </Callout>
       </SettingsCard>
 
-      {/* ── Card 3½ · Planning model (MOTIR-12498; saves through the footer) ── */}
+      {/* ── Card 3½ · Planning model (MOTIR-12498; saves through the save bar) ── */}
       <PlanningModelCard state={model} isAdmin={isAdmin} saving={saving} />
 
-      {/* ── Card 4 · Planning mistakes (+ the shared footer) ────────────────── */}
+      {/* ── Card 4 · Planning mistakes ──────────────────────────────────────── */}
       <SettingsCard
         icon={<NotebookPen className="size-[17px]" aria-hidden />}
         title={t('aiPlanning.lessonCapture.title')}
         subtitle={t('aiPlanning.lessonCapture.subtitle')}
-        footer={
-          isAdmin ? (
-            <div className="bg-(--el-surface-soft) border-(--el-border-soft) flex items-center justify-end gap-2.5 border-t px-(--spacing-card-padding) py-3.5">
-              <span
-                className="text-(--el-text-secondary) mr-auto text-xs"
-                data-testid="ai-planning-footer-hint"
-              >
-                {!valid
-                  ? t('aiPlanning.footer.invalidHint')
-                  : dirty
-                    ? t('aiPlanning.footer.dirtyHint')
-                    : null}
-              </span>
-              <Button variant="secondary" onClick={reset} disabled={!dirty || saving}>
-                {tc('cancel')}
-              </Button>
-              <Button
-                variant="primary"
-                onClick={save}
-                loading={saving}
-                disabled={!canSave}
-                data-testid="ai-planning-save"
-              >
-                {t('aiPlanning.footer.save')}
-              </Button>
-            </div>
-          ) : null
-        }
       >
         {notConnected}
 
@@ -699,6 +701,47 @@ export function AiPlanningSettingsEditor({
           </Callout>
         </SwitchRow>
       </SettingsCard>
+
+      {/* The lessons door card (design §L3), from page.tsx. Read-only, so the
+          bar below does not govern it — but it sits ABOVE the bar, so the bar
+          can be the page's last element. */}
+      {afterCards}
+
+      {/* ── THE PAGE'S SAVE BAR (MOTIR-12517) ───────────────────────────────
+          Outside every card and the LAST element, so `sticky` pins it to the
+          foot of AppLayout's <main> at every scroll position and, at full
+          scroll, its own place in the flow is that same spot. `bottom` is the
+          shell's clearance (see the header note), never `bottom-0`. Do NOT
+          wrap any ancestor of this bar in a clipping container. */}
+      {isAdmin ? (
+        <div
+          data-testid="ai-planning-savebar"
+          className="border-(--el-border) bg-(--el-card) sticky bottom-[var(--shell-bottom-clearance,1.5rem)] flex items-center justify-end gap-2.5 rounded-(--radius-card) border px-(--spacing-card-padding) py-(--spacing-control-y) shadow-(--shadow-elevated)"
+        >
+          <span
+            className="text-(--el-text-secondary) mr-auto text-xs"
+            data-testid="ai-planning-footer-hint"
+          >
+            {!valid
+              ? t('aiPlanning.footer.invalidHint')
+              : dirty
+                ? t('aiPlanning.footer.dirtyHint')
+                : t('aiPlanning.footer.scopeHint')}
+          </span>
+          <Button variant="secondary" onClick={reset} disabled={!dirty || saving}>
+            {tc('cancel')}
+          </Button>
+          <Button
+            variant="primary"
+            onClick={save}
+            loading={saving}
+            disabled={!canSave}
+            data-testid="ai-planning-save"
+          >
+            {t('aiPlanning.footer.save')}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -74,6 +74,7 @@ function mount(
     aiConfigured?: boolean;
     canViewLessons?: boolean;
     pause?: AutoPlanPauseView | null;
+    afterCards?: ReactElement | null;
   } = {},
 ) {
   return render(
@@ -85,6 +86,7 @@ function mount(
       aiConfigured={props.aiConfigured ?? true}
       canViewLessons={props.canViewLessons ?? true}
       pause={props.pause ?? null}
+      afterCards={props.afterCards ?? null}
     />,
   );
 }
@@ -672,22 +674,20 @@ describe('AiPlanningSettingsEditor — planning mistakes (MOTIR-3352)', () => {
     expect(explanationText()).toContain('Turn this off');
   });
 
-  it('carries the page SAVE — it is now the last editable card', () => {
-    // §4 as refined by §L3: the footer sits on the LAST EDITABLE card, and this
-    // group is it. If it ever renders under `Planner` again, the read-only
-    // lessons door would sit between the last control and its Save button.
+  it("carries NO save of its own — the save is the page's (MOTIR-12518)", () => {
+    // design-notes AMENDMENT 2026-12 (MOTIR-12517) RETIRED §4 / §L3's "footer on
+    // the last EDITABLE card": a footer inside this card's border read as "save
+    // the Planning mistakes setting". The walk up from the Save button must
+    // reach NO card at all.
     mount();
 
     // One save button on the page, not one per card.
     expect(screen.getAllByTestId('ai-planning-save')).toHaveLength(1);
 
-    // And it lives INSIDE this group's card: walk up from the Save button to the
-    // card that contains it and assert that card's heading is this one. A
-    // position check on the DOM is what pins the footer's owner — asserting only
-    // that a Save exists somewhere would pass with it still on `Planner`.
-    const owningCard = saveButton().closest('section, div[class*="rounded"]');
-    expect(owningCard?.textContent).toContain('Planning mistakes');
-    expect(owningCard?.textContent).not.toContain('Draft a why for each item');
+    const card = screen.getByText('Planning mistakes').closest('section');
+    expect(card).not.toBeNull();
+    expect(card!.contains(saveButton())).toBe(false);
+    expect(saveButton().closest('section')).toBeNull();
   });
 });
 
@@ -946,5 +946,167 @@ describe('AiPlanningSettingsEditor — the planning cadence (MOTIR-12206)', () =
     const zh = zhMessages.settings.aiPlanning.planner;
     expect(zh.cadenceLabel).toBeTruthy();
     expect(zh.cadence.subtask.help).toContain('待规划');
+  });
+});
+
+// ─── The page's save bar (MOTIR-12518 · design-notes AMENDMENT 2026-12) ─────
+//
+// MOTIR-12517 moved Cancel / Save changes out of the Planning mistakes card into
+// ONE bar outside every card, the page's LAST element (after the lessons door
+// card, passed in as `afterCards`), pinned to the foot of AppLayout's <main> at
+// every scroll position. happy-dom does not lay out, so — as
+// `tests/settings/roleEditor.test.tsx` does for the app's other page-wide save —
+// the pinning is asserted through what would break it: the declaration, the
+// offset, the bar being the column's last child, and NO clipping ancestor
+// between the bar and the scroll container (the overflow trap that kills
+// `position: sticky` silently).
+
+describe('AiPlanningSettingsEditor — the page save bar (MOTIR-12518)', () => {
+  const bar = () => screen.getByTestId('ai-planning-savebar');
+  const hint = () => screen.getByTestId('ai-planning-footer-hint').textContent;
+  const cancelButton = () =>
+    within(bar()).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement;
+  const door = <div data-testid="lessons-door">What Motir has learned</div>;
+
+  it('sits OUTSIDE every card and holds the hint, Cancel and Save', () => {
+    mount();
+    expect(bar().closest('section')).toBeNull();
+    for (const card of Array.from(document.querySelectorAll('section'))) {
+      expect(card.contains(bar())).toBe(false);
+    }
+    expect(bar().contains(saveButton())).toBe(true);
+    expect(bar().contains(screen.getByTestId('ai-planning-footer-hint'))).toBe(true);
+    expect(cancelButton()).toBeTruthy();
+  });
+
+  it("is the page's LAST element — after every card AND after the lessons door card", () => {
+    mount({}, { afterCards: door });
+    const column = screen.getByTestId('ai-planning-settings');
+    expect(column.lastElementChild).toBe(bar());
+    // The door card renders inside the column, directly above the bar…
+    const doorCard = screen.getByTestId('lessons-door');
+    expect(doorCard.parentElement).toBe(column);
+    expect(bar().previousElementSibling).toBe(doorCard);
+    // …and after the last settings card.
+    expect(doorCard.previousElementSibling?.textContent).toContain('Planning mistakes');
+  });
+
+  it('with no door card (no `lesson:view`) the bar still comes last, after Planning mistakes', () => {
+    mount();
+    const column = screen.getByTestId('ai-planning-settings');
+    expect(column.lastElementChild).toBe(bar());
+    expect(bar().previousElementSibling?.textContent).toContain('Planning mistakes');
+  });
+
+  it("PINS: sticky, offset by the shell's bottom clearance (clear of the orb), no clipping ancestor", () => {
+    const { container } = mount({}, { afterCards: door });
+
+    expect(bar().className).toContain('sticky');
+    // Never `bottom-0`: with the Plan-with-AI orb on screen the orb would sit
+    // over Save. The shell's clearance is also the column's bottom padding, so
+    // the bar rests at the SAME height pinned and at full scroll.
+    expect(bar().className).not.toContain('bottom-0');
+    expect(bar().className).toContain('bottom-[var(--shell-bottom-clearance,1.5rem)]');
+
+    const clipping: string[] = [];
+    let node: HTMLElement | null = bar().parentElement;
+    while (node && node !== container.parentElement) {
+      const cls = node.className?.toString() ?? '';
+      if (/\boverflow-(hidden|auto|scroll|clip)\b/.test(cls)) clipping.push(cls);
+      node = node.parentElement;
+    }
+    expect(
+      clipping,
+      'an ancestor between the save bar and <main> clips, which kills `position: sticky` SILENTLY',
+    ).toEqual([]);
+  });
+
+  it("is RoleEditor's box — card fill, border, card radius, elevated shadow — not the old card-footer band", () => {
+    mount();
+    const cls = bar().className;
+    for (const token of [
+      'bg-(--el-card)',
+      'border-(--el-border)',
+      'rounded-(--radius-card)',
+      'px-(--spacing-card-padding)',
+      'py-(--spacing-control-y)',
+      'shadow-(--shadow-elevated)',
+    ]) {
+      expect(cls).toContain(token);
+    }
+    expect(cls).not.toContain('--el-surface-soft');
+    expect(screen.getByTestId('ai-planning-footer-hint').className).toContain(
+      'text-(--el-text-secondary)',
+    );
+  });
+
+  it('keeps focus clear of the pinned bar (WCAG 2.2 SC 2.4.11): the column gives its descendants a bottom scroll margin', () => {
+    mount();
+    expect(screen.getByTestId('ai-planning-settings').className).toContain(
+      '[&_*]:scroll-mb-[calc(6rem+var(--shell-bottom-clearance,1.5rem))]',
+    );
+  });
+
+  it('is present in the CLEAN state, saying what it covers, with Cancel and Save disabled', () => {
+    mount();
+    expect(hint()).toBe('Saves every setting on this page');
+    expect(cancelButton().disabled).toBe(true);
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('a change on the FIRST card dirties the page bar; Cancel resets every card', () => {
+    mount({ aiAutoPlanEnabled: true });
+    fireEvent.change(threshold(), { target: { value: '8' } });
+    fireEvent.click(recordMistakesSwitch());
+    expect(hint()).toBe('Unsaved changes');
+    expect(cancelButton().disabled).toBe(false);
+    expect(saveButton().disabled).toBe(false);
+
+    fireEvent.click(cancelButton());
+    expect(threshold().value).toBe('5');
+    expect(recordMistakesSwitch().getAttribute('aria-checked')).toBe('true');
+    expect(hint()).toBe('Saves every setting on this page');
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('an invalid field says so on the bar and blocks Save', () => {
+    mount({ aiAutoPlanEnabled: true });
+    fireEvent.change(threshold(), { target: { value: '0' } });
+    expect(hint()).toBe('Fix the highlighted fields to save');
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('while saving, Cancel is disabled and the hint reads the scope again (optimistic snapshot)', async () => {
+    let resolve!: (r: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((r) => (resolve = r)));
+    mount();
+    fireEvent.click(autoPlanSwitch());
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(cancelButton().disabled).toBe(true));
+    expect(hint()).toBe('Saves every setting on this page');
+
+    await act(async () => resolve(okResponse(dto({ aiAutoPlanEnabled: true }))));
+    await waitFor(() => expect(screen.getByText('AI planning settings saved')).toBeTruthy());
+  });
+
+  it('a non-admin gets NO bar at all', () => {
+    mount({}, { isAdmin: false, afterCards: door });
+    expect(screen.queryByTestId('ai-planning-savebar')).toBeNull();
+    expect(screen.queryByTestId('ai-planning-footer-hint')).toBeNull();
+    // The slot still renders for a reader who may see it.
+    expect(screen.getByTestId('lessons-door')).toBeTruthy();
+  });
+
+  it('carries the clean-state hint in all eleven catalogues', async () => {
+    for (const locale of ['de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'zh']) {
+      const messages = (await import(`@/messages/${locale}.json`)).default as {
+        settings: { aiPlanning: { footer: Record<string, string> } };
+      };
+      expect(messages.settings.aiPlanning.footer.scopeHint, locale).toBeTruthy();
+    }
+    expect(zhMessages.settings.aiPlanning.footer.scopeHint).not.toBe(
+      enMessages.settings.aiPlanning.footer.scopeHint,
+    );
   });
 });

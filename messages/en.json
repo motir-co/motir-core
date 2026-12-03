@@ -3817,7 +3817,8 @@
       "footer": {
         "save": "Save changes",
         "dirtyHint": "Unsaved changes",
-        "invalidHint": "Fix the highlighted fields to save"
+        "invalidHint": "Fix the highlighted fields to save",
+        "scopeHint": "Saves every setting on this page"
       },
       "savedTitle": "AI planning settings saved",
       "savedDesc": "Cadence updated for {project}.",

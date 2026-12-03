@@ -3817,7 +3817,8 @@
       "footer": {
         "save": "保存更改",
         "dirtyHint": "有未保存的更改",
-        "invalidHint": "请修正高亮的字段后再保存"
+        "invalidHint": "请修正高亮的字段后再保存",
+        "scopeHint": "保存此页面上的所有设置"
       },
       "savedTitle": "AI规划设置已保存",
       "savedDesc": "已更新{project}的规划节奏。",

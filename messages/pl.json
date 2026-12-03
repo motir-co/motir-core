@@ -3817,7 +3817,8 @@
       "footer": {
         "save": "Zapisz zmiany",
         "dirtyHint": "Niezapisane zmiany",
-        "invalidHint": "Popraw wyróżnione pola, aby zapisać"
+        "invalidHint": "Popraw wyróżnione pola, aby zapisać",
+        "scopeHint": "Zapisuje wszystkie ustawienia na tej stronie"
       },
       "savedTitle": "Zapisano ustawienia planowania AI",
       "savedDesc": "Zaktualizowano częstotliwość dla {project}.",

@@ -3817,7 +3817,8 @@
       "footer": {
         "save": "Salvar alterações",
         "dirtyHint": "Alterações não salvas",
-        "invalidHint": "Corrija os campos destacados para salvar"
+        "invalidHint": "Corrija os campos destacados para salvar",
+        "scopeHint": "Salva todas as configurações desta página"
       },
       "savedTitle": "Configurações de planejamento com IA salvas",
       "savedDesc": "Frequência atualizada para {project}.",

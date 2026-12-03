@@ -3817,7 +3817,8 @@
       "footer": {
         "save": "변경 사항 저장",
         "dirtyHint": "저장되지 않은 변경 사항",
-        "invalidHint": "저장하려면 강조 표시된 필드를 수정하세요"
+        "invalidHint": "저장하려면 강조 표시된 필드를 수정하세요",
+        "scopeHint": "이 페이지의 모든 설정을 저장합니다"
       },
       "savedTitle": "AI 계획 설정을 저장했습니다",
       "savedDesc": "{project}의 주기를 업데이트했습니다.",

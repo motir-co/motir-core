@@ -3817,7 +3817,8 @@
       "footer": {
         "save": "変更を保存",
         "dirtyHint": "未保存の変更",
-        "invalidHint": "保存するには、強調表示されたフィールドを修正してください"
+        "invalidHint": "保存するには、強調表示されたフィールドを修正してください",
+        "scopeHint": "このページのすべての設定を保存します"
       },
       "savedTitle": "AI 計画の設定を保存しました",
       "savedDesc": "{project} の実行頻度を更新しました。",

@@ -3817,7 +3817,8 @@
       "footer": {
         "save": "Änderungen speichern",
         "dirtyHint": "Nicht gespeicherte Änderungen",
-        "invalidHint": "Korrigieren Sie die markierten Felder, um zu speichern"
+        "invalidHint": "Korrigieren Sie die markierten Felder, um zu speichern",
+        "scopeHint": "Speichert alle Einstellungen auf dieser Seite"
       },
       "savedTitle": "Einstellungen für die KI-Planung gespeichert",
       "savedDesc": "Rhythmus für {project} aktualisiert.",
