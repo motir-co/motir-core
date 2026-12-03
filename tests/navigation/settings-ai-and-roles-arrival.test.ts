@@ -86,7 +86,12 @@ describe('row 6 is the family’s ONLY second boundary (MOTIR-3559)', () => {
     // MOTIR-3337/3338: asking for a payload we would discard is the
     // fetch-then-hide shape those cards rule out. The boundary must not turn a
     // skipped read into an issued one.
-    expect(src).toMatch(/\{canViewLessons \? \(/);
+    // The gate WRAPS the boundary: without the key no `<Suspense>` and no
+    // preview read are rendered. Since MOTIR-12518 the gated door is passed into
+    // the editor as `afterCards` (so the page's save bar can come after it)
+    // rather than rendered as a sibling, so the pin reads the gate's shape, not
+    // the JSX braces it used to sit in.
+    expect(src).toMatch(/canViewLessons \? \(\s*<Suspense/);
     expect((src.match(/projectLessonsService\.listLessons\(/g) ?? []).length).toBe(1);
   });
 
