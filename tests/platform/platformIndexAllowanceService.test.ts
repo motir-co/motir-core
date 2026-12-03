@@ -385,8 +385,8 @@ describe('only platform staff reach it (AC 7)', () => {
     expect(tiersMock).not.toHaveBeenCalled();
   });
 
-  // The org TIER read also feeds the two server-side model-choice qualification
-  // checks (MOTIR-10843 · MOTIR-10850): they read one org's tier key to decide whether
+  // The org TIER read also feeds the server-side model-choice qualification checks
+  // (MOTIR-10843 · MOTIR-10850, and the project room's gate, MOTIR-12498): they read one org's tier key to decide whether
   // its AI model choices apply, never the index allowance, and expose no estate data.
   it('the admin index-allowance reads are imported only by the staff-gated service, the admin page and the org tier qualification checks', () => {
     const importers = execSync(
@@ -403,6 +403,7 @@ describe('only platform staff reach it (AC 7)', () => {
       'lib/services/orgHostedModelResolutionService.ts',
       'lib/services/orgRunModelOverrideService.ts',
       'lib/services/platformIndexAllowanceService.ts',
+      'lib/services/projectHostedAgentSettingsService.ts',
     ]);
   });
 });

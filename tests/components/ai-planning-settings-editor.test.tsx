@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { withPlanningOverlay } from '@/lib/planning/launcher';
 import { renderWithIntl } from '../helpers/renderWithIntl';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -128,12 +128,32 @@ function errorResponse(status: number, body: unknown = {}) {
   return { ok: false, status, json: async () => body } as unknown as Response;
 }
 
+// The Planning model card (MOTIR-12498) reads and writes its own route,
+// `/api/projects/[key]/hosted-agent-settings`. It is answered OFF `fetchMock` too,
+// by `modelFetch`, so the settings PATCH counts stay about the settings PATCH. By
+// default the organisation is below the tier (a locked card, no control), which
+// keeps the rest of the room's assertions about the room.
+let modelFetch: ReturnType<typeof vi.fn>;
+function modelSettings(planning: unknown = { state: 'locked', keptChoices: false }) {
+  return {
+    organization: { name: 'Acme', planName: 'Standard' },
+    planning,
+    assist: { state: 'locked', keptChoices: false },
+    runs: { state: 'locked', keptChoices: false },
+    noDifficulty: null,
+  };
+}
+
 beforeEach(() => {
   fetchMock = vi.fn().mockResolvedValue(okResponse());
+  modelFetch = vi.fn().mockResolvedValue(okResponse(modelSettings()));
   planReads.mockReset();
   push.mockReset();
   shallowPush.mockReset();
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    if (String(url).endsWith('/hosted-agent-settings')) {
+      return (modelFetch as unknown as typeof fetch)(url, init);
+    }
     if (/^\/api\/plans\/[^/]+$/.test(String(url))) {
       planReads(url);
       return Promise.resolve(planReview());
@@ -166,11 +186,13 @@ describe('AiPlanningSettingsEditor — the four cards', () => {
     // NO planner-model control (MOTIR-7228): the model that plans is a platform
     // setting. The Planner card keeps its title, takes the delta's sub-copy, and
     // names no model anywhere — not as a control, not read-only, not in a sentence.
-    expect(screen.queryByRole('combobox')).toBeNull();
+    // The model now has its OWN card (MOTIR-12498), so the Planner card stays clean.
+    const planner = screen.getByTestId('ai-planning-planner');
+    expect(within(planner).queryByRole('combobox')).toBeNull();
     expect(screen.queryByText('Planner model')).toBeNull();
     expect(screen.getByText('Planner')).toBeTruthy();
     expect(screen.getByText('How the planner writes for this project.')).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/\bmodel\b/i);
+    expect(planner.textContent).not.toMatch(/\bmodel\b/i);
   });
 
   it('seeds every control from the persisted settings', () => {

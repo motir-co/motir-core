@@ -125,12 +125,29 @@ export const PROJECT_FOLDER_POINTERS = [
 ] as const satisfies readonly (keyof Prisma.ProjectWhereInput)[];
 
 /** The four per-difficulty hosted-agent model override columns (MOTIR-6993). */
-export interface ProjectHostedModelOverridesRow {
+/** A project's four per-difficulty hosted-model overrides (MOTIR-6993). */
+export interface ProjectHostedModelLevelsRow {
   hostedModelTrivial: string | null;
   hostedModelLow: string | null;
   hostedModelMedium: string | null;
   hostedModelHigh: string | null;
 }
+
+/** Every run-side hosted-model override a project stores: the four levels plus the
+ *  review agent and the design run (MOTIR-12498). */
+export interface ProjectHostedModelOverridesRow extends ProjectHostedModelLevelsRow {
+  hostedReviewModel: string | null;
+  hostedDesignModel: string | null;
+}
+
+const HOSTED_MODEL_OVERRIDE_SELECT = {
+  hostedModelTrivial: true,
+  hostedModelLow: true,
+  hostedModelMedium: true,
+  hostedModelHigh: true,
+  hostedReviewModel: true,
+  hostedDesignModel: true,
+} as const;
 
 export const projectRepository = {
   /**
@@ -1240,9 +1257,9 @@ export const projectRepository = {
    * project and validated every value, so this is a plain id-keyed update.
    */
   /**
-   * A project's four hosted-agent model overrides, one per leaf difficulty
-   * (Story MOTIR-6989 · MOTIR-6993). NULL = use the platform default for that
-   * level. Read by `projectHostedAgentSettingsService`, inside its transaction
+   * A project's hosted-agent model overrides: one per leaf difficulty (Story
+   * MOTIR-6989 · MOTIR-6993), the review agent and the design run (MOTIR-12498).
+   * NULL = inherit. Read by `projectHostedAgentSettingsService`, inside its transaction
    * or standalone.
    */
   async findHostedModelOverrides(
@@ -1250,15 +1267,7 @@ export const projectRepository = {
     tx?: Prisma.TransactionClient,
   ): Promise<ProjectHostedModelOverridesRow | null> {
     const client = tx ?? dbRead;
-    return client.project.findUnique({
-      where: { id },
-      select: {
-        hostedModelTrivial: true,
-        hostedModelLow: true,
-        hostedModelMedium: true,
-        hostedModelHigh: true,
-      },
-    });
+    return client.project.findUnique({ where: { id }, select: HOSTED_MODEL_OVERRIDE_SELECT });
   },
 
   /**
@@ -1270,7 +1279,7 @@ export const projectRepository = {
    */
   async findLiveWithHostedModelOverrides(
     tx: Prisma.TransactionClient,
-  ): Promise<({ identifier: string; name: string } & ProjectHostedModelOverridesRow)[]> {
+  ): Promise<({ identifier: string; name: string } & ProjectHostedModelLevelsRow)[]> {
     return tx.project.findMany({
       where: {
         archivedAt: null,
@@ -1294,9 +1303,8 @@ export const projectRepository = {
   },
 
   /**
-   * Write any subset of the four hosted-agent model overrides (MOTIR-6993); an
-   * absent field is untouched and `null` resets that level to the platform
-   * default. `tx` REQUIRED — the service validates against motir-ai's offered
+   * Write any subset of the six hosted-agent model overrides (MOTIR-6993,
+   * MOTIR-12498); an absent field is untouched and `null` resets it to inherit. `tx` REQUIRED — the service validates against motir-ai's offered
    * list and gates on `ai:configure` in the same transaction.
    */
   async updateHostedModelOverrides(
@@ -1304,16 +1312,7 @@ export const projectRepository = {
     data: Partial<ProjectHostedModelOverridesRow>,
     tx: Prisma.TransactionClient,
   ): Promise<ProjectHostedModelOverridesRow> {
-    return tx.project.update({
-      where: { id },
-      data,
-      select: {
-        hostedModelTrivial: true,
-        hostedModelLow: true,
-        hostedModelMedium: true,
-        hostedModelHigh: true,
-      },
-    });
+    return tx.project.update({ where: { id }, data, select: HOSTED_MODEL_OVERRIDE_SELECT });
   },
 
   async updateAiSettings(

@@ -83,6 +83,15 @@ function stubHttp(): void {
         if (agentModels === 'down') throw new TypeError('fetch failed');
         return json(200, { models: OFFERED, default: OPUS, defaultsByDifficulty: PLATFORM_LEVELS });
       }
+      // A project's own choices apply while its org qualifies (MOTIR-12498): Pro here.
+      if (url === `${AI}/v1/admin/orgs/tiers`) {
+        const ids = (body?.['coreOrganizationIds'] as string[] | undefined) ?? [];
+        return json(200, { orgs: ids.map((id) => ({ coreOrganizationId: id, tierKey: 'pro' })) });
+      }
+      // The settings read's planning-side lists: motir-ai answers none here.
+      if (url.startsWith(`${AI}/v1/projects/`) || url.startsWith(`${AI}/v1/stripe/`)) {
+        return json(503, { code: 'internal_error', status: 503, title: 'down' });
+      }
       if (url === `${AI}/v1/credits/agent-run-check`) {
         return json(200, { balanceCredits: 250, hasCredits: true, mayRun: true });
       }

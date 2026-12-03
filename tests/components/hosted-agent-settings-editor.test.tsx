@@ -1,25 +1,35 @@
 // @vitest-environment happy-dom
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { renderWithIntl } from '../helpers/renderWithIntl';
 import { ToastProvider } from '@/components/ui/Toast';
-import { HostedAgentSettingsEditor } from '@/app/(authed)/settings/project/hosted-agent/_components/HostedAgentSettingsEditor';
-import { toProjectHostedAgentSettingsDto } from '@/lib/mappers/projectHostedAgentSettingsMappers';
-import type { ProjectHostedAgentSettingsDto } from '@/lib/dto/projectHostedAgentSettings';
+import {
+  faceOf,
+  HostedAgentSettingsEditor,
+} from '@/app/(authed)/settings/project/hosted-agent/_components/HostedAgentSettingsEditor';
+import {
+  toProjectPlannerModelsDto,
+  toProjectRunModelsReadyDto,
+} from '@/lib/mappers/projectHostedAgentSettingsMappers';
+import type {
+  ProjectHostedAgentSettingsDto,
+  ProjectModelListDto,
+} from '@/lib/dto/projectHostedAgentSettings';
+import type { ProjectPlannerModelOverridesRead } from '@/lib/ai/types';
 import type { ProjectHostedModelOverridesRow } from '@/lib/repositories/projectRepository';
+import type { HostedModelOffer, OrgHostedModelLayer } from '@/lib/hosted/resolveHostedModel';
 
-// HostedAgentSettingsEditor (Story MOTIR-6989 · MOTIR-6995) — the Motir agent
-// settings room, per `design/settings/hosted-agent.mock.html` (MOTIR-6991).
-// Driven under happy-dom (DB-free): the editor is a client island over
-// `GET / PATCH /api/projects/[key]/hosted-agent-settings`, so global fetch is
-// stubbed and every DTO is built by the SHIPPED mapper — the same
-// `resolveHostedModel` rule the server answers with — so the fixtures cannot
-// drift from what the route returns. Every panel is asserted:
-//   1 default · 2 choosing · 3 overridden + reset · 4 withdrawn · 5 read-only ·
-//   6 loading · 7 unavailable (+ Try again) · the empty face · a failed save.
+// HostedAgentSettingsEditor (Story MOTIR-6989 · MOTIR-6995, widened by MOTIR-12498) —
+// the Motir agent room's model card, per `design/settings/hosted-agent--model-
+// overrides.mock.html` (MOTIR-12497). Driven under happy-dom (DB-free): the editor is
+// a client island over `GET / PATCH /api/projects/[key]/hosted-agent-settings`, so
+// global fetch is stubbed and every list is built by the SHIPPED mappers — the same
+// rules the server answers with — so the fixtures cannot drift from the route.
+// Panels: 1 ready · 2 choosing · 3 withdrawn · 4 read-only · 5 locked ·
+// 6 unreadable · 7 loading · the empty face · a failed save.
 
-const OFFER = {
+const OFFER: HostedModelOffer = {
   models: ['claude-opus-5', 'claude-opus-5-5', 'claude-sonnet-5-5'],
   default: 'claude-opus-5-5',
   defaultsByDifficulty: {
@@ -28,25 +38,73 @@ const OFFER = {
     medium: 'claude-opus-5-5',
     high: 'claude-opus-5-5',
   },
-  reviewAgentDefault: null as string | null,
-  designRunDefault: null as string | null,
+  reviewAgentDefault: null,
+  designRunDefault: null,
 };
+
+const NONE: ProjectHostedModelOverridesRow = {
+  hostedModelTrivial: null,
+  hostedModelLow: null,
+  hostedModelMedium: null,
+  hostedModelHigh: null,
+  hostedReviewModel: null,
+  hostedDesignModel: null,
+};
+
+const ORG: OrgHostedModelLayer = {
+  levels: { trivial: null, low: null, medium: null, high: null },
+  review: 'claude-opus-5',
+  design: null,
+};
+
+function plannerRead(guide: string | null = null): ProjectPlannerModelOverridesRead {
+  return {
+    known: true,
+    qualifies: true,
+    offered: [
+      { id: 'plan-a', provider: 'anthropic' },
+      { id: 'plan-b', provider: 'anthropic' },
+    ],
+    functions: (['planning', 'guide', 'debug', 'ask'] as const).map((fn) => ({
+      function: fn,
+      override:
+        fn === 'guide' && guide
+          ? {
+              model: guide,
+              offered: guide !== 'plan-gone',
+              updatedAt: 'x',
+              updatedByCoreUserId: 'u',
+            }
+          : null,
+      inherited: { model: 'plan-a', source: 'audience' as const },
+      effective:
+        fn === 'guide' && guide && guide !== 'plan-gone'
+          ? { model: guide, source: 'project' as const }
+          : { model: 'plan-a', source: 'audience' as const },
+    })),
+  };
+}
 
 function settings(
   row: Partial<ProjectHostedModelOverridesRow> = {},
-  offer: typeof OFFER = OFFER,
+  opts: { offer?: HostedModelOffer; guide?: string | null; canEdit?: boolean } = {},
 ): ProjectHostedAgentSettingsDto {
-  return toProjectHostedAgentSettingsDto(
-    {
-      hostedModelTrivial: null,
-      hostedModelLow: null,
-      hostedModelMedium: null,
-      hostedModelHigh: null,
-      ...row,
-    },
-    offer,
-    offer.models.map((id) => ({ id, provider: 'anthropic' })),
-  );
+  const offer = opts.offer ?? OFFER;
+  const canEdit = opts.canEdit ?? true;
+  const planner = plannerRead(opts.guide ?? null);
+  return {
+    organization: { name: 'Acme', planName: 'Pro' },
+    planning: toProjectPlannerModelsDto(planner, ['planning'], canEdit),
+    assist: toProjectPlannerModelsDto(planner, ['guide', 'debug', 'ask'], canEdit),
+    runs: toProjectRunModelsReadyDto(
+      { ...NONE, ...row },
+      offer,
+      offer.models.map((id) => ({ id, provider: 'anthropic' })),
+      ORG,
+      canEdit,
+    ),
+    noDifficulty: offer.default ? { effective: offer.default, source: 'platform_default' } : null,
+  };
 }
 
 function ok(body: unknown) {
@@ -73,7 +131,6 @@ function render(ui: ReactElement) {
   return renderWithIntl(<ToastProvider>{ui}</ToastProvider>);
 }
 
-/** Mount and let the mount read land (its state updates flushed inside act). */
 async function mount(canConfigure = true) {
   render(<HostedAgentSettingsEditor projectKey="PROD" canConfigure={canConfigure} />);
   await act(async () => {});
@@ -85,218 +142,253 @@ async function click(el: Element) {
   });
 }
 
-const row = (level: string) => screen.getByTestId(`hosted-agent-row-${level}`);
-const select = (difficulty: string) =>
-  screen.getByRole('combobox', { name: `Model for ${difficulty}` }) as HTMLButtonElement;
-const source = (level: string) => screen.getByTestId(`hosted-agent-source-${level}`).textContent;
+const select = (fn: string) =>
+  screen.getByRole('combobox', { name: `Model for ${fn}` }) as HTMLButtonElement;
+const source = (key: string) => screen.getByTestId(`hosted-agent-source-${key}`).textContent;
 const saveButton = () => screen.getByTestId('hosted-agent-save') as HTMLButtonElement;
 const patchCalls = () =>
   fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH');
+const patchBody = (i = 0) =>
+  JSON.parse((patchCalls()[i]![1] as RequestInit).body as string) as Record<string, unknown>;
 
-describe('HostedAgentSettingsEditor — the default room (panel 1)', () => {
-  it('reads the settings and shows every difficulty on its platform default, easiest first', async () => {
+describe('HostedAgentSettingsEditor — ready (panel 1)', () => {
+  it('reads the settings and shows nine rows in two groups', async () => {
     await mount();
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/projects/PROD/hosted-agent-settings',
       expect.objectContaining({ headers: { accept: 'application/json' } }),
     );
     expect(screen.getAllByRole('combobox').map((c) => c.getAttribute('aria-label'))).toEqual([
+      'Model for Guide',
+      'Model for Debug',
+      'Model for Ask',
+      'Model for Review agent',
       'Model for Trivial',
       'Model for Low',
       'Model for Medium',
       'Model for High',
+      'Model for Design run',
     ]);
-    // The trigger shows the EFFECTIVE model and its provider.
-    expect(select('Trivial').textContent).toContain('claude-sonnet-5-5');
-    expect(select('Trivial').textContent).toContain('anthropic');
-    expect(select('High').textContent).toContain('claude-opus-5-5');
-    for (const level of ['trivial', 'low', 'medium', 'high']) {
-      expect(source(level)).toBe('Platform default');
-      expect(screen.queryByTestId(`hosted-agent-reset-${level}`)).toBeNull();
-    }
-    // The no-difficulty note names motir-ai's single default.
-    expect(screen.getByTestId('hosted-agent-no-difficulty').textContent).toBe(
-      'A work item with no difficulty runs on the platform default, claude-opus-5-5 — the model the Run picker marks Default.',
+    expect(screen.getByText('Motir AI')).toBeTruthy();
+    expect(select('Low').textContent).toContain('claude-sonnet-5-5');
+    expect(source('low')).toBe('Inherits platform default');
+    expect(source('review')).toBe('Inherits from organisation');
+    expect(select('Review agent').textContent).toContain('claude-opus-5');
+    // Design run with no choice at any layer follows the difficulty.
+    expect(source('design')).toBe('Follows difficulty');
+    expect(select('Design run').textContent).toContain('Follows the work item’s difficulty');
+    expect(screen.getByTestId('hosted-agent-no-difficulty').textContent).toContain(
+      'claude-opus-5-5',
     );
-    // The footer is there, and there is nothing to save.
+    expect(screen.getByTestId('hosted-agent-precedence').textContent).toBe(
+      'Which model a job uses, first match wins: the person’s pick on Run (runs only) → this project’s choice → Acme’s choice → the platform default.',
+    );
     expect(saveButton().disabled).toBe(true);
-    expect(screen.getByTestId('hosted-agent-footer-hint').textContent).toBe('');
     expect(screen.queryByTestId('hosted-agent-readonly-banner')).toBeNull();
   });
 });
 
-describe('HostedAgentSettingsEditor — overriding a level (panels 2 and 3)', () => {
-  it('offers exactly the offered list, marks the row’s own default, and stages an override', async () => {
+describe('HostedAgentSettingsEditor — choosing (panel 2)', () => {
+  it('marks the inherited model and stages an override on its own list', async () => {
     await mount();
-    await click(select('Low'));
+    await click(select('Review agent'));
     const options = screen.getAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual([
-      expect.stringContaining('claude-opus-5'),
-      expect.stringContaining('claude-opus-5-5'),
-      expect.stringContaining('claude-sonnet-5-5'),
-    ]);
-    // The row's own platform default is marked by its description line.
-    expect(options[2]!.textContent).toContain('Platform default for Low');
-    expect(options[0]!.textContent).not.toContain('Platform default for');
-
-    await click(options[0]!);
-    expect(select('Low').textContent).toContain('claude-opus-5');
-    expect(source('low')).toBe('Override');
-    expect(screen.getByTestId('hosted-agent-reset-low')).toBeTruthy();
+    expect(options[0]!.textContent).toContain('Inherited from Acme');
+    await click(options[2]!);
+    expect(source('review')).toBe('Project override');
+    expect(screen.getByTestId('hosted-agent-staged-review').textContent).toBe('Not saved yet');
+    expect(screen.getByTestId('hosted-agent-reset-review').getAttribute('aria-label')).toBe(
+      'Reset Review agent to inherit',
+    );
     expect(screen.getByTestId('hosted-agent-footer-hint').textContent).toBe('Unsaved changes');
-    expect(saveButton().disabled).toBe(false);
-    expect(patchCalls()).toHaveLength(0);
-  });
 
-  it('Save PATCHes ONLY the changed level, applies the response in place and says so', async () => {
-    await mount();
-    await click(select('Low'));
-    await click(screen.getAllByRole('option')[0]!);
-    fetchMock.mockResolvedValueOnce(ok(settings({ hostedModelLow: 'claude-opus-5' })));
+    await click(select('Guide'));
+    const plannerOptions = screen.getAllByRole('option');
+    expect(plannerOptions.map((o) => o.textContent)).toEqual([
+      expect.stringContaining('plan-a'),
+      expect.stringContaining('plan-b'),
+    ]);
+    expect(plannerOptions[0]!.textContent).toContain('Platform default');
+    await click(plannerOptions[1]!);
+
+    fetchMock.mockResolvedValueOnce(
+      ok(settings({ hostedReviewModel: 'claude-sonnet-5-5' }, { guide: 'plan-b' })),
+    );
     await click(saveButton());
-
-    const [url, init] = patchCalls()[0]!;
-    expect(url).toBe('/api/projects/PROD/hosted-agent-settings');
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ low: 'claude-opus-5' });
-    expect(source('low')).toBe('Override');
-    expect(saveButton().disabled).toBe(true);
+    expect(patchBody()).toEqual({ review: 'claude-sonnet-5-5', guide: 'plan-b' });
+    expect(source('review')).toBe('Project override');
+    expect(source('guide')).toBe('Project override');
+    expect(screen.queryByTestId('hosted-agent-staged-review')).toBeNull();
     expect(screen.getByText('Motir agent settings saved')).toBeTruthy();
   });
 
-  it('Reset to default on a saved override stages a null, which Save sends', async () => {
-    fetchMock.mockResolvedValueOnce(ok(settings({ hostedModelLow: 'claude-opus-5' })));
-    await mount();
-    expect(source('low')).toBe('Override');
-    await click(screen.getByTestId('hosted-agent-reset-low'));
-    expect(source('low')).toBe('Platform default');
-    expect(select('Low').textContent).toContain('claude-sonnet-5-5');
-    expect(screen.queryByTestId('hosted-agent-reset-low')).toBeNull();
-
-    fetchMock.mockResolvedValueOnce(ok(settings()));
-    await click(saveButton());
-    expect(JSON.parse((patchCalls()[0]![1] as RequestInit).body as string)).toEqual({ low: null });
-  });
-
-  it('choosing a level’s own platform default IS a reset — no override is stored', async () => {
+  it('choosing the inherited model IS a reset, and Reset stages a null', async () => {
     fetchMock.mockResolvedValueOnce(ok(settings({ hostedModelHigh: 'claude-opus-5' })));
     await mount();
+    expect(source('high')).toBe('Project override');
     await click(select('High'));
     await click(screen.getByRole('option', { name: /claude-opus-5-5/ }));
-    expect(source('high')).toBe('Platform default');
+    expect(source('high')).toBe('Inherits platform default');
     expect(screen.queryByTestId('hosted-agent-reset-high')).toBeNull();
-
+    await click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(source('high')).toBe('Project override');
+    await click(screen.getByTestId('hosted-agent-reset-high'));
     fetchMock.mockResolvedValueOnce(ok(settings()));
     await click(saveButton());
-    expect(JSON.parse((patchCalls()[0]![1] as RequestInit).body as string)).toEqual({
-      high: null,
-    });
+    expect(patchBody()).toEqual({ high: null });
   });
 
-  it('Cancel drops the staged change', async () => {
-    await mount();
-    await click(select('Medium'));
-    await click(screen.getAllByRole('option')[0]!);
-    expect(source('medium')).toBe('Override');
-    await click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(source('medium')).toBe('Platform default');
-    expect(saveButton().disabled).toBe(true);
-  });
-
-  it('a failed save reverts the committed state and says it was not saved', async () => {
+  it('a failed save keeps the staged change and says it was not saved', async () => {
     await mount();
     await click(select('Low'));
     await click(screen.getAllByRole('option')[0]!);
     fetchMock.mockResolvedValueOnce(fail(422, { code: 'HOSTED_MODEL_NOT_OFFERED' }));
     await click(saveButton());
     expect(screen.getByText('Couldn’t save')).toBeTruthy();
-    // The edit is still staged, so it can be retried.
-    expect(source('low')).toBe('Override');
+    expect(source('low')).toBe('Project override');
+    expect(saveButton().disabled).toBe(false);
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    await click(saveButton());
     expect(saveButton().disabled).toBe(false);
   });
 });
 
-describe('HostedAgentSettingsEditor — a withdrawn override (panel 4)', () => {
-  it('shows what runs use, keeps the platform-default source and flags the saved model', async () => {
-    fetchMock.mockResolvedValueOnce(ok(settings({ hostedModelLow: 'claude-opus-4' })));
-    await mount();
-    expect(select('Low').textContent).toContain('claude-sonnet-5-5');
-    expect(source('low')).toBe('Platform default');
-    const note = screen.getByTestId('hosted-agent-withdrawn-low');
-    expect(note.getAttribute('role')).toBe('note');
-    expect(note.textContent).toBe(
-      'The saved model, claude-opus-4, is no longer offered, so Low runs use the platform default. Reset to clear it.',
+describe('HostedAgentSettingsEditor — withdrawn (panel 3)', () => {
+  it('flags the stored choice and names the struck id and the fallback', async () => {
+    fetchMock.mockResolvedValueOnce(
+      ok(
+        settings(
+          { hostedReviewModel: 'claude-opus-4', hostedModelLow: 'claude-opus-4' },
+          { guide: 'plan-gone' },
+        ),
+      ),
     );
-    // The stored override is still there, so Reset is offered.
-    await click(screen.getByTestId('hosted-agent-reset-low'));
-    expect(screen.queryByTestId('hosted-agent-withdrawn-low')).toBeNull();
-    fetchMock.mockResolvedValueOnce(ok(settings()));
-    await click(saveButton());
-    expect(JSON.parse((patchCalls()[0]![1] as RequestInit).body as string)).toEqual({ low: null });
+    await mount();
+    expect(screen.getByTestId('hosted-agent-withdrawn-chip-review').textContent).toBe(
+      'No longer offered',
+    );
+    expect(screen.getByTestId('hosted-agent-withdrawn-review').textContent).toBe(
+      'This project’s choice, claude-opus-4, is no longer offered, so Review agent uses Acme’s choice, claude-opus-5. Reset to clear it.',
+    );
+    expect(screen.getByTestId('hosted-agent-withdrawn-low').textContent).toBe(
+      'This project’s choice, claude-opus-4, is no longer offered, so Low uses the platform default, claude-sonnet-5-5. Reset to clear it.',
+    );
+    expect(screen.getByTestId('hosted-agent-withdrawn-guide')).toBeTruthy();
+    await click(screen.getByTestId('hosted-agent-reset-review'));
+    expect(screen.queryByTestId('hosted-agent-withdrawn-review')).toBeNull();
   });
 });
 
-describe('HostedAgentSettingsEditor — read-only (panel 5)', () => {
+describe('HostedAgentSettingsEditor — read-only (panel 4)', () => {
   it('a member without ai:configure sees the values, a lock banner, and no controls', async () => {
-    fetchMock.mockResolvedValueOnce(ok(settings({ hostedModelHigh: 'claude-opus-5' })));
+    fetchMock.mockResolvedValueOnce(
+      ok(settings({ hostedModelHigh: 'claude-opus-4' }, { canEdit: false })),
+    );
     await mount(false);
     expect(screen.getByTestId('hosted-agent-readonly-banner').textContent).toBe(
       'Only a project admin can change Motir agent settings.',
     );
-    for (const difficulty of ['Trivial', 'Low', 'Medium', 'High']) {
-      expect(select(difficulty).disabled).toBe(true);
-    }
-    expect(select('High').textContent).toContain('claude-opus-5');
-    expect(source('high')).toBe('Override');
+    expect(select('High').disabled).toBe(true);
+    expect(select('Guide').disabled).toBe(true);
     expect(screen.queryByTestId('hosted-agent-reset-high')).toBeNull();
     expect(screen.queryByTestId('hosted-agent-save')).toBeNull();
+    expect(screen.getByTestId('hosted-agent-withdrawn-high').textContent).toContain(
+      'until a project admin resets it',
+    );
   });
 });
 
-describe('HostedAgentSettingsEditor — loading, unavailable, empty (panels 6, 7)', () => {
-  it('holds the rows while the read is in flight: disabled selects, skeleton sources, no footer', async () => {
-    fetchMock.mockReturnValueOnce(new Promise(() => {}));
-    await mount();
-    for (const difficulty of ['Trivial', 'Low', 'Medium', 'High']) {
-      expect(select(difficulty).disabled).toBe(true);
-      expect(select(difficulty).textContent).toContain('Loading models…');
-    }
-    expect(screen.getByTestId('hosted-agent-skeleton-low')).toBeTruthy();
-    expect(screen.queryByTestId('hosted-agent-save')).toBeNull();
+describe('HostedAgentSettingsEditor — locked (panel 5)', () => {
+  const locked = (
+    runs: ProjectModelListDto,
+    assist: ProjectModelListDto,
+    planName: string | null,
+  ) =>
+    ok({
+      ...settings(),
+      organization: { name: 'Acme', planName },
+      runs,
+      assist,
+      noDifficulty: null,
+    });
+
+  it('shows the lock, no row and no model id, and says kept choices still exist', async () => {
+    fetchMock.mockResolvedValueOnce(
+      locked(
+        { state: 'locked', keptChoices: true },
+        { state: 'locked', keptChoices: false },
+        'Standard',
+      ),
+    );
+    await mount(false);
+    const panel = screen.getByTestId('hosted-agent-locked');
+    expect(panel.textContent).toContain('Choosing models is part of Pro and above');
+    expect(panel.textContent).toContain('Acme is on Standard.');
+    expect(screen.getByTestId('hosted-agent-locked-not-applying').textContent).toBe(
+      'This project’s saved choices are kept. They apply again when Acme moves to Pro or above.',
+    );
+    expect(panel.textContent).toContain('An owner or admin of Acme can change its plan.');
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0);
+    expect(screen.queryByTestId('hosted-agent-readonly-banner')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/claude|plan-a/);
   });
 
-  it('says Motir AI did not answer, empties the source column, and Try again re-reads', async () => {
-    fetchMock.mockResolvedValueOnce(fail(503, { code: 'HOSTED_MODELS_UNAVAILABLE' }));
+  it('a split between the two lists is locked; without a plan name the body names none', async () => {
+    fetchMock.mockResolvedValueOnce(
+      locked(settings().runs, { state: 'locked', keptChoices: false }, null),
+    );
+    await mount();
+    expect(screen.getByTestId('hosted-agent-locked').textContent).toContain(
+      'On Pro and above, a project admin can choose',
+    );
+    expect(screen.queryByTestId('hosted-agent-locked-not-applying')).toBeNull();
+  });
+});
+
+describe('HostedAgentSettingsEditor — unreadable, loading, empty (panels 6, 7)', () => {
+  it('a failed read shows one peach callout and no rows, and Try again re-reads', async () => {
+    fetchMock.mockResolvedValueOnce(fail(503));
     await mount();
     const callout = screen.getByTestId('hosted-agent-unavailable');
     expect(callout.getAttribute('role')).toBe('status');
     expect(callout.textContent).toContain(
-      'Couldn’t reach Motir AI, so the Motir agent models can’t be shown or changed right now. Motir agent runs are off until it answers.',
+      'Couldn’t reach Motir AI, so no model is shown and none can be changed. Nothing has changed.',
     );
-    expect(select('Low').textContent).toContain('Models unavailable');
-    expect(select('Low').disabled).toBe(true);
-    expect(within(row('low')).queryByText('Platform default')).toBeNull();
-    expect(screen.queryByTestId('hosted-agent-save')).toBeNull();
-    // The rows keep their difficulty labels, so the room still explains itself.
-    expect(within(row('low')).getByText('Low')).toBeTruthy();
-
-    fetchMock.mockResolvedValueOnce(ok(settings()));
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0);
     await click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.queryByTestId('hosted-agent-unavailable')).toBeNull();
-    expect(select('Low').textContent).toContain('claude-sonnet-5-5');
-    expect(source('low')).toBe('Platform default');
+    expect(source('low')).toBe('Inherits platform default');
   });
 
-  it('when nothing is offered, reads No model available and says there is nothing to choose', async () => {
+  it('an unreadable list beats a locked one; a network failure reads unreadable too', async () => {
     fetchMock.mockResolvedValueOnce(
-      ok(
-        settings({}, {
-          models: [],
-          default: null,
-          defaultsByDifficulty: { trivial: null, low: null, medium: null, high: null },
-          reviewAgentDefault: null,
-          designRunDefault: null,
-        } as unknown as typeof OFFER),
-      ),
+      ok({
+        ...settings(),
+        runs: { state: 'unreadable' },
+        assist: { state: 'locked', keptChoices: true },
+      }),
+    );
+    await mount();
+    expect(screen.getByTestId('hosted-agent-unavailable')).toBeTruthy();
+    expect(screen.queryByTestId('hosted-agent-locked')).toBeNull();
+    cleanup();
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    await mount();
+    expect(screen.getByTestId('hosted-agent-unavailable')).toBeTruthy();
+  });
+
+  it('holds loading rows while the read is in flight', async () => {
+    fetchMock.mockReturnValueOnce(new Promise(() => {}));
+    await mount();
+    expect(select('Low').disabled).toBe(true);
+    expect(select('Low').textContent).toContain('Loading models…');
+    expect(screen.getAllByTestId('hosted-agent-loading').length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('hosted-agent-save')).toBeNull();
+  });
+
+  it('when the run list offers nothing, says there is nothing to choose', async () => {
+    fetchMock.mockResolvedValueOnce(
+      ok(settings({}, { offer: { ...OFFER, models: [], default: null } })),
     );
     await mount();
     expect(screen.getByTestId('hosted-agent-empty').textContent).toBe(
@@ -304,7 +396,13 @@ describe('HostedAgentSettingsEditor — loading, unavailable, empty (panels 6, 7
     );
     expect(select('Low').textContent).toContain('No model available');
     expect(select('Low').disabled).toBe(true);
-    expect(screen.queryByTestId('hosted-agent-save')).toBeNull();
     expect(screen.queryByTestId('hosted-agent-no-difficulty')).toBeNull();
+  });
+});
+
+describe('faceOf', () => {
+  it('reads loading and failed reads', () => {
+    expect(faceOf({ state: 'loading' })).toEqual({ face: 'loading' });
+    expect(faceOf({ state: 'failed' })).toEqual({ face: 'unavailable' });
   });
 });

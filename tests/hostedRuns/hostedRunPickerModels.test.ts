@@ -21,6 +21,7 @@ import { createTestUser } from '../fixtures/userFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { setProjectAccess } from '../helpers/projectAccess';
+import { qualifyOrgForModelChoice } from '../helpers/modelChoice';
 
 // THE RUN HOSTED PICKER'S READ carries the card's resolved model (Story MOTIR-6989
 // · MOTIR-6996) — `hostedRunPickerService.readModels` and
@@ -136,6 +137,7 @@ describe('hostedRunPickerService.readModels', () => {
 
   it("resolves a High leaf to the project's override for High", async () => {
     const fx = await makeWorkItemFixture();
+    await qualifyOrgForModelChoice(fx.workspace.organizationId);
     await projectHostedAgentSettingsService.update(
       fx.projectIdentifier,
       { high: 'claude-opus-5' },
@@ -197,6 +199,7 @@ describe('hostedRunPickerService.readModels', () => {
 
   it('answers resolved: null for a card in a project the caller cannot browse — no leak', async () => {
     const fx = await makeWorkItemFixture();
+    await qualifyOrgForModelChoice(fx.workspace.organizationId);
     const item = await leaf(fx, 'high');
     await adminDb.project.update({
       where: { id: fx.projectId },
@@ -245,6 +248,7 @@ describe('GET /api/hosted-runs/models?workItem=', () => {
 
   it("adds the card's resolution to the list", async () => {
     const fx = await makeWorkItemFixture();
+    await qualifyOrgForModelChoice(fx.workspace.organizationId);
     requireCompliantWorkspaceContext.mockResolvedValue({ ok: true, ctx: ctxFor(fx) });
     await projectHostedAgentSettingsService.update(
       fx.projectIdentifier,
@@ -548,6 +552,42 @@ describe('hostedRunPickerService.readCardResolutions', () => {
     expect(modelCalls).toBe(1);
   });
 
+  it("a project's own Review model wins over its org's, only while the org qualifies (MOTIR-12498)", async () => {
+    const fx = await makeWorkItemFixture();
+    serveModels(OFFERED_WITH_REVIEW);
+    await adminDb.project.update({
+      where: { id: fx.project.id },
+      data: { hostedReviewModel: 'claude-sonnet-5-5', hostedModelMedium: 'claude-opus-5' },
+    });
+    await adminDb.organization.update({
+      where: { id: fx.workspace.organizationId },
+      data: { hostedReviewModel: 'claude-opus-5' },
+    });
+    const medium = await leaf(fx, 'medium');
+    // A Free org: neither layer applies, so the platform review model stands.
+    expect(
+      await hostedRunPickerService.readCardResolutions([medium.identifier], ctxFor(fx)),
+    ).toMatchObject({
+      cards: {
+        [medium.identifier]: {
+          resolved: { source: 'platform_level' },
+          review: { model: 'claude-sonnet-5-5', source: 'platform_review' },
+        },
+      },
+    });
+    await orgChoices(fx, {});
+    expect(
+      await hostedRunPickerService.readCardResolutions([medium.identifier], ctxFor(fx)),
+    ).toMatchObject({
+      cards: {
+        [medium.identifier]: {
+          resolved: { model: 'claude-opus-5', source: 'override' },
+          review: { model: 'claude-sonnet-5-5', source: 'project_review' },
+        },
+      },
+    });
+  });
+
   it('with no org choice, the review is the platform review model, else the default', async () => {
     const fx = await makeWorkItemFixture();
     const item = await leaf(fx, 'high');
@@ -611,7 +651,7 @@ describe('hostedRunPickerService.readCardResolutions', () => {
     ).toMatchObject({ cards: { [item.identifier]: { resolved: null, review: null } } });
     const { orgHostedModelResolutionService } =
       await import('@/lib/services/orgHostedModelResolutionService');
-    vi.spyOn(orgHostedModelResolutionService, 'readOrgLayer').mockRejectedValue(new Error('tier'));
+    vi.spyOn(orgHostedModelResolutionService, 'openGate').mockRejectedValue(new Error('tier'));
     expect(
       await hostedRunPickerService.readCardResolutions([item.identifier], ctxFor(fx)),
     ).toMatchObject({ cards: { [item.identifier]: { resolved: null, review: null } } });

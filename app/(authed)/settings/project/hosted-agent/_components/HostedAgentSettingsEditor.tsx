@@ -1,100 +1,80 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Cloud, Info, Lock, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react';
+import { Cloud, Info, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { Combobox } from '@/components/ui/Combobox';
-import { Pill } from '@/components/ui/Pill';
 import { useToast } from '@/components/ui/Toast';
 import { SettingsCard } from '@/components/settings/SettingsCard';
-import { WORK_ITEM_DIFFICULTIES } from '@/lib/issues/difficulty';
-import { resolveHostedModel, type HostedModelOffer } from '@/lib/hosted/resolveHostedModel';
-import type { WorkItemDifficultyDto } from '@/lib/dto/workItems';
-import type { ProjectHostedAgentSettingsDto } from '@/lib/dto/projectHostedAgentSettings';
+import {
+  changedModels,
+  ModelCallout,
+  ProjectModelGroupHead,
+  ProjectModelLockedPanel,
+  ProjectModelRow,
+  ProjectModelUnavailable,
+  type StagedModels,
+} from '@/components/settings/ProjectModelRows';
+import type {
+  ProjectHostedAgentSettingsDto,
+  ProjectModelKeyDto,
+  ProjectModelListDto,
+  ProjectModelRowDto,
+} from '@/lib/dto/projectHostedAgentSettings';
 
-// HostedAgentSettingsEditor (Story MOTIR-6989 · MOTIR-6995) — the Hosted agent
-// settings room, per `design/settings/hosted-agent.mock.html` and
-// `design/settings/design-notes.md` § Hosted agent room (MOTIR-6991).
+// HostedAgentSettingsEditor (Story MOTIR-6989 · MOTIR-6995, widened by MOTIR-12498)
+// — the Motir agent room's model card, per `design/settings/hosted-agent.mock.html`
+// and its delta `hosted-agent--model-overrides.mock.html` (design MOTIR-12497,
+// `design/settings/design-notes.md` § Project model overrides).
 //
-// A client ISLAND over `GET / PATCH /api/projects/[key]/hosted-agent-settings`
-// (MOTIR-6993). It reads on mount rather than being seeded by the server, because
-// the room's loading and unavailable states ARE the read: the offered list and
-// the platform defaults are motir-ai's, read fresh on every call, and *Try again*
-// re-asks without re-running the page.
+// A client ISLAND over `GET / PATCH /api/projects/[key]/hosted-agent-settings`. It
+// reads on mount rather than being seeded by the server, because the card's
+// loading, locked and unreadable faces ARE the read: the offers, the tier and the
+// effective models are read fresh on every call, and *Try again* re-asks without
+// re-running the page.
 //
-// One row per difficulty, easiest first. Each row shows the EFFECTIVE model — the
-// select never shows a model a run would not use — and its source, computed by
-// `resolveHostedModel`, the one rule the start path and the Run hosted picker
-// also call. Picking a row's own platform default IS a reset (no override is
-// stored), so *Override* always means "different from the default".
+// Nine rows in two groups: Motir AI (Guide · Debug · Ask, the planning-model list)
+// and Run-side (Review agent, the four difficulty levels, Design run, the run-model
+// list). Planning is on the AI planning room. ONE face for the card: unreadable
+// beats locked beats ready, so a split between the two lists shows locked.
 //
-// The Save is explicit (the AI planning room's footer): changes are staged,
-// *Save changes* PATCHes only the levels that differ, and the response IS the
-// confirmation — it replaces the committed state in place, never a
-// `router.refresh()` (CLAUDE.md § page state, case 1).
-//
-// Colour strictly `--el-*`; shape through the element tokens. Every text ink on a
-// non-white surface is `--el-text-secondary` / `--el-text-identifier` /
-// `--el-text-strong` (design § Contrast).
+// The Save is explicit: changes are staged, *Save changes* PATCHes only the keys
+// that differ, and the response IS the confirmation — it replaces the read in
+// place, never a `router.refresh()` (CLAUDE.md § page state, case 1).
 
-type Level = WorkItemDifficultyDto;
-type Overrides = Record<Level, string | null>;
+const ASSIST_KEYS = ['guide', 'debug', 'ask'] as const;
+const LEVEL_KEYS = ['trivial', 'low', 'medium', 'high'] as const;
 
 type Load =
   | { state: 'loading' }
-  | { state: 'unavailable' }
-  | { state: 'ready'; dto: ProjectHostedAgentSettingsDto };
+  | { state: 'failed' }
+  | { state: 'ok'; dto: ProjectHostedAgentSettingsDto };
 
-/** The DTO's stored overrides, keyed by level. */
-export function overridesOf(dto: ProjectHostedAgentSettingsDto): Overrides {
-  const out = { trivial: null, low: null, medium: null, high: null } as Overrides;
-  for (const row of dto.levels) out[row.level] = row.override;
-  return out;
-}
+type Face =
+  | { face: 'loading' }
+  | { face: 'unavailable' }
+  | { face: 'locked'; keptChoices: boolean }
+  | {
+      face: 'ready';
+      assist: Extract<ProjectModelListDto, { state: 'ready' }>;
+      runs: Extract<ProjectModelListDto, { state: 'ready' }>;
+    };
 
-/** The DTO → the offer `resolveHostedModel` reads (motir-ai's single default is
- *  recovered from the no-difficulty answer, which resolves to it when offered). */
-export function offerOf(dto: ProjectHostedAgentSettingsDto): HostedModelOffer {
-  const defaultsByDifficulty = { trivial: null, low: null, medium: null, high: null } as Overrides;
-  for (const row of dto.levels) defaultsByDifficulty[row.level] = row.platformDefault;
-  return {
-    models: dto.offeredModels,
-    default: dto.noDifficulty.source === 'platform_default' ? dto.noDifficulty.effective : null,
-    defaultsByDifficulty,
-    // The room resolves non-design leaves only, so neither run-side default applies.
-    reviewAgentDefault: null,
-    designRunDefault: null,
-  };
-}
-
-/** What one row shows for a working set of overrides. Exported for the test. */
-export function rowView(dto: ProjectHostedAgentSettingsDto, overrides: Overrides, level: Level) {
-  const offer = offerOf(dto);
-  const override = overrides[level];
-  // `platformDefault` already folds in the organisation's choice (MOTIR-10843), so
-  // the org layer is not passed a second time.
-  const resolved = resolveHostedModel({
-    difficulty: level,
-    overrides,
-    offered: offer,
-    org: null,
-    design: false,
-  });
-  return {
-    effective: resolved?.model ?? null,
-    isOverride: resolved?.source === 'override',
-    /** A stored override exists (offered or withdrawn) — Reset is offered. */
-    hasOverride: override !== null,
-    /** The stored override is no longer offered. */
-    withdrawn: override !== null && !offer.models.includes(override),
-    override,
-    platformDefault: offer.defaultsByDifficulty[level],
-  };
-}
-
-function sameOverrides(a: Overrides, b: Overrides): boolean {
-  return WORK_ITEM_DIFFICULTIES.every((level) => a[level] === b[level]);
+/** The card's one face from its two lists. Exported for the test. */
+export function faceOf(load: Load): Face {
+  if (load.state === 'loading') return { face: 'loading' };
+  if (load.state === 'failed') return { face: 'unavailable' };
+  const { assist, runs } = load.dto;
+  if (assist.state === 'unreadable' || runs.state === 'unreadable') return { face: 'unavailable' };
+  if (assist.state === 'locked' || runs.state === 'locked') {
+    return {
+      face: 'locked',
+      keptChoices:
+        (assist.state === 'locked' && assist.keptChoices) ||
+        (runs.state === 'locked' && runs.keptChoices),
+    };
+  }
+  return { face: 'ready', assist, runs };
 }
 
 export function HostedAgentSettingsEditor({
@@ -103,46 +83,42 @@ export function HostedAgentSettingsEditor({
 }: {
   projectKey: string;
   /** Whether the actor holds the room's WRITE key (`ai:configure`), read off the
-   *  registry entry by the page. Without it the room is read-only (panel 5). */
+   *  registry entry by the page. Without it the card is read-only. */
   canConfigure: boolean;
 }) {
   const t = useTranslations('settings');
   const tc = useTranslations('common');
   const tl = useTranslations('labels');
   const tp = useTranslations('runs.hosted.picker');
+  const tOrg = useTranslations('settings.organization.aiModels');
   const { toast } = useToast();
 
   const [load, setLoad] = useState<Load>({ state: 'loading' });
-  const [committed, setCommitted] = useState<Overrides | null>(null);
-  const [working, setWorking] = useState<Overrides | null>(null);
+  const [staged, setStaged] = useState<StagedModels>({});
   const [saving, setSaving] = useState(false);
   // A read resolving after a newer one (Try again pressed twice) never lands.
   const readSeq = useRef(0);
 
-  // The read itself. It sets state only in its callbacks, so the mount effect
-  // below can start it; `retry` shows the loading face first.
+  const url = `/api/projects/${encodeURIComponent(projectKey)}/hosted-agent-settings`;
+
   const read = useCallback(() => {
     const seq = ++readSeq.current;
-    void fetch(`/api/projects/${encodeURIComponent(projectKey)}/hosted-agent-settings`, {
-      headers: { accept: 'application/json' },
-    })
+    void fetch(url, { headers: { accept: 'application/json' } })
       .then(async (res) => {
         if (seq !== readSeq.current) return;
         if (!res.ok) {
-          setLoad({ state: 'unavailable' });
+          setLoad({ state: 'failed' });
           return;
         }
         const dto = (await res.json()) as ProjectHostedAgentSettingsDto;
         if (seq !== readSeq.current) return;
-        const stored = overridesOf(dto);
-        setCommitted(stored);
-        setWorking(stored);
-        setLoad({ state: 'ready', dto });
+        setStaged({});
+        setLoad({ state: 'ok', dto });
       })
       .catch(() => {
-        if (seq === readSeq.current) setLoad({ state: 'unavailable' });
+        if (seq === readSeq.current) setLoad({ state: 'failed' });
       });
-  }, [projectKey]);
+  }, [url]);
 
   useEffect(() => {
     read();
@@ -153,45 +129,28 @@ export function HostedAgentSettingsEditor({
     read();
   }, [read]);
 
-  const levelLabel = useCallback((level: Level) => tl(`difficulty.${level}`), [tl]);
+  const face = faceOf(load);
+  const dto = load.state === 'ok' ? load.dto : null;
+  const orgName = dto?.organization.name ?? '';
+  const ready = face.face === 'ready' ? face : null;
+  const rows: ProjectModelRowDto[] = ready ? [...ready.assist.rows, ...ready.runs.rows] : [];
+  const runsEmpty = ready !== null && ready.runs.offered.length === 0;
+  const editable = ready !== null && canConfigure && ready.runs.canEdit;
+  const changes = changedModels(rows, staged);
+  const dirty = Object.keys(changes).length > 0;
 
-  const dto = load.state === 'ready' ? load.dto : null;
-  const empty = dto !== null && dto.offeredModels.length === 0;
-  const editable = dto !== null && !empty && canConfigure;
-  const dirty = committed !== null && working !== null && !sameOverrides(working, committed);
-
-  const choose = useCallback(
-    (level: Level, model: string) => {
-      if (!dto) return;
-      const platformDefault = offerOf(dto).defaultsByDifficulty[level];
-      // Picking the row's own platform default IS a reset: an override never
-      // names the model it overrides.
-      setWorking((prev) =>
-        prev ? { ...prev, [level]: model === platformDefault ? null : model } : prev,
-      );
-    },
-    [dto],
-  );
-
-  const reset = useCallback((level: Level) => {
-    setWorking((prev) => (prev ? { ...prev, [level]: null } : prev));
+  const choose = useCallback((key: ProjectModelKeyDto, model: string | null) => {
+    setStaged((prev) => ({ ...prev, [key]: model }));
   }, []);
 
-  const cancel = useCallback(() => setWorking(committed), [committed]);
+  const cancel = useCallback(() => setStaged({}), []);
 
-  const save = useCallback(() => {
-    if (!editable || !committed || !working || !dirty || saving) return;
-    const prev = committed;
-    const next = working;
-    const patch: Partial<Overrides> = {};
-    for (const level of WORK_ITEM_DIFFICULTIES) {
-      if (next[level] !== prev[level]) patch[level] = next[level];
-    }
-    // Optimistic: the committed snapshot flips now and reverts on a failure.
-    setCommitted(next);
+  // A plain function: the React Compiler memoizes it (a manual useCallback over the
+  // derived `changes` could not be preserved).
+  const save = () => {
+    if (!editable || !dirty || saving) return;
     setSaving(true);
     const failed = () => {
-      setCommitted(prev);
       setSaving(false);
       toast({
         variant: 'error',
@@ -199,23 +158,20 @@ export function HostedAgentSettingsEditor({
         description: t('hostedAgent.saveError'),
       });
     };
-    void fetch(`/api/projects/${encodeURIComponent(projectKey)}/hosted-agent-settings`, {
+    void fetch(url, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify(patch),
+      body: JSON.stringify(changes),
     })
       .then(async (res) => {
         if (!res.ok) {
           failed();
           return;
         }
-        // The response IS the confirmation, and the authoritative state: apply it
-        // in place (never a refresh — the cells keep their value).
+        // The response IS the confirmation and the authoritative read.
         const saved = (await res.json()) as ProjectHostedAgentSettingsDto;
-        const stored = overridesOf(saved);
-        setCommitted(stored);
-        setWorking(stored);
-        setLoad({ state: 'ready', dto: saved });
+        setStaged({});
+        setLoad({ state: 'ok', dto: saved });
         setSaving(false);
         toast({
           variant: 'success',
@@ -224,37 +180,48 @@ export function HostedAgentSettingsEditor({
         });
       })
       .catch(failed);
-  }, [editable, committed, working, dirty, saving, projectKey, t, toast]);
+  };
 
-  const options = useMemo(() => {
-    if (!dto) return [];
-    return dto.offered.map((m) => ({
-      value: m.id,
-      label: m.id,
-      secondary: m.provider || undefined,
-    }));
-  }, [dto]);
+  const rowFor = (
+    key: ProjectModelKeyDto,
+    list: Extract<ProjectModelListDto, { state: 'ready' }> | null,
+    name: string,
+    desc: string | null,
+    indent = false,
+  ) => (
+    <ProjectModelRow
+      key={key}
+      ns="settings.hostedAgent"
+      testIdPrefix="hosted-agent"
+      name={name}
+      desc={desc}
+      indent={indent}
+      row={list?.rows.find((r) => r.key === key)}
+      offered={list?.offered ?? []}
+      staged={staged[key]}
+      orgName={orgName}
+      editable={editable && (list?.offered.length ?? 0) > 0}
+      saving={saving}
+      onChange={(model) => choose(key, model)}
+      emptyPlaceholder={tp('emptyTrigger')}
+    />
+  );
 
-  const placeholder =
-    load.state === 'loading'
-      ? tp('loadingTrigger')
-      : load.state === 'unavailable'
-        ? tp('unavailableTrigger')
-        : empty
-          ? tp('emptyTrigger')
-          : undefined;
+  const fnName = (key: string) => tOrg(`fn.${key}.name` as never);
+  const fnDesc = (key: string) => tOrg(`fn.${key}.desc` as never);
+  const showRows = face.face === 'loading' || face.face === 'ready';
 
   return (
     <SettingsCard
       testId="hosted-agent-settings"
       icon={<Cloud className="size-[17px]" aria-hidden />}
       title={t('hostedAgent.card.title')}
-      subtitle={t('hostedAgent.card.subtitle')}
+      subtitle={dto ? t('hostedAgent.card.subtitle', { org: orgName }) : undefined}
       footer={
         editable ? (
-          <div className="bg-(--el-surface-soft) border-(--el-border-soft) flex items-center justify-end gap-2.5 border-t px-(--spacing-card-padding) py-3.5">
+          <div className="flex items-center justify-end gap-2.5 border-t border-(--el-border-soft) bg-(--el-surface-soft) px-(--spacing-card-padding) py-3.5">
             <span
-              className="text-(--el-text-secondary) mr-auto text-xs"
+              className="mr-auto text-xs text-(--el-text-secondary)"
               data-testid="hosted-agent-footer-hint"
             >
               {dirty ? t('aiPlanning.footer.dirtyHint') : null}
@@ -275,159 +242,94 @@ export function HostedAgentSettingsEditor({
         ) : null
       }
     >
-      {!canConfigure ? (
-        <Callout
+      {!canConfigure && face.face !== 'locked' ? (
+        <ModelCallout
           tint="plain"
           icon={<Lock className="size-[15px]" aria-hidden />}
           testId="hosted-agent-readonly-banner"
         >
           {t('hostedAgent.readOnlyBanner')}
-        </Callout>
+        </ModelCallout>
       ) : null}
 
-      {load.state === 'unavailable' ? (
-        <Callout
-          tint="peach"
-          role="status"
-          icon={<TriangleAlert className="size-[15px]" aria-hidden />}
+      {face.face === 'unavailable' ? (
+        <ProjectModelUnavailable
+          body={t('hostedAgent.unavailableBody')}
+          retryLabel={tp('retry')}
+          onRetry={retry}
           testId="hosted-agent-unavailable"
-        >
-          <span className="block">{t('hostedAgent.unavailableBody')}</span>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="mt-2"
-            leftIcon={<RefreshCw className="size-[13px]" aria-hidden />}
-            onClick={retry}
-            data-testid="hosted-agent-retry"
-          >
-            {tp('retry')}
-          </Button>
-        </Callout>
+        />
       ) : null}
 
-      {empty ? (
-        <Callout
+      {face.face === 'locked' && dto ? (
+        <ProjectModelLockedPanel
+          ns="settings.hostedAgent"
+          testId="hosted-agent-locked"
+          orgName={orgName}
+          planName={dto.organization.planName}
+          keptChoices={face.keptChoices}
+        />
+      ) : null}
+
+      {runsEmpty ? (
+        <ModelCallout
           tint="plain"
           role="status"
           icon={<Info className="size-[15px]" aria-hidden />}
           testId="hosted-agent-empty"
         >
           {t('hostedAgent.emptyBody')}
-        </Callout>
+        </ModelCallout>
       ) : null}
 
-      <div className="@container">
-        <div
-          className="text-(--el-text-eyebrow) border-(--el-border) hidden grid-cols-[6.5rem_minmax(0,18rem)_minmax(0,1fr)] gap-x-4 border-b pb-2 font-mono text-[11px] font-semibold tracking-[0.06em] uppercase @lg:grid"
-          aria-hidden
-        >
-          <span>{t('hostedAgent.col.difficulty')}</span>
-          <span>{t('hostedAgent.col.model')}</span>
-          <span>{t('hostedAgent.col.source')}</span>
-        </div>
-        <ul className="m-0 flex list-none flex-col p-0">
-          {WORK_ITEM_DIFFICULTIES.map((level) => {
-            const view = dto && !empty && working ? rowView(dto, working, level) : null;
-            const difficulty = levelLabel(level);
-            return (
+      {showRows ? (
+        <div className="@container flex flex-col gap-4" aria-busy={face.face === 'loading'}>
+          <div
+            className="hidden grid-cols-[minmax(0,10rem)_minmax(0,15rem)_minmax(0,1fr)] gap-x-4 font-mono text-[11px] font-semibold tracking-[0.06em] text-(--el-text-eyebrow) uppercase @lg:grid"
+            aria-hidden
+          >
+            <span>{t('hostedAgent.col.function')}</span>
+            <span>{t('hostedAgent.col.model')}</span>
+            <span>{t('hostedAgent.col.source')}</span>
+          </div>
+          <div className="flex flex-col">
+            <ProjectModelGroupHead
+              title={t('hostedAgent.group.assist.title')}
+              list={t('hostedAgent.group.assist.list')}
+            />
+            <ul className="m-0 flex list-none flex-col p-0">
+              {ASSIST_KEYS.map((key) =>
+                rowFor(key, ready?.assist ?? null, fnName(key), fnDesc(key)),
+              )}
+            </ul>
+          </div>
+          <div className="flex flex-col">
+            <ProjectModelGroupHead
+              title={tOrg('group.runs.title')}
+              list={tOrg('group.runs.list')}
+            />
+            <ul className="m-0 flex list-none flex-col p-0">
+              {rowFor('review', ready?.runs ?? null, fnName('review'), fnDesc('review'))}
               <li
-                key={level}
-                data-testid={`hosted-agent-row-${level}`}
-                className="border-(--el-border-soft) grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 border-b py-3 [grid-template-areas:'diff_src'_'cbx_cbx'] @lg:grid-cols-[6.5rem_minmax(0,18rem)_minmax(0,1fr)] @lg:[grid-template-areas:'diff_cbx_src']"
+                data-testid="hosted-agent-agent-run"
+                className="flex flex-col gap-0.5 border-b border-(--el-border-soft) pt-3 pb-1"
               >
-                <span className="flex min-h-(--height-control) items-center text-sm font-medium text-(--el-text) [grid-area:diff]">
-                  {difficulty}
+                <span className="text-sm font-medium text-(--el-text)">
+                  {tOrg('agentRun.name')}
                 </span>
-                <div className="min-w-0 [grid-area:cbx]">
-                  <Combobox
-                    options={
-                      view
-                        ? options.map((o) =>
-                            o.value === view.platformDefault
-                              ? {
-                                  ...o,
-                                  description: t('hostedAgent.optionDefault', { difficulty }),
-                                }
-                              : o,
-                          )
-                        : []
-                    }
-                    value={view?.effective ?? null}
-                    onChange={(model) => choose(level, model)}
-                    label={t('hostedAgent.modelFor', { difficulty })}
-                    placeholder={placeholder}
-                    searchable={false}
-                    disabled={!editable || saving}
-                  />
-                </div>
-                <div className="flex min-h-(--height-control) flex-wrap items-center justify-end gap-2 [grid-area:src] @lg:justify-start">
-                  {load.state === 'loading' ? (
-                    <span
-                      className="bg-(--el-muted) block h-5 w-24 rounded-(--radius-badge)"
-                      aria-hidden
-                      data-testid={`hosted-agent-skeleton-${level}`}
-                    />
-                  ) : view ? (
-                    <>
-                      {view.isOverride ? (
-                        <Pill
-                          className="border-transparent bg-(--el-tint-lavender) text-(--el-text-strong)"
-                          data-testid={`hosted-agent-source-${level}`}
-                        >
-                          {t('hostedAgent.source.override')}
-                        </Pill>
-                      ) : (
-                        <Pill tone="neutral" data-testid={`hosted-agent-source-${level}`}>
-                          {t('hostedAgent.source.default')}
-                        </Pill>
-                      )}
-                      {editable && view.hasOverride ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          leftIcon={
-                            <RotateCcw className="size-[14px] text-(--el-icon-muted)" aria-hidden />
-                          }
-                          onClick={() => reset(level)}
-                          disabled={saving}
-                          data-testid={`hosted-agent-reset-${level}`}
-                        >
-                          {t('hostedAgent.reset')}
-                        </Button>
-                      ) : null}
-                    </>
-                  ) : null}
-                </div>
-                {view?.withdrawn && view.override ? (
-                  <p
-                    role="note"
-                    data-testid={`hosted-agent-withdrawn-${level}`}
-                    className="col-span-full m-0 flex items-start gap-2 text-[12.5px] leading-normal text-(--el-text) @lg:col-start-2"
-                  >
-                    <TriangleAlert
-                      className="mt-0.5 size-[13px] shrink-0 text-(--el-warning)"
-                      aria-hidden
-                    />
-                    <span>
-                      {t.rich('hostedAgent.withdrawn', {
-                        model: view.override,
-                        difficulty,
-                        id: (chunks) => (
-                          <s className="font-mono text-(--el-text-secondary)">{chunks}</s>
-                        ),
-                      })}
-                    </span>
-                  </p>
-                ) : null}
+                <span className="text-xs text-(--el-text-secondary)">{tOrg('agentRun.desc')}</span>
               </li>
-            );
-          })}
-        </ul>
-      </div>
+              {LEVEL_KEYS.map((key) =>
+                rowFor(key, ready?.runs ?? null, tl(`difficulty.${key}`), null, true),
+              )}
+              {rowFor('design', ready?.runs ?? null, fnName('design'), fnDesc('design'))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
 
-      {dto && !empty && dto.noDifficulty.effective ? (
-        <Callout
+      {ready && !runsEmpty && dto?.noDifficulty?.effective ? (
+        <ModelCallout
           tint="plain"
           icon={<Info className="size-[15px]" aria-hidden />}
           testId="hosted-agent-no-difficulty"
@@ -437,7 +339,20 @@ export function HostedAgentSettingsEditor({
             id: (chunks) => <MonoId>{chunks}</MonoId>,
             b: (chunks) => <strong className="font-semibold">{chunks}</strong>,
           })}
-        </Callout>
+        </ModelCallout>
+      ) : null}
+
+      {ready ? (
+        <ModelCallout
+          tint="plain"
+          icon={<Info className="size-[15px]" aria-hidden />}
+          testId="hosted-agent-precedence"
+        >
+          {t.rich('hostedAgent.precedence', {
+            org: orgName,
+            b: (chunks) => <b className="font-semibold text-(--el-text)">{chunks}</b>,
+          })}
+        </ModelCallout>
       ) : null}
     </SettingsCard>
   );
@@ -445,36 +360,4 @@ export function HostedAgentSettingsEditor({
 
 function MonoId({ children }: { children: ReactNode }) {
   return <span className="font-mono text-(--el-text-identifier)">{children}</span>;
-}
-
-// ── Callout — the AI planning room's box, two of its tints ────────────────────
-
-function Callout({
-  tint,
-  icon,
-  children,
-  testId,
-  role,
-}: {
-  tint: 'peach' | 'plain';
-  icon: ReactNode;
-  children: ReactNode;
-  testId?: string;
-  role?: 'status';
-}) {
-  const surface =
-    tint === 'peach'
-      ? 'bg-(--el-tint-peach) border-(--el-border-soft) text-(--el-text-strong)'
-      : 'bg-(--el-surface) border-(--el-border) text-(--el-text-secondary)';
-  const iconTone = tint === 'peach' ? 'text-(--el-warning)' : 'text-(--el-icon-muted)';
-  return (
-    <div
-      data-testid={testId}
-      {...(role ? { role } : {})}
-      className={`flex gap-2.5 rounded-(--radius-card) border px-(--spacing-card-padding-12) py-(--spacing-card-padding-8) text-xs leading-relaxed ${surface}`}
-    >
-      <span className={`mt-px shrink-0 ${iconTone}`}>{icon}</span>
-      <span>{children}</span>
-    </div>
-  );
 }

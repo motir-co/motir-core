@@ -113,6 +113,15 @@ const fetchStub = vi.fn(async (url: string, init?: RequestInit) => {
       models: OFFER,
     });
   }
+  // A project's own choices apply while its org qualifies (MOTIR-12498): Pro here.
+  if (url.endsWith('/v1/admin/orgs/tiers')) {
+    const { coreOrganizationIds } = JSON.parse(String(init?.body)) as {
+      coreOrganizationIds: string[];
+    };
+    return json({
+      orgs: coreOrganizationIds.map((id) => ({ coreOrganizationId: id, tierKey: 'pro' })),
+    });
+  }
   if (url.endsWith('/v1/planner-model-settings')) return json({ settings: [], offered: [] });
   if (url.endsWith('/v1/planner-model-list') && init?.method === 'PUT') {
     return json({ entries: [] });

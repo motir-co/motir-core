@@ -3875,6 +3875,41 @@
         "errorGeneric": "処理できなかったため、何も変更されていません。しばらくしてからもう一度お試しください。",
         "factSwitchedOffBy": "オフにした人",
         "factKeptBy": "維持した人"
+      },
+      "models": {
+        "card": {
+          "title": "計画モデル",
+          "subtitle": "このプロジェクトで上書きしない限り、計画には {org} の選択、またはプラットフォームのデフォルトが使われます。"
+        },
+        "precedence": "<b>このプロジェクトを計画するモデル</b>は最初に一致したものが優先されます：このプロジェクトの選択 → {org} の選択 → プラットフォームのデフォルト。",
+        "unavailableBody": "Motir AI に接続できないため、計画モデルを表示も変更もできません。何も変更されていません。このページのほかの設定は引き続き保存できます。",
+        "modelFor": "{function} のモデル",
+        "source": {
+          "override": "プロジェクトの上書き",
+          "org": "組織から継承",
+          "default": "プラットフォームのデフォルトを継承",
+          "byDifficulty": "難易度に従う"
+        },
+        "optionInheritedOrg": "{org} から継承",
+        "optionInheritedPlatform": "プラットフォームのデフォルト",
+        "byDifficulty": "作業項目の難易度に従う",
+        "reset": "継承に戻す",
+        "resetAria": "{function} を継承に戻す",
+        "staged": "まだ保存されていません",
+        "withdrawnChip": "提供終了",
+        "withdrawn": {
+          "org": "このプロジェクトの選択 <id>{model}</id> は提供されなくなったため、{function} は {org} の選択 <mono>{fallback}</mono> を使います。消去するには継承に戻してください。",
+          "platform": "このプロジェクトの選択 <id>{model}</id> は提供されなくなったため、{function} はプラットフォームのデフォルト <mono>{fallback}</mono> を使います。消去するには継承に戻してください。",
+          "orgRead": "このプロジェクトの選択 <id>{model}</id> は提供されなくなったため、プロジェクト管理者が戻すまで {function} は {org} の選択 <mono>{fallback}</mono> を使います。",
+          "platformRead": "このプロジェクトの選択 <id>{model}</id> は提供されなくなったため、プロジェクト管理者が戻すまで {function} はプラットフォームのデフォルト <mono>{fallback}</mono> を使います。"
+        },
+        "locked": {
+          "title": "モデルの選択は Pro 以上のプランの機能です",
+          "body": "{org} は {plan} プランです。Pro 以上では、プロジェクト管理者がこのプロジェクトを計画するモデルを選べます。それまでは、プラットフォームのデフォルトで計画します。",
+          "bodyNoPlan": "Pro 以上では、プロジェクト管理者がこのプロジェクトを計画するモデルを選べます。それまでは、プラットフォームのデフォルトで計画します。",
+          "notApplying": "このプロジェクトの保存済みの選択は保持されます。{org} が Pro 以上に移行すると再び適用されます。",
+          "whoChanges": "{org} のオーナーまたは管理者がプランを変更できます。"
+        }
       }
     },
     "translation": {
@@ -3934,27 +3969,33 @@
     },
     "hostedAgent": {
       "title": "Motir エージェント",
-      "pageDescription": "Motir エージェントの実行で使用するモデルです。「実行」ボタンは作業項目の難易度からモデルを事前選択しますが、実行を開始する人は別のモデルを選ぶこともできます。",
+      "pageDescription": "このプロジェクトで Motir AI と Motir エージェントの実行が使うモデルです。「実行」ボタンは作業項目の難易度から実行のモデルを事前に選択します。実行を開始する人は別のモデルを選ぶこともできます。",
       "card": {
-        "title": "難易度別のモデル",
-        "subtitle": "上書きしない限り、各難易度はプラットフォームのデフォルトで実行されます。親作業項目は、配下の末端項目のうち最も高い難易度のモデルを使用します。"
+        "title": "機能別のモデル",
+        "subtitle": "このプロジェクトで上書きしない限り、各機能には {org} の選択、またはプラットフォームのデフォルトが使われます。"
       },
       "col": {
-        "difficulty": "難易度",
+        "function": "機能",
         "model": "モデル",
         "source": "設定元"
       },
-      "modelFor": "{difficulty} のモデル",
+      "modelFor": "{function} のモデル",
       "source": {
-        "default": "プラットフォームのデフォルト",
-        "override": "上書き"
+        "override": "プロジェクトの上書き",
+        "org": "組織から継承",
+        "default": "プラットフォームのデフォルトを継承",
+        "byDifficulty": "難易度に従う"
       },
-      "optionDefault": "{difficulty} のプラットフォームのデフォルト",
-      "reset": "デフォルトに戻す",
-      "withdrawn": "保存されたモデル <id>{model}</id> は提供されなくなったため、{difficulty} の実行にはプラットフォームのデフォルトが使用されます。クリアするにはデフォルトに戻してください。",
+      "reset": "継承に戻す",
+      "withdrawn": {
+        "org": "このプロジェクトの選択 <id>{model}</id> は提供されなくなったため、{function} は {org} の選択 <mono>{fallback}</mono> を使います。消去するには継承に戻してください。",
+        "platform": "このプロジェクトの選択 <id>{model}</id> は提供されなくなったため、{function} はプラットフォームのデフォルト <mono>{fallback}</mono> を使います。消去するには継承に戻してください。",
+        "orgRead": "このプロジェクトの選択 <id>{model}</id> は提供されなくなったため、プロジェクト管理者が戻すまで {function} は {org} の選択 <mono>{fallback}</mono> を使います。",
+        "platformRead": "このプロジェクトの選択 <id>{model}</id> は提供されなくなったため、プロジェクト管理者が戻すまで {function} はプラットフォームのデフォルト <mono>{fallback}</mono> を使います。"
+      },
       "noDifficulty": "難易度のない作業項目は、プラットフォームのデフォルトである <id>{model}</id>（「実行」の選択肢で<b>デフォルト</b>と表示されるモデル）で実行されます。",
       "readOnlyBanner": "Motir エージェントの設定を変更できるのはプロジェクト管理者だけです。",
-      "unavailableBody": "Motir AI に接続できないため、現在 Motir エージェントのモデルを表示・変更できません。応答があるまで Motir エージェントの実行はオフです。",
+      "unavailableBody": "Motir AI に接続できないため、モデルは表示されず、変更もできません。何も変更されていません。",
       "emptyBody": "現在、Motir エージェントで作業項目を実行できるモデルがないため、選択できるものはありません。",
       "savedTitle": "Motir エージェントの設定を保存しました",
       "savedDesc": "新しい Motir エージェントの実行では、これらのモデルが使用されます。",
@@ -3963,6 +4004,26 @@
       "autoFix": {
         "label": "プルリクエストが赤になったら、作業項目自身のエージェントで修正する。",
         "help": "プルリクエストが赤になり、作業項目の前回の実行がサインイン済みで稼働中のエージェントで行われていた場合、Motir はそのエージェントで修正を開始します。オフ（既定）のときは、何も自動では開始されません。"
+      },
+      "group": {
+        "assist": {
+          "title": "Motir AI",
+          "list": "Guide、Debug、Ask。プラットフォームの計画モデル一覧から選択します"
+        }
+      },
+      "optionInheritedOrg": "{org} から継承",
+      "optionInheritedPlatform": "プラットフォームのデフォルト",
+      "byDifficulty": "作業項目の難易度に従う",
+      "resetAria": "{function} を継承に戻す",
+      "staged": "まだ保存されていません",
+      "withdrawnChip": "提供終了",
+      "precedence": "<b>ジョブが使うモデル</b>は最初に一致したものが優先されます：「実行」での本人の選択（実行のみ）→ このプロジェクトの選択 → {org} の選択 → プラットフォームのデフォルト。",
+      "locked": {
+        "title": "モデルの選択は Pro 以上のプランの機能です",
+        "body": "{org} は {plan} プランです。Pro 以上では、プロジェクト管理者がこのプロジェクトで Motir AI の各機能と各実行が使うモデルを選べます。それまでは、このプロジェクトはプラットフォームのデフォルトを使います。",
+        "bodyNoPlan": "Pro 以上では、プロジェクト管理者がこのプロジェクトで Motir AI の各機能と各実行が使うモデルを選べます。それまでは、このプロジェクトはプラットフォームのデフォルトを使います。",
+        "notApplying": "このプロジェクトの保存済みの選択は保持されます。{org} が Pro 以上に移行すると再び適用されます。",
+        "whoChanges": "{org} のオーナーまたは管理者がプランを変更できます。"
       }
     },
     "connectedApps": {
@@ -16590,10 +16651,13 @@
         "overrideFromLeaves": "末端項目の中で最も高い難易度である <b>{difficulty}</b> に対するプロジェクトの上書き設定",
         "orgLevel": "<b>{difficulty}</b> に対する組織の既定",
         "orgLevelFromLeaves": "末端項目の中で最も高い難易度である <b>{difficulty}</b> に対する組織の既定",
+        "projectDesign": "<b>プロジェクトのデザイン実行モデル</b>：デザイン項目",
+        "projectDesignFromLeaves": "<b>プロジェクトのデザイン実行モデル</b>：未完了の末端項目がすべてデザイン項目",
         "orgDesign": "<b>組織のデザイン実行モデル</b>：デザイン項目",
         "orgDesignFromLeaves": "<b>組織のデザイン実行モデル</b>：未完了の末端項目がすべてデザイン項目",
         "platformDesign": "<b>デザイン実行モデル</b>：デザイン項目",
         "platformDesignFromLeaves": "<b>デザイン実行モデル</b>：未完了の末端項目がすべてデザイン項目",
+        "projectReview": "<b>プロジェクトのレビューエージェントモデル</b>：レビュー",
         "orgReview": "<b>組織のレビューエージェントモデル</b>：レビュー",
         "platformReview": "<b>レビューエージェントモデル</b>：レビュー",
         "noCapacityTag": "容量なし",

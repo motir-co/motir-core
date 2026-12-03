@@ -124,14 +124,17 @@ async function leaf(
   return item;
 }
 
-describe('orgHostedModelResolutionService.readOrgLayer', () => {
+describe('orgHostedModelResolutionService.openGate', () => {
   it('an org that stored nothing has no layer and never asks for its tier', async () => {
     const fx = await makeWorkItemFixture();
-    expect(await orgHostedModelResolutionService.readOrgLayer(ctxFor(fx))).toEqual({
-      organizationId: fx.workspace.organizationId,
-      qualifies: false,
-      layer: null,
-    });
+    expect(await (await orgHostedModelResolutionService.openGate(ctxFor(fx))).layers(null)).toEqual(
+      {
+        organizationId: fx.workspace.organizationId,
+        qualifies: false,
+        layer: null,
+        project: null,
+      },
+    );
     expect(tierCalls).toBe(0);
   });
 
@@ -139,7 +142,7 @@ describe('orgHostedModelResolutionService.readOrgLayer', () => {
     const fx = await makeWorkItemFixture();
     await setOrg(fx, { isMeta: true, hostedModelHigh: FABLE, hostedReviewModel: GLM });
     tierAnswer = { status: 200, tierKey: 'free' };
-    const read = await orgHostedModelResolutionService.readOrgLayer(ctxFor(fx));
+    const read = await (await orgHostedModelResolutionService.openGate(ctxFor(fx))).layers(null);
     expect(read.qualifies).toBe(true);
     expect(read.layer).toEqual({
       levels: { trivial: null, low: null, medium: null, high: FABLE },
@@ -160,7 +163,7 @@ describe('orgHostedModelResolutionService.readOrgLayer', () => {
     ];
     for (const [answer, qualifies] of cases) {
       tierAnswer = answer;
-      const read = await orgHostedModelResolutionService.readOrgLayer(ctxFor(fx));
+      const read = await (await orgHostedModelResolutionService.openGate(ctxFor(fx))).layers(null);
       expect(read.qualifies).toBe(qualifies);
       expect(read.layer === null).toBe(!qualifies);
     }
@@ -201,7 +204,7 @@ describe('resolveForWorkItem with the org layer', () => {
     });
   });
 
-  it('a design leaf runs on the org design-run model, ahead of the project override', async () => {
+  it("a design leaf runs on the org design-run model, ahead of the project's LEVEL override", async () => {
     const fx = await makeWorkItemFixture();
     await setOrg(fx, { hostedDesignModel: FABLE });
     await service.update(fx.projectIdentifier, { low: GLM }, ctxFor(fx));
@@ -268,19 +271,32 @@ describe('the picker read and the project room', () => {
     const fx = await makeWorkItemFixture();
     await setOrg(fx, { hostedModelHigh: FABLE, hostedModelLow: 'withdrawn-model' });
     const dto = await service.get(fx.projectIdentifier, ctxFor(fx));
-    const level = (l: string) => dto.levels.find((x) => x.level === l)!;
+    if (dto.runs.state !== 'ready') throw new Error('runs not ready');
+    const rows = dto.runs.rows;
+    const level = (l: string) => rows.find((x) => x.key === l)!;
     expect(level('high')).toMatchObject({
-      platformDefault: FABLE,
-      inheritedFrom: 'organization',
-      effective: FABLE,
-      source: 'org_level',
+      inheritedModel: FABLE,
+      inheritedSource: 'org',
+      effectiveModel: FABLE,
+      effectiveSource: 'org',
     });
     // A withdrawn org value is skipped: the platform level shows through.
     expect(level('low')).toMatchObject({
-      platformDefault: SONNET,
-      inheritedFrom: 'platform',
-      source: 'platform_level',
+      inheritedModel: SONNET,
+      inheritedSource: 'platform',
+      effectiveSource: 'platform',
     });
-    expect(level('medium')).toMatchObject({ inheritedFrom: 'platform' });
+    expect(level('medium')).toMatchObject({ inheritedSource: 'platform' });
+  });
+
+  it('a project with its own choices asks for the tier even when the org stored none (MOTIR-12498)', async () => {
+    const fx = await makeWorkItemFixture();
+    await adminDb.project.update({ where: { id: fx.projectId }, data: { hostedModelHigh: GLM } });
+    const item = await leaf(fx, 'high', 'code');
+    expect(await service.resolveForWorkItem(item.id, ctxFor(fx))).toMatchObject({
+      model: GLM,
+      source: 'override',
+    });
+    expect(tierCalls).toBe(1);
   });
 });

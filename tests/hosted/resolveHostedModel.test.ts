@@ -7,6 +7,9 @@ import {
 } from '@/lib/hosted/resolveHostedModel';
 import { WORK_ITEM_DIFFICULTIES } from '@/lib/issues/difficulty';
 
+/** A project layer holding only per-level choices (MOTIR-12498's layer shape). */
+const proj = (levels: HostedModelsByDifficulty) => ({ levels, review: null, design: null });
+
 // THE RESOLVER (Story MOTIR-6989 · MOTIR-6993) — pure, so the whole precedence is
 // walked here: every level × {override offered, override withdrawn, no override}
 // × {level default offered, level default null}, plus a null difficulty and an
@@ -52,7 +55,7 @@ describe('resolveHostedModel — the precedence matrix', () => {
             org: null,
             design: false,
             difficulty: level,
-            overrides,
+            project: proj(overrides),
             offered: offerWith(levelDefault, level),
           });
           if (overrideCase === 'offered') {
@@ -74,7 +77,7 @@ describe('resolveHostedModel — the precedence matrix', () => {
         org: null,
         design: false,
         difficulty: 'low',
-        overrides,
+        project: proj(overrides),
         offered: offerWith(LEVEL, 'low'),
       }),
     ).toEqual({ model: LEVEL, source: 'platform_level' });
@@ -87,7 +90,7 @@ describe('resolveHostedModel — the precedence matrix', () => {
         org: null,
         design: false,
         difficulty: 'medium',
-        overrides: none(),
+        project: null,
         offered,
       }),
     ).toEqual({
@@ -109,7 +112,7 @@ describe('resolveHostedModel — the precedence matrix', () => {
         org: null,
         design: false,
         difficulty: 'high',
-        overrides: none(),
+        project: null,
         offered,
       }),
     ).toEqual({
@@ -135,7 +138,13 @@ describe('resolveHostedModel — a card with no difficulty', () => {
       designRunDefault: null,
     };
     expect(
-      resolveHostedModel({ org: null, design: false, difficulty: null, overrides, offered }),
+      resolveHostedModel({
+        org: null,
+        design: false,
+        difficulty: null,
+        project: proj(overrides),
+        offered,
+      }),
     ).toEqual({
       model: DEFAULT,
       source: 'platform_default',
@@ -155,7 +164,7 @@ describe('resolveHostedModel — a card with no difficulty', () => {
         org: null,
         design: false,
         difficulty: null,
-        overrides: none(),
+        project: null,
         offered,
       }),
     ).toEqual({
@@ -177,7 +186,13 @@ describe('resolveHostedModel — nothing offered', () => {
     const overrides = { ...none(), low: OVERRIDE };
     for (const difficulty of [...WORK_ITEM_DIFFICULTIES, null]) {
       expect(
-        resolveHostedModel({ org: null, design: false, difficulty, overrides, offered }),
+        resolveHostedModel({
+          org: null,
+          design: false,
+          difficulty,
+          project: proj(overrides),
+          offered,
+        }),
       ).toBeNull();
     }
   });

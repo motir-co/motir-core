@@ -6,19 +6,21 @@ import type { WorkItemDifficultyDto } from '@/lib/dto/workItems';
 // card's model.
 //
 // Pure: no I/O, no clock, no Prisma. The caller supplies what motir-ai offers
-// (narrowed to the run-model list), the project's four overrides, the
-// ORGANISATION's run-side layer (or null when the org does not qualify for its own
-// choices) and whether the card is a DESIGN run; the answer names the model and
-// WHY it won.
+// (narrowed to the run-model list), the PROJECT's run-side layer and the
+// ORGANISATION's (each null when the org does not qualify for model choice — the
+// project has no tier of its own, MOTIR-12498) and whether the card is a DESIGN run;
+// the answer names the model and WHY it won.
 //
 // Precedence, first set-and-offered value wins:
 //   DESIGN BRANCH — only for a design run (a design leaf, or a parent whose every
 //   unfinished leaf is a design card). The design-run model is its own function
 //   and replaces the difficulty mapping, so it comes before the project's
-//   per-difficulty override:
+//   per-difficulty override. A project's choice wins over its org's for every
+//   function (MOTIR-12498):
+//     0. `project_design`    — the project's design-run model;
 //     1. `org_design`        — the organisation's design-run model;
 //     2. `platform_design`   — motir-ai's platform design-run model.
-//   THEN THE DIFFICULTY RULE (every card; a design run with neither value set):
+//   THEN THE DIFFICULTY RULE (every card; a design run with none of them set):
 //     3. `override`          — the project's override for the level;
 //     4. `org_level`         — the organisation's default for the level;
 //     5. `platform_level`    — motir-ai's default for the level;
@@ -35,6 +37,7 @@ export type HostedModelsByDifficulty = Record<WorkItemDifficultyDto, string | nu
 
 /** Why the resolved model won. */
 export type HostedModelSource =
+  | 'project_design'
   | 'org_design'
   | 'platform_design'
   | 'override'
@@ -63,9 +66,14 @@ export interface OrgHostedModelLayer {
   design: string | null;
 }
 
+/** A project's own run-side choices (MOTIR-12498) — the same shape as the org's, and
+ *  likewise passed only while the ORG qualifies: below that they are kept, not read. */
+export type ProjectHostedModelLayer = OrgHostedModelLayer;
+
 export interface ResolveHostedModelInput {
   difficulty: WorkItemDifficultyDto | null;
-  overrides: HostedModelsByDifficulty;
+  /** The project's layer, or null when it does not apply (the org does not qualify). */
+  project: ProjectHostedModelLayer | null;
   offered: HostedModelOffer;
   /** The org's layer, or null when it does not qualify (or the caller has none). */
   org: OrgHostedModelLayer | null;
@@ -77,7 +85,7 @@ export type ResolvedHostedModel = { model: string; source: HostedModelSource } |
 
 export function resolveHostedModel({
   difficulty,
-  overrides,
+  project,
   offered,
   org,
   design,
@@ -86,13 +94,14 @@ export function resolveHostedModel({
     typeof id === 'string' && offered.models.includes(id);
 
   if (design) {
+    if (isOffered(project?.design)) return { model: project.design, source: 'project_design' };
     if (isOffered(org?.design)) return { model: org.design, source: 'org_design' };
     if (isOffered(offered.designRunDefault)) {
       return { model: offered.designRunDefault, source: 'platform_design' };
     }
   }
   if (difficulty !== null) {
-    const override = overrides[difficulty];
+    const override = project?.levels[difficulty];
     if (isOffered(override)) return { model: override, source: 'override' };
     const orgLevel = org?.levels[difficulty];
     if (isOffered(orgLevel)) return { model: orgLevel, source: 'org_level' };
@@ -106,6 +115,7 @@ export function resolveHostedModel({
 
 /** Why a hosted review's model won. */
 export type ReviewModelSource =
+  | 'project_review'
   | 'org_review'
   | 'platform_review'
   | 'platform_default'
@@ -113,8 +123,9 @@ export type ReviewModelSource =
 
 /**
  * The model a hosted REVIEW runs on when nobody chooses (MOTIR-10843; its order is
- * shared with the org room's review row, MOTIR-10850): the organisation's
- * review-agent model while it qualifies and it is offered, else the platform
+ * shared with the org room's review row, MOTIR-10850): the project's review-agent
+ * model, then the organisation's, each while the org qualifies and it is offered
+ * (MOTIR-12498), else the platform
  * review-agent model, else the platform `default`, else the first offered model —
  * the same last two steps `hostedRunModelService.defaultOffered()` takes. Null only
  * when nothing is offered.
@@ -122,9 +133,12 @@ export type ReviewModelSource =
 export function resolveReviewModel(
   offered: Pick<HostedModelOffer, 'models' | 'reviewAgentDefault' | 'default'>,
   org: Pick<OrgHostedModelLayer, 'review'> | null,
+  /** The project's layer while the org qualifies (MOTIR-12498); null otherwise. */
+  project: Pick<ProjectHostedModelLayer, 'review'> | null = null,
 ): { model: string; source: ReviewModelSource } | null {
   const isOffered = (id: string | null | undefined): id is string =>
     typeof id === 'string' && offered.models.includes(id);
+  if (isOffered(project?.review)) return { model: project.review, source: 'project_review' };
   if (isOffered(org?.review)) return { model: org.review, source: 'org_review' };
   if (isOffered(offered.reviewAgentDefault)) {
     return { model: offered.reviewAgentDefault, source: 'platform_review' };

@@ -183,8 +183,10 @@ export function provenanceOf(
   // A design-run source names the design run, not a difficulty (MOTIR-10843); a review
   // source names the Review agent setting (MOTIR-12500).
   const namedSource =
+    r.source === 'project_design' ||
     r.source === 'org_design' ||
     r.source === 'platform_design' ||
+    r.source === 'project_review' ||
     r.source === 'org_review' ||
     r.source === 'platform_review';
   const levelSource =
@@ -195,6 +197,8 @@ export function provenanceOf(
 }
 
 const SOURCES = new Set([
+  'project_design',
+  'project_review',
   'org_review',
   'platform_review',
   'org_design',

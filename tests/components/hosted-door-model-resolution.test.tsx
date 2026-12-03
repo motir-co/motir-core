@@ -466,7 +466,8 @@ describe('MOTIR-12500 — the hosted doors open on the AI-model settings', () =>
   describe('readCardResolutions — the wire', () => {
     it('parses each card, upper-case keyed, and a malformed or missing entry as null', async () => {
       cards['ACME-3'] = { resolved: { model: 7 }, review: { model: 'x', source: 'guess' } };
-      expect(await readCardResolutions(['ACME-1', 'ACME-3', 'ACME-404'])).toEqual({
+      cards['ACME-4'] = { resolved: null, review: { model: 'x', source: 'project_review' } };
+      expect(await readCardResolutions(['ACME-1', 'ACME-3', 'ACME-4', 'ACME-404'])).toEqual({
         'ACME-1': {
           resolved: level(),
           review: {
@@ -478,6 +479,16 @@ describe('MOTIR-12500 — the hosted doors open on the AI-model settings', () =>
           },
         },
         'ACME-3': { resolved: null, review: null },
+        'ACME-4': {
+          resolved: null,
+          review: {
+            model: 'x',
+            source: 'project_review',
+            difficulty: null,
+            fromLeaves: false,
+            design: false,
+          },
+        },
         'ACME-404': { resolved: null, review: null },
       });
     });
@@ -522,6 +533,10 @@ describe('MOTIR-12500 — the hosted doors open on the AI-model settings', () =>
         review('org_review'),
       );
       expect(provenanceOf(ok, review('platform_review'), 'claude-fable-5-2')).not.toBeNull();
+      // The project's own Review model (MOTIR-12498) is named like the org's.
+      expect(provenanceOf(ok, review('project_review'), 'claude-fable-5-2')).toEqual(
+        review('project_review'),
+      );
       expect(provenanceOf(ok, review('platform_default', DEFAULT), DEFAULT)).toBeNull();
       expect(provenanceOf(ok, review('org_review'), DEFAULT)).toBeNull();
     });

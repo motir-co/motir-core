@@ -72,6 +72,15 @@ function stubHttp(): void {
           defaultsByDifficulty: PLATFORM_LEVELS,
         });
       }
+      // A project's own choices apply while its org qualifies (MOTIR-12498): Pro here.
+      if (url === `${AI}/v1/admin/orgs/tiers`) {
+        const ids = (body?.['coreOrganizationIds'] as string[] | undefined) ?? [];
+        return json(200, { orgs: ids.map((id) => ({ coreOrganizationId: id, tierKey: 'pro' })) });
+      }
+      // The settings read's planning-side lists and plan name: not answered here.
+      if (url.startsWith(`${AI}/v1/projects/`) || url.startsWith(`${AI}/v1/stripe/`)) {
+        return json(503, { code: 'internal_error', status: 503, title: 'down' });
+      }
       if (url === `${AI}/v1/credits/agent-run-check`) {
         return json(200, { balanceCredits: 250, hasCredits: true, mayRun: true });
       }
@@ -154,13 +163,21 @@ async function pinRepo(workItemId: string, projectRepoId: string): Promise<void>
 // ── the three doors, as the browser calls them ────────────────────────────────
 
 interface LevelDto {
-  level: string;
-  override: string | null;
-  overrideOffered: boolean;
-  platformDefault: string | null;
-  effective: string | null;
-  source: string;
+  key: string;
+  model: string | null;
+  withdrawn: boolean;
+  effectiveModel: string | null;
+  effectiveSource: string | null;
+  inheritedModel: string | null;
+  inheritedSource: string | null;
 }
+
+/** The run list's rows (MOTIR-12498's read: one list per group of functions). */
+const runRows = (body: unknown): LevelDto[] => {
+  const runs = (body as { runs: { state: string; rows?: LevelDto[] } }).runs;
+  expect(runs.state).toBe('ready');
+  return runs.rows!;
+};
 
 const settingsUrl = () =>
   `https://app.test/api/projects/${fx.projectIdentifier}/hosted-agent-settings`;
@@ -169,7 +186,7 @@ const settingsParams = () => ({ params: Promise.resolve({ key: fx.projectIdentif
 async function getSettings(): Promise<LevelDto[]> {
   const res = await settingsRoute.GET(new Request(settingsUrl()), settingsParams());
   expect(res.status).toBe(200);
-  return ((await res.json()) as { levels: LevelDto[] }).levels;
+  return runRows(await res.json());
 }
 
 async function patchSettings(body: Record<string, string | null>): Promise<LevelDto[]> {
@@ -182,10 +199,10 @@ async function patchSettings(body: Record<string, string | null>): Promise<Level
     settingsParams(),
   );
   expect(res.status).toBe(200);
-  return ((await res.json()) as { levels: LevelDto[] }).levels;
+  return runRows(await res.json());
 }
 
-const high = (levels: LevelDto[]) => levels.find((l) => l.level === 'high')!;
+const high = (levels: LevelDto[]) => levels.find((l) => l.key === 'high')!;
 
 async function readModels(key: string): Promise<{ resolved: unknown; default: string }> {
   const res = await modelsRoute.GET(
@@ -260,18 +277,18 @@ describe('a hosted run picks its model from difficulty — settings, picker and 
 
     // ── 1. Save a High override through PATCH; GET reads it back as `override`.
     expect(high(await patchSettings({ high: FABLE }))).toMatchObject({
-      override: FABLE,
-      effective: FABLE,
-      source: 'override',
+      model: FABLE,
+      effectiveModel: FABLE,
+      effectiveSource: 'project',
     });
     expect(high(await getSettings())).toEqual({
-      level: 'high',
-      override: FABLE,
-      overrideOffered: true,
-      platformDefault: OPUS,
-      inheritedFrom: 'platform',
-      effective: FABLE,
-      source: 'override',
+      key: 'high',
+      model: FABLE,
+      withdrawn: false,
+      effectiveModel: FABLE,
+      effectiveSource: 'project',
+      inheritedModel: OPUS,
+      inheritedSource: 'platform',
     });
     const row = await adminDb.project.findUniqueOrThrow({ where: { id: fx.projectId } });
     expect(row.hostedModelHigh).toBe(FABLE);
@@ -294,13 +311,13 @@ describe('a hosted run picks its model from difficulty — settings, picker and 
 
     // The room FLAGS it (still stored, no longer offered) and falls back.
     expect(high(await getSettings())).toEqual({
-      level: 'high',
-      override: FABLE,
-      overrideOffered: false,
-      platformDefault: OPUS,
-      inheritedFrom: 'platform',
-      effective: OPUS,
-      source: 'platform_level',
+      key: 'high',
+      model: FABLE,
+      withdrawn: true,
+      effectiveModel: OPUS,
+      effectiveSource: 'platform',
+      inheritedModel: OPUS,
+      inheritedSource: 'platform',
     });
     // The override is skipped, never an error — it stays on the row.
     expect(
@@ -322,17 +339,17 @@ describe('a hosted run picks its model from difficulty — settings, picker and 
 
     // ── 5. Reset the level: the override is gone, the source is `platform_level`.
     expect(high(await patchSettings({ high: null }))).toMatchObject({
-      override: null,
-      source: 'platform_level',
+      model: null,
+      effectiveSource: 'platform',
     });
     expect(high(await getSettings())).toEqual({
-      level: 'high',
-      override: null,
-      overrideOffered: true,
-      platformDefault: OPUS,
-      inheritedFrom: 'platform',
-      effective: OPUS,
-      source: 'platform_level',
+      key: 'high',
+      model: null,
+      withdrawn: false,
+      effectiveModel: OPUS,
+      effectiveSource: 'platform',
+      inheritedModel: OPUS,
+      inheritedSource: 'platform',
     });
     expect(
       (await adminDb.project.findUniqueOrThrow({ where: { id: fx.projectId } })).hostedModelHigh,

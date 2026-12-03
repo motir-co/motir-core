@@ -909,7 +909,7 @@ async function reviewRun(workspaceId: string): Promise<{ run: string; event: str
   return opened(row!.id);
 }
 
-describe('a hosted review runs on the review-agent model: org, then platform, then the run default', () => {
+describe('a hosted review runs on the review-agent model: project, org, then platform, then the run default', () => {
   it('the org’s review-agent choice, written through the org route', async () => {
     const s = await reviewing('org');
     ai.tiers.set(s.organizationId, 'pro');
@@ -933,6 +933,31 @@ describe('a hosted review runs on the review-agent model: org, then platform, th
     ai.reviewAgentDefault = R2;
     await pressReview(s.request);
     expect(await reviewRun(s.workspaceId)).toEqual(both(R2));
+  });
+
+  it('a project’s own review-agent choice wins over the org’s while the org qualifies (MOTIR-12498)', async () => {
+    const s = await reviewing('project');
+    ai.tiers.set(s.organizationId, 'pro');
+    expect((await patchOrg('runs', { key: 'review', model: R }, s.organizationId)).status).toBe(
+      200,
+    );
+    await adminDb.project.updateMany({
+      where: { workspaceId: s.workspaceId },
+      data: { hostedReviewModel: R2 },
+    });
+    await pressReview(s.request);
+    expect(await reviewRun(s.workspaceId)).toEqual(both(R2));
+  });
+
+  it('below the tier the project’s review choice is kept but not used (MOTIR-12498)', async () => {
+    const s = await reviewing('project-locked');
+    ai.tiers.set(s.organizationId, 'standard');
+    await adminDb.project.updateMany({
+      where: { workspaceId: s.workspaceId },
+      data: { hostedReviewModel: R2 },
+    });
+    await pressReview(s.request);
+    expect(await reviewRun(s.workspaceId)).toEqual(both(OPUS));
   });
 
   it('with both unset, the offered list’s default, as today', async () => {

@@ -238,6 +238,13 @@ const ORG_SWEEP: Record<string, { tables: string[]; source: 'scan' | 'hand'; why
     source: 'scan',
     why: 'organization_active',
   },
+  'lib/services/projectHostedAgentSettingsService.ts#readOrg': {
+    tables: ['organization'],
+    source: 'scan',
+    why:
+      'the org row read for whether the project room offers its own model choices (is it the ' +
+      'meta org, for the Pro-and-above gate; MOTIR-12498) — organization_active',
+  },
   'lib/services/orgAiModelsRoomService.ts#context': {
     tables: ['organization'],
     source: 'scan',

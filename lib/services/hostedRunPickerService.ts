@@ -13,8 +13,11 @@ import {
   ProjectAccessDeniedError,
   ProjectNotFoundError,
 } from '@/lib/projects/errors';
-import { orgHostedModelResolutionService } from '@/lib/services/orgHostedModelResolutionService';
-import type { HostedModelOffer, OrgHostedModelLayer } from '@/lib/hosted/resolveHostedModel';
+import {
+  orgHostedModelResolutionService,
+  type OrgModelChoiceGate,
+} from '@/lib/services/orgHostedModelResolutionService';
+import type { HostedModelOffer } from '@/lib/hosted/resolveHostedModel';
 import type {
   HostedCardResolutionDto,
   HostedCardResolutionsDto,
@@ -91,13 +94,12 @@ async function browseCard(
   return { id: item.id, projectId: project.id };
 }
 
-/** The organisation's run-side layer, or `undefined` when it could not be read — each
- *  card then reads it on its own and fails quietly, and no review model is told. */
-async function readOrgLayerQuietly(
-  ctx: ServiceContext,
-): Promise<OrgHostedModelLayer | null | undefined> {
+/** The organisation's gate (MOTIR-12500 · MOTIR-12498), or `undefined` when it could not
+ *  be opened — each card then opens it on its own and fails quietly, and no review model
+ *  is told. */
+async function openGateQuietly(ctx: ServiceContext): Promise<OrgModelChoiceGate | undefined> {
   try {
-    return (await orgHostedModelResolutionService.readOrgLayer(ctx)).layer;
+    return await orgHostedModelResolutionService.openGate(ctx);
   } catch (err) {
     console.error('[hosted-models] reading the organisation layer failed', err);
     return undefined;
@@ -110,7 +112,7 @@ async function readOrgLayerQuietly(
 async function cardResolution(
   workItemKey: string,
   offer: HostedModelOffer,
-  org: OrgHostedModelLayer | null | undefined,
+  gate: OrgModelChoiceGate | undefined,
   ctx: ServiceContext,
 ): Promise<HostedCardResolutionDto> {
   let item: { id: string; projectId: string };
@@ -122,17 +124,22 @@ async function cardResolution(
   }
   let resolved: ResolvedWorkItemHostedModelDto | null = null;
   try {
-    resolved = await projectHostedAgentSettingsService.resolveForWorkItem(item.id, ctx, offer, org);
+    resolved = await projectHostedAgentSettingsService.resolveForWorkItem(
+      item.id,
+      ctx,
+      offer,
+      gate,
+    );
   } catch (err) {
     console.error('[hosted-models] resolving the card model failed', err);
   }
   // The review model through the SAME helper the start path's model-less press calls
-  // (MOTIR-12500), over the card's project's layers — never the org's alone. An org layer
-  // that could not be read tells no review model rather than a guess without it.
+  // (MOTIR-12500), over the card's project's layers — never the org's alone. An org gate
+  // that could not be opened tells no review model rather than a guess without it.
   let review: HostedCardResolutionDto['review'] = null;
-  if (org !== undefined) {
+  if (gate !== undefined) {
     try {
-      const layers = await hostedReviewModelService.layersFor(item.projectId, ctx, org);
+      const layers = await hostedReviewModelService.layersFor(item.projectId, ctx, gate);
       review = hostedReviewModelService.resolve(offer, layers);
     } catch (err) {
       console.error('[hosted-models] resolving the review model failed', err);
@@ -207,7 +214,7 @@ export const hostedRunPickerService = {
     const offered = await hostedRunModelService.listOfferedModels();
     if (offered.state === 'unavailable') return { state: 'unavailable' };
     const offer = toHostedModelOffer(offered);
-    const org = await readOrgLayerQuietly(ctx);
+    const gate = await openGateQuietly(ctx);
     const keys = [...new Set(workItemKeys.map((k) => k.trim().toUpperCase()).filter(Boolean))];
     const cards: Record<string, HostedCardResolutionDto> = {};
     // A few cards at a time: each takes its own transactions, and a Workbench page of
@@ -215,7 +222,7 @@ export const hostedRunPickerService = {
     for (let i = 0; i < keys.length; i += RESOLUTION_CONCURRENCY) {
       const batch = keys.slice(i, i + RESOLUTION_CONCURRENCY);
       const entries = await Promise.all(
-        batch.map(async (key) => [key, await cardResolution(key, offer, org, ctx)] as const),
+        batch.map(async (key) => [key, await cardResolution(key, offer, gate, ctx)] as const),
       );
       for (const [key, value] of entries) cards[key] = value;
     }

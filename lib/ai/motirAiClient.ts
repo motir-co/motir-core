@@ -90,7 +90,11 @@ import type {
   PlannerReviewModelWriteResult,
   OrgPlannerModelOverridesRead,
   OrgPlannerModelOverrideWriteInput,
+  OrgPlannerFunction,
   OrgPlannerModelOverrideWriteResult,
+  ProjectPlannerModelAddress,
+  ProjectPlannerModelOverridesRead,
+  ProjectPlannerModelOverridesWriteResult,
   PreplanStateQuery,
   Problem,
   RawBillingHistoryResponse,
@@ -3379,6 +3383,114 @@ export async function setOrgPlannerModelOverride(
     typeof body.updatedAt !== 'string'
   ) {
     throw new MotirAiUnavailableError('motir-ai answered a body that is not an org override write');
+  }
+  return body;
+}
+
+// ONE PROJECT's planning-side model overrides (motir-ai and core MOTIR-12498) — the
+// layer above its org's, applied while the org qualifies. Addressed by the project's
+// three core ids; a read never provisions. Like the org calls these THROW rather than
+// degrade: the project settings service turns an unavailable motir-ai into its own
+// `unreadable` answer.
+
+function isProjectPlannerModelOverridesRead(
+  body: unknown,
+): body is ProjectPlannerModelOverridesRead {
+  if (!body || typeof body !== 'object') return false;
+  const b = body as Record<string, unknown>;
+  return (
+    typeof b['known'] === 'boolean' &&
+    typeof b['qualifies'] === 'boolean' &&
+    Array.isArray(b['functions']) &&
+    Array.isArray(b['offered'])
+  );
+}
+
+const projectOverridesPath = (url: string, coreProjectId: string) =>
+  `${url}/v1/projects/${encodeURIComponent(coreProjectId)}/planner-model-overrides`;
+
+/**
+ * GET /v1/projects/:coreProjectId/planner-model-overrides — each function's stored
+ * project choice, what it inherits, what jobs use now, and the offered planning models.
+ *
+ * @throws MotirAiUnavailableError on a transport failure, a 5xx or a body that is
+ *   not the overrides shape; the §5 typed error for any other non-2xx.
+ */
+export async function getProjectPlannerModelOverrides(
+  address: ProjectPlannerModelAddress,
+): Promise<ProjectPlannerModelOverridesRead> {
+  const { url, serviceToken } = config();
+  const query = new URLSearchParams({
+    coreWorkspaceId: address.coreWorkspaceId,
+    coreOrganizationId: address.coreOrganizationId,
+  });
+  const res = await aiFetch(`${projectOverridesPath(url, address.coreProjectId)}?${query}`, {
+    method: 'GET',
+    headers: authHeaders(serviceToken),
+  });
+  if (!res.ok) throw errorFromProblem(await readProblem(res));
+  const body: unknown = await res.json().catch(() => null);
+  if (!isProjectPlannerModelOverridesRead(body)) {
+    throw new MotirAiUnavailableError(
+      'motir-ai answered a body that is not project planner-model overrides',
+    );
+  }
+  return body;
+}
+
+/**
+ * PUT /v1/projects/:coreProjectId/planner-model-overrides — set or clear any of the
+ * project's function overrides, all or nothing.
+ *
+ * @throws OrgModelChoiceNotQualifiedError for `permission_denied` (the org does not
+ *   qualify, or motir-ai has never seen it).
+ * @throws PlannerModelNotOfferedError for `validation_error`.
+ * @throws PlannerModelUnreachableError when a probe failed (`model_unreachable`).
+ * @throws MotirAiUnavailableError on a transport failure, a 5xx or a body that is
+ *   not a write answer; the §5 typed error for any other non-2xx.
+ */
+export async function setProjectPlannerModelOverrides(
+  address: ProjectPlannerModelAddress,
+  input: {
+    changes: { function: OrgPlannerFunction; model: string | null }[];
+    actorCoreUserId: string;
+  },
+): Promise<ProjectPlannerModelOverridesWriteResult> {
+  const { url, serviceToken } = config();
+  const res = await aiFetch(projectOverridesPath(url, address.coreProjectId), {
+    method: 'PUT',
+    headers: authHeaders(serviceToken),
+    body: JSON.stringify({
+      coreWorkspaceId: address.coreWorkspaceId,
+      coreOrganizationId: address.coreOrganizationId,
+      changes: input.changes,
+      actorCoreUserId: input.actorCoreUserId,
+    }),
+  });
+  if (!res.ok) {
+    const problem = await readProblem(res);
+    const named = input.changes.map((c) => c.model ?? '').join(', ');
+    if (problem.code === 'permission_denied') {
+      throw new OrgModelChoiceNotQualifiedError(address.coreOrganizationId);
+    }
+    if (problem.code === 'validation_error') {
+      throw new PlannerModelNotOfferedError(named, problem.detail);
+    }
+    if (problem.code === 'model_unreachable') {
+      throw new PlannerModelUnreachableError(
+        named,
+        unreachableReason(problem.detail, problem.title),
+      );
+    }
+    throw errorFromProblem(problem);
+  }
+  const body = (await res
+    .json()
+    .catch(() => null)) as ProjectPlannerModelOverridesWriteResult | null;
+  if (!body || !Array.isArray(body.changes)) {
+    throw new MotirAiUnavailableError(
+      'motir-ai answered a body that is not a project override write',
+    );
   }
   return body;
 }

@@ -32,6 +32,7 @@ import { workItemsService } from '@/lib/services/workItemsService';
 import { adminDb } from '../helpers/adminDb';
 import { grantPaidAiPlan } from '../helpers/paidAiPlan';
 import { truncateAuthTables, truncateJobRuns } from '../helpers/db';
+import { qualifyOrgForModelChoice } from '../helpers/modelChoice';
 
 // STARTING A HOSTED RUN (Story MOTIR-683 · MOTIR-690) — `hostedRunService.start`
 // over the real services against real Postgres, with the fleet on the fake
@@ -525,6 +526,8 @@ describe('no model sent — the server resolves it from difficulty (MOTIR-6994)'
       where: { id: fx.projectId },
       data: { hostedModelHigh: 'claude-fable-5-1' },
     });
+    // A project's choice applies only while its organisation qualifies (MOTIR-12498).
+    await qualifyOrgForModelChoice(fx.workspace.organizationId);
     const card = await newCard({ kind: 'task', title: 'a hard card' });
     await setDifficulty(card.id, 'high');
 

@@ -16,7 +16,6 @@ import {
   resolveHostedModel,
   resolveReviewModel,
   type HostedModelOffer,
-  type HostedModelsByDifficulty,
   type HostedModelSource,
   type ReviewModelSource,
 } from '@/lib/hosted/resolveHostedModel';
@@ -88,13 +87,6 @@ export const ORG_RUN_MODEL_COLUMN: Record<OrgRunModelKeyDTO, keyof OrgHostedMode
     design: 'hostedDesignModel',
   };
 
-const NO_PROJECT_OVERRIDE: HostedModelsByDifficulty = {
-  trivial: null,
-  low: null,
-  medium: null,
-  high: null,
-};
-
 /**
  * One run-side row: the stored value, whether it was withdrawn, and the model a run
  * would use with no person's pick and no project override. Every row that resolves
@@ -123,7 +115,7 @@ export function toOrgRunModelRowDTO(
   if (key === 'design') {
     const resolved = resolveHostedModel({
       difficulty: null,
-      overrides: NO_PROJECT_OVERRIDE,
+      project: null,
       offered: offer,
       org,
       design: true,
@@ -137,7 +129,7 @@ export function toOrgRunModelRowDTO(
   }
   const resolved = resolveHostedModel({
     difficulty: key,
-    overrides: NO_PROJECT_OVERRIDE,
+    project: null,
     offered: offer,
     org,
     design: false,
@@ -146,13 +138,20 @@ export function toOrgRunModelRowDTO(
 }
 
 /**
- * A shared rule's answer → the row's two effective fields. `override` cannot occur
- * (a room row has no project override), so it reads as no answer.
+ * A shared rule's answer → the row's two effective fields. A project source cannot
+ * occur (a room row has no project layer), so it reads as no answer.
  */
 function fromRule(
   r: { model: string; source: HostedModelSource | ReviewModelSource } | null,
 ): Pick<OrgRunModelRowDTO, 'effectiveModel' | 'effectiveSource'> {
-  if (r === null || r.source === 'override') return { effectiveModel: null, effectiveSource: null };
+  if (
+    r === null ||
+    r.source === 'override' ||
+    r.source === 'project_design' ||
+    r.source === 'project_review'
+  ) {
+    return { effectiveModel: null, effectiveSource: null };
+  }
   return { effectiveModel: r.model, effectiveSource: r.source };
 }
 

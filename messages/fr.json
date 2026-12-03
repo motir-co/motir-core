@@ -3875,6 +3875,41 @@
         "errorGeneric": "L’opération n’a pas abouti : rien n’a donc été modifié. Réessayez dans un instant.",
         "factSwitchedOffBy": "Désactivée",
         "factKeptBy": "Conservée"
+      },
+      "models": {
+        "card": {
+          "title": "Modèle de planification",
+          "subtitle": "La planification utilise le choix de {org}, ou la valeur par défaut de la plateforme, sauf si ce projet le remplace."
+        },
+        "precedence": "<b>Le modèle qui planifie ce projet</b>, la première correspondance l’emporte : le choix de ce projet → le choix de {org} → la valeur par défaut de la plateforme.",
+        "unavailableBody": "Impossible de joindre Motir AI : le modèle de planification ne peut être ni affiché ni modifié. Rien n’a changé. Le reste de cette page s’enregistre toujours.",
+        "modelFor": "Modèle pour {function}",
+        "source": {
+          "override": "Remplacement du projet",
+          "org": "Hérité de l’organisation",
+          "default": "Valeur par défaut de la plateforme héritée",
+          "byDifficulty": "Suit la difficulté"
+        },
+        "optionInheritedOrg": "Hérité de {org}",
+        "optionInheritedPlatform": "Valeur par défaut de la plateforme",
+        "byDifficulty": "Suit la difficulté de l’élément de travail",
+        "reset": "Rétablir la valeur héritée",
+        "resetAria": "Rétablir la valeur héritée pour {function}",
+        "staged": "Pas encore enregistré",
+        "withdrawnChip": "N’est plus proposé",
+        "withdrawn": {
+          "org": "Le choix de ce projet, <id>{model}</id>, n’est plus proposé : {function} utilise donc le choix de {org}, <mono>{fallback}</mono>. Rétablissez la valeur héritée pour l’effacer.",
+          "platform": "Le choix de ce projet, <id>{model}</id>, n’est plus proposé : {function} utilise donc la valeur par défaut de la plateforme, <mono>{fallback}</mono>. Rétablissez la valeur héritée pour l’effacer.",
+          "orgRead": "Le choix de ce projet, <id>{model}</id>, n’est plus proposé : {function} utilise donc le choix de {org}, <mono>{fallback}</mono>, jusqu’à ce qu’un administrateur du projet le réinitialise.",
+          "platformRead": "Le choix de ce projet, <id>{model}</id>, n’est plus proposé : {function} utilise donc la valeur par défaut de la plateforme, <mono>{fallback}</mono>, jusqu’à ce qu’un administrateur du projet le réinitialise."
+        },
+        "locked": {
+          "title": "Le choix des modèles fait partie de Pro et au-delà",
+          "body": "{org} est sur l’offre {plan}. À partir de Pro, un administrateur du projet peut choisir le modèle qui planifie ce projet. D’ici là, il planifie avec la valeur par défaut de la plateforme.",
+          "bodyNoPlan": "À partir de Pro, un administrateur du projet peut choisir le modèle qui planifie ce projet. D’ici là, il planifie avec la valeur par défaut de la plateforme.",
+          "notApplying": "Les choix enregistrés de ce projet sont conservés. Ils s’appliquent de nouveau lorsque {org} passe à Pro ou au-delà.",
+          "whoChanges": "Un propriétaire ou un administrateur de {org} peut changer son offre."
+        }
       }
     },
     "translation": {
@@ -3934,27 +3969,33 @@
     },
     "hostedAgent": {
       "title": "Agent Motir",
-      "pageDescription": "Le modèle qu’utilise une exécution de l'agent Motir. Le bouton Exécuter le présélectionne d’après la difficulté de l’élément de travail ; la personne qui lance l’exécution peut toujours en choisir un autre.",
+      "pageDescription": "Les modèles qu’utilisent Motir AI et les exécutions de l’agent Motir sur ce projet. Le bouton Exécuter présélectionne le modèle d’une exécution d’après la difficulté de l’élément de travail ; la personne qui lance l’exécution peut toujours en choisir un autre.",
       "card": {
-        "title": "Modèle par difficulté",
-        "subtitle": "Chaque difficulté utilise le modèle par défaut de la plateforme, sauf si vous le remplacez. Un élément de travail parent utilise le modèle de la difficulté la plus élevée parmi ses feuilles."
+        "title": "Modèles par fonction",
+        "subtitle": "Chaque fonction utilise le choix de {org}, ou la valeur par défaut de la plateforme, sauf si ce projet le remplace."
       },
       "col": {
-        "difficulty": "Difficulté",
+        "function": "Fonction",
         "model": "Modèle",
         "source": "Source"
       },
-      "modelFor": "Modèle pour {difficulty}",
+      "modelFor": "Modèle pour {function}",
       "source": {
-        "default": "Valeur par défaut de la plateforme",
-        "override": "Remplacement"
+        "override": "Remplacement du projet",
+        "org": "Hérité de l’organisation",
+        "default": "Valeur par défaut de la plateforme héritée",
+        "byDifficulty": "Suit la difficulté"
       },
-      "optionDefault": "Valeur par défaut de la plateforme pour {difficulty}",
-      "reset": "Rétablir la valeur par défaut",
-      "withdrawn": "Le modèle enregistré, <id>{model}</id>, n’est plus proposé : les exécutions {difficulty} utilisent donc la valeur par défaut de la plateforme. Rétablissez la valeur par défaut pour l’effacer.",
+      "reset": "Rétablir la valeur héritée",
+      "withdrawn": {
+        "org": "Le choix de ce projet, <id>{model}</id>, n’est plus proposé : {function} utilise donc le choix de {org}, <mono>{fallback}</mono>. Rétablissez la valeur héritée pour l’effacer.",
+        "platform": "Le choix de ce projet, <id>{model}</id>, n’est plus proposé : {function} utilise donc la valeur par défaut de la plateforme, <mono>{fallback}</mono>. Rétablissez la valeur héritée pour l’effacer.",
+        "orgRead": "Le choix de ce projet, <id>{model}</id>, n’est plus proposé : {function} utilise donc le choix de {org}, <mono>{fallback}</mono>, jusqu’à ce qu’un administrateur du projet le réinitialise.",
+        "platformRead": "Le choix de ce projet, <id>{model}</id>, n’est plus proposé : {function} utilise donc la valeur par défaut de la plateforme, <mono>{fallback}</mono>, jusqu’à ce qu’un administrateur du projet le réinitialise."
+      },
       "noDifficulty": "Un élément de travail sans difficulté utilise le modèle par défaut de la plateforme, <id>{model}</id>, celui que le sélecteur Exécuter marque comme <b>Par défaut</b>.",
       "readOnlyBanner": "Seul un administrateur du projet peut modifier les paramètres de l’agent Motir.",
-      "unavailableBody": "Impossible de joindre Motir AI : les modèles de l’agent Motir ne peuvent donc être ni affichés ni modifiés pour le moment. Les exécutions de l’agent Motir sont désactivées jusqu’à ce qu’il réponde.",
+      "unavailableBody": "Impossible de joindre Motir AI : aucun modèle n’est affiché et aucun ne peut être modifié. Rien n’a changé.",
       "emptyBody": "Aucun modèle ne peut exécuter un élément de travail dans l’agent Motir pour le moment : il n’y a donc rien à choisir.",
       "savedTitle": "Paramètres de l’agent Motir enregistrés",
       "savedDesc": "Les nouvelles exécutions de l'agent Motir utilisent ces modèles.",
@@ -3963,6 +4004,26 @@
       "autoFix": {
         "label": "Corriger une pull request en échec dans l'agent propre à l'élément de travail.",
         "help": "Lorsqu'une pull request passe au rouge et que la dernière exécution de l'élément de travail a eu lieu dans un agent connecté et actif, Motir lance la correction dans cet agent. Désactivé (par défaut), rien ne démarre tout seul."
+      },
+      "group": {
+        "assist": {
+          "title": "Motir AI",
+          "list": "Guide, Debug et Ask. Choisis dans la liste des modèles de planification de la plateforme"
+        }
+      },
+      "optionInheritedOrg": "Hérité de {org}",
+      "optionInheritedPlatform": "Valeur par défaut de la plateforme",
+      "byDifficulty": "Suit la difficulté de l’élément de travail",
+      "resetAria": "Rétablir la valeur héritée pour {function}",
+      "staged": "Pas encore enregistré",
+      "withdrawnChip": "N’est plus proposé",
+      "precedence": "<b>Le modèle qu’utilise une tâche</b>, la première correspondance l’emporte : le choix de la personne dans Exécuter (exécutions uniquement) → le choix de ce projet → le choix de {org} → la valeur par défaut de la plateforme.",
+      "locked": {
+        "title": "Le choix des modèles fait partie de Pro et au-delà",
+        "body": "{org} est sur l’offre {plan}. À partir de Pro, un administrateur du projet peut choisir le modèle qu’utilisent chaque fonction de Motir AI et chaque exécution sur ce projet. D’ici là, ce projet utilise les valeurs par défaut de la plateforme.",
+        "bodyNoPlan": "À partir de Pro, un administrateur du projet peut choisir le modèle qu’utilisent chaque fonction de Motir AI et chaque exécution sur ce projet. D’ici là, ce projet utilise les valeurs par défaut de la plateforme.",
+        "notApplying": "Les choix enregistrés de ce projet sont conservés. Ils s’appliquent de nouveau lorsque {org} passe à Pro ou au-delà.",
+        "whoChanges": "Un propriétaire ou un administrateur de {org} peut changer son offre."
       }
     },
     "connectedApps": {
@@ -16593,10 +16654,13 @@
         "overrideFromLeaves": "Remplacement du projet pour <b>{difficulty}</b>, la difficulté la plus élevée parmi ses feuilles",
         "orgLevel": "Valeur de l’organisation pour <b>{difficulty}</b>",
         "orgLevelFromLeaves": "Valeur de l’organisation pour <b>{difficulty}</b>, la difficulté la plus élevée parmi ses feuilles",
+        "projectDesign": "<b>Modèle d’exécution de design du projet</b> : un élément de design",
+        "projectDesignFromLeaves": "<b>Modèle d’exécution de design du projet</b> : chaque feuille non terminée est un élément de design",
         "orgDesign": "<b>Modèle d’exécution de design de l’organisation</b> : un élément de design",
         "orgDesignFromLeaves": "<b>Modèle d’exécution de design de l’organisation</b> : chaque feuille non terminée est un élément de design",
         "platformDesign": "<b>Modèle d’exécution de design</b> : un élément de design",
         "platformDesignFromLeaves": "<b>Modèle d’exécution de design</b> : chaque feuille non terminée est un élément de design",
+        "projectReview": "<b>Modèle d’agent de revue du projet</b> : une revue",
         "orgReview": "<b>Modèle d’agent de revue de l’organisation</b> : une revue",
         "platformReview": "<b>Modèle d’agent de revue</b> : une revue",
         "noCapacityTag": "Aucune capacité",
