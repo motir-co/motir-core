@@ -63,6 +63,10 @@ vi.mock('@/lib/approvals/decidedGates', () => ({
   markGatePressPending: () => {},
   clearGatePressPending: () => {},
   useGatePressPending: () => false,
+  // The approve landing's row settle (MOTIR-12503) has nothing to play in a list here.
+  coverApprovalRows: () => () => {},
+  useOwnSettle: () => null,
+  finishOwnSettle: () => {},
 }));
 
 // The design port has its OWN suite (`design-result-panel.test.ts`); here it
@@ -518,6 +522,8 @@ describe('the frame, composed at full size', () => {
     expect(announceGateDecided).toHaveBeenCalledWith({
       gate: expect.objectContaining({ id: 'gate-1', state: 'approved' }),
       filesKept: true,
+      // This tab's own press — the row settles when the overlay closes (MOTIR-12503).
+      ownPress: true,
     });
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(shallowPush).not.toHaveBeenCalled();
