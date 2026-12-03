@@ -8982,25 +8982,6 @@ model GithubRepo {
   /// When the pause above was recorded.
   indexPausedAt     DateTime? @map("index_paused_at")
 
-  /// RETIRED (MOTIR-12509): the size refusal MOTIR-7129 recorded — the graph's
-  /// uncompressed size, the supported maximum it was refused against, and when.
-  /// motir-codegraph no longer refuses a repository for its size, so nothing
-  /// writes these and nothing reads them; the `/code` refused-for-size block that
-  /// showed them is gone, and migration
-  /// `20261202010000_clear_retired_index_size_refusal` cleared every value.
-  ///
-  /// ⚠️ DO NOT DELETE THESE FIELDS AND THE COLUMNS IN ONE CHANGE. A Prisma read
-  /// with no explicit `select` emits every scalar the model DECLARES, and
-  /// `fly.toml`'s `release_command` migrates before any new machine takes traffic,
-  /// so a `DROP COLUMN` shipped with this deletion lands under the PREVIOUS image
-  /// (the 2026-08-28 `get_work_item` outage). This release `@ignore`s them and
-  /// RELEASES; the next drops the columns with the
-  /// `-- @client-stopped-selecting: MOTIR-12509` marker
-  /// `tests/contract-phase-guard.test.ts` requires.
-  indexRefusedSizeBytes BigInt?   @map("index_refused_size_bytes") @ignore
-  indexRefusedCapBytes  BigInt?   @map("index_refused_cap_bytes") @ignore
-  indexRefusedAt        DateTime? @map("index_refused_at") @ignore
-
   /// THE AUTOMATIC RETRY LEDGER (MOTIR-10819). How many times the catch-up sweep
   /// re-dispatched this repository's index or refresh after its claimed run ended
   /// terminal (`failed` / `abandoned`) for a reason other than size, and when it
