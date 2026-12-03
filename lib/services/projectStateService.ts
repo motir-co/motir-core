@@ -155,7 +155,6 @@ async function resolveCodeState(
         hasSucceededIndex: indexedRefs.has(repoRef),
         hasRunningIndex: indexingRunId !== null && runningRunIds.has(indexingRunId),
         refreshFailing: deriveRefreshFailing({ indexingRunId, terminalRunIds }),
-        refusedForSize: (pointer?.indexRefusedAt ?? null) !== null,
       }),
     };
   });

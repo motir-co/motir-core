@@ -43,7 +43,6 @@ function repo(overrides: Partial<CodeContextRepoDTO> = {}): CodeContextRepoDTO {
     indexedSha: null,
     defaultHead: null,
     refreshFailing: false,
-    graphTooLarge: null,
     ...overrides,
   };
 }
@@ -188,17 +187,15 @@ describe('the /code row search line (§18)', () => {
     expect(stale).toContain('The search index is being built');
   });
 
-  it('a size refusal stays last, the search line directly above it (§18.6)', async () => {
+  it("the search line is the row's last child: no size refusal follows it (MOTIR-12509)", async () => {
     const text = textOf(
       await htmlFor(
         { state: 'missing', incompleteLayers: 1, incompleteSince: null, lastFailure: null },
-        { indexState: 'stale', graphTooLarge: { sizeBytes: 2 * 1024 ** 3, capBytes: 1024 ** 3 } },
+        { indexState: 'stale' },
       ),
     );
-    const search = text.indexOf('Search can’t answer');
-    const refusal = text.indexOf('The last index was refused');
-    expect(search).toBeGreaterThan(-1);
-    expect(refusal).toBeGreaterThan(search);
+    expect(text).toContain('Search can’t answer');
+    expect(text).not.toContain('The last index was refused');
   });
 
   it('renders in another locale from its catalogue', async () => {

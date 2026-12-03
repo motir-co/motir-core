@@ -115,7 +115,6 @@ export interface OrganizationRepoRow {
 export interface OrganizationRepoIndexPointer {
   repoRef: string;
   indexingRunId: string | null;
-  indexRefusedAt: Date | null;
 }
 
 /** The organisation's connected repositories, de-duplicated by `owner/name`, in
@@ -1090,7 +1089,7 @@ export const githubInstallationService = {
 
   /**
    * The same connected set's index POINTERS (MOTIR-8768): each repository's
-   * `indexingRunId` and size refusal, which neither the planning-envelope shape
+   * `indexingRunId`, which neither the planning-envelope shape
    * nor the installation DTO carries. Reads no ledger, so a caller that already
    * holds one (the project-state read pins a single ledger read) adds none.
    */
@@ -1104,7 +1103,6 @@ export const githubInstallationService = {
         ({ repo }) => ({
           repoRef: `${repo.owner}/${repo.name}`,
           indexingRunId: repo.indexingRunId,
-          indexRefusedAt: repo.indexRefusedAt,
         }),
       ),
     );

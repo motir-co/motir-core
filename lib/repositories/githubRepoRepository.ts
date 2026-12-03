@@ -1,6 +1,5 @@
 import { Prisma, type GithubInstallation, type GithubRepo } from '@/generated/prisma/client';
 import { dbRead } from '@/lib/db';
-import { INDEX_SIZE_REFUSED_PAUSE_REASON } from '@/lib/ciFleet/indexAllowance';
 
 // GitHub-repo repository — single Prisma operations on the `github_repo` table
 // (Story 7.10 · MOTIR-891). `installationId` here is the INTERNAL
@@ -509,10 +508,6 @@ export const githubRepoRepository = {
       FROM "github_repo" gr
       JOIN "github_installation" gi ON gi."id" = gr."installation_id"
       WHERE gr."index_paused_reason" IS NOT NULL
-        -- motir-codegraph's size refusal (MOTIR-11883) is no allowance or capacity
-        -- wait: re-asking changes nothing, so the sweep never re-hands it. A later
-        -- push or refresh still does, and lifts it.
-        AND gr."index_paused_reason" <> ${INDEX_SIZE_REFUSED_PAUSE_REASON}
         AND gr."archived" = false
         AND gr."retired_at" IS NULL
       ORDER BY gr."index_paused_at" ASC NULLS FIRST, gr."id" ASC
@@ -527,8 +522,7 @@ export const githubRepoRepository = {
    * fault left a repository code-blind until a person replayed its dead letter.
    *
    * Two arms (see {@link IndexRetryArm}), both:
-   *  - not paused (`listIndexPaused` owns those), not archived, and not refused
-   *    for size (`index_refused_at IS NULL`: a re-dispatch is refused the same way);
+   *  - not paused (`listIndexPaused` owns those) and not archived;
    *  - owed something: never indexed, or a graph whose known head moved past it
    *    (or that was built at an unknown head). A current graph is owed nothing,
    *    and is left out here so it cannot hold a slot of the batch on every tick;
@@ -594,7 +588,6 @@ export const githubRepoRepository = {
         WHERE gr."archived" = false
           AND gr."retired_at" IS NULL
           AND gr."index_paused_reason" IS NULL
-          AND gr."index_refused_at" IS NULL
           AND (
             gr."indexed_at" IS NULL
             OR (
@@ -759,40 +752,6 @@ export const githubRepoRepository = {
     const result = await tx.githubRepo.updateMany({
       where: { owner, name, indexPausedReason: { not: null } },
       data: { indexPausedReason: null, indexPausedAt: null },
-    });
-    return result.count;
-  },
-
-  /** Record that the repository's last index was REFUSED FOR SIZE (MOTIR-7129):
-   *  the graph's uncompressed size and the supported maximum, and when. Shown to
-   *  the customer, unlike the pause above. The graph that exists is untouched —
-   *  the refused run published nothing. */
-  async markIndexRefusedForSize(
-    repoRef: string,
-    args: { sizeBytes: number; capBytes: number; at?: Date },
-    tx: Prisma.TransactionClient,
-  ): Promise<number> {
-    const [owner, name] = splitRepoRef(repoRef);
-    if (!owner) return 0;
-    const result = await tx.githubRepo.updateMany({
-      where: { owner, name },
-      data: {
-        indexRefusedSizeBytes: BigInt(args.sizeBytes),
-        indexRefusedCapBytes: BigInt(args.capBytes),
-        indexRefusedAt: args.at ?? new Date(),
-      },
-    });
-    return result.count;
-  },
-
-  /** Clear a recorded size refusal — a later run indexed (MOTIR-7129). A
-   *  repository with no refusal is not written, so the count is 0 for it. */
-  async clearIndexRefusal(repoRef: string, tx: Prisma.TransactionClient): Promise<number> {
-    const [owner, name] = splitRepoRef(repoRef);
-    if (!owner) return 0;
-    const result = await tx.githubRepo.updateMany({
-      where: { owner, name, indexRefusedAt: { not: null } },
-      data: { indexRefusedSizeBytes: null, indexRefusedCapBytes: null, indexRefusedAt: null },
     });
     return result.count;
   },

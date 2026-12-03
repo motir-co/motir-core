@@ -444,14 +444,13 @@ describe('code_explore / code_search — every state through the door', () => {
       indexState: null,
       commitsBehind: null,
       refreshFailing: null,
-      graphTooLarge: null,
     });
     expect(textOf(res)).toBe(
       'ghost/repo is not indexed yet — read its files with `read_file` instead.',
     );
   });
 
-  it('a not_indexed summary names a failing refresh and an over-cap graph', () => {
+  it('a not_indexed summary names a failing refresh', () => {
     expect(
       summarizeCodeGraphRead({
         state: 'not_indexed',
@@ -459,10 +458,9 @@ describe('code_explore / code_search — every state through the door', () => {
         indexState: 'stale',
         commitsBehind: null,
         refreshFailing: true,
-        graphTooLarge: { sizeBytes: 900_000_000, capBytes: 500_000_000 },
       }),
     ).toBe(
-      `${OWNER}/motir-core is not indexed yet (stale, refresh failing, graph over the size cap) — read its files with \`read_file\` instead.`,
+      `${OWNER}/motir-core is not indexed yet (stale, refresh failing) — read its files with \`read_file\` instead.`,
     );
   });
 

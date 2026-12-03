@@ -339,7 +339,6 @@ describe('code_explore / code_search — the read', () => {
       repoRef: `${OWNER}/motir-ai`,
       commitsBehind: 12,
       refreshFailing: false,
-      graphTooLarge: null,
     });
     expect(typeof dto['indexState']).toBe('string');
     expect(summaryOf(res)).toContain('12 commits behind');

@@ -1,9 +1,5 @@
 import { handOffCodeGraphIndex } from '@/lib/ai/motirAiClient';
-import {
-  AI_PLAN_INDEX_PAUSE_REASON,
-  INDEX_SIZE_REFUSED_PAUSE_REASON,
-  type IndexPauseReason,
-} from '@/lib/ciFleet/indexAllowance';
+import { AI_PLAN_INDEX_PAUSE_REASON, type IndexPauseReason } from '@/lib/ciFleet/indexAllowance';
 import { getGitProvider, requireRepoTarballUrlResolver, type ChangedFilesResult } from '@/lib/git';
 import { readPullRequest } from '@/lib/github/pullRequestRead';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
@@ -36,8 +32,8 @@ import type { CodeGraphPrHeadIndexData } from '../types';
 //
 //   step  resolve-target-v1   the default-branch run's target read (DB only); a
 //                             no-op verdict ends the run with it
-//   step  pr-gates-v1         the allowance, the paid AI plan (an `unknown` answer
-//                             defers from INSIDE the step) and the row's size refusal
+//   step  pr-gates-v2         the allowance and the paid AI plan (an `unknown`
+//                             answer defers from INSIDE the step)
 //   step  pr-head-v1          the pull request read LIVE from the host: still open,
 //                             still same-repository, its head ref and head sha
 //   step  pr-head-diff-v1     the row's stamped head, the host's two listings
@@ -52,7 +48,7 @@ import type { CodeGraphPrHeadIndexData } from '../types';
 // branch head would never read as published and would time out), and on publish it
 // stamps the row's `indexedHeadSha` — the head the next default-branch push is
 // compared against. So this run asks the same gates and WRITES NONE of the row's
-// index state: no claim, no pause, no lift, no stamp, no refusal. It ends when
+// index state: no claim, no pause, no lift, no stamp. It ends when
 // motir-ai accepts the handoff; whether the head then publishes is the service's,
 // observable through its reads.
 //
@@ -83,7 +79,6 @@ import type { CodeGraphPrHeadIndexData } from '../types';
 export type PrHeadSkipReason =
   | IndexSkipReason
   | IndexPauseReason
-  | 'refused_for_size'
   | 'not_open'
   | 'gone'
   | 'fork_head';
@@ -100,9 +95,7 @@ export type CodeGraphPrHeadIndexResult =
     };
 
 /** The gates step's memo. */
-export type PrHeadGates =
-  | { proceed: true }
-  | { proceed: false; reason: IndexPauseReason | 'refused_for_size' };
+export type PrHeadGates = { proceed: true } | { proceed: false; reason: IndexPauseReason };
 
 /** The live read's memo. */
 export type LivePullRequestHead =
@@ -198,14 +191,11 @@ function readRow(data: CodeGraphPrHeadIndexData, target: ResolvedTarget) {
 
 /**
  * The gates step's body: the default-branch run's allowance and plan, asked the same
- * way, and the row's size refusal. A stop writes NOTHING — the row's pause and
- * refusal are the default-branch run's to write.
+ * way. A stop writes NOTHING — the row's pause is the default-branch run's to write.
+ * No size refusal stops it: motir-codegraph refuses no repository for its size
+ * (MOTIR-12509).
  */
-async function askGates(
-  data: CodeGraphPrHeadIndexData,
-  target: ResolvedTarget,
-  services: JobServices,
-): Promise<PrHeadGates> {
+async function askGates(target: ResolvedTarget, services: JobServices): Promise<PrHeadGates> {
   const allowance = await services.codeGraphIndexAllowance.askIndexAllowance(target.organizationId);
   if (!allowance.proceed) return { proceed: false, reason: allowance.reason };
   const paid = await aiPlanGateService.hasPaidAiPlan(target.organizationId);
@@ -216,13 +206,6 @@ async function askGates(
     );
   }
   if (paid !== true) return { proceed: false, reason: AI_PLAN_INDEX_PAUSE_REASON };
-  const row = await readRow(data, target);
-  if (
-    row &&
-    (row.indexRefusedAt !== null || row.indexPausedReason === INDEX_SIZE_REFUSED_PAUSE_REASON)
-  ) {
-    return { proceed: false, reason: 'refused_for_size' };
-  }
   return { proceed: true };
 }
 
@@ -383,7 +366,7 @@ export const codeGraphPrHeadIndex = defineJob(
     );
     if (!target.indexed) return { handed: false, reason: target.reason };
 
-    const gates = await ctx.step.run('pr-gates-v1', () => askGates(data, target, services));
+    const gates = await ctx.step.run('pr-gates-v2', () => askGates(target, services));
     if (!gates.proceed) return { handed: false, reason: gates.reason };
 
     const live = await ctx.step.run('pr-head-v1', () => readLiveHead(data, target));

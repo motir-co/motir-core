@@ -10627,7 +10627,6 @@
       "close": "Chiudi",
       "retrying": "Nuovo tentativo…",
       "refusedNotConnected": "Questo repository non è più collegato al progetto. Controlla la connessione, poi riprova.",
-      "refusedTooLarge": "Questo repository è troppo grande perché Motir possa indicizzarlo.",
       "retryError": "Motir non è riuscito a ripartire. Riprova tra un momento.",
       "importHeading": "Importazione degli elementi di lavoro",
       "importProgress": "{done} finora"
@@ -16949,11 +16948,6 @@
       "emptyDescription": "Questo progetto non ha repository configurati. Aggiungine uno e Motir potrà leggere il tuo codice quando pianifica.",
       "manageLink": "Gestisci i repository di questo progetto",
       "notUpdating": "Questo indice non si sta aggiornando.",
-      "refusedForSize": {
-        "title": "L’ultima indicizzazione è stata rifiutata: il grafo del codice era di {size}, e il massimo supportato è {cap}.",
-        "lastGraph": "Motir continua a pianificare sull’ultimo grafo del codice indicizzato.",
-        "remedy": "Escludi i percorsi generati o di test in un <code>codegraph.json</code> nella radice del repository, per esempio <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, oppure contatta Motir."
-      },
       "searchIndex": {
         "building": {
           "jobStarted": "L’indice di ricerca è in fase di creazione: job <code>{jobId}</code>, avviato il {startedAt}.",

@@ -6575,16 +6575,16 @@ requires only `projectKey`.
 
 **Output** — `structuredContent.state`, every one a **non-error** result:
 
-| `state`             | Meaning                                                                                                            | Extra fields                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `ok`                | The executor's text, unchanged — plus the drift note below when a repository read is behind, then the commit line. | `text`, `commits`, `drift` (only when behind)                               |
-| `no_repositories`   | The project's set holds no realized repository. Decided in core; motir-ai is not called.                           | —                                                                           |
-| `repo_not_in_set`   | `repo` matches no repository in the set. Decided in core; motir-ai is not called.                                  | `repo`, `available`                                                         |
-| `not_indexed`       | A repository in the set has no graph yet. Enriched with core's own code-context facts.                             | `repoRef`, `indexState`, `commitsBehind`, `refreshFailing`, `graphTooLarge` |
-| `no_graph`          | No repository of the set has a graph.                                                                              | —                                                                           |
-| `stale_cursor`      | The code changed since that page — re-run without `cursor`.                                                        | —                                                                           |
-| `invalid_cursor`    | A cursor this read did not issue.                                                                                  | —                                                                           |
-| `graph_unavailable` | The graph could not be read: motir-ai's own reason, or one of core's below.                                        | `reason`                                                                    |
+| `state`             | Meaning                                                                                                            | Extra fields                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `ok`                | The executor's text, unchanged — plus the drift note below when a repository read is behind, then the commit line. | `text`, `commits`, `drift` (only when behind)              |
+| `no_repositories`   | The project's set holds no realized repository. Decided in core; motir-ai is not called.                           | —                                                          |
+| `repo_not_in_set`   | `repo` matches no repository in the set. Decided in core; motir-ai is not called.                                  | `repo`, `available`                                        |
+| `not_indexed`       | A repository in the set has no graph yet. Enriched with core's own code-context facts.                             | `repoRef`, `indexState`, `commitsBehind`, `refreshFailing` |
+| `no_graph`          | No repository of the set has a graph.                                                                              | —                                                          |
+| `stale_cursor`      | The code changed since that page — re-run without `cursor`.                                                        | —                                                          |
+| `invalid_cursor`    | A cursor this read did not issue.                                                                                  | —                                                          |
+| `graph_unavailable` | The graph could not be read: motir-ai's own reason, or one of core's below.                                        | `reason`                                                   |
 
 **Core's `graph_unavailable` reasons name the service that failed (MOTIR-12460).**
 

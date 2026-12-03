@@ -29,7 +29,7 @@ export type MigrateIndexRepoState =
   /** A succeeded index run carries this repository's ref. */
   | 'indexed'
   /** No graph, and nothing is coming without an action: the claimed run ended
-   *  `failed` or `abandoned`, or the repository was refused for size. */
+   *  `failed` or `abandoned`. */
   | 'failed';
 
 /** The facts the derivation reads, each already resolved against the ledger by
@@ -41,14 +41,11 @@ export interface MigrateIndexRepoFacts {
   hasRunningIndex: boolean;
   /** `indexingRunId` names a `failed` or `abandoned` run (`deriveRefreshFailing`). */
   refreshFailing: boolean;
-  /** `indexRefusedAt` is set — the index refused the repository for its size. */
-  refusedForSize: boolean;
 }
 
 /**
  * The one derivation. A built graph wins over everything (a later failed refresh
- * does not un-build it); a running claim beats a stale size refusal, because the
- * run in flight is the newer fact; otherwise a dead claim or a size refusal is
+ * does not un-build it), then a running claim; otherwise a dead claim is
  * `failed`, and anything else is `queued`.
  *
  * The pointer names ONE run, so `hasRunningIndex` and `refreshFailing` cannot
@@ -58,7 +55,7 @@ export interface MigrateIndexRepoFacts {
 export function deriveMigrateIndexRepoState(facts: MigrateIndexRepoFacts): MigrateIndexRepoState {
   if (facts.hasSucceededIndex) return 'indexed';
   if (facts.hasRunningIndex) return 'indexing';
-  if (facts.refreshFailing || facts.refusedForSize) return 'failed';
+  if (facts.refreshFailing) return 'failed';
   return 'queued';
 }
 

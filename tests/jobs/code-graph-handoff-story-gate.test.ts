@@ -2,10 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { fakeOrchestrator } from '@motir/orchestrator';
 import type { JobQueueRun } from '@/generated/prisma/client';
 import { resolvePlanningCodeContext } from '@/lib/ai/codeContext';
-import {
-  AI_PLAN_INDEX_PAUSE_REASON,
-  INDEX_SIZE_REFUSED_PAUSE_REASON,
-} from '@/lib/ciFleet/indexAllowance';
+import { AI_PLAN_INDEX_PAUSE_REASON } from '@/lib/ciFleet/indexAllowance';
 import { deriveCodeGraphIndexState, hasBuiltGraph } from '@/lib/codeGraph/indexState';
 import { db } from '@/lib/db';
 import { encryptToken } from '@/lib/gitlab/tokenCrypto';
@@ -538,7 +535,9 @@ describe('the run settles on what the service reports for the handed commit', ()
       ],
     });
 
-  it('a size refusal pauses with the service reason; no repoRef is written; the readers do not read it indexed', async () => {
+  it('a retired size reason fails the job like any failure: nothing pauses; the readers do not read it indexed', async () => {
+    // MOTIR-12509: motir-codegraph refuses no repository for its size. A
+    // `repository_too_large` failure an older service recorded is a failure.
     const seeded = await seedIndexWorkspace(slug('size'), 1);
     handoffWorld.statuses = [
       failedAt(HANDOFF_HEAD, 'repository_too_large', 'The commit is too large to index.'),
@@ -547,10 +546,9 @@ describe('the run settles on what the service reports for the handed commit', ()
     await enqueueFirst(seeded);
     await drain();
 
-    expect((await repoRow()).indexPausedReason).toBe(INDEX_SIZE_REFUSED_PAUSE_REASON);
-    const [row] = await ledger('system.code-graph-index');
-    expect(row!.status).toBe('succeeded');
-    expect(row!.output).not.toHaveProperty('repoRef');
+    expect((await repoRow()).indexPausedReason).toBeNull();
+    const runs = await ledger('system.code-graph-index');
+    expect(runs.some((r) => r.status === 'succeeded')).toBe(false);
     await expect(readersSay(seeded.workspaceId, 'moooon/motir-core')).resolves.toEqual({
       wizardReady: false,
       ledgerIndexed: false,

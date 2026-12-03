@@ -223,7 +223,8 @@ describe('retry', () => {
 
   it.each([
     [409, m.indexing.refusedNotConnected],
-    [422, m.indexing.refusedTooLarge],
+    // No answer is a size refusal any more (MOTIR-12509): a 422 is generic.
+    [422, m.indexing.retryError],
     [500, m.indexing.retryError],
   ])('a %s answer shows its sentence and re-enables Try again', async (code, sentence) => {
     fakeFetch(() => json({ code: 'X' }, code));

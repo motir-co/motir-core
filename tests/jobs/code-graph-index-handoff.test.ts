@@ -1,8 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  AI_PLAN_INDEX_PAUSE_REASON,
-  INDEX_SIZE_REFUSED_PAUSE_REASON,
-} from '@/lib/ciFleet/indexAllowance';
+import { AI_PLAN_INDEX_PAUSE_REASON } from '@/lib/ciFleet/indexAllowance';
 import { db } from '@/lib/db';
 import { _resetInstallationTokenCache } from '@/lib/github/appAuth';
 import { codeGraphIndex } from '@/lib/jobs/definitions/codeGraphIndex';
@@ -17,7 +14,6 @@ import {
 import { jobServices } from '@/lib/jobs/services';
 import { jobRunRepository } from '@/lib/repositories/jobRunRepository';
 import { aiPlanGateService } from '@/lib/services/aiPlanGateService';
-import { codeGraphIndexCatchUpService } from '@/lib/services/codeGraphIndexCatchUpService';
 import { codeGraphIndexService } from '@/lib/services/codeGraphIndexService';
 import { firstAuditTriggerService } from '@/lib/services/firstAuditTriggerService';
 import { scipUploadManagedCredentialService } from '@/lib/services/scipUploadManagedCredentialService';
@@ -374,33 +370,16 @@ describe('the allowance and the AI plan pause before anything is claimed or sent
 // ── settling on what the service reports ──────────────────────────────────────
 
 describe('the run settles on the HANDED commit', () => {
-  it('a size refusal pauses with the service reason and message, and the sweep leaves it', async () => {
+  it('a retired size reason throws like any failure and pauses nothing (MOTIR-12509)', async () => {
     const message = 'The commit is too large to index: 120001 regular files (limit 100000).';
     handoffWorld.statuses = [failedAt(HANDOFF_HEAD, 'repository_too_large', message)];
     const run = await runJob(codeGraphIndex, 'handoff-size');
 
-    expect(run.result).toEqual({
-      indexed: false,
-      reason: INDEX_SIZE_REFUSED_PAUSE_REASON,
-      detail: message,
-    });
-    expect((await repoRow()).indexPausedReason).toBe(INDEX_SIZE_REFUSED_PAUSE_REASON);
-    const [row] = await ledgerRows('system.code-graph-index');
-    expect(row!.status).toBe('succeeded');
-    expect(row!.output).not.toHaveProperty('repoRef');
-
-    const enqueueIndex = vi.fn(async () => undefined);
-    const enqueueRefresh = vi.fn(async () => undefined);
-    const sweep = await codeGraphIndexCatchUpService.catchUp({
-      deps: {
-        check: async () => null,
-        enqueueIndex,
-        enqueueRefresh,
-      },
-    });
-    expect(sweep.outcomes.filter((o) => o.repoRef === REPO_REF)).toEqual([]);
-    expect(enqueueIndex).not.toHaveBeenCalled();
-    expect(enqueueRefresh).not.toHaveBeenCalled();
+    expect(run.error).toBeInstanceOf(IndexHandoffFailedError);
+    expect(run.error!.message).toContain('repository_too_large');
+    expect((await repoRow()).indexPausedReason).toBeNull();
+    const rows = await ledgerRows('system.code-graph-index');
+    expect(rows.some((r) => r.status === 'succeeded')).toBe(false);
   });
 
   it('any other failure of the handed commit throws and leaves no succeeded row', async () => {
@@ -417,9 +396,9 @@ describe('the run settles on the HANDED commit', () => {
   });
 
   it('a failure of an OLDER commit is history, not this run’s outcome', () => {
-    expect(
-      settledOutcome(failedAt(HANDOFF_OLDER, 'repository_too_large', 'old') as never, HANDED),
-    ).toEqual({ kind: 'pending' });
+    expect(settledOutcome(failedAt(HANDOFF_OLDER, 'fetch_failed', 'old') as never, HANDED)).toEqual(
+      { kind: 'pending' },
+    );
     expect(
       settledOutcome(
         statusAnswer({
@@ -443,15 +422,6 @@ describe('the run settles on the HANDED commit', () => {
     expect(
       settledOutcome(
         statusAnswer({ inProgressJob: otherJob, lastFailure: oldFailure }) as never,
-        HANDED,
-      ),
-    ).toEqual({ kind: 'pending' });
-    const oldSizeRefusal = (
-      failedAt(HANDOFF_HEAD, 'repository_too_large', 'old', before) as { lastFailure: unknown }
-    ).lastFailure;
-    expect(
-      settledOutcome(
-        statusAnswer({ inProgressJob: otherJob, lastFailure: oldSizeRefusal }) as never,
         HANDED,
       ),
     ).toEqual({ kind: 'pending' });

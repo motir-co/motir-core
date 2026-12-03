@@ -10624,7 +10624,6 @@
       "close": "Close",
       "retrying": "Trying again…",
       "refusedNotConnected": "This repository isn't connected to the project any more. Check the connection, then try again.",
-      "refusedTooLarge": "This repository is too large for Motir to index.",
       "retryError": "Motir couldn't start that again. Try once more in a moment.",
       "importHeading": "Work items import",
       "importProgress": "{done} so far"
@@ -16946,11 +16945,6 @@
       "emptyDescription": "This project has no repositories configured. Add one and Motir can read your code when it plans.",
       "manageLink": "Manage this project’s repositories",
       "notUpdating": "This index is not updating.",
-      "refusedForSize": {
-        "title": "The last index was refused: the code graph was {size}, and the supported maximum is {cap}.",
-        "lastGraph": "Motir keeps planning against the last code graph it indexed.",
-        "remedy": "Exclude generated or test paths in a <code>codegraph.json</code> at the repository root, for example <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, or contact Motir."
-      },
       "searchIndex": {
         "building": {
           "jobStarted": "The search index is being built: job <code>{jobId}</code>, started {startedAt}.",

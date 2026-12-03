@@ -9,8 +9,7 @@ import { requireCompliantWorkspaceContext } from '@/lib/auth/requireCompliantSes
 // FAILED index from the onboarding run (MOTIR-8769). Body `{ repoRef }`. Answers
 // the repository's state after the call: `queued` once a failed index is
 // re-enqueued, or the current state, unchanged, when it was not failed.
-// Edit-gated; a repo outside the run's connected set is 409, a repo the index
-// refused for its size is 422.
+// Edit-gated; a repo outside the run's connected set is 409.
 //
 // HTTP only (CLAUDE.md 4-layer): resolve the workspace, call ONE service method,
 // map typed errors.

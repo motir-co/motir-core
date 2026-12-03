@@ -120,10 +120,6 @@ interface JoinedRow {
   repoIndexingRunId: string | null;
   repoIndexPausedReason: string | null;
   repoIndexPausedAt: Date | null;
-  /** MOTIR-7129 — the last index's size refusal, customer-facing (`GithubRepo`). */
-  repoIndexRefusedSizeBytes: bigint | null;
-  repoIndexRefusedCapBytes: bigint | null;
-  repoIndexRefusedAt: Date | null;
   repoIndexRetryAttempts: number;
   repoIndexRetryDispatchedAt: Date | null;
   repoCommitsBehind: number | null;
@@ -223,9 +219,6 @@ function toNested(r: JoinedRow): ProjectRepoWithRealized {
             indexingRunId: r.repoIndexingRunId,
             indexPausedReason: r.repoIndexPausedReason,
             indexPausedAt: r.repoIndexPausedAt,
-            indexRefusedSizeBytes: r.repoIndexRefusedSizeBytes,
-            indexRefusedCapBytes: r.repoIndexRefusedCapBytes,
-            indexRefusedAt: r.repoIndexRefusedAt,
             indexRetryAttempts: r.repoIndexRetryAttempts,
             indexRetryDispatchedAt: r.repoIndexRetryDispatchedAt,
             commitsBehind: r.repoCommitsBehind,
@@ -456,9 +449,6 @@ export const projectRepoRepository = {
         gr."indexing_run_id"         AS "repoIndexingRunId",
         gr."index_paused_reason"     AS "repoIndexPausedReason",
         gr."index_paused_at"         AS "repoIndexPausedAt",
-        gr."index_refused_size_bytes" AS "repoIndexRefusedSizeBytes",
-        gr."index_refused_cap_bytes" AS "repoIndexRefusedCapBytes",
-        gr."index_refused_at"        AS "repoIndexRefusedAt",
         gr."index_retry_attempts"    AS "repoIndexRetryAttempts",
         gr."index_retry_dispatched_at" AS "repoIndexRetryDispatchedAt",
         gr."commits_behind"          AS "repoCommitsBehind",

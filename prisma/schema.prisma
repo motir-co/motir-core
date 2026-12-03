@@ -8976,26 +8976,24 @@ model GithubRepo {
   /// When the pause above was recorded.
   indexPausedAt     DateTime? @map("index_paused_at")
 
-  /// THE LAST INDEX WAS REFUSED FOR SIZE (MOTIR-7129 · Story MOTIR-7092): the
-  /// graph's UNCOMPRESSED size and the supported maximum motir-ai refused it
-  /// against at the upload grant, in bytes, and when that was recorded. Written by
-  /// `githubRepoRepository.markIndexRefusedForSize` when a run settles refused for
-  /// size (MOTIR-7130); cleared by `clearIndexRefusal` when a later run actually
-  /// indexes. A run that fails for any other reason leaves them as they are —
-  /// nothing has shown the graph got smaller.
+  /// RETIRED (MOTIR-12509): the size refusal MOTIR-7129 recorded — the graph's
+  /// uncompressed size, the supported maximum it was refused against, and when.
+  /// motir-codegraph no longer refuses a repository for its size, so nothing
+  /// writes these and nothing reads them; the `/code` refused-for-size block that
+  /// showed them is gone, and migration
+  /// `20261202010000_clear_retired_index_size_refusal` cleared every value.
   ///
-  /// ⚠️ CUSTOMER-FACING — the opposite of `indexPausedReason` above. These are
-  /// written so they CAN be shown: the `/code` Repositories row tells the person
-  /// the size and the limit (MOTIR-7132). They are NUMBERS, not a sentence, so the
-  /// row renders its own copy in each locale and no motir-ai wording ever reaches a
-  /// customer.
-  ///
-  /// BigInt: the plausibility envelope admits a claim up to 4 GiB, past `int4`.
-  indexRefusedSizeBytes BigInt?   @map("index_refused_size_bytes")
-  /// The supported maximum the size above was refused against.
-  indexRefusedCapBytes  BigInt?   @map("index_refused_cap_bytes")
-  /// When the refusal above was recorded.
-  indexRefusedAt        DateTime? @map("index_refused_at")
+  /// ⚠️ DO NOT DELETE THESE FIELDS AND THE COLUMNS IN ONE CHANGE. A Prisma read
+  /// with no explicit `select` emits every scalar the model DECLARES, and
+  /// `fly.toml`'s `release_command` migrates before any new machine takes traffic,
+  /// so a `DROP COLUMN` shipped with this deletion lands under the PREVIOUS image
+  /// (the 2026-08-28 `get_work_item` outage). This release `@ignore`s them and
+  /// RELEASES; the next drops the columns with the
+  /// `-- @client-stopped-selecting: MOTIR-12509` marker
+  /// `tests/contract-phase-guard.test.ts` requires.
+  indexRefusedSizeBytes BigInt?   @map("index_refused_size_bytes") @ignore
+  indexRefusedCapBytes  BigInt?   @map("index_refused_cap_bytes") @ignore
+  indexRefusedAt        DateTime? @map("index_refused_at") @ignore
 
   /// THE AUTOMATIC RETRY LEDGER (MOTIR-10819). How many times the catch-up sweep
   /// re-dispatched this repository's index or refresh after its claimed run ended

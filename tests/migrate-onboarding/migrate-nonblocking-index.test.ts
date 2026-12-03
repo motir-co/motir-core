@@ -46,7 +46,7 @@ vi.mock('@/lib/ai/motirAiClient', () => ({
 
 const { migrateOnboardingService } = await import('@/lib/services/migrateOnboardingService');
 
-type IndexSeed = 'queued' | 'running' | 'failed' | 'abandoned' | 'succeeded' | 'refused';
+type IndexSeed = 'queued' | 'running' | 'failed' | 'abandoned' | 'succeeded';
 const REPO = 'acme/widgets';
 
 /** A project with one connected repository whose index is in `index`, and a run
@@ -74,13 +74,6 @@ async function world(index: IndexSeed, step: 'index' | 'import' = 'index') {
       defaultBranch: 'main',
       archived: false,
       ...(runId && index !== 'succeeded' ? { indexingRunId: runId } : {}),
-      ...(index === 'refused'
-        ? {
-            indexRefusedAt: new Date(),
-            indexRefusedSizeBytes: BigInt(5),
-            indexRefusedCapBytes: BigInt(4),
-          }
-        : {}),
     },
   });
   await adminDb.migrateOnboarding.update({
@@ -92,7 +85,7 @@ async function world(index: IndexSeed, step: 'index' | 'import' = 'index') {
 
 /** The job-ledger row an index in `index` leaves behind, if any. */
 async function seedIndex(fx: WorkItemFixture, index: IndexSeed): Promise<string | null> {
-  if (index === 'queued' || index === 'refused') return null;
+  if (index === 'queued') return null;
   const status = index === 'succeeded' ? 'succeeded' : index;
   const row = await adminDb.jobRun.create({
     data: {
@@ -177,7 +170,6 @@ describe('onboarding moves on while the code index builds (MOTIR-8246)', () => {
     ['failed', 'failed', 1],
     ['abandoned', 'failed', 1],
     ['succeeded', 'indexed', 0],
-    ['refused', 'failed', 1],
   ] as const)('2 · an index seeded %s reads %s', async (index, expected, failedCount) => {
     const { fx, id } = await world(index);
 

@@ -1238,7 +1238,6 @@ export const migrateOnboardingService = {
               hasSucceededIndex: succeededRefs.has(repo.repoRef),
               hasRunningIndex: indexingRunId !== null && runningRunIds.has(indexingRunId),
               refreshFailing: deriveRefreshFailing({ indexingRunId, terminalRunIds }),
-              refusedForSize: (pointer?.indexRefusedAt ?? null) !== null,
             }),
           };
         });
@@ -1451,8 +1450,6 @@ export const migrateOnboardingService = {
    *  - A ref outside the run's connected set → `not_connected`.
    *  - `indexed`, `indexing` or `queued` → that state, and nothing is enqueued,
    *    so a double click or a retry racing the sweep never sends twice.
-   *  - Failed because the index refused the repository for its SIZE →
-   *    `refused_too_large`: a re-enqueue would be refused the same way.
    *  - Failed because its claimed run ended `failed` / `abandoned` → the dead
    *    claim is released and the index re-enqueued, answering `queued`.
    *
@@ -1486,7 +1483,6 @@ export const migrateOnboardingService = {
       (row) => row.repoRef === repoRef,
     );
     const indexingRunId = pointer?.indexingRunId ?? null;
-    const refusedForSize = (pointer?.indexRefusedAt ?? null) !== null;
 
     const status = await withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId },
@@ -1504,15 +1500,13 @@ export const migrateOnboardingService = {
           hasSucceededIndex: succeededRefs.has(repoRef),
           hasRunningIndex: indexingRunId !== null && runningRunIds.has(indexingRunId),
           refreshFailing: deriveRefreshFailing({ indexingRunId, terminalRunIds }),
-          refusedForSize,
         });
       },
     );
     if (status !== 'failed') return { repoRef, status };
-    if (refusedForSize) throw new MigrateIndexRetryRefusedError(repoRef, 'refused_too_large');
 
-    // `failed` and not refused ⇒ the pointer names a dead run (the derivation's
-    // only other `failed` input), so `indexingRunId` is set here.
+    // `failed` ⇒ the pointer names a dead run (the derivation's only `failed`
+    // input), so `indexingRunId` is set here.
     const released = await withSystemContext((tx) =>
       githubRepoRepository.releaseIndexClaim(repoRef, indexingRunId as string, tx),
     );

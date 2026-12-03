@@ -1929,8 +1929,8 @@ export interface CodeGraphInProgressJob {
   startedAt: string | null;
 }
 
-/** The service's most recent failed or refused job. `repository_too_large` is the
- *  size refusal; every other reason is a failure. */
+/** The service's most recent failed job. Every reason is a failure: no repository
+ *  is refused for its size (MOTIR-12509). */
 export interface CodeGraphLastFailure {
   reason: string;
   commit: string | null;

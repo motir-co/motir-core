@@ -60,15 +60,10 @@ export class MigrateOnboardingExitConditionError extends Error {
 /** Why a failed index cannot be retried from the onboarding run (MOTIR-8769). */
 export type MigrateIndexRetryRefusal =
   /** The repository is not in the run's connected set. → 409 */
-  | 'not_connected'
-  /** The index refused the repository for its size; a re-enqueue would be
-   *  refused again, so nothing is retried. → 422 */
-  | 'refused_too_large';
+  'not_connected';
 
 const RETRY_REFUSAL_MESSAGES: Record<MigrateIndexRetryRefusal, string> = {
   not_connected: 'This repository is not connected to the project, so its index cannot be retried.',
-  refused_too_large:
-    'This repository is too large to index, so retrying would fail again. Reduce its size or contact support.',
 };
 
 /** A retry of a repository's failed index was refused (MOTIR-8769). The

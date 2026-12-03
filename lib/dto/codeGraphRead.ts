@@ -5,7 +5,6 @@
 // carries a graph-read credential — motir-core never holds one.
 
 import type { CodeGraphIndexState } from '@/lib/codeGraph/indexState';
-import type { CodeContextRepoDTO } from '@/lib/dto/codeContext';
 
 /**
  * The graph tools the door serves. `code_grep` (MOTIR-10066) searches the indexed
@@ -103,7 +102,6 @@ export type CodeGraphReadDTO =
       indexState: CodeGraphIndexState | null;
       commitsBehind: number | null;
       refreshFailing: boolean | null;
-      graphTooLarge: CodeContextRepoDTO['graphTooLarge'];
     }
   /**
    * `code_grep` only: the repo IS indexed, but its graph was built before file

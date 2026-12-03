@@ -460,11 +460,10 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ anchorProjectId: string; indexed: true; organizationId: string; providerId: "github" | "gitlab"; repoRef: string } | { indexed: false; reason: "installation_missing" | "no_commit_beyond_template" | "no_projects" | "provider_cannot_index" | "workspace_missing" }',
   },
-  // The allowance, the paid plan and the row's size refusal, asked without a write.
-  'pr-gates-v1': {
+  // The allowance and the paid plan, asked without a write.
+  'pr-gates-v2': {
     file: 'lib/jobs/definitions/codeGraphPrHeadIndex.ts',
-    shape:
-      '{ proceed: false; reason: "refused_for_size" | `paused_index_${string}` } | { proceed: true }',
+    shape: '{ proceed: false; reason: `paused_index_${string}` } | { proceed: true }',
   },
   // The pull request read LIVE: the handed commit is this head, never the delivery's.
   'pr-head-v1': {
@@ -1123,6 +1122,13 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
  * table.
  */
 export const RETIRED_STEP_IDS: Record<string, RetiredStepId> = {
+  'pr-gates-v1': {
+    shape:
+      '{ proceed: false; reason: "refused_for_size" | `paused_index_${string}` } | { proceed: true }',
+    supersededBy: 'pr-gates-v2',
+    reason:
+      'MOTIR-12509 removed the size refusal: motir-codegraph refuses no repository for its size, so the gates no longer read the row and `refused_for_size` left the union. The step is reads only (the allowance ask and the plan read), so re-executing it under the new id on a resumed run is safe.',
+  },
   '`settle-${pass}`': {
     shape:
       '{ conflicted: number; failed: number; held: number; unknown: Array<{ number: number; pullRequestId: string }>; withdrawn: number }',

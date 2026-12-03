@@ -10627,7 +10627,6 @@
       "close": "Fermer",
       "retrying": "Nouvelle tentative…",
       "refusedNotConnected": "Ce dépôt n’est plus connecté au projet. Vérifiez la connexion, puis réessayez.",
-      "refusedTooLarge": "Ce dépôt est trop volumineux pour que Motir l’indexe.",
       "retryError": "Motir n’a pas pu relancer l’opération. Réessayez dans un instant.",
       "importHeading": "Import des éléments de travail",
       "importProgress": "{done} jusqu’ici"
@@ -16949,11 +16948,6 @@
       "emptyDescription": "Ce projet n'a aucun dépôt configuré. Ajoutez-en un pour que Motir puisse lire votre code lorsqu'il planifie.",
       "manageLink": "Gérer les dépôts de ce projet",
       "notUpdating": "Cet index n'est pas mis à jour.",
-      "refusedForSize": {
-        "title": "La dernière indexation a été refusée : le graphe de code faisait {size}, et le maximum pris en charge est {cap}.",
-        "lastGraph": "Motir continue de planifier à partir du dernier graphe de code qu'il a indexé.",
-        "remedy": "Excluez les chemins générés ou de test dans un <code>codegraph.json</code> à la racine du dépôt, par exemple <code>\"exclude\": [\"tests/\", \"fixtures/\"]</code>, ou contactez Motir."
-      },
       "searchIndex": {
         "building": {
           "jobStarted": "L’index de recherche est en cours de création : tâche <code>{jobId}</code>, démarrée le {startedAt}.",
