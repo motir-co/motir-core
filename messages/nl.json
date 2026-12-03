@@ -16597,6 +16597,8 @@
         "orgDesignFromLeaves": "<b>Ontwerprunmodel van de organisatie</b>: elk onafgerond onderliggend item is een ontwerpitem",
         "platformDesign": "<b>Ontwerprunmodel</b>: een ontwerpitem",
         "platformDesignFromLeaves": "<b>Ontwerprunmodel</b>: elk onafgerond onderliggend item is een ontwerpitem",
+        "orgReview": "<b>Reviewagentmodel van de organisatie</b>: een review",
+        "platformReview": "<b>Reviewagentmodel</b>: een review",
         "noCapacityTag": "Geen capaciteit",
         "noCapacityReason": "Nu geen capaciteit voor agentruns. Probeer het zo opnieuw.",
         "allHeldBody": "Geen enkel model heeft nu capaciteit voor agentruns. Probeer het zo opnieuw; lokale runs worden niet beïnvloed."
@@ -16946,6 +16948,19 @@
       "emptyDescription": "Dit project heeft geen repository’s ingesteld. Voeg er een toe en Motir kan je code lezen wanneer het plant.",
       "manageLink": "De repository’s van dit project beheren",
       "notUpdating": "Deze index wordt niet bijgewerkt.",
+      "searchIndex": {
+        "building": {
+          "jobStarted": "De zoekindex wordt gebouwd: taak <code>{jobId}</code>, gestart op {startedAt}.",
+          "jobQueued": "De zoekindex wacht om gebouwd te worden: taak <code>{jobId}</code>, in de wachtrij gezet op {enqueuedAt}."
+        },
+        "missing": {
+          "title": "Zoeken kan voor deze repository niet antwoorden: de zoekindex ontbreekt.",
+          "remedy": "Het opnieuw indexeren van de repository zet een herbouw in de wachtrij."
+        },
+        "incomplete": "{count, plural, one {# laag van de codegraaf heeft sinds {since} geen zoekindex.} other {# lagen van de codegraaf hebben geen zoekindex, de oudste sinds {since}.}}",
+        "lastFailure": "De laatste herbouw is mislukt op {failedAt} (<code>{reason}</code>): {message}",
+        "unavailable": "Kon niet lezen of zoeken voor deze repository antwoordt."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

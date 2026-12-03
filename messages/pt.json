@@ -16597,6 +16597,8 @@
         "orgDesignFromLeaves": "<b>Modelo de execução de design da organização</b>: cada folha não concluída é um item de design",
         "platformDesign": "<b>Modelo de execução de design</b>: um item de design",
         "platformDesignFromLeaves": "<b>Modelo de execução de design</b>: cada folha não concluída é um item de design",
+        "orgReview": "<b>Modelo do agente de revisão da organização</b>: uma revisão",
+        "platformReview": "<b>Modelo do agente de revisão</b>: uma revisão",
         "noCapacityTag": "Sem capacidade",
         "noCapacityReason": "Sem capacidade para execuções de agente agora. Tente novamente em breve.",
         "allHeldBody": "Nenhum modelo tem capacidade para execuções de agente agora. Tente novamente em breve; as execuções locais não são afetadas."
@@ -16946,6 +16948,19 @@
       "emptyDescription": "Este projeto não tem repositórios configurados. Adicione um e o Motir poderá ler o seu código ao planejar.",
       "manageLink": "Gerenciar os repositórios deste projeto",
       "notUpdating": "Este índice não está sendo atualizado.",
+      "searchIndex": {
+        "building": {
+          "jobStarted": "O índice de pesquisa está sendo criado: job <code>{jobId}</code>, iniciado em {startedAt}.",
+          "jobQueued": "O índice de pesquisa está aguardando para ser criado: job <code>{jobId}</code>, enfileirado em {enqueuedAt}."
+        },
+        "missing": {
+          "title": "A pesquisa não consegue responder para este repositório: o índice de pesquisa está ausente.",
+          "remedy": "Reindexar o repositório coloca uma reconstrução na fila."
+        },
+        "incomplete": "{count, plural, one {# camada do grafo de código está sem índice de pesquisa desde {since}.} other {# camadas do grafo de código estão sem índice de pesquisa, a mais antiga desde {since}.}}",
+        "lastFailure": "A última reconstrução falhou em {failedAt} (<code>{reason}</code>): {message}",
+        "unavailable": "Não foi possível ler se a pesquisa responde para este repositório."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

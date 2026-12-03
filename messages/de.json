@@ -16597,6 +16597,8 @@
         "orgDesignFromLeaves": "<b>Design-Lauf-Modell der Organisation</b>: jedes offene Blattelement ist ein Design-Element",
         "platformDesign": "<b>Design-Lauf-Modell</b>: ein Design-Element",
         "platformDesignFromLeaves": "<b>Design-Lauf-Modell</b>: jedes offene Blattelement ist ein Design-Element",
+        "orgReview": "<b>Review-Agent-Modell der Organisation</b>: ein Review",
+        "platformReview": "<b>Review-Agent-Modell</b>: ein Review",
         "noCapacityTag": "Keine Kapazität",
         "noCapacityReason": "Derzeit keine Kapazität für Agentenläufe. Versuchen Sie es in Kürze erneut.",
         "allHeldBody": "Derzeit hat kein Modell Kapazität für Agentenläufe. Versuchen Sie es in Kürze erneut; lokale Läufe sind nicht betroffen."
@@ -16946,6 +16948,19 @@
       "emptyDescription": "Für dieses Projekt sind keine Repositorys konfiguriert. Fügen Sie eines hinzu, damit Motir beim Planen Ihren Code lesen kann.",
       "manageLink": "Repositorys dieses Projekts verwalten",
       "notUpdating": "Dieser Index wird nicht aktualisiert.",
+      "searchIndex": {
+        "building": {
+          "jobStarted": "Der Suchindex wird erstellt: Job <code>{jobId}</code>, gestartet am {startedAt}.",
+          "jobQueued": "Der Suchindex wartet auf die Erstellung: Job <code>{jobId}</code>, eingereiht am {enqueuedAt}."
+        },
+        "missing": {
+          "title": "Die Suche kann für dieses Repository nicht antworten: Sein Suchindex fehlt.",
+          "remedy": "Eine Neuindexierung des Repositorys stellt einen Neuaufbau in die Warteschlange."
+        },
+        "incomplete": "{count, plural, one {# Ebene des Code-Graphen hat seit {since} keinen Suchindex.} other {# Ebenen des Code-Graphen haben keinen Suchindex, die älteste seit {since}.}}",
+        "lastFailure": "Der letzte Neuaufbau ist am {failedAt} fehlgeschlagen (<code>{reason}</code>): {message}",
+        "unavailable": "Es konnte nicht gelesen werden, ob die Suche für dieses Repository antwortet."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

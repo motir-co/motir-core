@@ -16597,6 +16597,8 @@
         "orgDesignFromLeaves": "<b>Modèle d’exécution de design de l’organisation</b> : chaque feuille non terminée est un élément de design",
         "platformDesign": "<b>Modèle d’exécution de design</b> : un élément de design",
         "platformDesignFromLeaves": "<b>Modèle d’exécution de design</b> : chaque feuille non terminée est un élément de design",
+        "orgReview": "<b>Modèle d’agent de revue de l’organisation</b> : une revue",
+        "platformReview": "<b>Modèle d’agent de revue</b> : une revue",
         "noCapacityTag": "Aucune capacité",
         "noCapacityReason": "Aucune capacité d'exécution d'agent pour le moment. Réessayez dans un instant.",
         "allHeldBody": "Aucun modèle n'a de capacité d'exécution d'agent pour le moment. Réessayez dans un instant ; les exécutions locales ne sont pas affectées."
@@ -16946,6 +16948,19 @@
       "emptyDescription": "Ce projet n'a aucun dépôt configuré. Ajoutez-en un pour que Motir puisse lire votre code lorsqu'il planifie.",
       "manageLink": "Gérer les dépôts de ce projet",
       "notUpdating": "Cet index n'est pas mis à jour.",
+      "searchIndex": {
+        "building": {
+          "jobStarted": "L’index de recherche est en cours de création : tâche <code>{jobId}</code>, démarrée le {startedAt}.",
+          "jobQueued": "L’index de recherche attend d’être créé : tâche <code>{jobId}</code>, mise en file le {enqueuedAt}."
+        },
+        "missing": {
+          "title": "La recherche ne peut pas répondre pour ce dépôt : son index de recherche est manquant.",
+          "remedy": "Réindexer le dépôt met une reconstruction en file d’attente."
+        },
+        "incomplete": "{count, plural, one {# couche du graphe de code n’a plus d’index de recherche depuis le {since}.} other {# couches du graphe de code n’ont pas d’index de recherche, la plus ancienne depuis le {since}.}}",
+        "lastFailure": "La dernière reconstruction a échoué le {failedAt} (<code>{reason}</code>) : {message}",
+        "unavailable": "Impossible de lire si la recherche répond pour ce dépôt."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

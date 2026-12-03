@@ -21,6 +21,7 @@ import { MotirAiConventionConflictError, MotirAiError } from '@/lib/ai/errors';
 import { projectAccessService, type AccessActorContext } from '@/lib/services/projectAccessService';
 import { projectsService } from '@/lib/services/projectsService';
 import { resolveCodeContextState } from '@/lib/services/codeContextService';
+import { readProjectCodeSearchIndexes } from '@/lib/services/codeSearchIndexService';
 import { matchRepoInSet } from '@/lib/services/repoFileReadService';
 import { userRepository } from '@/lib/repositories/userRepository';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
@@ -410,6 +411,12 @@ export const aiConventionService = {
   // Read-only: no write, no model job, no findings page, no version history.
   // The index state is motir-core's own columns (`resolveCodeContextState`, the
   // ungated join — legal here because this method has just gated).
+  //
+  // ⚠️ AND WHETHER EACH REPOSITORY'S SEARCH ANSWERS (MOTIR-12245) is motir-ai's,
+  // read live beside the join (`readProjectCodeSearchIndexes`, ungated for the same
+  // reason) — the `/code` row's answer, so the two surfaces cannot disagree. An
+  // indexed repository whose search answers at no commit is `building` or
+  // `missing`, never a plain "indexed".
   async getPlanningCodeHealth(
     projectKey: string,
     ctx: ServiceContext,
@@ -419,7 +426,10 @@ export const aiConventionService = {
     const project = await projectsService.getByKey(projectKey, ctx);
     await projectAccessService.assertPermission(project.id, ctx, 'ai:plan');
 
-    const { repos } = await resolveCodeContextState(project.id, ctx);
+    const [{ repos }, searchIndexes] = await Promise.all([
+      resolveCodeContextState(project.id, ctx),
+      readProjectCodeSearchIndexes(project.id, ctx),
+    ]);
     const sections: PlanningCodeHealthRepoDTO[] = await Promise.all(
       repos.map(async (repo) => {
         const [audit, convention] = await Promise.all([
@@ -432,6 +442,7 @@ export const aiConventionService = {
           indexedAt: repo.indexedAt,
           commitsBehind: repo.commitsBehind,
           refreshFailing: repo.refreshFailing,
+          searchIndex: searchIndexes[repo.repoRef] ?? null,
           audit,
           convention,
         };

@@ -16594,6 +16594,8 @@
         "orgDesignFromLeaves": "<b>Organisation design-run model</b>: every unfinished leaf is a design work item",
         "platformDesign": "<b>Design-run model</b>: a design work item",
         "platformDesignFromLeaves": "<b>Design-run model</b>: every unfinished leaf is a design work item",
+        "orgReview": "<b>Organisation review-agent model</b>: a review",
+        "platformReview": "<b>Review-agent model</b>: a review",
         "noCapacityTag": "No capacity",
         "noCapacityReason": "No agent-run capacity right now. Try again shortly.",
         "allHeldBody": "No model has agent-run capacity right now. Try again shortly; local runs are unaffected."
@@ -16943,6 +16945,19 @@
       "emptyDescription": "This project has no repositories configured. Add one and Motir can read your code when it plans.",
       "manageLink": "Manage this project’s repositories",
       "notUpdating": "This index is not updating.",
+      "searchIndex": {
+        "building": {
+          "jobStarted": "The search index is being built: job <code>{jobId}</code>, started {startedAt}.",
+          "jobQueued": "The search index is waiting to be built: job <code>{jobId}</code>, queued {enqueuedAt}."
+        },
+        "missing": {
+          "title": "Search can’t answer for this repository: its search index is missing.",
+          "remedy": "Re-indexing the repository queues a rebuild."
+        },
+        "incomplete": "{count, plural, one {# layer of the code graph has had no search index since {since}.} other {# layers of the code graph have no search index, the oldest since {since}.}}",
+        "lastFailure": "The last rebuild failed {failedAt} (<code>{reason}</code>): {message}",
+        "unavailable": "Couldn’t read whether search answers for this repository."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

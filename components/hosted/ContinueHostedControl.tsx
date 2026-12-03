@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/Button';
 import { repositoryRowHref } from '@/lib/projectRepos/repositoryAnchor';
 import { formatRunInstant } from '@/lib/runs/runClock';
 import { relativeLabel } from '@/components/github/RepairFixPart';
-import { HostedHeldLine, HostedModelPicker } from './HostedModelPicker';
-import { useHostedModels } from './HostedModelsProvider';
+import { HostedHeldLine, HostedModelPicker, HostedModelProvenance } from './HostedModelPicker';
+import { useHostedDoorModel, useHostedModels } from './HostedModelsProvider';
 import { useContinueHosted } from './useContinueHosted';
 import { isHeld, type ContinueHostedRefusal } from './hostedModels';
 import { useReaderRoutes } from '@/lib/visitor/useReaderRoutes';
@@ -54,27 +54,31 @@ export function ContinueHostedButtonRow({
   const t = useTranslations('github.development.continue.hosted');
   const tDoor = useTranslations('runs.hosted.door');
   const hosted = useHostedModels();
+  const door = useHostedDoorModel('continue', continueTarget);
   const heldId = useId();
-  if (!hosted || !continueTarget) return null;
+  const lineId = useId();
+  if (!hosted || !door || !continueTarget) return null;
 
-  const modelsReady = hosted.models.state === 'ok' && hosted.models.models.length > 0;
+  const modelsReady = door.models.state === 'ok' && door.models.models.length > 0;
   const parent = continueTarget !== itemKey ? continueTarget : null;
-  const held = isHeld(hosted.models, hosted.continueModel);
-  const heldLine = held && !refused ? hosted.continueModel : null;
+  const held = isHeld(door.models, door.selectedModel);
+  const heldLine = held && !refused ? door.selectedModel : null;
 
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="continue-hosted-door">
       <HostedModelPicker
-        models={hosted.models}
-        value={hosted.continueModel}
-        onChange={hosted.setChosen}
+        models={door.models}
+        value={door.selectedModel}
+        onChange={door.setChosen}
         disabled={starting}
+        provenance={door.provenance}
+        describedBy={lineId}
       />
       <Button
         type="button"
         variant="primary"
         size="sm"
-        disabled={!modelsReady || starting || !hosted.continueModel || held}
+        disabled={!modelsReady || starting || !door.selectedModel || held}
         loading={starting}
         onClick={onPress}
         leftIcon={<Cloud className="size-3.5" aria-hidden="true" />}
@@ -84,6 +88,7 @@ export function ContinueHostedButtonRow({
         {starting ? tDoor('starting') : parent ? t('buttonParent', { key: parent }) : t('button')}
       </Button>
       <HostedHeldLine model={heldLine} id={heldId} />
+      <HostedModelProvenance provenance={door.provenance} id={lineId} />
     </div>
   );
 }

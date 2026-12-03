@@ -105,3 +105,61 @@ export interface CodeContextDTO {
    */
   hasImplementedWork: boolean;
 }
+
+/**
+ * DOES THE REPOSITORY'S SEARCH ANSWER? (Bug MOTIR-12245 · design MOTIR-12506,
+ * design/code-context/design-notes.md §18.) Read live from motir-ai's
+ * `indexedCommit.searchIndex` and derived once, by `lib/codeGraph/searchIndexState.ts`.
+ *
+ * A SEPARATE fact from {@link CodeContextRepoDTO.indexState}, deliberately not a
+ * fifth index state: a current graph can be unsearchable and a stale one searchable,
+ * so the row carries at most one freshness warning AND at most one search line
+ * (§18.3). `null` means nothing was said about search — the repository has no graph,
+ * the AI layer is not configured, or the service predates the member — and draws
+ * nothing.
+ *
+ * - `answering` — a search answers at `answeringCommit` (also a rebuild while an
+ *   older index still answers). Nothing is drawn.
+ * - `building` — nothing older answers and a rebuild `job` is queued or running.
+ *   A neutral line naming the job (§18.2 state 2).
+ * - `missing` — nothing answers and nothing is building it until a re-index queues
+ *   a rebuild. The warning (state 3).
+ * - `unavailable` — the status read itself failed; `code` is the error's. Claims
+ *   neither that search answers nor that it is broken (state 8).
+ *
+ * `lastFailure` is the `index_search` job's, shown as the service wrote it (state 4).
+ */
+export type CodeSearchIndexDTO =
+  | { state: 'answering'; answeringCommit: string }
+  | {
+      state: 'building';
+      job: CodeSearchIndexJobDTO;
+      lastFailure: CodeSearchIndexFailureDTO | null;
+    }
+  | {
+      state: 'missing';
+      incompleteLayers: number;
+      incompleteSince: string | null;
+      lastFailure: CodeSearchIndexFailureDTO | null;
+    }
+  | { state: 'unavailable'; code: string };
+
+/** The `index_search` job building the head's search index (ISO timestamps). */
+export interface CodeSearchIndexJobDTO {
+  jobId: string;
+  commit: string;
+  state: string;
+  enqueuedAt: string;
+  startedAt: string | null;
+}
+
+/** The newest failed `index_search` job, verbatim from the service. */
+export interface CodeSearchIndexFailureDTO {
+  reason: string;
+  commit: string;
+  message: string;
+  failedAt: string;
+}
+
+/** Each repository's search answer, by `repoRef`. A ref absent from the map was not read. */
+export type CodeSearchIndexesDTO = Record<string, CodeSearchIndexDTO | null>;

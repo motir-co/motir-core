@@ -16597,6 +16597,8 @@
         "orgDesignFromLeaves": "<b>Modelo de ejecución de diseño de la organización</b>: cada hoja sin terminar es un elemento de diseño",
         "platformDesign": "<b>Modelo de ejecución de diseño</b>: un elemento de diseño",
         "platformDesignFromLeaves": "<b>Modelo de ejecución de diseño</b>: cada hoja sin terminar es un elemento de diseño",
+        "orgReview": "<b>Modelo del agente de revisión de la organización</b>: una revisión",
+        "platformReview": "<b>Modelo del agente de revisión</b>: una revisión",
         "noCapacityTag": "Sin capacidad",
         "noCapacityReason": "Sin capacidad para ejecuciones de agente ahora mismo. Vuelve a intentarlo en breve.",
         "allHeldBody": "Ningún modelo tiene capacidad para ejecuciones de agente ahora mismo. Vuelve a intentarlo en breve; las ejecuciones locales no se ven afectadas."
@@ -16946,6 +16948,19 @@
       "emptyDescription": "Este proyecto no tiene repositorios configurados. Añade uno y Motir podrá leer tu código al planificar.",
       "manageLink": "Gestionar los repositorios de este proyecto",
       "notUpdating": "Este índice no se está actualizando.",
+      "searchIndex": {
+        "building": {
+          "jobStarted": "Se está creando el índice de búsqueda: trabajo <code>{jobId}</code>, iniciado el {startedAt}.",
+          "jobQueued": "El índice de búsqueda está pendiente de crearse: trabajo <code>{jobId}</code>, en cola desde el {enqueuedAt}."
+        },
+        "missing": {
+          "title": "La búsqueda no puede responder para este repositorio: falta su índice de búsqueda.",
+          "remedy": "Volver a indexar el repositorio pone en cola una reconstrucción."
+        },
+        "incomplete": "{count, plural, one {# capa del grafo de código no tiene índice de búsqueda desde el {since}.} other {# capas del grafo de código no tienen índice de búsqueda; la más antigua, desde el {since}.}}",
+        "lastFailure": "La última reconstrucción falló el {failedAt} (<code>{reason}</code>): {message}",
+        "unavailable": "No se pudo leer si la búsqueda responde para este repositorio."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"

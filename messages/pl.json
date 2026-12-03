@@ -16597,6 +16597,8 @@
         "orgDesignFromLeaves": "<b>Model przebiegu projektowego organizacji</b>: każdy nieukończony liść jest elementem projektowym",
         "platformDesign": "<b>Model przebiegu projektowego</b>: element projektowy",
         "platformDesignFromLeaves": "<b>Model przebiegu projektowego</b>: każdy nieukończony liść jest elementem projektowym",
+        "orgReview": "<b>Model agenta przeglądu organizacji</b>: przegląd",
+        "platformReview": "<b>Model agenta przeglądu</b>: przegląd",
         "noCapacityTag": "Brak przepustowości",
         "noCapacityReason": "Brak przepustowości dla uruchomień agenta. Spróbuj ponownie za chwilę.",
         "allHeldBody": "Żaden model nie ma teraz przepustowości dla uruchomień agenta. Spróbuj ponownie za chwilę; nie dotyczy to uruchomień lokalnych."
@@ -16946,6 +16948,19 @@
       "emptyDescription": "Ten projekt nie ma skonfigurowanych repozytoriów. Dodaj jedno, a Motir będzie mógł czytać Twój kod podczas planowania.",
       "manageLink": "Zarządzaj repozytoriami tego projektu",
       "notUpdating": "Ten indeks się nie aktualizuje.",
+      "searchIndex": {
+        "building": {
+          "jobStarted": "Indeks wyszukiwania jest budowany: zadanie <code>{jobId}</code>, rozpoczęte {startedAt}.",
+          "jobQueued": "Indeks wyszukiwania czeka na zbudowanie: zadanie <code>{jobId}</code>, dodane do kolejki {enqueuedAt}."
+        },
+        "missing": {
+          "title": "Wyszukiwanie nie może odpowiedzieć dla tego repozytorium: brakuje jego indeksu wyszukiwania.",
+          "remedy": "Ponowne zaindeksowanie repozytorium dodaje odbudowę do kolejki."
+        },
+        "incomplete": "{count, plural, one {# warstwa grafu kodu nie ma indeksu wyszukiwania od {since}.} few {# warstwy grafu kodu nie mają indeksu wyszukiwania, najstarsza od {since}.} many {# warstw grafu kodu nie ma indeksu wyszukiwania, najstarsza od {since}.} other {# warstwy grafu kodu nie ma indeksu wyszukiwania, najstarsza od {since}.}}",
+        "lastFailure": "Ostatnia odbudowa nie powiodła się {failedAt} (<code>{reason}</code>): {message}",
+        "unavailable": "Nie udało się odczytać, czy wyszukiwanie odpowiada dla tego repozytorium."
+      },
       "provider": {
         "github": "GitHub",
         "gitlab": "GitLab"
