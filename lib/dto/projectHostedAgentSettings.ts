@@ -1,5 +1,5 @@
 import type { WorkItemDifficultyDto } from '@/lib/dto/workItems';
-import type { HostedModelSource } from '@/lib/hosted/resolveHostedModel';
+import type { HostedModelSource, ReviewModelSource } from '@/lib/hosted/resolveHostedModel';
 import type { AgentCapacityReason } from '@/lib/hostedRuns/capacityReasons';
 
 // DTOs for a project's HOSTED-AGENT settings (Story MOTIR-6989 · MOTIR-6993): the
@@ -94,3 +94,26 @@ export type HostedPickerModelsDto =
       default: string | null;
       resolved?: ResolvedWorkItemHostedModelDto | null;
     };
+
+/** A hosted REVIEW's resolved model and why it won (MOTIR-12500) — `resolveReviewModel`'s
+ *  answer, the rule `startReviewWithMotirAgent` runs when nobody picks a model. */
+export interface ResolvedReviewModelDto {
+  model: string;
+  source: ReviewModelSource;
+}
+
+/**
+ * One card's preselections for the hosted doors that act on it (MOTIR-12500): `resolved`
+ * is what a model-less Continue or Fix runs on (`resolveForWorkItem`), `review` what a
+ * model-less *Review with Motir agent* runs on. Each is null when it cannot be told.
+ */
+export interface HostedCardResolutionDto {
+  resolved: ResolvedWorkItemHostedModelDto | null;
+  review: ResolvedReviewModelDto | null;
+}
+
+/** `GET /api/hosted-runs/models/resolved?cards=…`'s answer, keyed by the card key as asked
+ *  (upper-cased). A key the caller cannot browse reads `{ resolved: null, review: null }`. */
+export type HostedCardResolutionsDto =
+  | { state: 'unavailable' }
+  | { state: 'ok'; cards: Record<string, HostedCardResolutionDto> };

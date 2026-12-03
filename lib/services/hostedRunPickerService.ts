@@ -1,7 +1,8 @@
 import type { AgentModel } from '@/lib/ai/motirAiClient';
 import type { AgentCapacityVerdict } from '@/lib/hostedRuns/agentCapacityVerdict';
 import { agentRunCapacityService } from '@/lib/services/agentRunCapacityService';
-import { hostedRunModelService } from '@/lib/services/hostedRunModelService';
+import { hostedRunModelService, toHostedModelOffer } from '@/lib/services/hostedRunModelService';
+import { hostedReviewModelService } from '@/lib/services/hostedReviewModelService';
 import { projectHostedAgentSettingsService } from '@/lib/services/projectHostedAgentSettingsService';
 import { projectsService } from '@/lib/services/projectsService';
 import { workItemsService } from '@/lib/services/workItemsService';
@@ -12,8 +13,11 @@ import {
   ProjectAccessDeniedError,
   ProjectNotFoundError,
 } from '@/lib/projects/errors';
-import type { HostedModelOffer } from '@/lib/hosted/resolveHostedModel';
+import { orgHostedModelResolutionService } from '@/lib/services/orgHostedModelResolutionService';
+import type { HostedModelOffer, OrgHostedModelLayer } from '@/lib/hosted/resolveHostedModel';
 import type {
+  HostedCardResolutionDto,
+  HostedCardResolutionsDto,
   HostedModelCapacityDto,
   HostedPickerModelDto,
   HostedPickerModelsDto,
@@ -63,9 +67,7 @@ async function resolveQuietly(
   ctx: ServiceContext,
 ): Promise<ResolvedWorkItemHostedModelDto | null> {
   try {
-    const identifier = workItemKey.trim().toUpperCase();
-    const project = await projectsService.getByKey(projectKeyOf(identifier), ctx);
-    const item = await workItemsService.getWorkItemByIdentifier(project.id, identifier, ctx);
+    const item = await browseCard(workItemKey, ctx);
     return await projectHostedAgentSettingsService.resolveForWorkItem(item.id, ctx, offer);
   } catch (err) {
     if (!isExpectedRefusal(err)) {
@@ -77,6 +79,73 @@ async function resolveQuietly(
     return null;
   }
 }
+
+/** The card the caller may browse, by its key — throws the gate's typed refusal otherwise. */
+async function browseCard(
+  workItemKey: string,
+  ctx: ServiceContext,
+): Promise<{ id: string; projectId: string }> {
+  const identifier = workItemKey.trim().toUpperCase();
+  const project = await projectsService.getByKey(projectKeyOf(identifier), ctx);
+  const item = await workItemsService.getWorkItemByIdentifier(project.id, identifier, ctx);
+  return { id: item.id, projectId: project.id };
+}
+
+/** The organisation's run-side layer, or `undefined` when it could not be read — each
+ *  card then reads it on its own and fails quietly, and no review model is told. */
+async function readOrgLayerQuietly(
+  ctx: ServiceContext,
+): Promise<OrgHostedModelLayer | null | undefined> {
+  try {
+    return (await orgHostedModelResolutionService.readOrgLayer(ctx)).layer;
+  } catch (err) {
+    console.error('[hosted-models] reading the organisation layer failed', err);
+    return undefined;
+  }
+}
+
+/** One card's two preselections (MOTIR-12500). A card the caller cannot browse tells
+ *  neither, so the answer never says more about a key than the list read does; a failed
+ *  difficulty resolution is null and logged, never a refused read. */
+async function cardResolution(
+  workItemKey: string,
+  offer: HostedModelOffer,
+  org: OrgHostedModelLayer | null | undefined,
+  ctx: ServiceContext,
+): Promise<HostedCardResolutionDto> {
+  let item: { id: string; projectId: string };
+  try {
+    item = await browseCard(workItemKey, ctx);
+  } catch (err) {
+    if (!isExpectedRefusal(err)) console.error('[hosted-models] reading the card failed', err);
+    return { resolved: null, review: null };
+  }
+  let resolved: ResolvedWorkItemHostedModelDto | null = null;
+  try {
+    resolved = await projectHostedAgentSettingsService.resolveForWorkItem(item.id, ctx, offer, org);
+  } catch (err) {
+    console.error('[hosted-models] resolving the card model failed', err);
+  }
+  // The review model through the SAME helper the start path's model-less press calls
+  // (MOTIR-12500), over the card's project's layers — never the org's alone. An org layer
+  // that could not be read tells no review model rather than a guess without it.
+  let review: HostedCardResolutionDto['review'] = null;
+  if (org !== undefined) {
+    try {
+      const layers = await hostedReviewModelService.layersFor(item.projectId, ctx, org);
+      review = hostedReviewModelService.resolve(offer, layers);
+    } catch (err) {
+      console.error('[hosted-models] resolving the review model failed', err);
+    }
+  }
+  return { resolved, review };
+}
+
+/** The most cards one resolutions read answers — a Workbench page's worth, with room. */
+export const MAX_RESOLVED_CARDS = 200;
+
+/** How many cards one resolutions read resolves at once. */
+const RESOLUTION_CONCURRENCY = 8;
 
 /** The verdict as the wire carries it: `verdict`, and `reason` when held — nothing else. */
 function toCapacityDto(verdict: AgentCapacityVerdict | undefined): HostedModelCapacityDto {
@@ -116,17 +185,40 @@ export const hostedRunPickerService = {
     if (offered.state === 'unavailable') return { state: 'unavailable' };
     const base = { state: 'ok' as const, default: offered.default };
     if (workItemKey === null) return { ...base, models: await withCapacity(offered.models) };
-    const offer: HostedModelOffer = {
-      models: offered.models.map((m) => m.id),
-      default: offered.default,
-      defaultsByDifficulty: offered.defaultsByDifficulty,
-      reviewAgentDefault: offered.reviewAgentDefault,
-      designRunDefault: offered.designRunDefault,
-    };
     const [models, resolved] = await Promise.all([
       withCapacity(offered.models),
-      resolveQuietly(workItemKey, offer, ctx),
+      resolveQuietly(workItemKey, toHostedModelOffer(offered), ctx),
     ]);
     return { ...base, models, resolved };
+  },
+
+  /**
+   * What each named card's hosted doors preselect (MOTIR-12500): per card, the model a
+   * model-less Continue or Fix resolves to and the model a model-less review runs on —
+   * the same two rules the start path runs, so a door opens on the model an untouched
+   * press uses. motir-ai and the organisation's layer are read ONCE for every card.
+   * Keys are upper-cased and de-duplicated; the caller caps them at
+   * {@link MAX_RESOLVED_CARDS}. Only motir-ai's silence is `unavailable`.
+   */
+  async readCardResolutions(
+    workItemKeys: readonly string[],
+    ctx: ServiceContext,
+  ): Promise<HostedCardResolutionsDto> {
+    const offered = await hostedRunModelService.listOfferedModels();
+    if (offered.state === 'unavailable') return { state: 'unavailable' };
+    const offer = toHostedModelOffer(offered);
+    const org = await readOrgLayerQuietly(ctx);
+    const keys = [...new Set(workItemKeys.map((k) => k.trim().toUpperCase()).filter(Boolean))];
+    const cards: Record<string, HostedCardResolutionDto> = {};
+    // A few cards at a time: each takes its own transactions, and a Workbench page of
+    // 200 must not hold the pool.
+    for (let i = 0; i < keys.length; i += RESOLUTION_CONCURRENCY) {
+      const batch = keys.slice(i, i + RESOLUTION_CONCURRENCY);
+      const entries = await Promise.all(
+        batch.map(async (key) => [key, await cardResolution(key, offer, org, ctx)] as const),
+      );
+      for (const [key, value] of entries) cards[key] = value;
+    }
+    return { state: 'ok', cards };
   },
 };

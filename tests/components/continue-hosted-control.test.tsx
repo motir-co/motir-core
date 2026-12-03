@@ -309,9 +309,10 @@ describe('the chosen model', () => {
       </HostedModelsProvider>,
     );
     await act(async () => {});
-    await act(async () => hosted!.setChosen('claude-sonnet-5'));
+    // Continue's own slot (MOTIR-12500): a door's pick is kept per purpose and card.
+    await act(async () => hosted!.setDoorChoice('continue:ACME-12', 'claude-sonnet-5'));
     await act(async () => hosted!.reloadModels());
-    expect(hosted!.chosen).toBe('claude-sonnet-5');
+    expect(hosted!.doorChoices['continue:ACME-12']).toBe('claude-sonnet-5');
     await act(async () => {
       fireEvent.click(screen.getByTestId('continue-hosted'));
     });

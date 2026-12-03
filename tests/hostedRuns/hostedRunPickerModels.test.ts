@@ -40,6 +40,7 @@ const { requireCompliantWorkspaceContext } = vi.hoisted(() => ({
 vi.mock('@/lib/auth/requireCompliantSession', () => ({ requireCompliantWorkspaceContext }));
 
 const { GET } = await import('@/app/api/hosted-runs/models/route');
+const { GET: GET_RESOLVED } = await import('@/app/api/hosted-runs/models/resolved/route');
 
 const OFFERED = {
   models: [
@@ -489,5 +490,199 @@ describe('GET /api/hosted-runs/models — capacity', () => {
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ code: 'hosted_models_unavailable' });
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+// ─── MOTIR-12500 — each card's door preselections, many cards in one read ───
+describe('hostedRunPickerService.readCardResolutions', () => {
+  const OFFERED_WITH_REVIEW = { ...OFFERED, reviewAgentDefault: 'claude-sonnet-5-5' };
+
+  async function orgChoices(
+    fx: WorkItemFixture,
+    data: { hostedReviewModel?: string | null; hostedModelMedium?: string | null },
+  ) {
+    await adminDb.organization.update({
+      where: { id: fx.workspace.organizationId },
+      data: { isMeta: true, ...data },
+    });
+  }
+
+  it("answers each card's difficulty model and the org review model, asking motir-ai once", async () => {
+    const fx = await makeWorkItemFixture();
+    serveModels(OFFERED_WITH_REVIEW);
+    await orgChoices(fx, {
+      hostedReviewModel: 'claude-opus-5',
+      hostedModelMedium: 'claude-opus-5',
+    });
+    const medium = await leaf(fx, 'medium');
+    const low = await leaf(fx, 'low');
+    const read = await hostedRunPickerService.readCardResolutions(
+      [medium.identifier.toLowerCase(), low.identifier, medium.identifier],
+      ctxFor(fx),
+    );
+    expect(read).toEqual({
+      state: 'ok',
+      cards: {
+        [medium.identifier]: {
+          resolved: {
+            model: 'claude-opus-5',
+            source: 'org_level',
+            difficulty: 'medium',
+            fromLeaves: false,
+            design: false,
+          },
+          review: { model: 'claude-opus-5', source: 'org_review' },
+        },
+        [low.identifier]: {
+          resolved: {
+            model: 'claude-sonnet-5-5',
+            source: 'platform_level',
+            difficulty: 'low',
+            fromLeaves: false,
+            design: false,
+          },
+          review: { model: 'claude-opus-5', source: 'org_review' },
+        },
+      },
+    });
+    expect(modelCalls).toBe(1);
+  });
+
+  it('with no org choice, the review is the platform review model, else the default', async () => {
+    const fx = await makeWorkItemFixture();
+    const item = await leaf(fx, 'high');
+    serveModels(OFFERED_WITH_REVIEW);
+    expect(
+      await hostedRunPickerService.readCardResolutions([item.identifier], ctxFor(fx)),
+    ).toMatchObject({
+      cards: {
+        [item.identifier]: { review: { model: 'claude-sonnet-5-5', source: 'platform_review' } },
+      },
+    });
+    serveModels(OFFERED);
+    expect(
+      await hostedRunPickerService.readCardResolutions([item.identifier], ctxFor(fx)),
+    ).toMatchObject({
+      cards: {
+        [item.identifier]: { review: { model: 'claude-opus-5-5', source: 'platform_default' } },
+      },
+    });
+  });
+
+  it('a card the caller cannot browse, or that names nothing, tells neither — and logs nothing', async () => {
+    const fx = await makeWorkItemFixture();
+    const item = await leaf(fx, 'high');
+    const stranger = await createTestUser({ email: `stranger-r-${fx.workspaceId}@example.com` });
+    await adminDb.workspaceMembership.create({
+      data: { userId: stranger.id, workspaceId: fx.workspaceId, workspaceRole: 'member' },
+    });
+    await setProjectAccess(adminDb, fx.projectId, 'members');
+    const error = vi.spyOn(console, 'error');
+    const read = await hostedRunPickerService.readCardResolutions(
+      [item.identifier, 'NOPE-1'],
+      ctxFor(fx, stranger.id),
+    );
+    expect(read).toEqual({
+      state: 'ok',
+      cards: {
+        [item.identifier]: { resolved: null, review: null },
+        'NOPE-1': { resolved: null, review: null },
+      },
+    });
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('an unexpected failure degrades to null and is logged: the card read, the resolution, the org layer', async () => {
+    const fx = await makeWorkItemFixture();
+    const item = await leaf(fx, 'high');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(projectHostedAgentSettingsService, 'resolveForWorkItem').mockRejectedValueOnce(
+      new Error('connection reset'),
+    );
+    expect(
+      await hostedRunPickerService.readCardResolutions([item.identifier], ctxFor(fx)),
+    ).toMatchObject({
+      cards: { [item.identifier]: { resolved: null, review: { source: 'platform_default' } } },
+    });
+    const { workItemsService } = await import('@/lib/services/workItemsService');
+    vi.spyOn(workItemsService, 'getWorkItemByIdentifier').mockRejectedValueOnce(new Error('boom'));
+    expect(
+      await hostedRunPickerService.readCardResolutions([item.identifier], ctxFor(fx)),
+    ).toMatchObject({ cards: { [item.identifier]: { resolved: null, review: null } } });
+    const { orgHostedModelResolutionService } =
+      await import('@/lib/services/orgHostedModelResolutionService');
+    vi.spyOn(orgHostedModelResolutionService, 'readOrgLayer').mockRejectedValue(new Error('tier'));
+    expect(
+      await hostedRunPickerService.readCardResolutions([item.identifier], ctxFor(fx)),
+    ).toMatchObject({ cards: { [item.identifier]: { resolved: null, review: null } } });
+    expect(error).toHaveBeenCalled();
+  });
+
+  it('answers unavailable when motir-ai cannot answer', async () => {
+    const fx = await makeWorkItemFixture();
+    serveModels({ code: 'internal_error' }, 503);
+    expect(await hostedRunPickerService.readCardResolutions(['ACME-1'], ctxFor(fx))).toEqual({
+      state: 'unavailable',
+    });
+  });
+});
+
+describe('GET /api/hosted-runs/models/resolved?cards=', () => {
+  const get = (query: string) =>
+    GET_RESOLVED(new Request(`http://localhost/api/hosted-runs/models/resolved${query}`));
+
+  it('answers each named card', async () => {
+    const fx = await makeWorkItemFixture();
+    requireCompliantWorkspaceContext.mockResolvedValue({ ok: true, ctx: ctxFor(fx) });
+    const item = await leaf(fx, 'low');
+    const res = await get(`?cards=${encodeURIComponent(item.identifier)},%20`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(await res.json()).toEqual({
+      cards: {
+        [item.identifier]: {
+          resolved: {
+            model: 'claude-sonnet-5-5',
+            source: 'platform_level',
+            difficulty: 'low',
+            fromLeaves: false,
+            design: false,
+          },
+          review: { model: 'claude-opus-5-5', source: 'platform_default' },
+        },
+      },
+    });
+  });
+
+  it('answers 400 for no cards or too many, and asks motir-ai nothing', async () => {
+    const fx = await makeWorkItemFixture();
+    requireCompliantWorkspaceContext.mockResolvedValue({ ok: true, ctx: ctxFor(fx) });
+    for (const q of [
+      '',
+      '?cards=',
+      `?cards=${Array.from({ length: 201 }, (_, i) => `A-${i}`).join(',')}`,
+    ]) {
+      const res = await get(q);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ code: 'BAD_REQUEST' });
+    }
+    expect(modelCalls).toBe(0);
+  });
+
+  it('answers 503 with the stable code when motir-ai is unavailable', async () => {
+    const fx = await makeWorkItemFixture();
+    requireCompliantWorkspaceContext.mockResolvedValue({ ok: true, ctx: ctxFor(fx) });
+    serveModels({ code: 'internal_error' }, 503);
+    const res = await get('?cards=ACME-1');
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ code: 'hosted_models_unavailable' });
+  });
+
+  it('answers the gate’s own refusal for a signed-out caller', async () => {
+    requireCompliantWorkspaceContext.mockResolvedValue({
+      ok: false,
+      response: new Response(JSON.stringify({ code: 'UNAUTHENTICATED' }), { status: 401 }),
+    });
+    expect((await get('?cards=ACME-1')).status).toBe(401);
   });
 });

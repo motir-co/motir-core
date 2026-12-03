@@ -398,6 +398,7 @@ export function WorkbenchFixLine({
          *Fix on the hosted agent* on a row a review sent back (MOTIR-6930). */}
         {fixTarget ? (
           <FixHostedButtonRow
+            itemKey={fixTarget}
             starting={fixPress.starting}
             onPress={() => void fixPress.start()}
             refused={fixPress.refusal?.kind === 'noCapacity'}

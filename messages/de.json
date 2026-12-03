@@ -16598,6 +16598,8 @@
         "orgDesignFromLeaves": "<b>Design-Lauf-Modell der Organisation</b>: jedes offene Blattelement ist ein Design-Element",
         "platformDesign": "<b>Design-Lauf-Modell</b>: ein Design-Element",
         "platformDesignFromLeaves": "<b>Design-Lauf-Modell</b>: jedes offene Blattelement ist ein Design-Element",
+        "orgReview": "<b>Review-Agent-Modell der Organisation</b>: ein Review",
+        "platformReview": "<b>Review-Agent-Modell</b>: ein Review",
         "noCapacityTag": "Keine Kapazität",
         "noCapacityReason": "Derzeit keine Kapazität für Agentenläufe. Versuchen Sie es in Kürze erneut.",
         "allHeldBody": "Derzeit hat kein Modell Kapazität für Agentenläufe. Versuchen Sie es in Kürze erneut; lokale Läufe sind nicht betroffen."

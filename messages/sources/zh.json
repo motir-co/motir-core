@@ -12859,6 +12859,8 @@
   "runs.hosted.picker.orgDesignFromLeaves": "<b>Organisation design-run model</b>: every unfinished leaf is a design work item",
   "runs.hosted.picker.platformDesign": "<b>Design-run model</b>: a design work item",
   "runs.hosted.picker.platformDesignFromLeaves": "<b>Design-run model</b>: every unfinished leaf is a design work item",
+  "runs.hosted.picker.orgReview": "<b>Organisation review-agent model</b>: a review",
+  "runs.hosted.picker.platformReview": "<b>Review-agent model</b>: a review",
   "runs.hosted.picker.noCapacityTag": "No capacity",
   "runs.hosted.picker.noCapacityReason": "No agent-run capacity right now. Try again shortly.",
   "runs.hosted.picker.allHeldBody": "No model has agent-run capacity right now. Try again shortly; local runs are unaffected.",
