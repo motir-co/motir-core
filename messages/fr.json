@@ -9520,6 +9520,14 @@
         "unavailable": {
           "chip": "Exploration du code indisponible",
           "line": "Le code n’a pas pu être lu à l’instant."
+        },
+        "search_index_building": {
+          "chip": "Index de recherche en construction",
+          "line": "Le code est indexé, mais son index de recherche est encore en construction et aucun index antérieur ne peut encore répondre."
+        },
+        "search_index_missing": {
+          "chip": "Index de recherche manquant",
+          "line": "Le code est indexé, mais il n’a pas d’index de recherche. Réindexez-le depuis la Base de code pour en reconstruire un."
         }
       }
     },

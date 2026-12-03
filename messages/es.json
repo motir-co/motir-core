@@ -9520,6 +9520,14 @@
         "unavailable": {
           "chip": "Búsqueda de código no disponible",
           "line": "No se pudo leer el código hace un momento."
+        },
+        "search_index_building": {
+          "chip": "Índice de búsqueda en creación",
+          "line": "El código está indexado, pero su índice de búsqueda aún se está creando y todavía no puede responder ninguno anterior."
+        },
+        "search_index_missing": {
+          "chip": "Falta el índice de búsqueda",
+          "line": "El código está indexado, pero no tiene índice de búsqueda. Vuelve a indexarlo desde Código fuente para crear uno."
         }
       }
     },

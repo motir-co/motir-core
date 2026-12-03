@@ -580,6 +580,23 @@ describe('a code_unsearchable pause', () => {
     expect(await adminDb.planChangeRunPause.count()).toBe(0);
   });
 
+  it('records the search-index states an indexed repository can block on (MOTIR-12246)', async () => {
+    const searchRepos = [
+      { repoRef: 'acme/web', state: 'search_index_missing' },
+      { repoRef: 'acme/api', state: 'search_index_building' },
+    ];
+    const { outcome, pause } = await recordUnsearchable({ repos: searchRepos });
+
+    expect(outcome).toBe('recorded');
+    expect(pause.repos).toEqual(searchRepos);
+  });
+
+  it('names every state of the shared vocabulary when it refuses a list', async () => {
+    await expect(
+      recordUnsearchable({ repos: [{ repoRef: 'acme/web', state: 'stale' }] }),
+    ).rejects.toThrow(/search_index_building, search_index_missing/);
+  });
+
   it('refuses a list on the other two kinds, and leaves their repos null', async () => {
     await expect(record({ repos })).rejects.toMatchObject({
       code: 'PLAN_CHANGE_RUN_PAUSE_SHAPE',

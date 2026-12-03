@@ -139,6 +139,16 @@ const STATES: Array<[CodeUnsearchableRepoDto['state'], string, string]> = [
   ['paused', 'Indexing is paused', 'Indexing is paused for this project.'],
   ['provider_unsupported', 'Host not supported', 'Motir can’t index repositories on this host.'],
   ['unavailable', 'Code search unavailable', 'The code couldn’t be read just now.'],
+  [
+    'search_index_building',
+    'Search index building',
+    'The code is indexed, but its search index is still being built and no earlier one can answer yet.',
+  ],
+  [
+    'search_index_missing',
+    'Search index missing',
+    'The code is indexed, but it has no search index. Re-index it from Codebase to rebuild one.',
+  ],
 ];
 
 describe('the banner — one row per blocked repository, in words', () => {

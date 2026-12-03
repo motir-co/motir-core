@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CodeGraphIndexStatus, CodeGraphSearchIndex } from '@/lib/ai/motirAiClient';
-import { deriveCodeSearchIndex } from '@/lib/codeGraph/searchIndexState';
+import { deriveCodeSearchIndex, searchIndexFact } from '@/lib/codeGraph/searchIndexState';
 
 // Bug MOTIR-12245 · design MOTIR-12506 §18.1 — `answeringCommit`, not `state`,
 // decides whether a repository's search answers.
@@ -103,5 +103,30 @@ describe('deriveCodeSearchIndex', () => {
       incompleteSince: null,
       lastFailure: null,
     });
+  });
+});
+
+// MOTIR-12246 — what a planning envelope says about the search: the state, or
+// silence when nothing usable was said.
+describe('searchIndexFact', () => {
+  it('carries the three states a derivation can answer', () => {
+    expect(searchIndexFact({ state: 'answering', answeringCommit: 'a'.repeat(40) })).toBe(
+      'answering',
+    );
+    expect(searchIndexFact({ state: 'building', job: JOB, lastFailure: null })).toBe('building');
+    expect(
+      searchIndexFact({
+        state: 'missing',
+        incompleteLayers: 1,
+        incompleteSince: null,
+        lastFailure: FAILURE,
+      }),
+    ).toBe('missing');
+  });
+
+  it('says nothing for a failed read or no answer — never a block', () => {
+    expect(searchIndexFact({ state: 'unavailable', code: 'MOTIR_AI_UNAVAILABLE' })).toBeUndefined();
+    expect(searchIndexFact(null)).toBeUndefined();
+    expect(searchIndexFact(undefined)).toBeUndefined();
   });
 });

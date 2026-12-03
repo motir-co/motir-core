@@ -9520,6 +9520,14 @@
         "unavailable": {
           "chip": "Ricerca nel codice non disponibile",
           "line": "Poco fa non è stato possibile leggere il codice."
+        },
+        "search_index_building": {
+          "chip": "Indice di ricerca in costruzione",
+          "line": "Il codice è indicizzato, ma il suo indice di ricerca è ancora in costruzione e nessun indice precedente può ancora rispondere."
+        },
+        "search_index_missing": {
+          "chip": "Indice di ricerca mancante",
+          "line": "Il codice è indicizzato, ma non ha un indice di ricerca. Reindicizzalo dalla Codebase per ricostruirne uno."
         }
       }
     },

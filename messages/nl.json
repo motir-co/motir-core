@@ -9520,6 +9520,14 @@
         "unavailable": {
           "chip": "Code doorzoeken niet beschikbaar",
           "line": "De code kon zojuist niet worden gelezen."
+        },
+        "search_index_building": {
+          "chip": "Zoekindex wordt opgebouwd",
+          "line": "De code is geïndexeerd, maar de zoekindex wordt nog opgebouwd en een eerdere kan nog niet antwoorden."
+        },
+        "search_index_missing": {
+          "chip": "Zoekindex ontbreekt",
+          "line": "De code is geïndexeerd, maar heeft geen zoekindex. Indexeer hem opnieuw vanuit Codebase om er een op te bouwen."
         }
       }
     },
