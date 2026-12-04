@@ -1864,6 +1864,12 @@ export default defineConfig({
         // `tests/scripts/imageTenantStacksCheck.test.ts` (numbers in the pull request;
         // the CLI entry is v8-ignored). Pinned at the floor below.
         'scripts/imageTenantStacksCheck.mjs',
+        // MOTIR-12529 — the tenant deploy policy's copy of AWS's Service
+        // Authorization Reference: how the refresh builds and renders it. MEASURED
+        // against `tests/scripts/tenantPolicyServiceReference.test.ts` (numbers in
+        // the pull request; the network-and-write command beside it is a thin CLI).
+        // Pinned at the floor below.
+        'scripts/fleet/tenantPolicyServiceReference.ts',
         'scripts/fleet/fleetAdminCheckQuota.ts',
         // MOTIR-10264 — the fleet-admin bundle's entry and its Fargate database URL.
         // MEASURED against `tests/ciFleet/fleetAdminFargateEntry.test.ts`: both 100 on
@@ -4074,6 +4080,13 @@ export default defineConfig({
         },
         // MOTIR-12523 — measured above, pinned at the floor.
         'scripts/imageTenantStacksCheck.mjs': {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+        // MOTIR-12529 — measured above, pinned at the floor.
+        'scripts/fleet/tenantPolicyServiceReference.ts': {
           lines: 90,
           functions: 90,
           branches: 90,
