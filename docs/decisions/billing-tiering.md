@@ -3,7 +3,7 @@
 - **Status:** Accepted (2026-06-21, locked with Yue; **catalog provisioned in
   Stripe sandbox 2026-06-22** per the §3 + §6 reconciliations below). This is the
   rung-1 pricing decision Story 8.1 implements — no billing code ships until it
-  is locked. **Amended 2026-06-23 + 2026-06-24 + 2026-09-04 + 2026-09-25 + 2026-09-26 + 2026-10-21 + 2026-10-23 + 2026-10-26 — see below.**
+  is locked. **Amended 2026-06-23 + 2026-06-24 + 2026-09-04 + 2026-09-25 + 2026-09-26 + 2026-10-21 + 2026-10-23 + 2026-10-26 + 2026-12-04 — see below.**
 - **Credit model:** the rates, the token→credit conversion and the ledger this ADR
   builds on are specified in `motir-ai/docs/credit-model.md`, owned by the closed
   side (where the ledger lives). Every citation of it below is repo-qualified for
@@ -853,6 +853,30 @@ drops from paid to `free` (cancellation/non-payment, §5), over-cap data is
     whether AI is _reachable_); both are `false` on a bare self-host, but they
     answer different questions and must stay separate flags.
 
+> **Amendment (2026-12-04, MOTIR-9745) — a second self-host edition, Motir Commercial.**
+> Self-host now has two editions. The record of authority is the approved decision
+> [Self-host editions: Community and Commercial](https://app.motir.co/pages/cmwguai2e017h01adfp2c83ll)
+> (page `cmwguai2e017h01adfp2c83ll`, version 3, approved at MOTIR-9730's decision gate on
+> 2026-11-14); where this summary differs from it, the page wins.
+>
+> - **Community is unchanged.** It is exactly what the bullet above describes: GPL-3.0,
+>   `motir-core` only, no AI, free and uncapped. It is the default.
+> - **Commercial is added beside it.** It is single-tenant (one customer per install) and
+>   runs with `MOTIR_CLOUD=false`, so it has no plans, no credits, no checkout and no
+>   paywall. It runs AI planning (`motir-ai`), the gateway and the install's own fleet
+>   pools, each as far as its license includes that module. A license enables it, and the
+>   license is checked in proprietary `motir-ai`, never in GPL `motir-core`.
+> - **The edition is its own signal, separate from `MOTIR_CLOUD`.** Whether a cloud-off
+>   build is Community or Commercial is a third question, so it gets its own signal and is
+>   never read by reinterpreting `MOTIR_CLOUD`. `isCloud()` and `isCloudBilling()`
+>   (`lib/billing/availability.ts`) keep their meanings and are `false` on both editions.
+>   The signal's form is MOTIR-9737's to build.
+> - **A cloud-off build has no per-plan caps.** Plans read `exempt` on both editions
+>   (`readOrgPlan` answers `exempt` whenever `isCloudBilling()` is false), so Commercial
+>   needs no change to the billing gate.
+> - **Out of scope here:** license pricing (MOTIR-11282) and the license mechanism,
+>   including online versus offline checking (MOTIR-9731).
+
 ### 7. Permissions — who manages billing
 
 Reuse `OrganizationRole` (`owner | admin | member`) and `resolveOrgAccess.isOrgAdmin`
@@ -969,6 +993,8 @@ gates the mutations. Self-host: N/A (no billing surface).
   `MOTIR_CLOUD`; the open-core PM tracker a self-hoster runs is unbounded and
   shows no checkout. The cross-story audit stays clean: 8.1 takes no dependency on
   Epic 7 internals beyond the already-shipped credit ledger it builds on.
+  Commercial is a second, licensed self-host edition beside it (§6, amendment
+  2026-12-04, MOTIR-9745); this bullet stays the definition of Community.
 - **MOTIR-1106 (8.6.2)** is the same pricing-strategy decision in Epic 8.6 and is
   now redundant with this ADR — close it as a duplicate, pointing here.
 - **⚠️ DECIDED — a two-lane credit margin; the AGENT lane runs near-cost (Yue,
