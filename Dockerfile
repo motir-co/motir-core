@@ -539,6 +539,22 @@ COPY --from=builder --chown=nextjs:nodejs /app/.breach/breach.mjs.map ./breach/b
 COPY --from=builder --chown=nextjs:nodejs /app/.data-script/data-script.mjs ./data/data-script.mjs
 COPY --from=builder --chown=nextjs:nodejs /app/.data-script/data-script.mjs.map ./data/data-script.mjs.map
 
+# ── /app/aws-tenant-stacks — the AWS hosting templates (MOTIR-12523) ────────
+# The AWS hosting adapter READS its CloudFormation templates from disk at run
+# time, and its callers here are bundles — `/app/worker/worker.mjs`,
+# `/app/hosting/deploy-check.mjs` — which carry code, not data files. Its
+# locator (`packages/orchestrator/src/adapters/aws/tenantStacks.ts`) walks up
+# from the running module to the first `aws-tenant-stacks/` it meets, so the
+# directory is copied here on purpose: one level above every
+# `/app/<dir>/<bundle>.mjs`, where every bundle's walk reaches it. The
+# standalone tracer happens to leave a copy at
+# `/app/packages/orchestrator/aws-tenant-stacks` today, which no walk from a
+# bundle passes; relying on it shipped every AWS stack step failing ENOENT. The
+# check after the native check below stops the build if this directory is
+# incomplete, and `tests/runtime-image.test.ts` runs the real locator from every
+# bundle directory this stage copies into.
+COPY --from=builder --chown=nextjs:nodejs /app/packages/orchestrator/aws-tenant-stacks ./aws-tenant-stacks
+
 # ── every native file is built for THIS CPU (MOTIR-11718) ───────────────────
 # The runner is built once per target CPU, natively or under QEMU, so these run
 # AS the image will: `scripts/imageNativeCheck.mjs` reads every ELF file under
@@ -554,6 +570,13 @@ RUN --mount=type=bind,from=builder,source=/app/scripts/imageNativeCheck.mjs,targ
  && node -e 'const s = require(require.resolve("sharp", { paths: [require("path").dirname(require.resolve("next/package.json"))] })); console.log("sharp", s.versions.sharp, "libvips", s.versions.vips)' \
  && cd /app/migrate \
  && CHECKPOINT_DISABLE=1 PRISMA_HIDE_UPDATE_MESSAGE=1 node node_modules/prisma/build/index.js --version
+
+# ── the AWS tenant stack templates are where the bundles look (MOTIR-12523) ─
+# `scripts/imageTenantStacksCheck.mjs` stops the build unless every template
+# `/app/aws-tenant-stacks/parameters.json` lists is there and non-empty.
+# Bind-mounted from the builder, so the script is not in the image.
+RUN --mount=type=bind,from=builder,source=/app/scripts/imageTenantStacksCheck.mjs,target=/tmp/imageTenantStacksCheck.mjs \
+    node /tmp/imageTenantStacksCheck.mjs /app/aws-tenant-stacks
 
 # ── the RUNNING process must be able to name its own build (MOTIR-3760) ─────
 # ⚠️ THE BUILDER STAGE'S `MOTIR_RELEASE` DOES NOT REACH HERE, AND FOR MONTHS
