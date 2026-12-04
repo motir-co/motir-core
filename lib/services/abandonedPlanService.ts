@@ -588,6 +588,39 @@ export function sessionAlreadyAnswers(
   return state === 'failed' && sourceJobId !== null && session.failedJobId === sourceJobId;
 }
 
+/**
+ * Whether a candidate the session already answers may be a plan Bug MOTIR-12525 STRANDED
+ * before its fix: a walk whose job SUCCEEDED without closing a plan holding proposals, which
+ * the sweep then recorded as failed on the session for that very job. That record offers a
+ * Resume motir-ai refuses, so {@link sessionAlreadyAnswers} keeping it would keep it for ever.
+ *
+ * The record is recognisable without asking anybody: a succeeded job carries no error and no
+ * walk stop (motir-ai puts `walkStop` only on a FAILED job's problem), so
+ * {@link failureRecordFrom} wrote `internal` with no detail and no stop point. Every real
+ * failure says more — an error's message, a walk stop's detail, the silence verdict's own
+ * sentence — so only this one shape, over a plan that holds proposals, is asked about again,
+ * and the pass does not re-ask every waiting plan (MOTIR-8407). Pure.
+ */
+export function mayBeStrandedSucceededWalk(
+  session: {
+    failedJobId: string | null;
+    failureReason: string | null;
+    failureDetail: string | null;
+    failureStopPhase: string | null;
+  },
+  sourceJobId: string | null,
+  itemCount: number,
+): boolean {
+  return (
+    itemCount > 0 &&
+    sourceJobId !== null &&
+    session.failedJobId === sourceJobId &&
+    session.failureReason === 'internal' &&
+    session.failureDetail === null &&
+    session.failureStopPhase === null
+  );
+}
+
 export const abandonedPlanService = {
   /**
    * One reconciliation pass: read every `generating` plan, stalest first, ask
@@ -659,6 +692,26 @@ export const abandonedPlanService = {
       // each time, so a planning machine never suspends.
       const waitingSession = await findRecordableSession(plan);
       if (waitingSession && sessionAlreadyAnswers(waitingSession, plan.sourceJobId)) {
+        // A PLAN STRANDED BEFORE THE FIX (Bug MOTIR-12525) is asked about once more, and
+        // closed `stopped` if its job did succeed. A close the plan refuses keeps it waiting.
+        if (
+          sessionWaitingState(waitingSession) === 'failed' &&
+          mayBeStrandedSucceededWalk(waitingSession, plan.sourceJobId, plan._count.items)
+        ) {
+          const stranded = await deps.resolveJobState(plan.sourceJobId!, plan.projectId);
+          if (
+            closesAsStopped(stranded, plan._count.items) &&
+            (await closeSucceededWalkStopped(plan, waitingSession.createdById))
+          ) {
+            outcomes.push({
+              planId: plan.id,
+              projectId: plan.projectId,
+              outcome: 'stopped',
+              reason: 'job_terminal',
+            });
+            continue;
+          }
+        }
         outcomes.push({
           planId: plan.id,
           projectId: plan.projectId,

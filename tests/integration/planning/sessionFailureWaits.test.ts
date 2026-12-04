@@ -530,6 +530,101 @@ describe('the abandoned-plan sweep — an unwatched failure', () => {
       expect((await sessionRow(sessionId)).failedJobId).toBe('job-s');
     });
 
+    /** The record the sweep wrote BEFORE the fix for a succeeded job: no error, no walk stop. */
+    async function recordStranded(sessionId: string, detail: string | null = null) {
+      await adminDb.planChangeSession.update({
+        where: { id: sessionId },
+        data: {
+          failedAt: new Date(Date.now() - HOUR),
+          failedJobId: 'job-s',
+          failureReason: 'internal',
+          failureDetail: detail,
+        },
+      });
+    }
+
+    it(
+      'closes a plan the bug STRANDED before the fix — failure already recorded for its job',
+      T,
+      async () => {
+        const sessionId = await openSession(await seedCard(), { lastJobId: 'job-s' });
+        const plan = await planIn(sessionId, { ageHours: 2, sourceJobId: 'job-s' });
+        await adminDb.planItem.create({
+          data: {
+            workspaceId: fx.workspaceId,
+            planId: plan.id,
+            op: 'add',
+            proposedFields: { title: 'Export a report', kind: 'task' },
+            blockedByRefs: [],
+          },
+        });
+        await recordStranded(sessionId);
+
+        const out = await abandonedPlanService.reconcileAbandoned({ deps: succeededDeps });
+
+        expect(out.outcomes).toEqual([
+          { planId: plan.id, projectId: fx.projectId, outcome: 'stopped', reason: 'job_terminal' },
+        ]);
+        expect((await planRow(plan.id)).status).toBe('stopped');
+        const s = await sessionRow(sessionId);
+        expect(s.failedJobId).toBe('job-s');
+        expect(s.failureReason).toBe('stopped');
+        expect(s.failureResumable).toBe(true);
+      },
+    );
+
+    it(
+      'does not ask again about a recorded failure that says what went wrong (MOTIR-8407)',
+      T,
+      async () => {
+        const sessionId = await openSession(await seedCard(), { lastJobId: 'job-s' });
+        const plan = await planIn(sessionId, { ageHours: 2, proposals: 1, sourceJobId: 'job-s' });
+        await recordStranded(sessionId, 'the model provider refused');
+        let asked = 0;
+
+        const out = await abandonedPlanService.reconcileAbandoned({
+          deps: {
+            ...succeededDeps,
+            resolveJobState: async () => {
+              asked += 1;
+              return succeededDeps.resolveJobState();
+            },
+          },
+        });
+
+        expect(asked).toBe(0);
+        expect(out.outcomes).toEqual([
+          {
+            planId: plan.id,
+            projectId: fx.projectId,
+            outcome: 'left_as_is',
+            reason: 'session_waiting',
+          },
+        ]);
+        expect((await planRow(plan.id)).status).toBe('generating');
+      },
+    );
+
+    it('keeps a stranded-looking record waiting when its job did not succeed', T, async () => {
+      const sessionId = await openSession(await seedCard(), { lastJobId: 'job-s' });
+      const plan = await planIn(sessionId, { ageHours: 2, proposals: 1, sourceJobId: 'job-s' });
+      await recordStranded(sessionId);
+
+      const out = await abandonedPlanService.reconcileAbandoned({
+        deps: {
+          ...succeededDeps,
+          resolveJobState: async () => ({
+            status: 'failed' as const,
+            reachable: true,
+            failure: null,
+          }),
+        },
+      });
+
+      expect(out.outcomes).toMatchObject([{ planId: plan.id, outcome: 'left_as_is' }]);
+      expect((await planRow(plan.id)).status).toBe('generating');
+    });
+
     it('records the failure when nobody can sign the close', T, async () => {
       const sessionId = await openSession(await seedCard(), { lastJobId: 'job-s' });
       await adminDb.planChangeSession.update({
