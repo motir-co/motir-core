@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TEST_SECONDS,
   FILE_TEST_SECONDS,
+  PER_FILE_OVERHEAD_SECONDS,
   VITEST_LEG_IDS,
   assignLegs,
   costSeconds,
@@ -78,7 +79,7 @@ describe('the Vitest leg plan divides the suite exactly once (MOTIR-3912)', () =
     // this ever fails, somebody has made membership depend on the cost table.
     const synthetic = 'tests/zzz-brand-new-unmeasured-file.test.ts';
     expect(FILE_TEST_SECONDS[synthetic]).toBeUndefined();
-    expect(costSeconds(synthetic)).toBeCloseTo(DEFAULT_TEST_SECONDS + 1.92, 5);
+    expect(costSeconds(synthetic)).toBeCloseTo(DEFAULT_TEST_SECONDS + PER_FILE_OVERHEAD_SECONDS, 5);
 
     const withNew = [...discoverTestFiles(), synthetic];
     const assignment = assignLegs(withNew);
