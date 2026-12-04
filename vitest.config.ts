@@ -1859,6 +1859,11 @@ export default defineConfig({
         'scripts/aws-deploy/imageSmoke.ts',
         'scripts/imageNativeCheck.mjs',
         'scripts/imagePlatformPackages.mjs',
+        // MOTIR-12523 — the image-time check that the AWS tenant stack templates are
+        // where the bundles' locator walks to. MEASURED against
+        // `tests/scripts/imageTenantStacksCheck.test.ts` (numbers in the pull request;
+        // the CLI entry is v8-ignored). Pinned at the floor below.
+        'scripts/imageTenantStacksCheck.mjs',
         'scripts/fleet/fleetAdminCheckQuota.ts',
         // MOTIR-10264 — the fleet-admin bundle's entry and its Fargate database URL.
         // MEASURED against `tests/ciFleet/fleetAdminFargateEntry.test.ts`: both 100 on
@@ -4062,6 +4067,13 @@ export default defineConfig({
           statements: 90,
         },
         'scripts/imagePlatformPackages.mjs': {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+        // MOTIR-12523 — measured above, pinned at the floor.
+        'scripts/imageTenantStacksCheck.mjs': {
           lines: 90,
           functions: 90,
           branches: 90,
