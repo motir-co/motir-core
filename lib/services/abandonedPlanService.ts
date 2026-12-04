@@ -1,5 +1,6 @@
 import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 import { planRepository } from '@/lib/repositories/planRepository';
+import { plansService } from '@/lib/services/plansService';
 import { resolveJobState } from '@/lib/services/aiPlanEditsService';
 import { planChangeSessionRepository } from '@/lib/repositories/planChangeSessionRepository';
 import {
@@ -252,6 +253,9 @@ export type AbandonedPlanOutcome =
       /** Present only when a `silent` verdict gave up on a job (MOTIR-9065). */
       jobCancel?: JobCancelOutcome;
     }
+  /** A walk whose job SUCCEEDED but never closed a plan holding proposals, closed
+   *  `stopped` — the session records the resumable `stopped` failure (Bug MOTIR-12525). */
+  | { planId: string; projectId: string; outcome: 'stopped'; reason: AbandonReason }
   | { planId: string; projectId: string; outcome: 'left_as_is'; reason: KeepReason }
   /** A revision whose job died and whose failure no relay saw: its lease is given back and
    *  the failure recorded on the plan's session (MOTIR-7936). */
@@ -506,6 +510,48 @@ export function silentFailureRecord(
   };
 }
 
+/**
+ * Whether a dead candidate is a walk that SUCCEEDED without closing its plan while the plan
+ * holds proposals (Bug MOTIR-12525) — closed `stopped` rather than recorded failed. Pure.
+ * A plan holding nothing is not one: it keeps the record (or the decline) it always had.
+ */
+export function closesAsStopped(job: PlanJobStateDto | null, itemCount: number): boolean {
+  return job !== null && job.reachable && job.status === 'succeeded' && itemCount > 0;
+}
+
+/**
+ * Close a succeeded walk's still-`generating` plan `stopped` (Bug MOTIR-12525), through the
+ * one close every producer uses (`markPlanned`, `walkIncomplete`): it keeps the proposals,
+ * withdraws no gate it should keep, and records the session's resumable `stopped` failure,
+ * which is what offers the person Resume. Signed by the plan's creator, else the session's
+ * starter. Returns whether it closed: a refused close (the row moved, a permission gone)
+ * is logged and the caller falls back to recording the failure, as before.
+ */
+async function closeSucceededWalkStopped(
+  plan: { id: string; workspaceId: string; projectId: string; createdById: string | null },
+  sessionStarterId: string | null,
+): Promise<boolean> {
+  const signer = plan.createdById ?? sessionStarterId;
+  if (!signer) return false;
+  try {
+    const closed = await plansService.markPlanned(
+      plan.id,
+      { userId: signer, workspaceId: plan.workspaceId },
+      { walkIncomplete: true },
+    );
+    console.warn(
+      `[abandoned-plan-sweep] plan ${plan.id} (project ${plan.projectId}) closed ${closed.status} — its job succeeded without closing it`,
+    );
+    return closed.status === 'stopped';
+  } catch (err) {
+    console.warn(
+      `[abandoned-plan-sweep] could not close plan ${plan.id} stopped; recording the failure instead`,
+      err,
+    );
+    return false;
+  }
+}
+
 /** Cancel the job the sweep gave up on (MOTIR-9065), so a job still waiting in motir-ai
  *  cannot start against a session already recorded failed. Never throws: a cancel that
  *  could not be made is reported, with why, in the outcome and the log. */
@@ -540,6 +586,39 @@ export function sessionAlreadyAnswers(
   const state = sessionWaitingState(session);
   if (state === 'awaiting_person') return true;
   return state === 'failed' && sourceJobId !== null && session.failedJobId === sourceJobId;
+}
+
+/**
+ * Whether a candidate the session already answers may be a plan Bug MOTIR-12525 STRANDED
+ * before its fix: a walk whose job SUCCEEDED without closing a plan holding proposals, which
+ * the sweep then recorded as failed on the session for that very job. That record offers a
+ * Resume motir-ai refuses, so {@link sessionAlreadyAnswers} keeping it would keep it for ever.
+ *
+ * The record is recognisable without asking anybody: a succeeded job carries no error and no
+ * walk stop (motir-ai puts `walkStop` only on a FAILED job's problem), so
+ * {@link failureRecordFrom} wrote `internal` with no detail and no stop point. Every real
+ * failure says more — an error's message, a walk stop's detail, the silence verdict's own
+ * sentence — so only this one shape, over a plan that holds proposals, is asked about again,
+ * and the pass does not re-ask every waiting plan (MOTIR-8407). Pure.
+ */
+export function mayBeStrandedSucceededWalk(
+  session: {
+    failedJobId: string | null;
+    failureReason: string | null;
+    failureDetail: string | null;
+    failureStopPhase: string | null;
+  },
+  sourceJobId: string | null,
+  itemCount: number,
+): boolean {
+  return (
+    itemCount > 0 &&
+    sourceJobId !== null &&
+    session.failedJobId === sourceJobId &&
+    session.failureReason === 'internal' &&
+    session.failureDetail === null &&
+    session.failureStopPhase === null
+  );
 }
 
 export const abandonedPlanService = {
@@ -613,6 +692,26 @@ export const abandonedPlanService = {
       // each time, so a planning machine never suspends.
       const waitingSession = await findRecordableSession(plan);
       if (waitingSession && sessionAlreadyAnswers(waitingSession, plan.sourceJobId)) {
+        // A PLAN STRANDED BEFORE THE FIX (Bug MOTIR-12525) is asked about once more, and
+        // closed `stopped` if its job did succeed. A close the plan refuses keeps it waiting.
+        if (
+          sessionWaitingState(waitingSession) === 'failed' &&
+          mayBeStrandedSucceededWalk(waitingSession, plan.sourceJobId, plan._count.items)
+        ) {
+          const stranded = await deps.resolveJobState(plan.sourceJobId!, plan.projectId);
+          if (
+            closesAsStopped(stranded, plan._count.items) &&
+            (await closeSucceededWalkStopped(plan, waitingSession.createdById))
+          ) {
+            outcomes.push({
+              planId: plan.id,
+              projectId: plan.projectId,
+              outcome: 'stopped',
+              reason: 'job_terminal',
+            });
+            continue;
+          }
+        }
         outcomes.push({
           planId: plan.id,
           projectId: plan.projectId,
@@ -662,6 +761,23 @@ export const abandonedPlanService = {
             reason: decision.reason,
           });
           continue;
+        }
+        // A WALK THAT SUCCEEDED WITHOUT CLOSING A PLAN THAT HOLDS ROWS (Bug MOTIR-12525)
+        // stopped before it finished — an unreadable code graph's halt is the one shape
+        // known — so it closes `stopped`, the state whose Resume motir-ai continues for a
+        // succeeded job. A failure recorded instead would offer a Resume motir-ai refuses
+        // ("only a failed attempt is resumed"), leaving the plan `generating` for ever.
+        if (closesAsStopped(job, plan._count.items)) {
+          const stopped = await closeSucceededWalkStopped(plan, session.createdById);
+          if (stopped) {
+            outcomes.push({
+              planId: plan.id,
+              projectId: plan.projectId,
+              outcome: 'stopped',
+              reason: verdict.reason,
+            });
+            continue;
+          }
         }
         // A walk stop that cannot be read is no stop point, never a failed sweep. A
         // plan with no job has none to read: it is recorded with `failedJobId: null`,
