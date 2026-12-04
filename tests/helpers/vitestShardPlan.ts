@@ -113,7 +113,7 @@ export type VitestLegId = (typeof VITEST_LEG_IDS)[number];
  * Read from the same runs as `FILE_TEST_SECONDS`, by the same refresh: each leg's
  * `Duration` summary, `(import + transform + environment) / files the leg ran`,
  * the median across the runs (provenance below). It was 1.92s when first
- * derived (run 33251966134, 1364 files) and had grown past 8s by MOTIR-12526,
+ * derived (run 33251966134, 1364 files) and was 5.25s by MOTIR-12526,
  * whose refresh first measured it rather than carrying it forward.
  *
  * ⚠️ IT IS A FLAT CONSTANT AND THE REAL THING IS NOT FLAT. What a file costs to

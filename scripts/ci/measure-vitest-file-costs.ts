@@ -158,11 +158,9 @@ function readRun(io: Io, runId: number, legs: readonly LegJob[]): RunReading {
   const readings = legs.map(({ leg, jobId }) => ({
     leg,
     reading: parseLegLog(
-      gh(io, [
-        'api',
-        '--allow-escape-sequences',
-        `repos/{owner}/{repo}/actions/jobs/${jobId}/logs`,
-      ]),
+      // No `--allow-escape-sequences`: that flag only exists from gh 2.92, and gh
+      // already leaves output raw when stdout is a pipe. parseLegLog strips ANSI.
+      gh(io, ['api', `repos/{owner}/{repo}/actions/jobs/${jobId}/logs`]),
     ),
   }));
   const run = mergeRunLegs(readings);

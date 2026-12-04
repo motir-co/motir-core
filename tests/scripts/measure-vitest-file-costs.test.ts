@@ -374,14 +374,8 @@ describe('refresh — the runner, against a fake gh', () => {
         { name: 'Vitest (1/1)', conclusion: 'cancelled', databaseId: 70 },
       ]),
       'run view 6 ': greenJobs(60),
-      'api --allow-escape-sequences repos/{owner}/{repo}/actions/jobs/61/logs': log(
-        'tests/a.test.ts',
-        3000,
-      ),
-      'api --allow-escape-sequences repos/{owner}/{repo}/actions/jobs/62/logs': log(
-        'tests/gone.test.ts',
-        9000,
-      ),
+      'api repos/{owner}/{repo}/actions/jobs/61/logs': log('tests/a.test.ts', 3000),
+      'api repos/{owner}/{repo}/actions/jobs/62/logs': log('tests/gone.test.ts', 9000),
     });
     refresh(['--last', '1'], io);
     expect(sleeps).toEqual([2000, 8000]);
@@ -400,22 +394,13 @@ describe('refresh — the runner, against a fake gh', () => {
     const { io, written, sleeps } = fakeIo({
       'run view 5 ': greenJobs(50),
       'run view 4 ': greenJobs(40),
-      'api --allow-escape-sequences repos/{owner}/{repo}/actions/jobs/51/logs': [
+      'api repos/{owner}/{repo}/actions/jobs/51/logs': [
         { stderr: 'HTTP 503' },
         log('tests/a.test.ts', 1000),
       ],
-      'api --allow-escape-sequences repos/{owner}/{repo}/actions/jobs/52/logs': log(
-        'tests/b.test.ts',
-        4000,
-      ),
-      'api --allow-escape-sequences repos/{owner}/{repo}/actions/jobs/41/logs': log(
-        'tests/a.test.ts',
-        3000,
-      ),
-      'api --allow-escape-sequences repos/{owner}/{repo}/actions/jobs/42/logs': log(
-        'tests/b.test.ts',
-        6000,
-      ),
+      'api repos/{owner}/{repo}/actions/jobs/52/logs': log('tests/b.test.ts', 4000),
+      'api repos/{owner}/{repo}/actions/jobs/41/logs': log('tests/a.test.ts', 3000),
+      'api repos/{owner}/{repo}/actions/jobs/42/logs': log('tests/b.test.ts', 6000),
     });
     refresh(['--runs', '5,4'], io);
     expect(sleeps).toEqual([2000]);
