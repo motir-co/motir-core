@@ -8,9 +8,12 @@ import {
   rmSync,
   readFileSync,
   existsSync,
+  cpSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { AWS_TENANT_STACKS_DIR, locateTenantStacks } from '@motir/orchestrator';
+import { main as imageTenantStacksMain } from '../scripts/imageTenantStacksCheck.mjs';
 
 /**
  * Guards for the RUNTIME IMAGE (MOTIR-2387, split out of the old
@@ -493,6 +496,64 @@ describe('scripts/release-migrate.mjs — the release entrypoint', () => {
       expect(observed.path.startsWith(join(observed.cwd, 'node_modules', '.bin') + ':')).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Dockerfile — the AWS tenant stack templates reach the bundles (MOTIR-12523)', () => {
+  const runner = stage('runner');
+  const COPY_STACKS =
+    'COPY --from=builder --chown=nextjs:nodejs /app/packages/orchestrator/aws-tenant-stacks ./aws-tenant-stacks';
+  const CHECK =
+    'RUN --mount=type=bind,from=builder,source=/app/scripts/imageTenantStacksCheck.mjs,target=/tmp/imageTenantStacksCheck.mjs';
+
+  /** Every `/app/<dir>` a bundle (`*.mjs`) is copied into. */
+  function bundleDirs(): string[] {
+    const copies = runner.matchAll(
+      /^COPY --from=builder \S+ \S+\.mjs \.\/([^/\s]+)\/[^/\s]+\.mjs$/gm,
+    );
+    return [...new Set([...copies].map((m) => m[1]!))];
+  }
+
+  it('copies the package’s directory to /app/aws-tenant-stacks on purpose', () => {
+    expect(runner).toContain(COPY_STACKS);
+    // `./aws-tenant-stacks` lands at `/app/aws-tenant-stacks` under this WORKDIR.
+    expect(runner).toMatch(/^WORKDIR \/app$/m);
+  });
+
+  it('stops the build when that directory is incomplete, after it is copied', () => {
+    const check = runner.indexOf(CHECK);
+    expect(check).toBeGreaterThan(runner.indexOf(COPY_STACKS));
+    expect(runner.slice(check)).toMatch(
+      /^\s+node \/tmp\/imageTenantStacksCheck\.mjs \/app\/aws-tenant-stacks$/m,
+    );
+  });
+
+  it('is what the real locator finds from every bundle directory, and passes the check there', () => {
+    const dirs = bundleDirs();
+    // The two the AWS adapter runs in, at least; every bundle shares the layout.
+    expect(dirs).toEqual(expect.arrayContaining(['worker', 'hosting']));
+
+    // A fake `/app`, laid out as the runner stage lays it out — the tracer's copy
+    // under `packages/` included, which no walk from a bundle passes.
+    const app = mkdtempSync(join(tmpdir(), 'image-app-'));
+    try {
+      cpSync(AWS_TENANT_STACKS_DIR, join(app, 'packages/orchestrator/aws-tenant-stacks'), {
+        recursive: true,
+      });
+      for (const dir of dirs) mkdirSync(join(app, dir), { recursive: true });
+      const fallback = join(app, 'node_modules/@motir/orchestrator/aws-tenant-stacks');
+      // Without the copy every bundle falls back to a path the image does not have.
+      for (const dir of dirs) expect(locateTenantStacks(join(app, dir), app), dir).toBe(fallback);
+
+      cpSync(AWS_TENANT_STACKS_DIR, join(app, 'aws-tenant-stacks'), { recursive: true });
+      for (const dir of dirs) {
+        expect(locateTenantStacks(join(app, dir), app), dir).toBe(join(app, 'aws-tenant-stacks'));
+      }
+      const lines: string[] = [];
+      expect(imageTenantStacksMain([join(app, 'aws-tenant-stacks')], (l) => lines.push(l))).toBe(0);
+    } finally {
+      rmSync(app, { recursive: true, force: true });
     }
   });
 });
