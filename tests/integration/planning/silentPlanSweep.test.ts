@@ -194,13 +194,15 @@ describe('a silent plan is RECORDED, not declined', () => {
   );
 
   it(
-    'the kept job FINISHES — a later `succeeded` read while still generating is settled as before',
+    'the kept job FINISHES — a later `succeeded` read while still generating closes it `stopped` (MOTIR-12525)',
     T,
     async () => {
       // A job that finishes normally closes its plan itself (`planned`), so the sweep
       // never sees it again. One that ended WITHOUT closing it is read on the next pass
-      // through the fast path, exactly as it would have been without the keep:
-      // recorded `job_terminal`, nothing cancelled (an ended job has nothing to cancel).
+      // through the fast path, exactly as it would have been without the keep — and since
+      // Bug MOTIR-12525 a plan holding proposals closes `stopped`, the state whose Resume
+      // motir-ai continues for a succeeded job. Nothing cancelled (an ended job has
+      // nothing to cancel).
       const { planId, sessionId } = await mcpPlan();
       await withJob(planId, 'job-finishing');
       await silence(planId, SILENT_MS);
@@ -212,11 +214,15 @@ describe('a silent plan is RECORDED, not declined', () => {
       });
 
       expect(ended.outcomes[0]).toMatchObject({
-        outcome: 'awaiting_resume',
+        outcome: 'stopped',
         reason: 'job_terminal',
       });
       expect(ended.outcomes[0]).not.toHaveProperty('jobCancel');
-      expect((await sessionRow(sessionId)).failedJobId).toBe('job-finishing');
+      expect((await planRow(planId)).status).toBe('stopped');
+      const session = await sessionRow(sessionId);
+      expect(session.failedJobId).toBe('job-finishing');
+      expect(session.failureReason).toBe('stopped');
+      expect(session.failureResumable).toBe(true);
       expect(cancels).toEqual([]);
     },
   );
