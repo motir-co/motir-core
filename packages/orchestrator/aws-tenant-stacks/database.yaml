@@ -83,7 +83,14 @@ Resources:
     Properties:
       DBClusterIdentifier: !Sub motir-${RepositoryId}
       Engine: aurora-postgresql
-      EngineVersion: '16.6'
+      # A version AWS lists `available` for aurora-postgresql in the tenant region,
+      # orderable as db.serverless, and 16.3+ for MinCapacity 0. AWS deprecates
+      # minor versions, after which a new cluster cannot use one (16.6 was, and
+      # failed every create, MOTIR-12541): when it does, move to the version
+      # `aws rds describe-db-engine-versions --engine aurora-postgresql
+      # --engine-version 16 --default-only` names (cfn-lint's W3690 flags a
+      # deprecated one).
+      EngineVersion: '16.13'
       DatabaseName: app
       MasterUsername: !Sub '{{resolve:secretsmanager:${MasterSecret}:SecretString:username}}'
       MasterUserPassword: !Sub '{{resolve:secretsmanager:${MasterSecret}:SecretString:password}}'

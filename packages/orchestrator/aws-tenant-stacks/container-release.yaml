@@ -1,23 +1,27 @@
 AWSTemplateFormatVersion: '2010-09-09'
+# THE TEMPLATE, IN FULL (its Description is capped at 1,024 characters by
+# CloudFormation, MOTIR-12541, so the full account lives here):
+#
+# Motir CONTAINER RELEASE — one per (repository, environment) (stack
+# motir-release-<appRef>). An ECS cluster and a Fargate service named the
+# release's appRef, its task definition (replaced revisions RETAINED, the
+# rollback target), a target group with the manifest's health check, and ONE
+# listener rule on the network's shared listener that forwards only a request
+# carrying the app's X-Motir-Origin-Secret header - derived per app, so it names
+# the app as well as admitting it. It creates no load balancer and no listener:
+# there is one per account, the network's, reached through its front door.
+# The release's plain variables are task `environment` entries and its secret
+# ones task `secrets` entries, one per variable, reading the stack's own
+# environment secret at the version ConfigHash names; the caller writes both
+# lists into this template at the markers, and the secret's value. A first apply
+# with an empty ConfigHash creates no task definition and no service, so the
+# caller can write that value before a task starts. Under OriginAccess=open
+# (MOTIR-12128, a taken-over app) the secret rule stays, so Motir's edge keeps
+# answering, and the stack adds a second rule matching X-Motir-App = AppRef and
+# its OWN CloudFront distribution, on the network's VPC origin, that sets that
+# header itself: the app answers at that distribution without Motir.
 Description: >-
-  Motir CONTAINER RELEASE — one per (repository, environment) (stack
-  motir-release-<appRef>). An ECS cluster and a Fargate service named the
-  release's appRef, its task definition (replaced revisions RETAINED, the
-  rollback target), a target group with the manifest's health check, and ONE
-  listener rule on the network's shared listener that forwards only a request
-  carrying the app's X-Motir-Origin-Secret header - derived per app, so it names
-  the app as well as admitting it. It creates no load balancer and no listener:
-  there is one per account, the network's, reached through its front door.
-  The release's plain variables are task `environment` entries and its secret
-  ones task `secrets` entries, one per variable, reading the stack's own
-  environment secret at the version ConfigHash names; the caller writes both
-  lists into this template at the markers, and the secret's value. A first apply
-  with an empty ConfigHash creates no task definition and no service, so the
-  caller can write that value before a task starts. Under OriginAccess=open
-  (MOTIR-12128, a taken-over app) the secret rule stays, so Motir's edge keeps
-  answering, and the stack adds a second rule matching X-Motir-App = AppRef and
-  its OWN CloudFront distribution, on the network's VPC origin, that sets that
-  header itself: the app answers at that distribution without Motir.
+  Motir container release (stack motir-release-<appRef>): the release's ECS cluster, Fargate service, task definition, target group and listener rule on the network's shared listener, plus its own distribution when open. The comment above the Description carries the full account.
 
 Parameters:
   OrganizationId:
