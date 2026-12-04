@@ -269,6 +269,7 @@ function stackOf(name: string, stack: Stack): TenantStack {
       (stack.Outputs ?? []).map((o) => [o.OutputKey ?? '', o.OutputValue ?? '']),
     ),
     ...(stack.CreationTime ? { createdAt: stack.CreationTime } : {}),
+    ...(stack.StackStatusReason ? { statusReason: stack.StackStatusReason } : {}),
   };
 }
 

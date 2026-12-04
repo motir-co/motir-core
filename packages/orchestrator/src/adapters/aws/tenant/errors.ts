@@ -67,6 +67,38 @@ export class StackFailedError extends Error {
   }
 }
 
+/** A stack the runner deleted is still there (MOTIR-12530): CloudFormation could
+ *  not delete some of its resources, which `resources` names when CloudFormation
+ *  said which. Nothing is retried, since a delete that failed once fails again
+ *  until whatever kept those resources is fixed. */
+export class StackDeleteFailedError extends Error {
+  readonly code = 'AWS_STACK_DELETE_FAILED' as const;
+  constructor(
+    readonly stackName: string,
+    readonly status: string,
+    readonly resources: readonly string[],
+    readonly reason: string | null,
+  ) {
+    super(
+      resources.length > 0
+        ? `Stack ${stackName} could not be deleted (${status}): CloudFormation could not delete ${resources.join(', ')}.`
+        : `Stack ${stackName} could not be deleted (${status})${reason ? `: ${reason}` : '.'}`,
+    );
+    this.name = 'StackDeleteFailedError';
+  }
+}
+
+/** The logical resource ids CloudFormation names in a failed delete's reason
+ *  ("The following resource(s) failed to delete: [A, B]."), or none. */
+export function resourcesLeftByDelete(reason: string | undefined): string[] {
+  const match = reason?.match(/failed to delete: \[([^\]]*)\]/);
+  if (!match) return [];
+  return match[1]!
+    .split(',')
+    .map((r) => r.trim())
+    .filter(Boolean);
+}
+
 /** A stack did not reach a terminal state in time. */
 export class StackWaitTimeoutError extends Error {
   readonly code = 'AWS_STACK_WAIT_TIMEOUT' as const;
