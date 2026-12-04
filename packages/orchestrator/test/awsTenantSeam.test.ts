@@ -577,6 +577,12 @@ describe('the stack runner', () => {
     ).toEqual(['A', 'B', 'C']);
     expect(resourcesLeftByDelete('The following resource(s) failed to delete: []. ')).toEqual([]);
     expect(resourcesLeftByDelete('Resource creation cancelled')).toEqual([]);
+    // An unclosed list names nothing — and a long run of the prefix stays linear.
+    expect(resourcesLeftByDelete('failed to delete: [A, B')).toEqual([]);
+    const hostile = 'failed to delete: [\\'.repeat(50_000);
+    const started = Date.now();
+    expect(resourcesLeftByDelete(hostile)).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(1_000);
     expect(resourcesLeftByDelete(undefined)).toEqual([]);
     const error = new StackDeleteFailedError('motir-x', 'DELETE_FAILED', [], 'Access denied');
     expect(error.message).toBe('Stack motir-x could not be deleted (DELETE_FAILED): Access denied');

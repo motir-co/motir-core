@@ -88,12 +88,21 @@ export class StackDeleteFailedError extends Error {
   }
 }
 
+const LEFT_BY_DELETE = 'failed to delete: [';
+
 /** The logical resource ids CloudFormation names in a failed delete's reason
- *  ("The following resource(s) failed to delete: [A, B]."), or none. */
+ *  ("The following resource(s) failed to delete: [A, B]."), or none. Two linear
+ *  `indexOf` scans, never a backtracking pattern: the reason is AWS's text, and
+ *  an unanchored regex over it rescans on every repeated prefix (CodeQL
+ *  js/polynomial-redos). */
 export function resourcesLeftByDelete(reason: string | undefined): string[] {
-  const match = reason?.match(/failed to delete: \[([^\]]*)\]/);
-  if (!match) return [];
-  return match[1]!
+  const at = reason?.indexOf(LEFT_BY_DELETE) ?? -1;
+  if (at < 0) return [];
+  const start = at + LEFT_BY_DELETE.length;
+  const end = reason!.indexOf(']', start);
+  if (end < 0) return [];
+  return reason!
+    .slice(start, end)
     .split(',')
     .map((r) => r.trim())
     .filter(Boolean);
