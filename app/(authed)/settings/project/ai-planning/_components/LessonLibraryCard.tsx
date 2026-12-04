@@ -11,11 +11,11 @@ import type { ProjectLessonDTO } from '@/lib/dto/projectLessons';
 // library is paged and unbounded (`ADMIN_PAGE_DEFAULT = 50`) and a settings page
 // with a Save footer is not a place to page through one.
 //
-// ⚠️ IT CARRIES NO FOOTER, and that is the asset's one refinement of MOTIR-914's
-// §4. That section says the Save/Cancel footer "appears once, on the last card";
-// this card is READ-ONLY, so the rule reads "the last EDITABLE card" — which is
-// still `Planner`, so nothing moved. A Save button rendered beneath a list would
-// appear to govern the list.
+// ⚠️ IT CARRIES NO SAVE, and the page's save bar does not govern it. The page's
+// Cancel / Save is one bar outside every card (MOTIR-12518, design-notes
+// AMENDMENT 2026-12, which retired the "footer on the last EDITABLE card" rule);
+// this card is rendered ABOVE that bar, through the editor's `afterCards` slot,
+// and it is read-only — there is nothing on it to save.
 //
 // ⚠️ AND THE PAGE DECIDES WHETHER TO RENDER IT AT ALL — see the `lesson:view`
 // check in `page.tsx`. Hiding is presentation and never protection; the

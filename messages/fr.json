@@ -3817,7 +3817,8 @@
       "footer": {
         "save": "Enregistrer les modifications",
         "dirtyHint": "Modifications non enregistrées",
-        "invalidHint": "Corrigez les champs mis en évidence pour enregistrer"
+        "invalidHint": "Corrigez les champs mis en évidence pour enregistrer",
+        "scopeHint": "Enregistre tous les paramètres de cette page"
       },
       "savedTitle": "Paramètres de planification IA enregistrés",
       "savedDesc": "Cadence mise à jour pour {project}.",

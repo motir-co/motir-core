@@ -505,6 +505,11 @@ export const SPEC_COST_SECONDS: Readonly<Record<string, number>> = {
   'admin-jobs-columns.spec.ts': 4.0,
   'app-role-surfaces.spec.ts': 1.3,
   'ai-callout-gate.spec.ts': 1.9,
+  // MOTIR-12518 — the AI planning save bar stays on the window's foot: one
+  // sign-up, one page load and two scroll-and-measure reads. ESTIMATED from its
+  // nearest neighbour by shape (`admin-jobs-columns.spec.ts`, above), rounded UP.
+  // RE-MEASURE from the first green bulk artifact that includes it.
+  'ai-planning-save-bar.spec.ts': 5.0,
   'ai-plan-generation.spec.ts': 10.0,
   'api-tokens.spec.ts': 29.2,
   'appearance-sync.spec.ts': 7.0,

@@ -3021,6 +3021,7 @@
   "settings.aiPlanning.footer.save": "Save changes",
   "settings.aiPlanning.footer.dirtyHint": "Unsaved changes",
   "settings.aiPlanning.footer.invalidHint": "Fix the highlighted fields to save",
+  "settings.aiPlanning.footer.scopeHint": "Saves every setting on this page",
   "settings.aiPlanning.savedTitle": "AI planning settings saved",
   "settings.aiPlanning.savedDesc": "Cadence updated for {project}.",
   "settings.aiPlanning.errorTitle": "Couldn't save",
