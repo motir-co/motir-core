@@ -55,6 +55,10 @@ export interface FakeStackRecord {
   /** What the stack becomes when it settles. */
   next: TenantStackWrite | null;
   createdAt: Date;
+  /** CloudFormation's reason for the status, once it has one. */
+  statusReason?: string;
+  /** What the status's reason becomes when it settles. */
+  settlesWithReason?: string;
 }
 
 export interface FakeTenantCloudFormation extends TenantCloudFormation {
@@ -64,8 +68,12 @@ export interface FakeTenantCloudFormation extends TenantCloudFormation {
   /** The `n`th call (1-based, counted from now) of `operation` throws — `before`
    *  it acts, or `after` it has. */
   failAt(operation: FakeCloudFormationOperation, n: number, when?: 'before' | 'after'): void;
-  /** The next create of `name` fails and rolls back (`ROLLBACK_COMPLETE`). */
-  failNextCreate(name: string): void;
+  /** The next create of `name` fails and rolls back (`ROLLBACK_COMPLETE`), or —
+   *  given `leaving`, the resources the rollback cannot delete — ends
+   *  `ROLLBACK_FAILED` (MOTIR-12530). */
+  failNextCreate(name: string, leaving?: readonly string[]): void;
+  /** The next delete of `name` cannot delete `leaving` and ends `DELETE_FAILED`. */
+  failNextDelete(name: string, leaving: readonly string[]): void;
   /** Put a stack in any state, as another actor would. */
   setStatus(name: string, status: string, pendingPolls?: number, settlesTo?: string): void;
   /** How many describes an in-progress state lasts (default 1). */
@@ -95,7 +103,12 @@ export function createFakeTenantCloudFormation(
   const calls: string[] = [];
   const faults: Array<{ operation: string; at: number; when: 'before' | 'after' }> = [];
   const counts = new Map<string, number>();
-  const failingCreates = new Set<string>();
+  /** Stack name → the resources its failing create's rollback leaves (empty: a
+   *  clean rollback). */
+  const failingCreates = new Map<string, readonly string[]>();
+  const failingDeletes = new Map<string, readonly string[]>();
+  const leftReason = (leaving: readonly string[]) =>
+    `The following resource(s) failed to delete: [${leaving.join(', ')}]. `;
   // Each create is a new stack id; a re-created stack's suffix differs.
   let generation = 0;
   const generations = new Map<string, number>();
@@ -126,11 +139,14 @@ export function createFakeTenantCloudFormation(
       tags: { ...record.tags },
       outputs: { ...record.outputs },
       createdAt: record.createdAt,
+      ...(record.statusReason ? { statusReason: record.statusReason } : {}),
     };
   }
 
   function settle(name: string, record: FakeStackRecord): void {
     record.status = record.settlesTo;
+    record.statusReason = record.settlesWithReason;
+    record.settlesWithReason = undefined;
     if (record.status === 'DELETE_COMPLETE') {
       stacks.delete(name);
       options.onDeleted?.(name);
@@ -154,13 +170,23 @@ export function createFakeTenantCloudFormation(
     failAt(operation, n, when = 'before') {
       faults.push({ operation, at: (counts.get(operation) ?? 0) + n, when });
     },
-    failNextCreate(name) {
-      failingCreates.add(name);
+    failNextCreate(name, leaving = []) {
+      failingCreates.set(name, leaving);
+    },
+    failNextDelete(name, leaving) {
+      failingDeletes.set(name, leaving);
     },
     setStatus(name, status, pendingPolls = 0, settlesTo = status) {
       const record = stacks.get(name);
       if (!record) throw missing(name);
-      Object.assign(record, { status, pendingPolls, settlesTo });
+      // Another actor's status carries no earlier reason.
+      Object.assign(record, {
+        status,
+        pendingPolls,
+        settlesTo,
+        statusReason: undefined,
+        settlesWithReason: undefined,
+      });
     },
 
     async listStacks() {
@@ -200,7 +226,9 @@ export function createFakeTenantCloudFormation(
       if (stacks.has(input.name)) {
         throw new AwsTenantApiError('cloudformation', 'AlreadyExistsException', 400);
       }
+      const leaving = failingCreates.get(input.name);
       const fails = failingCreates.delete(input.name);
+      const rollbackFails = (leaving?.length ?? 0) > 0;
       generations.set(input.name, (generation += 1));
       stacks.set(input.name, {
         status: 'CREATE_IN_PROGRESS',
@@ -209,9 +237,14 @@ export function createFakeTenantCloudFormation(
         tags: { ...input.tags },
         outputs: {},
         pendingPolls: fake.pollsToSettle,
-        settlesTo: fails ? 'ROLLBACK_COMPLETE' : 'CREATE_COMPLETE',
+        settlesTo: !fails
+          ? 'CREATE_COMPLETE'
+          : rollbackFails
+            ? 'ROLLBACK_FAILED'
+            : 'ROLLBACK_COMPLETE',
         next: fails ? null : input,
         createdAt: now(),
+        ...(rollbackFails ? { settlesWithReason: leftReason(leaving!) } : {}),
       });
       if (lost) throw injected();
     },
@@ -243,10 +276,13 @@ export function createFakeTenantCloudFormation(
       const lost = enter('deleteStack', name);
       const record = stacks.get(name);
       if (record && !record.status.endsWith('_IN_PROGRESS')) {
+        const leaving = failingDeletes.get(name);
+        failingDeletes.delete(name);
         Object.assign(record, {
           status: 'DELETE_IN_PROGRESS',
           pendingPolls: fake.pollsToSettle,
-          settlesTo: 'DELETE_COMPLETE',
+          settlesTo: leaving ? 'DELETE_FAILED' : 'DELETE_COMPLETE',
+          settlesWithReason: leaving ? leftReason(leaving) : undefined,
           next: null,
         });
       }

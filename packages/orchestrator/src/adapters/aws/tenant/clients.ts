@@ -16,6 +16,9 @@ export interface TenantStack {
   readonly outputs: Readonly<Record<string, string>>;
   /** When the stack was created, when CloudFormation says. */
   readonly createdAt?: Date;
+  /** CloudFormation's reason for the status, when it gives one — for a failed
+   *  delete, the resources it could not delete (MOTIR-12530). */
+  readonly statusReason?: string;
 }
 
 export interface TenantStackWrite {

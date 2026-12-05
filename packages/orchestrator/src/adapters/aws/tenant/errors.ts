@@ -67,6 +67,47 @@ export class StackFailedError extends Error {
   }
 }
 
+/** A stack the runner deleted is still there (MOTIR-12530): CloudFormation could
+ *  not delete some of its resources, which `resources` names when CloudFormation
+ *  said which. Nothing is retried, since a delete that failed once fails again
+ *  until whatever kept those resources is fixed. */
+export class StackDeleteFailedError extends Error {
+  readonly code = 'AWS_STACK_DELETE_FAILED' as const;
+  constructor(
+    readonly stackName: string,
+    readonly status: string,
+    readonly resources: readonly string[],
+    readonly reason: string | null,
+  ) {
+    super(
+      resources.length > 0
+        ? `Stack ${stackName} could not be deleted (${status}): CloudFormation could not delete ${resources.join(', ')}.`
+        : `Stack ${stackName} could not be deleted (${status})${reason ? `: ${reason}` : '.'}`,
+    );
+    this.name = 'StackDeleteFailedError';
+  }
+}
+
+const LEFT_BY_DELETE = 'failed to delete: [';
+
+/** The logical resource ids CloudFormation names in a failed delete's reason
+ *  ("The following resource(s) failed to delete: [A, B]."), or none. Two linear
+ *  `indexOf` scans, never a backtracking pattern: the reason is AWS's text, and
+ *  an unanchored regex over it rescans on every repeated prefix (CodeQL
+ *  js/polynomial-redos). */
+export function resourcesLeftByDelete(reason: string | undefined): string[] {
+  const at = reason?.indexOf(LEFT_BY_DELETE) ?? -1;
+  if (at < 0) return [];
+  const start = at + LEFT_BY_DELETE.length;
+  const end = reason!.indexOf(']', start);
+  if (end < 0) return [];
+  return reason!
+    .slice(start, end)
+    .split(',')
+    .map((r) => r.trim())
+    .filter(Boolean);
+}
+
 /** A stack did not reach a terminal state in time. */
 export class StackWaitTimeoutError extends Error {
   readonly code = 'AWS_STACK_WAIT_TIMEOUT' as const;

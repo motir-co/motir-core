@@ -5,7 +5,9 @@ import {
   AWS_TENANT_DEPLOY_ROLE,
   AwsManagementApiError,
   AwsTenantApiError,
+  StackDeleteFailedError,
   StackFailedError,
+  resourcesLeftByDelete,
   StackNameRefusedError,
   StackTagsRequiredError,
   StackWaitTimeoutError,
@@ -421,6 +423,89 @@ describe('the stack runner', () => {
     await expect(again.runner.applyStack(INPUT)).rejects.toBeInstanceOf(StackFailedError);
   });
 
+  // MOTIR-12530: a first create whose rollback could not delete a resource ends
+  // ROLLBACK_FAILED, which only a delete leaves — it was terminal, so one failed
+  // network create blocked every later deploy in that account.
+  it('deletes and re-creates a first create left ROLLBACK_FAILED, once, as a clean rollback', async () => {
+    const { cfn, runner } = setup();
+    cfn.failNextCreate(INPUT.stackName, ['GithubOidcProvider']);
+    await expect(runner.applyStack(INPUT)).rejects.toMatchObject({ status: 'ROLLBACK_FAILED' });
+    expect(cfn.stacks.get(INPUT.stackName)!.statusReason).toBe(
+      'The following resource(s) failed to delete: [GithubOidcProvider]. ',
+    );
+    cfn.calls.length = 0;
+    expect((await runner.applyStack(INPUT)).outcome).toBe('created');
+    expect(cfn.calls.filter((c) => c.startsWith('deleteStack'))).toHaveLength(1);
+    expect(cfn.calls.filter((c) => c.startsWith('createStack'))).toHaveLength(1);
+    expect(cfn.stacks.get(INPUT.stackName)!.status).toBe('CREATE_COMPLETE');
+    expect(cfn.stacks.get(INPUT.stackName)!.statusReason).toBeUndefined();
+  });
+
+  it('stops with a typed error naming what CloudFormation could not delete, and deletes once', async () => {
+    const { cfn, runner } = setup();
+    cfn.failNextCreate(INPUT.stackName, ['GithubOidcProvider']);
+    await runner.applyStack(INPUT).catch(() => undefined);
+    cfn.failNextDelete(INPUT.stackName, ['GithubOidcProvider', 'PublicSubnetA']);
+    cfn.calls.length = 0;
+    const refused = await runner.applyStack(INPUT).catch((err: unknown) => err);
+    expect(refused).toBeInstanceOf(StackDeleteFailedError);
+    expect(refused).toMatchObject({
+      code: 'AWS_STACK_DELETE_FAILED',
+      stackName: INPUT.stackName,
+      status: 'DELETE_FAILED',
+      resources: ['GithubOidcProvider', 'PublicSubnetA'],
+    });
+    expect((refused as Error).message).toBe(
+      `Stack ${INPUT.stackName} could not be deleted (DELETE_FAILED): CloudFormation could not delete GithubOidcProvider, PublicSubnetA.`,
+    );
+    expect(cfn.calls.filter((c) => c.startsWith('deleteStack'))).toHaveLength(1);
+    expect(cfn.calls.some((c) => c.startsWith('createStack'))).toBe(false);
+  });
+
+  // The review finding on MOTIR-12530: a recovery delete that failed left the
+  // stack DELETE_FAILED, and every later run refused it with a bare status — the
+  // account stayed blocked even after the cause was fixed.
+  it('deletes a stack left DELETE_FAILED again, then creates, once the cause is fixed', async () => {
+    const { cfn, runner } = setup();
+    cfn.failNextCreate(INPUT.stackName, ['GithubOidcProvider']);
+    await runner.applyStack(INPUT).catch(() => undefined);
+    cfn.failNextDelete(INPUT.stackName, ['GithubOidcProvider']);
+    await expect(runner.applyStack(INPUT)).rejects.toBeInstanceOf(StackDeleteFailedError);
+    expect(cfn.stacks.get(INPUT.stackName)!.status).toBe('DELETE_FAILED');
+
+    // The cause is still there: the retry names the resources, never a bare status.
+    cfn.failNextDelete(INPUT.stackName, ['GithubOidcProvider']);
+    cfn.calls.length = 0;
+    const still = await runner.applyStack(INPUT).catch((err: unknown) => err);
+    expect(still).toBeInstanceOf(StackDeleteFailedError);
+    expect(still).toMatchObject({
+      code: 'AWS_STACK_DELETE_FAILED',
+      status: 'DELETE_FAILED',
+      resources: ['GithubOidcProvider'],
+    });
+    expect(cfn.calls.filter((c) => c.startsWith('deleteStack'))).toHaveLength(1);
+    expect(cfn.calls.some((c) => c.startsWith('createStack'))).toBe(false);
+
+    // The cause is fixed: the next run finishes the delete and creates.
+    cfn.calls.length = 0;
+    expect((await runner.applyStack(INPUT)).outcome).toBe('created');
+    expect(cfn.calls.filter((c) => c.startsWith('deleteStack'))).toHaveLength(1);
+    expect(cfn.calls.filter((c) => c.startsWith('createStack'))).toHaveLength(1);
+    expect(cfn.stacks.get(INPUT.stackName)!.status).toBe('CREATE_COMPLETE');
+  });
+
+  it('never deletes an established stack whose update rollback failed', async () => {
+    const { cfn, runner } = setup();
+    await runner.applyStack(INPUT);
+    cfn.setStatus(INPUT.stackName, 'UPDATE_ROLLBACK_FAILED');
+    cfn.calls.length = 0;
+    await expect(runner.applyStack(INPUT)).rejects.toMatchObject({
+      code: 'AWS_STACK_FAILED',
+      status: 'UPDATE_ROLLBACK_FAILED',
+    });
+    expect(cfn.calls.some((c) => c.startsWith('deleteStack'))).toBe(false);
+  });
+
   it('refuses any other failed state, naming it', async () => {
     const { cfn, runner } = setup();
     await runner.applyStack(INPUT);
@@ -499,6 +584,42 @@ describe('the stack runner', () => {
     expect(await runner.describeStack(INPUT.stackName)).toBeNull();
   });
 
+  it('types a failed destroy too, naming the resources, or the reason when it names none', async () => {
+    const { cfn, runner } = setup();
+    await runner.applyStack(INPUT);
+    cfn.failNextDelete(INPUT.stackName, ['Cluster']);
+    await expect(runner.deleteStack(INPUT.stackName)).rejects.toMatchObject({
+      code: 'AWS_STACK_DELETE_FAILED',
+      resources: ['Cluster'],
+    });
+    cfn.setStatus(INPUT.stackName, 'CREATE_COMPLETE');
+    const deleteStack = cfn.deleteStack.bind(cfn);
+    cfn.deleteStack = async (name) => {
+      await deleteStack(name);
+      cfn.setStatus(name, 'DELETE_FAILED');
+    };
+    await expect(runner.deleteStack(INPUT.stackName)).rejects.toThrow(
+      `Stack ${INPUT.stackName} could not be deleted (DELETE_FAILED).`,
+    );
+  });
+
+  it('reads the resources out of a failed delete’s reason, and none from any other', () => {
+    expect(
+      resourcesLeftByDelete('The following resource(s) failed to delete: [A, B ,C]. '),
+    ).toEqual(['A', 'B', 'C']);
+    expect(resourcesLeftByDelete('The following resource(s) failed to delete: []. ')).toEqual([]);
+    expect(resourcesLeftByDelete('Resource creation cancelled')).toEqual([]);
+    // An unclosed list names nothing — and a long run of the prefix stays linear.
+    expect(resourcesLeftByDelete('failed to delete: [A, B')).toEqual([]);
+    const hostile = 'failed to delete: [\\'.repeat(50_000);
+    const started = Date.now();
+    expect(resourcesLeftByDelete(hostile)).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(resourcesLeftByDelete(undefined)).toEqual([]);
+    const error = new StackDeleteFailedError('motir-x', 'DELETE_FAILED', [], 'Access denied');
+    expect(error.message).toBe('Stack motir-x could not be deleted (DELETE_FAILED): Access denied');
+  });
+
   it('uses real timers by default', async () => {
     const cfn = createFakeTenantCloudFormation();
     expect((await createStackRunner(cfn, { pollMs: 1 }).applyStack(INPUT)).outcome).toBe('created');
@@ -516,6 +637,82 @@ describe('cut off at every call, then replayed', () => {
     cfn.calls.length = 0;
     return { cfn, runner, input: kind === 'update' ? CHANGED : INPUT };
   }
+
+  it('a recovery from ROLLBACK_FAILED ends with one created stack, wherever it is cut off', async () => {
+    async function stuck() {
+      const t = instant();
+      const cfn = createFakeTenantCloudFormation();
+      const runner = createStackRunner(cfn, t);
+      cfn.failNextCreate(INPUT.stackName, ['GithubOidcProvider']);
+      await runner.applyStack(INPUT).catch(() => undefined);
+      cfn.calls.length = 0;
+      return { cfn, runner };
+    }
+    const clean = await stuck();
+    const expected = await clean.runner.applyStack(INPUT);
+    expect(clean.cfn.calls.filter((c) => c.startsWith('deleteStack'))).toHaveLength(1);
+    const operations = new Map<FakeCloudFormationOperation, number>();
+    for (const call of clean.cfn.calls) {
+      const op = call.split(':')[0] as FakeCloudFormationOperation;
+      operations.set(op, (operations.get(op) ?? 0) + 1);
+    }
+    let cuts = 0;
+    for (const [operation, count] of operations) {
+      for (let n = 1; n <= count; n += 1) {
+        for (const when of ['before', 'after'] as const) {
+          const run = await stuck();
+          run.cfn.failAt(operation, n, when);
+          await expect(run.runner.applyStack(INPUT)).rejects.toBeInstanceOf(AwsTenantApiError);
+          cuts += 1;
+          const replay = await run.runner.applyStack(INPUT);
+          expect(replay.outputs, `${operation}#${n} ${when}`).toEqual(expected.outputs);
+          expect([...run.cfn.stacks.keys()]).toEqual([INPUT.stackName]);
+          expect(run.cfn.stacks.get(INPUT.stackName)!.status).toBe('CREATE_COMPLETE');
+        }
+      }
+    }
+    expect(cuts).toBeGreaterThan(4);
+  });
+
+  it('a recovery whose delete failed ends with one created stack, wherever the retry is cut off', async () => {
+    async function stuck() {
+      const t = instant();
+      const cfn = createFakeTenantCloudFormation();
+      const runner = createStackRunner(cfn, t);
+      cfn.failNextCreate(INPUT.stackName, ['GithubOidcProvider']);
+      await runner.applyStack(INPUT).catch(() => undefined);
+      cfn.failNextDelete(INPUT.stackName, ['GithubOidcProvider']);
+      await expect(runner.applyStack(INPUT)).rejects.toBeInstanceOf(StackDeleteFailedError);
+      expect(cfn.stacks.get(INPUT.stackName)!.status).toBe('DELETE_FAILED');
+      cfn.calls.length = 0;
+      return { cfn, runner };
+    }
+    const clean = await stuck();
+    const expected = await clean.runner.applyStack(INPUT);
+    expect(expected.outcome).toBe('created');
+    const operations = new Map<FakeCloudFormationOperation, number>();
+    for (const call of clean.cfn.calls) {
+      const op = call.split(':')[0] as FakeCloudFormationOperation;
+      operations.set(op, (operations.get(op) ?? 0) + 1);
+    }
+    expect([...operations.keys()]).toEqual(expect.arrayContaining(['deleteStack', 'createStack']));
+    let cuts = 0;
+    for (const [operation, count] of operations) {
+      for (let n = 1; n <= count; n += 1) {
+        for (const when of ['before', 'after'] as const) {
+          const run = await stuck();
+          run.cfn.failAt(operation, n, when);
+          await expect(run.runner.applyStack(INPUT)).rejects.toBeInstanceOf(AwsTenantApiError);
+          cuts += 1;
+          const replay = await run.runner.applyStack(INPUT);
+          expect(replay.outputs, `${operation}#${n} ${when}`).toEqual(expected.outputs);
+          expect([...run.cfn.stacks.keys()]).toEqual([INPUT.stackName]);
+          expect(run.cfn.stacks.get(INPUT.stackName)!.status).toBe('CREATE_COMPLETE');
+        }
+      }
+    }
+    expect(cuts).toBeGreaterThan(4);
+  });
 
   it.each(['create', 'update'] as const)(
     'a %s ends with one stack and the same outputs',

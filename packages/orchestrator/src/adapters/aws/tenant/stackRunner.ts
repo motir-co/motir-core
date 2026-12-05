@@ -1,9 +1,11 @@
 import type { TenantCloudFormation, TenantStack } from './clients';
 import {
+  StackDeleteFailedError,
   StackFailedError,
   StackNameRefusedError,
   StackTagsRequiredError,
   StackWaitTimeoutError,
+  resourcesLeftByDelete,
 } from './errors';
 
 // THE IDEMPOTENT STACK RUNNER (MOTIR-10004). Every AWS resource the hosting
@@ -13,10 +15,24 @@ import {
 //
 //   no stack                      → create, wait
 //   in progress                   → wait for it, then look again (resume)
-//   ROLLBACK_COMPLETE             → a failed create: delete, re-create — once
+//   ROLLBACK_COMPLETE /
+//   ROLLBACK_FAILED               → a failed create: delete, re-create — once.
+//                                   ROLLBACK_FAILED is a create whose rollback
+//                                   could not delete a resource (MOTIR-12530);
+//                                   only a delete leaves it. A delete that fails
+//                                   in turn is StackDeleteFailedError, naming
+//                                   what CloudFormation could not delete
+//   DELETE_FAILED                 → a delete already wanted (a recovery or a
+//                                   destroy that failed): delete again, once,
+//                                   then create. DeleteStack is CloudFormation's
+//                                   way out of DELETE_FAILED, so a run after the
+//                                   cause is fixed recovers; one that fails again
+//                                   is StackDeleteFailedError, never a bare status
 //   complete, same body/params/tags → no change, no call
 //   complete, anything differs    → update ("No updates" is a no change), wait
-//   any other failed state        → StackFailedError naming the status
+//   any other failed state        → StackFailedError naming the status — an
+//                                   established stack (UPDATE_ROLLBACK_FAILED) is
+//                                   never deleted
 //
 // It refuses, before any call, a name outside `motir-` (the prefix the deploy
 // role's CloudFormation rights are scoped to), a stack missing either tag, and
@@ -39,6 +55,12 @@ const HEALTHY = new Set([
   'IMPORT_COMPLETE',
   'IMPORT_ROLLBACK_COMPLETE',
 ]);
+/** A FIRST create that failed: either can only be deleted. A failed update never
+ *  ends in either (it ends UPDATE_ROLLBACK_*), so no established stack is here. */
+const FAILED_CREATE = new Set(['ROLLBACK_COMPLETE', 'ROLLBACK_FAILED']);
+/** A stack whose delete failed: deleting it again is the only way out, and the
+ *  delete was already wanted, so the runner finishes it before it creates. */
+const DELETE_FAILED = 'DELETE_FAILED';
 const inProgress = (status: string) =>
   status.endsWith('_IN_PROGRESS') && status !== 'REVIEW_IN_PROGRESS';
 
@@ -118,6 +140,21 @@ export function createStackRunner(
     }
   }
 
+  /** Delete the stack and wait; a stack still there is a typed failure naming
+   *  the resources CloudFormation could not delete. */
+  async function deleteAndConfirm(stackName: string): Promise<void> {
+    await cfn.deleteStack(stackName);
+    const left = await settle(stackName);
+    if (left) {
+      throw new StackDeleteFailedError(
+        stackName,
+        left.status,
+        resourcesLeftByDelete(left.statusReason),
+        left.statusReason ?? null,
+      );
+    }
+  }
+
   async function applyStack(input: ApplyStackInput): Promise<ApplyStackResult> {
     const { stackName: name, template, parameters, tags } = input;
     checkStackRequest(name, tags);
@@ -133,11 +170,11 @@ export function createStackRunner(
         }
         throw new StackFailedError(name, created?.status ?? 'DELETE_COMPLETE');
       }
-      if (stack.status === 'ROLLBACK_COMPLETE' && !recreated) {
-        // A create that failed leaves a stack that can only be deleted.
+      if ((FAILED_CREATE.has(stack.status) || stack.status === DELETE_FAILED) && !recreated) {
+        // A create that failed, or a delete that failed, leaves a stack that can
+        // only be deleted. A delete that fails again throws StackDeleteFailedError.
         recreated = true;
-        await cfn.deleteStack(name);
-        await settle(name);
+        await deleteAndConfirm(name);
         continue;
       }
       if (!HEALTHY.has(stack.status)) throw new StackFailedError(name, stack.status);
@@ -165,9 +202,7 @@ export function createStackRunner(
     async deleteStack(stackName) {
       const stack = await settle(stackName);
       if (!stack) return;
-      await cfn.deleteStack(stackName);
-      const left = await settle(stackName);
-      if (left) throw new StackFailedError(stackName, left.status);
+      await deleteAndConfirm(stackName);
     },
 
     async describeStack(stackName) {
