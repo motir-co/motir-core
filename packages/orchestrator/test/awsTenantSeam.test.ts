@@ -462,6 +462,38 @@ describe('the stack runner', () => {
     expect(cfn.calls.some((c) => c.startsWith('createStack'))).toBe(false);
   });
 
+  // The review finding on MOTIR-12530: a recovery delete that failed left the
+  // stack DELETE_FAILED, and every later run refused it with a bare status — the
+  // account stayed blocked even after the cause was fixed.
+  it('deletes a stack left DELETE_FAILED again, then creates, once the cause is fixed', async () => {
+    const { cfn, runner } = setup();
+    cfn.failNextCreate(INPUT.stackName, ['GithubOidcProvider']);
+    await runner.applyStack(INPUT).catch(() => undefined);
+    cfn.failNextDelete(INPUT.stackName, ['GithubOidcProvider']);
+    await expect(runner.applyStack(INPUT)).rejects.toBeInstanceOf(StackDeleteFailedError);
+    expect(cfn.stacks.get(INPUT.stackName)!.status).toBe('DELETE_FAILED');
+
+    // The cause is still there: the retry names the resources, never a bare status.
+    cfn.failNextDelete(INPUT.stackName, ['GithubOidcProvider']);
+    cfn.calls.length = 0;
+    const still = await runner.applyStack(INPUT).catch((err: unknown) => err);
+    expect(still).toBeInstanceOf(StackDeleteFailedError);
+    expect(still).toMatchObject({
+      code: 'AWS_STACK_DELETE_FAILED',
+      status: 'DELETE_FAILED',
+      resources: ['GithubOidcProvider'],
+    });
+    expect(cfn.calls.filter((c) => c.startsWith('deleteStack'))).toHaveLength(1);
+    expect(cfn.calls.some((c) => c.startsWith('createStack'))).toBe(false);
+
+    // The cause is fixed: the next run finishes the delete and creates.
+    cfn.calls.length = 0;
+    expect((await runner.applyStack(INPUT)).outcome).toBe('created');
+    expect(cfn.calls.filter((c) => c.startsWith('deleteStack'))).toHaveLength(1);
+    expect(cfn.calls.filter((c) => c.startsWith('createStack'))).toHaveLength(1);
+    expect(cfn.stacks.get(INPUT.stackName)!.status).toBe('CREATE_COMPLETE');
+  });
+
   it('never deletes an established stack whose update rollback failed', async () => {
     const { cfn, runner } = setup();
     await runner.applyStack(INPUT);
@@ -624,6 +656,46 @@ describe('cut off at every call, then replayed', () => {
       const op = call.split(':')[0] as FakeCloudFormationOperation;
       operations.set(op, (operations.get(op) ?? 0) + 1);
     }
+    let cuts = 0;
+    for (const [operation, count] of operations) {
+      for (let n = 1; n <= count; n += 1) {
+        for (const when of ['before', 'after'] as const) {
+          const run = await stuck();
+          run.cfn.failAt(operation, n, when);
+          await expect(run.runner.applyStack(INPUT)).rejects.toBeInstanceOf(AwsTenantApiError);
+          cuts += 1;
+          const replay = await run.runner.applyStack(INPUT);
+          expect(replay.outputs, `${operation}#${n} ${when}`).toEqual(expected.outputs);
+          expect([...run.cfn.stacks.keys()]).toEqual([INPUT.stackName]);
+          expect(run.cfn.stacks.get(INPUT.stackName)!.status).toBe('CREATE_COMPLETE');
+        }
+      }
+    }
+    expect(cuts).toBeGreaterThan(4);
+  });
+
+  it('a recovery whose delete failed ends with one created stack, wherever the retry is cut off', async () => {
+    async function stuck() {
+      const t = instant();
+      const cfn = createFakeTenantCloudFormation();
+      const runner = createStackRunner(cfn, t);
+      cfn.failNextCreate(INPUT.stackName, ['GithubOidcProvider']);
+      await runner.applyStack(INPUT).catch(() => undefined);
+      cfn.failNextDelete(INPUT.stackName, ['GithubOidcProvider']);
+      await expect(runner.applyStack(INPUT)).rejects.toBeInstanceOf(StackDeleteFailedError);
+      expect(cfn.stacks.get(INPUT.stackName)!.status).toBe('DELETE_FAILED');
+      cfn.calls.length = 0;
+      return { cfn, runner };
+    }
+    const clean = await stuck();
+    const expected = await clean.runner.applyStack(INPUT);
+    expect(expected.outcome).toBe('created');
+    const operations = new Map<FakeCloudFormationOperation, number>();
+    for (const call of clean.cfn.calls) {
+      const op = call.split(':')[0] as FakeCloudFormationOperation;
+      operations.set(op, (operations.get(op) ?? 0) + 1);
+    }
+    expect([...operations.keys()]).toEqual(expect.arrayContaining(['deleteStack', 'createStack']));
     let cuts = 0;
     for (const [operation, count] of operations) {
       for (let n = 1; n <= count; n += 1) {

@@ -22,6 +22,12 @@ import {
 //                                   only a delete leaves it. A delete that fails
 //                                   in turn is StackDeleteFailedError, naming
 //                                   what CloudFormation could not delete
+//   DELETE_FAILED                 → a delete already wanted (a recovery or a
+//                                   destroy that failed): delete again, once,
+//                                   then create. DeleteStack is CloudFormation's
+//                                   way out of DELETE_FAILED, so a run after the
+//                                   cause is fixed recovers; one that fails again
+//                                   is StackDeleteFailedError, never a bare status
 //   complete, same body/params/tags → no change, no call
 //   complete, anything differs    → update ("No updates" is a no change), wait
 //   any other failed state        → StackFailedError naming the status — an
@@ -52,6 +58,9 @@ const HEALTHY = new Set([
 /** A FIRST create that failed: either can only be deleted. A failed update never
  *  ends in either (it ends UPDATE_ROLLBACK_*), so no established stack is here. */
 const FAILED_CREATE = new Set(['ROLLBACK_COMPLETE', 'ROLLBACK_FAILED']);
+/** A stack whose delete failed: deleting it again is the only way out, and the
+ *  delete was already wanted, so the runner finishes it before it creates. */
+const DELETE_FAILED = 'DELETE_FAILED';
 const inProgress = (status: string) =>
   status.endsWith('_IN_PROGRESS') && status !== 'REVIEW_IN_PROGRESS';
 
@@ -161,8 +170,9 @@ export function createStackRunner(
         }
         throw new StackFailedError(name, created?.status ?? 'DELETE_COMPLETE');
       }
-      if (FAILED_CREATE.has(stack.status) && !recreated) {
-        // A create that failed leaves a stack that can only be deleted.
+      if ((FAILED_CREATE.has(stack.status) || stack.status === DELETE_FAILED) && !recreated) {
+        // A create that failed, or a delete that failed, leaves a stack that can
+        // only be deleted. A delete that fails again throws StackDeleteFailedError.
         recreated = true;
         await deleteAndConfirm(name);
         continue;
