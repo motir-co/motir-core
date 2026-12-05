@@ -1,0 +1,1446 @@
+{
+  "source": "https://servicereference.us-east-1.amazonaws.com/v1",
+  "actions": {
+    "cloudformation:CreateStack": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"stack","arnFormats":["arn:${Partition}:cloudformation:${Region}:${Account}:stack/${StackName}/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudformation:DeleteStack": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"stack","arnFormats":["arn:${Partition}:cloudformation:${Region}:${Account}:stack/${StackName}/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudformation:DescribeStackEvents": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"stack","arnFormats":["arn:${Partition}:cloudformation:${Region}:${Account}:stack/${StackName}/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudformation:DescribeStackResources": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"stack","arnFormats":["arn:${Partition}:cloudformation:${Region}:${Account}:stack/${StackName}/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudformation:DescribeStacks": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"stack","arnFormats":["arn:${Partition}:cloudformation:${Region}:${Account}:stack/${StackName}/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudformation:GetTemplate": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"stack","arnFormats":["arn:${Partition}:cloudformation:${Region}:${Account}:stack/${StackName}/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudformation:ListStackResources": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"stack","arnFormats":["arn:${Partition}:cloudformation:${Region}:${Account}:stack/${StackName}/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudformation:ListStacks": {
+      "actionConditionKeys": [],
+      "resources": []
+    },
+    "cloudformation:TagResource": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"changeset","arnFormats":["arn:${Partition}:cloudformation:${Region}:${Account}:changeSet/${ChangeSetName}/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"stack","arnFormats":["arn:${Partition}:cloudformation:${Region}:${Account}:stack/${StackName}/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"stackset","arnFormats":["arn:${Partition}:cloudformation:${Region}:${Account}:stackset/${StackSetName}:${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudformation:UpdateStack": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"stack","arnFormats":["arn:${Partition}:cloudformation:${Region}:${Account}:stack/${StackName}/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudfront:CreateDistribution": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": []
+    },
+    "cloudfront:CreateVpcOrigin": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": []
+    },
+    "cloudfront:TagResource": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"anycast-ip-list","arnFormats":["arn:${Partition}:cloudfront::${Account}:anycast-ip-list/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"connection-function","arnFormats":["arn:${Partition}:cloudfront::${Account}:connection-function/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"connection-group","arnFormats":["arn:${Partition}:cloudfront::${Account}:connection-group/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"distribution","arnFormats":["arn:${Partition}:cloudfront::${Account}:distribution/${DistributionId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"distribution-tenant","arnFormats":["arn:${Partition}:cloudfront::${Account}:distribution-tenant/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"function","arnFormats":["arn:${Partition}:cloudfront::${Account}:function/${Name}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"key-value-store","arnFormats":["arn:${Partition}:cloudfront::${Account}:key-value-store/${Name}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"streaming-distribution","arnFormats":["arn:${Partition}:cloudfront::${Account}:streaming-distribution/${DistributionId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"trust-store","arnFormats":["arn:${Partition}:cloudfront::${Account}:trust-store/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"vpcorigin","arnFormats":["arn:${Partition}:cloudfront::${Account}:vpcorigin/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudfront:UntagResource": {
+      "actionConditionKeys": ["aws:TagKeys"],
+      "resources": [
+        {"name":"anycast-ip-list","arnFormats":["arn:${Partition}:cloudfront::${Account}:anycast-ip-list/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"connection-function","arnFormats":["arn:${Partition}:cloudfront::${Account}:connection-function/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"connection-group","arnFormats":["arn:${Partition}:cloudfront::${Account}:connection-group/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"distribution","arnFormats":["arn:${Partition}:cloudfront::${Account}:distribution/${DistributionId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"distribution-tenant","arnFormats":["arn:${Partition}:cloudfront::${Account}:distribution-tenant/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"function","arnFormats":["arn:${Partition}:cloudfront::${Account}:function/${Name}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"key-value-store","arnFormats":["arn:${Partition}:cloudfront::${Account}:key-value-store/${Name}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"streaming-distribution","arnFormats":["arn:${Partition}:cloudfront::${Account}:streaming-distribution/${DistributionId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"trust-store","arnFormats":["arn:${Partition}:cloudfront::${Account}:trust-store/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"vpcorigin","arnFormats":["arn:${Partition}:cloudfront::${Account}:vpcorigin/${Id}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudwatch:GetMetricData": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"dataset","arnFormats":["arn:${Partition}:cloudwatch:${Region}:${Account}:dataset/${DatasetId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "cloudwatch:GetMetricStatistics": {
+      "actionConditionKeys": [],
+      "resources": []
+    },
+    "ec2:AllocateAddress": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"elastic-ip","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:elastic-ip/${AllocationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-pool","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-pool/${IpamPoolId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipv4pool-ec2","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:ipv4pool-ec2/${Ipv4PoolEc2Id}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:AssociateRouteTable": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"internet-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:internet-gateway/${InternetGatewayId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipv4pool-ec2","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:ipv4pool-ec2/${Ipv4PoolEc2Id}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"subnet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpn-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpn-gateway/${VpnGatewayId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:AttachInternetGateway": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"internet-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:internet-gateway/${InternetGatewayId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:AuthorizeSecurityGroupEgress": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"security-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group/${SecurityGroupId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"security-group-rule","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group-rule/${SecurityGroupRuleId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:AuthorizeSecurityGroupIngress": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"security-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group/${SecurityGroupId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"security-group-rule","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group-rule/${SecurityGroupRuleId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:CreateInternetGateway": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"internet-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:internet-gateway/${InternetGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:CreateNatGateway": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"elastic-ip","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:elastic-ip/${AllocationId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"natgateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:natgateway/${NatGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"subnet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:CreateRoute": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:CreateRouteTable": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:CreateSecurityGroup": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"security-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group/${SecurityGroupId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:CreateSubnet": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"ipam-pool","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-pool/${IpamPoolId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"subnet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:CreateTags": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"application-status-check","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:application-status-check/${ApplicationStatusCheckId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"capacity-block","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:capacity-block/${CapacityBlockId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"capacity-manager-data-export","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:capacity-manager-data-export/${CapacityManagerDataExportId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"capacity-reservation","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:capacity-reservation/${CapacityReservationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"capacity-reservation-cancellation-quote","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:capacity-reservation-cancellation-quote/${CapacityReservationCancellationQuoteId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"capacity-reservation-fleet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:capacity-reservation-fleet/${CapacityReservationFleetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"carrier-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:carrier-gateway/${CarrierGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"client-vpn-endpoint","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:client-vpn-endpoint/${ClientVpnEndpointId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"coip-pool","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:coip-pool/${Ipv4PoolCoipId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"customer-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:customer-gateway/${CustomerGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"declarative-policies-report","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:declarative-policies-report/${DeclarativePoliciesReportId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"dedicated-host","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:dedicated-host/${DedicatedHostId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"dhcp-options","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:dhcp-options/${DhcpOptionsId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"egress-only-internet-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:egress-only-internet-gateway/${EgressOnlyInternetGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"elastic-gpu","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:elastic-gpu/${ElasticGpuId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"elastic-ip","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:elastic-ip/${AllocationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"export-image-task","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:export-image-task/${ExportImageTaskId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"export-instance-task","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:export-instance-task/${ExportTaskId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"fleet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:fleet/${FleetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"fpga-image","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:fpga-image/${FpgaImageId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"host-reservation","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:host-reservation/${HostReservationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"image","arnFormats":["arn:${Partition}:ec2:${Region}::image/${ImageId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"image-usage-report","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:image-usage-report/${ImageUsageReportId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"import-image-task","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:import-image-task/${ImportImageTaskId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"import-snapshot-task","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:import-snapshot-task/${ImportSnapshotTaskId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"instance","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:instance/${InstanceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"instance-connect-endpoint","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:instance-connect-endpoint/${InstanceConnectEndpointId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"instance-event-window","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:instance-event-window/${InstanceEventWindowId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"internet-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:internet-gateway/${InternetGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam","arnFormats":["arn:${Partition}:ec2::${Account}:ipam/${IpamId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-external-resource-verification-token","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-external-resource-verification-token/${IpamExternalResourceVerificationTokenId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-internet-registry-association","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-internet-registry-association/${IpamInternetRegistryAssociationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-policy","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-policy/${IpamPolicyId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-pool","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-pool/${IpamPoolId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-pool-allocation","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:ipam-pool-allocation/${IpamPoolAllocationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-prefix-list-resolver","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-prefix-list-resolver/${IpamPrefixListResolverId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-prefix-list-resolver-target","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-prefix-list-resolver-target/${IpamPrefixListResolverTargetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-resource-discovery","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-resource-discovery/${IpamResourceDiscoveryId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-resource-discovery-association","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-resource-discovery-association/${IpamResourceDiscoveryAssociationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-scope","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-scope/${IpamScopeId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipv4pool-ec2","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:ipv4pool-ec2/${Ipv4PoolEc2Id}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipv6pool-ec2","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:ipv6pool-ec2/${Ipv6PoolEc2Id}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"key-pair","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:key-pair/${KeyPairName}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"launch-template","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:launch-template/${LaunchTemplateId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway/${LocalGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway-route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway-route-table/${LocalGatewayRoutetableId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway-route-table-virtual-interface-group-association","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway-route-table-virtual-interface-group-association/${LocalGatewayRouteTableVirtualInterfaceGroupAssociationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway-route-table-vpc-association","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway-route-table-vpc-association/${LocalGatewayRouteTableVpcAssociationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway-virtual-interface","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway-virtual-interface/${LocalGatewayVirtualInterfaceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway-virtual-interface-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway-virtual-interface-group/${LocalGatewayVirtualInterfaceGroupId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"natgateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:natgateway/${NatGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-acl","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-acl/${NaclId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-insights-access-scope","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-insights-access-scope/${NetworkInsightsAccessScopeId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-insights-access-scope-analysis","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-insights-access-scope-analysis/${NetworkInsightsAccessScopeAnalysisId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-insights-analysis","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-insights-analysis/${NetworkInsightsAnalysisId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-insights-path","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-insights-path/${NetworkInsightsPathId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-interface","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-interface/${NetworkInterfaceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"placement-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:placement-group/${PlacementGroupName}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"prefix-list","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:prefix-list/${PrefixListId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"replace-root-volume-task","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:replace-root-volume-task/${ReplaceRootVolumeTaskId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"reserved-instances","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:reserved-instances/${ReservationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"route-server","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-server/${RouteServerId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"route-server-endpoint","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-server-endpoint/${RouteServerEndpointId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"route-server-peer","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-server-peer/${RouteServerPeerId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"secondary-interface","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:secondary-interface/${SecondaryInterfaceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"secondary-network","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:secondary-network/${SecondaryNetworkId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"secondary-subnet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:secondary-subnet/${SecondarySubnetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"security-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group/${SecurityGroupId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"security-group-rule","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group-rule/${SecurityGroupRuleId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"snapshot","arnFormats":["arn:${Partition}:ec2:${Region}::snapshot/${SnapshotId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"spot-fleet-request","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:spot-fleet-request/${SpotFleetRequestId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"spot-instances-request","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:spot-instances-request/${SpotInstanceRequestId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"subnet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"subnet-cidr-reservation","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:subnet-cidr-reservation/${SubnetCidrReservationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"traffic-mirror-filter","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:traffic-mirror-filter/${TrafficMirrorFilterId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"traffic-mirror-filter-rule","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:traffic-mirror-filter-rule/${TrafficMirrorFilterRuleId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"traffic-mirror-session","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:traffic-mirror-session/${TrafficMirrorSessionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"traffic-mirror-target","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:traffic-mirror-target/${TrafficMirrorTargetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway/${TransitGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-attachment","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-attachment/${TransitGatewayAttachmentId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-connect-peer","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-connect-peer/${TransitGatewayConnectPeerId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-metering-policy","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-metering-policy/${TransitGatewayMeteringPolicyId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-multicast-domain","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-multicast-domain/${TransitGatewayMulticastDomainId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-policy-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-policy-table/${TransitGatewayPolicyTableId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-route-table/${TransitGatewayRouteTableId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-route-table-announcement","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-route-table-announcement/${TransitGatewayRouteTableAnnouncementId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-endpoint","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-endpoint/${VerifiedAccessEndpointId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-endpoint-target","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-endpoint-target/${VerifiedAccessEndpointTargetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-group/${VerifiedAccessGroupId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-instance","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-instance/${VerifiedAccessInstanceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-policy","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-policy/${VerifiedAccessPolicyId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-trust-provider","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-trust-provider/${VerifiedAccessTrustProviderId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"volume","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:volume/${VolumeId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-block-public-access-exclusion","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-block-public-access-exclusion/${VpcBlockPublicAccessExclusionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-encryption-control","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-encryption-control/${VpcEncryptionControlId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-endpoint","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-endpoint/${VpcEndpointId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-endpoint-connection","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-endpoint-connection/${VpcEndpointConnectionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-endpoint-service","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-endpoint-service/${VpcEndpointServiceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-endpoint-service-permission","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-endpoint-service-permission/${VpcEndpointServicePermissionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-flow-log","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-flow-log/${VpcFlowLogId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-peering-connection","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-peering-connection/${VpcPeeringConnectionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpn-concentrator","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpn-concentrator/${VpnConcentratorId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpn-connection","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpn-connection/${VpnConnectionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpn-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpn-gateway/${VpnGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:CreateVpc": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"ipam-pool","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-pool/${IpamPoolId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipv6pool-ec2","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:ipv6pool-ec2/${Ipv6PoolEc2Id}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:DeleteInternetGateway": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"internet-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:internet-gateway/${InternetGatewayId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:DeleteNatGateway": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"natgateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:natgateway/${NatGatewayId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:DeleteRoute": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:DeleteRouteTable": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:DeleteSecurityGroup": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"security-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group/${SecurityGroupId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:DeleteSubnet": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"subnet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:DeleteTags": {
+      "actionConditionKeys": ["aws:TagKeys"],
+      "resources": [
+        {"name":"application-status-check","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:application-status-check/${ApplicationStatusCheckId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"capacity-block","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:capacity-block/${CapacityBlockId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"capacity-manager-data-export","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:capacity-manager-data-export/${CapacityManagerDataExportId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"capacity-reservation","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:capacity-reservation/${CapacityReservationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"capacity-reservation-cancellation-quote","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:capacity-reservation-cancellation-quote/${CapacityReservationCancellationQuoteId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"capacity-reservation-fleet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:capacity-reservation-fleet/${CapacityReservationFleetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"carrier-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:carrier-gateway/${CarrierGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"client-vpn-endpoint","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:client-vpn-endpoint/${ClientVpnEndpointId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"coip-pool","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:coip-pool/${Ipv4PoolCoipId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"customer-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:customer-gateway/${CustomerGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"declarative-policies-report","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:declarative-policies-report/${DeclarativePoliciesReportId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"dedicated-host","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:dedicated-host/${DedicatedHostId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"dhcp-options","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:dhcp-options/${DhcpOptionsId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"egress-only-internet-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:egress-only-internet-gateway/${EgressOnlyInternetGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"elastic-gpu","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:elastic-gpu/${ElasticGpuId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"elastic-ip","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:elastic-ip/${AllocationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"export-image-task","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:export-image-task/${ExportImageTaskId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"export-instance-task","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:export-instance-task/${ExportTaskId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"fleet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:fleet/${FleetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"fpga-image","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:fpga-image/${FpgaImageId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"host-reservation","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:host-reservation/${HostReservationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"image","arnFormats":["arn:${Partition}:ec2:${Region}::image/${ImageId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"image-usage-report","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:image-usage-report/${ImageUsageReportId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"import-image-task","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:import-image-task/${ImportImageTaskId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"import-snapshot-task","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:import-snapshot-task/${ImportSnapshotTaskId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"instance","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:instance/${InstanceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"instance-connect-endpoint","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:instance-connect-endpoint/${InstanceConnectEndpointId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"instance-event-window","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:instance-event-window/${InstanceEventWindowId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"internet-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:internet-gateway/${InternetGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam","arnFormats":["arn:${Partition}:ec2::${Account}:ipam/${IpamId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-external-resource-verification-token","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-external-resource-verification-token/${IpamExternalResourceVerificationTokenId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-internet-registry-association","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-internet-registry-association/${IpamInternetRegistryAssociationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-policy","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-policy/${IpamPolicyId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-pool","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-pool/${IpamPoolId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-pool-allocation","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:ipam-pool-allocation/${IpamPoolAllocationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-prefix-list-resolver","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-prefix-list-resolver/${IpamPrefixListResolverId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-prefix-list-resolver-target","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-prefix-list-resolver-target/${IpamPrefixListResolverTargetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-resource-discovery","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-resource-discovery/${IpamResourceDiscoveryId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-resource-discovery-association","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-resource-discovery-association/${IpamResourceDiscoveryAssociationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipam-scope","arnFormats":["arn:${Partition}:ec2::${Account}:ipam-scope/${IpamScopeId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipv4pool-ec2","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:ipv4pool-ec2/${Ipv4PoolEc2Id}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipv6pool-ec2","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:ipv6pool-ec2/${Ipv6PoolEc2Id}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"key-pair","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:key-pair/${KeyPairName}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"launch-template","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:launch-template/${LaunchTemplateId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway/${LocalGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway-route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway-route-table/${LocalGatewayRoutetableId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway-route-table-virtual-interface-group-association","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway-route-table-virtual-interface-group-association/${LocalGatewayRouteTableVirtualInterfaceGroupAssociationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway-route-table-vpc-association","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway-route-table-vpc-association/${LocalGatewayRouteTableVpcAssociationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway-virtual-interface","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway-virtual-interface/${LocalGatewayVirtualInterfaceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"local-gateway-virtual-interface-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:local-gateway-virtual-interface-group/${LocalGatewayVirtualInterfaceGroupId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"natgateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:natgateway/${NatGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-acl","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-acl/${NaclId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-insights-access-scope","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-insights-access-scope/${NetworkInsightsAccessScopeId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-insights-access-scope-analysis","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-insights-access-scope-analysis/${NetworkInsightsAccessScopeAnalysisId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-insights-analysis","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-insights-analysis/${NetworkInsightsAnalysisId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-insights-path","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-insights-path/${NetworkInsightsPathId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"network-interface","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:network-interface/${NetworkInterfaceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"placement-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:placement-group/${PlacementGroupName}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"prefix-list","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:prefix-list/${PrefixListId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"replace-root-volume-task","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:replace-root-volume-task/${ReplaceRootVolumeTaskId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"reserved-instances","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:reserved-instances/${ReservationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"route-server","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-server/${RouteServerId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"route-server-endpoint","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-server-endpoint/${RouteServerEndpointId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"route-server-peer","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-server-peer/${RouteServerPeerId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"secondary-interface","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:secondary-interface/${SecondaryInterfaceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"secondary-network","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:secondary-network/${SecondaryNetworkId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"secondary-subnet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:secondary-subnet/${SecondarySubnetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"security-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group/${SecurityGroupId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"security-group-rule","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group-rule/${SecurityGroupRuleId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"snapshot","arnFormats":["arn:${Partition}:ec2:${Region}::snapshot/${SnapshotId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"spot-fleet-request","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:spot-fleet-request/${SpotFleetRequestId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"spot-instances-request","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:spot-instances-request/${SpotInstanceRequestId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"subnet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"subnet-cidr-reservation","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:subnet-cidr-reservation/${SubnetCidrReservationId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"traffic-mirror-filter","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:traffic-mirror-filter/${TrafficMirrorFilterId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"traffic-mirror-filter-rule","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:traffic-mirror-filter-rule/${TrafficMirrorFilterRuleId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"traffic-mirror-session","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:traffic-mirror-session/${TrafficMirrorSessionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"traffic-mirror-target","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:traffic-mirror-target/${TrafficMirrorTargetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway/${TransitGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-attachment","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-attachment/${TransitGatewayAttachmentId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-connect-peer","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-connect-peer/${TransitGatewayConnectPeerId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-metering-policy","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-metering-policy/${TransitGatewayMeteringPolicyId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-multicast-domain","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-multicast-domain/${TransitGatewayMulticastDomainId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-policy-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-policy-table/${TransitGatewayPolicyTableId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-route-table/${TransitGatewayRouteTableId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"transit-gateway-route-table-announcement","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:transit-gateway-route-table-announcement/${TransitGatewayRouteTableAnnouncementId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-endpoint","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-endpoint/${VerifiedAccessEndpointId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-endpoint-target","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-endpoint-target/${VerifiedAccessEndpointTargetId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-group/${VerifiedAccessGroupId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-instance","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-instance/${VerifiedAccessInstanceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-policy","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-policy/${VerifiedAccessPolicyId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"verified-access-trust-provider","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:verified-access-trust-provider/${VerifiedAccessTrustProviderId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"volume","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:volume/${VolumeId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-block-public-access-exclusion","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-block-public-access-exclusion/${VpcBlockPublicAccessExclusionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-encryption-control","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-encryption-control/${VpcEncryptionControlId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-endpoint","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-endpoint/${VpcEndpointId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-endpoint-connection","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-endpoint-connection/${VpcEndpointConnectionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-endpoint-service","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-endpoint-service/${VpcEndpointServiceId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-endpoint-service-permission","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-endpoint-service-permission/${VpcEndpointServicePermissionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-flow-log","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-flow-log/${VpcFlowLogId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc-peering-connection","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc-peering-connection/${VpcPeeringConnectionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpn-concentrator","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpn-concentrator/${VpnConcentratorId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpn-connection","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpn-connection/${VpnConnectionId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpn-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpn-gateway/${VpnGatewayId}"],"conditionKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:DeleteVpc": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:DetachInternetGateway": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"internet-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:internet-gateway/${InternetGatewayId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:DisassociateRouteTable": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"internet-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:internet-gateway/${InternetGatewayId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipv4pool-ec2","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:ipv4pool-ec2/${Ipv4PoolEc2Id}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"ipv6pool-ec2","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:ipv6pool-ec2/${Ipv6PoolEc2Id}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"subnet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]},
+        {"name":"vpn-gateway","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpn-gateway/${VpnGatewayId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:GetSecurityGroupsForVpc": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:ModifySubnetAttribute": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"subnet","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:ModifyVpcAttribute": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"vpc","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:ReleaseAddress": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"elastic-ip","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:elastic-ip/${AllocationId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:ReplaceRoute": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"route-table","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:RevokeSecurityGroupEgress": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"security-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group/${SecurityGroupId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ec2:RevokeSecurityGroupIngress": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"security-group","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:security-group/${SecurityGroupId}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ecr:BatchGetImage": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecr:CreateRepository": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecr:DeleteRepository": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecr:DescribeRepositories": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecr:GetDownloadUrlForLayer": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecr:GetLifecyclePolicy": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecr:GetRepositoryPolicy": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecr:ListTagsForResource": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecr:PutImageScanningConfiguration": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecr:SetRepositoryPolicy": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecr:TagResource": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecr:UntagResource": {
+      "actionConditionKeys": ["aws:TagKeys"],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecs:CreateCluster": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"cluster","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:cluster/${ClusterName}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecs:CreateService": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"service","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:service/${ClusterName}/${ServiceName}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecs:DeleteCluster": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"cluster","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:cluster/${ClusterName}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecs:DeleteService": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"service","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:service/${ClusterName}/${ServiceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecs:DeregisterTaskDefinition": {
+      "actionConditionKeys": [],
+      "resources": []
+    },
+    "ecs:RegisterTaskDefinition": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"task-definition","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:task-definition/${TaskDefinitionFamilyName}:${TaskDefinitionRevisionNumber}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecs:TagResource": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"capacity-provider","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:capacity-provider/${CapacityProviderName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:cluster/${ClusterName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"container-instance","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:container-instance/${ClusterName}/${ContainerInstanceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"daemon","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:daemon/${ClusterName}/${DaemonName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"daemon-task-definition","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:daemon-task-definition/${DaemonTaskDefinitionFamilyName}:${DaemonTaskDefinitionRevisionNumber}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"gateway","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:gateway/${GatewayName}/${GatewayId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"service","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:service/${ClusterName}/${ServiceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"task","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:task/${ClusterName}/${TaskId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"task-definition","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:task-definition/${TaskDefinitionFamilyName}:${TaskDefinitionRevisionNumber}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"task-set","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:task-set/${ClusterName}/${ServiceName}/${TaskSetId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecs:UntagResource": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"capacity-provider","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:capacity-provider/${CapacityProviderName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:cluster/${ClusterName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"container-instance","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:container-instance/${ClusterName}/${ContainerInstanceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"daemon","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:daemon/${ClusterName}/${DaemonName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"daemon-task-definition","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:daemon-task-definition/${DaemonTaskDefinitionFamilyName}:${DaemonTaskDefinitionRevisionNumber}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"gateway","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:gateway/${GatewayName}/${GatewayId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"service","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:service/${ClusterName}/${ServiceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"task","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:task/${ClusterName}/${TaskId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"task-definition","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:task-definition/${TaskDefinitionFamilyName}:${TaskDefinitionRevisionNumber}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"task-set","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:task-set/${ClusterName}/${ServiceName}/${TaskSetId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ecs:UpdateService": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"service","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:service/${ClusterName}/${ServiceName}"],"conditionKeys":["aws:ResourceTag/${TagKey}"],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:AddTags": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"listener-rule/app","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/app/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener-rule/net","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/net/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener/app","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/app/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener/gwy","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/gwy/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener/net","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/net/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/${LoadBalancerName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/app/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/app/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/gwy/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/gwy/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/net/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/net/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"targetgroup","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:targetgroup/${TargetGroupName}/${TargetGroupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"truststore","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:truststore/${TrustStoreName}/${TrustStoreId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:CreateListener": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"loadbalancer/app/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/app/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/gwy/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/gwy/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/net/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/net/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:CreateLoadBalancer": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"loadbalancer","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/${LoadBalancerName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/app/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/app/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/gwy/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/gwy/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/net/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/net/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:CreateRule": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"listener/app","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/app/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener/net","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/net/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:CreateTargetGroup": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"targetgroup","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:targetgroup/${TargetGroupName}/${TargetGroupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:DeleteListener": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"listener/app","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/app/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener/gwy","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/gwy/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener/net","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/net/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:DeleteLoadBalancer": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"loadbalancer","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/${LoadBalancerName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/app/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/app/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/gwy/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/gwy/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/net/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/net/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:DeleteRule": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"listener-rule/app","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/app/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener-rule/net","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/net/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:DeleteTargetGroup": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"targetgroup","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:targetgroup/${TargetGroupName}/${TargetGroupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:ModifyListener": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"listener/app","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/app/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener/gwy","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/gwy/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener/net","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/net/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:ModifyLoadBalancerAttributes": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"loadbalancer","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/${LoadBalancerName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/app/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/app/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/gwy/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/gwy/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/net/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/net/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:ModifyRule": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"listener-rule/app","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/app/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener-rule/net","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/net/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:ModifyTargetGroup": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"targetgroup","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:targetgroup/${TargetGroupName}/${TargetGroupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:ModifyTargetGroupAttributes": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"targetgroup","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:targetgroup/${TargetGroupName}/${TargetGroupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:RemoveTags": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"listener-rule/app","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/app/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener-rule/net","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/net/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener/app","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/app/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener/gwy","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/gwy/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener/net","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener/net/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/${LoadBalancerName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/app/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/app/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/gwy/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/gwy/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/net/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/net/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"targetgroup","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:targetgroup/${TargetGroupName}/${TargetGroupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"truststore","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:truststore/${TrustStoreName}/${TrustStoreId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:SetRulePriorities": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"listener-rule/app","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/app/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"listener-rule/net","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/net/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:SetSecurityGroups": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"loadbalancer/app/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/app/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/net/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/net/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "elasticloadbalancing:SetSubnets": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"loadbalancer/app/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/app/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/gwy/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/gwy/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"loadbalancer/net/","arnFormats":["arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/net/${LoadBalancerName}/${LoadBalancerId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:CreateOpenIDConnectProvider": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"oidc-provider","arnFormats":["arn:${Partition}:iam::${Account}:oidc-provider/${OidcProviderName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:CreateRole": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:CreateServiceLinkedRole": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:DeleteOpenIDConnectProvider": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"oidc-provider","arnFormats":["arn:${Partition}:iam::${Account}:oidc-provider/${OidcProviderName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:DeleteRole": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:DeleteRolePolicy": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:GetOpenIDConnectProvider": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"oidc-provider","arnFormats":["arn:${Partition}:iam::${Account}:oidc-provider/${OidcProviderName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:GetRole": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:GetRolePolicy": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:ListAttachedRolePolicies": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:ListRolePolicies": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:PassRole": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:PutRolePolicy": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:TagOpenIDConnectProvider": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"oidc-provider","arnFormats":["arn:${Partition}:iam::${Account}:oidc-provider/${OidcProviderName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:TagRole": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:UntagOpenIDConnectProvider": {
+      "actionConditionKeys": ["aws:TagKeys"],
+      "resources": [
+        {"name":"oidc-provider","arnFormats":["arn:${Partition}:iam::${Account}:oidc-provider/${OidcProviderName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:UntagRole": {
+      "actionConditionKeys": ["aws:TagKeys"],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "iam:UpdateAssumeRolePolicy": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"role","arnFormats":["arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:AddPermission": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:CreateAlias": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:CreateFunction": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:CreateFunctionUrlConfig": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:DeleteAlias": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:DeleteFunction": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:DeleteFunctionUrlConfig": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:DeleteProvisionedConcurrencyConfig": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function alias","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}:${Alias}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"function version","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}:${Version}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:PublishVersion": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:PutProvisionedConcurrencyConfig": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function alias","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}:${Alias}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"function version","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}:${Version}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:RemovePermission": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:TagResource": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"capacityProvider","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:capacity-provider:${CapacityProviderName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"code signing config","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:code-signing-config:${CodeSigningConfigId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"eventSourceMapping","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:event-source-mapping:${UUID}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"microvmImage","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:microvm-image:${MicrovmImageName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"networkConnector","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:network-connector:${NetworkConnectorId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"runtime","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:runtime/${RuntimeName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"webFunction","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:web-function/${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:UntagResource": {
+      "actionConditionKeys": ["aws:TagKeys"],
+      "resources": [
+        {"name":"capacityProvider","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:capacity-provider:${CapacityProviderName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"code signing config","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:code-signing-config:${CodeSigningConfigId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"eventSourceMapping","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:event-source-mapping:${UUID}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"microvmImage","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:microvm-image:${MicrovmImageName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"networkConnector","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:network-connector:${NetworkConnectorId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"runtime","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:runtime/${RuntimeName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"webFunction","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:web-function/${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:UpdateAlias": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:UpdateFunctionCode": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:UpdateFunctionConfiguration": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "lambda:UpdateFunctionUrlConfig": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:CreateLogGroup": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:DeleteLogGroup": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:DeleteRetentionPolicy": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:DescribeIndexPolicies": {
+      "actionConditionKeys": [],
+      "resources": []
+    },
+    "logs:DescribeLogGroups": {
+      "actionConditionKeys": [],
+      "resources": []
+    },
+    "logs:DescribeResourcePolicies": {
+      "actionConditionKeys": [],
+      "resources": []
+    },
+    "logs:FilterLogEvents": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:GetDataProtectionPolicy": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:ListTagsForResource": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"anomaly-detector","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:anomaly-detector:${DetectorId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"delivery","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:delivery:${DeliveryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"delivery-destination","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:delivery-destination:${DeliveryDestinationName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"delivery-source","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:delivery-source:${DeliverySourceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"destination","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:destination:${DestinationName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"lookup-table","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:lookup-table:${LookupTableName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:ListTagsLogGroup": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:PutRetentionPolicy": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:TagLogGroup": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:TagResource": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"anomaly-detector","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:anomaly-detector:${DetectorId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"delivery","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:delivery:${DeliveryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"delivery-destination","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:delivery-destination:${DeliveryDestinationName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"delivery-source","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:delivery-source:${DeliverySourceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"destination","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:destination:${DestinationName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"lookup-table","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:lookup-table:${LookupTableName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"scheduled-query","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:scheduled-query:${ScheduledQueryId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:UntagLogGroup": {
+      "actionConditionKeys": ["aws:TagKeys"],
+      "resources": [
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "logs:UntagResource": {
+      "actionConditionKeys": ["aws:TagKeys"],
+      "resources": [
+        {"name":"anomaly-detector","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:anomaly-detector:${DetectorId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"delivery","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:delivery:${DeliveryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"delivery-destination","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:delivery-destination:${DeliveryDestinationName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"delivery-source","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:delivery-source:${DeliverySourceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"destination","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:destination:${DestinationName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"log-group","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:log-group:${LogGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"lookup-table","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:lookup-table:${LookupTableName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"scheduled-query","arnFormats":["arn:${Partition}:logs:${Region}:${Account}:scheduled-query:${ScheduledQueryId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds-data:BatchExecuteStatement": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "rds-data:ExecuteStatement": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "rds:AddTagsToResource": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"auto-backup","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:auto-backup:${DbInstanceAutomatedBackupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"branch","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:branch:${DbClusterResourceId}/${BranchResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cev","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cev:${Engine}/${EngineVersion}/${CustomDbEngineVersionId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-auto-backup","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-auto-backup:${DbClusterAutomatedBackupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-endpoint","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-endpoint:${DbClusterEndpoint}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-group","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-group:${DbClusterGroupResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-group-auto-backup","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-group-auto-backup:${DbClusterGroupAutomatedBackupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-group-snapshot","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-group-snapshot:${DbClusterGroupSnapshotResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-pg","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-pg:${ClusterParameterGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-snapshot","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-snapshot:${ClusterSnapshotName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"data-group","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:data-group:${DataGroupId}"],"conditionKeys":[],"resourceTypeKeys":[]},
+        {"name":"db","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db:${DbInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"db-capacity-reservation","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db-capacity-reservation:${DBCapacityReservationIdentifier}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"deployment","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:deployment:${BlueGreenDeploymentIdentifier}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"es","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:es:${SubscriptionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"global-cluster","arnFormats":["arn:${Partition}:rds::${Account}:global-cluster:${GlobalCluster}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"integration","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:integration:${IntegrationIdentifier}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"og","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:og:${OptionGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"pg","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:pg:${ParameterGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"proxy","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db-proxy:${DbProxyId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"proxy-endpoint","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db-proxy-endpoint:${DbProxyEndpointId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"ri","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:ri:${ReservedDbInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"secgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:secgrp:${SecurityGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"shardgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:shard-group:${DbShardGroupResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"snapshot","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:snapshot:${SnapshotName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"snapshot-tenant-database","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:snapshot-tenant-database:${SnapshotName}:${TenantResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"subgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"target-group","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:target-group:${TargetGroupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"tenant-database","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:tenant-database:${TenantResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:CreateDBCluster": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-pg","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-pg:${ClusterParameterGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"db","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db:${DbInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"global-cluster","arnFormats":["arn:${Partition}:rds::${Account}:global-cluster:${GlobalCluster}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"og","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:og:${OptionGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"subgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:CreateDBClusterSnapshot": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-snapshot","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-snapshot:${ClusterSnapshotName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:CreateDBInstance": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"db","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db:${DbInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"db-capacity-reservation","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db-capacity-reservation:${DBCapacityReservationIdentifier}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"og","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:og:${OptionGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"pg","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:pg:${ParameterGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"secgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:secgrp:${SecurityGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"subgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:CreateDBSubnetGroup": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"subgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:DeleteDBCluster": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-snapshot","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-snapshot:${ClusterSnapshotName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:DeleteDBInstance": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"db","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db:${DbInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:DeleteDBSubnetGroup": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"subgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:DisableHttpEndpoint": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:EnableHttpEndpoint": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:ListTagsForResource": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"auto-backup","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:auto-backup:${DbInstanceAutomatedBackupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"branch","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:branch:${DbClusterResourceId}/${BranchResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cev","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cev:${Engine}/${EngineVersion}/${CustomDbEngineVersionId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-auto-backup","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-auto-backup:${DbClusterAutomatedBackupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-endpoint","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-endpoint:${DbClusterEndpoint}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-group","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-group:${DbClusterGroupResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-group-auto-backup","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-group-auto-backup:${DbClusterGroupAutomatedBackupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-group-snapshot","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-group-snapshot:${DbClusterGroupSnapshotResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-pg","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-pg:${ClusterParameterGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-snapshot","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-snapshot:${ClusterSnapshotName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"data-group","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:data-group:${DataGroupId}"],"conditionKeys":[],"resourceTypeKeys":[]},
+        {"name":"db","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db:${DbInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"db-capacity-reservation","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db-capacity-reservation:${DBCapacityReservationIdentifier}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"es","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:es:${SubscriptionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"global-cluster","arnFormats":["arn:${Partition}:rds::${Account}:global-cluster:${GlobalCluster}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"integration","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:integration:${IntegrationIdentifier}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"og","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:og:${OptionGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"pg","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:pg:${ParameterGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"proxy","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db-proxy:${DbProxyId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"proxy-endpoint","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db-proxy-endpoint:${DbProxyEndpointId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"ri","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:ri:${ReservedDbInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"secgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:secgrp:${SecurityGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"shardgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:shard-group:${DbShardGroupResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"snapshot","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:snapshot:${SnapshotName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"snapshot-tenant-database","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:snapshot-tenant-database:${SnapshotName}:${TenantResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"subgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"target-group","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:target-group:${TargetGroupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"tenant-database","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:tenant-database:${TenantResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:ModifyDBCluster": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-pg","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-pg:${ClusterParameterGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"og","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:og:${OptionGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"pg","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:pg:${ParameterGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"subgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:ModifyDBInstance": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"db","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db:${DbInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"db-capacity-reservation","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db-capacity-reservation:${DBCapacityReservationIdentifier}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"og","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:og:${OptionGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"pg","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:pg:${ParameterGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"secgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:secgrp:${SecurityGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"subgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:ModifyDBSubnetGroup": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"subgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "rds:RemoveTagsFromResource": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"auto-backup","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:auto-backup:${DbInstanceAutomatedBackupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"branch","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:branch:${DbClusterResourceId}/${BranchResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cev","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cev:${Engine}/${EngineVersion}/${CustomDbEngineVersionId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-auto-backup","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-auto-backup:${DbClusterAutomatedBackupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-endpoint","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-endpoint:${DbClusterEndpoint}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-group","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-group:${DbClusterGroupResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-group-auto-backup","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-group-auto-backup:${DbClusterGroupAutomatedBackupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-group-snapshot","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-group-snapshot:${DbClusterGroupSnapshotResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-pg","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-pg:${ClusterParameterGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cluster-snapshot","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:cluster-snapshot:${ClusterSnapshotName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"data-group","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:data-group:${DataGroupId}"],"conditionKeys":[],"resourceTypeKeys":[]},
+        {"name":"db","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db:${DbInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"db-capacity-reservation","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db-capacity-reservation:${DBCapacityReservationIdentifier}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"deployment","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:deployment:${BlueGreenDeploymentIdentifier}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"es","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:es:${SubscriptionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"global-cluster","arnFormats":["arn:${Partition}:rds::${Account}:global-cluster:${GlobalCluster}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"integration","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:integration:${IntegrationIdentifier}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"og","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:og:${OptionGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"pg","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:pg:${ParameterGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"proxy","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db-proxy:${DbProxyId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"proxy-endpoint","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:db-proxy-endpoint:${DbProxyEndpointId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"ri","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:ri:${ReservedDbInstanceName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"secgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:secgrp:${SecurityGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"shardgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:shard-group:${DbShardGroupResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"snapshot","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:snapshot:${SnapshotName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"snapshot-tenant-database","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:snapshot-tenant-database:${SnapshotName}:${TenantResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"subgrp","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"target-group","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:target-group:${TargetGroupId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"tenant-database","arnFormats":["arn:${Partition}:rds:${Region}:${Account}:tenant-database:${TenantResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "secretsmanager:CreateSecret": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"Secret","arnFormats":["arn:${Partition}:secretsmanager:${Region}:${Account}:secret:${SecretId}"],"conditionKeys":[],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "secretsmanager:DeleteSecret": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"Secret","arnFormats":["arn:${Partition}:secretsmanager:${Region}:${Account}:secret:${SecretId}"],"conditionKeys":[],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "secretsmanager:DescribeSecret": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"Secret","arnFormats":["arn:${Partition}:secretsmanager:${Region}:${Account}:secret:${SecretId}"],"conditionKeys":[],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "secretsmanager:GetRandomPassword": {
+      "actionConditionKeys": [],
+      "resources": []
+    },
+    "secretsmanager:GetSecretValue": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"Secret","arnFormats":["arn:${Partition}:secretsmanager:${Region}:${Account}:secret:${SecretId}"],"conditionKeys":[],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "secretsmanager:PutSecretValue": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"Secret","arnFormats":["arn:${Partition}:secretsmanager:${Region}:${Account}:secret:${SecretId}"],"conditionKeys":[],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "secretsmanager:TagResource": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"Secret","arnFormats":["arn:${Partition}:secretsmanager:${Region}:${Account}:secret:${SecretId}"],"conditionKeys":[],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "secretsmanager:UntagResource": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"Secret","arnFormats":["arn:${Partition}:secretsmanager:${Region}:${Account}:secret:${SecretId}"],"conditionKeys":[],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "secretsmanager:UpdateSecret": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"Secret","arnFormats":["arn:${Partition}:secretsmanager:${Region}:${Account}:secret:${SecretId}"],"conditionKeys":[],"resourceTypeKeys":["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"]}
+      ]
+    },
+    "ssm:AddTagsToResource": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:ResourceTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"association","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:association/${AssociationId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"automation-execution","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:automation-execution/${AutomationExecutionId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"cloud-connector","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:cloud-connector/${CloudConnectorId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"document","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:document/${DocumentName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"instance","arnFormats":["arn:${Partition}:ec2:${Region}:${Account}:instance/${InstanceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"maintenancewindow","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:maintenancewindow/${ResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"managed-instance","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:managed-instance/${InstanceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"opsitem","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:opsitem/${ResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"opsmetadata","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:opsmetadata/${ResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"parameter","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:parameter/${ParameterNameWithoutLeadingSlash}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"patchbaseline","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:patchbaseline/${PatchBaselineIdResourceId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"task","arnFormats":["arn:${Partition}:ecs:${Region}:${Account}:task/${TaskId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ssm:DeleteParameter": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"parameter","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:parameter/${ParameterNameWithoutLeadingSlash}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ssm:GetParameter": {
+      "actionConditionKeys": ["aws:ResourceTag/${TagKey}"],
+      "resources": [
+        {"name":"parameter","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:parameter/${ParameterNameWithoutLeadingSlash}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
+    "ssm:PutParameter": {
+      "actionConditionKeys": ["aws:RequestTag/${TagKey}","aws:TagKeys"],
+      "resources": [
+        {"name":"parameter","arnFormats":["arn:${Partition}:ssm:${Region}:${Account}:parameter/${ParameterNameWithoutLeadingSlash}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    }
+  }
+}

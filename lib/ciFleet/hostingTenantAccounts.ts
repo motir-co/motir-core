@@ -344,13 +344,17 @@ function ecsStatements(): Statement[] {
         'ecs:UpdateService',
         'ecs:DeleteService',
         'ecs:DeleteCluster',
-        'ecs:DeregisterTaskDefinition',
         'ecs:TagResource',
         'ecs:UntagResource',
       ],
       '*',
       RESOURCE_TAG,
     ),
+    // A task definition revision supports no resource-level permission and no
+    // condition key (MOTIR-12529), so a tag condition would refuse it always:
+    // the adapter deregisters a release's revisions, and CloudFormation does
+    // when it replaces or deletes a task definition.
+    allow('EcsDeregister', ['ecs:DeregisterTaskDefinition'], '*'),
     allow('EcsRead', ['ecs:Describe*', 'ecs:List*'], '*'),
   ];
 }
@@ -445,6 +449,30 @@ function ec2Statements(): Statement[] {
       '*',
       RESOURCE_TAG,
     ),
+    // A subnet, route table, security group or NAT gateway is authorised against
+    // its new resource AND its existing parents — the VPC, the NAT gateway's
+    // subnet and Elastic IP — which take no request tag (MOTIR-12529). The new
+    // resource is NetworkCreate's; the parents must carry the organisation tag.
+    allow(
+      'NetworkCreateInParent',
+      [
+        'ec2:CreateSubnet',
+        'ec2:CreateRouteTable',
+        'ec2:CreateSecurityGroup',
+        'ec2:CreateNatGateway',
+      ],
+      [arn('ec2', 'vpc/*'), arn('ec2', 'subnet/*'), arn('ec2', 'elastic-ip/*')],
+      RESOURCE_TAG,
+    ),
+    // Authorising an ingress or egress rule also creates the rule itself, a
+    // security-group-rule that has no tags yet and that the stacks never tag:
+    // it is a child of the tagged security group, which NetworkChange's
+    // resource tag still guards (MOTIR-12529).
+    allow(
+      'NetworkSecurityGroupRule',
+      ['ec2:AuthorizeSecurityGroupIngress', 'ec2:AuthorizeSecurityGroupEgress'],
+      arn('ec2', 'security-group-rule/*'),
+    ),
     // Routes and subnet associations are children of a tagged route table.
     allow(
       'NetworkChild',
@@ -458,7 +486,9 @@ function ec2Statements(): Statement[] {
       '*',
       RESOURCE_TAG,
     ),
-    allow('NetworkRead', ['ec2:Describe*'], '*'),
+    // Lambda checks a VPC-attached function's security groups with its
+    // creator's rights (ec2:GetSecurityGroupsForVpc, beside the Describe calls).
+    allow('NetworkRead', ['ec2:Describe*', 'ec2:GetSecurityGroupsForVpc'], '*'),
   ];
 }
 
@@ -506,6 +536,7 @@ function rdsStatements(): Statement[] {
       [
         'rds:ModifyDBCluster',
         'rds:DeleteDBCluster',
+        'rds:CreateDBClusterSnapshot',
         'rds:EnableHttpEndpoint',
         'rds:DisableHttpEndpoint',
         'rds:ModifyDBInstance',
@@ -517,6 +548,15 @@ function rdsStatements(): Statement[] {
       ],
       '*',
       RESOURCE_TAG,
+    ),
+    // The final snapshot the database stack's `DeletionPolicy: Snapshot` takes
+    // when it is deleted or replaced (MOTIR-12529). The new snapshot carries no
+    // tag yet, so it is granted by name; the cluster it is taken of still needs
+    // the organisation tag (DatabaseChange).
+    allow(
+      'DatabaseFinalSnapshot',
+      ['rds:CreateDBClusterSnapshot', 'rds:DeleteDBCluster'],
+      arn('rds', 'cluster-snapshot:*'),
     ),
     // The Data API: SQL on a tagged cluster, authorised by its tagged secret.
     allow(
@@ -552,6 +592,8 @@ function ecrStatements(): Statement[] {
         'ecr:DescribeRepositories',
         'ecr:ListTagsForResource',
         'ecr:GetRepositoryPolicy',
+        // CloudFormation's repository read, after every create (MOTIR-12529).
+        'ecr:GetLifecyclePolicy',
         'ecr:BatchGetImage',
         'ecr:GetDownloadUrlForLayer',
       ],
@@ -612,7 +654,15 @@ function logsAndMetricsStatements(): Statement[] {
     ),
     allow(
       'LogsRead',
-      ['logs:DescribeLogGroups', 'logs:ListTagsForResource', 'logs:ListTagsLogGroup'],
+      [
+        'logs:DescribeLogGroups',
+        'logs:ListTagsForResource',
+        'logs:ListTagsLogGroup',
+        // CloudFormation's log group read, after every create (MOTIR-12529).
+        'logs:DescribeResourcePolicies',
+        'logs:DescribeIndexPolicies',
+        'logs:GetDataProtectionPolicy',
+      ],
       '*',
     ),
     // A release's own output, read by the logs view and the health read
@@ -657,6 +707,9 @@ function iamStatements(): Statement[] {
         'iam:CreateOpenIDConnectProvider',
         'iam:GetOpenIDConnectProvider',
         'iam:TagOpenIDConnectProvider',
+        // A rollback or delete of the network stack removes it (MOTIR-12529).
+        'iam:UntagOpenIDConnectProvider',
+        'iam:DeleteOpenIDConnectProvider',
       ],
       GITHUB_OIDC,
     ),

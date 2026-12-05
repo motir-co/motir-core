@@ -283,6 +283,10 @@ describe('the tenant deploy policy — its tag conditions', () => {
     );
     for (const s of unconditioned) {
       for (const action of list(s.Action)) {
+        // The one write: a task definition revision supports no resource-level
+        // permission and no condition key, so any condition would refuse it
+        // always (MOTIR-12529).
+        if (action === 'ecs:DeregisterTaskDefinition') continue;
         expect(action, s.Sid).toMatch(
           /^[\w-]+:(Describe|List|Get)[\w*]*$|^secretsmanager:GetRandomPassword$/,
         );
@@ -492,7 +496,10 @@ describe('the tenant deploy policy — its narrow IAM', () => {
       'iam:CreateOpenIDConnectProvider',
       'iam:GetOpenIDConnectProvider',
       'iam:TagOpenIDConnectProvider',
+      'iam:UntagOpenIDConnectProvider',
+      'iam:DeleteOpenIDConnectProvider',
     ]) {
+      expect(grantsOf(action), action).not.toHaveLength(0);
       for (const s of grantsOf(action)) {
         expect(list(s.Resource)).toEqual([
           'arn:aws:iam::*:oidc-provider/token.actions.githubusercontent.com',
@@ -585,5 +592,207 @@ describe('the tenant deploy policy — its narrow IAM', () => {
     for (const absent of ['s3', 'acm', 'organizations', 'aws-portal', 'billing', 'account']) {
       expect(prefixes.has(absent), absent).toBe(false);
     }
+  });
+});
+
+// MOTIR-12529: a tag condition is evaluated per RESOURCE an action is authorised
+// against, and a key AWS does not define on a resource reads as absent there —
+// so `Null: { aws:RequestTag/… : false }` refuses `ec2:CreateSubnet` on its parent
+// VPC, and any tag condition refuses an action with no resource-level permission.
+// AWS's machine-readable Service Authorization Reference says, per action, which
+// resources it touches and which keys each takes; a committed copy
+// (`scripts/fleet/refreshTenantPolicyServiceReference.ts` refreshes it) lets this
+// suite prove every grant can actually be satisfied, with no AWS call.
+describe('the tenant deploy policy — every tag condition can be evaluated (MOTIR-12529)', () => {
+  interface ReferenceResource {
+    name: string;
+    arnFormats: string[];
+    conditionKeys: string[];
+    resourceTypeKeys: string[];
+  }
+  interface ReferenceEntry {
+    actionConditionKeys: string[];
+    resources: ReferenceResource[];
+  }
+  const REFERENCE = (
+    JSON.parse(
+      readFileSync(
+        join(process.cwd(), 'tests/fixtures/iam/tenantPolicyServiceReference.json'),
+        'utf8',
+      ),
+    ) as { actions: Record<string, ReferenceEntry> }
+  ).actions;
+
+  /** Resources an action CAN name but no tenant template or module ever passes
+   *  (IPAM and BYOIP address pools; RDS data groups, which a tag call reaches only
+   *  when it names one): a call that names none is not authorised against them,
+   *  so they are not checked. */
+  const NEVER_PASSED = new Set([
+    'ipam-pool',
+    'ipv4pool-ec2',
+    'ipv6pool-ec2',
+    'coip-pool',
+    'data-group',
+  ]);
+
+  /** The explicit actions the policy grants, wildcards aside (a wildcard grant is
+   *  an unconditioned read, which has no condition to evaluate). */
+  const EXPLICIT = [
+    ...new Set(ALLOWS.flatMap((s) => list(s.Action)).filter((a) => !a.includes('*'))),
+  ].sort();
+
+  /** A concrete ARN for each format, with the names the templates use. */
+  function sampleArns(format: string): string[] {
+    return ['motir-x', 'mh-x', 'mh/x/production', 'motir/x-AbCdEf', 'app/motir-x/1', '/motir/x']
+      .map((name) =>
+        format
+          .replaceAll('${Partition}', 'aws')
+          .replaceAll('${Region}', TENANT_ACCOUNT_REGION)
+          .replaceAll('${Account}', '111122223333')
+          .replace(/\$\{[^}]+\}/g, name),
+      )
+      .concat(
+        format.includes('oidc-provider')
+          ? ['arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com']
+          : [],
+      );
+  }
+
+  /** The keys AWS evaluates for `action` on `resource`: the action's own, the
+   *  resource's on this action, and — for a resource that already exists — the
+   *  resource type's `aws:ResourceTag`, since an existing resource's tags are
+   *  readable whatever the action. The resource the action CREATES has no tags
+   *  yet: the reference marks it by listing `aws:RequestTag` among its keys on
+   *  this action, and its type-level `aws:ResourceTag` is not taken (a grant
+   *  under the resource tag alone is refused on it). A request tag is never
+   *  taken from the type: the type lists it for its OWN create. */
+  function evaluableKeys(
+    entry: ReferenceEntry,
+    resource: ReferenceResource | undefined,
+  ): Set<string> {
+    const onAction = resource?.conditionKeys ?? [];
+    const created = onAction.includes('aws:RequestTag/${TagKey}');
+    return new Set([
+      ...entry.actionConditionKeys,
+      ...onAction,
+      ...(created ? [] : (resource?.resourceTypeKeys ?? [])).filter((k) =>
+        k.startsWith('aws:ResourceTag/'),
+      ),
+    ]);
+  }
+  const satisfiable = (statement: Statement, keys: Set<string>) =>
+    tagKeys(statement).every((key) => keys.has(key.replace(/\/.*$/, '/${TagKey}')));
+
+  /** For `action`, each resource it is authorised against that no allow both
+   *  names (by ARN) and can evaluate the condition of. */
+  function unallowedResources(action: string): string[] {
+    const entry = REFERENCE[action]!;
+    const grants = grantsOf(action);
+    if (entry.resources.length === 0) {
+      // No resource-level permission: only `*`, and only a condition on an action key.
+      const keys = evaluableKeys(entry, undefined);
+      return grants.some((s) => list(s.Resource).includes('*') && satisfiable(s, keys))
+        ? []
+        : ['*'];
+    }
+    return entry.resources
+      .filter((r) => !NEVER_PASSED.has(r.name))
+      .filter((resource) => {
+        const arns = resource.arnFormats.flatMap(sampleArns);
+        // A resource no grant of the action names is out of the policy's scope by design.
+        const named = grants.filter((s) =>
+          list(s.Resource).some((p) => arns.some((a) => iamMatches(p, a))),
+        );
+        if (named.length === 0) return false;
+        return !named.some((s) => satisfiable(s, evaluableKeys(entry, resource)));
+      })
+      .map((r) => r.name);
+  }
+
+  it('holds an AWS reference entry for every action the policy names', () => {
+    const missing = EXPLICIT.filter((a) => REFERENCE[a] === undefined);
+    expect(missing, 'run scripts/fleet/refreshTenantPolicyServiceReference.ts').toEqual([]);
+  });
+
+  it('can satisfy every grant on every resource its action is authorised against', () => {
+    const problems = EXPLICIT.flatMap((action) =>
+      unallowedResources(action).map((resource) => `${action} on ${resource}`),
+    );
+    expect(problems).toEqual([]);
+  });
+
+  it('would refuse the parent VPC under a request tag alone — the shape the network stack failed on', () => {
+    const subnet = REFERENCE['ec2:CreateSubnet']!;
+    const vpc = subnet.resources.find((r) => r.name === 'vpc')!;
+    const requestTagOnly: Statement = {
+      Effect: 'Allow',
+      Action: 'ec2:CreateSubnet',
+      Resource: '*',
+      Condition: { Null: { [REQUEST_TAG]: 'false' } },
+    };
+    expect(satisfiable(requestTagOnly, evaluableKeys(subnet, vpc))).toBe(false);
+    expect(
+      satisfiable(
+        requestTagOnly,
+        evaluableKeys(
+          subnet,
+          subnet.resources.find((r) => r.name === 'subnet'),
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it('would refuse the new subnet under a resource tag alone — it has no tags while it is created', () => {
+    const subnet = REFERENCE['ec2:CreateSubnet']!;
+    const resourceTagOnly: Statement = {
+      Effect: 'Allow',
+      Action: 'ec2:CreateSubnet',
+      Resource: '*',
+      Condition: { Null: { [RESOURCE_TAG]: 'false' } },
+    };
+    expect(
+      satisfiable(
+        resourceTagOnly,
+        evaluableKeys(
+          subnet,
+          subnet.resources.find((r) => r.name === 'subnet'),
+        ),
+      ),
+    ).toBe(false);
+    // The parent VPC exists, so its tags are readable.
+    expect(
+      satisfiable(
+        resourceTagOnly,
+        evaluableKeys(
+          subnet,
+          subnet.resources.find((r) => r.name === 'vpc'),
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it('creates subnets, route tables, security groups and NAT gateways only in tagged parents', () => {
+    const parents = ALLOWS.find((s) => s.Sid === 'NetworkCreateInParent');
+    expect(parents).toBeDefined();
+    expect(tagKeys(parents!)).toEqual([RESOURCE_TAG]);
+    expect(list(parents!.Resource)).toEqual([
+      `arn:aws:ec2:${TENANT_ACCOUNT_REGION}:*:vpc/*`,
+      `arn:aws:ec2:${TENANT_ACCOUNT_REGION}:*:subnet/*`,
+      `arn:aws:ec2:${TENANT_ACCOUNT_REGION}:*:elastic-ip/*`,
+    ]);
+  });
+
+  it('takes the final cluster snapshot only of a tagged cluster', () => {
+    const snapshot = `arn:aws:rds:${TENANT_ACCOUNT_REGION}:111122223333:cluster-snapshot:motir-x-final`;
+    expect(grantedOn('rds:CreateDBClusterSnapshot', snapshot)).toBe(true);
+    // The cluster half is the change statement's, under the resource tag.
+    const change = ALLOWS.find((s) => s.Sid === 'DatabaseChange')!;
+    expect(list(change.Action)).toContain('rds:CreateDBClusterSnapshot');
+    expect(tagKeys(change)).toEqual([RESOURCE_TAG]);
+    // The by-name grant reaches snapshots only, never a cluster.
+    const finalSnapshot = ALLOWS.find((s) => s.Sid === 'DatabaseFinalSnapshot')!;
+    expect(list(finalSnapshot.Resource)).toEqual([
+      `arn:aws:rds:${TENANT_ACCOUNT_REGION}:*:cluster-snapshot:*`,
+    ]);
   });
 });
