@@ -56,6 +56,7 @@ const customTags: Array<ScalarTag | CollectionTag> = INTRINSICS.flatMap((name) =
 ]);
 
 interface Template {
+  Description?: string;
   Parameters?: Record<string, Obj>;
   Conditions?: Record<string, Json>;
   Resources: Record<string, { Type: string; Properties?: Obj } & Obj>;
@@ -195,6 +196,21 @@ describe('the AWS tenant stacks directory', () => {
 });
 
 describe('every template', () => {
+  // CloudFormation refuses a template outright past either limit, so a stack
+  // using it never starts (MOTIR-12541: both release templates' Descriptions
+  // had grown to 1,340 and 1,498 characters).
+  it.each(TEMPLATES)(
+    "%s keeps CloudFormation's template limits: a Description of at most 1,024 characters and a body of at most 51,200 bytes",
+    (file) => {
+      const description = T[file].Description;
+      expect(typeof description, `${file} has a Description`).toBe('string');
+      expect(description!.length, file).toBeLessThanOrEqual(1024);
+      expect(Buffer.byteLength(readFileSync(join(DIR, file), 'utf8')), file).toBeLessThanOrEqual(
+        51_200,
+      );
+    },
+  );
+
   it.each(TEMPLATES)(
     '%s takes OrganizationId, and RepositoryId unless it is the network',
     (file) => {
@@ -412,6 +428,12 @@ describe('database.yaml and preview-database.yaml', () => {
     const cluster = one(t, 'AWS::RDS::DBCluster').Properties!;
     expect(cluster).toMatchObject({ Engine: 'aurora-postgresql', EnableHttpEndpoint: true });
     expect((cluster['ServerlessV2ScalingConfiguration'] as Obj)['MinCapacity']).toBe(0);
+    // A pinned 16.x minor, at least 16.3: Aurora PostgreSQL pauses at MinCapacity 0
+    // only from 16.3. Whether AWS still offers it is read live (MOTIR-12541: 16.6
+    // was deprecated and refused every create) — see the comment in database.yaml.
+    const version = String(cluster['EngineVersion']);
+    expect(version).toMatch(/^16\.\d+$/);
+    expect(Number(version.split('.')[1])).toBeGreaterThanOrEqual(3);
     expect(one(t, 'AWS::RDS::DBInstance').Properties!['DBInstanceClass']).toBe('db.serverless');
     // The master password is the stack's own tagged secret, not RDS-managed.
     expect(cluster['ManageMasterUserPassword']).toBeUndefined();
@@ -448,6 +470,25 @@ describe('function-release.yaml', () => {
       Architectures: ['x86_64'],
       VpcConfig: expect.objectContaining({ SubnetIds: { Ref: 'PrivateSubnetIds' } }),
     });
+  });
+
+  it("grants the function's role all six EC2 actions Lambda needs for a VPC-attached function (MOTIR-12541)", () => {
+    // https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html § Required IAM permissions
+    const role = (t.Resources['Function']!.Properties!['Role'] as Obj)['Fn::GetAtt'] as string[];
+    const statements = (t.Resources[role[0]!]!.Properties!['Policies'] as Obj[])
+      .flatMap((p) => (p['PolicyDocument'] as Obj)['Statement'] as Obj[])
+      .filter((st) => st['Resource'] === '*');
+    const granted = statements.flatMap((st) => [st['Action']].flat() as string[]);
+    for (const action of [
+      'ec2:CreateNetworkInterface',
+      'ec2:DescribeNetworkInterfaces',
+      'ec2:DescribeSubnets',
+      'ec2:DeleteNetworkInterface',
+      'ec2:AssignPrivateIpAddresses',
+      'ec2:UnassignPrivateIpAddresses',
+    ]) {
+      expect(granted, action).toContain(action);
+    }
   });
 
   it('retains each replaced version behind the alias live, and fronts it with an IAM function URL', () => {

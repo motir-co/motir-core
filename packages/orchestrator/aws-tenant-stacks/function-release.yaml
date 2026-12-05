@@ -1,25 +1,29 @@
 AWSTemplateFormatVersion: '2010-09-09'
+# THE TEMPLATE, IN FULL (its Description is capped at 1,024 characters by
+# CloudFormation, MOTIR-12541, so the full account lives here):
+#
+# Motir FUNCTION RELEASE — one per (repository, environment) (stack
+# motir-release-<appRef>). A Lambda function named the release's appRef that
+# runs the image through the AWS Lambda Web Adapter: 1,769 MB, x86_64, in the
+# network's private subnets. A version per image behind the alias `live`, with
+# replaced versions RETAINED so a rollback can point `live` back at one; a
+# function URL on `live` that only the forwarder's principal may invoke (IAM,
+# SigV4); provisioned concurrency 1 on `live` when the idle policy is always_on.
+# The release's plain variables are in the function's environment (the caller
+# writes them into this template's Variables at the marker); its secret ones,
+# and any over Lambda's 4 KB, live in ONE environment secret, this stack's own,
+# whose value the caller writes as the secret version ConfigHash names. A first
+# apply with an empty ConfigHash creates the function unpublished, so the caller
+# can write that value before any version (and its provisioned concurrency)
+# starts. A FRONT DOOR (MOTIR-10129, to MOTIR-10128) is what every forwarder
+# reaches: a small function on a public URL that admits a request only when it
+# carries the app's X-Motir-Origin-Secret, strips the header and invokes `live`
+# with the same event, so the edge presents one credential kind for every
+# release and no tenant-account credential leaves this account. Under
+# OriginAccess=open (MOTIR-12128, a taken-over app) the front door passes every
+# request to `live` without checking the header, and holds no secret.
 Description: >-
-  Motir FUNCTION RELEASE — one per (repository, environment) (stack
-  motir-release-<appRef>). A Lambda function named the release's appRef that
-  runs the image through the AWS Lambda Web Adapter: 1,769 MB, x86_64, in the
-  network's private subnets. A version per image behind the alias `live`, with
-  replaced versions RETAINED so a rollback can point `live` back at one; a
-  function URL on `live` that only the forwarder's principal may invoke (IAM,
-  SigV4); provisioned concurrency 1 on `live` when the idle policy is always_on.
-  The release's plain variables are in the function's environment (the caller
-  writes them into this template's Variables at the marker); its secret ones,
-  and any over Lambda's 4 KB, live in ONE environment secret, this stack's own,
-  whose value the caller writes as the secret version ConfigHash names. A first
-  apply with an empty ConfigHash creates the function unpublished, so the caller
-  can write that value before any version (and its provisioned concurrency)
-  starts. A FRONT DOOR (MOTIR-10129, to MOTIR-10128) is what every forwarder
-  reaches: a small function on a public URL that admits a request only when it
-  carries the app's X-Motir-Origin-Secret, strips the header and invokes `live`
-  with the same event, so the edge presents one credential kind for every
-  release and no tenant-account credential leaves this account. Under
-  OriginAccess=open (MOTIR-12128, a taken-over app) the front door passes every
-  request to `live` without checking the header, and holds no secret.
+  Motir function release (stack motir-release-<appRef>): the release's Lambda function with its versions behind `live`, the IAM-auth function URL and the front door that admits the app's origin secret. The comment above the Description carries the full account.
 
 Parameters:
   OrganizationId:
@@ -156,6 +160,8 @@ Resources:
                   - ec2:CreateNetworkInterface
                   - ec2:DeleteNetworkInterface
                   - ec2:DescribeNetworkInterfaces
+                  # Lambda's six for a VPC-attached function (MOTIR-12541).
+                  - ec2:DescribeSubnets
                   - ec2:UnassignPrivateIpAddresses
                 Resource: '*'
       Tags:
