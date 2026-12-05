@@ -464,6 +464,15 @@ function ec2Statements(): Statement[] {
       [arn('ec2', 'vpc/*'), arn('ec2', 'subnet/*'), arn('ec2', 'elastic-ip/*')],
       RESOURCE_TAG,
     ),
+    // Authorising an ingress or egress rule also creates the rule itself, a
+    // security-group-rule that has no tags yet and that the stacks never tag:
+    // it is a child of the tagged security group, which NetworkChange's
+    // resource tag still guards (MOTIR-12529).
+    allow(
+      'NetworkSecurityGroupRule',
+      ['ec2:AuthorizeSecurityGroupIngress', 'ec2:AuthorizeSecurityGroupEgress'],
+      arn('ec2', 'security-group-rule/*'),
+    ),
     // Routes and subnet associations are children of a tagged route table.
     allow(
       'NetworkChild',

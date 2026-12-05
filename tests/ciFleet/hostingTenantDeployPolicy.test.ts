@@ -659,17 +659,25 @@ describe('the tenant deploy policy — every tag condition can be evaluated (MOT
   }
 
   /** The keys AWS evaluates for `action` on `resource`: the action's own, the
-   *  resource's on this action, and the resource type's `aws:ResourceTag` — an
-   *  existing resource's tags are readable whatever the action. A request tag is
-   *  never taken from the type: the type lists it for its OWN create. */
+   *  resource's on this action, and — for a resource that already exists — the
+   *  resource type's `aws:ResourceTag`, since an existing resource's tags are
+   *  readable whatever the action. The resource the action CREATES has no tags
+   *  yet: the reference marks it by listing `aws:RequestTag` among its keys on
+   *  this action, and its type-level `aws:ResourceTag` is not taken (a grant
+   *  under the resource tag alone is refused on it). A request tag is never
+   *  taken from the type: the type lists it for its OWN create. */
   function evaluableKeys(
     entry: ReferenceEntry,
     resource: ReferenceResource | undefined,
   ): Set<string> {
+    const onAction = resource?.conditionKeys ?? [];
+    const created = onAction.includes('aws:RequestTag/${TagKey}');
     return new Set([
       ...entry.actionConditionKeys,
-      ...(resource?.conditionKeys ?? []),
-      ...(resource?.resourceTypeKeys ?? []).filter((k) => k.startsWith('aws:ResourceTag/')),
+      ...onAction,
+      ...(created ? [] : (resource?.resourceTypeKeys ?? [])).filter((k) =>
+        k.startsWith('aws:ResourceTag/'),
+      ),
     ]);
   }
   const satisfiable = (statement: Statement, keys: Set<string>) =>
@@ -729,6 +737,35 @@ describe('the tenant deploy policy — every tag condition can be evaluated (MOT
         evaluableKeys(
           subnet,
           subnet.resources.find((r) => r.name === 'subnet'),
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it('would refuse the new subnet under a resource tag alone — it has no tags while it is created', () => {
+    const subnet = REFERENCE['ec2:CreateSubnet']!;
+    const resourceTagOnly: Statement = {
+      Effect: 'Allow',
+      Action: 'ec2:CreateSubnet',
+      Resource: '*',
+      Condition: { Null: { [RESOURCE_TAG]: 'false' } },
+    };
+    expect(
+      satisfiable(
+        resourceTagOnly,
+        evaluableKeys(
+          subnet,
+          subnet.resources.find((r) => r.name === 'subnet'),
+        ),
+      ),
+    ).toBe(false);
+    // The parent VPC exists, so its tags are readable.
+    expect(
+      satisfiable(
+        resourceTagOnly,
+        evaluableKeys(
+          subnet,
+          subnet.resources.find((r) => r.name === 'vpc'),
         ),
       ),
     ).toBe(true);
