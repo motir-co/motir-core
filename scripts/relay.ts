@@ -7,8 +7,9 @@
  * group, because an app routes by port and 443 already belongs to motir-core's
  * web tier (Q1's rejected alternatives).
  *
- * It does four things: initialise monitoring, build the relay over the real
- * services, listen, and drain on SIGTERM (a deploy drops only the transport —
+ * It does five things: initialise monitoring, build the relay over the real
+ * services, publish its open connection count as the OpenTerminalSessions gauge
+ * (MOTIR-12617), listen, and drain on SIGTERM (a deploy drops only the transport —
  * the shell and its replay live on the agent, Q5 — and every open connection's
  * row is closed `relay_shutdown` first). Before it listens it closes, `relay_lost`,
  * any row its own machine left open when it was last killed, and while it runs it
@@ -34,6 +35,7 @@ import { relayMachineId } from '@/lib/agentTerminal/relay/machineId';
 import { relaySentryInitOptions, scrubbedError } from '@/lib/agentTerminal/relay/monitoring';
 import { startEventLoopDelayPublisher } from '@/lib/monitoring/cloudwatchMetrics';
 import { startWatchdogMetricsPublisher } from '@/lib/monitoring/watchdogMetrics';
+import { startOpenTerminalSessionsPublisher } from '@/lib/monitoring/relayMetrics';
 import { agentTerminalRelayService } from '@/lib/services/agentTerminalRelayService';
 import { agentInstanceActivityService } from '@/lib/services/agentInstanceActivityService';
 
@@ -97,6 +99,10 @@ async function main(): Promise<void> {
     },
     now: () => Date.now(),
   });
+  // The open connection count as the OpenTerminalSessions gauge, once a minute,
+  // when MONITORING_CLOUDWATCH_NAMESPACE is set (MOTIR-12617): the signal the
+  // relay scales on. It needs the relay, so it starts here, not with the others.
+  startOpenTerminalSessionsPublisher(() => relay.liveConnections);
 
   const port = Number(process.env['PORT'] ?? 8080);
   relay.server.listen(port, '0.0.0.0', () => {
