@@ -570,6 +570,7 @@ describe('seam 7 — a delivered deployment is recorded, and How to test does no
     expect(gh.status).toBe(202);
     await githubWebhookInboxService.processDelivery({
       deliveryId: GITHUB_DEPLOYMENT_DELIVERY_ID,
+      installationId: String(GITHUB_INSTALLATION_ID),
       generation: 0,
     });
     swallowed.mockRestore();

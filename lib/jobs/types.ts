@@ -538,6 +538,10 @@ export interface CiRunnerBootData {
  */
 export interface GithubWebhookDeliveryData {
   deliveryId: string;
+  /** The App installation the delivery's copy was sent for (Bug MOTIR-12589).
+   *  Absent on a run enqueued before it joined the identity — that run's row holds
+   *  `''`, which is what the job reads it as. */
+  installationId?: string;
   generation: number;
   idempotencyKey: string;
   workspaceId: null;

@@ -253,6 +253,7 @@ export function toPullRequestLinkCandidateDto(
 export function toGithubWebhookDeliveryDTO(row: GithubWebhookDelivery): GithubWebhookDeliveryDTO {
   return {
     deliveryId: row.deliveryId,
+    installationId: row.installationId,
     event: row.event,
     state: row.state,
     attempts: row.attempts,

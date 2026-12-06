@@ -361,6 +361,7 @@ describe('a FAILING send never costs the delivery its 200', () => {
     expect(await res.json()).toMatchObject({ ok: true, deliveryId: 'hot-path-route-delivery' });
     await githubWebhookInboxService.processDelivery({
       deliveryId: 'hot-path-route-delivery',
+      installationId: INSTALLATION_ID,
       generation: 0,
     });
     expect(

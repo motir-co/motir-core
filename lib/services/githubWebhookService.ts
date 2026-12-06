@@ -1827,8 +1827,9 @@ function readId(value: unknown): string | null {
 }
 
 /** GitHub's numeric installation id (as a string — the stored key) from the
- *  top-level `installation` object every App delivery carries. */
-function readInstallationId(body: Record<string, unknown>): string | null {
+ *  top-level `installation` object every App delivery carries. Also half of an inbox
+ *  row's identity (`githubWebhookInboxService.receive`, Bug MOTIR-12589). */
+export function readInstallationId(body: Record<string, unknown>): string | null {
   const id = asRecord(body['installation'])?.['id'];
   return typeof id === 'number' || typeof id === 'string' ? String(id) : null;
 }

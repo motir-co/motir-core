@@ -303,7 +303,7 @@ async function deliver(
       events: [runs[0]!],
     }).execute();
     expect(outcome.error).toBeUndefined();
-    const inbox = await adminDb.githubWebhookDelivery.findUniqueOrThrow({
+    const inbox = await adminDb.githubWebhookDelivery.findFirstOrThrow({
       where: { deliveryId },
       select: { state: true, result: true, lastError: true },
     });
@@ -722,7 +722,7 @@ describe('the ack and the delivery job are unchanged whatever the forward does',
       (await new JobTestEngine({ function: githubWebhookDelivery, events: [run] }).execute()).error,
     ).toBeUndefined();
     captured.restore();
-    const inbox = await adminDb.githubWebhookDelivery.findUniqueOrThrow({
+    const inbox = await adminDb.githubWebhookDelivery.findFirstOrThrow({
       where: { deliveryId: 'gate-q' },
       select: { state: true, result: true, lastError: true },
     });
@@ -754,7 +754,7 @@ describe('the ack and the delivery job are unchanged whatever the forward does',
       expect(await onePass(w, id)).toMatchObject({ state: 'pending', attempts: 0 });
     }
     expect(
-      await adminDb.githubWebhookDelivery.findUniqueOrThrow({
+      await adminDb.githubWebhookDelivery.findFirstOrThrow({
         where: { deliveryId: 'gate-down' },
         select: { state: true },
       }),
