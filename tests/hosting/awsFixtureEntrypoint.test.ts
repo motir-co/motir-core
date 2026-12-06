@@ -205,10 +205,11 @@ async function secretsManager(secrets: Record<string, string>) {
 
 /** Runs the real entrypoint with `env` and the command after it. */
 function entrypoint(env: Record<string, string>, command: string[]) {
+  const childEnv: Record<string, string> = { PATH: process.env['PATH'] ?? '', ...env };
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((done) => {
     const child = spawn(process.execPath, [resolve(DIR, 'entrypoint.mjs'), ...command], {
       cwd: DIR,
-      env: { PATH: process.env['PATH'] ?? '', ...env } as NodeJS.ProcessEnv,
+      env: childEnv as NodeJS.ProcessEnv,
     });
     let stdout = '';
     let stderr = '';
