@@ -81,15 +81,33 @@ export interface IndexEntry {
 
 interface RawManifest {
   digest?: string;
+  artifactType?: string;
   platform?: { os?: string; architecture?: string; variant?: string };
   annotations?: Record<string, string>;
 }
 
+/** The artifact type of a SOCI index manifest (v1 or v2): `application/vnd.amazon.soci.index.v<n>+json`. */
+const SOCI_INDEX_ARTIFACT_TYPE = /^application\/vnd\.amazon\.soci\.index\.v\d+\+json$/;
+/** The annotation `soci convert` puts on a SOCI index descriptor, naming the image it indexes. */
+const SOCI_IMAGE_MANIFEST_ANNOTATION = 'com.amazon.soci.image-manifest-digest';
+
+/**
+ * Whether an index entry is metadata about an image rather than an image: an
+ * attestation, or a SOCI index manifest, which a SOCI-enabled image (index
+ * manifest v2, MOTIR-12575) lists beside each platform image under the same
+ * platform.
+ */
+function isNotAnImage(m: RawManifest): boolean {
+  if (m.annotations?.['vnd.docker.reference.type'] === 'attestation-manifest') return true;
+  if (m.artifactType !== undefined && SOCI_INDEX_ARTIFACT_TYPE.test(m.artifactType)) return true;
+  return m.annotations?.[SOCI_IMAGE_MANIFEST_ANNOTATION] !== undefined;
+}
+
 /**
  * The platform children of an image index, read from `imagetools inspect --raw`.
- * Attestation manifests (`unknown/unknown`, or annotated as one) are not
- * platforms and are left out. Throws when `raw` is not an index at all — a
- * single-platform push, which is exactly what this card retires.
+ * Attestation manifests (`unknown/unknown`, or annotated as one) and SOCI index
+ * manifests are not platforms and are left out. Throws when `raw` is not an
+ * index at all — a single-platform push, which is exactly what this card retires.
  */
 export function parseIndex(raw: string): IndexEntry[] {
   let doc: { manifests?: RawManifest[]; mediaType?: string };
@@ -108,7 +126,7 @@ export function parseIndex(raw: string): IndexEntry[] {
     const os = m.platform?.os;
     const arch = m.platform?.architecture;
     if (!m.digest || !os || !arch || os === 'unknown' || arch === 'unknown') continue;
-    if (m.annotations?.['vnd.docker.reference.type'] === 'attestation-manifest') continue;
+    if (isNotAnImage(m)) continue;
     const variant = m.platform?.variant;
     entries.push({
       platform: `${os}/${arch}${variant && arch !== 'arm64' ? `/${variant}` : ''}`,
