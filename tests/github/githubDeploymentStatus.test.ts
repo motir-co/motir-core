@@ -141,7 +141,11 @@ describe('POST /api/github/webhook — deployment_status', () => {
     const res = await POST(signedPost(deliveryBody({})));
     // Stored and answered 202; the inbox job records it (Bug MOTIR-10425).
     expect(res.status).toBe(202);
-    await githubWebhookInboxService.processDelivery({ deliveryId: DELIVERY_ID, generation: 0 });
+    await githubWebhookInboxService.processDelivery({
+      deliveryId: DELIVERY_ID,
+      installationId: INSTALLATION_ID,
+      generation: 0,
+    });
     swallowed.mockRestore();
     expect((await githubWebhookInboxService.findDelivery(DELIVERY_ID))?.result).toEqual({
       event: 'deployment_status',

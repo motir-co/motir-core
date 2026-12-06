@@ -9,9 +9,11 @@ import type { GithubWebhookDeliveryData } from '../types';
 // route has answered GitHub, so a delivery that waits on the CI-feedback gate waits
 // here, where no ten-second clock is running.
 //
-//   * `idempotency` on `<deliveryId>:<generation>`: GitHub redelivering a delivery
-//     still in hand, or the sweep re-enqueueing one whose run already exists,
-//     enqueues nothing new.
+//   * `idempotency` on `<deliveryId>:<installationId>:<generation>` (the
+//     installation joined in Bug MOTIR-12589 — one GUID carries one copy per App;
+//     a row with none keeps `<deliveryId>:<generation>`): GitHub redelivering a
+//     delivery still in hand, or the sweep re-enqueueing one whose run already
+//     exists, enqueues nothing new.
 //   * `retryPolicy: 'idempotent'` — five attempts on the worker's backoff. A
 //     handler that throws is retried; the handlers converge under a repeat by
 //     construction, because GitHub's own redeliveries already exercised them that
@@ -34,6 +36,7 @@ export const githubWebhookDelivery = defineJob(
     return ctx.step.run('process-delivery', () =>
       services.githubWebhookInbox.processDelivery({
         deliveryId: data.deliveryId,
+        installationId: data.installationId ?? '',
         generation: data.generation,
       }),
     );

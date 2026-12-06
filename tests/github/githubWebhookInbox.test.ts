@@ -16,6 +16,7 @@ import {
   GITHUB_WEBHOOK_INBOX_FAILED_RETENTION_MS,
   GITHUB_WEBHOOK_INBOX_PROCESSED_RETENTION_MS,
   GITHUB_WEBHOOK_INBOX_STALE_MS,
+  githubWebhookDeliveryIdempotencyKey,
   githubWebhookInboxService,
 } from '@/lib/services/githubWebhookInboxService';
 import {
@@ -80,6 +81,16 @@ const envelope = {
   installation: { id: INSTALLATION_ID, account: { login: 'moooon', type: 'Organization' } },
   repository: { id: Number(REPO_PROVIDER_ID) },
 };
+
+/** The delivery job's key for a copy sent for this suite's installation. */
+function keyOf(deliveryId: string, generation: number): string {
+  return `${deliveryId}:${INSTALLATION_ID}:${generation}`;
+}
+
+/** The inbox row of one GUID's copy for this suite's installation. */
+function rowOf(deliveryId: string) {
+  return { deliveryId_installationId: { deliveryId, installationId: INSTALLATION_ID } };
+}
 
 function sign(rawBody: string): string {
   return `sha256=${createHmac('sha256', SECRET).update(rawBody).digest('hex')}`;
@@ -224,12 +235,13 @@ async function checkRows() {
   });
 }
 
-/** Store one delivery straight into the inbox (no route) and answer its ref. */
+/** Store one delivery straight into the inbox (no route) and answer its ref. Every
+ *  payload here carries the suite's `envelope`, so its installation is the suite's. */
 async function store(event: string, payload: unknown) {
   const deliveryId = randomUUID();
   const receipt = await githubWebhookInboxService.receive({ event, payload, deliveryId });
   expect(receipt).toEqual({ kind: 'accepted', deliveryId });
-  return { deliveryId, generation: 0 };
+  return { deliveryId, installationId: INSTALLATION_ID, generation: 0 };
 }
 
 beforeEach(async () => {
@@ -304,7 +316,7 @@ describe('POST /api/github/webhook — ack first', () => {
     const queued = await adminDb.jobEvent.findMany({
       where: { name: 'system.github-webhook-delivery' },
     });
-    expect(queued.map((e) => e.idempotencyKey)).toEqual([`${deliveryId}:0`]);
+    expect(queued.map((e) => e.idempotencyKey)).toEqual([keyOf(deliveryId, 0)]);
   });
 
   it('answers within a second while the CI gate is saturated', async () => {
@@ -401,7 +413,7 @@ describe('processing a stored delivery', () => {
 
     expect(outcome).toEqual({ outcome: 'processed', event: 'check_run' });
     const row = await adminDb.githubWebhookDelivery.findUniqueOrThrow({
-      where: { deliveryId: ref.deliveryId },
+      where: rowOf(ref.deliveryId),
     });
     expect(row).toMatchObject({ state: 'processed', attempts: 1, payload: null, lastError: null });
     expect(row.result).toMatchObject({ event: 'ci' });
@@ -454,7 +466,11 @@ describe('processing a stored delivery', () => {
       events: [
         {
           name: 'system.github-webhook-delivery',
-          data: { ...ref, idempotencyKey: `${ref.deliveryId}:0`, workspaceId: null },
+          data: {
+            ...ref,
+            idempotencyKey: githubWebhookDeliveryIdempotencyKey(ref),
+            workspaceId: null,
+          },
         },
       ],
     });
@@ -504,7 +520,11 @@ describe('processing a stored delivery', () => {
 
   it('a run for a row that is gone is skipped', async () => {
     expect(
-      await githubWebhookInboxService.processDelivery({ deliveryId: randomUUID(), generation: 0 }),
+      await githubWebhookInboxService.processDelivery({
+        deliveryId: randomUUID(),
+        installationId: INSTALLATION_ID,
+        generation: 0,
+      }),
     ).toEqual({ outcome: 'skipped', reason: 'missing' });
   });
 });
@@ -1122,11 +1142,15 @@ describe('a burst that fills the web pool (Bug MOTIR-12375)', () => {
         select: { idempotencyKey: true },
       });
       const keyed = new Set(runs.map((r) => r.idempotencyKey));
-      expect(ids.filter((id) => !keyed.has(`${id}:0`))).toEqual([]);
+      expect(ids.filter((id) => !keyed.has(keyOf(id, 0)))).toEqual([]);
 
       // The close, processed as its job does, lands the merge.
       expect(
-        await githubWebhookInboxService.processDelivery({ deliveryId: closeId, generation: 0 }),
+        await githubWebhookInboxService.processDelivery({
+          deliveryId: closeId,
+          installationId: INSTALLATION_ID,
+          generation: 0,
+        }),
       ).toEqual({ outcome: 'processed', event: 'pull_request' });
       expect(await statusOf(card.id)).toBe('done');
     },
@@ -1155,7 +1179,7 @@ describe('a burst that fills the web pool (Bug MOTIR-12375)', () => {
     });
     expect(
       await adminDb.jobQueueRun.count({
-        where: { jobId: 'system.github-webhook-delivery', idempotencyKey: `${deliveryId}:0` },
+        where: { jobId: 'system.github-webhook-delivery', idempotencyKey: keyOf(deliveryId, 0) },
       }),
     ).toBe(1);
   });
@@ -1207,7 +1231,7 @@ describe('a burst that fills the web pool (Bug MOTIR-12375)', () => {
     expect(res.status).toBe(202);
     expect(error).toHaveBeenCalledWith(
       '[githubWebhookInbox] enqueue failed; the inbox sweep will retry it',
-      expect.objectContaining({ deliveryId, generation: 0 }),
+      expect.objectContaining({ deliveryId, installationId: INSTALLATION_ID, generation: 0 }),
     );
     expect(await githubWebhookInboxService.findDelivery(deliveryId)).toMatchObject({
       state: 'received',
@@ -1237,7 +1261,7 @@ describe('a burst that fills the web pool (Bug MOTIR-12375)', () => {
   it('the sweep still logs an enqueue that fails, on its own transactions', async () => {
     const ref = await store('check_run', checkRunPayload('TypeScript', 'in_progress'));
     await adminDb.githubWebhookDelivery.update({
-      where: { deliveryId: ref.deliveryId },
+      where: rowOf(ref.deliveryId),
       data: { receivedAt: new Date(Date.now() - GITHUB_WEBHOOK_INBOX_STALE_MS - 60_000) },
     });
     const dispatcher = await import('@/lib/jobs/engine/dispatcher');
@@ -1254,7 +1278,7 @@ describe('a burst that fills the web pool (Bug MOTIR-12375)', () => {
   it('a redelivery of a failed delivery re-arms it and enqueues its new generation in the same hold', async () => {
     const ref = await store('check_run', checkRunPayload('TypeScript', 'in_progress'));
     await adminDb.githubWebhookDelivery.update({
-      where: { deliveryId: ref.deliveryId },
+      where: rowOf(ref.deliveryId),
       data: { state: 'failed', lastError: 'boom' },
     });
 
@@ -1265,7 +1289,10 @@ describe('a burst that fills the web pool (Bug MOTIR-12375)', () => {
     expect(await res.json()).toMatchObject({ receipt: 'rearmed', deliveryId: ref.deliveryId });
     expect(
       await adminDb.jobQueueRun.count({
-        where: { jobId: 'system.github-webhook-delivery', idempotencyKey: `${ref.deliveryId}:1` },
+        where: {
+          jobId: 'system.github-webhook-delivery',
+          idempotencyKey: keyOf(ref.deliveryId, 1),
+        },
       }),
     ).toBe(1);
   });

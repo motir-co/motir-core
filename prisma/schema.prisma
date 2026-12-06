@@ -17194,27 +17194,40 @@ model ProjectRunnerGroup {
 /// tenant or none): RLS admits `app.system_admin` only. Processed rows are pruned by
 /// the inbox sweep after a retention window.
 model GithubWebhookDelivery {
-  id          String                     @id @default(cuid())
-  deliveryId  String                     @unique @map("delivery_id")
+  id             String                     @id @default(cuid())
+  /// The `X-GitHub-Delivery` GUID. NOT unique on its own (Bug MOTIR-12589): when two
+  /// of Motir's GitHub Apps subscribe to one event on one repository, GitHub sends
+  /// each App its own copy of the delivery under the SAME GUID, and each copy is a
+  /// delivery of its own — see `installationId`.
+  deliveryId     String                     @map("delivery_id")
+  /// The App installation the copy was sent for — the signed body's
+  /// `installation.id`, as a string (the key `github_installation` stores). Half of
+  /// a delivery's identity (Bug MOTIR-12589): `motir-integration` and `motir-studio`
+  /// both receive a `motir-co` push under one GUID, and storing only the first copy
+  /// dropped the merge whenever `motir-studio`'s, which no stored installation
+  /// resolves, arrived first. `''` when the body names no installation, and on every
+  /// row written before the column existed.
+  installationId String                     @default("") @map("installation_id")
   /// The `X-GitHub-Event` header — `check_run`, `pull_request`, …
-  event       String
+  event          String
   /// The verified, parsed request body — CLEARED once the delivery is processed. A
   /// motir-core push alone produces hundreds of check deliveries of several KB each,
   /// and a processed row is kept for its outcome, never re-run, so the body is kept
   /// only while it can still be needed: until processing succeeds.
-  payload     Json?
-  state       GithubWebhookDeliveryState @default(received)
+  payload        Json?
+  state          GithubWebhookDeliveryState @default(received)
   /// Processing attempts so far, across every run of every generation.
-  attempts    Int                        @default(0)
-  generation  Int                        @default(0)
+  attempts       Int                        @default(0)
+  generation     Int                        @default(0)
   /// The last processing error's message, kept while the row is `failed`.
-  lastError   String?                    @map("last_error")
+  lastError      String?                    @map("last_error")
   /// What processing answered (`GithubWebhookResult`), for diagnosis.
-  result      Json?
-  receivedAt  DateTime                   @default(now()) @map("received_at")
-  processedAt DateTime?                  @map("processed_at")
-  updatedAt   DateTime                   @updatedAt @map("updated_at")
+  result         Json?
+  receivedAt     DateTime                   @default(now()) @map("received_at")
+  processedAt    DateTime?                  @map("processed_at")
+  updatedAt      DateTime                   @updatedAt @map("updated_at")
 
+  @@unique([deliveryId, installationId])
   @@index([state, receivedAt])
   @@map("github_webhook_delivery")
 }

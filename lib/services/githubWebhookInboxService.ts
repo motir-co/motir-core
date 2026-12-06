@@ -13,11 +13,13 @@ import { GithubWebhookInboxSaturatedError } from '@/lib/github/errors';
 import { transactionTimeoutHalf } from '@/lib/monitoring/transactionStall';
 import {
   githubWebhookDeliveryRepository,
+  type GithubWebhookDeliveryIdentity,
   type GithubWebhookDeliveryRef,
 } from '@/lib/repositories/githubWebhookDeliveryRepository';
 import {
   GITHUB_WEBHOOK_HANDLED_EVENTS,
   githubWebhookService,
+  readInstallationId,
   type GithubWebhookResult,
 } from './githubWebhookService';
 
@@ -53,10 +55,27 @@ import {
 //      enqueue, or the enqueue failed); it is enqueued again, under the same key, so
 //      a run that does exist is not doubled. It also prunes processed rows.
 //
+// ⚠️ A DELIVERY IS ITS GUID *AND* THE APP INSTALLATION IT WAS SENT FOR (Bug
+// MOTIR-12589). Two of Motir's GitHub Apps are installed on `motir-co` and both
+// subscribe to `push` — `motir-integration`, whose installation is the stored one,
+// and `motir-studio`, which MOTIR-12527 subscribed so that Motir-hosted repositories
+// are indexed. GitHub sends each App its own copy of one push under ONE
+// `X-GitHub-Delivery` GUID. Keyed on the GUID alone, the inbox kept whichever copy
+// arrived first: when it was `motir-studio`'s, `handlePush` answered
+// `unknown_installation`, the stored App's copy was discarded as a duplicate, and the
+// merge never reached the code graph — which went on reading as current, because the
+// default-branch head it is compared with was never moved either. So each App's copy
+// is stored and processed on its own: the identity is the GUID plus the signed body's
+// `installation.id`, and every layer below keys on that pair. The installation is
+// read from the BODY, not from the `X-GitHub-Hook-Installation-Target-ID` header: the
+// body is what the signature covers, and its installation is the one every handler
+// resolves (the header names the App, not the installation).
+//
 // ⚠️ IDEMPOTENT PER DELIVERY, at two layers. The job is keyed on
-// `<deliveryId>:<generation>`, so one delivery has one run however often it is
-// enqueued; and `startAttempt` only lets a run work a row still owed work at its own
-// generation. A GitHub redelivery of a delivery already in hand changes nothing; one
+// `<deliveryId>:<installationId>:<generation>` (just `<deliveryId>:<generation>` for
+// a row with no installation, the key such rows were always enqueued under), so one
+// delivery has one run however often it is enqueued; and `startAttempt` only lets a
+// run work a row still owed work at its own generation. A GitHub redelivery of a delivery already in hand changes nothing; one
 // of a FAILED delivery re-arms it under a new generation, which is what a person
 // pressing "Redeliver" wants. The handlers below `handleEvent` were already written
 // to converge under GitHub's redeliveries (the CI path's upserts, the status sync's
@@ -114,7 +133,8 @@ export type GithubWebhookReceipt =
   | { kind: 'missing_delivery_id' }
   /** Stored; a run is owed and was enqueued (or will be, by the sweep). */
   | { kind: 'accepted'; deliveryId: string }
-  /** A copy of a delivery already in hand (received or processed): nothing new. */
+  /** A copy of a delivery already in hand (received or processed) — the same GUID
+   *  for the same installation: nothing new. */
   | { kind: 'duplicate'; deliveryId: string }
   /** A copy of a FAILED delivery: re-armed under a new generation, a run enqueued. */
   | { kind: 'rearmed'; deliveryId: string };
@@ -137,12 +157,25 @@ function isJsonObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/**
+ * The job's idempotency key for one inbox row. A row with no installation keeps the
+ * `<deliveryId>:<generation>` shape every row had before the installation joined the
+ * identity, so a run enqueued under it is never doubled by the sweep re-enqueueing
+ * the same row.
+ */
+export function githubWebhookDeliveryIdempotencyKey(ref: GithubWebhookDeliveryRef): string {
+  return ref.installationId === ''
+    ? `${ref.deliveryId}:${ref.generation}`
+    : `${ref.deliveryId}:${ref.installationId}:${ref.generation}`;
+}
+
 /** The job's payload for one inbox row, idempotency key included. */
 function deliveryEvent(ref: GithubWebhookDeliveryRef) {
   return {
     deliveryId: ref.deliveryId,
+    installationId: ref.installationId,
     generation: ref.generation,
-    idempotencyKey: `${ref.deliveryId}:${ref.generation}`,
+    idempotencyKey: githubWebhookDeliveryIdempotencyKey(ref),
     workspaceId: null,
   } as const;
 }
@@ -160,6 +193,7 @@ async function enqueue(ref: GithubWebhookDeliveryRef): Promise<boolean> {
   } catch (err) {
     console.error('[githubWebhookInbox] enqueue failed; the inbox sweep will retry it', {
       deliveryId: ref.deliveryId,
+      installationId: ref.installationId,
       generation: ref.generation,
       error: err instanceof Error ? err.message : String(err),
     });
@@ -199,6 +233,7 @@ async function enqueueInTransaction(
   } catch (err) {
     console.error('[githubWebhookInbox] enqueue failed; the inbox sweep will retry it', {
       deliveryId: ref.deliveryId,
+      installationId: ref.installationId,
       generation: ref.generation,
       error: err instanceof Error ? err.message : String(err),
     });
@@ -227,14 +262,25 @@ export const githubWebhookInboxService = {
     if (!deliveryId) return { kind: 'missing_delivery_id' };
 
     const body = payload as Prisma.InputJsonValue;
+    // The App installation this copy was sent for — the other half of its identity.
+    const installationId = readInstallationId(payload) ?? '';
     const prepared = await prepareDeliveryEnqueue();
     let kind: 'accepted' | 'rearmed' | 'duplicate';
     try {
       kind = await withSystemContext(
         async (tx) => {
-          const stored = await saveDelivery(tx, { deliveryId, event, payload: body });
+          const stored = await saveDelivery(tx, {
+            deliveryId,
+            installationId,
+            event,
+            payload: body,
+          });
           if (stored.kind !== 'duplicate') {
-            await enqueueInTransaction(tx, prepared, { deliveryId, generation: stored.generation });
+            await enqueueInTransaction(tx, prepared, {
+              deliveryId,
+              installationId,
+              generation: stored.generation,
+            });
           }
           return stored.kind;
         },
@@ -325,19 +371,38 @@ export const githubWebhookInboxService = {
     return { reenqueued, prunedProcessed, prunedFailed };
   },
 
-  /** Where one delivery stands — for an operator, or a test waiting on its outcome. */
-  async findDelivery(deliveryId: string): Promise<GithubWebhookDeliveryDTO | null> {
+  /**
+   * Where one delivery stands — for an operator, or a test waiting on its outcome.
+   * With `installationId`, that App installation's copy of the GUID; without it, the
+   * copy that arrived FIRST (each DTO names its installation, and
+   * {@link findDeliveries} lists them all).
+   */
+  async findDelivery(
+    deliveryId: string,
+    installationId?: string,
+  ): Promise<GithubWebhookDeliveryDTO | null> {
+    if (installationId === undefined) {
+      return (await this.findDeliveries(deliveryId))[0] ?? null;
+    }
     const row = await withSystemContext((tx) =>
-      githubWebhookDeliveryRepository.findByDeliveryId(deliveryId, tx),
+      githubWebhookDeliveryRepository.findByIdentity({ deliveryId, installationId }, tx),
     );
     return row ? toGithubWebhookDeliveryDTO(row) : null;
+  },
+
+  /** Every App's copy of one GUID, in the order they arrived. */
+  async findDeliveries(deliveryId: string): Promise<GithubWebhookDeliveryDTO[]> {
+    const rows = await withSystemContext((tx) =>
+      githubWebhookDeliveryRepository.listByDeliveryId(deliveryId, tx),
+    );
+    return rows.map(toGithubWebhookDeliveryDTO);
   },
 };
 
 /** Insert the delivery, or re-arm a failed copy of it — inside the save's transaction. */
 async function saveDelivery(
   tx: Prisma.TransactionClient,
-  data: { deliveryId: string; event: string; payload: Prisma.InputJsonValue },
+  data: GithubWebhookDeliveryIdentity & { event: string; payload: Prisma.InputJsonValue },
 ): Promise<
   { kind: 'accepted' | 'rearmed'; generation: number } | { kind: 'duplicate'; generation: null }
 > {
@@ -345,7 +410,7 @@ async function saveDelivery(
     return { kind: 'accepted', generation: 0 };
   }
   const rearmed = await githubWebhookDeliveryRepository.rearmFailed(
-    data.deliveryId,
+    { deliveryId: data.deliveryId, installationId: data.installationId },
     data.payload,
     tx,
   );
@@ -358,7 +423,7 @@ async function whyNothingToDo(
   ref: GithubWebhookDeliveryRef,
 ): Promise<'missing' | 'already_processed' | 'superseded'> {
   const row = await withSystemContext((tx) =>
-    githubWebhookDeliveryRepository.findByDeliveryId(ref.deliveryId, tx),
+    githubWebhookDeliveryRepository.findByIdentity(ref, tx),
   );
   if (!row) return 'missing';
   if (row.generation !== ref.generation) return 'superseded';

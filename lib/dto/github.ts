@@ -408,6 +408,9 @@ export interface AccountDisconnectResultDto {
  */
 export interface GithubWebhookDeliveryDTO {
   deliveryId: string;
+  /** The App installation this copy was sent for — `''` when the body named none
+   *  (Bug MOTIR-12589: one GUID can carry one copy per App). */
+  installationId: string;
   event: string;
   state: 'received' | 'processed' | 'failed';
   attempts: number;
