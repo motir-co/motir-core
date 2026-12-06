@@ -2,6 +2,7 @@ import { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { registerTransactionStallPool } from '@/lib/monitoring/transactionStall';
+import { readDatabasePoolMax } from '@/lib/dbPoolMax';
 
 // Dev-mode singleton: Next.js hot-reload would otherwise create a new
 // PrismaClient on every reload and leak connections. Stash on globalThis
@@ -17,8 +18,15 @@ const globalForPrisma = globalThis as unknown as {
 // privately, which left a P2028 ("Unable to start a transaction in the given
 // time" / "A commit cannot be executed on an expired transaction") with no way
 // to say whether the pool was exhausted when it fired. The pool is the SAME one
-// the adapter would have built — the same connection string and pg's default
-// size — so nothing about how the app connects changes; it is only visible now.
+// the adapter would have built — the same connection string — so nothing about
+// how the app connects changes; it is only visible now.
+//
+// ITS SIZE COMES FROM `DATABASE_POOL_MAX` (MOTIR-12612), read once here, after
+// the URL check, so a refused value stops the process at start and only where a
+// pool is actually built. Unset, the options are exactly the connection string,
+// as before, and the pool holds pg's default of 10. Set, `max` is passed
+// explicitly: motir-infra pins each service's per-task pool so its dev ceiling
+// fits the database budget (see `lib/dbPoolMax.ts`).
 //
 // `disposeExternalPool: true` keeps `$disconnect()` ending the pool, as it did
 // when the adapter owned it: a script that disconnects and then waits for the
@@ -31,7 +39,8 @@ function createClient(): { client: PrismaClient; pool: Pool } {
         'dev DB with `./scripts/db-up.sh`.',
     );
   }
-  const pool = new Pool({ connectionString: url });
+  const max = readDatabasePoolMax(process.env);
+  const pool = new Pool({ connectionString: url, ...(max === undefined ? {} : { max }) });
   const adapter = new PrismaPg(pool, { disposeExternalPool: true });
   return { client: new PrismaClient({ adapter }), pool };
 }
