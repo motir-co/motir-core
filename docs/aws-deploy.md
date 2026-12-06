@@ -179,6 +179,26 @@ The deploy role needs motir-infra's `WriteImagePins` statement for this. Until
 it is deployed the pin reads `not_granted` on the result line and the services
 roll as before.
 
+## Warm-host pull
+
+Some core services run on motir-infra's warm ECS hosts instead of Fargate
+(today the relay, MOTIR-12572). After the migrate task, when a core service
+whose capacity-provider strategy names a provider other than Fargate runs an
+image other than the new one, the deploy sends motir-infra's pull document
+once to every host tagged `motir:warm-hosts`, with that one image reference
+(MOTIR-12577). The hosts pull while the deploy writes the pins and rolls, so the
+service's next task starts from a cached image. Once the roll has ended,
+whatever its result, the deploy reads each host's outcome for at most two
+minutes and logs every host whose pull failed, then
+`warm-host pull: N of M hosts hold <image>`.
+
+The pull never fails a deploy and never changes its rollback or its recorded
+digest: a task placed before its image arrives pulls it itself. It needs the
+deploy target's `warmHosts` (`document`, `autoScalingGroup`, `tag`, written by
+motir-infra's core-deploy stack) and the deploy role's `SendWarmHostPull*` and
+`ReadWarmHostPull` statements. Without either the step log reads
+`warm-host pull: skipped` or `not sent` and the services roll as before.
+
 ## Reading a run
 
 The job summary shows the digest and, on success, the deploy script's JSON

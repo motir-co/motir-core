@@ -35,8 +35,10 @@ import {
 } from '@aws-sdk/client-secrets-manager';
 import {
   GetParameterCommand,
+  ListCommandInvocationsCommand,
   ParameterNotFound,
   PutParameterCommand,
+  SendCommandCommand,
   SSMClient,
 } from '@aws-sdk/client-ssm';
 
@@ -66,6 +68,12 @@ export const GRANTED_ACTIONS = [
   // for an update of it to finish after the migrate (MOTIR-11235), as
   // `deploy-gate.sh` does before the deploy starts (MOTIR-10436).
   'cloudformation:DescribeStacks',
+  // The warm-host image pull (MOTIR-12577, `warmHostPull.ts`): motir-infra's
+  // `warmHostPullStatements` grants SendCommand on its pull document and on the
+  // instances tagged with the warm hosts' group, and ListCommandInvocations,
+  // which has no resource-level form, while the relay runs on those hosts.
+  'ssm:SendCommand',
+  'ssm:ListCommandInvocations',
 ] as const;
 
 export type GrantedAction = (typeof GRANTED_ACTIONS)[number];
@@ -91,6 +99,24 @@ export type ParameterRead = SecretRead;
  * role may not read it. `value` is undefined for a stack that does not exist.
  */
 export type StackRead = SecretRead;
+
+/** Where a warm-host pull is sent: its document and the hosts' tag and value. */
+export interface WarmHostPullTarget {
+  document: string;
+  /** The tag key every warm host carries, `motir:warm-hosts`. */
+  tag: string;
+  /** Its value: the warm hosts' Auto Scaling group name. */
+  autoScalingGroup: string;
+}
+
+/** One host's run of a warm-host pull, as ListCommandInvocations reports it. */
+export interface WarmHostPullInvocation {
+  instanceId: string;
+  /** `Pending`, `InProgress`, `Delayed`, `Success`, `Failed`, `TimedOut`, … */
+  status: string;
+  /** SSM's finer status, e.g. `Undeliverable`; undefined when it gives none. */
+  statusDetails?: string;
+}
 
 /** One method per AWS call the script makes, plus the clock it waits on. */
 export interface DeployAws {
@@ -122,6 +148,10 @@ export interface DeployAws {
   putSecretValue(secretId: string, value: string): Promise<void>;
   /** A stack's current status; `not_granted` when the role is refused it. */
   stackStatus(stackName: string): Promise<StackRead>;
+  /** Send the warm-host pull of `images` to every host carrying the tag; returns the command id. */
+  sendWarmHostPull(target: WarmHostPullTarget, images: string[]): Promise<string>;
+  /** Each host's run of the command so far. */
+  warmHostPullOutcome(commandId: string): Promise<WarmHostPullInvocation[]>;
   sleep(ms: number): Promise<void>;
   now(): number;
 }
@@ -144,6 +174,8 @@ export const ACTION_OF: Record<Exclude<keyof DeployAws, 'sleep' | 'now'>, Grante
   getSecretValue: 'secretsmanager:GetSecretValue',
   putSecretValue: 'secretsmanager:PutSecretValue',
   stackStatus: 'cloudformation:DescribeStacks',
+  sendWarmHostPull: 'ssm:SendCommand',
+  warmHostPullOutcome: 'ssm:ListCommandInvocations',
 };
 
 /** DescribeServices takes at most this many services per call. */
@@ -284,6 +316,37 @@ export function awsSdkPorts(region: string): DeployAws {
         }
         throw err;
       }
+    },
+    async sendWarmHostPull(target, images) {
+      const out = await ssm.send(
+        new SendCommandCommand({
+          DocumentName: target.document,
+          Targets: [{ Key: `tag:${target.tag}`, Values: [target.autoScalingGroup] }],
+          Parameters: { images: [images.join(' ')] },
+          Comment: 'motir-core deploy: pull the new image onto the warm hosts',
+        }),
+      );
+      const id = out.Command?.CommandId;
+      if (!id) throw new Error(`sending ${target.document} returned no command id`);
+      return id;
+    },
+    async warmHostPullOutcome(commandId) {
+      const found: WarmHostPullInvocation[] = [];
+      let nextToken: string | undefined;
+      do {
+        const out = await ssm.send(
+          new ListCommandInvocationsCommand({ CommandId: commandId, NextToken: nextToken }),
+        );
+        for (const i of out.CommandInvocations ?? []) {
+          found.push({
+            instanceId: i.InstanceId ?? 'unknown instance',
+            status: i.Status ?? 'unknown',
+            ...(i.StatusDetails ? { statusDetails: i.StatusDetails } : {}),
+          });
+        }
+        nextToken = out.NextToken;
+      } while (nextToken);
+      return found;
     },
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),

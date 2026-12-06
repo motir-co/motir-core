@@ -35,8 +35,12 @@
 // connection problem exists; `withTruncateDeadlockRetry` in `db-reset.ts` is a
 // recorded MASK for a different failure, not a pattern to copy here.
 
-/** Two hours — above every CI job's `timeout-minutes`, so no run outlives it. */
-export const E2E_SERVER_KEEP_ALIVE_MS = 7_200_000;
+/**
+ * Two and a half hours — above every CI job's `timeout-minutes` (the longest is
+ * the AWS deploy's 125, raised for its SOCI conversion by MOTIR-12575), so no
+ * run outlives it.
+ */
+export const E2E_SERVER_KEEP_ALIVE_MS = 9_000_000;
 
 /** The `next start` flag that applies it. */
 export const NEXT_START_KEEP_ALIVE_FLAG = `--keepAliveTimeout ${E2E_SERVER_KEEP_ALIVE_MS}`;

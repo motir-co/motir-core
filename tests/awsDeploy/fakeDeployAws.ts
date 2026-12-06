@@ -11,6 +11,8 @@ import type {
   StackRead,
   RegisterTaskDefinitionInput,
   SecretRead,
+  WarmHostPullInvocation,
+  WarmHostPullTarget,
 } from '@/scripts/aws-deploy/ports';
 import { ACTION_OF } from '@/scripts/aws-deploy/ports';
 
@@ -146,6 +148,16 @@ export class FakeDeployAws implements DeployAws {
   /** The services stack's status on each read, by read number (MOTIR-11235). */
   stack: (read: number) => StackRead = () => ({ state: 'granted', value: 'UPDATE_COMPLETE' });
   stackReads = 0;
+  /** name → the capacity provider its strategy names; absent ones are on Fargate's launch type. */
+  readonly capacityProviders = new Map<string, string>();
+  /** The warm-host pulls sent (MOTIR-12577), and whether the next send is refused. */
+  readonly pulls: { target: WarmHostPullTarget; images: string[] }[] = [];
+  failPullSend: Error | null = null;
+  /** Each host's run of the pull, by outcome read number; a function that throws fails the read. */
+  pullOutcome: (read: number) => WarmHostPullInvocation[] = () => [
+    { instanceId: 'i-0aaa', status: 'Success' },
+  ];
+  pullReads = 0;
 
   constructor() {
     this.params.set(`/${PREFIX}/core/deploy-target`, JSON.stringify(TARGET));
@@ -307,8 +319,12 @@ export class FakeDeployAws implements DeployAws {
       services.map((s): Service => {
         const name = s.slice(s.lastIndexOf('/') + 1);
         const current = this.services.get(name) ?? '';
+        const provider = this.capacityProviders.get(name);
+        const placement: Service = provider
+          ? { capacityProviderStrategy: [{ capacityProvider: provider, weight: 1 }] }
+          : { launchType: 'FARGATE' };
         const rolledTo = this.rolledTo.get(name);
-        if (!rolledTo) return { serviceName: name, taskDefinition: current };
+        if (!rolledTo) return { serviceName: name, taskDefinition: current, ...placement };
         const poll = this.polls.get(name) ?? 0;
         this.polls.set(name, poll + 1);
         const script = this.rollouts.get(name) ?? completesAfter(1);
@@ -361,6 +377,28 @@ export class FakeDeployAws implements DeployAws {
   stackStatus(stackName: string): Promise<StackRead> {
     this.record('stackStatus', stackName);
     return Promise.resolve(this.stack(this.stackReads++));
+  }
+
+  sendWarmHostPull(target: WarmHostPullTarget, images: string[]) {
+    this.record(
+      'sendWarmHostPull',
+      target.document,
+      target.tag,
+      target.autoScalingGroup,
+      ...images,
+    );
+    if (this.failPullSend) return Promise.reject(this.failPullSend);
+    this.pulls.push({ target, images });
+    return Promise.resolve(`command-${String(this.pulls.length)}`);
+  }
+
+  warmHostPullOutcome(commandId: string) {
+    this.record('warmHostPullOutcome', commandId);
+    try {
+      return Promise.resolve(this.pullOutcome(this.pullReads++));
+    } catch (err) {
+      return Promise.reject(err as Error);
+    }
   }
 
   sleep(ms: number) {

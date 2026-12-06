@@ -12,6 +12,11 @@
  *      anything changes when none does or one runs a breach revision
  *      (MOTIR-10093) — a breach run holds that service;
  *   3. run the migrate task from it once; only exit 0 continues;
+ *   3b. when a core service placed on the warm ECS hosts (today the relay) runs
+ *      another image, send motir-infra's pull document once to those hosts with
+ *      the new image, and once the roll below has ended, whatever its result,
+ *      read and log each host's outcome (MOTIR-12577, `warmHostPull.ts`) — best
+ *      effort: nothing in it changes the deploy's result;
  *   4. wait for a motir-infra update of the services stack that began during the
  *      migrate to finish (MOTIR-11235, `stackWait.ts`); then, with `--pins <dir>`,
  *      write each image pin into its secret (MOTIR-10883, `imagePins.ts`), so
@@ -49,6 +54,7 @@ import {
 import { servicesStackName, waitForServicesStack } from './stackWait';
 import { ecrRepositoryName, imageRepository } from './taskDefinitions';
 import { applyPins, readImagePins, restorePins, type AppliedPin, type ImagePin } from './imagePins';
+import { reportWarmHostPull, sendWarmHostPull } from './warmHostPull';
 
 export const EXIT_OK = 0;
 export const EXIT_ERROR = 1;
@@ -238,7 +244,13 @@ async function deploy(
   result.migrate = { taskArn: migrate.taskArn, exitCode: migrate.exitCode };
   if (!migrate.ok) return `migrate ${migrate.reason}; no service changed`;
   if (!options.noRoll) {
-    const failure = await roll(aws, target, services, image, options, result, log);
+    const pull = await sendWarmHostPull(aws, target, services, image, log);
+    let failure: string | null;
+    try {
+      failure = await roll(aws, target, services, image, options, result, log);
+    } finally {
+      await reportWarmHostPull(aws, pull, log);
+    }
     if (failure) return failure;
   }
   result.recorded = await recordDigest(aws, options.namePrefix, options.digest);

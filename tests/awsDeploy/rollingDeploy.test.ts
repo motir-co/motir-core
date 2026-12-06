@@ -45,9 +45,27 @@ describe('findCoreServices', () => {
     const { aws, previous } = fleet();
     const found = await findCoreServices(aws, CLUSTER, CORE_REPO);
     expect(found).toEqual([
-      { name: 'web', previousTaskDefinition: previous.web, containers: ['web'] },
-      { name: 'worker', previousTaskDefinition: previous.worker, containers: ['worker'] },
-      { name: 'relay', previousTaskDefinition: previous.relay, containers: ['relay'] },
+      {
+        name: 'web',
+        previousTaskDefinition: previous.web,
+        containers: ['web'],
+        capacityProviders: [],
+        images: [`${CORE_REPO}@${OLD_DIGEST}`],
+      },
+      {
+        name: 'worker',
+        previousTaskDefinition: previous.worker,
+        containers: ['worker'],
+        capacityProviders: [],
+        images: [`${CORE_REPO}@${OLD_DIGEST}`],
+      },
+      {
+        name: 'relay',
+        previousTaskDefinition: previous.relay,
+        containers: ['relay'],
+        capacityProviders: [],
+        images: [`${CORE_REPO}@${OLD_DIGEST}`],
+      },
     ]);
   });
 

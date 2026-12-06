@@ -132,6 +132,65 @@ describe('parseIndex', () => {
     expect(parseIndex(raw)).toEqual([{ platform: 'linux/arm/v7', digest: 'sha256:v7' }]);
   });
 
+  it('lists only the images of a SOCI-enabled index, leaving its SOCI index manifests out (MOTIR-12575)', () => {
+    // The shape `soci convert --all-platforms` pushes (SOCI index manifest v2):
+    // each image annotated with its SOCI index, and each SOCI index listed
+    // under the same platform, typed and annotated with the image it indexes.
+    const soci = (digest: string, image: string, architecture: string) => ({
+      mediaType: 'application/vnd.oci.image.manifest.v1+json',
+      artifactType: 'application/vnd.amazon.soci.index.v2+json',
+      digest,
+      platform: { os: 'linux', architecture },
+      annotations: { 'com.amazon.soci.image-manifest-digest': image },
+    });
+    const raw = index([
+      {
+        mediaType: 'application/vnd.oci.image.manifest.v1+json',
+        digest: AMD,
+        platform: { os: 'linux', architecture: 'amd64' },
+        annotations: { 'com.amazon.soci.index-digest': 'sha256:sociamd' },
+      },
+      {
+        mediaType: 'application/vnd.oci.image.manifest.v1+json',
+        digest: ARM,
+        platform: { os: 'linux', architecture: 'arm64', variant: 'v8' },
+        annotations: { 'com.amazon.soci.index-digest': 'sha256:sociarm' },
+      },
+      soci('sha256:sociamd', AMD, 'amd64'),
+      soci('sha256:sociarm', ARM, 'arm64'),
+    ]);
+    expect(parseIndex(raw)).toEqual([
+      { platform: 'linux/amd64', digest: AMD },
+      { platform: 'linux/arm64', digest: ARM },
+    ]);
+    expect(missingPlatforms(parseIndex(raw))).toEqual([]);
+  });
+
+  it('leaves out a SOCI index manifest known by either its artifact type or its annotation alone', () => {
+    const raw = index([
+      { digest: AMD, platform: { os: 'linux', architecture: 'amd64' } },
+      {
+        digest: 'sha256:typed',
+        artifactType: 'application/vnd.amazon.soci.index.v1+json',
+        platform: { os: 'linux', architecture: 'amd64' },
+      },
+      {
+        digest: 'sha256:annotated',
+        platform: { os: 'linux', architecture: 'arm64' },
+        annotations: { 'com.amazon.soci.image-manifest-digest': ARM },
+      },
+      {
+        digest: ARM,
+        artifactType: 'application/vnd.example.other+json',
+        platform: { os: 'linux', architecture: 'arm64' },
+      },
+    ]);
+    expect(parseIndex(raw)).toEqual([
+      { platform: 'linux/amd64', digest: AMD },
+      { platform: 'linux/arm64', digest: ARM },
+    ]);
+  });
+
   it('refuses a single-platform manifest — the push this card retires', () => {
     expect(() =>
       parseIndex(

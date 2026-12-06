@@ -21,6 +21,10 @@ name: AWS deploy
 # and starts web, worker and relay from EACH child against a throwaway Postgres
 # (`scripts/aws-deploy/imageSmoke.ts`).
 #
+# Lazy loading (MOTIR-12575): the commit tag names a SOCI-ENABLED copy of that
+# index (SOCI index manifest v2), so Fargate starts web and worker while the
+# image streams in instead of after a full pull. See the conversion step.
+#
 # A tab left open across a release keeps working (MOTIR-11241): the image is
 # built with `assetPrefix` pointing at the static-asset origin motir-infra
 # publishes (MOTIR-11240), this release's `_next/static` is uploaded there and
@@ -69,8 +73,9 @@ jobs:
     # starts each CPU's services, arm64 under QEMU too, with up to 10 minutes per
     # CPU. The safety check waits up to 20 minutes for a stack update, and the
     # deploy script up to its default 20 for the migrate task and again for the
-    # roll. 110 bounds a hang without cutting off a slow-but-healthy deploy.
-    timeout-minutes: 110
+    # roll. The SOCI conversion (MOTIR-12575) adds up to its own 15. 125 bounds a
+    # hang without cutting off a slow-but-healthy deploy.
+    timeout-minutes: 125
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
       AWS_DEPLOY_NAME_PREFIX: ${{ vars.AWS_DEPLOY_NAME_PREFIX }}
@@ -203,10 +208,18 @@ jobs:
       # `MOTIR_RELEASE` is also Next's `deploymentId` and `MOTIR_ASSET_PREFIX` its
       # `assetPrefix` (MOTIR-11241, `lib/build/versionSkew.ts`).
       #
-      # BOTH CPUs in one push, under one tag (MOTIR-11718). No `load: true`: the
-      # runner's Docker cannot hold a two-platform image, so the steps below pull
-      # what they need from ECR by digest. Both children carry the same
-      # `.next/static` (one compile), so the upload takes either.
+      # BOTH CPUs in one push (MOTIR-11718). No `load: true`: the runner's Docker
+      # cannot hold a two-platform image, so the steps below pull what they need
+      # from ECR by digest. Both children carry the same `.next/static` (one
+      # compile), so the upload takes either.
+      #
+      # PUSHED BY DIGEST, WITHOUT THE COMMIT TAG (MOTIR-12575): the tag goes on
+      # the SOCI-enabled image the next step makes from this one, or, if that
+      # fails, on this one. The repository's tags are immutable, so the tag must
+      # not be spent here. This untagged build expires under the repository's
+      # untagged-image lifecycle rule; the tagged image the deploy runs is kept
+      # under its keep-the-newest-tagged rule, so as many releases stay
+      # deployable as before.
       - name: Build and push the image
         id: build
         if: steps.existing.outputs.digest == ''
@@ -214,8 +227,7 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.ecr.outputs.registry }}/${{ vars.AWS_DEPLOY_NAME_PREFIX }}/motir-core:${{ github.sha }}
+          outputs: type=image,name=${{ steps.ecr.outputs.registry }}/${{ vars.AWS_DEPLOY_NAME_PREFIX }}/motir-core,push-by-digest=true,name-canonical=true,push=true
           build-args: |
             NEXT_PUBLIC_SENTRY_DSN=${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
             MOTIR_RELEASE=${{ github.sha }}
@@ -225,6 +237,83 @@ jobs:
           secrets: |
             SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
             NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+
+      # ⚠️ LAZY LOADING ON FARGATE (MOTIR-12575). Fargate reads SOCI index
+      # manifest v2, its only format for new launches since 2025: `soci convert`
+      # writes a NEW image index listing each platform image beside its SOCI
+      # index, and only that image is lazy-loaded. So the COMMIT TAG MOVES to the
+      # converted image, and everything downstream (the digest read by the tag,
+      # the platform check, the smoke, the static upload, `deploy:aws --commit`
+      # and the Services page's commit) reads the image that actually runs.
+      #
+      # Standalone mode (soci >= 0.13; the multi-platform fix is 0.14) needs no
+      # containerd: skopeo copies the build into an OCI layout and back, by
+      # digest, with the login `amazon-ecr-login` wrote. The CLI is a pinned
+      # release, checked against its published sha256.
+      #
+      # No new permission: the push role's `ECR_PUSH_ACTIONS` in motir-infra
+      # (lib/stacks/ecr-stack.ts) already grants the layer upload, PutImage,
+      # BatchGetImage, GetDownloadUrlForLayer and DescribeImages this uses.
+      #
+      # ⚠️ IT NEVER FAILS THE DEPLOY: `continue-on-error` and its own timeout, and
+      # the next step tags the plain build when it did not succeed.
+      - name: Convert the image to a SOCI-enabled image
+        id: soci
+        if: steps.existing.outputs.digest == ''
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          SOCI_VERSION: 0.16.1
+          SOCI_SHA256_AMD64: 2be9f26ad853455515da69885f8906e6aecc65684cc302f8689c25cad8417bc8
+          SOCI_SHA256_ARM64: ad96f7ff1babfdb089a7cb481b7362aced9caaa73c91604d11b04b1066c47cca
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.AWS_DEPLOY_NAME_PREFIX }}/motir-core
+          BUILT: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            x86_64) arch=amd64; sum="$SOCI_SHA256_AMD64" ;;
+            aarch64) arch=arm64; sum="$SOCI_SHA256_ARM64" ;;
+            *) echo "no soci release for $(uname -m)"; exit 1 ;;
+          esac
+          tarball="soci-snapshotter-$SOCI_VERSION-linux-$arch.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/awslabs/soci-snapshotter/releases/download/v$SOCI_VERSION/$tarball"
+          echo "$sum  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" soci
+          command -v skopeo > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q skopeo; }
+          skopeo copy --all --preserve-digests "docker://$IMAGE@$BUILT" "oci:$RUNNER_TEMP/plain"
+          "$RUNNER_TEMP/soci" convert --standalone --all-platforms --format oci-dir \
+            "$RUNNER_TEMP/plain" "$RUNNER_TEMP/soci-enabled"
+          skopeo copy --all --preserve-digests "oci:$RUNNER_TEMP/soci-enabled" "docker://$IMAGE:$GITHUB_SHA"
+
+      # The conversion did not finish: the plain build gets the commit tag, so the
+      # deploy goes on without lazy loading. A conversion that pushed its tag and
+      # then failed already left a tagged image, which is kept (tags are immutable).
+      - name: Tag the plain build when the conversion did not succeed
+        if: steps.existing.outputs.digest == '' && steps.soci.outcome != 'success'
+        env:
+          REPOSITORY: ${{ vars.AWS_DEPLOY_NAME_PREFIX }}/motir-core
+          BUILT: ${{ steps.build.outputs.digest }}
+          OUTCOME: ${{ steps.soci.outcome }}
+        run: |
+          set -euo pipefail
+          echo "::warning::the SOCI conversion did not succeed ($OUTCOME); deploying $BUILT without lazy loading"
+          echo "SOCI conversion: **$OUTCOME**, so this release is not lazy-loaded." >> "$GITHUB_STEP_SUMMARY"
+          tagged="$(aws ecr describe-images --repository-name "$REPOSITORY" \
+            --image-ids "imageTag=$GITHUB_SHA" \
+            --query 'imageDetails[0].imageDigest' --output text 2>/dev/null || true)"
+          if [[ "$tagged" =~ ^sha256: ]]; then
+            echo "$GITHUB_SHA already names $tagged; leaving it."
+            exit 0
+          fi
+          aws ecr batch-get-image --repository-name "$REPOSITORY" \
+            --image-ids "imageDigest=$BUILT" \
+            --accepted-media-types application/vnd.oci.image.index.v1+json application/vnd.docker.distribution.manifest.list.v2+json \
+            --query 'images[0].imageManifest' --output text > "$RUNNER_TEMP/plain-index.json"
+          media_type="$(jq -r '.mediaType // "application/vnd.oci.image.index.v1+json"' "$RUNNER_TEMP/plain-index.json")"
+          aws ecr put-image --repository-name "$REPOSITORY" --image-tag "$GITHUB_SHA" \
+            --image-manifest "file://$RUNNER_TEMP/plain-index.json" \
+            --image-manifest-media-type "$media_type" > /dev/null
 
       # ⚠️ THE DEPLOY IS HANDED THE DIGEST ECR TAGS WITH THIS COMMIT, never the
       # push result's `digest` and never a tag (MOTIR-11274). With `load: true` the
@@ -236,6 +325,8 @@ jobs:
       # digest is still read back from ECR by the tag, for a fresh push and a
       # re-run alike, and nothing deploys unless it is well formed and ECR lists
       # `$GITHUB_SHA` among its tags. `deploy:aws --commit` checks the same again.
+      # Since MOTIR-12575 the tag names the SOCI-enabled index when the conversion
+      # succeeded, and the summary says which one is deployed.
       - name: Resolve the digest ECR tags with this commit
         id: digest
         env:
@@ -260,8 +351,17 @@ jobs:
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "### AWS deploy" >> "$GITHUB_STEP_SUMMARY"
           echo "Digest: \`$digest\` (tagged \`$GITHUB_SHA\`)" >> "$GITHUB_STEP_SUMMARY"
+          manifest="$(aws ecr batch-get-image --repository-name "$REPOSITORY" \
+            --image-ids "imageDigest=$digest" \
+            --accepted-media-types application/vnd.oci.image.index.v1+json application/vnd.docker.distribution.manifest.list.v2+json \
+            --query 'images[0].imageManifest' --output text 2>/dev/null || true)"
+          if grep -qF 'application/vnd.amazon.soci.index.v2+json' <<<"$manifest"; then
+            echo "SOCI-enabled: **yes** (index manifest v2, lazy-loaded on Fargate)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "SOCI-enabled: **no** (the whole image is pulled before a task starts)" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ -n "$PUSHED" ] && [ "$PUSHED" != "$digest" ]; then
-            echo "The push reported \`$PUSHED\`, a child of the tagged index; it is not deployed." >> "$GITHUB_STEP_SUMMARY"
+            echo "The build pushed \`$PUSHED\` by digest; the deployed index is the SOCI-enabled image made from it." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       # ⚠️ BOTH CPUs, PROVEN BEFORE ANYTHING ROLLS (MOTIR-11718). The index must
