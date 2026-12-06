@@ -7803,7 +7803,9 @@ export const plansService = {
    * DISCARDED instead — `declined` with `decisionReason: 'discarded'`, decided
    * by nobody — because `planned` means *a person is being asked to decide
    * this*, and there is nothing there to decide. Read `status` on the returned
-   * DTO rather than assuming the first.
+   * DTO rather than assuming the first. An empty close that says its walk did
+   * not finish (`walkIncomplete`, no `walkEndedBy`) is neither: it closes
+   * `stopped`, resumable (Bug MOTIR-12619).
    */
   async markPlanned(
     planId: string,
@@ -7970,7 +7972,18 @@ export const plansService = {
         // a plan* — and there are no proposals here to decide. This is the
         // producer recording how its own pass ended, which is the same act the
         // `planned` branch performs.
-        if (proposals.length === 0) {
+        //
+        // ⚠️ BUT AN EMPTY WALK THAT SAYS IT DID NOT FINISH IS NOT A PASS WITH NOTHING TO
+        // PROPOSE (Bug MOTIR-12619). A walk that settled its requirement and target and
+        // then stopped before its first proposal — a failed code-graph check, an outage,
+        // a failed session — closes with `walkIncomplete: true` over an empty set. It
+        // has not finished, so it is not discarded: it falls through to the `stopped`
+        // close below, which keeps the plan (its record, its held targets) and offers
+        // Resume. Only a close that names no deliberate end (`walkEndedBy`) qualifies:
+        // a deliberate end over nothing has nothing left to resume, and stays discarded,
+        // as does every empty close without `walkIncomplete`.
+        const emptyWalkStopped = opts.walkIncomplete === true && opts.walkEndedBy == null;
+        if (proposals.length === 0 && !emptyWalkStopped) {
           const discarded = await planRepository.update(
             planId,
             {
