@@ -18,6 +18,8 @@ interface Step {
   name?: string;
   uses?: string;
   if?: string;
+  'continue-on-error'?: boolean;
+  'timeout-minutes'?: number;
   run?: string;
   with?: Record<string, string>;
   env?: Record<string, string>;
@@ -76,11 +78,12 @@ describe('the AWS deploy workflow (MOTIR-9928)', () => {
   });
 
   // 80: the 20-minute stack wait of MOTIR-10436 on top of the deploy's 60;
-  // 110 since MOTIR-11718, for the arm64 half built and smoked under QEMU.
-  it('has no environment, a non-cancelling concurrency group and a 110-minute ceiling', () => {
+  // 110 since MOTIR-11718, for the arm64 half built and smoked under QEMU; 125
+  // since MOTIR-12575, for the SOCI conversion's own 15.
+  it('has no environment, a non-cancelling concurrency group and a 125-minute ceiling', () => {
     expect(job.environment).toBeUndefined();
     expect(job.concurrency).toEqual({ group: 'aws-deploy', 'cancel-in-progress': false });
-    expect(job['timeout-minutes']).toBe(110);
+    expect(job['timeout-minutes']).toBe(125);
   });
 
   it('reads no AWS key or secret: role ARNs, region and prefix come from vars', () => {
@@ -334,9 +337,11 @@ describe('the two-CPU image in the AWS deploy (MOTIR-11718)', () => {
   const IMAGE =
     '${{ steps.ecr.outputs.registry }}/${{ vars.AWS_DEPLOY_NAME_PREFIX }}/motir-core@${{ steps.digest.outputs.digest }}';
 
-  it('pushes both platforms from one build', () => {
+  it('pushes both platforms from one build, by digest (MOTIR-12575)', () => {
     expect(steps[build]!.with!['platforms']).toBe('linux/amd64,linux/arm64');
-    expect(String(steps[build]!.with!['push'])).toBe('true');
+    expect(steps[build]!.with!['outputs']).toBe(
+      'type=image,name=${{ steps.ecr.outputs.registry }}/${{ vars.AWS_DEPLOY_NAME_PREFIX }}/motir-core,push-by-digest=true,name-canonical=true,push=true',
+    );
   });
 
   it('registers the arm64 emulator from the mirror before the builder boots', () => {
@@ -397,5 +402,82 @@ describe('the deploy job never runs on a Spot runner (MOTIR-11727)', () => {
 
   it('is read as a fleet request by job coverage', () => {
     expect(requestsFleetRunner(job['runs-on'])).toBe(true);
+  });
+});
+
+// MOTIR-12575: Fargate lazy-loads only a SOCI-enabled image (SOCI index manifest
+// v2), a NEW index `soci convert` makes, so the commit tag moves to it; the plain
+// build is pushed by digest; a failed conversion never fails the deploy.
+describe('the SOCI-enabled image in the AWS deploy (MOTIR-12575)', () => {
+  const at = (id: string) => stepIndex((s) => s.id === id);
+  const build = at('build');
+  const soci = at('soci');
+  const fallback = stepIndex(
+    (s) => s.name === 'Tag the plain build when the conversion did not succeed',
+  );
+
+  it('spends no tag on the plain build', () => {
+    expect(steps[build]!.with!['tags']).toBeUndefined();
+    expect(steps[build]!.with!['push']).toBeUndefined();
+    expect(steps[build]!.with!['outputs']).toContain('push-by-digest=true');
+  });
+
+  it('converts the built digest for all platforms and pushes it under the commit tag', () => {
+    expect(build).toBeLessThan(soci);
+    const step = steps[soci]!;
+    expect(step.if).toBe("steps.existing.outputs.digest == ''");
+    expect(step.env?.BUILT).toBe('${{ steps.build.outputs.digest }}');
+    expect(step.run).toContain('set -euo pipefail');
+    expect(step.run).toContain('skopeo copy --all --preserve-digests "docker://$IMAGE@$BUILT"');
+    expect(step.run).toMatch(/soci" convert --standalone --all-platforms --format oci-dir/);
+    expect(step.run).toContain('"docker://$IMAGE:$GITHUB_SHA"');
+  });
+
+  it('installs a pinned soci release and checks it against its sha256', () => {
+    const step = steps[soci]!;
+    expect(step.env?.SOCI_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(step.env?.SOCI_SHA256_AMD64).toMatch(/^[a-f0-9]{64}$/);
+    expect(step.env?.SOCI_SHA256_ARM64).toMatch(/^[a-f0-9]{64}$/);
+    expect(step.run).toContain('sha256sum -c -');
+    // Standalone convert needs 0.13; its multi-platform fix is 0.14.
+    const [major, minor] = step.env!.SOCI_VERSION!.split('.').map(Number);
+    expect(major! > 0 || minor! >= 14).toBe(true);
+  });
+
+  it('can never fail the job: continue-on-error under its own timeout', () => {
+    expect(steps[soci]!['continue-on-error']).toBe(true);
+    expect(steps[soci]!['timeout-minutes']).toBeGreaterThan(0);
+    expect(steps[soci]!['timeout-minutes']).toBeLessThanOrEqual(15);
+  });
+
+  it('tags the plain build with a warning when the conversion did not succeed', () => {
+    expect(fallback).toBe(soci + 1);
+    const step = steps[fallback]!;
+    expect(step.if).toBe("steps.existing.outputs.digest == '' && steps.soci.outcome != 'success'");
+    expect(step.run).toContain('::warning::');
+    expect(step.run).toContain('GITHUB_STEP_SUMMARY');
+    // A conversion that pushed its tag before failing keeps it (tags are immutable).
+    expect(step.run).toContain('--image-ids "imageTag=$GITHUB_SHA"');
+    expect(step.run).toContain('aws ecr put-image');
+    expect(step.run).toContain('--image-tag "$GITHUB_SHA"');
+    expect(step.env?.BUILT).toBe('${{ steps.build.outputs.digest }}');
+    expect(fallback).toBeLessThan(at('digest'));
+  });
+
+  it('still resolves the deployed digest by the commit tag, and says whether it is SOCI-enabled', () => {
+    const run = steps[at('digest')]!.run!;
+    expect(run).toContain('application/vnd.amazon.soci.index.v2+json');
+    expect(run).toContain('SOCI-enabled: **yes**');
+    expect(run).toContain('SOCI-enabled: **no**');
+  });
+
+  it('skips the build and the conversion on a re-run of a commit already tagged', () => {
+    for (const i of [build, soci]) expect(steps[i]!.if).toBe("steps.existing.outputs.digest == ''");
+  });
+
+  it('says why the tag moved, that no permission is added, and how the lifecycle rules treat both images', () => {
+    expect(source).toContain('the COMMIT TAG MOVES');
+    expect(source).toContain('ECR_PUSH_ACTIONS');
+    expect(source).toMatch(/untagged-image lifecycle rule/);
   });
 });
