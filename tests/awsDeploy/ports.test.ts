@@ -44,6 +44,58 @@ afterEach(() => {
 });
 
 describe('awsSdkPorts', () => {
+  // MOTIR-12577 — the warm-host pull: one SendCommand by tag, and every page of its invocations.
+  it('sends the warm-host pull by tag and reads every page of its invocations', async () => {
+    let page = 0;
+    const sent = stubClients((c) => {
+      if (c === 'SendCommandCommand') return { Command: { CommandId: 'cmd-1' } };
+      page += 1;
+      return page === 1
+        ? {
+            CommandInvocations: [{ InstanceId: 'i-1', Status: 'Success' }],
+            NextToken: 'next',
+          }
+        : { CommandInvocations: [{ Status: 'Failed', StatusDetails: 'Undeliverable' }, {}] };
+    });
+    const ports = awsSdkPorts('us-east-1');
+    const target = { document: 'doc', tag: 'motir:warm-hosts', autoScalingGroup: 'grp' };
+    expect(await ports.sendWarmHostPull(target, ['a@sha256:1', 'b@sha256:2'])).toBe('cmd-1');
+    expect(await ports.warmHostPullOutcome('cmd-1')).toEqual([
+      { instanceId: 'i-1', status: 'Success' },
+      { instanceId: 'unknown instance', status: 'Failed', statusDetails: 'Undeliverable' },
+      { instanceId: 'unknown instance', status: 'unknown' },
+    ]);
+    expect(sent).toEqual([
+      {
+        command: 'SendCommandCommand',
+        input: {
+          DocumentName: 'doc',
+          Targets: [{ Key: 'tag:motir:warm-hosts', Values: ['grp'] }],
+          Parameters: { images: ['a@sha256:1 b@sha256:2'] },
+          Comment: 'motir-core deploy: pull the new image onto the warm hosts',
+        },
+      },
+      {
+        command: 'ListCommandInvocationsCommand',
+        input: { CommandId: 'cmd-1', NextToken: undefined },
+      },
+      {
+        command: 'ListCommandInvocationsCommand',
+        input: { CommandId: 'cmd-1', NextToken: 'next' },
+      },
+    ]);
+  });
+
+  it('refuses a send that returns no command id', async () => {
+    stubClients(() => ({}));
+    await expect(
+      awsSdkPorts('us-east-1').sendWarmHostPull(
+        { document: 'doc', tag: 't', autoScalingGroup: 'g' },
+        ['i'],
+      ),
+    ).rejects.toThrow('sending doc returned no command id');
+  });
+
   // MOTIR-10883 — the image pins' secret reads and writes.
   it('reads a secret, writes one, and reads a missing secret as granted and empty', async () => {
     let missing = false;
