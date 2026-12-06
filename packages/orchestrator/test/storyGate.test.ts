@@ -349,7 +349,10 @@ describe('the port boundary', () => {
         // ECR login it mints before probing a private ECR image. The Costs
         // page's Cost Explorer read (MOTIR-11712) assumes the management
         // account's read role through STS, held to `lib/awsCost/` by the same
-        // boundary test.
+        // boundary test. The AWS hosting fixture image (MOTIR-12561) is a
+        // standalone container app, not core code: its entrypoint reads its
+        // database secret through Secrets Manager the way a tenant's own app
+        // would, so it names that client.
         allowed: [
           SERVERLESS,
           `${ORCHESTRATOR}/adapters/aws/`,
@@ -361,6 +364,7 @@ describe('the port boundary', () => {
           'tests/awsCost/',
           'tests/platform/platformServicesService.test.ts',
           'tests/ciFleet/fleetImagePull.test.ts',
+          'tests/fixtures/hosting/aws-fixture-app/',
         ],
         modules: serverlessModules(),
         identifiers: new Set(),
