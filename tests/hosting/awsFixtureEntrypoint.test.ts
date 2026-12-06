@@ -208,7 +208,7 @@ function entrypoint(env: Record<string, string>, command: string[]) {
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((done) => {
     const child = spawn(process.execPath, [resolve(DIR, 'entrypoint.mjs'), ...command], {
       cwd: DIR,
-      env: { PATH: process.env['PATH'] ?? '', ...env },
+      env: { PATH: process.env['PATH'] ?? '', ...env } as NodeJS.ProcessEnv,
     });
     let stdout = '';
     let stderr = '';
