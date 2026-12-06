@@ -8,6 +8,7 @@
     "start": "node server.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-secrets-manager": "3.1157.0",
     "pg": "8.21.0"
   }
 }

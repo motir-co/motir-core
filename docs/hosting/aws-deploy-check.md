@@ -248,6 +248,19 @@ The password is piped, never an argument and never printed. The two digests
 differ: the release number is baked in at build. Leave the tenant account's
 CloudShell open; the next steps run in the services account's again.
 
+What the image carries for its database (MOTIR-12561). A **function** release
+hands the process ARNs, not values — `MOTIR_DATABASE_SECRET_ARN` (the connection
+secret, key `url`) and `MOTIR_ENVIRONMENT_SECRET_ARN` at the version
+`MOTIR_ENVIRONMENT_SECRET_VERSION` names — so the image's `ENTRYPOINT`
+(`entrypoint.mjs`) reads them and starts the server with `DATABASE_URL` and the
+release's variables set; a variable already set is never replaced, and a read
+that fails exits 78 naming the variable, never a value. A **container** release
+injects `DATABASE_URL` itself and sets none of the ARNs, so the entrypoint adds
+nothing there. Either way the URL says `sslmode=require`, which node-postgres
+verifies as `verify-full`, so the image trusts Amazon's RDS CA bundle
+(fetched at build, `NODE_EXTRA_CA_CERTS`). An image built before this change has
+neither: rebuild both releases.
+
 ### 6. `deploy`, `page`, `release2`, `rollback` — in the task
 
 ```sh
