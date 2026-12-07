@@ -6,6 +6,7 @@ import { KeyRound, Mail, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
+import { isAccountSuspendedError } from '@/lib/auth/accountSuspendedCode';
 import { twoFactor } from '@/lib/auth/client';
 import { AuthShell, FormAlert } from '../../_components/AuthShell';
 
@@ -59,6 +60,7 @@ export function TwoFactorChallenge({
   otpPeriodMinutes,
 }: Props) {
   const t = useTranslations('auth.twoFactor');
+  const ta = useTranslations('auth');
   const tc = useTranslations('common');
 
   const [view, setView] = useState<View>(methods.includes('totp') ? 'totp' : 'choose');
@@ -89,6 +91,18 @@ export function TwoFactorChallenge({
             : await twoFactor.verifyTotp({ code, trustDevice });
 
       if (res.error) {
+        // ⚠️ EXCEPT A SUSPENDED ACCOUNT, which is not a wrong code (MOTIR-12630).
+        // The account was suspended between the password and this step: the code
+        // verified, the plugin called `createSession`, and the guard on
+        // `session.create` refused it with `ACCOUNT_SUSPENDED`. Every view's own
+        // message would tell the reader a right code is wrong, so they read the
+        // password step's account-suspended message instead — whichever of the
+        // three views they answered from.
+        if (isAccountSuspendedError(res.error)) {
+          setError(ta('accountSuspended'));
+          setSubmitting(false);
+          return;
+        }
         // ONE message per VIEW, because the remedies differ: a rejected
         // authenticator code is usually a drifted phone clock, a rejected
         // emailed code is usually an expired one, and a rejected recovery code

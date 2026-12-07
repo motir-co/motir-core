@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import type { OAuthSignInClientDto } from '@/lib/dto/oauthConnections';
 import { Button, buttonVariants } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { isAccountSuspendedError } from '@/lib/auth/accountSuspendedCode';
 import { signIn } from '@/lib/auth/client';
 import { formatUserCode, readDeviceUserCode } from '@/lib/cliDevice/userCode';
 import {
@@ -543,8 +544,7 @@ function FooterLink({
  * operators, and `lib/auth/accountSuspension.ts` carries that argument.
  */
 function signInErrorKey(error: unknown): 'accountSuspended' | 'wrongPassword' {
-  const code = (error as { code?: unknown } | null | undefined)?.code;
-  return code === 'ACCOUNT_SUSPENDED' ? 'accountSuspended' : 'wrongPassword';
+  return isAccountSuspendedError(error) ? 'accountSuspended' : 'wrongPassword';
 }
 
 /** The hand-off banner's value, per who vouches for the waiting app. */

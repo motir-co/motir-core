@@ -18,6 +18,7 @@ import { renderWithIntl } from '../helpers/renderWithIntl';
 //      natural implementation makes it an alert.
 
 const signInPasskey = vi.fn();
+const signInEmail = vi.fn();
 const push = vi.fn();
 let search = new URLSearchParams();
 
@@ -28,7 +29,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/lib/auth/client', () => ({
   signIn: {
-    email: vi.fn(),
+    email: (...a: unknown[]) => signInEmail(...a),
     social: vi.fn(),
     passkey: (...a: unknown[]) => signInPasskey(...a),
   },
@@ -255,5 +256,79 @@ describe('the two refusals take opposite shapes', () => {
     await screen.findByRole('alert');
     // The pending flag is released on the throw, so a second attempt is possible.
     expect((control() as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('a suspended account (MOTIR-12630)', () => {
+  // The passkey verified, so the server reached `session.create` — and the
+  // suspension guard there refused it with `ACCOUNT_SUSPENDED`
+  // (`lib/auth/accountSuspension.ts`). Reading it as "no passkey matched" is
+  // FALSE: the passkey is fine, and the reader would go and repair it.
+  it('reads the account-suspended message, not the no-match copy', async () => {
+    signInPasskey.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'ACCOUNT_SUSPENDED',
+        message: 'This account has been suspended.',
+        status: 403,
+        statusText: 'FORBIDDEN',
+      },
+    });
+    renderWithIntl(<SignInCard />);
+
+    fireEvent.click(control());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      'This account has been suspended. Contact support if you think this is a mistake.',
+    );
+    expect(alert.textContent).not.toMatch(/email and password/i);
+    expect(assigned).toEqual([]);
+    // Released like every other refusal, so the control is not stuck pending.
+    expect((control() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('is the very message the password step shows for the same refusal', async () => {
+    const refusal = { code: 'ACCOUNT_SUSPENDED', message: 'x', status: 403, statusText: 'x' };
+
+    signInPasskey.mockResolvedValue({ data: null, error: refusal });
+    const passkeyView = renderWithIntl(<SignInCard />);
+    fireEvent.click(control());
+    const passkeyMessage = (await screen.findByRole('alert')).textContent;
+    passkeyView.unmount();
+
+    signInEmail.mockResolvedValue({ data: null, error: refusal });
+    renderWithIntl(<SignInCard />);
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'ada@example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+    fireEvent.change(await screen.findByLabelText(/^password$/i), {
+      target: { value: 'right-password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+
+    await waitFor(() => expect(signInEmail).toHaveBeenCalled());
+    expect(await screen.findByText(passkeyMessage ?? '')).toBeTruthy();
+  });
+
+  it('keeps the password step’s wrong-password copy for any other refusal', async () => {
+    signInEmail.mockResolvedValue({
+      data: null,
+      error: { code: 'INVALID_EMAIL_OR_PASSWORD', message: 'x', status: 401, statusText: 'x' },
+    });
+    renderWithIntl(<SignInCard />);
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'ada@example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+    fireEvent.change(await screen.findByLabelText(/^password$/i), {
+      target: { value: 'wrong-password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+
+    expect(
+      await screen.findByText("That password isn't right. Try again, or reset it."),
+    ).toBeTruthy();
   });
 });
