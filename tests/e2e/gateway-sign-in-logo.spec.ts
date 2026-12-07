@@ -74,9 +74,9 @@ test.describe('the logo for a person from the gateway (MOTIR-12647)', () => {
     await page.goto(withNext('/sign-in', NEXT));
     await expectUnlinkedLogo(page);
 
-    await page.getByPlaceholder('Email address').fill('ada@example.com');
+    await page.getByRole('main').getByPlaceholder('Email address').fill('ada@example.com');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByPlaceholder('Password')).toBeVisible();
+    await expect(page.getByRole('main').getByPlaceholder('Password')).toBeVisible();
     await expectUnlinkedLogo(page);
   });
 
@@ -84,9 +84,9 @@ test.describe('the logo for a person from the gateway (MOTIR-12647)', () => {
     await page.goto(withNext('/sign-up', NEXT));
     await expectUnlinkedLogo(page);
 
-    await page.getByPlaceholder('Email address').fill('ada@example.com');
+    await page.getByRole('main').getByPlaceholder('Email address').fill('ada@example.com');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByPlaceholder('Create a password')).toBeVisible();
+    await expect(page.getByRole('main').getByPlaceholder('Create a password')).toBeVisible();
     await expectUnlinkedLogo(page);
   });
 

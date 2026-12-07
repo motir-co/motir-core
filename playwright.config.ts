@@ -158,6 +158,10 @@ process.env['MOTIR_FAKE_HOSTING_STATE_PATH'] ??= path.resolve(
 // worker (deploy) and the app server (forward) must share. Set on the RUNNER, so
 // the worker inherits them, and handed to the webServer below.
 process.env['MOTIR_PREVIEW_DOMAIN'] ??= 'preview.localhost';
+// Story MOTIR-12632: the gateway website's settings on the RUNNER too, not only
+// in the app server's env, because the runner starts the job worker (whose
+// clean-up job must see the same gateway client) and the specs' stand-in site.
+for (const [name, value] of Object.entries(E2E_GATEWAY_SITE_ENV)) process.env[name] ??= value;
 process.env['MOTIR_HOSTING_GATE_SIGNING_KEY'] ??= 'e2e-preview-gate-signing-key';
 process.env['MOTIR_HOSTING_ORIGIN_SECRET_KEY'] ??= 'e2e-preview-origin-secret-key';
 process.env['E2E_PREVIEW_TLS_PORT'] ??= '3093';

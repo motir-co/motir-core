@@ -5,10 +5,24 @@
 //
 // Plain literals, no app import: the Playwright config loads this file too.
 
-/** `MOTIR_GATEWAY_SITE_ORIGIN` for the app server: a loopback origin, which the
- *  redirect policy accepts over `http`. Nothing has to listen here for a spec
- *  that only follows the way back to its address. */
-export const E2E_GATEWAY_SITE_ORIGIN = 'http://127.0.0.1:4317';
+/**
+ * The stand-in gateway website's port in each lane (MOTIR-12646): the main lane
+ * and the acceptance lane can run on one machine at once, so each has its own.
+ */
+export const E2E_GATEWAY_SITE_PORTS = { main: 4317, acceptance: 4327 } as const;
+export type E2eGatewayLane = keyof typeof E2E_GATEWAY_SITE_PORTS;
+
+/** A lane's `MOTIR_GATEWAY_SITE_ORIGIN`. It is 127.0.0.1, never `localhost`:
+ *  cookies ignore the port, so on `localhost` the stand-in would share Motir's
+ *  session cookie and the two sites would not be separate. A loopback origin is
+ *  one the redirect policy accepts over `http`. */
+export function e2eGatewaySiteOrigin(lane: E2eGatewayLane): string {
+  return `http://127.0.0.1:${E2E_GATEWAY_SITE_PORTS[lane]}`;
+}
+
+/** `MOTIR_GATEWAY_SITE_ORIGIN` for the main lane's app server. Nothing has to
+ *  listen here for a spec that only follows the way back to its address. */
+export const E2E_GATEWAY_SITE_ORIGIN = e2eGatewaySiteOrigin('main');
 
 /** `MOTIR_GATEWAY_SITE_CLIENT_SECRET` for the app server (test-only). */
 export const E2E_GATEWAY_SITE_CLIENT_SECRET = 'e2e-gateway-site-secret-0123456789abcdef';
@@ -19,11 +33,24 @@ export const E2E_GATEWAY_SITE_CLIENT_ID = 'motir-gateway';
 /** Its registered callback — `GATEWAY_SITE_CALLBACK_PATH` on the origin. */
 export const E2E_GATEWAY_SITE_CALLBACK = `${E2E_GATEWAY_SITE_ORIGIN}/auth/motir/callback`;
 
-/** The app server's environment for the gateway client. */
-export const E2E_GATEWAY_SITE_ENV = {
-  MOTIR_GATEWAY_SITE_ORIGIN: E2E_GATEWAY_SITE_ORIGIN,
-  MOTIR_GATEWAY_SITE_CLIENT_SECRET: E2E_GATEWAY_SITE_CLIENT_SECRET,
-} as const;
+/** A lane's app-server environment for the gateway client. The configs hand it
+ *  to the app server AND set it on the runner, which starts the job worker
+ *  (whose clean-up job must see the same client) and the stand-in. */
+export function e2eGatewaySiteEnv(lane: E2eGatewayLane) {
+  return {
+    MOTIR_GATEWAY_SITE_ORIGIN: e2eGatewaySiteOrigin(lane),
+    MOTIR_GATEWAY_SITE_CLIENT_SECRET: E2E_GATEWAY_SITE_CLIENT_SECRET,
+  } as const;
+}
+
+/** The main lane's app-server environment for the gateway client. */
+export const E2E_GATEWAY_SITE_ENV = e2eGatewaySiteEnv('main');
+
+/** The origin the running lane gave its app server: the runner's own
+ *  `MOTIR_GATEWAY_SITE_ORIGIN`, which each config sets, else the main lane's. */
+export function currentGatewaySiteOrigin(): string {
+  return process.env['MOTIR_GATEWAY_SITE_ORIGIN'] ?? E2E_GATEWAY_SITE_ORIGIN;
+}
 
 /**
  * The `next` a person from the gateway arrives with on Motir's sign-in: the
