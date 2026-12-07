@@ -1124,6 +1124,16 @@ function useTerminalArea({
         </Face>
       );
       break;
+    case 'relayStarting':
+      word = t('panel.conn.unavailable');
+      dot = 'ended';
+      overlay = (
+        <Face icon={<SquareTerminal className={FACE_ICON} aria-hidden="true" />}>
+          <span>{t('panel.terminalStarting')}</span>
+          {again(t('panel.tryAgain'), reconnect)}
+        </Face>
+      );
+      break;
     default:
       // idle · connecting · notRunning (the wake is under way): the connecting face,
       // over a terminal that has never shown this agent's shell in this panel.

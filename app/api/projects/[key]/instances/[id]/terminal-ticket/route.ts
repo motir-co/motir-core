@@ -6,6 +6,7 @@ import {
   isAgentTerminalChannel,
   type AgentTerminalChannel,
 } from '@/lib/agentTerminal/protocol';
+import { ServiceStartingError } from '@/lib/serviceWake/errors';
 import { agentTerminalService } from '@/lib/services/agentTerminalService';
 
 // `POST /api/projects/:key/instances/:id/terminal-ticket` — a 60-second,
@@ -15,8 +16,10 @@ import { agentTerminalService } from '@/lib/services/agentTerminalService';
 // no `channel`, is a terminal ticket exactly as before; any other channel is a
 // 400. Answers `{ url, ticket, channel, expiresAt }`; refuses `not_owner` 403
 // (also for an agent that does not exist — no existence leak), `not_running`
-// 409, `no_terminal_server` 409. The session to resume travels in the browser's
-// `open` frame, never here. The ticket is never logged.
+// 409, `no_terminal_server` 409, and — when the relay was asleep and did not
+// answer within the wake's bound (MOTIR-12659) — `relay_starting` 503 with
+// `retryable: true`: nothing was minted, try again. The session to resume
+// travels in the browser's `open` frame, never here. The ticket is never logged.
 
 const badRequest = () =>
   NextResponse.json(
@@ -56,6 +59,16 @@ export async function POST(
     const ticket = await agentTerminalService.issueTicket(key, id, gate.ctx, channel);
     return NextResponse.json(ticket, { headers: { 'cache-control': 'no-store' } });
   } catch (err) {
+    if (err instanceof ServiceStartingError) {
+      return NextResponse.json(
+        {
+          code: 'relay_starting',
+          error: 'The terminal service is starting up and did not answer in time. Try again.',
+          retryable: true,
+        },
+        { status: 503, headers: { 'cache-control': 'no-store', 'retry-after': '5' } },
+      );
+    }
     const mapped = mapAgentInstanceError(err);
     if (mapped) return mapped;
     throw err;

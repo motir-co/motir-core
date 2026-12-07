@@ -617,6 +617,22 @@ describe('close codes and refusals (panel 6)', () => {
     expect(ticketCalls()).toBe(2);
   });
 
+  it('relay_starting: the relay did not answer in the wake’s bound — the starting face, Try again, no silent retry (MOTIR-12659)', async () => {
+    routes.ticket = () => json(503, { code: 'relay_starting', error: 'x', retryable: true });
+    await mount(undefined, { openAgentId: 'a1' });
+    await flush();
+    expect(panel().textContent).toContain(
+      'The terminal service is starting up and didn’t answer in time. Nothing was opened — try again in a moment.',
+    );
+    expect(ticketCalls()).toBe(1);
+    routes.ticket = () => json(200, TICKET);
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Try again' }));
+    await flush();
+    expect(ticketCalls()).toBe(2);
+    act(() => lastSocket().accept());
+    expect(panel().textContent).not.toContain('The terminal service is starting up');
+  });
+
   it('a refused wake lands inside the panel in the list’s own copy, with Wake', async () => {
     routes.wake = () =>
       json(402, { code: 'agent_instance_start_refused', reason: 'credits', error: 'x' });

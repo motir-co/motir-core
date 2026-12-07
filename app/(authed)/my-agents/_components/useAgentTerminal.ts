@@ -67,6 +67,8 @@ export type TerminalConn =
   | { kind: 'exited' }
   | { kind: 'takenOver' }
   | { kind: 'sessionLimit' }
+  /** The relay was asleep and did not answer within the wake's bound (MOTIR-12659). */
+  | { kind: 'relayStarting' }
   | { kind: 'noTerminal' }
   | { kind: 'notAvailable' }
   | { kind: 'notRunning' };
@@ -106,6 +108,7 @@ const SETTLED: ReadonlySet<TerminalConn['kind']> = new Set([
   'exited',
   'takenOver',
   'sessionLimit',
+  'relayStarting',
   'noTerminal',
   'notAvailable',
   'notRunning',
@@ -310,6 +313,9 @@ export function useAgentTerminal({
         if (res.status === 403 || res.status === 404) setConn({ kind: 'notAvailable' });
         else if (body?.code === 'no_terminal_server') setConn({ kind: 'noTerminal' });
         else if (body?.code === 'not_running') setConn({ kind: 'notRunning' });
+        // The ticket route already held up to the wake's bound: settle on the
+        // "starting up — try again" face rather than wait the bound again unasked.
+        else if (body?.code === 'relay_starting') setConn({ kind: 'relayStarting' });
         else scheduleRetry();
         return;
       }

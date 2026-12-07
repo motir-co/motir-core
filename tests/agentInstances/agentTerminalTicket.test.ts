@@ -12,7 +12,9 @@ import {
   agentTerminalClock,
   agentTerminalRelayService as relayService,
 } from '@/lib/services/agentTerminalRelayService';
+import { agentTerminalRelayWake } from '@/lib/services/agentTerminalService';
 import { fleetShardService } from '@/lib/services/fleetShardService';
+import { ServiceStartingError } from '@/lib/serviceWake/errors';
 import { relayMachineId } from '@/lib/agentTerminal/relay/machineId';
 import { agentTerminalConnectionRepository } from '@/lib/repositories/agentTerminalConnectionRepository';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
@@ -246,6 +248,90 @@ describe('the ticket route (Q3)', () => {
     const res = await post(id);
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ code: 'agent_instances_unavailable' });
+  });
+});
+
+describe('the relay wake before the ticket (MOTIR-12659)', () => {
+  it('wakes the relay ONCE, after the checks, and mints the ticket only once it answers — its 60 s start then', async () => {
+    const id = await running();
+    const order: string[] = [];
+    const wake = vi.spyOn(agentTerminalRelayWake, 'wake').mockImplementation(async () => {
+      order.push('wake');
+      // The relay takes 40 s to start: none of that may come out of the ticket's life.
+      clock.advance(40_000);
+    });
+    const before = clock.now().getTime();
+    const body = await ticketFor(id);
+    expect(wake).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(['wake']);
+    expect(new Date(body.expiresAt).getTime()).toBe(before + 40_000 + 60_000);
+    const row = await adminDb.agentTerminalTicket.findFirstOrThrow({});
+    expect(row.expiresAt.getTime()).toBe(before + 100_000);
+  });
+
+  it('the default wake is the relay hold: an install that runs no relay wake behaves exactly as before', async () => {
+    // No MOTIR_WAKE_SERVICES here, so the raise reports the relay not_configured
+    // and the hold waits on nothing — the existing ticket tests above run on it.
+    vi.stubEnv('MOTIR_WAKE_SERVICES', '');
+    await expect(agentTerminalRelayWake.wake()).resolves.toBeUndefined();
+  });
+
+  it('a chat ticket wakes the relay the same way', async () => {
+    const id = await running();
+    const wake = vi.spyOn(agentTerminalRelayWake, 'wake').mockResolvedValue();
+    await ticketFor(id, JSON.stringify({ channel: 'chat' }));
+    expect(wake).toHaveBeenCalledTimes(1);
+  });
+
+  it('a request that is refused wakes nothing: not_owner, not_running, no_terminal_server, no permission, no key', async () => {
+    const wake = vi.spyOn(agentTerminalRelayWake, 'wake').mockResolvedValue();
+    const id = await running();
+    expect((await post('no-such-agent')).status).toBe(403);
+    await actAs(await member('admin'));
+    expect((await post(id)).status).toBe(403);
+    await actAs(await member('viewer'));
+    expect((await post(id)).status).toBe(403);
+    await actAs(fx.ownerId);
+    await adminDb.agentInstance.update({ where: { id }, data: { terminalServer: 'absent' } });
+    expect((await post(id)).status).toBe(409);
+    await adminDb.agentInstance.update({ where: { id }, data: { terminalServer: 'present' } });
+    vi.stubEnv('MOTIR_TERMINAL_MASTER_KEY', '');
+    expect((await post(id)).status).toBe(503);
+    vi.stubEnv('MOTIR_TERMINAL_MASTER_KEY', MASTER);
+    await lifecycle.hibernate(fx.projectIdentifier, id, fx.ctx);
+    expect((await post(id)).status).toBe(409);
+    expect(wake).not.toHaveBeenCalled();
+  });
+
+  it('a relay that does not answer in the bound is a retryable 503 relay_starting, and nothing is minted', async () => {
+    const id = await running();
+    vi.spyOn(agentTerminalRelayWake, 'wake').mockRejectedValue(
+      new ServiceStartingError('relay', 'terminal-ticket', 90_000),
+    );
+    const res = await post(id);
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('retry-after')).toBe('5');
+    expect(await res.json()).toMatchObject({ code: 'relay_starting', retryable: true });
+    expect(await adminDb.agentTerminalTicket.count()).toBe(0);
+  });
+
+  it('any other wake failure is not dressed as relay_starting: it propagates', async () => {
+    const id = await running();
+    vi.spyOn(agentTerminalRelayWake, 'wake').mockRejectedValue(new Error('boom'));
+    await expect(post(id)).rejects.toThrow('boom');
+    expect(await adminDb.agentTerminalTicket.count()).toBe(0);
+  });
+
+  it('an agent that stops while the relay starts is refused by the re-check, and gets no ticket', async () => {
+    const id = await running();
+    vi.spyOn(agentTerminalRelayWake, 'wake').mockImplementation(async () => {
+      await adminDb.agentInstance.update({ where: { id }, data: { state: 'hibernated' } });
+    });
+    const res = await post(id);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'not_running' });
+    expect(await adminDb.agentTerminalTicket.count()).toBe(0);
   });
 });
 
