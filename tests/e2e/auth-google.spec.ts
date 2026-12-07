@@ -339,11 +339,9 @@ test('a suspended account that uses Google reads that it is suspended', async ({
     { timeout: 15_000 },
   );
   await expect(
-    page
-      .getByRole('alert')
-      .filter({
-        hasText: 'This account has been suspended. Contact support if you think this is a mistake.',
-      }),
+    page.getByRole('alert').filter({
+      hasText: 'This account has been suspended. Contact support if you think this is a mistake.',
+    }),
   ).toBeVisible();
   await expect(
     page
