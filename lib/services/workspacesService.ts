@@ -167,6 +167,28 @@ function isUniqueViolation(err: unknown): err is Prisma.PrismaClientKnownRequest
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 }
 
+/**
+ * Run `attempt` with the base slug, then with a random suffix on each retry,
+ * while the address name is taken (a unique violation), up to
+ * `SLUG_RETRY_ATTEMPTS`. Each call of `attempt` must open its OWN transaction: a
+ * P2002 poisons the one it happened in. Shared by the two repairs that mint an
+ * org for a person who has none (`ensureDefaultWorkspace`, `ensureOwnOrganization`).
+ */
+async function withSlugRetry<T>(base: string, attempt: (slug: string) => Promise<T>): Promise<T> {
+  let lastAttempt = base;
+  for (let i = 0; i < SLUG_RETRY_ATTEMPTS; i++) {
+    const slug = i === 0 ? base : `${base}-${randomSuffix()}`;
+    lastAttempt = slug;
+    try {
+      return await attempt(slug);
+    } catch (err) {
+      if (isUniqueViolation(err)) continue;
+      throw err;
+    }
+  }
+  throw new SlugCollisionError(lastAttempt);
+}
+
 // Insert a Workspace + its owner WorkspaceMembership through the given
 // transaction client. The slug-collision retry loop lives in the callers
 // (each retry needs a FRESH transaction — a P2002 poisons the current one,
@@ -643,42 +665,64 @@ export const workspacesService = {
    */
   async ensureDefaultWorkspace(input: EnsureDefaultWorkspaceInput): Promise<CreateWorkspaceResult> {
     const name = `${input.userName}'s Workspace`;
-    const base = slugify(name);
-    let lastAttempt = base;
+    return withSlugRetry(slugify(name), (slug) =>
+      withUserContext(input.userId, async (tx) => {
+        await userRepository.lockById(input.userId, tx);
 
-    for (let attempt = 0; attempt < SLUG_RETRY_ATTEMPTS; attempt++) {
-      const slug = attempt === 0 ? base : `${base}-${randomSuffix()}`;
-      lastAttempt = slug;
-      try {
-        const result = await withUserContext(input.userId, async (tx) => {
-          await userRepository.lockById(input.userId, tx);
-
-          const existingCount = await workspaceMembershipRepository.countByUser(input.userId, tx);
-          if (existingCount > 0) {
-            const first = await workspaceMembershipRepository.findFirstByUserWithWorkspace(
-              input.userId,
-              tx,
-            );
-            // existingCount > 0 guarantees a row; the non-null assertion is
-            // safe inside the same FOR-UPDATE-locked transaction.
-            const { workspace, ...membership } = first!;
-            return { workspace, membership };
-          }
-
-          return insertWorkspaceWithOwner(
-            { name, slug, ownerUserId: input.userId, contentLanguage: input.contentLanguage },
+        const existingCount = await workspaceMembershipRepository.countByUser(input.userId, tx);
+        if (existingCount > 0) {
+          const first = await workspaceMembershipRepository.findFirstByUserWithWorkspace(
+            input.userId,
             tx,
           );
-        });
-        return result;
-      } catch (err) {
-        if (isUniqueViolation(err)) {
-          continue;
+          // existingCount > 0 guarantees a row; the non-null assertion is
+          // safe inside the same FOR-UPDATE-locked transaction.
+          const { workspace, ...membership } = first!;
+          return { workspace, membership };
         }
-        throw err;
-      }
-    }
-    throw new SlugCollisionError(lastAttempt);
+
+        return insertWorkspaceWithOwner(
+          { name, slug, ownerUserId: input.userId, contentLanguage: input.contentLanguage },
+          tx,
+        );
+      }),
+    );
+  },
+
+  /**
+   * Give a person who belongs to NO organization one of their own, with them as
+   * its owner — the gateway website's account read (Story MOTIR-12632 · Subtask
+   * MOTIR-12642). Answers whether it created one.
+   *
+   * ⚠️ IT COUNTS ORGANIZATION MEMBERSHIPS, which is the whole reason it exists
+   * beside {@link ensureDefaultWorkspace}. `organizationsService.removeMember`
+   * deletes the org membership and deliberately keeps the person's workspace
+   * memberships, so a person removed from their last org still has a workspace
+   * row and `ensureDefaultWorkspace` creates nothing for them. A gateway customer
+   * may never open the Motir page that would notice.
+   *
+   * Same lock as `ensureDefaultWorkspace` (the person's row, `FOR UPDATE`), so two
+   * reads at once — or this beside a Motir page's repair — leave exactly one org:
+   * the second waits, then counts the first's membership. Same slug retry, shared
+   * through `withSlugRetry`, each attempt in a FRESH transaction (a unique
+   * violation poisons the one it happened in). It opens its own transaction and
+   * must never be called inside another one.
+   */
+  async ensureOwnOrganization(input: EnsureDefaultWorkspaceInput): Promise<{ created: boolean }> {
+    const name = `${input.userName}'s Workspace`;
+    return withSlugRetry(slugify(name), (slug) =>
+      withUserContext(input.userId, async (tx) => {
+        await userRepository.lockById(input.userId, tx);
+        if ((await organizationMembershipRepository.countByUser(input.userId, tx)) > 0) {
+          return { created: false };
+        }
+        await insertWorkspaceWithOwner(
+          { name, slug, ownerUserId: input.userId, contentLanguage: input.contentLanguage },
+          tx,
+        );
+        return { created: true };
+      }),
+    );
   },
 
   /**

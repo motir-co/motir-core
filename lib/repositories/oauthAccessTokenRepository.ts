@@ -13,6 +13,13 @@ export type OAuthAccessTokenWithConnection = Prisma.OauthAccessTokenGetPayload<{
   include: { connection: { include: { user: true } } };
 }>;
 
+/** An access token with the PERSON it was issued to — the gateway website's
+ * door (MOTIR-12642), whose tokens carry no connection to reach a person
+ * through. */
+export type OAuthAccessTokenWithUser = Prisma.OauthAccessTokenGetPayload<{
+  include: { user: true };
+}>;
+
 export const oauthAccessTokenRepository = {
   /**
    * The gate's lookup — an equality probe on the unique `token` column, which
@@ -30,6 +37,25 @@ export const oauthAccessTokenRepository = {
     return tx.oauthAccessToken.findUnique({
       where: { token: tokenHash },
       include: { connection: { include: { user: true } } },
+    });
+  },
+
+  /**
+   * The gateway website's lookup (MOTIR-12642): the same equality probe on the
+   * hashed `token` column, joined to the person the token was issued to (the
+   * `user_id` column) rather than through a connection — a gateway token has
+   * none, so {@link findByTokenHash} would reach no person.
+   *
+   * `tx` REQUIRED, under `withSystemContext`: before this lookup there is no
+   * person bound for the `user` row's policy to admit.
+   */
+  async findWithUserByTokenHash(
+    tokenHash: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<OAuthAccessTokenWithUser | null> {
+    return tx.oauthAccessToken.findUnique({
+      where: { token: tokenHash },
+      include: { user: true },
     });
   },
 

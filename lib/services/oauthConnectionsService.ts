@@ -12,6 +12,7 @@ import { apiTokensService } from '@/lib/services/apiTokensService';
 import { toOAuthConnectionDto } from '@/lib/mappers/oauthConnectionMappers';
 import { withConsentConnection } from '@/lib/oauth/consentContext';
 import { AUTH_BASE_PATH, GATEWAY_SITE_CLIENT_ID } from '@/lib/oauth/config';
+import { providerTokenHash } from '@/lib/oauth/tokenHash';
 import { isLoopbackHostname, matchesRegisteredRedirect } from '@/lib/oauth/redirectPolicy';
 import { resolveBaseUrlTrimmed } from '@/lib/baseUrl';
 import {
@@ -87,12 +88,6 @@ export interface ApproveConsentInput {
   /** With a project: the chosen grant, or omitted for that project's default.
    * Without one: IGNORED — the grant is `DEFAULT_TOKEN_GRANT`. */
   permissions?: string[];
-}
-
-/** The provider's hash of a stored token (`storeTokens: "hashed"`): SHA-256,
- * base64url without padding. Mirrored here because the lookup is Motir's. */
-function providerTokenHash(token: string): string {
-  return createHash('sha256').update(token, 'utf8').digest('base64url');
 }
 
 function parseUrl(uri: string): URL | null {
