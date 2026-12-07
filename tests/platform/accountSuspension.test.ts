@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { db } from '@/lib/db';
 import { SUSPENDED_ACCOUNT_MESSAGE, assertAccountNotSuspended } from '@/lib/auth/accountSuspension';
+import { ACCOUNT_SUSPENDED_CODE } from '@/lib/auth/accountSuspendedCode';
 import { createTestUser } from '../fixtures/userFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
@@ -107,7 +108,7 @@ describe('where it is wired', () => {
     expect(source).toContain('assertAccountNotSuspended(session.userId)');
   });
 
-  it('both credential sign-in surfaces tell the person, instead of blaming the password', () => {
+  it('every credential sign-in surface tells the person, instead of blaming the credential', () => {
     // ⚠️ THE BUG THIS PINS WAS REAL AND WAS FOUND BY RENDERING IT. Both forms map
     // ANY failed credential sign-in to "that password isn't right" — a unified
     // message, deliberately, so the form enumerates no accounts. For a suspended
@@ -120,9 +121,22 @@ describe('where it is wired', () => {
     // has verified. (The other credential surface — the public auth dialog —
     // moved to motir-marketing in MOTIR-3951, so only the sign-in card remains
     // in this repository to assert.)
-    const source = readFileSync('app/(auth)/sign-in/_components/SignInCard.tsx', 'utf8');
-    expect(source).toContain("code === 'ACCOUNT_SUSPENDED'");
-    expect(source).toContain('signInErrorKey(result.error)');
+    //
+    // MOTIR-12630: the same refusal reaches the passkey button and the
+    // two-factor challenge, which used to read it as "no passkey matched" and
+    // "that code didn't match". All three now ask the ONE shared predicate, and
+    // the guard throws the same constant, so the spelling cannot drift apart.
+    const card = readFileSync('app/(auth)/sign-in/_components/SignInCard.tsx', 'utf8');
+    expect(card).toContain('isAccountSuspendedError(error)');
+    expect(card).toContain('signInErrorKey(result.error)');
+    const passkey = readFileSync('app/(auth)/_components/PasskeySignInButton.tsx', 'utf8');
+    expect(passkey).toContain('isAccountSuspendedError(error)');
+    const challenge = readFileSync('app/(auth)/sign-in/_components/TwoFactorChallenge.tsx', 'utf8');
+    expect(challenge).toContain('isAccountSuspendedError(res.error)');
+    expect(readFileSync('lib/auth/accountSuspension.ts', 'utf8')).toContain(
+      'code: ACCOUNT_SUSPENDED_CODE',
+    );
+    expect(ACCOUNT_SUSPENDED_CODE).toBe('ACCOUNT_SUSPENDED');
   });
 
   it('the message it renders is the same one the guard raises', () => {
