@@ -1005,15 +1005,37 @@ describe('code_callers / code_callees — one hop from a node id (MOTIR-12411)',
     },
   );
 
-  it('code_explore’s description says it answers ONE hop and how to go further', async () => {
+  it('code_explore’s description says it answers definitions only, and when to walk (MOTIR-12623)', async () => {
     const client = await connectClient(fx.ctx);
     const { tools } = await client.listTools();
     await client.close();
     const explore = tools.find((t) => t.name === CODE_EXPLORE_TOOL_NAME)!.description!;
-    expect(explore).toContain('PLUS their direct callers and callees (ONE hop)');
-    expect(explore).toContain('call `code_callers` / `code_callees` with an `id` it returned');
-    expect(explore).not.toContain('how they connect (calls, imports)');
+    expect(explore).toContain('It answers definitions ONLY — no callers, no callees, no edges.');
+    expect(explore).toContain(
+      'Call `code_callers` / `code_callees` with an `id` it returned ONLY when the question needs',
+    );
+    expect(explore).not.toMatch(/PLUS their direct callers|ONE hop|how they connect/);
   });
+
+  it.each(TRAVERSALS)(
+    '%s says it answers 10 per page, names the cursor, and is called only when needed (MOTIR-12623)',
+    async (name) => {
+      const client = await connectClient(fx.ctx);
+      const { tools } = await client.listTools();
+      await client.close();
+      const tool = tools.find((t) => t.name === name)!;
+      const text = tool.description!;
+      const limit = (tool.inputSchema.properties as Record<string, { description: string }>)[
+        'limit'
+      ]!.description;
+      expect(text).toContain('It answers 10 per page by default (`limit` up to 100)');
+      expect(text).toContain('prints the `cursor` for the next page');
+      expect(text).toContain('then call this ONLY when the question needs it');
+      // No description still says explore answers callers or callees.
+      expect(text).not.toContain('direct callers and callees');
+      expect(limit).toContain('Default 10; at most 100');
+    },
+  );
 
   it.each(TRAVERSALS)(
     '%s sends tool, args.nodeId and the whole bound set, and passes the text through byte-equal',
@@ -1130,7 +1152,7 @@ describe('grep for the name, explore it exactly, search as the fallback (MOTIR-1
       'an EMPTY page means no symbol is defined with exactly that name — find it with ' +
         '`code_grep`, or try `code_search` for a partial name',
     );
-    expect(explore).toContain('Pass exactly one of `query` and `nodeId`.');
+    expect(explore).toContain('Pass exactly one of `query` and `nodeId`; a `nodeId` answers');
     expect(explore).not.toMatch(/around a query|concept|a few words|phrase naming/);
     expect(field(CODE_EXPLORE_TOOL_NAME, 'query')).toContain(
       'The symbol’s EXACT name, case-sensitive, as `code_grep` found it',

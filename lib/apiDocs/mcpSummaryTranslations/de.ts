@@ -97,9 +97,9 @@ export const de: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'Ein Symbol im gehosteten Code-Graphen, über seinen exakten Namen (Groß-/Kleinschreibung beachtet, zuerst mit code_grep gefunden) oder eine Knoten-ID – seine Definitionen mit ihren direkten Aufrufern und Aufgerufenen (ein Schritt), die eigene Antwort des gehosteten Planers, seitenweise, jede Abwesenheit ein benannter Zustand.',
+      'Wo ein Symbol im gehosteten Code-Graphen definiert ist, über seinen exakten Namen (Groß-/Kleinschreibung beachtet, zuerst mit code_grep gefunden) oder eine Knoten-ID – Name, Art, Datei, Zeilen und ID jeder Definition, ohne Aufrufer oder Aufgerufene; die eigene Antwort des gehosteten Planers, seitenweise, jede Abwesenheit ein benannter Zustand.',
     source:
-      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:

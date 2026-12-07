@@ -87,9 +87,9 @@ export const zh: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      '托管代码图中的一个符号,按其精确名称(区分大小写,先用 code_grep 找到)或节点 id 指定:它的定义及其直接调用者和被调用者(一跳),托管规划器自己的回答,分页返回,每种缺失都是一个有名称的状态。',
+      '某个符号在托管代码图中的定义位置，按其精确名称（区分大小写，先用 code_grep 找到）或节点 ID 查询——每个定义的名称、类型、文件、行号和 ID，不含调用者和被调用者；托管规划器自己的回答，分页返回，每种缺失都是一个命名状态。',
     source:
-      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:

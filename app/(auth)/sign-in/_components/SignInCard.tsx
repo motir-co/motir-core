@@ -18,6 +18,11 @@ import {
   IdeaCarried,
 } from '../../_components/AuthShell';
 import { GoogleButton } from '../../_components/GoogleButton';
+import {
+  SIGN_IN_PATH,
+  oauthErrorCallbackURL,
+  oauthErrorMessageKey,
+} from '@/lib/auth/oauthErrorReturn';
 import { PasskeySignInButton } from '../../_components/PasskeySignInButton';
 import { AuthPageLink } from '../../_components/AuthPageLink';
 import {
@@ -40,7 +45,6 @@ import {
 } from '@/lib/navigation/landing';
 import {
   pendingGatewayRequest,
-  withPendingGatewayRequest,
   type PendingGatewayRequest,
 } from '@/lib/oauth/pendingGatewayRequest';
 
@@ -296,9 +300,13 @@ function SignInForm({
   // the user dismiss/replace it through subsequent interactions. Pulling
   // it out of the URL into local state avoids the cascading-render trap
   // that useEffect+setState would create (react-hooks/set-state-in-effect).
-  const [pageError, setPageError] = useState(() =>
-    searchParams.get('error') ? t('googleSignInIncomplete') : '',
-  );
+  // A suspended account is refused the session and comes back with
+  // `?error=ACCOUNT_SUSPENDED`, so it reads the suspension, not "did not finish"
+  // (MOTIR-12629).
+  const [pageError, setPageError] = useState(() => {
+    const key = oauthErrorMessageKey(searchParams.get('error'), 'googleSignInIncomplete');
+    return key ? t(key) : '';
+  });
   const [passwordError, setPasswordError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -451,9 +459,7 @@ function SignInForm({
               as an alternative to the email FIELD, which it is not. */}
           <GoogleButton
             callbackURL={callbackURL}
-            errorCallbackURL={
-              gatewayRequest ? withPendingGatewayRequest('/sign-in', gatewayRequest) : undefined
-            }
+            errorCallbackURL={oauthErrorCallbackURL(SIGN_IN_PATH, searchParams)}
             onError={setPageError}
           />
           <PasskeySignInButton

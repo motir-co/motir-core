@@ -97,9 +97,9 @@ export const nl: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'Eén symbool in de gehoste codegraaf, via de exacte naam (hoofdlettergevoelig, eerst gevonden met code_grep) of een node-id — de definities met hun directe aanroepers en aangeroepenen (één stap), het eigen antwoord van de gehoste planner, gepagineerd, elke afwezigheid een benoemde status.',
+      'Waar één symbool in de gehoste codegraaf is gedefinieerd, op zijn exacte naam (hoofdlettergevoelig, eerst met code_grep gevonden) of een knoop-id — naam, soort, bestand, regels en id van elke definitie, zonder aanroepers of aangeroepenen; het eigen antwoord van de gehoste planner, gepagineerd, elke afwezigheid een benoemde toestand.',
     source:
-      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:

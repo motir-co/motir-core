@@ -285,23 +285,31 @@ describe('sign-in for everyone else is what it is today', () => {
     ['no next', undefined],
     ['an MCP client', MCP_NEXT],
     ['the CLI', '/device?user_code=ABCD-1234'],
-  ])('%s: in-app links at today’s addresses, Google with no error page', async (_c, next) => {
-    search = new URLSearchParams(next ? { next } : {});
-    signInSocial.mockResolvedValue({ data: {} });
-    renderWithIntl(<SignInCard />);
+  ])(
+    '%s: in-app links at today’s addresses, Google back to this page on failure',
+    async (_c, next) => {
+      search = new URLSearchParams(next ? { next } : {});
+      signInSocial.mockResolvedValue({ data: {} });
+      renderWithIntl(<SignInCard />);
 
-    expect(linkTo(AUTH.signUp)).toEqual({ path: '/sign-up', next: null, plain: false });
-    fireEvent.click(screen.getByRole('button', { name: AUTH.continueWithGoogle }));
-    await waitFor(() => expect(signInSocial).toHaveBeenCalledTimes(1));
-    expect(signInSocial.mock.calls[0]![0]).not.toHaveProperty('errorCallbackURL');
+      expect(linkTo(AUTH.signUp)).toEqual({ path: '/sign-up', next: null, plain: false });
+      fireEvent.click(screen.getByRole('button', { name: AUTH.continueWithGoogle }));
+      await waitFor(() => expect(signInSocial).toHaveBeenCalledTimes(1));
+      // A failed Google sign-in comes back to this page with its own query
+      // (MOTIR-12629), the same for everyone, gateway or not.
+      const { errorCallbackURL } = signInSocial.mock.calls[0]![0] as { errorCallbackURL: string };
+      const back = new URL(errorCallbackURL, 'http://x');
+      expect(back.pathname).toBe('/sign-in');
+      expect(back.searchParams.get('next')).toBe(next ?? null);
 
-    gotoPasswordStep();
-    expect(linkTo(AUTH.forgotPassword)).toEqual({
-      path: '/reset-password',
-      next: null,
-      plain: false,
-    });
-  });
+      gotoPasswordStep();
+      expect(linkTo(AUTH.forgotPassword)).toEqual({
+        path: '/reset-password',
+        next: null,
+        plain: false,
+      });
+    },
+  );
 });
 
 describe('sign-up with the gateway’s request', () => {
@@ -361,7 +369,7 @@ describe('sign-up with the gateway’s request', () => {
 });
 
 describe('sign-up for everyone else is what it is today', () => {
-  it('in-app links, an in-app landing, Google with no error page', async () => {
+  it('in-app links, an in-app landing, Google back to this page on failure', async () => {
     search = new URLSearchParams({ next: MCP_NEXT });
     signUpEmail.mockResolvedValue({ data: { user: { id: 'u1' } } });
     signInSocial.mockResolvedValue({ data: {} });
@@ -370,7 +378,12 @@ describe('sign-up for everyone else is what it is today', () => {
 
     fireEvent.click(screen.getByRole('button', { name: AUTH.continueWithGoogle }));
     await waitFor(() => expect(signInSocial).toHaveBeenCalledTimes(1));
-    expect(signInSocial.mock.calls[0]![0]).not.toHaveProperty('errorCallbackURL');
+    // A failed Google sign-in comes back to this page with its own query
+    // (MOTIR-12629), the same for everyone, gateway or not.
+    const { errorCallbackURL } = signInSocial.mock.calls[0]![0] as { errorCallbackURL: string };
+    const back = new URL(errorCallbackURL, 'http://x');
+    expect(back.pathname).toBe('/sign-up');
+    expect(back.searchParams.get('next')).toBe(MCP_NEXT);
 
     fireEvent.change(screen.getByLabelText(AUTH.emailAddress), {
       target: { value: 'ada@example.com' },

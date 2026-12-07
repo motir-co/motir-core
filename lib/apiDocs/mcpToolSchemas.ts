@@ -961,7 +961,8 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
       limit: {
         type: 'integer',
         minimum: 1,
-        description: 'OPTIONAL. The page size — how many symbols to return per page.',
+        description:
+          'OPTIONAL. The page size — how many symbols to return per page. Default 10; at most 100 (a larger value is read as 100).',
       },
     },
     required: ['projectKey', 'nodeId'],
@@ -998,7 +999,8 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
       limit: {
         type: 'integer',
         minimum: 1,
-        description: 'OPTIONAL. The page size — how many symbols to return per page.',
+        description:
+          'OPTIONAL. The page size — how many symbols to return per page. Default 10; at most 100 (a larger value is read as 100).',
       },
     },
     required: ['projectKey', 'nodeId'],
@@ -1024,7 +1026,7 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         type: 'string',
         minLength: 1,
         description:
-          'OR the node to explore from: the `id=` that `code_explore` printed for a name found with `code_grep` (or that an earlier `code_callers` / `code_callees` call printed), passed exactly as printed (on a project with several repositories it is repo-qualified, `<repo>::<id>`). An id from `code_search`, the fallback, is accepted too. Pass exactly one of `query` and `nodeId`.',
+          'OR the node whose definition to answer: the `id=` that `code_explore` printed for a name found with `code_grep` (or that an earlier `code_callers` / `code_callees` call printed), passed exactly as printed (on a project with several repositories it is repo-qualified, `<repo>::<id>`). An id from `code_search`, the fallback, is accepted too. Pass exactly one of `query` and `nodeId`.',
       },
       repo: {
         type: 'string',
