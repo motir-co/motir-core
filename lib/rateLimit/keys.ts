@@ -39,6 +39,11 @@ export type RateLimitScope =
   // The OAuth server's registration and token POSTs (MOTIR-6982), per IP.
   | 'auth:oauth-register'
   | 'auth:oauth-token'
+  // The gateway WEBSITE's own shares (MOTIR-12641): its server makes every
+  // person's token and revoke requests from one address, so a request that
+  // proves its client secret spends ONE bucket keyed on the client, not the IP.
+  | 'auth:gateway-token'
+  | 'auth:gateway-revoke'
   | 'public-write'
   | 'public-submit'
   | 'public-follow'

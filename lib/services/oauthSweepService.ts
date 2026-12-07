@@ -3,6 +3,7 @@ import { verificationRepository } from '@/lib/repositories/verificationRepositor
 import { oauthAccessTokenRepository } from '@/lib/repositories/oauthAccessTokenRepository';
 import { oauthRefreshTokenRepository } from '@/lib/repositories/oauthRefreshTokenRepository';
 import { oauthClientRepository } from '@/lib/repositories/oauthClientRepository';
+import { GATEWAY_SITE_CLIENT_ID } from '@/lib/oauth/config';
 
 // The OAuth sweep (Story MOTIR-6973 · Subtask MOTIR-6984) — removes the rows the
 // authorization server leaves behind that nothing can use any more. The provider
@@ -22,6 +23,11 @@ import { oauthClientRepository } from '@/lib/repositories/oauthClientRepository'
 // SYSTEM CONTEXT, and not only for tidiness: the client delete's "has no
 // connection" test reads `api_token`, whose RLS hides every row from a caller
 // with no user — which would make every client look unconnected.
+//
+// The gateway site's client (`motir-gateway`, MOTIR-12640) is the exception to
+// "no connection = unusable": its grants carry no connection by design. It is
+// kept whatever its age, and so are its live tokens; its expired tokens and
+// codes go like everyone else's.
 
 /**
  * A dynamically registered client with no connection is pruned after this long.
@@ -64,12 +70,16 @@ export const oauthSweepService = {
   ): Promise<OAuthSweepResult> {
     const refreshTokens = await drain(
       () =>
-        withSystemContext((tx) => oauthRefreshTokenRepository.deleteUnusable(now, batchSize, tx)),
+        withSystemContext((tx) =>
+          oauthRefreshTokenRepository.deleteUnusable(now, batchSize, GATEWAY_SITE_CLIENT_ID, tx),
+        ),
       batchSize,
     );
     const accessTokens = await drain(
       () =>
-        withSystemContext((tx) => oauthAccessTokenRepository.deleteUnusable(now, batchSize, tx)),
+        withSystemContext((tx) =>
+          oauthAccessTokenRepository.deleteUnusable(now, batchSize, GATEWAY_SITE_CLIENT_ID, tx),
+        ),
       batchSize,
     );
     const authorizationCodes = await drain(
@@ -83,7 +93,12 @@ export const oauthSweepService = {
     const clients = await drain(
       () =>
         withSystemContext((tx) =>
-          oauthClientRepository.deleteUnconnectedBefore(clientCutoff, batchSize, tx),
+          oauthClientRepository.deleteUnconnectedBefore(
+            clientCutoff,
+            batchSize,
+            GATEWAY_SITE_CLIENT_ID,
+            tx,
+          ),
         ),
       batchSize,
     );

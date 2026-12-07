@@ -1253,6 +1253,17 @@
       "switching": "Switching to {language}…",
       "failed": "Couldn’t change the language.",
       "retry": "Try again"
+    },
+    "gateway": {
+      "wayBack": "Back to Motir Gateway",
+      "carriedLabel": "Continuing to",
+      "carriedValue": "<b>Motir Gateway</b>, a Motir product",
+      "signInHeadline": "Sign in to continue",
+      "signInSubhead": "Use your Motir account, and you’ll go on to Motir Gateway.",
+      "signInSwitch": "New to Motir? <link>Create an account</link>",
+      "signUpHeadline": "Create your Motir account",
+      "signUpSubhead": "One account works on Motir and Motir Gateway, and you’ll go on there next.",
+      "signUpSwitch": "Have a Motir account? <link>Sign in</link>"
     }
   },
   "shell": {

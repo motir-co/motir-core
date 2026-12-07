@@ -798,19 +798,20 @@ MOTIR-2277 grows the catalog and MOTIR-2256 wires the enforcement.
 
 ### `integration`
 
-| Operation                             | Verbs        | Gate today   | Permission | Decision     | Why |
-| ------------------------------------- | ------------ | ------------ | ---------- | ------------ | --- |
-| `/api/cli/device/approve`             | POST         | session only | —          | token-scoped | R30 |
-| `/api/cli/device/grant`               | GET          | session only | —          | token-scoped | R30 |
-| `/api/cli/device/start`               | POST         | — none —     | —          | token-scoped | R30 |
-| `/api/cli/device/token`               | POST         | — none —     | —          | token-scoped | R30 |
-| `/api/cli/token`                      | GET          | bearer       | —          | token-scoped | R30 |
-| `/api/mcp`                            | —            | — none —     | —          | token-scoped | R30 |
-| `/api/account/oauth-connections`      | GET          | session only | —          | user-scoped  | R35 |
-| `/api/account/oauth-connections/[id]` | DELETE       | session only | —          | user-scoped  | R35 |
-| `/api/oauth/consent`                  | POST         | session only | —          | user-scoped  | R35 |
-| `/api/me/api-tokens`                  | GET/POST     | session only | —          | user-scoped  | R35 |
-| `/api/me/api-tokens/[tokenId]`        | DELETE/PATCH | session only | —          | user-scoped  | R35 |
+| Operation                             | Verbs        | Gate today   | Permission | Decision     | Why  |
+| ------------------------------------- | ------------ | ------------ | ---------- | ------------ | ---- |
+| `/api/cli/device/approve`             | POST         | session only | —          | token-scoped | R30  |
+| `/api/cli/device/grant`               | GET          | session only | —          | token-scoped | R30  |
+| `/api/cli/device/start`               | POST         | — none —     | —          | token-scoped | R30  |
+| `/api/cli/device/token`               | POST         | — none —     | —          | token-scoped | R30  |
+| `/api/cli/token`                      | GET          | bearer       | —          | token-scoped | R30  |
+| `/api/gateway/account`                | GET          | bearer       | —          | user-scoped  | R105 |
+| `/api/mcp`                            | —            | — none —     | —          | token-scoped | R30  |
+| `/api/account/oauth-connections`      | GET          | session only | —          | user-scoped  | R35  |
+| `/api/account/oauth-connections/[id]` | DELETE       | session only | —          | user-scoped  | R35  |
+| `/api/oauth/consent`                  | POST         | session only | —          | user-scoped  | R35  |
+| `/api/me/api-tokens`                  | GET/POST     | session only | —          | user-scoped  | R35  |
+| `/api/me/api-tokens/[tokenId]`        | DELETE/PATCH | session only | —          | user-scoped  | R35  |
 
 ### `member`
 
@@ -1356,6 +1357,8 @@ MOTIR-2277 grows the catalog and MOTIR-2256 wires the enforcement.
 ## **R103.** THE CI SPOT SETTING (MOTIR-11725) — _who may read and change whether CI runners on an AWS pool account launch as Spot, and the ordered instance types a launch may walk?_ **A platform `superadmin`, and nobody else, for both the read and the change.** R63's argument applies unchanged: it is governed by `requirePlatformStaff` and by no permission-catalog key, because the CI fleet is Motir's own, outside every tenant. It sits at `superadmin`, as R94's fleet settings do, because a change moves what Motir pays for every tenant's CI and whether a CI job can be interrupted, and the read has no lower-role consumer. `GET` and `PUT /api/platform/fleet/ci-spot` read the staff SESSION only — never a token gate, so a bearer token alone never reaches them — and answer a caller below `superadmin` the console's `404 NOT_FOUND`. A save carries a REQUIRED REASON and appends ONE `fleet.ci_spot.update` platform audit row (`{ from: { enabled, instanceTypes }, to: { enabled, instanceTypes } }`) in the same transaction as the row, so a refused or unchanged save records none. The gate is checked twice, in the route and in `ciSpotSettingService`. The CI runner launch reads the setting through `ciSpotSettingService.read()`, which takes no principal: the table's SELECT arm is unconditional, and the row holds platform configuration only.
 
 ## **R104.** USAGE & COST'S FAILED USAGE (MOTIR-11794) — _who may see the gateway usage motir-ai could not apply, grouped by error, at `/admin/usage`, and who may replay a group?_ **Reads: platform staff at `support` and up; replays: `operator` and up.** R63's argument applies, as R96's does for the job ledger: failed usage is Motir's own operational record across every tenant, so it is governed by `requirePlatformStaff` and by no permission-catalog key. The page is `requirePlatformStaffPage('support')`, and its Failed usage read is one `estate.read` row through `platformFailedUsageService.listGroups`. The one Server Action, `replayFailedUsageAction` in `app/(admin)/admin/usage/actions.ts`, gates at `operator`, and `platformFailedUsageService.replayGroup` asserts the same role again before anything is sent to motir-ai — the role every replay in the console asks for (`JOBS_SYSTEM_REPLAY_ROLE`), because a replay writes other tenants' usage and credits. Each replay that reset a row writes one `ai.gateway_usage.replay` platform audit row after motir-ai answers; a group with nothing left writes none. If core's own 30 s request deadline fires after motir-ai has reset the group, motir-ai still finishes that replay (its drain is bounded at 20 s, so this is the residual case) and core writes no audit row for it; the same split as R96's replay.
+
+## **R105.** THE GATEWAY WEBSITE'S DOOR (Story MOTIR-12632 · MOTIR-12642) — _who may read a person's account and orgs, and act for an org, through `/api/gateway`?_ **The bearer of a live gateway access token, for its OWN person only — and for an org only as that person's role in it allows.** The token is the gateway website's (client `motir-gateway`, resource `/api/gateway`, no connection), minted by Motir's sign-in (MOTIR-12640); it carries no permission keys, so no catalog key governs these routes: the person and their org roles are the whole grant, read fresh on every call. `requireGatewayPerson` (`lib/gatewaySite/access.ts`) answers ONE `401 unauthorized` for every unusable token — unknown, expired, revoked, another client's or another resource's, an MCP or personal access token, a browser session alone, and every token while the gateway is not configured — and `403 account_suspended` for a suspended person. `requireGatewayOrg` adds, in order, `403 not_a_member` (an org that does not exist answers the same), `403 org_suspended`, and `403 billing_required` where the route needs billing rights (`orgCan(role, 'manageBilling')`, Motir settings' own rule). The membership is read under `withUserContext`, never binding the request's org id. `GET /api/gateway/account` is `user-scoped`: it reads only the token's own person and their memberships, and creates an org of their own when they belong to none. Every later route under `/api/gateway` calls `requireGatewayOrg` first, with its own org id.
 
 **R95.** The AUTO-TRANSLATE switch's settings door (Story MOTIR-7738 · MOTIR-8827) — _read or flip whether a project's work content is shown to each member in their own language._ **GET is `project:browse`** (a member who cannot change the switch still sees its state, so the Settings room can render it read-only); **PATCH is `project:administer`**, asserted in `projectAutoTranslateSettingsService.updateSettings`. Both are reached through `projectsService.getByKey`, so a caller who cannot browse is a 404 first. No translation key exists, and the switch is project configuration like its siblings, which is `project:administer`'s own domain. The READER-facing translation routes (`/api/work-items/[id]/translate`, `/api/projects/[key]/translate-titles`) are not this door: they are `project:browse` (R2) and read the switch only through the door's `enabled`.
 

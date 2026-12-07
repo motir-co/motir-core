@@ -1253,6 +1253,17 @@
       "switching": "{language}に切り替えています…",
       "failed": "言語を変更できませんでした。",
       "retry": "再試行"
+    },
+    "gateway": {
+      "wayBack": "Motir Gateway に戻る",
+      "carriedLabel": "次の移動先",
+      "carriedValue": "<b>Motir Gateway</b>（Motir のプロダクト）",
+      "signInHeadline": "ログインして続行",
+      "signInSubhead": "Motir アカウントを使うと、そのまま Motir Gateway に進みます。",
+      "signInSwitch": "Motir は初めてですか？ <link>アカウントを作成</link>",
+      "signUpHeadline": "Motir アカウントを作成",
+      "signUpSubhead": "1 つのアカウントで Motir と Motir Gateway の両方を使え、このあとそちらに進みます。",
+      "signUpSwitch": "Motir アカウントをお持ちですか？ <link>ログイン</link>"
     }
   },
   "shell": {

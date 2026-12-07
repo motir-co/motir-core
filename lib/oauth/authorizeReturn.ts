@@ -1,4 +1,4 @@
-import { AUTH_BASE_PATH, mcpResourceUrl } from './config';
+import { AUTH_BASE_PATH, resourceUrlForClient } from './config';
 
 // Returning a signed-out person to the authorize request they started
 // (MOTIR-6982).
@@ -30,14 +30,16 @@ export function isOAuthAuthorizeHandoff(params: URLSearchParams): boolean {
  * without it — and the policy in front of the authorize endpoint refuses a
  * request that lacks it (`lib/auth/mcpOAuthPolicy.ts`). The request that got
  * this far already passed that check, and there is exactly one value it can have
- * passed with, so that value is restored rather than read from the URL.
+ * passed with — the one resource its client may name (the gateway account
+ * resource for the gateway's site, MOTIR-12640; the MCP for every other client)
+ * — so that value is restored rather than read from the URL.
  */
 export function oauthAuthorizeNext(params: URLSearchParams): string | null {
   if (!isOAuthAuthorizeHandoff(params)) return null;
   const query = new URLSearchParams(params);
   for (const name of SIGNING_PARAMS) query.delete(name);
   query.delete('next');
-  query.set('resource', mcpResourceUrl());
+  query.set('resource', resourceUrlForClient(query.get('client_id')));
   const prompt = query
     .get('prompt')
     ?.split(' ')

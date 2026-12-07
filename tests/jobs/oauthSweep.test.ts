@@ -19,6 +19,8 @@ const { OAUTH_CLIENT_UNUSED_DAYS, OAUTH_SWEEP_MAX_BATCHES, oauthSweepService } =
   await import('@/lib/services/oauthSweepService');
 const { oauthConnectionsService } = await import('@/lib/services/oauthConnectionsService');
 const { connect, exchange, pkce, registeredClientId } = await import('../helpers/oauthFlow');
+const { GATEWAY_SITE_CLIENT_ID } = await import('@/lib/oauth/config');
+const { createTestUser } = await import('../fixtures/userFixtures');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PAST = () => new Date(Date.now() - 60_000);
@@ -158,6 +160,77 @@ describe('oauthSweepService.sweep', () => {
     expect(left).toEqual([young, live.clientId].sort());
     expect(left).not.toContain(stale);
     expect(await adminDb.apiToken.count({ where: { id: live.connectionId } })).toBe(1);
+  });
+
+  it('keeps the gateway site’s client whatever its age, and its live tokens; sweeps its expired ones (MOTIR-12640)', async () => {
+    const person = await createTestUser();
+    await adminDb.oauthClient.create({
+      data: {
+        clientId: GATEWAY_SITE_CLIENT_ID,
+        name: 'Motir Gateway',
+        redirectUris: ['https://gateway.example/auth/motir/callback'],
+        skipConsent: true,
+        createdAt: new Date(Date.now() - (OAUTH_CLIENT_UNUSED_DAYS + 90) * DAY_MS),
+      },
+    });
+    const stale = await client(OAUTH_CLIENT_UNUSED_DAYS + 1);
+    // The gateway's grants carry no connection by design: live ones stay.
+    const liveRefresh = await adminDb.oauthRefreshToken.create({
+      data: {
+        token: uid('rt'),
+        clientId: GATEWAY_SITE_CLIENT_ID,
+        userId: person.id,
+        expiresAt: FUTURE(),
+        scopes: ['offline_access'],
+      },
+    });
+    const liveAccess = await adminDb.oauthAccessToken.create({
+      data: {
+        token: uid('at'),
+        clientId: GATEWAY_SITE_CLIENT_ID,
+        userId: person.id,
+        refreshId: liveRefresh.id,
+        expiresAt: FUTURE(),
+        scopes: ['offline_access'],
+      },
+    });
+    await adminDb.oauthRefreshToken.create({
+      data: {
+        token: uid('rt'),
+        clientId: GATEWAY_SITE_CLIENT_ID,
+        userId: person.id,
+        expiresAt: PAST(),
+        scopes: ['offline_access'],
+      },
+    });
+    await adminDb.oauthAccessToken.create({
+      data: {
+        token: uid('at'),
+        clientId: GATEWAY_SITE_CLIENT_ID,
+        userId: person.id,
+        expiresAt: PAST(),
+        scopes: ['offline_access'],
+      },
+    });
+    // Another client's connectionless token is still dead weight.
+    const other = await client();
+    await adminDb.oauthAccessToken.create({
+      data: {
+        token: uid('at'),
+        clientId: other,
+        userId: person.id,
+        expiresAt: FUTURE(),
+        scopes: [],
+      },
+    });
+
+    const result = await oauthSweepService.sweep();
+    expect(result).toMatchObject({ refreshTokens: 1, accessTokens: 2, clients: 1 });
+    const left = (await adminDb.oauthClient.findMany()).map((c) => c.clientId).sort();
+    expect(left).toEqual([GATEWAY_SITE_CLIENT_ID, other].sort());
+    expect(left).not.toContain(stale);
+    expect((await adminDb.oauthRefreshToken.findMany()).map((t) => t.id)).toEqual([liveRefresh.id]);
+    expect((await adminDb.oauthAccessToken.findMany()).map((t) => t.id)).toEqual([liveAccess.id]);
   });
 
   it('a second run in a row deletes nothing', async () => {

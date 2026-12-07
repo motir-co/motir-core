@@ -100,6 +100,24 @@ import { AuthLanguageControl } from '@/components/i18n/AuthLanguageControl';
  * flow (no fold cost), above the wash and under everything else. It comes after
  * the `<header>`, which stays the first child. The card carries `id="auth-card"`
  * because that is what the lines gather around.
+ *
+ * THE WAY BACK TO THE GATEWAY shares the logo's row (Story MOTIR-12632 ·
+ * Subtask MOTIR-12644, `design/auth/sign-in--gateway-arrival.mock.html`). A page
+ * that renders a direct child marked `data-auth-way-back` turns the card into a
+ * wrapping row: the logo and the way back share the first line (the way back
+ * pushed right by its own `ml-auto`), and every other child takes a full line,
+ * so the page reads exactly as before below it. A translation too long to fit
+ * beside the logo wraps the way back onto its own line, still right-aligned. A
+ * page that renders no such child is untouched: every rule is scoped to it.
+ *
+ * THE LOGO IS NOT A LINK FOR THAT ARRIVAL (Subtask MOTIR-12647). This frame is
+ * not given the page's query, so it cannot know who arrived; sign-in and sign-up
+ * do, on the server. When they show the gateway look they draw `UnlinkedLogo`
+ * (marked `data-auth-unlinked-logo`) as the card's first child, and the frame
+ * hides its own linked logo with the same kind of rule as `data-auth-wide`'s.
+ * `display:none` takes the link out of the tab order and the accessibility tree
+ * and removes its gap, so the unlinked logo sits exactly where the linked one
+ * did. Every other page in the frame keeps the linked logo.
  */
 export default async function AuthLayout({ children }: { children: ReactNode }) {
   const t = await getTranslations('auth');
@@ -121,7 +139,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
             `has-…:[&_…]` pair so what it compiles to is not in doubt. */}
         <div
           id="auth-card"
-          className="flex flex-col gap-8 rounded-(--radius-card) bg-(--el-page-bg) px-(--spacing-card-padding) py-10 shadow-(--shadow-elevated) [&:has([data-auth-wide])_[data-brand-lockup]]:hidden sm:px-10 has-[[data-auth-wide]]:py-(--spacing-card-padding-16) sm:has-[[data-auth-wide]]:px-8 has-[[data-auth-wide=consent]]:px-(--spacing-card-padding-16) has-[[data-auth-wide=consent]]:pb-0!"
+          className="flex flex-col gap-8 rounded-(--radius-card) bg-(--el-page-bg) px-(--spacing-card-padding) py-10 shadow-(--shadow-elevated) [&:has([data-auth-wide])_[data-brand-lockup]]:hidden sm:px-10 has-[[data-auth-wide]]:py-(--spacing-card-padding-16) sm:has-[[data-auth-wide]]:px-8 has-[[data-auth-wide=consent]]:px-(--spacing-card-padding-16) has-[[data-auth-wide=consent]]:pb-0! [&:has(>[data-auth-way-back])]:flex-row [&:has(>[data-auth-way-back])]:flex-wrap [&:has(>[data-auth-way-back])]:items-center [&:has(>[data-auth-way-back])]:gap-x-4 [&:has(>[data-auth-way-back])>:not([data-brand-lockup],[data-auth-unlinked-logo],[data-auth-way-back])]:basis-full [&:has(>[data-auth-unlinked-logo])>[data-brand-lockup]]:hidden"
         >
           {/* Decorative glyph + visible wordmark, so the link takes its name
               from the text and carries NO `aria-label` — §8's "never both". */}

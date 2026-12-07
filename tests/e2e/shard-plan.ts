@@ -666,6 +666,12 @@ export const SPEC_COST_SECONDS: Readonly<Record<string, number>> = {
   // the viewer's look. Rounded UP; re-measure from its first green bulk leg.
   'folders-tidy.spec.ts': 30.0,
   'github.spec.ts': 8.3,
+  // Story MOTIR-12632 · MOTIR-12647 — ESTIMATED for its first run: six tests
+  // that only open sign-in, sign-up and reset-password (no sign-up, no seeding,
+  // no reset hook), two of them at two widths. Replace from the first green bulk
+  // artifact that includes it.
+  'gateway-sign-in-logo.spec.ts': 10.0,
+  'gateway-sign-in.spec.ts': 140.0,
   'general-attachment.spec.ts': 8.0,
   'gitlab.spec.ts': 6.1,
   // MOTIR-7134 — /code for a repository refused for size. Measured LOCALLY (6 tests,

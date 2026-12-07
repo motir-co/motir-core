@@ -15,6 +15,7 @@ asset was drawn.
 | **OAuth consent**                     | **`oauth-consent.mock.html`** (HTML mock)                        | The page an MCP client’s browser redirect lands on (Story MOTIR-6973 · MOTIR-6980): the app asking and where it returns, one workspace, all projects or one, the grant in the token picker’s columns, Approve / Deny, and the signed-out, no-workspace, invalid-request, approved and denied states. **Gates MOTIR-6985.** See § OAuth consent.                                                                                                            |
 | **OAuth consent — pinned action bar** | **`oauth-consent--sticky-actions.mock.html`** (HTML mock, delta) | MOTIR-7379: the consent card widens to 64rem in two panes, and the summary + Deny + Approve and connect move into a bar pinned to the bottom of the viewport. Amends § OAuth consent. **Gates MOTIR-7380.** See § OAuth consent — the pinned action bar.                                                                                                                                                                                                   |
 | **Language control**                  | **`auth-frame--language-control.mock.html`** (HTML mock, delta)  | MOTIR-7746: one language `Combobox` in the `(auth)` frame's top-right corner, on the wash and outside the card, so every signed-out route inherits it at zero card height — rest, open (the eleven endonyms), switched, pending, failed, sign-up, invite arrival, `/device` signed out and wide confirm, mobile, dark. Amends § The frame every screen inherits. **Gates the build card.** See § The language control on the signed-out frame.             |
+| **Gateway arrival**                   | **`sign-in--gateway-arrival.mock.html`** (HTML mock, delta)      | Sign-in and sign-up for a person who pressed "Continue with Motir" on the gateway's website: the destination, the gateway heading and line, the link between the pages in that line, the way back on every step and two-factor view, the logo without its link, phone width, the way in and the two ways out. Amends §§ 01, 02, 03 and The frame every screen inherits. See § Sign-in and sign-up for a person arriving from Motir Gateway.                |
 | CLI hand-off                          | `../cli-connect/cli-connect.mock.html`                           | `/device` and the banner it adds to the sign-in card. Drawn later, in its own area — this file does not re-specify it.                                                                                                                                                                                                                                                                                                                                     |
 | Brand lockup                          | `../brand/brand-mark.mock.html` §7b                              | The `BrandMark` the `(auth)` card renders top-left. Supersedes this asset's "P" tile (see the ledger below).                                                                                                                                                                                                                                                                                                                                               |
 
@@ -2117,3 +2118,177 @@ strings; icons are the installed `lucide-react` paths; the BrandMark is `WAVE_BA
 Google mark is `GoogleButton`'s own four-colour asset (the one raw-hue exception
 `passkey-sign-in.mock.html` records). Rendered and measured in headless Chromium; no image is
 part of the asset.
+
+## Sign-in and sign-up for a person arriving from Motir Gateway
+
+**Design system: Motir Design (branch a).** Files read: `package.json` (depends on
+`"@motir/design-system": "workspace:*"`), `app/globals.css` (imports
+`@motir/design-system/theme.css`), `packages/design-system/package.json` (version **0.24.1**,
+exports `@motir/design-system/mock`), and the axes the shipped mocks in this tree are drawn at
+(`data-style="warm-editorial"`, `data-palette="motir"`, `data-type="motir"`). Both checks hold, so
+the mock is built with `renderMock` at those axes, on a full-width board.
+
+**Asset:** `sign-in--gateway-arrival.mock.html` (HTML mock, a DELTA, 25 panels). **Amends**
+§ _01 — Sign-in · desktop · step 1 (email)_, § _02 — Sign-in · desktop · step 2 (password)_,
+§ _03 — Sign-up · desktop_ and § _The frame every screen inherits_ above, for one arrival only:
+a person who pressed "Continue with Motir" on the gateway's website while signed out of Motir.
+It builds on, and does not redraw, `two-factor-challenge.mock.html` (the two-factor step),
+`passkey-sign-in.mock.html` (the passkey button) and `legal-agreement.mock.html` (the terms and
+privacy notice, and its absence on a Motir that publishes no documents). No existing mock or
+export is edited. Every other arrival, a person connecting an MCP client included, keeps the
+pages as they ship.
+
+**How it was drawn.** The panels compose the shipped parts, not copies of them: `AuthShell`,
+`IdeaCarried`, `OrDivider` and `FormAlert` from `app/(auth)/_components/AuthShell.tsx`,
+`GoogleButton`, `PasskeySignInButton`, the frame's `AuthLanguageControl`, `BrandMark` from
+`@motir/brand`, and `Button`, `Input` and `Checkbox` from the design system, rendered through
+`renderMock` with `messages/en.json`. The email recap, the two-factor method rows and foot link
+and the sign-up notice are the shipped class strings of `SignInCard`, `SignUpCard` and
+`TwoFactorChallenge`, which keep that markup private. The frame is `app/(auth)/layout.tsx`'s;
+the wave behind the card is drawn on a canvas at run time and is not in a static mock. Nothing
+here is a new component: every part exists, and the design system needs no addition.
+
+### What changes, element by element
+
+| Element           | What it is                                                                                       | Colour (`--el-*`)                                                                                                         | Shape                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| The Motir logo    | `BrandMark` at 28px, top-left of the card as today, in a `span`: **not a link** for this arrival | as shipped (`@motir/brand`)                                                                                               | —                                                   |
+| The way back      | an `a` to the gateway, right end of the logo's row: `ArrowLeft` 16px (`aria-hidden`) + its words | `--el-text-secondary` (6.80:1 on the card); hover `--el-text` + underline; focus ring `--focus-ring-color`                | text-sm medium · `--radius-control` (focus ring)    |
+| The heading       | `AuthShell`'s `h1`, unchanged in style                                                           | `--el-text`                                                                                                               | as shipped                                          |
+| The line under it | `AuthShell`'s subhead, ending with the link between the two pages                                | sentence `--el-text-muted` (4.54:1 on the white card); the question `--el-text`; the link `--el-link` medium              | text-base                                           |
+| The destination   | the shipped `IdeaCarried`, first in the card body under the heading, on every step and view      | label `--el-text-secondary`; value `--el-text`, the product name semibold; fill `--el-surface-soft`, border `--el-border` | `--radius-input` · `--spacing-input-x` (as shipped) |
+| The notice        | the shipped sign-up notice, at the foot of both sign-up steps                                    | as shipped                                                                                                                | as shipped                                          |
+
+**Gone for this arrival:** "Welcome back!", "Welcome to Motir!", both "turn any product idea into
+reality" lines, the "Have a project idea? / Plan with AI" block on sign-in, and the in-form
+"Don't have an account? Sign up" and "Already have an account? Log in" lines, whose links move
+into the line under the heading (below). Everything else is as it ships: Google, passkey, the
+email and password fields, "Use a different email", "Edit", "Forgot password?", "Sign in instead
+→", the two-factor step's four views with their own headings, the language control and the wash.
+
+### The new English strings
+
+| Element                 | Page                      | en                                                                                                                      |
+| ----------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| The way back            | both, every step and view | `Back to Motir Gateway`                                                                                                 |
+| The destination — label | both, every step and view | `Continuing to`                                                                                                         |
+| The destination — value | both, every step and view | `<b>Motir Gateway</b>, a Motir product`                                                                                 |
+| The heading             | sign-in                   | `Sign in to continue`                                                                                                   |
+| The line under it       | sign-in                   | `Use your Motir account, and you’ll go on to Motir Gateway. New to Motir? <link>Create an account</link>`               |
+| The heading             | sign-up                   | `Create your Motir account`                                                                                             |
+| The line under it       | sign-up                   | `One account works on Motir and Motir Gateway, and you’ll go on there next. Have a Motir account? <link>Sign in</link>` |
+
+"Motir Gateway" is the name the gateway's own interface uses. The words say the gateway is Motir's
+own ("a Motir product") and that the account is a Motir account; none says an app is connecting,
+asks for approval, or mentions workspaces, projects, ideas or planning. The sign-in heading
+suits a person who has never been to Motir, so it does not welcome anyone back. The shipped
+strings on these pages (errors, the two-factor copy, "Signing in…", "Creating account…", "Waiting
+for your browser…") are reused unchanged.
+
+### Why the link between the pages lives in the line under the heading
+
+Everyone from the gateway arrives on sign-in, and many have no Motir account. Today's link sits
+under Continue, at the end of the form. Measured in Chromium against this mock at 375 × 667
+(panel E1): with the destination added and the "Plan with AI" block gone, Continue already ends
+at **697px**, so a link under it would be below the fold. In the line under the heading,
+"Create an account" ends at **281px**. Sign-up mirrors it ("Have a Motir account? Sign in", ending
+at 350px on E2), so the two pages answer the same question in the same place. Each page then
+carries the link once; the in-form line is not drawn beside it. The line stays the same on every
+step of its page, so the password steps keep the link too.
+
+### Why the destination is `IdeaCarried`
+
+It reads well there, and it is the only form that works on every step. The two-factor views keep
+their own headings ("Two-step verification", "Try another way", "Check your email", "Use a
+recovery code"), so the destination cannot live in the heading or the line; it needs an element
+of its own, the same on all eight steps and views. `IdeaCarried` is already this card's way of
+saying "what you are carrying through sign-in" (an idea, a device code, an app), and the
+destination is the fifth such thing. It costs 66px in the card body and nothing on the frame.
+It sits after the heading and line and before any message, so a failure message (B3, C2, D3)
+still appears at the top of the form, where it ships.
+
+### The way back
+
+**One place:** the right end of the logo's row, on every step of both pages and every view of the
+two-factor step, at every width (panels B to E). It costs no height: the row is the logo's own,
+28px tall. At 375px the logo (88px) and the way back (173px) fill the 279px row with 16px between
+them; a translation longer than that wraps the way back onto its own line under the logo, right
+aligned (`flex-wrap`, `justify-between`), and never shrinks the logo.
+
+**One wording:** `Back to Motir Gateway`, which names where it leads.
+
+**Weaker than the main button, and not a step back.** It has no fill and no border, is grey
+(`--el-text-secondary`), and sits outside the form. The links that go back one step ("Use a
+different email", "Edit", "Back to the code", "Try another way") are inside the form, in the link
+colour, and none names a place. So nothing about it reads as "previous step".
+
+**While a form is submitting** (B4, B7, D6) it looks and works as at rest. Leaving is always
+allowed: abandoning a sign-in in flight costs nothing, and trapping a person on a page they
+want to leave is worse than a sign-in that completes after they left.
+
+**Where it leads** is the gateway's own sign-in page, still signed out (panel F, 3b). What the
+link sends to the gateway is not this design.
+
+### The Motir logo
+
+Drawn at the top of the card as today, but **not a link for a person from the gateway**. Today
+it leads to Motir's front page, which sends a signed-out person back to the ordinary sign-in and
+loses their way to the gateway. The way back is their one way out.
+
+### The way in and the ways out
+
+- **In (panel A):** the "Continue with Motir" button on the gateway's sign-in page. It is drawn
+  only as the place the person comes from; the gateway's website designs its own button.
+- **Out, signed in (panel F, 3a):** the gateway, with the person signed in through their Motir
+  account.
+- **Out, the way back (panel F, 3b):** the gateway's sign-in page, nothing signed in.
+
+### Panels
+
+| #     | What it shows                                                                                         |
+| ----- | ----------------------------------------------------------------------------------------------------- |
+| A     | The way in: "Continue with Motir" on the gateway's sign-in page                                       |
+| B1    | Sign-in, email step, as the person arrives                                                            |
+| B2    | Sign-in, loading: the gateway heading, line and destination before the form appears                   |
+| B3    | Sign-in, a Google sign-in that did not finish                                                         |
+| B4    | Sign-in, waiting for a passkey                                                                        |
+| B5–B7 | Sign-in, password step; after a wrong password; signing in                                            |
+| C1–C5 | Two-factor: the authenticator code; after a wrong code; other ways; emailed code; recovery code       |
+| D1    | Sign-up, email step                                                                                   |
+| D2    | Sign-up, loading (the notice is already there, as it ships)                                           |
+| D3    | Sign-up, a Google sign-up that did not finish                                                         |
+| D4    | Sign-up, an email that already has an account                                                         |
+| D5–D6 | Sign-up, password step; creating the account                                                          |
+| D7    | Sign-up on a Motir that publishes no terms or privacy documents                                       |
+| E1–E4 | Phone, 375 × 667 with the fold drawn: sign-in email, sign-up email, sign-up password, two-factor code |
+| F     | The two ways out                                                                                      |
+
+**Loading.** Both pages render their `Suspense` fallback with the gateway heading, line and
+destination (B2, D2). The tracker's heading is never painted for this arrival, not even for a
+frame.
+
+### Accessibility
+
+- **Tab order:** the language control (frame), then **the way back**, then the controls of the
+  card body in their shipped order (the link in the line under the heading first, then Google,
+  passkey, email, Continue on sign-in's email step). The way back is first in the card because it
+  is first on screen; visual and DOM order agree.
+- **First focus stays on the field.** The email field (and on later steps the password or code
+  field) keeps its shipped `autoFocus`, so a person who starts typing types into the form. The way
+  back is reached by Shift+Tab or by tabbing from the top, never focused on load.
+- **The way back's name** is its visible text, "Back to Motir Gateway"; the arrow is
+  `aria-hidden`. It is a link, because it navigates.
+- **The destination** is read in order after the heading and the line: "Continuing to, Motir
+  Gateway, a Motir product". It is not a live region and not an alert; it is part of the page.
+- **The logo** is plain content (the lockup's visible wordmark, "Motir"), not a link, so it is no
+  longer a tab stop.
+- **Contrast:** every new ink sits on the white card: `--el-text-secondary` 6.80:1,
+  `--el-text-muted` 4.54:1 (the shipped subhead, on the card only), `--el-link` and `--el-text`.
+  Nothing new is drawn on the wash.
+
+### Not this design
+
+Building the pages, translating the words, carrying the sign-in request between the pages, and
+what the way back sends to the gateway. The password reset pages and the two-factor set-up screen
+keep their shipped look. A person already signed in to Motir, and a suspended person, see no new
+Motir page.

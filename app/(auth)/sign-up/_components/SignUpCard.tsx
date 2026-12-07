@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { Mail, Lock, Eye, EyeOff, ExternalLink } from 'lucide-react';
@@ -10,12 +9,24 @@ import { Input } from '@/components/ui/Input';
 import { signUp } from '@/lib/auth/client';
 import { AuthShell, OrDivider, FormAlert, IdeaCarried } from '../../_components/AuthShell';
 import { GoogleButton } from '../../_components/GoogleButton';
+import { AuthPageLink } from '../../_components/AuthPageLink';
+import {
+  GatewayDestination,
+  GatewaySubhead,
+  GatewayWayBack,
+  useGatewayHeadline,
+  type GatewayArrival,
+} from '../../_components/GatewayArrival';
 import {
   SIGN_UP_PATH,
   oauthErrorCallbackURL,
   oauthErrorMessageKey,
 } from '@/lib/auth/oauthErrorReturn';
 import { isOnboardingDestination, resolvePostAuthDestination } from '@/lib/navigation/landing';
+import {
+  pendingGatewayRequest,
+  type PendingGatewayRequest,
+} from '@/lib/oauth/pendingGatewayRequest';
 
 /**
  * Sign-up. Two-step, following mockup 03 + the Clay pattern.
@@ -58,18 +69,41 @@ import { isOnboardingDestination, resolvePostAuthDestination } from '@/lib/navig
  */
 export type LegalLinks = { termsUrl: string; privacyUrl: string } | null;
 
-export function SignUpCard({ legal }: { legal: LegalLinks }) {
+export function SignUpCard({
+  legal,
+  gateway = null,
+}: {
+  legal: LegalLinks;
+  /**
+   * A person from Motir Gateway's website (Story MOTIR-12632 · Subtask
+   * MOTIR-12644, design `design/auth/sign-in--gateway-arrival.mock.html`): the
+   * way back on the logo row, the gateway's heading and destination on both
+   * steps, and the legal notice kept. Decided by the server shell; null for
+   * every other arrival, which is as today.
+   */
+  gateway?: GatewayArrival | null;
+}) {
   return (
-    <Suspense fallback={<SignUpShell legal={legal} />}>
-      <SignUpForm legal={legal} />
-    </Suspense>
+    <>
+      {/* A direct child of the card, outside Suspense, so the layout puts it on
+          the logo's row and it is there before the form has loaded. */}
+      {gateway ? <GatewayWayBack href={gateway.wayBackUrl} /> : null}
+      <Suspense fallback={<SignUpShell legal={legal} gateway={gateway} />}>
+        <SignUpForm legal={legal} gateway={gateway} />
+      </Suspense>
+    </>
   );
 }
 
-function SignUpShell({ legal }: { legal: LegalLinks }) {
+function SignUpShell({ legal, gateway }: { legal: LegalLinks; gateway: GatewayArrival | null }) {
   const t = useTranslations('auth');
+  const gatewayHeadline = useGatewayHeadline('signUp');
   return (
-    <AuthShell headline={t('welcomeToMotir')} subhead={t('signUpSubhead')}>
+    <AuthShell
+      headline={gateway ? gatewayHeadline : t('welcomeToMotir')}
+      subhead={gateway ? <GatewaySubhead page="signUp" gateway={gateway} /> : t('signUpSubhead')}
+    >
+      {gateway ? <GatewayDestination /> : null}
       <div className="flex flex-col gap-5" aria-hidden />
       {/* The notice renders in the Suspense fallback too, so it is present from
           the first paint rather than appearing when the form resolves. It is the
@@ -79,8 +113,9 @@ function SignUpShell({ legal }: { legal: LegalLinks }) {
   );
 }
 
-function SignUpForm({ legal }: { legal: LegalLinks }) {
+function SignUpForm({ legal, gateway }: { legal: LegalLinks; gateway: GatewayArrival | null }) {
   const t = useTranslations('auth');
+  const gatewayHeadline = useGatewayHeadline('signUp');
   const router = useRouter();
   const searchParams = useSearchParams();
   // The post-auth landing: `/home`, the SAME destination sign-in defaults to
@@ -118,6 +153,12 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
     next: searchParams.get('next'),
     isRegistration: true,
   });
+  // The gateway's authorize request, when that is what `next` carries (Story
+  // MOTIR-12632 · Subtask MOTIR-12643). `callbackURL` is then that request —
+  // a given `next` wins over the onboarding landing — so a new account ends at
+  // the gateway's callback, never in onboarding. The links back to sign-in keep
+  // it, and a cancelled Google sign-up comes back here with it.
+  const gatewayRequest = pendingGatewayRequest(searchParams.get('next'));
   // ⚠️ THIS IS WHERE THE ONBOARDING DOOR NOW LANDS (MOTIR-4402), so this card is
   // the one that has to acknowledge the intent it is carrying. A visitor who
   // pressed "Have a project idea? · Plan with AI" on `/sign-in` arrives here
@@ -210,6 +251,15 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
         setSubmitting(false);
         return;
       }
+      // ⚠️ THE GATEWAY'S REQUEST IS OPENED BY THE BROWSER, ONCE. Loading it
+      // issues a code, so it is never an in-app navigation, which can fetch a
+      // route ahead; and a document load is what lets the authorize endpoint
+      // read the session cookie the sign-up just set. Every other destination is
+      // the in-app navigation it has always been.
+      if (gatewayRequest) {
+        window.location.assign(callbackURL);
+        return;
+      }
       router.push(callbackURL);
     } catch {
       setPageError(t('somethingWentWrong'));
@@ -218,7 +268,13 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
   }
 
   return (
-    <AuthShell headline={t('welcomeToMotir')} subhead={t('signUpSubhead')}>
+    <AuthShell
+      headline={gateway ? gatewayHeadline : t('welcomeToMotir')}
+      subhead={gateway ? <GatewaySubhead page="signUp" gateway={gateway} /> : t('signUpSubhead')}
+    >
+      {/* Where a person from the gateway is going, first in the body on both
+          steps (MOTIR-12644). */}
+      {gateway ? <GatewayDestination /> : null}
       {carryingOnboardingIntent ? (
         <IdeaCarried label={t('onboardingCarriedLabel')}>
           {t('onboardingCarriedSignUp')}
@@ -254,18 +310,28 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
           />
           {emailExists ? (
             <p className="-mt-2 font-sans text-sm text-(--el-text)">
-              <Link
-                href={{ pathname: '/sign-in' }}
+              <AuthPageLink
+                href="/sign-in"
+                request={gatewayRequest}
                 className="font-medium text-(--el-link) hover:text-(--el-link-pressed) focus-visible:outline-none focus-visible:underline"
               >
                 {t('signInInstead')}
-              </Link>
+              </AuthPageLink>
             </p>
           ) : null}
           <Button type="submit" variant="primary" size="lg" className="w-full">
             {t('continue')}
           </Button>
-          <FooterLink prompt={t('alreadyHaveAccount')} linkText={t('logIn')} href="/sign-in" />
+          {/* For a person from the gateway the way to sign-in is the line under
+              the heading, once per page (MOTIR-12644). */}
+          {gateway ? null : (
+            <FooterLink
+              prompt={t('alreadyHaveAccount')}
+              linkText={t('logIn')}
+              href="/sign-in"
+              request={gatewayRequest}
+            />
+          )}
         </form>
       ) : (
         <form onSubmit={onCreateAccount} className="flex flex-col gap-5" noValidate>
@@ -317,7 +383,16 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
             {submitting ? t('creatingAccount') : t('createAccount')}
           </Button>
 
-          <FooterLink prompt={t('alreadyHaveAccount')} linkText={t('logIn')} href="/sign-in" />
+          {/* For a person from the gateway the way to sign-in is the line under
+              the heading, once per page (MOTIR-12644). */}
+          {gateway ? null : (
+            <FooterLink
+              prompt={t('alreadyHaveAccount')}
+              linkText={t('logIn')}
+              href="/sign-in"
+              request={gatewayRequest}
+            />
+          )}
         </form>
       )}
 
@@ -409,20 +484,23 @@ function FooterLink({
   prompt,
   linkText,
   href,
+  request,
 }: {
   prompt: string;
   linkText: string;
   href: string;
+  request: PendingGatewayRequest | null;
 }) {
   return (
     <p className="font-sans text-sm text-(--el-text)">
       {prompt}{' '}
-      <Link
+      <AuthPageLink
         href={href}
+        request={request}
         className="font-medium text-(--el-link) hover:text-(--el-link-pressed) focus-visible:outline-none focus-visible:underline"
       >
         {linkText}
-      </Link>
+      </AuthPageLink>
     </p>
   );
 }

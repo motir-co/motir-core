@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { KeyRound, Mail, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -44,20 +44,34 @@ interface Props {
   email: string;
   /** Where to land once the second factor succeeds. */
   callbackURL: string;
+  /**
+   * Where a SUSPENDED person goes once the code is right and Motir refuses the
+   * session: the gateway's callback with `account_suspended` (Story MOTIR-12632
+   * · Subtask MOTIR-12643). Null keeps today's answer.
+   */
+  suspendedReturnURL?: string | null;
   /** What the sign-in said this account can answer with. */
   methods: string[];
   /** How long device trust lasts, for the checkbox's own words. */
   trustDeviceDays: number;
   /** Minutes an emailed code stays valid — the same constant the email states. */
   otpPeriodMinutes: number;
+  /**
+   * What the sign-in is carrying, drawn first in the body of every view — the
+   * gateway's destination for a person from Motir Gateway (Story MOTIR-12632 ·
+   * Subtask MOTIR-12644). Nothing for every other arrival.
+   */
+  carried?: ReactNode;
 }
 
 export function TwoFactorChallenge({
   email,
   callbackURL,
+  suspendedReturnURL = null,
   methods,
   trustDeviceDays,
   otpPeriodMinutes,
+  carried = null,
 }: Props) {
   const t = useTranslations('auth.twoFactor');
   const ta = useTranslations('auth');
@@ -90,6 +104,10 @@ export function TwoFactorChallenge({
             ? await twoFactor.verifyOtp({ code, trustDevice })
             : await twoFactor.verifyTotp({ code, trustDevice });
 
+      if (res.error?.code === 'ACCOUNT_SUSPENDED' && suspendedReturnURL) {
+        window.location.href = suspendedReturnURL;
+        return;
+      }
       if (res.error) {
         // ⚠️ EXCEPT A SUSPENDED ACCOUNT, which is not a wrong code (MOTIR-12630).
         // The account was suspended between the password and this step: the code
@@ -173,6 +191,7 @@ export function TwoFactorChallenge({
   if (view === 'choose') {
     return (
       <AuthShell headline={t('chooseTitle')} subhead={t('chooseSubtitle')}>
+        {carried}
         <div className="flex flex-col gap-3">
           {hasTotp ? (
             <AltMethod
@@ -215,6 +234,7 @@ export function TwoFactorChallenge({
             : t('subtitle')
       }
     >
+      {carried}
       <form
         className="flex flex-col gap-5"
         noValidate

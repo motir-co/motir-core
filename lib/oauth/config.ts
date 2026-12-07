@@ -1,7 +1,16 @@
 import { resolveBaseUrlTrimmed } from '@/lib/baseUrl';
 
-// Motir as an OAuth 2.1 authorization server for exactly ONE protected resource,
-// its MCP (Story MOTIR-6973 · Subtask MOTIR-6982). Every URL here is DERIVED from
+// Motir as an OAuth 2.1 authorization server (Story MOTIR-6973 · Subtask
+// MOTIR-6982) for TWO protected resources, each with its own clients:
+//
+//   - the MCP (`/api/mcp`), for every self-registered or URL-named client, after
+//     a person's consent on the workspace picker;
+//   - the gateway account resource (`/api/gateway`), for exactly ONE client, the
+//     Motir gateway's own site (`motir-gateway`, Story MOTIR-12632 · MOTIR-12640):
+//     "Continue with Motir" signs a person in there, with no consent screen.
+//
+// No client may ask for the other's resource (`lib/auth/mcpOAuthPolicy.ts`).
+// Every URL here is DERIVED from
 // `lib/baseUrl.ts` — the one module that owns the app's origin — so production,
 // a preview and `localhost` all answer about themselves without a new variable.
 
@@ -52,9 +61,33 @@ export const OAUTH_LOGIN_PAGE = '/sign-in';
  */
 export const OAUTH_SCOPES = ['offline_access'] as const;
 
-/** The MCP's canonical URI — the ONLY `resource` (RFC 8707) a token may name. */
+/** The MCP's canonical URI — the only `resource` (RFC 8707) a token for any
+ * client but the gateway's site may name. */
 export function mcpResourceUrl(): string {
   return `${resolveBaseUrlTrimmed()}${MCP_RESOURCE_PATH}`;
+}
+
+/** Where the gateway's account resource is served, relative to the origin. */
+export const GATEWAY_RESOURCE_PATH = '/api/gateway';
+
+/**
+ * The `client_id` of the Motir gateway's own site — the one client that signs a
+ * person in with "Continue with Motir" (MOTIR-12640). Fixed, not generated: the
+ * gateway is configured with it, and dynamic registration can never produce it
+ * (the provider generates every registered id at random, and a URL-named
+ * client's id is a URL).
+ */
+export const GATEWAY_SITE_CLIENT_ID = 'motir-gateway';
+
+/** The gateway account resource's canonical URI — the only `resource` a token
+ * for the gateway's site may name, and one no other client may. */
+export function gatewayResourceUrl(): string {
+  return `${resolveBaseUrlTrimmed()}${GATEWAY_RESOURCE_PATH}`;
+}
+
+/** The one `resource` the client `clientId` may ask for. */
+export function resourceUrlForClient(clientId: string | null | undefined): string {
+  return clientId === GATEWAY_SITE_CLIENT_ID ? gatewayResourceUrl() : mcpResourceUrl();
 }
 
 /**

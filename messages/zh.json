@@ -1253,6 +1253,17 @@
       "switching": "正在切换到{language}…",
       "failed": "无法切换语言。",
       "retry": "重试"
+    },
+    "gateway": {
+      "wayBack": "返回 Motir Gateway",
+      "carriedLabel": "即将前往",
+      "carriedValue": "<b>Motir Gateway</b>，Motir 旗下产品",
+      "signInHeadline": "登录以继续",
+      "signInSubhead": "使用你的 Motir 账户登录，之后将前往 Motir Gateway。",
+      "signInSwitch": "第一次使用 Motir？<link>创建账户</link>",
+      "signUpHeadline": "创建你的 Motir 账户",
+      "signUpSubhead": "一个账户即可使用 Motir 和 Motir Gateway，之后将前往那里。",
+      "signUpSwitch": "已有 Motir 账户？<link>登录</link>"
     }
   },
   "shell": {

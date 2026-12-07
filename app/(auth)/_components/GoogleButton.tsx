@@ -24,6 +24,14 @@ import { signIn } from '@/lib/auth/client';
  * The label is "Continue with Google" — Google's branding guidelines
  * approve this phrasing across both sign-in and sign-up flows, and using
  * one string keeps the component context-free.
+ *
+ * `errorCallbackURL` (Story MOTIR-12632 · Subtask MOTIR-12643) is where a
+ * cancelled or refused Google sign-in comes back to. Better-Auth adds
+ * `error=<code>` to it, so the page shows its shipped "did not finish" message,
+ * and for a suspended person the code is `ACCOUNT_SUSPENDED`. The cards pass it
+ * only for a gateway request — the page the person is on, with the request in
+ * `next` and no earlier error — so the request survives a failed attempt.
+ * Without it the library's own error page answers, as it does today.
  */
 export function GoogleButton({
   callbackURL,

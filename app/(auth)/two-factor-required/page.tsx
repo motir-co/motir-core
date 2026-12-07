@@ -11,6 +11,10 @@ import {
   TWO_FACTOR_TOTP_PERIOD_SECONDS,
   TWO_FACTOR_TRUST_DEVICE_MAX_AGE_SECONDS,
 } from '@/lib/auth/twoFactorConfig';
+import { GATEWAY_SITE_CLIENT_ID } from '@/lib/oauth/config';
+import { isGatewayAuthorizeDestination } from '@/lib/oauth/gatewaySignInReturn';
+import { GATEWAY_SITE_CLIENT_NAME } from '@/lib/oauth/gatewaySiteClient';
+import { oauthConnectionsService } from '@/lib/services/oauthConnectionsService';
 import { twoFactorPolicyService } from '@/lib/services/twoFactorPolicyService';
 import { twoFactorService } from '@/lib/services/twoFactorService';
 import { passkeyService } from '@/lib/services/passkeyService';
@@ -68,6 +72,9 @@ import { SignOutLink } from './_components/SignOutLink';
 // `server-only` module and take everything as props, so they are portable as
 // they stand: nothing had to move for this card.
 
+const CONTINUE_CLASSES =
+  'bg-(--el-accent) text-(--el-accent-text) hover:bg-(--el-accent-pressed) focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-background mt-2 inline-flex h-(--height-btn-md) items-center justify-center gap-2 self-start rounded-(--radius-btn) px-(--spacing-btn-x) font-sans text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2';
+
 export default async function TwoFactorRequiredPage({
   searchParams,
 }: {
@@ -95,6 +102,13 @@ export default async function TwoFactorRequiredPage({
   ]);
 
   const satisfied = requirement.compliant;
+  // The product a gateway sign-in returns to, by its registered name, or null
+  // for every other destination.
+  const gatewayReturn =
+    satisfied && isGatewayAuthorizeDestination(destination)
+      ? ((await oauthConnectionsService.clientDisplayName(GATEWAY_SITE_CLIENT_ID))?.name ??
+        GATEWAY_SITE_CLIENT_NAME)
+      : null;
 
   return (
     <section data-auth-wide className="flex flex-col gap-8">
@@ -124,13 +138,23 @@ export default async function TwoFactorRequiredPage({
             name outright. A LINK, not a router push, so it is the browser's
             navigation and works with a middle click. */}
         {satisfied ? (
-          <Link
-            href={destination}
-            className="bg-(--el-accent) text-(--el-accent-text) hover:bg-(--el-accent-pressed) focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-background mt-2 inline-flex h-(--height-btn-md) items-center justify-center gap-2 self-start rounded-(--radius-btn) px-(--spacing-btn-x) font-sans text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-          >
-            {t('continueTo', { destination })}
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
+          gatewayReturn ? (
+            // ⚠️ A PLAIN <a>, NOT A <Link>, FOR THE GATEWAY'S REQUEST (MOTIR-12641).
+            // The destination is the authorize endpoint, which answers with a
+            // redirect to the gateway's website carrying a code. A client-side
+            // navigation would fetch it as a React Server Component request and
+            // could not follow that redirect to another origin; the browser's
+            // own navigation does. The label names the product, not the path.
+            <a href={destination} className={CONTINUE_CLASSES}>
+              {t('continueTo', { destination: gatewayReturn })}
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </a>
+          ) : (
+            <Link href={destination} className={CONTINUE_CLASSES}>
+              {t('continueTo', { destination })}
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          )
         ) : null}
       </header>
 

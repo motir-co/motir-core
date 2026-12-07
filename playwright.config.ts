@@ -14,6 +14,7 @@ import {
   E2E_GITLAB_TOKEN_ENCRYPTION_KEY,
   E2E_GITLAB_WEBHOOK_SECRET,
 } from './tests/e2e/_helpers/gitlab-const';
+import { E2E_GATEWAY_SITE_ENV } from './tests/e2e/_helpers/gateway-site-const';
 import { legTestMatch } from './tests/e2e/shard-plan';
 import { NEXT_START_KEEP_ALIVE_FLAG } from './tests/e2e/_helpers/server-keep-alive';
 
@@ -157,6 +158,10 @@ process.env['MOTIR_FAKE_HOSTING_STATE_PATH'] ??= path.resolve(
 // worker (deploy) and the app server (forward) must share. Set on the RUNNER, so
 // the worker inherits them, and handed to the webServer below.
 process.env['MOTIR_PREVIEW_DOMAIN'] ??= 'preview.localhost';
+// Story MOTIR-12632: the gateway website's settings on the RUNNER too, not only
+// in the app server's env, because the runner starts the job worker (whose
+// clean-up job must see the same gateway client) and the specs' stand-in site.
+for (const [name, value] of Object.entries(E2E_GATEWAY_SITE_ENV)) process.env[name] ??= value;
 process.env['MOTIR_HOSTING_GATE_SIGNING_KEY'] ??= 'e2e-preview-gate-signing-key';
 process.env['MOTIR_HOSTING_ORIGIN_SECRET_KEY'] ??= 'e2e-preview-origin-secret-key';
 process.env['E2E_PREVIEW_TLS_PORT'] ??= '3093';
@@ -205,6 +210,10 @@ const APP_SERVER_ENV = {
   MOTIR_E2E_FAKE_ERROR_COUNT: '1',
   MOTIR_E2E_FAKE_DEPLOYMENT_STATUS: '1',
   MOTIR_E2E_FAKE_GATEWAY_STATUS: '1',
+  // Story MOTIR-12632: Motir Gateway's website as Motir's first-party sign-in
+  // client, so a spec can open sign-in as a person from the gateway. Loopback
+  // and test-only; nothing listens on the origin unless a spec starts it.
+  ...E2E_GATEWAY_SITE_ENV,
   AWS_EXECUTION_ENV: 'AWS_ECS_FARGATE',
   MOTIR_ECS_CLUSTER: 'motir-core',
   // MOTIR-2816: the SERVER's own connection, and nothing else in the run.

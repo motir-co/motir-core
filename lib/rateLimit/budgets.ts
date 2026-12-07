@@ -45,6 +45,17 @@ export const DEFAULT_OAUTH_REGISTER_RATE_LIMIT_WINDOW_MS = 60_000;
 export const DEFAULT_OAUTH_TOKEN_RATE_LIMIT = 300;
 export const DEFAULT_OAUTH_TOKEN_RATE_LIMIT_WINDOW_MS = 60_000;
 
+/**
+ * The gateway website's own shares (MOTIR-12641). Every person who signs in to
+ * the website renews and signs out through ONE server, so these are sized for a
+ * whole population behind one caller rather than for one address: a request
+ * counts here only when it proves the website's client secret.
+ */
+export const DEFAULT_GATEWAY_TOKEN_RATE_LIMIT = 600;
+export const DEFAULT_GATEWAY_TOKEN_RATE_LIMIT_WINDOW_MS = 60_000;
+export const DEFAULT_GATEWAY_REVOKE_RATE_LIMIT = 600;
+export const DEFAULT_GATEWAY_REVOKE_RATE_LIMIT_WINDOW_MS = 60_000;
+
 /** Unauthenticated public writes: tighter than auth — no account stands behind them. */
 export const DEFAULT_PUBLIC_WRITE_RATE_LIMIT = 10;
 export const DEFAULT_PUBLIC_WRITE_RATE_LIMIT_WINDOW_MS = 60_000;
@@ -246,6 +257,26 @@ export function oauthTokenBudget(): RateLimitBudget {
     'MOTIR_OAUTH_TOKEN_RATE_LIMIT_WINDOW_MS',
     DEFAULT_OAUTH_TOKEN_RATE_LIMIT,
     DEFAULT_OAUTH_TOKEN_RATE_LIMIT_WINDOW_MS,
+  );
+}
+
+/** The gateway website's token share: code exchanges and renewals it proves. */
+export function gatewayTokenBudget(): RateLimitBudget {
+  return budget(
+    'MOTIR_GATEWAY_TOKEN_RATE_LIMIT',
+    'MOTIR_GATEWAY_TOKEN_RATE_LIMIT_WINDOW_MS',
+    DEFAULT_GATEWAY_TOKEN_RATE_LIMIT,
+    DEFAULT_GATEWAY_TOKEN_RATE_LIMIT_WINDOW_MS,
+  );
+}
+
+/** The gateway website's revoke share: the sign-outs it proves. */
+export function gatewayRevokeBudget(): RateLimitBudget {
+  return budget(
+    'MOTIR_GATEWAY_REVOKE_RATE_LIMIT',
+    'MOTIR_GATEWAY_REVOKE_RATE_LIMIT_WINDOW_MS',
+    DEFAULT_GATEWAY_REVOKE_RATE_LIMIT,
+    DEFAULT_GATEWAY_REVOKE_RATE_LIMIT_WINDOW_MS,
   );
 }
 

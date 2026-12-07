@@ -11,6 +11,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { config as loadEnv } from 'dotenv';
+import { e2eGatewaySiteEnv } from './tests/e2e/_helpers/gateway-site-const';
 import {
   E2E_GITHUB_APP_SLUG,
   E2E_GITHUB_CLIENT_ID,
@@ -483,6 +484,12 @@ process.env['MOTIR_FAKE_EXEC_URL'] ??= `http://127.0.0.1:${TERMINAL_HOST_PORT}/e
 // it the run in the agent would report to localhost:3000.
 process.env['MOTIR_BASE_URL'] ??= BASE_URL;
 
+// Story MOTIR-12632: Motir Gateway's website as Motir's first-party sign-in
+// client, on this lane's own stand-in port. Set on the RUNNER (which starts the
+// job worker and the stand-in site) and handed to the app server below.
+const GATEWAY_SITE_ENV = e2eGatewaySiteEnv('acceptance');
+for (const [name, value] of Object.entries(GATEWAY_SITE_ENV)) process.env[name] ??= value;
+
 /** The Studio App's credentials. The private key is GENERATED per run rather than
  *  committed: `createAppJwt` really signs RS256 with it (the shipped path runs
  *  unchanged), and a PEM in the repo is a secret-scanner finding for no benefit.
@@ -513,6 +520,7 @@ const { privateKey: E2E_USER_APP_PRIVATE_KEY } = generateKeyPairSync('rsa', {
  * keys of it a webhook handler reads, and nothing else.
  */
 const APP_SERVER_ENV = {
+  ...GATEWAY_SITE_ENV,
   // MOTIR-1682: production-harness flag — re-relaxes the NODE_ENV=production
   // test seams the prod server trips (see lib/e2eProdHarness.ts). Test-only,
   // never a real deploy.

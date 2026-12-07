@@ -1253,6 +1253,17 @@
       "switching": "{language}(으)로 전환하는 중…",
       "failed": "언어를 변경할 수 없습니다.",
       "retry": "다시 시도"
+    },
+    "gateway": {
+      "wayBack": "Motir Gateway로 돌아가기",
+      "carriedLabel": "이동할 곳",
+      "carriedValue": "Motir 제품인 <b>Motir Gateway</b>",
+      "signInHeadline": "계속하려면 로그인하세요",
+      "signInSubhead": "Motir 계정을 사용하면 이어서 Motir Gateway로 이동합니다.",
+      "signInSwitch": "Motir가 처음이신가요? <link>계정 만들기</link>",
+      "signUpHeadline": "Motir 계정 만들기",
+      "signUpSubhead": "계정 하나로 Motir와 Motir Gateway를 모두 사용할 수 있으며, 이어서 그곳으로 이동합니다.",
+      "signUpSwitch": "Motir 계정이 있으신가요? <link>로그인</link>"
     }
   },
   "shell": {

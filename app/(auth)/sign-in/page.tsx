@@ -2,8 +2,10 @@ import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import { resolvePostAuthDestination } from '@/lib/navigation/landing';
 import { authorizeNextClientId, oauthAuthorizeNext } from '@/lib/oauth/authorizeReturn';
+import { gatewayArrival, gatewaySuspendedReturnUrl } from '@/lib/oauth/gatewaySignInReturn';
 import { oauthConnectionsService } from '@/lib/services/oauthConnectionsService';
 import { PREVIEW_ACCESS_PATH, previewHostOf } from '@/lib/preview/gate';
+import { UnlinkedLogo } from '../_components/UnlinkedLogo';
 import { SignInCard } from './_components/SignInCard';
 
 /**
@@ -57,6 +59,22 @@ import { SignInCard } from './_components/SignInCard';
  * `/sign-in?next=/api/auth/oauth2/authorize?…`: after sign-in the card's document
  * navigation lands on the authorize endpoint, which re-validates the request
  * with the new session and continues to consent (`lib/oauth/authorizeReturn.ts`).
+ *
+ * ⚠️ A SUSPENDED PERSON FROM THE GATEWAY IS SENT BACK THERE (Story MOTIR-12632 ·
+ * Subtask MOTIR-12643). A Google sign-in Motir refuses comes back here with
+ * `error=ACCOUNT_SUSPENDED`; with the gateway's request in `next` the page sends
+ * the person to the gateway's callback with `account_suspended` before it draws
+ * anything, and the card gets the same address for the password, passkey and
+ * two-factor refusals. With no address — another arrival, or the gateway not
+ * configured — the page is what it is today.
+ *
+ * ⚠️ AND IT WEARS THE GATEWAY'S LOOK (Subtask MOTIR-12644, design
+ * `design/auth/sign-in--gateway-arrival.mock.html`). `gatewayArrival` is the one
+ * rule: the gateway's request in `next` AND a way back to build from its
+ * registered callback. It is decided here, not in the card, so the loading
+ * state the server sends already shows the gateway's heading. That arrival is an
+ * authorize request too, but the card names Motir Gateway its own way, so the
+ * generic "Connecting an app" lookup is skipped for it.
  */
 export default async function SignInPage({
   searchParams,
@@ -67,6 +85,9 @@ export default async function SignInPage({
 
   const oauthNext = oauthAuthorizeNext(toSearchParams(params));
   if (oauthNext) redirect(`/sign-in?${new URLSearchParams({ next: oauthNext }).toString()}`);
+
+  const suspendedReturn = gatewaySuspendedReturnUrl(params.next);
+  if (suspendedReturn && first(params.error) === 'ACCOUNT_SUSPENDED') redirect(suspendedReturn);
 
   const session = await getSession();
   const hasDraft =
@@ -79,7 +100,8 @@ export default async function SignInPage({
   // The app an authorize request is waiting on, named on the card (design
   // `design/auth/oauth-consent.mock.html` Panel 5). `null` = not an OAuth return.
   const next = Array.isArray(params.next) ? params.next[0] : params.next;
-  const oauthClientId = authorizeNextClientId(next);
+  const gateway = gatewayArrival(params.next);
+  const oauthClientId = gateway ? null : authorizeNextClientId(next);
   // An unknown client reads as an unnamed, unverified one: nothing vouches for it.
   const oauthApp = oauthClientId
     ? ((await oauthConnectionsService.clientDisplayName(oauthClientId)) ?? {
@@ -88,12 +110,25 @@ export default async function SignInPage({
       })
     : null;
 
-  return (
+  const card = (
     <SignInCard
       sessionActive={Boolean(session)}
       oauthApp={oauthApp}
       previewHost={previewHostOfNext(next)}
+      gatewaySuspendedReturnURL={suspendedReturn}
+      gateway={gateway}
     />
+  );
+  // The logo is not a link for a gateway arrival (MOTIR-12647). Drawn here, in
+  // front of the card component, so its loading state, both steps and every
+  // two-factor view keep it; the frame hides its own linked logo.
+  return gateway ? (
+    <>
+      <UnlinkedLogo />
+      {card}
+    </>
+  ) : (
+    card
   );
 }
 
@@ -107,6 +142,10 @@ function previewHostOfNext(next: string | undefined): string | null {
   if (!next?.startsWith(`${PREVIEW_ACCESS_PATH}?`)) return null;
   const query = new URLSearchParams(next.slice(PREVIEW_ACCESS_PATH.length + 1));
   return previewHostOf(query.get('host'));
+}
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
 }
 
 function toSearchParams(params: Record<string, string | string[] | undefined>): URLSearchParams {

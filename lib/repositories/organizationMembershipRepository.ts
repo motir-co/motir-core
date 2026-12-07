@@ -181,6 +181,36 @@ export const organizationMembershipRepository = {
   },
 
   /**
+   * Every membership of `userId` with the slice of its organization a caller
+   * outside Motir is told about — id, name and suspension — oldest membership
+   * first (the gateway website's account read, MOTIR-12642). A suspended org is
+   * included: the caller lists it as suspended rather than hiding it.
+   *
+   * `tx` REQUIRED and bound to `app.user_id` (`withUserContext`): the membership
+   * policy shows a person their OWN rows; unbound it returns an empty list and
+   * raises nothing, exactly the failure {@link findOrganizationsByUser} names.
+   */
+  async findWithOrgStateByUser(
+    userId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<OrgMembershipWithOrgState[]> {
+    return tx.organizationMembership.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: 'asc' }, { organizationId: 'asc' }],
+      include: { organization: { select: { id: true, name: true, suspendedAt: true } } },
+    });
+  },
+
+  /**
+   * How many organizations `userId` belongs to — the count the gateway's
+   * missing-org repair decides on (MOTIR-12642). Same `tx` binding as
+   * {@link findWithOrgStateByUser}.
+   */
+  async countByUser(userId: string, tx: Prisma.TransactionClient): Promise<number> {
+    return tx.organizationMembership.count({ where: { userId } });
+  },
+
+  /**
    * Members of an organization joined with the user fields the roster renders,
    * ordered by membership.createdAt asc so the owner (first membership) lands
    * first. Takes `tx` because the organization_membership RLS policy reads the

@@ -14,13 +14,23 @@ export const oauthRefreshTokenRepository = {
    * ⚠️ A REVOKED-BUT-UNEXPIRED row is KEPT on purpose: the provider reads it to
    * detect a replayed refresh token and invalidate that token's whole family. Its
    * expiry sweeps it in time. One bounded statement, idempotent.
+   *
+   * `connectionlessClientId` (the gateway site's client, MOTIR-12640) is the one
+   * client whose tokens carry no connection BY DESIGN, so its live tokens stay;
+   * its expired ones go like any other.
    */
-  async deleteUnusable(before: Date, limit: number, tx: Prisma.TransactionClient): Promise<number> {
+  async deleteUnusable(
+    before: Date,
+    limit: number,
+    connectionlessClientId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
     return tx.$executeRaw`
       DELETE FROM "oauth_refresh_token"
        WHERE "id" IN (
          SELECT "id" FROM "oauth_refresh_token"
-          WHERE "expires_at" < ${before} OR "reference_id" IS NULL
+          WHERE "expires_at" < ${before}
+             OR ("reference_id" IS NULL AND "client_id" <> ${connectionlessClientId})
           LIMIT ${limit}
        )`;
   },

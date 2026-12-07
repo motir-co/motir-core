@@ -1253,6 +1253,17 @@
       "switching": "Overschakelen naar {language}…",
       "failed": "De taal kon niet worden gewijzigd.",
       "retry": "Opnieuw proberen"
+    },
+    "gateway": {
+      "wayBack": "Terug naar Motir Gateway",
+      "carriedLabel": "Je gaat verder naar",
+      "carriedValue": "<b>Motir Gateway</b>, een product van Motir",
+      "signInHeadline": "Log in om verder te gaan",
+      "signInSubhead": "Gebruik je Motir-account, daarna ga je verder naar Motir Gateway.",
+      "signInSwitch": "Nieuw bij Motir? <link>Account aanmaken</link>",
+      "signUpHeadline": "Maak je Motir-account aan",
+      "signUpSubhead": "Eén account werkt voor Motir en Motir Gateway, en daarna ga je daar verder.",
+      "signUpSwitch": "Heb je al een Motir-account? <link>Inloggen</link>"
     }
   },
   "shell": {

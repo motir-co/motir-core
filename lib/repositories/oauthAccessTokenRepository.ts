@@ -13,6 +13,13 @@ export type OAuthAccessTokenWithConnection = Prisma.OauthAccessTokenGetPayload<{
   include: { connection: { include: { user: true } } };
 }>;
 
+/** An access token with the PERSON it was issued to — the gateway website's
+ * door (MOTIR-12642), whose tokens carry no connection to reach a person
+ * through. */
+export type OAuthAccessTokenWithUser = Prisma.OauthAccessTokenGetPayload<{
+  include: { user: true };
+}>;
+
 export const oauthAccessTokenRepository = {
   /**
    * The gate's lookup — an equality probe on the unique `token` column, which
@@ -34,6 +41,25 @@ export const oauthAccessTokenRepository = {
   },
 
   /**
+   * The gateway website's lookup (MOTIR-12642): the same equality probe on the
+   * hashed `token` column, joined to the person the token was issued to (the
+   * `user_id` column) rather than through a connection — a gateway token has
+   * none, so {@link findByTokenHash} would reach no person.
+   *
+   * `tx` REQUIRED, under `withSystemContext`: before this lookup there is no
+   * person bound for the `user` row's policy to admit.
+   */
+  async findWithUserByTokenHash(
+    tokenHash: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<OAuthAccessTokenWithUser | null> {
+    return tx.oauthAccessToken.findUnique({
+      where: { token: tokenHash },
+      include: { user: true },
+    });
+  },
+
+  /**
    * Delete up to `limit` access tokens nothing can use any more — the OAuth sweep
    * (MOTIR-6984): past their expiry, or carrying NO connection. A token with no
    * `reference_id` was minted outside a Motir consent decision (or before
@@ -41,13 +67,23 @@ export const oauthAccessTokenRepository = {
    * revoked connection's tokens are deleted by the revoke itself (the reference
    * cascades); this catches whatever the cascade could not name. One bounded
    * statement, idempotent: a deleted row stops matching.
+   *
+   * `connectionlessClientId` (the gateway site's client, MOTIR-12640) is the one
+   * client whose tokens carry no connection BY DESIGN, so its live tokens stay;
+   * its expired ones go like any other.
    */
-  async deleteUnusable(before: Date, limit: number, tx: Prisma.TransactionClient): Promise<number> {
+  async deleteUnusable(
+    before: Date,
+    limit: number,
+    connectionlessClientId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
     return tx.$executeRaw`
       DELETE FROM "oauth_access_token"
        WHERE "id" IN (
          SELECT "id" FROM "oauth_access_token"
-          WHERE "expires_at" < ${before} OR "reference_id" IS NULL
+          WHERE "expires_at" < ${before}
+             OR ("reference_id" IS NULL AND "client_id" <> ${connectionlessClientId})
           LIMIT ${limit}
        )`;
   },
