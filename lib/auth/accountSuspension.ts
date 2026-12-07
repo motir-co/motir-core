@@ -1,4 +1,5 @@
 import { APIError } from 'better-auth/api';
+import { ACCOUNT_SUSPENDED_ERROR_CODE } from '@/lib/auth/oauthErrorReturn';
 import { userRepository } from '@/lib/repositories/userRepository';
 
 /**
@@ -68,7 +69,7 @@ export async function assertAccountNotSuspended(userId: string): Promise<void> {
   if (!user?.suspendedAt) return;
 
   throw new APIError('FORBIDDEN', {
-    code: 'ACCOUNT_SUSPENDED',
+    code: ACCOUNT_SUSPENDED_ERROR_CODE,
     message: SUSPENDED_ACCOUNT_MESSAGE,
   });
 }

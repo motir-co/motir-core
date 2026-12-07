@@ -80,6 +80,11 @@ async function setSyntheticGoogleUser(profile: {
   await writeFile(TEST_USER_PATH, JSON.stringify({ ...profile, emailVerified: true }), 'utf8');
 }
 
+// What the consent screen answers: a code (the person approved), or the
+// OAuth 2.0 `error=access_denied` redirect a person pressing Cancel produces
+// (RFC 6749 §4.1.2.1). A test flips it before pressing the button.
+let googleConsentAnswer: 'approve' | 'deny' = 'approve';
+
 // Intercept the browser's hop to accounts.google.com and 302 it directly
 // back to Better-Auth's callback. The `state` query param MUST be echoed
 // back unchanged — Better-Auth verifies it to prevent CSRF.
@@ -96,9 +101,13 @@ async function installGoogleAuthorizeIntercept(page: Page, baseURL: string): Pro
       url.searchParams.get('redirect_uri') ??
       new URL('/api/auth/callback/google', baseURL).toString();
     const callback = new URL(redirectUri);
-    callback.searchParams.set('code', `mock-auth-code-${Date.now()}`);
+    if (googleConsentAnswer === 'deny') {
+      callback.searchParams.set('error', 'access_denied');
+    } else {
+      callback.searchParams.set('code', `mock-auth-code-${Date.now()}`);
+      callback.searchParams.set('scope', 'openid email profile');
+    }
     callback.searchParams.set('state', state);
-    callback.searchParams.set('scope', 'openid email profile');
     await route.fulfill({
       status: 302,
       headers: { location: callback.toString() },
@@ -108,6 +117,7 @@ async function installGoogleAuthorizeIntercept(page: Page, baseURL: string): Pro
 }
 
 test.beforeEach(async ({ page, baseURL }) => {
+  googleConsentAnswer = 'approve';
   await resetDatabase();
   await installGoogleAuthorizeIntercept(page, baseURL!);
 });
@@ -265,4 +275,71 @@ test('@smoke Google OAuth happy path + email-first auto-link', async ({ page }) 
     where: { userId: emailFirstUserId },
   });
   expect(accountsAfter.map((a) => a.providerId).sort()).toEqual(['credential', 'google']);
+});
+
+// MOTIR-12629 — a failed Google sign-in comes back to the Motir page it started
+// from, with that page's own message and its `next`, instead of Better-Auth's
+// bare `/api/auth/error` page. The button names the page as `errorCallbackURL`;
+// Better-Auth appends `?error=<code>`.
+test('cancelling Google returns to /sign-in or /sign-up with its message and next', async ({
+  page,
+}) => {
+  googleConsentAnswer = 'deny';
+
+  await page.goto('/sign-in?next=%2Fsettings%2Faccount');
+  await page.getByRole('button', { name: /^(Continue with Google|Connecting…)$/ }).click();
+  await page.waitForURL(
+    (url) => url.pathname === '/sign-in' && url.searchParams.get('error') === 'access_denied',
+    { timeout: 15_000 },
+  );
+  expect(new URL(page.url()).searchParams.get('next')).toBe('/settings/account');
+  await expect(
+    page.getByText("Google sign-in didn't complete. Try again, or use email."),
+  ).toBeVisible();
+
+  await page.goto('/sign-up?next=%2Fonboarding');
+  await page.getByRole('button', { name: /^(Continue with Google|Connecting…)$/ }).click();
+  await page.waitForURL(
+    (url) => url.pathname === '/sign-up' && url.searchParams.get('error') === 'access_denied',
+    { timeout: 15_000 },
+  );
+  expect(new URL(page.url()).searchParams.get('next')).toBe('/onboarding');
+  await expect(
+    page.getByText("Google sign-up didn't complete. Try again, or use email."),
+  ).toBeVisible();
+
+  // Nothing was created by a consent that never finished.
+  expect(await db.user.count()).toBe(0);
+});
+
+test('a suspended account that uses Google reads that it is suspended', async ({ page }) => {
+  await setSyntheticGoogleUser({
+    sub: GOOGLE_USER_SUB,
+    email: GOOGLE_USER_EMAIL,
+    name: GOOGLE_USER_NAME,
+  });
+  // The account exists (a first Google sign-up), then an operator suspends it.
+  await page.goto('/sign-up');
+  await page.getByRole('button', { name: /^(Continue with Google|Connecting…)$/ }).click();
+  await page.waitForURL('**/onboarding', { timeout: 15_000 });
+  await signOut(page);
+  await db.user.update({
+    where: { email: GOOGLE_USER_EMAIL },
+    data: { suspendedAt: new Date(), suspendedReason: 'e2e' },
+  });
+
+  await page.goto('/sign-in');
+  await page.getByRole('button', { name: /^(Continue with Google|Connecting…)$/ }).click();
+  await page.waitForURL(
+    (url) => url.pathname === '/sign-in' && url.searchParams.get('error') === 'ACCOUNT_SUSPENDED',
+    { timeout: 15_000 },
+  );
+  await expect(
+    page.getByText(
+      'This account has been suspended. Contact support if you think this is a mistake.',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Google sign-in didn't complete. Try again, or use email."),
+  ).toHaveCount(0);
 });
