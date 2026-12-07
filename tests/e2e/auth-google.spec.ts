@@ -294,7 +294,9 @@ test('cancelling Google returns to /sign-in or /sign-up with its message and nex
   );
   expect(new URL(page.url()).searchParams.get('next')).toBe('/settings/account');
   await expect(
-    page.getByText("Google sign-in didn't complete. Try again, or use email."),
+    page
+      .getByRole('alert')
+      .filter({ hasText: "Google sign-in didn't complete. Try again, or use email." }),
   ).toBeVisible();
 
   await page.goto('/sign-up?next=%2Fonboarding');
@@ -305,7 +307,9 @@ test('cancelling Google returns to /sign-in or /sign-up with its message and nex
   );
   expect(new URL(page.url()).searchParams.get('next')).toBe('/onboarding');
   await expect(
-    page.getByText("Google sign-up didn't complete. Try again, or use email."),
+    page
+      .getByRole('alert')
+      .filter({ hasText: "Google sign-up didn't complete. Try again, or use email." }),
   ).toBeVisible();
 
   // Nothing was created by a consent that never finished.
@@ -335,11 +339,15 @@ test('a suspended account that uses Google reads that it is suspended', async ({
     { timeout: 15_000 },
   );
   await expect(
-    page.getByText(
-      'This account has been suspended. Contact support if you think this is a mistake.',
-    ),
+    page
+      .getByRole('alert')
+      .filter({
+        hasText: 'This account has been suspended. Contact support if you think this is a mistake.',
+      }),
   ).toBeVisible();
   await expect(
-    page.getByText("Google sign-in didn't complete. Try again, or use email."),
+    page
+      .getByRole('alert')
+      .filter({ hasText: "Google sign-in didn't complete. Try again, or use email." }),
   ).toHaveCount(0);
 });
