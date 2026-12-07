@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Fingerprint } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { isAccountSuspendedError } from '@/lib/auth/accountSuspendedCode';
 import { signIn } from '@/lib/auth/client';
 
 /**
@@ -78,9 +79,7 @@ export function PasskeySignInButton({
         // happy, because a permanently-pending button cannot be fired at all.
         // The E2E is what caught it.
         if (code !== 'AUTH_CANCELLED' && code !== 'ERROR_CEREMONY_ABORTED') {
-          onError(
-            code === 'CHALLENGE_NOT_FOUND' ? t('passkey.challengeExpired') : t('passkey.noMatch'),
-          );
+          onError(t(refusalKey(result?.error, code)));
         }
         setPending(false);
         return;
@@ -121,6 +120,24 @@ export function PasskeySignInButton({
       )}
     </Button>
   );
+}
+
+/**
+ * Which message a refusal the reader did not choose shows.
+ *
+ * ⚠️ A SUSPENDED ACCOUNT IS NOT "NO MATCH" (MOTIR-12630). The assertion
+ * verified, so the plugin reached `createSession`, and the suspension guard on
+ * `session.create` refused it (`lib/auth/accountSuspension.ts`); the plugin
+ * re-throws that `APIError` with its code intact. Telling this person no passkey
+ * matched is false — the passkey is fine — and sends them to repair something
+ * that works. They read the same message the password step shows.
+ */
+function refusalKey(
+  error: unknown,
+  code: string | undefined,
+): 'accountSuspended' | 'passkey.challengeExpired' | 'passkey.noMatch' {
+  if (isAccountSuspendedError(error)) return 'accountSuspended';
+  return code === 'CHALLENGE_NOT_FOUND' ? 'passkey.challengeExpired' : 'passkey.noMatch';
 }
 
 /**

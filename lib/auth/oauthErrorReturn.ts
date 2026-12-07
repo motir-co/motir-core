@@ -15,6 +15,8 @@
  * Pure and client-safe: it imports nothing from the server.
  */
 
+import { ACCOUNT_SUSPENDED_CODE } from '@/lib/auth/accountSuspendedCode';
+
 /** The two pages a social sign-in starts from, and so returns to on failure. */
 export const SIGN_IN_PATH = '/sign-in';
 export const SIGN_UP_PATH = '/sign-up';
@@ -25,9 +27,11 @@ const OAUTH_ERROR_PARAMS = ['error', 'error_description'] as const;
 /**
  * The code `assertAccountNotSuspended` refuses a session with. Better-Auth's
  * callback forwards an `APIError`'s `body.code` verbatim as `?error=`, so a
- * suspended person arrives with exactly this value.
+ * suspended person arrives with exactly this value. It IS the shared constant
+ * (`lib/auth/accountSuspendedCode.ts`, MOTIR-12630), never a second spelling of
+ * it, so the redirect and the in-page refusals cannot drift apart.
  */
-export const ACCOUNT_SUSPENDED_ERROR_CODE = 'ACCOUNT_SUSPENDED';
+export const ACCOUNT_SUSPENDED_ERROR_CODE = ACCOUNT_SUSPENDED_CODE;
 
 /**
  * The root-relative URL Better-Auth should send a failed social sign-in back to:

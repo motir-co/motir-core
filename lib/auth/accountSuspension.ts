@@ -1,6 +1,6 @@
 import { APIError } from 'better-auth/api';
-import { ACCOUNT_SUSPENDED_ERROR_CODE } from '@/lib/auth/oauthErrorReturn';
 import { userRepository } from '@/lib/repositories/userRepository';
+import { ACCOUNT_SUSPENDED_CODE } from '@/lib/auth/accountSuspendedCode';
 
 /**
  * The SIGN-IN half of an account suspension (MOTIR-1167).
@@ -69,7 +69,7 @@ export async function assertAccountNotSuspended(userId: string): Promise<void> {
   if (!user?.suspendedAt) return;
 
   throw new APIError('FORBIDDEN', {
-    code: ACCOUNT_SUSPENDED_ERROR_CODE,
+    code: ACCOUNT_SUSPENDED_CODE,
     message: SUSPENDED_ACCOUNT_MESSAGE,
   });
 }
