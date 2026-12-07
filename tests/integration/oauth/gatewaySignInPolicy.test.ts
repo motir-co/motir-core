@@ -30,6 +30,8 @@ const { RATE_LIMIT_DISABLE_ENV } = await import('@/lib/rateLimit/limiter');
 const { enforceAuthRateLimit } = await import('@/lib/rateLimit/authGuard');
 const { __resetSharedRateLimitStoreForTest } = await import('@/lib/rateLimit/store');
 const { pinSharedRateLimitStoreDeadline } = await import('../../helpers/rateLimitStore');
+const { ALIGNED_HEADROOM_MS, ALIGNED_WINDOW_MS, waitForWindowHeadroom } =
+  await import('../../helpers/rateLimitWindow');
 
 const GATEWAY_ORIGIN = 'https://gateway.example';
 const GATEWAY_CALLBACK = `${GATEWAY_ORIGIN}/auth/motir/callback`;
@@ -494,21 +496,29 @@ describe('when the person cannot be read', () => {
 
 // ── the website's rate shares ────────────────────────────────────────────────
 
+const BUDGETS = [
+  'MOTIR_OAUTH_TOKEN_RATE_LIMIT',
+  'MOTIR_GATEWAY_TOKEN_RATE_LIMIT',
+  'MOTIR_GATEWAY_REVOKE_RATE_LIMIT',
+] as const;
+
 describe('the gateway website’s own shares', () => {
   beforeEach(async () => {
     await truncateRateLimitCounters();
     __resetSharedRateLimitStoreForTest();
     pinSharedRateLimitStoreDeadline();
     delete process.env[RATE_LIMIT_DISABLE_ENV];
+    // Every budget these cases spend more than once runs on the short aligned
+    // window, and each case starts with headroom left in it, so a counter is
+    // never reset between the calls a case expects to be counted together.
+    for (const name of BUDGETS) process.env[`${name}_WINDOW_MS`] = String(ALIGNED_WINDOW_MS);
+    await waitForWindowHeadroom(ALIGNED_WINDOW_MS, ALIGNED_HEADROOM_MS);
   });
   afterEach(() => {
     process.env[RATE_LIMIT_DISABLE_ENV] = '1';
-    for (const name of [
-      'MOTIR_OAUTH_TOKEN_RATE_LIMIT',
-      'MOTIR_GATEWAY_TOKEN_RATE_LIMIT',
-      'MOTIR_GATEWAY_REVOKE_RATE_LIMIT',
-    ]) {
+    for (const name of BUDGETS) {
       delete process.env[name];
+      delete process.env[`${name}_WINDOW_MS`];
     }
   });
 
