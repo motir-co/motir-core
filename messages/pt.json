@@ -9322,7 +9322,7 @@
         "failedClosed": "Essa tentativa não funcionou, então esta sessão foi encerrada. Os itens de trabalho que ela continha voltaram para onde estavam.",
         "revisionInFlight": "O Motir AI já está revisando este plano. Sua mensagem foi mantida — envie-a de novo quando a nova versão chegar.",
         "awaitingResume": "Esta sessão está aguardando ser retomada e ainda não pode receber mensagens. Retome-a primeiro — sua mensagem foi mantida.",
-        "unavailable": "O Motir AI não respondeu a tempo. Sua conversa está salva e você não será cobrado duas vezes. Tente novamente.",
+        "unavailable": "O Motir AI ainda está iniciando e não respondeu a tempo. Sua conversa está salva e você não será cobrado duas vezes. Tente novamente.",
         "proposalRejected": "O Motir não conseguiu aprovar este plano: {hasItem, select, yes {o item de trabalho proposto “{item}”} other {um dos itens de trabalho propostos}} tem {fieldKind, select, repository {um repositório que não está neste projeto} repositoryRole {uma função de repositório que o Motir não reconhece} named {um valor que o Motir não consegue salvar no campo “{field}”} other {um valor que o Motir não consegue salvar}}. Nada foi adicionado — corrija esse item de trabalho no plano e aprove novamente.",
         "repoPinMoved": "O repositório de {hasItem, select, yes {o item de trabalho proposto “{item}”} other {um dos itens de trabalho propostos}} mudou enquanto este plano era aprovado. Nada foi adicionado — verifique o repositório desse item de trabalho e aprove novamente.",
         "linkRefused": "O Motir não conseguiu aprovar este plano: uma das dependências formaria um ciclo ou repetiria um vínculo que já existe. Nada foi adicionado — as dependências do plano precisam ser corrigidas antes que ele possa ser aprovado.",
@@ -9794,7 +9794,7 @@
         "closed": "Este item de trabalho está concluído ou arquivado, então não resta nada a guiar.",
         "forbidden": "Você precisa de permissão para editar este item de trabalho e para planejar com o Motir AI para ser guiado nele.",
         "offerClosed": "Esta oferta já foi decidida, então não pode ser alterada. Recarregue o item de trabalho para ver como ela está.",
-        "unavailable": "O Motir AI não respondeu a tempo. Nada mudou no item de trabalho e você não será cobrado duas vezes. Tente novamente."
+        "unavailable": "O Motir AI ainda está iniciando e não respondeu a tempo. Nada mudou no item de trabalho e você não será cobrado duas vezes. Tente novamente."
       },
       "youTicked": "Você marcou a etapa {n} da lista",
       "youUnticked": "Você desmarcou a etapa {n} da lista",
@@ -16259,6 +16259,7 @@
       "tryAgain": "Tentar novamente",
       "jumpLatest": "Ir para o mais recente",
       "sessionLimit": "{name} já tem 4 terminais abertos em outras abas. Feche um deles e tente novamente.",
+      "terminalStarting": "O serviço de terminal está iniciando e não respondeu a tempo. Nada foi aberto — tente novamente em instantes.",
       "noTerminal": {
         "title": "Este agente ainda não pode abrir um terminal",
         "body": "Ele foi criado a partir de uma imagem mais antiga, de antes de o terminal existir. A migração de um agente para a imagem mais nova — mantendo o home e o login — está a caminho. Até lá, um novo agente já tem o terminal."

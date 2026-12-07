@@ -9322,7 +9322,7 @@
         "failedClosed": "Cette tentative n'a pas abouti, cette session a donc été fermée. Les éléments de travail qu'elle contenait sont revenus à leur état précédent.",
         "revisionInFlight": "Motir AI révise déjà ce plan. Votre message est conservé — renvoyez-le une fois la nouvelle version prête.",
         "awaitingResume": "Cette session attend d’être reprise et ne peut pas encore recevoir de message. Reprenez-la d’abord — votre message est conservé.",
-        "unavailable": "Motir AI n'a pas répondu à temps. Votre conversation est enregistrée, et rien ne vous sera facturé deux fois. Réessayez.",
+        "unavailable": "Motir AI est encore en cours de démarrage et n'a pas répondu à temps. Votre conversation est enregistrée, et rien ne vous sera facturé deux fois. Réessayez.",
         "proposalRejected": "Motir n’a pas pu approuver ce plan : {hasItem, select, yes {l’élément de travail proposé « {item} »} other {l’un des éléments de travail proposés}} a {fieldKind, select, repository {un dépôt qui ne fait pas partie de ce projet} repositoryRole {un rôle de dépôt que Motir ne reconnaît pas} named {une valeur que Motir ne peut pas enregistrer dans son champ « {field} »} other {une valeur que Motir ne peut pas enregistrer}}. Rien n’a été ajouté — corrigez cet élément de travail dans le plan, puis approuvez-le à nouveau.",
         "repoPinMoved": "Le dépôt de {hasItem, select, yes {l’élément de travail proposé « {item} »} other {l’un des éléments de travail proposés}} a changé pendant l’approbation de ce plan. Rien n’a été ajouté — vérifiez le dépôt de cet élément de travail, puis approuvez à nouveau.",
         "linkRefused": "Motir n’a pas pu approuver ce plan : l’une de ses dépendances formerait une boucle ou répéterait un lien qui existe déjà. Rien n’a été ajouté — les dépendances du plan doivent être corrigées avant qu’il puisse être approuvé.",
@@ -9794,7 +9794,7 @@
         "closed": "Cet élément de travail est terminé ou archivé, il n'y a donc plus rien à guider.",
         "forbidden": "Pour être guidé, vous devez avoir l'autorisation de modifier cet élément de travail et de planifier avec Motir AI.",
         "offerClosed": "Cette offre a déjà fait l’objet d’une décision et ne peut plus être modifiée. Rechargez l’élément de travail pour voir où elle en est.",
-        "unavailable": "Motir AI n'a pas répondu à temps. Rien n'a changé dans l'élément de travail, et rien ne vous sera facturé deux fois. Réessayez."
+        "unavailable": "Motir AI est encore en cours de démarrage et n'a pas répondu à temps. Rien n'a changé dans l'élément de travail, et rien ne vous sera facturé deux fois. Réessayez."
       },
       "youTicked": "Vous avez coché l'étape {n} de la liste",
       "youUnticked": "Vous avez décoché l'étape {n} de la liste",
@@ -16259,6 +16259,7 @@
       "tryAgain": "Réessayer",
       "jumpLatest": "Aller au plus récent",
       "sessionLimit": "{name} a déjà 4 terminaux ouverts dans d'autres onglets. Fermez-en un, puis réessayez.",
+      "terminalStarting": "Le service de terminal est en cours de démarrage et n'a pas répondu à temps. Rien n'a été ouvert — réessayez dans un instant.",
       "noTerminal": {
         "title": "Cet agent ne peut pas encore ouvrir de terminal",
         "body": "Il a été créé à partir d'une image plus ancienne, antérieure au terminal. La migration d'un agent vers la nouvelle image — en conservant son répertoire personnel et sa connexion — est en préparation. D'ici là, un nouvel agent dispose du terminal."

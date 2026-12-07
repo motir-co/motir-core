@@ -9322,7 +9322,7 @@
         "failedClosed": "Die poging is niet gelukt, dus deze sessie is gesloten. De werkitems die erin zaten, staan weer waar ze stonden.",
         "revisionInFlight": "Motir AI is dit plan al aan het herzien. Je bericht is bewaard — verstuur het opnieuw zodra de nieuwe versie er is.",
         "awaitingResume": "Deze sessie wacht op hervatting en kan nog geen bericht aannemen. Hervat haar eerst — je bericht is bewaard.",
-        "unavailable": "Motir AI heeft niet op tijd geantwoord. Je gesprek is opgeslagen en er wordt niets dubbel in rekening gebracht. Probeer het opnieuw.",
+        "unavailable": "Motir AI wordt nog opgestart en heeft niet op tijd geantwoord. Je gesprek is opgeslagen en er wordt niets dubbel in rekening gebracht. Probeer het opnieuw.",
         "proposalRejected": "Motir kon dit plan niet goedkeuren: {hasItem, select, yes {het voorgestelde werkitem ‘{item}’} other {een van de voorgestelde werkitems}} heeft {fieldKind, select, repository {een repository die niet bij dit project hoort} repositoryRole {een repositoryrol die Motir niet herkent} named {een waarde die Motir niet kan opslaan in het veld ‘{field}’} other {een waarde die Motir niet kan opslaan}}. Er is niets toegevoegd — corrigeer dat werkitem in het plan en keur het daarna opnieuw goed.",
         "repoPinMoved": "De repository van {hasItem, select, yes {het voorgestelde werkitem ‘{item}’} other {een van de voorgestelde werkitems}} is gewijzigd terwijl dit plan werd goedgekeurd. Er is niets toegevoegd — controleer de repository van dat werkitem en keur daarna opnieuw goed.",
         "linkRefused": "Motir kon dit plan niet goedkeuren: een van de afhankelijkheden zou een kringloop vormen of een bestaande koppeling herhalen. Er is niets toegevoegd — de afhankelijkheden van het plan moeten worden gecorrigeerd voordat het kan worden goedgekeurd.",
@@ -9794,7 +9794,7 @@
         "closed": "Dit werkitem is klaar of gearchiveerd, dus er valt niets meer te begeleiden.",
         "forbidden": "Je hebt toestemming nodig om dit werkitem te bewerken en om met Motir AI te plannen om erdoorheen begeleid te worden.",
         "offerClosed": "Dit voorstel is al beslist, dus het kan niet meer worden gewijzigd. Laad het werkitem opnieuw om te zien hoe het ervoor staat.",
-        "unavailable": "Motir AI heeft niet op tijd geantwoord. Er is niets aan het werkitem gewijzigd en er wordt niets dubbel in rekening gebracht. Probeer het opnieuw."
+        "unavailable": "Motir AI wordt nog opgestart en heeft niet op tijd geantwoord. Er is niets aan het werkitem gewijzigd en er wordt niets dubbel in rekening gebracht. Probeer het opnieuw."
       },
       "youTicked": "Je hebt stap {n} op de lijst afgevinkt",
       "youUnticked": "Je hebt stap {n} op de lijst weer opengezet",
@@ -16259,6 +16259,7 @@
       "tryAgain": "Opnieuw proberen",
       "jumpLatest": "Naar nieuwste",
       "sessionLimit": "{name} heeft al 4 terminals open in andere tabbladen. Sluit er daar een en probeer het opnieuw.",
+      "terminalStarting": "De terminalservice wordt opgestart en heeft niet op tijd geantwoord. Er is niets geopend — probeer het zo opnieuw.",
       "noTerminal": {
         "title": "Deze agent kan nog geen terminal openen",
         "body": "Hij is gemaakt van een ouder image, van vóór de terminal bestond. Een agent overzetten naar het nieuwere image — met behoud van thuismap en login — komt eraan. Tot die tijd heeft een nieuwe agent de terminal."
