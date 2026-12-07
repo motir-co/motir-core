@@ -1,13 +1,16 @@
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { getOAuthProviderApi, type OAuthOptions, type Scope } from '@better-auth/oauth-provider';
-import { safeNextPath, TWO_FACTOR_REQUIRED_PATH } from '@/lib/auth/twoFactorGate';
+import {
+  isHeldByTwoFactorRule,
+  safeNextPath,
+  TWO_FACTOR_REQUIRED_PATH,
+} from '@/lib/auth/twoFactorGate';
 import { GATEWAY_SITE_CLIENT_ID } from '@/lib/oauth/config';
 import { gatewaySiteClientConfig } from '@/lib/oauth/gatewaySiteClient';
 import { GATEWAY_AUTHORIZE_PATH, gatewaySignInReturnUrl } from '@/lib/oauth/gatewaySignInReturn';
 import { basicCredentials, credentialsProveGatewaySite } from '@/lib/oauth/gatewaySiteSecret';
 import { userRepository } from '@/lib/repositories/userRepository';
-import { twoFactorPolicyService } from '@/lib/services/twoFactorPolicyService';
 import { UserNotFoundError } from '@/lib/users/errors';
 import { authorizeParameters, single, type HookContext } from './mcpOAuthPolicy';
 
@@ -36,7 +39,7 @@ import { authorizeParameters, single, type HookContext } from './mcpOAuthPolicy'
 //   2. Held by a two-factor rule (required and not compliant, the rule
 //      `assertTwoFactorCompliance` applies) → Motir's set-up screen, carrying the
 //      whole authorize request back as `next`. That helper redirects the way a
-//      page does, so the rule is applied here from `resolveRequirement` instead.
+//      page does, so the rule is applied here from `isHeldByTwoFactorRule` instead.
 //
 // ── AT EXCHANGE AND RENEWAL ──────────────────────────────────────────────────
 // Before the provider touches the code or refresh token. Checking after is too
@@ -72,8 +75,7 @@ async function personState(userId: string): Promise<PersonState> {
   if (!user) return 'gone';
   if (user.suspendedAt) return 'account_suspended';
   try {
-    const requirement = await twoFactorPolicyService.resolveRequirement(userId);
-    if (requirement.required && !requirement.compliant) return 'two_factor_required';
+    if (await isHeldByTwoFactorRule(userId)) return 'two_factor_required';
   } catch (err) {
     if (err instanceof UserNotFoundError) return 'gone';
     throw err;

@@ -43,7 +43,7 @@ export const GATEWAY_SITE_CLIENT_NAME = 'Motir Gateway';
 
 export interface GatewaySiteClientConfig {
   secret: string;
-  /** The gateway site's origin, normalised (`https://gateway.example`). */
+  /** The gateway site's origin, normalised to scheme and host, no path or trailing slash. */
   origin: string;
   /** `<origin>/auth/motir/callback` — the only redirect it may use. */
   redirectUri: string;

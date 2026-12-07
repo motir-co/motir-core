@@ -79,6 +79,18 @@ export function isTwoFactorExemptPath(path: string): boolean {
 }
 
 /**
+ * Is `userId` held by a two-factor rule — required and not compliant? The same
+ * verdict `assertTwoFactorCompliance` acts on, answered as a boolean for a door
+ * that cannot redirect the way a page does: the gateway website's OAuth
+ * authorize, exchange and renewal (`gatewaySignInPolicy`, MOTIR-12641). It has
+ * no exempt path: an OAuth request is never the Security pane.
+ */
+export async function isHeldByTwoFactorRule(userId: string): Promise<boolean> {
+  const requirement = await twoFactorPolicyService.resolveRequirement(userId);
+  return requirement.required && !requirement.compliant;
+}
+
+/**
  * Hold a non-compliant visitor at the enrolment screen.
  *
  * Returns nothing and throws Next's redirect sentinel when it acts, so a layout
