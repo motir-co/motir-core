@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { KeyRound, Mail, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -55,6 +55,12 @@ interface Props {
   trustDeviceDays: number;
   /** Minutes an emailed code stays valid — the same constant the email states. */
   otpPeriodMinutes: number;
+  /**
+   * What the sign-in is carrying, drawn first in the body of every view — the
+   * gateway's destination for a person from Motir Gateway (Story MOTIR-12632 ·
+   * Subtask MOTIR-12644). Nothing for every other arrival.
+   */
+  carried?: ReactNode;
 }
 
 export function TwoFactorChallenge({
@@ -64,6 +70,7 @@ export function TwoFactorChallenge({
   methods,
   trustDeviceDays,
   otpPeriodMinutes,
+  carried = null,
 }: Props) {
   const t = useTranslations('auth.twoFactor');
   const tc = useTranslations('common');
@@ -170,6 +177,7 @@ export function TwoFactorChallenge({
   if (view === 'choose') {
     return (
       <AuthShell headline={t('chooseTitle')} subhead={t('chooseSubtitle')}>
+        {carried}
         <div className="flex flex-col gap-3">
           {hasTotp ? (
             <AltMethod
@@ -212,6 +220,7 @@ export function TwoFactorChallenge({
             : t('subtitle')
       }
     >
+      {carried}
       <form
         className="flex flex-col gap-5"
         noValidate

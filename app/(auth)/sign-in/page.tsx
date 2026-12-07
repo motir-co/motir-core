@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import { resolvePostAuthDestination } from '@/lib/navigation/landing';
 import { authorizeNextClientId, oauthAuthorizeNext } from '@/lib/oauth/authorizeReturn';
-import { gatewaySuspendedReturnUrl } from '@/lib/oauth/gatewaySignInReturn';
+import { gatewayArrival, gatewaySuspendedReturnUrl } from '@/lib/oauth/gatewaySignInReturn';
 import { oauthConnectionsService } from '@/lib/services/oauthConnectionsService';
 import { PREVIEW_ACCESS_PATH, previewHostOf } from '@/lib/preview/gate';
 import { SignInCard } from './_components/SignInCard';
@@ -66,6 +66,14 @@ import { SignInCard } from './_components/SignInCard';
  * anything, and the card gets the same address for the password, passkey and
  * two-factor refusals. With no address — another arrival, or the gateway not
  * configured — the page is what it is today.
+ *
+ * ⚠️ AND IT WEARS THE GATEWAY'S LOOK (Subtask MOTIR-12644, design
+ * `design/auth/sign-in--gateway-arrival.mock.html`). `gatewayArrival` is the one
+ * rule: the gateway's request in `next` AND a way back to build from its
+ * registered callback. It is decided here, not in the card, so the loading
+ * state the server sends already shows the gateway's heading. That arrival is an
+ * authorize request too, but the card names Motir Gateway its own way, so the
+ * generic "Connecting an app" lookup is skipped for it.
  */
 export default async function SignInPage({
   searchParams,
@@ -91,7 +99,8 @@ export default async function SignInPage({
   // The app an authorize request is waiting on, named on the card (design
   // `design/auth/oauth-consent.mock.html` Panel 5). `null` = not an OAuth return.
   const next = Array.isArray(params.next) ? params.next[0] : params.next;
-  const oauthClientId = authorizeNextClientId(next);
+  const gateway = gatewayArrival(params.next);
+  const oauthClientId = gateway ? null : authorizeNextClientId(next);
   // An unknown client reads as an unnamed, unverified one: nothing vouches for it.
   const oauthApp = oauthClientId
     ? ((await oauthConnectionsService.clientDisplayName(oauthClientId)) ?? {
@@ -106,6 +115,7 @@ export default async function SignInPage({
       oauthApp={oauthApp}
       previewHost={previewHostOfNext(next)}
       gatewaySuspendedReturnURL={suspendedReturn}
+      gateway={gateway}
     />
   );
 }

@@ -78,6 +78,33 @@ export function gatewaySuspendedReturnUrl(
   return request ? gatewaySignInReturnUrl(request.query, 'account_suspended') : null;
 }
 
+/** A sign-in or sign-up page's gateway arrival, decided on the server. */
+export interface GatewayArrival {
+  /** The way back without signing in: the registered callback with `access_denied`. */
+  wayBackUrl: string;
+  /** The pending request, as the page's `next`, for the links between the pages. */
+  next: string;
+}
+
+/**
+ * Whether a sign-in or sign-up page, read from its `next`, wears the gateway's
+ * look, and the way back to the gateway WITHOUT signing in (Story MOTIR-12632 ·
+ * Subtask MOTIR-12644): the gateway's registered callback with `access_denied`
+ * and the request's state.
+ *
+ * ⚠️ IT IS THE ONE RULE FOR WHEN A PAGE WEARS THE GATEWAY'S LOOK. The look is
+ * shown only when this answers, so it never appears without a working way back,
+ * and nothing in the page's address can choose where the way back goes: it is
+ * the registered callback, or null (another arrival, a changed redirect, an
+ * unconfigured gateway) and the page looks as it does for everyone.
+ */
+export function gatewayArrival(next: string | string[] | null | undefined): GatewayArrival | null {
+  const request = pendingGatewayRequest(next);
+  if (!request) return null;
+  const wayBackUrl = gatewaySignInReturnUrl(request.query, 'access_denied');
+  return wayBackUrl ? { wayBackUrl, next: request.next } : null;
+}
+
 /** The authorize endpoint's path, as a same-origin destination. */
 export const GATEWAY_AUTHORIZE_PATH = `${AUTH_BASE_PATH}/oauth2/authorize`;
 

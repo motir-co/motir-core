@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import { resolvePostAuthDestination } from '@/lib/navigation/landing';
-import { gatewaySuspendedReturnUrl } from '@/lib/oauth/gatewaySignInReturn';
+import { gatewayArrival, gatewaySuspendedReturnUrl } from '@/lib/oauth/gatewaySignInReturn';
 import { SignUpCard } from './_components/SignUpCard';
 import { signUpLegalLinks } from '@/lib/legal/links';
 
@@ -22,7 +22,9 @@ import { signUpLegalLinks } from '@/lib/legal/links';
  *
  * A suspended person who tried Google from here with the gateway's request is
  * sent back to the gateway with `account_suspended`, exactly as on sign-in
- * (Story MOTIR-12632 · Subtask MOTIR-12643).
+ * (Story MOTIR-12632 · Subtask MOTIR-12643), and a person from the gateway
+ * sees the gateway's look, decided here for the same reason as on sign-in
+ * (Subtask MOTIR-12644).
  */
 export default async function SignUpPage({
   searchParams,
@@ -45,5 +47,5 @@ export default async function SignUpPage({
   // nothing at all when the deployment has published none (MOTIR-4010). Resolved
   // here because the manifest is a server-side read and the card is a client
   // component — which also keeps the operator's document list out of the bundle.
-  return <SignUpCard legal={signUpLegalLinks()} />;
+  return <SignUpCard legal={signUpLegalLinks()} gateway={gatewayArrival(params.next)} />;
 }

@@ -153,3 +153,50 @@ describe('/sign-in hands its card the return address', () => {
     }
   });
 });
+
+// The gateway's look is decided by the shells (Subtask MOTIR-12644): the card
+// gets the way back — the registered callback with `access_denied` — and the
+// request, or null.
+function expectWayBack(gateway: { wayBackUrl: string; next: string } | null) {
+  expect(gateway).not.toBeNull();
+  const url = new URL(gateway!.wayBackUrl);
+  expect(`${url.origin}${url.pathname}`).toBe(CALLBACK);
+  expect(url.searchParams.get('error')).toBe('access_denied');
+  expect(url.searchParams.get('state')).toBe('st-9');
+  expect(gateway!.next).toBe(NEXT);
+}
+
+describe.each(shells)('%s hands its card the gateway arrival', (_name, Page) => {
+  type Drawn = { props: { gateway: { wayBackUrl: string; next: string } | null } };
+
+  it('for the gateway’s request', async () => {
+    const result = (await Page({ searchParams: Promise.resolve({ next: NEXT }) })) as Drawn;
+    expectWayBack(result.props.gateway);
+  });
+
+  it('and null for another arrival or an unconfigured gateway', async () => {
+    for (const next of [MCP_NEXT, '/items', undefined]) {
+      const result = (await Page({ searchParams: Promise.resolve({ next }) })) as Drawn;
+      expect(result.props.gateway, String(next)).toBeNull();
+    }
+    delete process.env[GATEWAY_SITE_ORIGIN_ENV];
+    const result = (await Page({ searchParams: Promise.resolve({ next: NEXT }) })) as Drawn;
+    expect(result.props.gateway).toBeNull();
+  });
+});
+
+describe('/sign-in names the app another way for the gateway', () => {
+  it('skips the generic connecting-an-app lookup for the gateway’s request', async () => {
+    const result = (await SignInPage({ searchParams: Promise.resolve({ next: NEXT }) })) as {
+      props: { oauthApp: unknown };
+    };
+    expect(result.props.oauthApp).toBeNull();
+  });
+
+  it('still names an MCP client', async () => {
+    const result = (await SignInPage({ searchParams: Promise.resolve({ next: MCP_NEXT }) })) as {
+      props: { oauthApp: unknown };
+    };
+    expect(result.props.oauthApp).not.toBeNull();
+  });
+});

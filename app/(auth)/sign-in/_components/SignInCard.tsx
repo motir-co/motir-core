@@ -20,6 +20,13 @@ import {
 import { GoogleButton } from '../../_components/GoogleButton';
 import { PasskeySignInButton } from '../../_components/PasskeySignInButton';
 import { AuthPageLink } from '../../_components/AuthPageLink';
+import {
+  GatewayDestination,
+  GatewaySubhead,
+  GatewayWayBack,
+  useGatewayHeadline,
+  type GatewayArrival,
+} from '../../_components/GatewayArrival';
 import { TwoFactorChallenge } from './TwoFactorChallenge';
 import {
   TWO_FACTOR_OTP_PERIOD_MINUTES,
@@ -76,6 +83,7 @@ export function SignInCard({
   oauthApp = null,
   previewHost = null,
   gatewaySuspendedReturnURL = null,
+  gateway = null,
 }: {
   sessionActive?: boolean;
   oauthApp?: SignInOAuthApp | null;
@@ -91,18 +99,30 @@ export function SignInCard({
    * not configured, so the message shows as it does today.
    */
   gatewaySuspendedReturnURL?: string | null;
+  /**
+   * A person from Motir Gateway's website (Story MOTIR-12632 · Subtask
+   * MOTIR-12644, design `design/auth/sign-in--gateway-arrival.mock.html`): the
+   * way back on the logo row, the gateway's heading and destination on every
+   * step, and nothing that leads elsewhere. Decided by the server shell, so the
+   * loading state wears it too; null for every other arrival, which is as today.
+   */
+  gateway?: GatewayArrival | null;
 }) {
   // useSearchParams must be wrapped in Suspense for Next 16's static
   // pre-rendering — the suspense boundary lets the static shell stream
   // while the search params resolve client-side.
   return (
     <>
+      {/* A direct child of the card, outside Suspense, so the layout puts it on
+          the logo's row and it is there before the form has loaded. */}
+      {gateway ? <GatewayWayBack href={gateway.wayBackUrl} /> : null}
       {previewHost ? <PreviewBanner host={previewHost} /> : null}
-      <Suspense fallback={<SignInShell />}>
+      <Suspense fallback={<SignInShell gateway={gateway} />}>
         <SignInForm
           sessionActive={sessionActive}
           oauthApp={oauthApp}
           gatewaySuspendedReturnURL={gatewaySuspendedReturnURL}
+          gateway={gateway}
         />
       </Suspense>
     </>
@@ -137,10 +157,22 @@ function PreviewBanner({ host }: { host: string }) {
   );
 }
 
-function SignInShell() {
+function SignInShell({ gateway }: { gateway: GatewayArrival | null }) {
   const t = useTranslations('auth');
+  const gatewayHeadline = useGatewayHeadline('signIn');
   // The headline + subhead stay stable across both states, so the
   // streaming fallback renders the same shell as the loaded form.
+  if (gateway) {
+    return (
+      <AuthShell
+        headline={gatewayHeadline}
+        subhead={<GatewaySubhead page="signIn" gateway={gateway} />}
+      >
+        <GatewayDestination />
+        <div className="flex flex-col gap-5" aria-hidden />
+      </AuthShell>
+    );
+  }
   return (
     <AuthShell headline={t('welcomeBack')} subhead={t('signInSubhead')}>
       <div className="flex flex-col gap-5" aria-hidden />
@@ -152,12 +184,15 @@ function SignInForm({
   sessionActive,
   oauthApp,
   gatewaySuspendedReturnURL,
+  gateway,
 }: {
   sessionActive: boolean;
   oauthApp: SignInOAuthApp | null;
   gatewaySuspendedReturnURL: string | null;
+  gateway: GatewayArrival | null;
 }) {
   const t = useTranslations('auth');
+  const gatewayHeadline = useGatewayHeadline('signIn');
   const tDevice = useTranslations('device');
   const tOAuth = useTranslations('oauthConsent');
   const searchParams = useSearchParams();
@@ -364,12 +399,19 @@ function SignInForm({
         methods={twoFactorMethods}
         trustDeviceDays={Math.round(TWO_FACTOR_TRUST_DEVICE_MAX_AGE_SECONDS / 86_400)}
         otpPeriodMinutes={TWO_FACTOR_OTP_PERIOD_MINUTES}
+        carried={gateway ? <GatewayDestination /> : null}
       />
     );
   }
 
   return (
-    <AuthShell headline={t('welcomeBack')} subhead={t('signInSubhead')}>
+    <AuthShell
+      headline={gateway ? gatewayHeadline : t('welcomeBack')}
+      subhead={gateway ? <GatewaySubhead page="signIn" gateway={gateway} /> : t('signInSubhead')}
+    >
+      {/* Where a person from the gateway is going, first in the body on every
+          step (MOTIR-12644). */}
+      {gateway ? <GatewayDestination /> : null}
       {carriedIdea ? <IdeaCarried label={t('ideaCarriedLabel')}>{carriedIdea}</IdeaCarried> : null}
       {deviceUserCode !== null ? (
         <IdeaCarried label={tDevice('signInCarried.label')}>
@@ -387,7 +429,7 @@ function SignInForm({
           reads as one flow. Its verified-by-domain delta (MOTIR-7174, Panel V3)
           leads a verified app with its host, and never states a self-registered
           app's name as fact. */}
-      {oauthApp ? (
+      {oauthApp && !gateway ? (
         <IdeaCarried label={tOAuth('signIn.carriedLabel')}>
           <OAuthHandOff app={oauthApp} />
         </IdeaCarried>
@@ -436,12 +478,16 @@ function SignInForm({
           <Button type="submit" variant="primary" size="lg" className="w-full" loading={submitting}>
             {submitting ? t('checking') : t('continue')}
           </Button>
-          <FooterLink
-            prompt={t('dontHaveAccount')}
-            linkText={t('signUp')}
-            href="/sign-up"
-            request={gatewayRequest}
-          />
+          {/* For a person from the gateway the way to sign-up is the line under
+              the heading, once per page (MOTIR-12644). */}
+          {gateway ? null : (
+            <FooterLink
+              prompt={t('dontHaveAccount')}
+              linkText={t('signUp')}
+              href="/sign-up"
+              request={gatewayRequest}
+            />
+          )}
         </form>
       ) : (
         <form onSubmit={onSubmitPassword} className="flex flex-col gap-5" noValidate>
@@ -508,12 +554,16 @@ function SignInForm({
             {submitting ? t('signingIn') : t('continue')}
           </Button>
 
-          <FooterLink
-            prompt={t('dontHaveAccount')}
-            linkText={t('signUp')}
-            href="/sign-up"
-            request={gatewayRequest}
-          />
+          {/* For a person from the gateway the way to sign-up is the line under
+              the heading, once per page (MOTIR-12644). */}
+          {gateway ? null : (
+            <FooterLink
+              prompt={t('dontHaveAccount')}
+              linkText={t('signUp')}
+              href="/sign-up"
+              request={gatewayRequest}
+            />
+          )}
         </form>
       )}
 
@@ -534,12 +584,12 @@ function SignInForm({
           And it is NOT rendered when this card is already serving that intent:
           re-offering a door onto the surface you are standing on is how the
           original loop read as a working control. */}
-      {oauthApp ? (
+      {oauthApp && !gateway ? (
         <p className="font-sans text-xs leading-relaxed text-(--el-text-muted)">
           {tOAuth('signIn.foot')}
         </p>
       ) : null}
-      {carryingOnboardingIntent ? null : (
+      {carryingOnboardingIntent || gateway ? null : (
         <div className="flex flex-col gap-3 border-t border-(--el-border) pt-6">
           <p className="text-center font-sans text-sm text-(--el-text-muted)">
             {t('planWithAiLead')}

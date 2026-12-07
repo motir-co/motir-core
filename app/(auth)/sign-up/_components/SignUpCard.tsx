@@ -10,6 +10,13 @@ import { signUp } from '@/lib/auth/client';
 import { AuthShell, OrDivider, FormAlert, IdeaCarried } from '../../_components/AuthShell';
 import { GoogleButton } from '../../_components/GoogleButton';
 import { AuthPageLink } from '../../_components/AuthPageLink';
+import {
+  GatewayDestination,
+  GatewaySubhead,
+  GatewayWayBack,
+  useGatewayHeadline,
+  type GatewayArrival,
+} from '../../_components/GatewayArrival';
 import { isOnboardingDestination, resolvePostAuthDestination } from '@/lib/navigation/landing';
 import {
   pendingGatewayRequest,
@@ -58,18 +65,41 @@ import {
  */
 export type LegalLinks = { termsUrl: string; privacyUrl: string } | null;
 
-export function SignUpCard({ legal }: { legal: LegalLinks }) {
+export function SignUpCard({
+  legal,
+  gateway = null,
+}: {
+  legal: LegalLinks;
+  /**
+   * A person from Motir Gateway's website (Story MOTIR-12632 · Subtask
+   * MOTIR-12644, design `design/auth/sign-in--gateway-arrival.mock.html`): the
+   * way back on the logo row, the gateway's heading and destination on both
+   * steps, and the legal notice kept. Decided by the server shell; null for
+   * every other arrival, which is as today.
+   */
+  gateway?: GatewayArrival | null;
+}) {
   return (
-    <Suspense fallback={<SignUpShell legal={legal} />}>
-      <SignUpForm legal={legal} />
-    </Suspense>
+    <>
+      {/* A direct child of the card, outside Suspense, so the layout puts it on
+          the logo's row and it is there before the form has loaded. */}
+      {gateway ? <GatewayWayBack href={gateway.wayBackUrl} /> : null}
+      <Suspense fallback={<SignUpShell legal={legal} gateway={gateway} />}>
+        <SignUpForm legal={legal} gateway={gateway} />
+      </Suspense>
+    </>
   );
 }
 
-function SignUpShell({ legal }: { legal: LegalLinks }) {
+function SignUpShell({ legal, gateway }: { legal: LegalLinks; gateway: GatewayArrival | null }) {
   const t = useTranslations('auth');
+  const gatewayHeadline = useGatewayHeadline('signUp');
   return (
-    <AuthShell headline={t('welcomeToMotir')} subhead={t('signUpSubhead')}>
+    <AuthShell
+      headline={gateway ? gatewayHeadline : t('welcomeToMotir')}
+      subhead={gateway ? <GatewaySubhead page="signUp" gateway={gateway} /> : t('signUpSubhead')}
+    >
+      {gateway ? <GatewayDestination /> : null}
       <div className="flex flex-col gap-5" aria-hidden />
       {/* The notice renders in the Suspense fallback too, so it is present from
           the first paint rather than appearing when the form resolves. It is the
@@ -79,8 +109,9 @@ function SignUpShell({ legal }: { legal: LegalLinks }) {
   );
 }
 
-function SignUpForm({ legal }: { legal: LegalLinks }) {
+function SignUpForm({ legal, gateway }: { legal: LegalLinks; gateway: GatewayArrival | null }) {
   const t = useTranslations('auth');
+  const gatewayHeadline = useGatewayHeadline('signUp');
   const router = useRouter();
   const searchParams = useSearchParams();
   // The post-auth landing: `/home`, the SAME destination sign-in defaults to
@@ -230,7 +261,13 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
   }
 
   return (
-    <AuthShell headline={t('welcomeToMotir')} subhead={t('signUpSubhead')}>
+    <AuthShell
+      headline={gateway ? gatewayHeadline : t('welcomeToMotir')}
+      subhead={gateway ? <GatewaySubhead page="signUp" gateway={gateway} /> : t('signUpSubhead')}
+    >
+      {/* Where a person from the gateway is going, first in the body on both
+          steps (MOTIR-12644). */}
+      {gateway ? <GatewayDestination /> : null}
       {carryingOnboardingIntent ? (
         <IdeaCarried label={t('onboardingCarriedLabel')}>
           {t('onboardingCarriedSignUp')}
@@ -280,12 +317,16 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
           <Button type="submit" variant="primary" size="lg" className="w-full">
             {t('continue')}
           </Button>
-          <FooterLink
-            prompt={t('alreadyHaveAccount')}
-            linkText={t('logIn')}
-            href="/sign-in"
-            request={gatewayRequest}
-          />
+          {/* For a person from the gateway the way to sign-in is the line under
+              the heading, once per page (MOTIR-12644). */}
+          {gateway ? null : (
+            <FooterLink
+              prompt={t('alreadyHaveAccount')}
+              linkText={t('logIn')}
+              href="/sign-in"
+              request={gatewayRequest}
+            />
+          )}
         </form>
       ) : (
         <form onSubmit={onCreateAccount} className="flex flex-col gap-5" noValidate>
@@ -337,12 +378,16 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
             {submitting ? t('creatingAccount') : t('createAccount')}
           </Button>
 
-          <FooterLink
-            prompt={t('alreadyHaveAccount')}
-            linkText={t('logIn')}
-            href="/sign-in"
-            request={gatewayRequest}
-          />
+          {/* For a person from the gateway the way to sign-in is the line under
+              the heading, once per page (MOTIR-12644). */}
+          {gateway ? null : (
+            <FooterLink
+              prompt={t('alreadyHaveAccount')}
+              linkText={t('logIn')}
+              href="/sign-in"
+              request={gatewayRequest}
+            />
+          )}
         </form>
       )}
 

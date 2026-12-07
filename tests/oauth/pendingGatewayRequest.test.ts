@@ -5,7 +5,11 @@ import {
   GATEWAY_SITE_CLIENT_SECRET_ENV,
   GATEWAY_SITE_ORIGIN_ENV,
 } from '@/lib/oauth/gatewaySiteClient';
-import { GATEWAY_AUTHORIZE_PATH, gatewaySuspendedReturnUrl } from '@/lib/oauth/gatewaySignInReturn';
+import {
+  GATEWAY_AUTHORIZE_PATH,
+  gatewayArrival,
+  gatewaySuspendedReturnUrl,
+} from '@/lib/oauth/gatewaySignInReturn';
 import {
   pendingGatewayRequest,
   withPendingGatewayRequest,
@@ -127,5 +131,27 @@ describe('gatewaySuspendedReturnUrl', () => {
     ).toBeNull();
     delete process.env[GATEWAY_SITE_ORIGIN_ENV];
     expect(gatewaySuspendedReturnUrl(NEXT)).toBeNull();
+  });
+
+  // Subtask MOTIR-12644: the one rule for the gateway's look.
+  it('gatewayArrival is the way back with access_denied and the request', () => {
+    const arrival = gatewayArrival([NEXT, '/items'])!;
+    const url = new URL(arrival.wayBackUrl);
+    expect(`${url.origin}${url.pathname}`).toBe(CALLBACK);
+    expect(url.searchParams.get('error')).toBe('access_denied');
+    expect(url.searchParams.get('state')).toBe('st-1');
+    expect(arrival.next).toBe(NEXT);
+  });
+
+  it('gatewayArrival is null without both the request and a way back', () => {
+    expect(gatewayArrival(undefined)).toBeNull();
+    expect(gatewayArrival('/items')).toBeNull();
+    expect(
+      gatewayArrival(
+        `${GATEWAY_AUTHORIZE_PATH}?${query({ redirect_uri: 'https://evil.example/cb' })}`,
+      ),
+    ).toBeNull();
+    delete process.env[GATEWAY_SITE_ORIGIN_ENV];
+    expect(gatewayArrival(NEXT)).toBeNull();
   });
 });
