@@ -79,7 +79,7 @@ const TOKEN_PATH = '/oauth2/token';
 /** The client-authenticated endpoints that are not the token endpoint. */
 const CLIENT_PATHS = new Set(['/oauth2/revoke', '/oauth2/introspect']);
 
-type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+export type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
 
 interface RegisteredClient {
   redirectUris?: string[] | null;
@@ -129,7 +129,7 @@ function refusedRegistration(description: string): APIError {
 }
 
 /** A parameter as the provider reads it: a string, or the last of a repeat. */
-function single(value: unknown): string | undefined {
+export function single(value: unknown): string | undefined {
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) {
     const last = value[value.length - 1];
@@ -157,7 +157,7 @@ function isPost(ctx: HookContext): boolean {
  * the outer request's method (its `getAuthorizationRequestParameters`).
  * `direct` says whether the parameters came from the request on the wire.
  */
-function authorizeParameters(ctx: HookContext): {
+export function authorizeParameters(ctx: HookContext): {
   params: Record<string, unknown>;
   direct: boolean;
 } {
@@ -194,7 +194,7 @@ async function rawResourceValues(ctx: HookContext): Promise<string[]> {
  * (RFC 6749 §2.3.1, form-encoded), else the body's `client_id`. Only used to
  * pick the rule; the provider authenticates the client itself.
  */
-function requestClientId(ctx: HookContext): string | undefined {
+export function requestClientId(ctx: HookContext): string | undefined {
   const authorization = ctx.request?.headers.get('authorization');
   const basic = authorization?.match(/^Basic\s+(\S+)$/i)?.[1];
   if (basic) {

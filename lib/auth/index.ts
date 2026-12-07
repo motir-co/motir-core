@@ -38,6 +38,8 @@ import { PASSKEY_RESIDENT_KEY, PASSKEY_RP_NAME, PASSKEY_USER_VERIFICATION } from
 import { hash, verify } from './passwords';
 import { createBetterAuthRateLimitStorage } from '@/lib/rateLimit/betterAuthStorage';
 import { mcpOAuthPolicy } from './mcpOAuthPolicy';
+import { gatewaySignInPolicy } from './gatewaySignInPolicy';
+import { requestProvesGatewaySite } from '@/lib/oauth/gatewaySiteSecret';
 import { localeSync } from './localeSync';
 import { localeFromRequestHeaders } from '@/lib/i18n/seedLocale';
 import { contentLanguageFromAcceptLanguage } from '@/lib/i18n/contentLanguage';
@@ -126,6 +128,7 @@ export const authOptions: BetterAuthOptions & {
     ReturnType<typeof twoFactor>,
     ReturnType<typeof passkey>,
     ReturnType<typeof mcpOAuthPolicy>,
+    ReturnType<typeof gatewaySignInPolicy>,
     ReturnType<typeof localeSync>,
     ReturnType<typeof oauthProvider>,
     ReturnType<typeof cimd>,
@@ -259,6 +262,15 @@ export const authOptions: BetterAuthOptions & {
         window: 3600,
         max: 3,
       },
+      // The gateway WEBSITE renews and signs out every person it serves from
+      // one server address (MOTIR-12641), so this per-address limit would
+      // throttle all of them at once. A request that PROVES its client secret is
+      // let through here and counted in the website's own share by the app-level
+      // limiter (`lib/rateLimit/authGuard.ts`); any other keeps the rule it had.
+      '/oauth2/token': async (req, current) =>
+        (await requestProvesGatewaySite(req)) ? false : current,
+      '/oauth2/revoke': async (req, current) =>
+        (await requestProvesGatewaySite(req)) ? false : current,
     },
   },
 
@@ -736,6 +748,12 @@ export const authOptions: BetterAuthOptions & {
     // at registration and a missing or foreign `resource` at authorize, neither
     // of which the provider checks (`./mcpOAuthPolicy.ts`).
     mcpOAuthPolicy(),
+    // Which PERSON the gateway's website may sign in (MOTIR-12641): a suspended
+    // account goes back to the website with the reason, one a two-factor rule
+    // holds goes to set-up first, and the website's exchange and renewal are
+    // refused for either. After the MCP policy, so the client is already checked
+    // (`./gatewaySignInPolicy.ts`).
+    gatewaySignInPolicy(),
     // Sign-in brings this browser's NEXT_LOCALE in line with the saved account
     // language (MOTIR-7747) — `lib/auth/localeSync.ts`.
     localeSync(),

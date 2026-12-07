@@ -3,7 +3,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { renderWithIntl as render } from '../helpers/renderWithIntl';
 import { ToastProvider } from '@/components/ui/Toast';
 import { AUTHED_LANDING_PATH } from '@/lib/navigation/landing';
@@ -61,6 +61,19 @@ vi.mock('@/lib/services/twoFactorService', () => ({
 vi.mock('@/lib/services/passkeyService', () => ({ passkeyService: { listForUser } }));
 vi.mock('@/lib/services/usersService', () => ({ usersService: { getPasswordCapability } }));
 vi.mock('@/lib/auth/client', () => ({ signOut, twoFactor: {}, passkey: {} }));
+const { clientDisplayName } = vi.hoisted(() => ({ clientDisplayName: vi.fn() }));
+vi.mock('@/lib/services/oauthConnectionsService', () => ({
+  oauthConnectionsService: { clientDisplayName },
+}));
+// `next/link` stands in as a marked anchor, so a case can tell the client-side
+// Link from the plain `<a>` the gateway's return takes (MOTIR-12641).
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={href} data-next-link="" {...rest}>
+      {children}
+    </a>
+  ),
+}));
 
 const ORG = { tier: 'organization' as const, id: 'org_acme', name: 'Acme' };
 const WORKSPACE = { tier: 'workspace' as const, id: 'ws_eng', name: 'Engineering' };
@@ -91,6 +104,7 @@ beforeEach(() => {
   getPasswordCapability.mockResolvedValue({ hasPassword: true });
   listTrustedDevices.mockResolvedValue([]);
   listForUser.mockResolvedValue([]);
+  clientDisplayName.mockResolvedValue({ name: 'Motir Gateway', verification: 'first_party' });
 });
 afterEach(cleanup);
 
@@ -267,5 +281,45 @@ describe('the enrolment components are MOUNTED, not forked', () => {
       expect(found, name).toHaveLength(1);
       expect(found[0]!.includes('settings/account/_components/'), name).toBe(true);
     }
+  });
+});
+
+// The gateway website's sign-in, held for two-factor set-up (Story MOTIR-12632 ·
+// Subtask MOTIR-12641). Its destination is the authorize request, which answers
+// with a redirect to the website carrying a code: a client-side navigation
+// cannot follow that, so Continue is the browser's own navigation.
+describe('the way on for a sign-in from the gateway website', () => {
+  const AUTHORIZE =
+    '/api/auth/oauth2/authorize?response_type=code&client_id=motir-gateway&redirect_uri=https%3A%2F%2Fgateway.example%2Fcb&state=s';
+
+  it('is a plain link to the authorize request, named for the product', async () => {
+    resolveRequirement.mockResolvedValue({ required: true, mandatedBy: ORG, compliant: true });
+    await renderPage(AUTHORIZE);
+    const onward = screen.getByRole('link', { name: /Continue to Motir Gateway/ });
+    expect(onward.getAttribute('href')).toBe(AUTHORIZE);
+    expect(onward.hasAttribute('data-next-link')).toBe(false);
+    expect(clientDisplayName).toHaveBeenCalledWith('motir-gateway');
+  });
+
+  it('falls back to the registered name when the client row is unreadable', async () => {
+    resolveRequirement.mockResolvedValue({ required: true, mandatedBy: ORG, compliant: true });
+    clientDisplayName.mockResolvedValue(null);
+    await renderPage(AUTHORIZE);
+    expect(screen.getByRole('link', { name: /Continue to Motir Gateway/ })).toBeTruthy();
+  });
+
+  it('keeps the client-side Link for every other destination, and asks no name', async () => {
+    resolveRequirement.mockResolvedValue({ required: true, mandatedBy: ORG, compliant: true });
+    const other = AUTHORIZE.replace('motir-gateway', 'some-mcp-client');
+    await renderPage(other);
+    const onward = screen.getByRole('link', { name: /Continue to/ });
+    expect(onward.hasAttribute('data-next-link')).toBe(true);
+    expect(clientDisplayName).not.toHaveBeenCalled();
+  });
+
+  it('asks no name while the person is still held', async () => {
+    await renderPage(AUTHORIZE);
+    expect(screen.queryByRole('link', { name: /Continue to/ })).toBeNull();
+    expect(clientDisplayName).not.toHaveBeenCalled();
   });
 });

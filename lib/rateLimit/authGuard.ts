@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
+import { GATEWAY_SITE_CLIENT_ID } from '@/lib/oauth/config';
+import { requestProvesGatewaySite } from '@/lib/oauth/gatewaySiteSecret';
 import {
   authBudget,
+  gatewayRevokeBudget,
+  gatewayTokenBudget,
   oauthRegisterBudget,
   oauthTokenBudget,
   passwordResetBudget,
@@ -74,6 +78,17 @@ function budgetFor(scope: RateLimitScope) {
   }
 }
 
+/**
+ * The gateway website's share for a path, or null when the path has none
+ * (MOTIR-12641). Token and revoke are the two calls its server makes for every
+ * person it has signed in.
+ */
+function gatewayShareFor(pathname: string): RateLimitScope | null {
+  if (pathname.endsWith('/oauth2/token')) return 'auth:gateway-token';
+  if (pathname.endsWith('/oauth2/revoke')) return 'auth:gateway-revoke';
+  return null;
+}
+
 /** The scope a request maps to, or null when this path is not limited. */
 export function classifyAuthRequest(pathname: string): RateLimitScope | null {
   const match = LIMITED_AUTH_PATHS.find(
@@ -110,6 +125,21 @@ export async function authIdentifier(req: Request): Promise<string | null> {
 export async function enforceAuthRateLimit(req: Request): Promise<NextResponse | null> {
   const { pathname } = new URL(req.url);
   if (isRateLimitExcluded(pathname)) return null;
+
+  // ── THE GATEWAY WEBSITE'S SHARE (MOTIR-12641) ──────────────────────────────
+  // The website's server makes EVERY person's renewals and sign-outs from one
+  // address, so a per-address limb would throttle all of them at once. A request
+  // that PROVES the website's client secret (`gatewaySiteSecret`, no database)
+  // spends one share keyed on the client instead. One that merely names the
+  // client, or carries a wrong secret, falls through to the per-address limb.
+  const share = gatewayShareFor(pathname);
+  if (share && (await requestProvesGatewaySite(req))) {
+    const budget = share === 'auth:gateway-token' ? gatewayTokenBudget() : gatewayRevokeBudget();
+    const { response } = await enforceRateLimit([
+      { scope: share, key: rateLimitKey(share, GATEWAY_SITE_CLIENT_ID), budget },
+    ]);
+    return response;
+  }
 
   const scope = classifyAuthRequest(pathname);
   if (!scope) return null;
