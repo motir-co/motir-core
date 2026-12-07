@@ -124,8 +124,13 @@ const UNCONVERTED_VITEST_CEILING = 4;
  * + 2 in `tests/e2e/**`. Adjudicating them per site is NOT this card's scope:
  * this card ships the instrument, and the card that converts sizes itself off
  * these numbers.
+ *
+ * 31 (MOTIR-12616): + 1 in `tests/integration/dbPoolSizeStoryGate.test.ts`, a
+ * `SELECT pg_sleep(…)` that reads no table. It must run through `lib/db.ts`'s
+ * own pool, because holding that pool's connections busy is what the story
+ * gate measures, and Prisma has no non-raw way to hold a connection.
  */
-const RAW_CEILING = 30;
+const RAW_CEILING = 31;
 
 const key = (s: TestSingletonStatement): string => `${s.key} db.${s.model}.${s.op ?? '<uncalled>'}`;
 
