@@ -1,11 +1,6 @@
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { getOAuthProviderApi, type OAuthOptions, type Scope } from '@better-auth/oauth-provider';
-import {
-  isHeldByTwoFactorRule,
-  safeNextPath,
-  TWO_FACTOR_REQUIRED_PATH,
-} from '@/lib/auth/twoFactorGate';
 import { GATEWAY_SITE_CLIENT_ID } from '@/lib/oauth/config';
 import { gatewaySiteClientConfig } from '@/lib/oauth/gatewaySiteClient';
 import { GATEWAY_AUTHORIZE_PATH, gatewaySignInReturnUrl } from '@/lib/oauth/gatewaySignInReturn';
@@ -70,11 +65,21 @@ export type GatewayGrantRefusal = 'account_suspended' | 'two_factor_required';
 type PersonState = 'ok' | 'gone' | GatewayGrantRefusal;
 
 /** Suspension first, then the two-factor rule. */
+/**
+ * The page gate's module, loaded when a request needs it. It imports
+ * `next/navigation` and `@/proxy` at module scope, and this plugin is part of
+ * `@/lib/auth`, which everything imports: a static import would put those in
+ * every importer's graph (`tests/auth/session-request-memo.test.ts` renders that
+ * graph under `react-server`, where `next/navigation` cannot load).
+ */
+const twoFactorGate = () => import('@/lib/auth/twoFactorGate');
+
 async function personState(userId: string): Promise<PersonState> {
   const user = await userRepository.findById(userId);
   if (!user) return 'gone';
   if (user.suspendedAt) return 'account_suspended';
   try {
+    const { isHeldByTwoFactorRule } = await twoFactorGate();
     if (await isHeldByTwoFactorRule(userId)) return 'two_factor_required';
   } catch (err) {
     if (err instanceof UserNotFoundError) return 'gone';
@@ -173,6 +178,7 @@ export function gatewaySignInPolicy(): BetterAuthPlugin {
               return;
             }
             if (state === 'two_factor_required') {
+              const { safeNextPath, TWO_FACTOR_REQUIRED_PATH } = await twoFactorGate();
               const next = safeNextPath(`${GATEWAY_AUTHORIZE_PATH}?${toQuery(params)}`);
               return navigate(ctx, `${TWO_FACTOR_REQUIRED_PATH}?next=${encodeURIComponent(next)}`);
             }
