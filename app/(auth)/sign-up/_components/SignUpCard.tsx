@@ -10,6 +10,11 @@ import { Input } from '@/components/ui/Input';
 import { signUp } from '@/lib/auth/client';
 import { AuthShell, OrDivider, FormAlert, IdeaCarried } from '../../_components/AuthShell';
 import { GoogleButton } from '../../_components/GoogleButton';
+import {
+  SIGN_UP_PATH,
+  oauthErrorCallbackURL,
+  oauthErrorMessageKey,
+} from '@/lib/auth/oauthErrorReturn';
 import { isOnboardingDestination, resolvePostAuthDestination } from '@/lib/navigation/landing';
 
 /**
@@ -142,9 +147,12 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
 
   // pageError is seeded from `?error=` once during initial render (see the
   // matching note on sign-in/page.tsx). Avoids the set-state-in-effect lint.
-  const [pageError, setPageError] = useState(() =>
-    searchParams.get('error') ? t('googleSignUpIncomplete') : '',
-  );
+  // A suspended account that uses Google here is refused the session too, and
+  // reads the suspension rather than "did not finish" (MOTIR-12629).
+  const [pageError, setPageError] = useState(() => {
+    const key = oauthErrorMessageKey(searchParams.get('error'), 'googleSignUpIncomplete');
+    return key ? t(key) : '';
+  });
   const [emailExists, setEmailExists] = useState(false);
   const [passwordError, setPasswordError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -220,7 +228,11 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
 
       {step === 'identity' ? (
         <form onSubmit={onContinueIdentity} className="flex flex-col gap-5" noValidate>
-          <GoogleButton callbackURL={callbackURL} onError={setPageError} />
+          <GoogleButton
+            callbackURL={callbackURL}
+            errorCallbackURL={oauthErrorCallbackURL(SIGN_UP_PATH, searchParams)}
+            onError={setPageError}
+          />
           <OrDivider />
           <Input
             type="email"
