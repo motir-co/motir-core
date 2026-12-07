@@ -735,9 +735,11 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
   code_explore: {
     // Re-pinned for MOTIR-12445, summary REWRITTEN: explore takes ONE symbol by its exact name
     // (found with `code_grep`) or a node id, and answers its definitions and one hop.
+    // Re-pinned for MOTIR-12623, summary REWRITTEN: explore answers definitions ONLY — no
+    // callers, callees or edges; those are `code_callers` / `code_callees`, called when needed.
     summary:
-      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
-    descriptionFingerprint: '26064d3fbfd6',
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
+    descriptionFingerprint: '240ac7010844',
   },
   code_search: {
     summary:
@@ -759,7 +761,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
       "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
     // Re-pinned for MOTIR-12445: the id comes from `code_explore` on a name found with
     // `code_grep`; `code_search` is named only as the fallback. Summary re-read and narrowed.
-    descriptionFingerprint: '6dbc452b0fc9',
+    // Re-pinned for MOTIR-12623: called only when the question needs it, 10 per page by
+    // default (`limit` up to 100). The summary was re-read and still says what the tool does.
+    descriptionFingerprint: '4acd7d74cf1e',
   },
   code_callees: {
     // MOTIR-12411 — one hop from a node id, on the MCP.
@@ -767,7 +771,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
       "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
     // Re-pinned for MOTIR-12445: the id comes from `code_explore` on a name found with
     // `code_grep`; `code_search` is named only as the fallback. Summary re-read and narrowed.
-    descriptionFingerprint: 'a47f2ea738b8',
+    // Re-pinned for MOTIR-12623: called only when the question needs it, 10 per page by
+    // default (`limit` up to 100). The summary was re-read and still says what the tool does.
+    descriptionFingerprint: 'dea7fe2834b0',
   },
   skeleton: {
     // Re-pinned for MOTIR-5410: the description now names the folder placement

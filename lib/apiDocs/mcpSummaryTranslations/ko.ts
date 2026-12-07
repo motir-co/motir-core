@@ -96,9 +96,9 @@ export const ko: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      '호스팅된 코드 그래프의 심볼 하나를 정확한 이름(대소문자 구분, 먼저 code_grep으로 찾은 이름) 또는 노드 id로 지정하여 그 정의와 직접 호출자 및 피호출자(한 단계)를 반환합니다 — 호스팅된 계획자 자신의 답변이며, 페이지 단위로 제공되고 모든 부재는 이름이 있는 state로 표시됩니다.',
+      '호스팅된 코드 그래프에서 하나의 심볼이 정의된 위치. 정확한 이름(대소문자 구분, 먼저 code_grep으로 찾은 이름) 또는 노드 ID로 지정 — 각 정의의 이름, 종류, 파일, 줄, ID만 있으며 호출자나 피호출자는 없습니다. 호스팅된 플래너 자체의 답변이며, 페이지로 나뉘고, 결과 없음은 모두 이름 있는 상태입니다.',
     source:
-      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:

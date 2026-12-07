@@ -97,9 +97,9 @@ export const es: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'Un símbolo del grafo de código alojado, por su nombre exacto (distingue mayúsculas, encontrado antes con code_grep) o por un id de nodo: sus definiciones con sus llamadores y llamados directos (un salto), la respuesta propia del planificador alojado, paginada, con cada ausencia como un estado con nombre.',
+      'Dónde se define un símbolo en el grafo de código alojado, por su nombre exacto (distingue mayúsculas, encontrado antes con code_grep) o un id de nodo: nombre, tipo, archivo, líneas e id de cada definición, sin llamadores ni llamados; la respuesta propia del planificador alojado, paginada, cada ausencia un estado con nombre.',
     source:
-      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
