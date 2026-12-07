@@ -9,6 +9,7 @@ import {
   GatewayAppKeyRefusedError,
   GatewayAppKeyUnavailableError,
 } from '@/lib/gateway/errors';
+import { ServiceStartingError } from '@/lib/serviceWake/errors';
 import { tenantAppKeyService } from '@/lib/services/tenantAppKeyService';
 import {
   TenantAppKeyNotMintedError,
@@ -18,6 +19,19 @@ import {
 // TENANT-APP KEYS (MOTIR-8339) — the service over the gateway client. `fetch` is
 // the seam for the request shape; the client is spied on only to drive each
 // typed gateway error through the service's mapping.
+
+// The gateway wake (MOTIR-12661) is faked at its module boundary: its own
+// guarantees are the hold's suite's. Each case swaps `hold.impl`.
+const hold = vi.hoisted(() => ({
+  impl: async (_trigger: string, _services: readonly string[]): Promise<void> => {},
+}));
+vi.mock('@/lib/services/serviceWakeHoldService', () => ({
+  wakeAndHold: vi.fn((trigger: string, services: readonly string[]) =>
+    hold.impl(trigger, services),
+  ),
+}));
+const { wakeAndHold } = await import('@/lib/services/serviceWakeHoldService');
+const holdMock = vi.mocked(wakeAndHold);
 
 const GATEWAY = 'https://gateway.test';
 const SECRET = 'app-key-mint-secret-value-of-enough-length';
@@ -39,6 +53,8 @@ function json(body: unknown, status = 200): Response {
 }
 
 beforeEach(() => {
+  holdMock.mockClear();
+  hold.impl = async () => {};
   vi.stubEnv('MOTIR_GATEWAY_URL', GATEWAY);
   vi.stubEnv('MOTIR_APP_KEY_MINT_SECRET', SECRET);
 });
@@ -174,6 +190,106 @@ describe('mintAppKey', () => {
       reason: 'not_configured',
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('mintAppKey wakes the gateway first (MOTIR-12661)', () => {
+  const minted = () =>
+    json(
+      {
+        key: 'sk-app-1',
+        keyId: 9,
+        projectRef: 'proj_1',
+        coreOrganizationId: 'org_1',
+        expiresAt: Math.floor(LATER.getTime() / 1000),
+        lane: 'app',
+      },
+      201,
+    );
+
+  it('waits for the gateway, then sends the one mint', async () => {
+    const order: string[] = [];
+    hold.impl = async () => {
+      order.push('hold:start');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      order.push('hold:answered');
+    };
+    const fetchMock = vi.fn(async () => {
+      order.push('mint');
+      return minted();
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(tenantAppKeyService.mintAppKey(INPUT, NOW)).resolves.toMatchObject({
+      keyId: 9,
+    });
+    expect(holdMock).toHaveBeenCalledTimes(1);
+    expect(holdMock).toHaveBeenCalledWith('tenant-app-key-mint', ['gateway']);
+    expect(order).toEqual(['hold:start', 'hold:answered', 'mint']);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['an empty project id', { ...INPUT, projectId: ' ' }],
+    ['a past expiry', { ...INPUT, expiresAt: new Date(NOW.getTime() - 1) }],
+    ['a quota the gateway would refuse', { ...INPUT, quota: 0 }],
+    ['an empty model list', { ...INPUT, models: [] }],
+  ])('a mint refused for %s wakes nothing and sends nothing', async (_label, input) => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(tenantAppKeyService.mintAppKey(input, NOW)).rejects.toMatchObject({
+      reason: 'invalid_request',
+    });
+    expect(holdMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a gateway still starting at the bound is unavailable, with no request sent', async () => {
+    hold.impl = async () => {
+      throw new ServiceStartingError('gateway', 'tenant-app-key-mint', 90_000);
+    };
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const err = await tenantAppKeyService.mintAppKey(INPUT, NOW).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TenantAppKeyNotMintedError);
+    expect(err).toMatchObject({ reason: 'unavailable' });
+    expect((err as Error).message).toContain('gateway is starting up');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('any other wake failure leaves the client its own error: not_configured with no gateway URL', async () => {
+    hold.impl = async () => {
+      throw new Error('ECS said no');
+    };
+    vi.stubEnv('MOTIR_GATEWAY_URL', '');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(tenantAppKeyService.mintAppKey(INPUT, NOW)).rejects.toMatchObject({
+      reason: 'not_configured',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('any other wake failure on a configured install still mints once', async () => {
+    hold.impl = async () => {
+      throw new Error('ECS said no');
+    };
+    const fetchMock = vi.fn(async () => minted());
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(tenantAppKeyService.mintAppKey(INPUT, NOW)).resolves.toMatchObject({
+      keyId: 9,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a revoke wakes nothing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json({ projectRef: 'proj_1', revoked: 1 })),
+    );
+    await tenantAppKeyService.revokeAppKeys({ projectId: 'proj_1' }).catch(() => undefined);
+    await tenantAppKeyService.revokeAppKeys({ keyId: 9 }).catch(() => undefined);
+    expect(holdMock).not.toHaveBeenCalled();
   });
 });
 

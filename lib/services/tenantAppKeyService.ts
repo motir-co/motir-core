@@ -13,6 +13,8 @@ import {
   revokeGatewayAppKey,
   revokeGatewayAppKeysForProject,
 } from '@/lib/gateway/appKeyClient';
+import { ServiceStartingError } from '@/lib/serviceWake/errors';
+import { wakeAndHold } from '@/lib/services/serviceWakeHoldService';
 import {
   TenantAppKeyNotMintedError,
   TenantAppKeyNotRevokedError,
@@ -32,6 +34,37 @@ import {
 // WHEN a project gets a key, how it reaches the app and when it rotates belong to
 // the caller (the prototype epic, MOTIR-4527). Both functions throw a typed error
 // on every failure and leave what to do about it to that caller.
+//
+// THE GATEWAY MAY BE ASLEEP (MOTIR-12661, story MOTIR-12567). A mint creates a
+// key, so it is never sent to a gateway that is still starting: `mintAppKey`
+// wakes the gateway and WAITS for its health answer (`wakeAndHold`) after its own
+// input refusals and before the one POST. A gateway that does not answer in the
+// wake's bound is `TenantAppKeyNotMintedError` `unavailable` — nothing was sent.
+// A revoke wakes nothing.
+
+/** The wake label a mint writes on its `service_wake` log line. */
+export const TENANT_APP_KEY_MINT_WAKE_TRIGGER = 'tenant-app-key-mint';
+
+/**
+ * Wake the gateway and wait for it. Its starting error becomes the mint's
+ * `unavailable`; any other wake failure is swallowed, so the client
+ * raises its own typed error (`not_configured` on an install with no gateway).
+ */
+async function wakeGatewayForMint(): Promise<void> {
+  try {
+    await wakeAndHold(TENANT_APP_KEY_MINT_WAKE_TRIGGER, ['gateway']);
+  } catch (err) {
+    if (err instanceof ServiceStartingError) {
+      throw new TenantAppKeyNotMintedError(
+        'unavailable',
+        `the gateway is starting up and did not answer within ${err.waitedMs}ms; nothing was minted, try again`,
+      );
+    }
+    // Any other failure is swallowed WITHOUT a log line: this file logs nothing
+    // (pinned by its test). The wake service already reports an AWS failure as
+    // an outcome rather than a throw, and the client below raises its own error.
+  }
+}
 
 export interface TenantAppKeyMintInput {
   /** The motir-core project id — the key's `projectRef`. */
@@ -80,7 +113,8 @@ export const tenantAppKeyService = {
    * on the `app` lane, with the caller's `quota` and `models` unchanged. Throws
    * {@link TenantAppKeyNotMintedError} on every failure; an empty id, an expiry not
    * after `now`, or a quota or model list the gateway would refuse is refused with
-   * NO request.
+   * NO request. Otherwise it wakes the gateway and waits for it before the one
+   * request; a gateway still starting at the wake's bound is `unavailable`.
    */
   async mintAppKey(input: TenantAppKeyMintInput, now: Date = new Date()): Promise<TenantAppKeyDto> {
     if (input.projectId.trim() === '' || input.payingOrganizationId.trim() === '') {
@@ -99,6 +133,7 @@ export const tenantAppKeyService = {
     if (limitsProblem !== null) {
       throw new TenantAppKeyNotMintedError('invalid_request', limitsProblem);
     }
+    await wakeGatewayForMint();
     try {
       const minted = await mintGatewayAppKey({
         projectRef: input.projectId,

@@ -32,6 +32,8 @@ import { productionUsageMeterService } from '@/lib/services/productionUsageMeter
 import { hostedRepositoryAccessService } from '@/lib/services/hostedRepositoryAccessService';
 import { productionDatabaseService } from '@/lib/services/productionDatabaseService';
 import { withSystemContext } from '@/lib/workspaces/context';
+import { ServiceStartingError } from '@/lib/serviceWake/errors';
+import { wakeAndHold } from '@/lib/services/serviceWakeHoldService';
 
 // PUT ONE COMMIT INTO PRODUCTION (Story MOTIR-9797 · MOTIR-10030). The one entry
 // point for a production release of a Motir repository: a merge (MOTIR-10031), a
@@ -52,6 +54,13 @@ import { withSystemContext } from '@/lib/workspaces/context';
 //      application's current release, the old one `replaced`.
 // Every state move is `transitionRelease` (one conditional UPDATE) and every
 // pointer move `swapCurrentRelease`.
+//
+// THE APP'S MODEL EDGE MAY BE ASLEEP (MOTIR-12661, story MOTIR-12567). Just
+// before step 4's deploy, a release RAISES gateway-app and the gateway
+// (`raiseAppModelEdge`) and does not wait: nothing in a release calls either,
+// the app dials gateway-app only once it runs, and the raise then overlaps the
+// deploy. A refused release, an unreadable manifest or a failed migration wakes
+// nothing. A failed raise never fails the release.
 //
 // ⚠️ THE ENVIRONMENT CARRIES SECRETS. It lives in memory between its resolution
 // and the port; it is never logged, stored or put in an error. A failure keeps
@@ -170,6 +179,31 @@ async function openRelease(
   });
 }
 
+/** The wake label a release writes on its `service_wake` log lines. */
+export const HOSTED_APP_DEPLOY_WAKE_TRIGGER = 'hosted-app-deploy';
+
+/**
+ * Raise gateway-app and the gateway for the app about to go live — NOT awaited.
+ * The hold raises through the wake service and writes the wake's log lines in
+ * the background; every failure, synchronous or not, is caught here, so a raise
+ * never leaves a release `releasing`, never fails it and is never an unhandled
+ * rejection. The hold's own starting error is already logged by the hold.
+ */
+function raiseAppModelEdge(releaseId: string): void {
+  const warn = (err: unknown): void => {
+    if (err instanceof ServiceStartingError) return;
+    console.warn('[productionReleaseService] the gateway-app wake failed; the release goes on', {
+      releaseId,
+      detail: err instanceof Error ? err.message : String(err),
+    });
+  };
+  try {
+    void wakeAndHold(HOSTED_APP_DEPLOY_WAKE_TRIGGER, ['gateway-app', 'gateway']).catch(warn);
+  } catch (err) {
+    warn(err);
+  }
+}
+
 async function deployProductionRelease(
   input: DeployProductionReleaseInput,
   deps: ProductionReleaseDeps = {},
@@ -253,6 +287,9 @@ async function deployProductionRelease(
       // Its last window charged too (MOTIR-12108); never throws.
       await productionUsageMeterService.accrueOutgoingRelease(serving.id);
     }
+
+    // Wake the app's model edge now, so it is up by the time the app dials it.
+    raiseAppModelEdge(id);
 
     // The idle policy (MOTIR-12107): the one asked for, or the application's
     // stored one, read now — releases of one application are serialised, so no
