@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DescribeServicesCommand, ECSClient, UpdateServiceCommand } from '@aws-sdk/client-ecs';
+import {
+  DescribeServicesCommand,
+  DescribeTasksCommand,
+  ECSClient,
+  ListTasksCommand,
+  UpdateServiceCommand,
+} from '@aws-sdk/client-ecs';
 import { createEcsServiceWakeRepository } from '@/lib/awsServices/ecsServiceWakeRepository';
 
 // THE SERVICE WAKE'S AWS LEAF (MOTIR-12657). The SDK client is driven at its
@@ -7,7 +13,11 @@ import { createEcsServiceWakeRepository } from '@/lib/awsServices/ecsServiceWake
 // reader test does: what is asserted is each command, its exact input, and the
 // plain object the leaf answers with.
 
-type Sent = DescribeServicesCommand | UpdateServiceCommand;
+type Sent =
+  | DescribeServicesCommand
+  | UpdateServiceCommand
+  | ListTasksCommand
+  | DescribeTasksCommand;
 
 function ecsAnswering(answer: (command: Sent) => unknown) {
   return vi
@@ -80,6 +90,62 @@ describe('describeService', () => {
     });
     await expect(createEcsServiceWakeRepository().describeService('c', 's')).rejects.toThrow(
       'ThrottlingException',
+    );
+  });
+});
+
+describe('listRunningTasks (MOTIR-12658)', () => {
+  it('lists the RUNNING-desired tasks by service name, then describes them, as plain objects', async () => {
+    const startedAt = new Date('2026-12-07T10:00:00Z');
+    const send = ecsAnswering((command) =>
+      command instanceof ListTasksCommand
+        ? { taskArns: ['arn:task/1', 'arn:task/2'] }
+        : {
+            tasks: [
+              { lastStatus: 'RUNNING', healthStatus: 'HEALTHY', startedAt, taskArn: 'arn:task/1' },
+              {},
+            ],
+          },
+    );
+    const tasks = await createEcsServiceWakeRepository().listRunningTasks(
+      'motir-core',
+      'motir-codegraph-v2',
+    );
+    expect(tasks).toStrictEqual([
+      { lastStatus: 'RUNNING', healthStatus: 'HEALTHY', startedAt },
+      { lastStatus: 'UNKNOWN', healthStatus: 'UNKNOWN', startedAt: null },
+    ]);
+    const [list, describe] = send.mock.calls.map((call) => call[0] as unknown as Sent);
+    expect(list).toBeInstanceOf(ListTasksCommand);
+    expect(list!.input).toStrictEqual({
+      cluster: 'motir-core',
+      serviceName: 'motir-codegraph-v2',
+      desiredStatus: 'RUNNING',
+    });
+    expect(describe).toBeInstanceOf(DescribeTasksCommand);
+    expect(describe!.input).toStrictEqual({
+      cluster: 'motir-core',
+      tasks: ['arn:task/1', 'arn:task/2'],
+    });
+  });
+
+  it('answers [] with no describe when nothing is listed', async () => {
+    const send = ecsAnswering(() => ({}));
+    await expect(createEcsServiceWakeRepository().listRunningTasks('c', 's')).resolves.toEqual([]);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers [] when the describe names no task', async () => {
+    ecsAnswering((command) => (command instanceof ListTasksCommand ? { taskArns: ['a'] } : {}));
+    await expect(createEcsServiceWakeRepository().listRunningTasks('c', 's')).resolves.toEqual([]);
+  });
+
+  it('throws when ECS refuses the read', async () => {
+    ecsAnswering(() => {
+      throw new Error('AccessDeniedException');
+    });
+    await expect(createEcsServiceWakeRepository().listRunningTasks('c', 's')).rejects.toThrow(
+      'AccessDeniedException',
     );
   });
 });

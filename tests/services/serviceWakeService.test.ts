@@ -66,6 +66,10 @@ class FakeEcs implements EcsServiceWakeRepository {
     return read === undefined ? null : read;
   }
 
+  listRunningTasks(): Promise<never[]> {
+    throw new Error('the wake service never reads tasks');
+  }
+
   async raiseToOne(cluster: string, service: string) {
     expect(cluster).toBe(CLUSTER);
     this.raises.push(service);
