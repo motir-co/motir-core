@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { Mail, Lock, Eye, EyeOff, ExternalLink } from 'lucide-react';
@@ -10,7 +9,13 @@ import { Input } from '@/components/ui/Input';
 import { signUp } from '@/lib/auth/client';
 import { AuthShell, OrDivider, FormAlert, IdeaCarried } from '../../_components/AuthShell';
 import { GoogleButton } from '../../_components/GoogleButton';
+import { AuthPageLink } from '../../_components/AuthPageLink';
 import { isOnboardingDestination, resolvePostAuthDestination } from '@/lib/navigation/landing';
+import {
+  pendingGatewayRequest,
+  withPendingGatewayRequest,
+  type PendingGatewayRequest,
+} from '@/lib/oauth/pendingGatewayRequest';
 
 /**
  * Sign-up. Two-step, following mockup 03 + the Clay pattern.
@@ -113,6 +118,12 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
     next: searchParams.get('next'),
     isRegistration: true,
   });
+  // The gateway's authorize request, when that is what `next` carries (Story
+  // MOTIR-12632 · Subtask MOTIR-12643). `callbackURL` is then that request —
+  // a given `next` wins over the onboarding landing — so a new account ends at
+  // the gateway's callback, never in onboarding. The links back to sign-in keep
+  // it, and a cancelled Google sign-up comes back here with it.
+  const gatewayRequest = pendingGatewayRequest(searchParams.get('next'));
   // ⚠️ THIS IS WHERE THE ONBOARDING DOOR NOW LANDS (MOTIR-4402), so this card is
   // the one that has to acknowledge the intent it is carrying. A visitor who
   // pressed "Have a project idea? · Plan with AI" on `/sign-in` arrives here
@@ -202,6 +213,15 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
         setSubmitting(false);
         return;
       }
+      // ⚠️ THE GATEWAY'S REQUEST IS OPENED BY THE BROWSER, ONCE. Loading it
+      // issues a code, so it is never an in-app navigation, which can fetch a
+      // route ahead; and a document load is what lets the authorize endpoint
+      // read the session cookie the sign-up just set. Every other destination is
+      // the in-app navigation it has always been.
+      if (gatewayRequest) {
+        window.location.assign(callbackURL);
+        return;
+      }
       router.push(callbackURL);
     } catch {
       setPageError(t('somethingWentWrong'));
@@ -220,7 +240,13 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
 
       {step === 'identity' ? (
         <form onSubmit={onContinueIdentity} className="flex flex-col gap-5" noValidate>
-          <GoogleButton callbackURL={callbackURL} onError={setPageError} />
+          <GoogleButton
+            callbackURL={callbackURL}
+            errorCallbackURL={
+              gatewayRequest ? withPendingGatewayRequest('/sign-up', gatewayRequest) : undefined
+            }
+            onError={setPageError}
+          />
           <OrDivider />
           <Input
             type="email"
@@ -242,18 +268,24 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
           />
           {emailExists ? (
             <p className="-mt-2 font-sans text-sm text-(--el-text)">
-              <Link
-                href={{ pathname: '/sign-in' }}
+              <AuthPageLink
+                href="/sign-in"
+                request={gatewayRequest}
                 className="font-medium text-(--el-link) hover:text-(--el-link-pressed) focus-visible:outline-none focus-visible:underline"
               >
                 {t('signInInstead')}
-              </Link>
+              </AuthPageLink>
             </p>
           ) : null}
           <Button type="submit" variant="primary" size="lg" className="w-full">
             {t('continue')}
           </Button>
-          <FooterLink prompt={t('alreadyHaveAccount')} linkText={t('logIn')} href="/sign-in" />
+          <FooterLink
+            prompt={t('alreadyHaveAccount')}
+            linkText={t('logIn')}
+            href="/sign-in"
+            request={gatewayRequest}
+          />
         </form>
       ) : (
         <form onSubmit={onCreateAccount} className="flex flex-col gap-5" noValidate>
@@ -305,7 +337,12 @@ function SignUpForm({ legal }: { legal: LegalLinks }) {
             {submitting ? t('creatingAccount') : t('createAccount')}
           </Button>
 
-          <FooterLink prompt={t('alreadyHaveAccount')} linkText={t('logIn')} href="/sign-in" />
+          <FooterLink
+            prompt={t('alreadyHaveAccount')}
+            linkText={t('logIn')}
+            href="/sign-in"
+            request={gatewayRequest}
+          />
         </form>
       )}
 
@@ -397,20 +434,23 @@ function FooterLink({
   prompt,
   linkText,
   href,
+  request,
 }: {
   prompt: string;
   linkText: string;
   href: string;
+  request: PendingGatewayRequest | null;
 }) {
   return (
     <p className="font-sans text-sm text-(--el-text)">
       {prompt}{' '}
-      <Link
+      <AuthPageLink
         href={href}
+        request={request}
         className="font-medium text-(--el-link) hover:text-(--el-link-pressed) focus-visible:outline-none focus-visible:underline"
       >
         {linkText}
-      </Link>
+      </AuthPageLink>
     </p>
   );
 }

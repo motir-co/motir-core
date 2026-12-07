@@ -19,6 +19,7 @@ import {
 } from '../../_components/AuthShell';
 import { GoogleButton } from '../../_components/GoogleButton';
 import { PasskeySignInButton } from '../../_components/PasskeySignInButton';
+import { AuthPageLink } from '../../_components/AuthPageLink';
 import { TwoFactorChallenge } from './TwoFactorChallenge';
 import {
   TWO_FACTOR_OTP_PERIOD_MINUTES,
@@ -30,6 +31,11 @@ import {
   isOnboardingDestination,
   resolvePostAuthDestination,
 } from '@/lib/navigation/landing';
+import {
+  pendingGatewayRequest,
+  withPendingGatewayRequest,
+  type PendingGatewayRequest,
+} from '@/lib/oauth/pendingGatewayRequest';
 
 // ⚠️ THE DESTINATIONS ARE IMPORTED NOW (MOTIR-3373). This file used to carry
 // its own `ONBOARDING_ENTRY_PATH` constant and a hardcoded home default, under a
@@ -69,12 +75,22 @@ export function SignInCard({
   sessionActive = false,
   oauthApp = null,
   previewHost = null,
+  gatewaySuspendedReturnURL = null,
 }: {
   sessionActive?: boolean;
   oauthApp?: SignInOAuthApp | null;
   /** The preview this sign-in opens, when it came from preview-access
    *  (MOTIR-5779) — shown in a banner above the card. */
   previewHost?: string | null;
+  /**
+   * Where a SUSPENDED person with the gateway's request goes instead of seeing
+   * the suspension message here — the gateway's callback with
+   * `account_suspended` and the request's state (Story MOTIR-12632 · Subtask
+   * MOTIR-12643). Built by the server shell, because it depends on the
+   * registered callback; null for every other arrival, and when the gateway is
+   * not configured, so the message shows as it does today.
+   */
+  gatewaySuspendedReturnURL?: string | null;
 }) {
   // useSearchParams must be wrapped in Suspense for Next 16's static
   // pre-rendering — the suspense boundary lets the static shell stream
@@ -83,7 +99,11 @@ export function SignInCard({
     <>
       {previewHost ? <PreviewBanner host={previewHost} /> : null}
       <Suspense fallback={<SignInShell />}>
-        <SignInForm sessionActive={sessionActive} oauthApp={oauthApp} />
+        <SignInForm
+          sessionActive={sessionActive}
+          oauthApp={oauthApp}
+          gatewaySuspendedReturnURL={gatewaySuspendedReturnURL}
+        />
       </Suspense>
     </>
   );
@@ -131,9 +151,11 @@ function SignInShell() {
 function SignInForm({
   sessionActive,
   oauthApp,
+  gatewaySuspendedReturnURL,
 }: {
   sessionActive: boolean;
   oauthApp: SignInOAuthApp | null;
+  gatewaySuspendedReturnURL: string | null;
 }) {
   const t = useTranslations('auth');
   const tDevice = useTranslations('device');
@@ -155,6 +177,11 @@ function SignInForm({
   // An explicit `?next=` still WINS (the CLI-connect hand-off and every
   // deep-link rely on it), and the `?draft=` → onboarding branch is untouched.
   const callbackURL = resolvePostAuthDestination({ next: searchParams.get('next'), draftId });
+  // The gateway's authorize request, when that is what `next` carries (Story
+  // MOTIR-12632 · Subtask MOTIR-12643). Every link to another auth page keeps
+  // it, and a cancelled Google sign-in comes back here with it. Null for every
+  // other arrival, whose links and landings stay exactly as they were.
+  const gatewayRequest = pendingGatewayRequest(searchParams.get('next'));
   const [carriedIdea, setCarriedIdea] = useState<string | null>(null);
   // The CLI-connect hand-off (Story MOTIR-1863 · Subtask MOTIR-1867): `/device`
   // sends a signed-out visitor here with `?next=/device?user_code=…`, and this
@@ -279,10 +306,18 @@ function SignInForm({
       // race meant it was already coin-flipping on whichever navigation won.
       const result = await signIn.email({ email, password, callbackURL });
       if (result?.error) {
+        const errorKey = signInErrorKey(result.error);
+        // A suspended person with the gateway's request is sent back to the
+        // gateway, which says why on its own page; `submitting` stays on while
+        // the document load replaces this one.
+        if (errorKey === 'accountSuspended' && gatewaySuspendedReturnURL) {
+          window.location.assign(gatewaySuspendedReturnURL);
+          return;
+        }
         // Unified error message — no enumeration — EXCEPT for a suspended
         // account, which is raised only after the credential verified. See
         // `signInErrorKey`.
-        setPasswordError(t(signInErrorKey(result.error)));
+        setPasswordError(t(errorKey));
         setSubmitting(false);
         return;
       }
@@ -325,6 +360,7 @@ function SignInForm({
       <TwoFactorChallenge
         email={email}
         callbackURL={callbackURL}
+        suspendedReturnURL={gatewaySuspendedReturnURL}
         methods={twoFactorMethods}
         trustDeviceDays={Math.round(TWO_FACTOR_TRUST_DEVICE_MAX_AGE_SECONDS / 86_400)}
         otpPeriodMinutes={TWO_FACTOR_OTP_PERIOD_MINUTES}
@@ -371,8 +407,18 @@ function SignInForm({
               everything above the rule signs you in without typing anything,
               everything below it is the email path. Below the rule it would read
               as an alternative to the email FIELD, which it is not. */}
-          <GoogleButton callbackURL={callbackURL} onError={setPageError} />
-          <PasskeySignInButton callbackURL={callbackURL} onError={setPageError} />
+          <GoogleButton
+            callbackURL={callbackURL}
+            errorCallbackURL={
+              gatewayRequest ? withPendingGatewayRequest('/sign-in', gatewayRequest) : undefined
+            }
+            onError={setPageError}
+          />
+          <PasskeySignInButton
+            callbackURL={callbackURL}
+            suspendedReturnURL={gatewaySuspendedReturnURL}
+            onError={setPageError}
+          />
           <OrDivider />
           <Input
             type="email"
@@ -390,7 +436,12 @@ function SignInForm({
           <Button type="submit" variant="primary" size="lg" className="w-full" loading={submitting}>
             {submitting ? t('checking') : t('continue')}
           </Button>
-          <FooterLink prompt={t('dontHaveAccount')} linkText={t('signUp')} href="/sign-up" />
+          <FooterLink
+            prompt={t('dontHaveAccount')}
+            linkText={t('signUp')}
+            href="/sign-up"
+            request={gatewayRequest}
+          />
         </form>
       ) : (
         <form onSubmit={onSubmitPassword} className="flex flex-col gap-5" noValidate>
@@ -417,12 +468,13 @@ function SignInForm({
           </div>
 
           {/* Forgot password — ABOVE the field, per the Clay pattern + mockup 02. */}
-          <Link
+          <AuthPageLink
             href="/reset-password"
+            request={gatewayRequest}
             className="self-start font-sans text-sm font-medium text-(--el-link) hover:text-(--el-link-pressed) focus-visible:outline-none focus-visible:underline"
           >
             {t('forgotPassword')}
-          </Link>
+          </AuthPageLink>
 
           <Input
             type={showPassword ? 'text' : 'password'}
@@ -456,7 +508,12 @@ function SignInForm({
             {submitting ? t('signingIn') : t('continue')}
           </Button>
 
-          <FooterLink prompt={t('dontHaveAccount')} linkText={t('signUp')} href="/sign-up" />
+          <FooterLink
+            prompt={t('dontHaveAccount')}
+            linkText={t('signUp')}
+            href="/sign-up"
+            request={gatewayRequest}
+          />
         </form>
       )}
 
@@ -504,20 +561,23 @@ function FooterLink({
   prompt,
   linkText,
   href,
+  request,
 }: {
   prompt: string;
   linkText: string;
   href: string;
+  request: PendingGatewayRequest | null;
 }) {
   return (
     <p className="font-sans text-sm text-(--el-text)">
       {prompt}{' '}
-      <Link
+      <AuthPageLink
         href={href}
+        request={request}
         className="font-medium text-(--el-link) hover:text-(--el-link-pressed) focus-visible:outline-none focus-visible:underline"
       >
         {linkText}
-      </Link>
+      </AuthPageLink>
     </p>
   );
 }

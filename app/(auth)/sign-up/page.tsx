@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import { resolvePostAuthDestination } from '@/lib/navigation/landing';
+import { gatewaySuspendedReturnUrl } from '@/lib/oauth/gatewaySignInReturn';
 import { SignUpCard } from './_components/SignUpCard';
 import { signUpLegalLinks } from '@/lib/legal/links';
 
@@ -18,13 +19,22 @@ import { signUpLegalLinks } from '@/lib/legal/links';
  * would break `/device` and the password-reset pages, and not `proxy.ts`, whose
  * optimistic cookie check would loop for an expired session — is written out on
  * `app/(auth)/sign-in/page.tsx` rather than repeated here.
+ *
+ * A suspended person who tried Google from here with the gateway's request is
+ * sent back to the gateway with `account_suspended`, exactly as on sign-in
+ * (Story MOTIR-12632 · Subtask MOTIR-12643).
  */
 export default async function SignUpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
 }) {
   const params = await searchParams;
+  const error = Array.isArray(params.error) ? params.error[0] : params.error;
+  if (error === 'ACCOUNT_SUSPENDED') {
+    const suspendedReturn = gatewaySuspendedReturnUrl(params.next);
+    if (suspendedReturn) redirect(suspendedReturn);
+  }
   const session = await getSession();
 
   if (session) {

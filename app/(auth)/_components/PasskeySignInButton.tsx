@@ -40,6 +40,7 @@ import { signIn } from '@/lib/auth/client';
  */
 export function PasskeySignInButton({
   callbackURL,
+  suspendedReturnURL = null,
   onError,
 }: {
   /**
@@ -49,6 +50,13 @@ export function PasskeySignInButton({
    * `lib/navigation/landing.ts` exists to prevent.
    */
   callbackURL: string;
+  /**
+   * Where a SUSPENDED person goes instead of seeing a message here: the
+   * gateway's callback with `account_suspended` (Story MOTIR-12632 · Subtask
+   * MOTIR-12643), built on the server. Null — the default, and every arrival
+   * that is not a gateway request — keeps today's answer on the card.
+   */
+  suspendedReturnURL?: string | null;
   /** Raise a refusal onto the card's shared alert, or clear it with `''`. */
   onError: (message: string) => void;
 }) {
@@ -65,6 +73,12 @@ export function PasskeySignInButton({
     try {
       const result = await signIn.passkey();
       const code = errorCode(result?.error);
+      if (code === 'ACCOUNT_SUSPENDED' && suspendedReturnURL) {
+        // Motir refused the session; the gateway says why on its own page. The
+        // control stays pending: the document load is under way.
+        window.location.assign(suspendedReturnURL);
+        return;
+      }
       if (code !== undefined || result?.error) {
         // ⚠️ A DISMISSED SHEET DRAWS NOTHING. The reader changed their mind about
         // an unfamiliar prompt, which is a decision rather than a failure — and a

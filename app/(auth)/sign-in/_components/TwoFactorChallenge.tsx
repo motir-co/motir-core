@@ -43,6 +43,12 @@ interface Props {
   email: string;
   /** Where to land once the second factor succeeds. */
   callbackURL: string;
+  /**
+   * Where a SUSPENDED person goes once the code is right and Motir refuses the
+   * session: the gateway's callback with `account_suspended` (Story MOTIR-12632
+   * · Subtask MOTIR-12643). Null keeps today's answer.
+   */
+  suspendedReturnURL?: string | null;
   /** What the sign-in said this account can answer with. */
   methods: string[];
   /** How long device trust lasts, for the checkbox's own words. */
@@ -54,6 +60,7 @@ interface Props {
 export function TwoFactorChallenge({
   email,
   callbackURL,
+  suspendedReturnURL = null,
   methods,
   trustDeviceDays,
   otpPeriodMinutes,
@@ -88,6 +95,10 @@ export function TwoFactorChallenge({
             ? await twoFactor.verifyOtp({ code, trustDevice })
             : await twoFactor.verifyTotp({ code, trustDevice });
 
+      if (res.error?.code === 'ACCOUNT_SUSPENDED' && suspendedReturnURL) {
+        window.location.href = suspendedReturnURL;
+        return;
+      }
       if (res.error) {
         // ONE message per VIEW, because the remedies differ: a rejected
         // authenticator code is usually a drifted phone clock, a rejected

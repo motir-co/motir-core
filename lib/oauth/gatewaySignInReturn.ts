@@ -1,5 +1,6 @@
 import { AUTH_BASE_PATH, GATEWAY_SITE_CLIENT_ID, authorizationServerIssuer } from './config';
 import { gatewaySiteClientConfig } from './gatewaySiteClient';
+import { pendingGatewayRequest } from './pendingGatewayRequest';
 
 // Returning a person to the gateway's website WITHOUT a code (Story MOTIR-12632 ·
 // Subtask MOTIR-12641): the way back from Motir's sign-in, and a person Motir
@@ -60,6 +61,21 @@ export function gatewaySignInReturnUrl(
   if (state !== undefined) url.searchParams.set('state', state);
   url.searchParams.set('iss', authorizationServerIssuer());
   return url.toString();
+}
+
+/**
+ * Where a SUSPENDED person on a sign-in or sign-up page goes, read from the
+ * page's `next` (Story MOTIR-12632 · Subtask MOTIR-12643): the gateway's
+ * callback with `account_suspended` and the request's state when `next` is the
+ * gateway's pending request, else null — another arrival, an unconfigured
+ * gateway, or a request that does not name the registered callback — and the
+ * page says what it says today.
+ */
+export function gatewaySuspendedReturnUrl(
+  next: string | string[] | null | undefined,
+): string | null {
+  const request = pendingGatewayRequest(next);
+  return request ? gatewaySignInReturnUrl(request.query, 'account_suspended') : null;
 }
 
 /** The authorize endpoint's path, as a same-origin destination. */

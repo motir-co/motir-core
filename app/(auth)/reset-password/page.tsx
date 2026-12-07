@@ -1,12 +1,17 @@
 'use client';
 
-import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState, type FormEvent } from 'react';
 import { Mail } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { AuthShell, FormAlert } from '../_components/AuthShell';
+import { AuthPageLink } from '../_components/AuthPageLink';
+import {
+  pendingGatewayRequest,
+  withPendingGatewayRequest,
+} from '@/lib/oauth/pendingGatewayRequest';
 
 /**
  * /reset-password — single route, two states (mockups 04 → 05):
@@ -44,9 +49,35 @@ import { AuthShell, FormAlert } from '../_components/AuthShell';
  * conditions where they cannot reach support either. Every other status is
  * still folded into the confirmation screen, which is what keeps the ordinary
  * case indistinguishable.
+ *
+ * ⚠️ THE GATEWAY'S REQUEST SURVIVES THE RESET (Story MOTIR-12632 · Subtask
+ * MOTIR-12643). A person who came from the gateway's sign-in arrives with the
+ * request in `next`. It goes into `redirectTo` — Better-Auth keeps that
+ * address's query and adds `token` or `error` to it — so the page the emailed
+ * link opens still has it, and both "Back to sign in" links keep it. With no
+ * gateway request every address is exactly what it was.
  */
 export default function ResetPasswordPage() {
+  // `useSearchParams` needs a Suspense boundary for Next's static pre-render.
+  return (
+    <Suspense fallback={<ResetPasswordShell />}>
+      <ResetPasswordForm />
+    </Suspense>
+  );
+}
+
+function ResetPasswordShell() {
   const t = useTranslations('auth');
+  return (
+    <AuthShell headline={t('resetYourPassword')} subhead={t('resetSubhead')}>
+      <div className="flex flex-col gap-5" aria-hidden />
+    </AuthShell>
+  );
+}
+
+function ResetPasswordForm() {
+  const t = useTranslations('auth');
+  const gatewayRequest = pendingGatewayRequest(useSearchParams().get('next'));
   const [state, setState] = useState<'request' | 'confirmation'>('request');
   const [email, setEmail] = useState('');
   const [pageError, setPageError] = useState('');
@@ -58,7 +89,10 @@ export default function ResetPasswordPage() {
     if (!email.trim()) return;
     setSubmitting(true);
     try {
-      const redirectTo = `${window.location.origin}/reset-password/new`;
+      const redirectTo = `${window.location.origin}${withPendingGatewayRequest(
+        '/reset-password/new',
+        gatewayRequest,
+      )}`;
       const res = await fetch('/api/auth/request-password-reset', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -91,12 +125,13 @@ export default function ResetPasswordPage() {
     return (
       <AuthShell headline={t('checkInbox')} subhead={t('checkInboxSubhead')}>
         <div className="flex flex-col gap-4">
-          <Link
+          <AuthPageLink
             href="/sign-in"
+            request={gatewayRequest}
             className="inline-flex h-(--height-btn-lg) w-full items-center justify-center rounded-(--radius-btn) border border-(--el-border-strong) bg-transparent px-6 font-sans text-base font-medium text-(--el-text) transition-colors hover:bg-(--el-surface) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             {t('backToSignIn')}
-          </Link>
+          </AuthPageLink>
           <p className="text-(--el-text-muted) font-sans text-sm">
             {t('didntGetIt')}{' '}
             <button
@@ -132,12 +167,13 @@ export default function ResetPasswordPage() {
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={submitting}>
           {submitting ? t('sending') : t('sendResetLink')}
         </Button>
-        <Link
+        <AuthPageLink
           href="/sign-in"
+          request={gatewayRequest}
           className="inline-flex h-(--height-btn-lg) w-full items-center justify-center rounded-(--radius-btn) border border-(--el-border-strong) bg-transparent px-6 font-sans text-base font-medium text-(--el-text) transition-colors hover:bg-(--el-surface) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           {t('backToSignIn')}
-        </Link>
+        </AuthPageLink>
       </form>
     </AuthShell>
   );
