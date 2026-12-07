@@ -14,6 +14,7 @@ import {
   E2E_GITLAB_TOKEN_ENCRYPTION_KEY,
   E2E_GITLAB_WEBHOOK_SECRET,
 } from './tests/e2e/_helpers/gitlab-const';
+import { E2E_GATEWAY_SITE_ENV } from './tests/e2e/_helpers/gateway-site-const';
 import { legTestMatch } from './tests/e2e/shard-plan';
 import { NEXT_START_KEEP_ALIVE_FLAG } from './tests/e2e/_helpers/server-keep-alive';
 
@@ -205,6 +206,10 @@ const APP_SERVER_ENV = {
   MOTIR_E2E_FAKE_ERROR_COUNT: '1',
   MOTIR_E2E_FAKE_DEPLOYMENT_STATUS: '1',
   MOTIR_E2E_FAKE_GATEWAY_STATUS: '1',
+  // Story MOTIR-12632: Motir Gateway's website as Motir's first-party sign-in
+  // client, so a spec can open sign-in as a person from the gateway. Loopback
+  // and test-only; nothing listens on the origin unless a spec starts it.
+  ...E2E_GATEWAY_SITE_ENV,
   AWS_EXECUTION_ENV: 'AWS_ECS_FARGATE',
   MOTIR_ECS_CLUSTER: 'motir-core',
   // MOTIR-2816: the SERVER's own connection, and nothing else in the run.

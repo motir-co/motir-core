@@ -56,6 +56,7 @@ vi.mock('@/lib/auth/client', () => ({
 }));
 
 import AuthLayout from '@/app/(auth)/layout';
+import { UnlinkedLogo } from '@/app/(auth)/_components/UnlinkedLogo';
 
 afterEach(() => {
   cleanup();
@@ -91,5 +92,50 @@ describe('AuthLayout — one lockup, five screens, one measured exception (§7b)
       expect(container.querySelectorAll('[data-brand-lockup]')).toHaveLength(1);
       cleanup();
     }
+  });
+});
+
+// Story MOTIR-12632 · Subtask MOTIR-12647: for a person from Motir Gateway the
+// logo is not a link, so pressing it cannot lose their way back. The page draws
+// `UnlinkedLogo`; the frame hides its own linked logo when the card holds it.
+// That the link is really gone is a stylesheet fact, asserted in the browser by
+// `tests/e2e/gateway-sign-in-logo.spec.ts`.
+describe('the unlinked logo for a gateway arrival (MOTIR-12647)', () => {
+  it('is the same lockup with no link, under its own marker', async () => {
+    const { container } = render(await UnlinkedLogo());
+    const logo = container.querySelector('[data-auth-unlinked-logo]')!;
+    expect(logo).not.toBeNull();
+    expect(container.querySelector('a')).toBeNull();
+    // Not `data-brand-lockup`, which the frame's rules hide.
+    expect(container.querySelector('[data-brand-lockup]')).toBeNull();
+    expect(logo.querySelector('path')!.getAttribute('d')).toBe(WAVE_BAND_PATH);
+    expect(logo.textContent).toBe('brand');
+    expect(logo.className).toContain('self-start');
+  });
+
+  it('makes the frame hide its linked logo, and only then', async () => {
+    const { container } = render(
+      await AuthLayout({
+        children: (
+          <>
+            <div data-auth-unlinked-logo="">logo</div>
+            <div>sign in form</div>
+          </>
+        ),
+      }),
+    );
+    const card = container.querySelector('#auth-card')!;
+    // The unlinked logo is a direct child of the card, where the rule looks.
+    expect(container.querySelector('[data-auth-unlinked-logo]')!.parentElement).toBe(card);
+    expect(card.className).toContain(
+      '[&:has(>[data-auth-unlinked-logo])>[data-brand-lockup]]:hidden',
+    );
+    // It shares the way back's row rather than taking a full line.
+    expect(card.className).toContain(
+      ':not([data-brand-lockup],[data-auth-unlinked-logo],[data-auth-way-back])]:basis-full',
+    );
+    // The linked logo is still rendered: the rule hides it, nothing removes it,
+    // so every other page in the frame is untouched.
+    expect(container.querySelectorAll('[data-brand-lockup]')).toHaveLength(1);
   });
 });

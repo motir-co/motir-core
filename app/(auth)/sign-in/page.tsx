@@ -5,6 +5,7 @@ import { authorizeNextClientId, oauthAuthorizeNext } from '@/lib/oauth/authorize
 import { gatewayArrival, gatewaySuspendedReturnUrl } from '@/lib/oauth/gatewaySignInReturn';
 import { oauthConnectionsService } from '@/lib/services/oauthConnectionsService';
 import { PREVIEW_ACCESS_PATH, previewHostOf } from '@/lib/preview/gate';
+import { UnlinkedLogo } from '../_components/UnlinkedLogo';
 import { SignInCard } from './_components/SignInCard';
 
 /**
@@ -109,7 +110,7 @@ export default async function SignInPage({
       })
     : null;
 
-  return (
+  const card = (
     <SignInCard
       sessionActive={Boolean(session)}
       oauthApp={oauthApp}
@@ -117,6 +118,17 @@ export default async function SignInPage({
       gatewaySuspendedReturnURL={suspendedReturn}
       gateway={gateway}
     />
+  );
+  // The logo is not a link for a gateway arrival (MOTIR-12647). Drawn here, in
+  // front of the card component, so its loading state, both steps and every
+  // two-factor view keep it; the frame hides its own linked logo.
+  return gateway ? (
+    <>
+      <UnlinkedLogo />
+      {card}
+    </>
+  ) : (
+    card
   );
 }
 

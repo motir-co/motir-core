@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import { resolvePostAuthDestination } from '@/lib/navigation/landing';
 import { gatewayArrival, gatewaySuspendedReturnUrl } from '@/lib/oauth/gatewaySignInReturn';
+import { UnlinkedLogo } from '../_components/UnlinkedLogo';
 import { SignUpCard } from './_components/SignUpCard';
 import { signUpLegalLinks } from '@/lib/legal/links';
 
@@ -47,5 +48,16 @@ export default async function SignUpPage({
   // nothing at all when the deployment has published none (MOTIR-4010). Resolved
   // here because the manifest is a server-side read and the card is a client
   // component — which also keeps the operator's document list out of the bundle.
-  return <SignUpCard legal={signUpLegalLinks()} gateway={gatewayArrival(params.next)} />;
+  const gateway = gatewayArrival(params.next);
+  const card = <SignUpCard legal={signUpLegalLinks()} gateway={gateway} />;
+  // The logo is not a link for a gateway arrival (MOTIR-12647), drawn in front
+  // of the card component for the same reason as on sign-in.
+  return gateway ? (
+    <>
+      <UnlinkedLogo />
+      {card}
+    </>
+  ) : (
+    card
+  );
 }

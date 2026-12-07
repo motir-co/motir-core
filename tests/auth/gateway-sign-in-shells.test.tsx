@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Fragment, type ReactElement } from 'react';
 import { GATEWAY_SITE_CLIENT_ID } from '@/lib/oauth/config';
 import {
   GATEWAY_SITE_CALLBACK_PATH,
@@ -48,6 +49,19 @@ vi.mock('@/app/(auth)/sign-up/_components/SignUpCard', () => ({ SignUpCard: Sign
 
 import SignInPage from '@/app/(auth)/sign-in/page';
 import SignUpPage from '@/app/(auth)/sign-up/page';
+import { UnlinkedLogo } from '@/app/(auth)/_components/UnlinkedLogo';
+
+/**
+ * The card a shell draws. For a gateway arrival the shell draws the unlinked
+ * logo in front of it (MOTIR-12647); for every other arrival the card alone.
+ */
+function cardOf(result: unknown): ReactElement<Record<string, unknown>> {
+  const element = result as ReactElement<{ children?: ReactElement[] }>;
+  if (element.type !== Fragment) return element as ReactElement<Record<string, unknown>>;
+  const [logo, card] = element.props.children!;
+  expect(logo!.type).toBe(UnlinkedLogo);
+  return card as ReactElement<Record<string, unknown>>;
+}
 
 const ORIGIN = 'https://gateway.example';
 const CALLBACK = `${ORIGIN}${GATEWAY_SITE_CALLBACK_PATH}`;
@@ -115,7 +129,7 @@ describe.each(shells)('%s for a suspended person from the gateway', (_name, Page
     const result = await Page({
       searchParams: Promise.resolve({ next: NEXT, error: 'access_denied' }),
     });
-    expect(result).toMatchObject({ type: Card });
+    expect(cardOf(result)).toMatchObject({ type: Card });
     expect(redirect).not.toHaveBeenCalled();
   });
 
@@ -137,10 +151,8 @@ describe.each(shells)('%s for a suspended person from the gateway', (_name, Page
 
 describe('/sign-in hands its card the return address', () => {
   it('for the gateway’s request', async () => {
-    const result = (await SignInPage({ searchParams: Promise.resolve({ next: NEXT }) })) as {
-      props: { gatewaySuspendedReturnURL: string | null };
-    };
-    expectSuspendedReturn(result.props.gatewaySuspendedReturnURL!);
+    const result = cardOf(await SignInPage({ searchParams: Promise.resolve({ next: NEXT }) }));
+    expectSuspendedReturn(result.props.gatewaySuspendedReturnURL as string);
   });
 
   it('and null for every other arrival', async () => {
@@ -167,29 +179,36 @@ function expectWayBack(gateway: { wayBackUrl: string; next: string } | null) {
 }
 
 describe.each(shells)('%s hands its card the gateway arrival', (_name, Page) => {
-  type Drawn = { props: { gateway: { wayBackUrl: string; next: string } | null } };
+  type Arrival = { wayBackUrl: string; next: string } | null;
 
-  it('for the gateway’s request', async () => {
-    const result = (await Page({ searchParams: Promise.resolve({ next: NEXT }) })) as Drawn;
-    expectWayBack(result.props.gateway);
+  it('for the gateway’s request, with the unlinked logo in front of the card', async () => {
+    const result = await Page({ searchParams: Promise.resolve({ next: NEXT }) });
+    expect((result as ReactElement).type).toBe(Fragment);
+    expectWayBack(cardOf(result).props.gateway as Arrival);
   });
 
   it('and null for another arrival or an unconfigured gateway', async () => {
     for (const next of [MCP_NEXT, '/items', undefined]) {
-      const result = (await Page({ searchParams: Promise.resolve({ next }) })) as Drawn;
+      // No unlinked logo either: the card alone, as today.
+      const result = (await Page({ searchParams: Promise.resolve({ next }) })) as ReactElement<{
+        gateway: Arrival;
+      }>;
+      expect(result.type, String(next)).not.toBe(Fragment);
       expect(result.props.gateway, String(next)).toBeNull();
     }
+    // A gateway request with no way back to build: today's look, linked logo.
     delete process.env[GATEWAY_SITE_ORIGIN_ENV];
-    const result = (await Page({ searchParams: Promise.resolve({ next: NEXT }) })) as Drawn;
+    const result = (await Page({ searchParams: Promise.resolve({ next: NEXT }) })) as ReactElement<{
+      gateway: Arrival;
+    }>;
+    expect(result.type).not.toBe(Fragment);
     expect(result.props.gateway).toBeNull();
   });
 });
 
 describe('/sign-in names the app another way for the gateway', () => {
   it('skips the generic connecting-an-app lookup for the gateway’s request', async () => {
-    const result = (await SignInPage({ searchParams: Promise.resolve({ next: NEXT }) })) as {
-      props: { oauthApp: unknown };
-    };
+    const result = cardOf(await SignInPage({ searchParams: Promise.resolve({ next: NEXT }) }));
     expect(result.props.oauthApp).toBeNull();
   });
 
