@@ -6168,8 +6168,9 @@ tell "no audit yet" from "motir-ai could not be reached".
 
 **`searchIndex` — whether a search of the repository answers** (Bug MOTIR-12245).
 `indexState: "indexed"` claims a graph exists, never that search answers: codegraph
-publishes a commit before its search index is built, and `code_search` /
-`code_explore` refuse until it is. So this is a second, independent fact, read
+publishes a commit before its search index is built, and `code_search` refuses
+until it is (`code_explore` reads exact-name definitions, which need no search
+index, since MOTIR-12623). So this is a second, independent fact, read
 live from motir-ai's index status for every repository with a built graph. It is
 `null` when there is nothing to say — no built graph, a motir-ai deployed before
 the member, or no motir-ai configured — and otherwise carries a **`state`**:
@@ -6534,24 +6535,25 @@ graph-read credential**: only core ids, repo refs and the tool's arguments cross
 the boundary (`docs/decisions/code-graph-service.md`, item 2 and its MOTIR-7860
 amendment).
 
-**The order (MOTIR-12445)** — the one the hosted planner is told:
+**The order (MOTIR-12445, MOTIR-12623)** — the one the hosted planner is told:
 
 1. find a symbol's real name with [`code_grep`](#code_grep);
 2. call `code_explore` with that **exact name (case-sensitive)**, or with a node
-   id you already hold, for its definitions and one hop;
-3. walk further with [`code_callers` / `code_callees`](#code_callers-and-code_callees) by id;
+   id you already hold, for its definitions and their ids;
+3. call [`code_callers` / `code_callees`](#code_callers-and-code_callees) by id
+   **only when the question needs them**;
 4. use `code_search` only as the **slow fallback**: for a partial name, or for a
    file by the words of its path.
 
-**`code_explore` answers ONE hop** (MOTIR-12404) from ONE symbol, named by its
-exact name or by a node id: that symbol's definitions, plus their direct callers
-and callees, with the call edges between them. It matches no partial or
-differently-cased name, so an **empty page means no symbol is defined with
-exactly that name** — motir-ai's answer then says to find it with `code_grep`, or
-to try `code_search`, and core passes that text through verbatim. Each symbol
-carries an `id`; an edge end on another page is printed with its name,
-`file:line` and `id`. To go further, call `code_callers` / `code_callees` (below)
-with an `id` it returned, one hop at a time.
+**`code_explore` answers definitions only** (MOTIR-12623) for ONE symbol, named by
+its exact name or by a node id: each definition's name, kind, file, lines and
+`id` — **no callers, no callees, no edges**. By name it reads every indexed
+repository in the set; a `nodeId` answers that one definition. It matches no
+partial or differently-cased name, so an **empty page means no symbol is defined
+with exactly that name** — motir-ai's answer then says to find it with
+`code_grep`, or to try `code_search`, and core passes that text through verbatim.
+When the question needs what calls the symbol or what it calls, call
+`code_callers` / `code_callees` (below) with an `id` it returned.
 
 **`code_search` is the slow fallback, never the starting point**: it answers
 symbols by PART of a name and files by the words of their path.
@@ -6680,7 +6682,8 @@ read those with `read_file` before calling a list complete. The states are
 
 #### `code_callers` and `code_callees`
 
-**One hop from a node id** (MOTIR-12411): the direct callers (what calls it) or
+**One hop from a node id** (MOTIR-12411), called only when the question needs it
+(MOTIR-12623): the direct callers (what calls it) or
 callees (what it calls) of a symbol whose `id=` `code_explore` printed for a name
 found with `code_grep` (or an earlier traversal printed), each with its kind, file,
 line and own `id`, so the agent can walk another hop. An id from `code_search`, the
@@ -6696,7 +6699,10 @@ that executor's bytes verbatim.
 | `nodeId`     | string  | yes      | An `id=` that `code_explore` (or an earlier traversal) printed, exactly. Repo-qualified (`<repo>::<id>`) when several. |
 | `repo`       | string  | no       | The repository a BARE `nodeId` belongs to; core qualifies the id with it. Must be in the project's set.                |
 | `cursor`     | string  | no       | The `cursor` a page line printed, passed back exactly, with the same other arguments.                                  |
-| `limit`      | integer | no       | The page size.                                                                                                         |
+| `limit`      | integer | no       | The page size: **10 by default**, at most 100 (a larger value is read as 100).                                         |
+
+**Paging** (MOTIR-12623). They answer 10 per page by default; when there are more,
+the page line says so (`page k of N`) and prints the `cursor` for the next page.
 
 **Output.** The states are `code_explore`'s. A bare `nodeId` on a project with
 several indexed repositories answers `ok` with the executor's text asking for a

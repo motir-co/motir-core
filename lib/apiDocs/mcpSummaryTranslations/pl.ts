@@ -97,9 +97,9 @@ export const pl: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'Jeden symbol w hostowanym grafie kodu, według jego dokładnej nazwy (z rozróżnieniem wielkości liter, znalezionej najpierw przez code_grep) lub id węzła — jego definicje wraz z bezpośrednio wywołującymi i wywoływanymi (jeden krok), własna odpowiedź hostowanego planisty, stronicowana, każda nieobecność jako nazwany stan.',
+      'Gdzie zdefiniowany jest jeden symbol w hostowanym grafie kodu, po dokładnej nazwie (z rozróżnieniem wielkości liter, najpierw znalezionej przez code_grep) lub identyfikatorze węzła — nazwa, rodzaj, plik, wiersze i identyfikator każdej definicji, bez wywołujących ani wywoływanych; własna odpowiedź hostowanego planisty, stronicowana, każdy brak to nazwany stan.',
     source:
-      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:

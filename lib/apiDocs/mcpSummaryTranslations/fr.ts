@@ -97,9 +97,9 @@ export const fr: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      "Un symbole du graphe de code hébergé, par son nom exact (sensible à la casse, trouvé d'abord avec code_grep) ou par un id de nœud — ses définitions avec leurs appelants et appelés directs (un saut), la propre réponse du planificateur hébergé, paginée, chaque absence étant un état nommé.",
+      "Où un symbole est défini dans le graphe de code hébergé, par son nom exact (sensible à la casse, trouvé d'abord avec code_grep) ou un identifiant de nœud — nom, type, fichier, lignes et identifiant de chaque définition, sans appelants ni appelés ; la réponse propre du planificateur hébergé, paginée, chaque absence un état nommé.",
     source:
-      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:

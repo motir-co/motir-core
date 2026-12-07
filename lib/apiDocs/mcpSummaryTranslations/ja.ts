@@ -96,9 +96,9 @@ export const ja: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'ホスト型コードグラフ内の1つのシンボルを、正確な名前(大文字と小文字を区別し、先に code_grep で見つけたもの)またはノード id で指定し、その定義と直接の呼び出し元・呼び出し先(1ホップ)を返します。ホスト型計画者自身の回答をページ分けして返し、見つからない場合もすべて名前付きの状態で示されます。',
+      'ホストされたコードグラフで 1 つのシンボルが定義されている場所。正確な名前（大文字小文字を区別、先に code_grep で見つけたもの）またはノード ID で指定 — 各定義の名前、種類、ファイル、行、ID のみで、呼び出し元や呼び出し先は含みません。ホストされたプランナー自身の回答で、ページ分割され、該当なしはすべて名前付きの状態です。',
     source:
-      "One symbol in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — its definitions with their direct callers and callees (one hop), the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
   },
   code_search: {
     summary:
