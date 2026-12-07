@@ -9319,7 +9319,7 @@
         "failedClosed": "That attempt didn't go through, so this session has closed. The work items it held are back where they were.",
         "revisionInFlight": "Motir AI is already revising this plan. Your message is kept — send it again once the new version lands.",
         "awaitingResume": "This session is waiting to be resumed, so it can't take a message yet. Resume it first — your message is kept.",
-        "unavailable": "Motir AI didn't answer in time. Your conversation is saved, and you won't be charged twice. Try again.",
+        "unavailable": "Motir AI is still starting up and didn't answer in time. Your conversation is saved, and you won't be charged twice. Try again.",
         "proposalRejected": "Motir couldn’t approve this plan: {hasItem, select, yes {the proposed work item “{item}”} other {one of the proposed work items}} has {fieldKind, select, repository {a repository that isn’t in this project} repositoryRole {a repository role Motir doesn’t recognise} named {a value Motir can’t save in its “{field}” field} other {a value Motir can’t save}}. Nothing was added — correct that work item in the plan, then approve again.",
         "repoPinMoved": "The repository on {hasItem, select, yes {the proposed work item “{item}”} other {one of the proposed work items}} changed while this plan was being approved. Nothing was added — check that work item’s repository, then approve again.",
         "linkRefused": "Motir couldn’t approve this plan: one of its dependencies would loop back on itself or repeat a link that already exists. Nothing was added — the plan’s dependencies need correcting before it can be approved.",
@@ -9791,7 +9791,7 @@
         "closed": "This work item is done or archived, so there is nothing left to guide.",
         "forbidden": "You need permission to edit this work item and to plan with Motir AI to be guided through it.",
         "offerClosed": "This offer was already decided, so it can’t be changed. Reload the work item to see where it stands.",
-        "unavailable": "Motir AI didn't answer in time. Nothing on the work item changed, and you won't be charged twice. Try again."
+        "unavailable": "Motir AI is still starting up and didn't answer in time. Nothing on the work item changed, and you won't be charged twice. Try again."
       },
       "youTicked": "You ticked step {n} on the list",
       "youUnticked": "You unticked step {n} on the list",
@@ -16256,6 +16256,7 @@
       "tryAgain": "Try again",
       "jumpLatest": "Jump to latest",
       "sessionLimit": "{name} already has 4 terminals open in other tabs. Close one there, then try again.",
+      "terminalStarting": "The terminal service is starting up and didn’t answer in time. Nothing was opened — try again in a moment.",
       "noTerminal": {
         "title": "This agent can’t open a terminal yet",
         "body": "It was made from an older image, from before the terminal existed. Moving an agent to the newer image — keeping its home and sign-in — is on its way. Until then, a new agent has the terminal."
