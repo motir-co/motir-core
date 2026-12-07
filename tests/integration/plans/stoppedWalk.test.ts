@@ -399,3 +399,159 @@ describe('an MCP walk resumes a stopped plan under the revision hold (Bug MOTIR-
     },
   );
 });
+
+describe('a walk that stopped BEFORE its first proposal (Bug MOTIR-12619)', () => {
+  // Production: plan cmxcdmu3y0mw001adyib0vz9g settled its requirement and target, then
+  // stopped on a failed code-graph check before any session wrote a proposal. plan.py
+  // closed it with `final: true, walkIncomplete: true` over an EMPTY set, and the close
+  // discarded it (`declined` / `discarded`, the MOTIR-4124 branch for a pass that FINISHED
+  // with nothing to propose) — so the `--resume` plan.py printed was refused.
+  it(
+    '⚠️ REPRO: an empty close that says its walk is incomplete ends `stopped`, never discarded',
+    T,
+    async () => {
+      const planId = await barePlan();
+
+      const closed = await plansService.markPlanned(planId, fx.ctx, {
+        walkIncomplete: true,
+        summary: 'the settled requirement and its recorded target',
+      });
+
+      expect(closed.status).toBe('stopped');
+      const row = await planRow(planId);
+      expect(row.status).toBe('stopped');
+      expect(row.decisionReason).toBeNull();
+      expect(row.decidedAt).toBeNull();
+      expect(row.plannedAt).toBeNull();
+      expect(row.summary).toBe('the settled requirement and its recorded target');
+      expect(await gatesOf(planId)).toHaveLength(0);
+      const revision = await adminDb.planRevision.findFirstOrThrow({
+        where: { planId, changeKind: 'stopped' },
+      });
+      expect(revision.diff).toMatchObject({
+        itemCount: 0,
+        unwrittenCount: 0,
+        reportedIncomplete: true,
+      });
+      expect(await adminDb.planRevision.count({ where: { planId, changeKind: 'declined' } })).toBe(
+        0,
+      );
+    },
+  );
+
+  it(
+    'an empty close WITHOUT `walkIncomplete` is still discarded — MOTIR-4124 holds',
+    T,
+    async () => {
+      const planId = await barePlan();
+
+      const closed = await plansService.markPlanned(planId, fx.ctx);
+
+      expect(closed.status).toBe('declined');
+      expect((await planRow(planId)).decisionReason).toBe('discarded');
+    },
+  );
+
+  it(
+    '⚠️ the session records a resumable `stopped` failure with nothing owed yet, and the ' +
+      'target stays held',
+    T,
+    async () => {
+      const a = await attempt();
+
+      await plansService.markPlanned(a.planId, fx.ctx, { walkIncomplete: true });
+
+      expect((await planRow(a.planId)).status).toBe('stopped');
+      const session = await sessionRow(a.sessionId);
+      expect(session.failureReason).toBe('stopped');
+      expect(session.failureResumable).toBe(true);
+      expect(session.failedJobId).toBe(a.jobId);
+      expect(session.failureStopPhase).toBeNull();
+      expect(session.failureStopRef).toBeNull();
+      expect(session.failureNotPlannedYet).toEqual([]);
+      expect(
+        await adminDb.planTargetLock.count({
+          where: { OR: [{ sessionId: a.sessionId }, { planId: a.planId }] },
+        }),
+      ).toBeGreaterThan(0);
+    },
+  );
+
+  it(
+    'an empty walk that RETURNED with a question closes `stopped` with no failure',
+    T,
+    async () => {
+      const a = await attempt();
+
+      await plansService.markPlanned(a.planId, fx.ctx, {
+        walkIncomplete: true,
+        walkReturned: true,
+      });
+
+      expect((await planRow(a.planId)).status).toBe('stopped');
+      expect((await sessionRow(a.sessionId)).failedAt).toBeNull();
+    },
+  );
+
+  it('Resume from the rail continues the SAME empty plan as a stopped walk', T, async () => {
+    const a = await attempt();
+    await plansService.markPlanned(a.planId, fx.ctx, { walkIncomplete: true });
+
+    submitJobMock.mockClear();
+    const resumed = await planSessionResumeService.resume(me(), a.sessionId);
+
+    expect(resumed.planId).toBe(a.planId);
+    expect(submitJobMock).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(submitJobMock.mock.calls[0])).toContain(
+      JSON.stringify({ planId: a.planId, fromJobId: a.jobId, stoppedWalk: true }),
+    );
+    const reopened = await planRow(a.planId);
+    expect(reopened.status).toBe('generating');
+    expect(reopened.sourceJobId).toBe(resumed.jobId);
+  });
+
+  it(
+    '⚠️ plan.py’s `--resume`: the hold re-opens the empty `stopped` plan, the walk writes its ' +
+      'recorded target, and the close lands `planned` with its gate',
+    T,
+    async () => {
+      const actor = { source: 'mcp' as const, harness: 'Claude Code', model: null };
+      const planId = await barePlan();
+      await plansService.markPlanned(planId, fx.ctx, {
+        walkIncomplete: true,
+        summary: 'the settled requirement and its recorded target',
+      });
+      expect((await planRow(planId)).status).toBe('stopped');
+
+      await plansService.acquireRevisionLease(planId, fx.ctx, actor);
+      const reopened = await planRow(planId);
+      expect(reopened.status).toBe('generating');
+      expect(reopened.summary).toBe('the settled requirement and its recorded target');
+      // The resumed walk lays and writes the recorded target, then closes.
+      await walk(planId, ['The recorded target'], 1);
+      const closed = await plansService.closeRevision(planId, fx.ctx, actor);
+
+      expect(closed.status).toBe('planned');
+      expect((await planRow(planId)).status).toBe('planned');
+      expect(await awaitingGate(planId)).not.toBeNull();
+    },
+  );
+
+  it(
+    'a resumed empty walk that stops AGAIN before a proposal closes `stopped` once more',
+    T,
+    async () => {
+      const actor = { source: 'mcp' as const, harness: 'Claude Code', model: null };
+      const planId = await barePlan();
+      await plansService.markPlanned(planId, fx.ctx, { walkIncomplete: true });
+
+      await plansService.acquireRevisionLease(planId, fx.ctx, actor);
+      const again = await plansService.closeRevision(planId, fx.ctx, actor, {
+        walkIncomplete: true,
+      });
+
+      expect(again.status).toBe('stopped');
+      expect(await gatesOf(planId)).toHaveLength(0);
+    },
+  );
+});
