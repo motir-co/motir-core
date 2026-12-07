@@ -75,6 +75,8 @@ import { ProjectNotFoundError } from '@/lib/projects/errors';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { projectsService } from '@/lib/services/projectsService';
 import { runCredentialService } from '@/lib/services/runCredentialService';
+import { ServiceStartingError } from '@/lib/serviceWake/errors';
+import { wakeAndHold } from '@/lib/services/serviceWakeHoldService';
 import { scopeClaimService } from '@/lib/services/scopeClaimService';
 import { workItemContinueService } from '@/lib/services/workItemContinueService';
 import { workItemRepairService } from '@/lib/services/workItemRepairService';
@@ -534,6 +536,40 @@ export const HOSTED_RUN_NEVER_ADMITTED_DETAIL = `it waited the whole ${
   HOSTED_RUN_TIMEOUT_MS / 3_600_000
 }-hour backstop and never got room to run`;
 
+/**
+ * The waiting reason for a run whose boot woke the gateway and gateway-run and
+ * they did not answer within the wake's bound (MOTIR-12660). NOT one of
+ * {@link HOSTED_RUN_WAITING_REASONS}: that set is matched against the container
+ * service's admission deferrals, and this wait never comes from one.
+ */
+export const HOSTED_RUN_GATEWAY_STARTING_REASON = 'gateway_starting';
+
+/** The waiting line's words for that wait. */
+export const HOSTED_RUN_GATEWAY_STARTING_DETAIL =
+  'the model gateway is starting up and has not answered yet, so the run will try again shortly';
+
+/** The wake label a hosted run's boot writes on its `service_wake` log line. */
+export const HOSTED_RUN_BOOT_WAKE_TRIGGER = 'hosted-run-boot';
+
+/**
+ * Wake the gateway and gateway-run before the run key is minted, and wait for
+ * both (MOTIR-12660). The hold's {@link ServiceStartingError} is the caller's —
+ * the pass turns it into a wait. Any other failure of the wake is logged and
+ * swallowed, so the mint runs and raises its own typed error exactly as on an
+ * install that never wakes anything.
+ */
+async function wakeGatewayForBoot(dispatchRunId: string): Promise<void> {
+  try {
+    await wakeAndHold(HOSTED_RUN_BOOT_WAKE_TRIGGER, ['gateway', 'gateway-run']);
+  } catch (err) {
+    if (err instanceof ServiceStartingError) throw err;
+    console.error('[hostedRunService] the gateway wake failed; minting the run key anyway', {
+      dispatchRunId,
+      detail: detailOf(err),
+    });
+  }
+}
+
 /** What one admission pass did. */
 export type HostedRunAdmitResult =
   /** Booted and handed to the supervisor — or another pass already holds it. */
@@ -560,6 +596,12 @@ class HostedRunClosedBeforeBootError extends Error {
  * slot is taken mints the run key and the run credential, with their lives
  * counted from that instant, so a run that waited boots with credentials good
  * for its whole container life.
+ *
+ * Before the mint it wakes the gateway and gateway-run and waits for both
+ * (MOTIR-12660) — after the cancel re-read, so a cancelled run wakes nothing. A
+ * wake that does not answer in its bound gives the slot back and answers
+ * `waiting` (reason `gateway_starting`), exactly as a run held for room: the
+ * `hosted-run/admit` job defers and asks again, and the run is never failed for it.
  *
  * A second pass for the same run finds its slot already held and boots nothing
  * (`already_booting`). A throw after the run opened is the caller's to end.
@@ -619,6 +661,10 @@ async function admitHostedRun(
         if (current?.status !== 'running') {
           throw new HostedRunClosedBeforeBootError(data.dispatchRunId);
         }
+        // ── Wake the gateway and gateway-run, and WAIT, before the key exists ──
+        // The key is minted once, after both answered; their lives below count
+        // from after the wake.
+        await wakeGatewayForBoot(data.dispatchRunId);
         // ── The two credentials, each dying by the backstop FROM ADMISSION ──
         const admittedAt = now();
         const runKey = await hostedRunKeyService.mintRunKey(
@@ -643,6 +689,15 @@ async function admitHostedRun(
     });
   } catch (err) {
     if (err instanceof HostedRunClosedBeforeBootError) return { kind: 'closed' };
+    if (err instanceof ServiceStartingError) {
+      // The container service already gave the slot back; nothing was minted.
+      await recordWaitingLine(
+        run,
+        HOSTED_RUN_GATEWAY_STARTING_DETAIL,
+        HOSTED_RUN_GATEWAY_STARTING_REASON,
+      );
+      return { kind: 'waiting', detail: HOSTED_RUN_GATEWAY_STARTING_DETAIL };
+    }
     throw err;
   }
 
@@ -1407,7 +1462,8 @@ export const hostedRunService = {
 
   /**
    * ONE PASS of a HELD run's admission — the `hosted-run/admit` job's body
-   * (MOTIR-9381). `waiting` asks the job to defer and ask again; every other
+   * (MOTIR-9381). `waiting` asks the job to defer and ask again — for room, or
+   * for a woken gateway that has not answered yet (MOTIR-12660); every other
    * answer ends the job. A throw after the run opened ends the run `failed`,
    * exactly as a start that failed after opening does. Never throws.
    */
