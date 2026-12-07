@@ -1158,7 +1158,8 @@ model OauthRefreshToken {
   user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// The CONNECTION (an `api_token` row) whose grant this token carries — the
   /// value the consent decision stamped (`consentReferenceId`, MOTIR-6983).
-  /// Cascade: revoking the connection deletes it.
+  /// Cascade: revoking the connection deletes it. Null on every token of the
+  /// gateway's site (`motir-gateway`, MOTIR-12640), whose grants carry none.
   connection   ApiToken?          @relation(fields: [referenceId], references: [id], onDelete: Cascade)
   accessTokens OauthAccessToken[]
 
@@ -1204,7 +1205,9 @@ model OauthAccessToken {
   /// The CONNECTION (an `api_token` row) whose grant this token carries — the
   /// value the consent decision stamped (`consentReferenceId`, MOTIR-6983). The
   /// MCP gate resolves a bearer to this row. Cascade: revoking the connection
-  /// deletes it, so the next call is a 401.
+  /// deletes it, so the next call is a 401. Null on every token of the gateway's
+  /// site (`motir-gateway`, MOTIR-12640), whose grants carry none — so the MCP
+  /// gate refuses them.
   connection   ApiToken?          @relation(fields: [referenceId], references: [id], onDelete: Cascade)
 
   @@index([clientId])
@@ -1245,10 +1248,13 @@ model OauthConsent {
 }
 
 /// A protected resource Motir's authorization server issues tokens for (better-auth
-/// 1.7's resource model, MOTIR-7171). Motir protects exactly ONE — the MCP at
-/// `<base>/api/mcp` — and the provider seeds its row at boot from the
-/// `resources` option (`resourceSeedMode: "insertOnly"`), so nothing else
-/// writes here. Identity-scoped like the rest of the provider's tables: no RLS.
+/// 1.7's resource model, MOTIR-7171). Motir protects TWO — the MCP at
+/// `<base>/api/mcp`, and the gateway account resource at `<base>/api/gateway`
+/// that the gateway's own site signs a person in for (MOTIR-12640) — and the
+/// provider seeds their rows on first use from the `resources` option
+/// (`resourceSeedMode: "insertOnly"`, `lib/auth/lazyResourceSeed.ts`), so
+/// nothing else writes here. Which client may name which is Motir's policy
+/// (`lib/auth/mcpOAuthPolicy.ts`), not a row here. Identity-scoped like the rest of the provider's tables: no RLS.
 model OauthResource {
   id                            String    @id @default(cuid())
   /// The RFC 8707 `resource` value — the identifier a client names.

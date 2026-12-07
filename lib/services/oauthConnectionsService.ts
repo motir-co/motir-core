@@ -11,7 +11,7 @@ import { organizationsService } from '@/lib/services/organizationsService';
 import { apiTokensService } from '@/lib/services/apiTokensService';
 import { toOAuthConnectionDto } from '@/lib/mappers/oauthConnectionMappers';
 import { withConsentConnection } from '@/lib/oauth/consentContext';
-import { AUTH_BASE_PATH } from '@/lib/oauth/config';
+import { AUTH_BASE_PATH, GATEWAY_SITE_CLIENT_ID } from '@/lib/oauth/config';
 import { isLoopbackHostname, matchesRegisteredRedirect } from '@/lib/oauth/redirectPolicy';
 import { resolveBaseUrlTrimmed } from '@/lib/baseUrl';
 import {
@@ -163,9 +163,14 @@ async function verifiedConsentQuery(oauthQuery: string): Promise<URLSearchParams
   return params;
 }
 
-/** The client a verified request names, refused when unknown or disabled. */
+/** The client a verified request names, refused when unknown or disabled — or
+ * when it is the gateway's site (MOTIR-12640), which signs in with no consent and
+ * no connection, so no consent screen may record one for it. */
 async function consentClient(clientId: string): Promise<OauthClient> {
-  const client = await oauthClientRepository.findByClientId(clientId);
+  const client =
+    clientId === GATEWAY_SITE_CLIENT_ID
+      ? null
+      : await oauthClientRepository.findByClientId(clientId);
   if (!client || client.disabled) {
     throw new OAuthConsentRequestInvalidError('the app is not registered', 'invalid_client');
   }
@@ -403,11 +408,13 @@ export const oauthConnectionsService = {
    * expiry; a token that carries no connection or whose client or person
    * disagrees with it; a person no longer in the connection's workspace.
    *
-   * ⚠️ There is no per-token `resource` to compare, and none is needed: the
-   * provider's only valid audience is the MCP (`validAudiences`), the policy
-   * plugin refuses an authorization naming any other `resource`, and the token
-   * endpoint refuses one too — so an opaque token for another resource is never
-   * minted, and every row here was issued for `<base>/api/mcp`.
+   * ⚠️ There is no per-token `resource` to compare, and none is needed: the one
+   * client whose tokens name another resource — the gateway's site, for the
+   * gateway account resource (MOTIR-12640) — is the one client whose tokens
+   * carry NO connection, and a token with no connection is refused here
+   * (`unbound`). Every token that carries one was issued for `<base>/api/mcp`:
+   * the policy plugin refuses any other `resource` for every other client, at
+   * authorize and at the token endpoint.
    */
   async resolveAccessToken(bearer: string): Promise<{
     user: User;

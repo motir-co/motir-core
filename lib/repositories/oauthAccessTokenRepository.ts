@@ -41,13 +41,23 @@ export const oauthAccessTokenRepository = {
    * revoked connection's tokens are deleted by the revoke itself (the reference
    * cascades); this catches whatever the cascade could not name. One bounded
    * statement, idempotent: a deleted row stops matching.
+   *
+   * `connectionlessClientId` (the gateway site's client, MOTIR-12640) is the one
+   * client whose tokens carry no connection BY DESIGN, so its live tokens stay;
+   * its expired ones go like any other.
    */
-  async deleteUnusable(before: Date, limit: number, tx: Prisma.TransactionClient): Promise<number> {
+  async deleteUnusable(
+    before: Date,
+    limit: number,
+    connectionlessClientId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
     return tx.$executeRaw`
       DELETE FROM "oauth_access_token"
        WHERE "id" IN (
          SELECT "id" FROM "oauth_access_token"
-          WHERE "expires_at" < ${before} OR "reference_id" IS NULL
+          WHERE "expires_at" < ${before}
+             OR ("reference_id" IS NULL AND "client_id" <> ${connectionlessClientId})
           LIMIT ${limit}
        )`;
   },

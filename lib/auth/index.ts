@@ -48,7 +48,9 @@ import {
   fetchClientMetadataDocument,
 } from '@/lib/oauth/clientMetadataDocument';
 import { CONSENT_REQUIRED_REFERENCE, currentConsentConnection } from '@/lib/oauth/consentContext';
+import { gatewaySiteAuthorizationInFlight } from '@/lib/oauth/gatewaySiteClient';
 import {
+  gatewayResourceUrl,
   mcpResourceUrl,
   OAUTH_CONSENT_PAGE,
   OAUTH_LOGIN_PAGE,
@@ -750,13 +752,24 @@ export const authOptions: BetterAuthOptions & {
         // consent carries, so every authorization goes to the consent screen, where
         // the workspace is chosen. `shouldRedirect` is false: there is no step
         // between signing in and consenting — the workspace picker IS the consent.
+        //
+        // The gateway's site (`motir-gateway`, MOTIR-12640) is the exception: it
+        // skips consent (its row's `skipConsent`), and its grants carry NO
+        // connection — undefined here — so they act for the person on the gateway
+        // account resource and the MCP gate refuses them.
         postLogin: {
           page: OAUTH_CONSENT_PAGE,
           shouldRedirect: () => false,
-          consentReferenceId: () => currentConsentConnection() ?? CONSENT_REQUIRED_REFERENCE,
+          consentReferenceId: async () =>
+            (await gatewaySiteAuthorizationInFlight())
+              ? undefined
+              : (currentConsentConnection() ?? CONSENT_REQUIRED_REFERENCE),
         },
         scopes: [...OAUTH_SCOPES],
-        // The only protected resource a token may be minted for (RFC 8707). 1.7
+        // The protected resources a token may be minted for (RFC 8707): the MCP,
+        // and the gateway account resource the gateway's site signs in for
+        // (MOTIR-12640). Which client may name which is `mcpOAuthPolicy()`'s rule,
+        // not the provider's (see `enforcePerClientResources` below). 1.7
         // models resources as rows (`oauth_resource`), seeded at boot from this list
         // — it replaces 1.6.11's `validAudiences`, which 1.7 removed (and which,
         // because the factory's options are generic, would now be IGNORED rather
@@ -770,12 +783,19 @@ export const authOptions: BetterAuthOptions & {
         // Motir offers is one the MCP accepts.
         resources: [
           { identifier: mcpResourceUrl(), name: 'Motir MCP', allowedScopes: [...OAUTH_SCOPES] },
+          {
+            identifier: gatewayResourceUrl(),
+            name: 'Motir gateway account',
+            allowedScopes: [...OAUTH_SCOPES],
+          },
         ],
         // OFF, deliberately. Its 1.7 default (`true`) demands an
         // `oauth_client_resource` link per client per resource, and every client
         // registered on 1.6.11 has none, so each existing connection's next refresh
-        // would be refused. With exactly one resource, "every client may request
-        // it" IS Motir's policy — the same one `validAudiences` expressed.
+        // would be refused. Which client may request which resource is decided in
+        // front of the provider instead, by `mcpOAuthPolicy()`: the gateway's site
+        // only the gateway resource, every other client only the MCP — the same
+        // policy, with no link row per client.
         enforcePerClientResources: false,
         grantTypes: ['authorization_code', 'refresh_token'],
         // RFC 7591 dynamic registration, unauthenticated: an MCP client registers
@@ -787,8 +807,10 @@ export const authOptions: BetterAuthOptions & {
         // OPAQUE tokens, stored hashed in `oauth_access_token` /
         // `oauth_refresh_token`. Revocation is a row the MCP gate no longer finds,
         // and nothing needs a signing key — so no JWKS, and no new secret to
-        // provision. It also means no OpenID `id_token`: Motir is not offered as a
-        // login provider for other sites.
+        // provision. It also means no OpenID `id_token`. Motir signs a person in to
+        // exactly one other site, its own gateway (MOTIR-12640), which learns who
+        // they are by calling the gateway account resource with its access token;
+        // no third party is offered Motir as a login provider.
         disableJwtPlugin: true,
         // Registration and token are limited on the SHARED counter instead, per IP
         // (`lib/rateLimit/authGuard.ts`). The provider's own defaults (5 and 20 a

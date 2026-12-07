@@ -145,3 +145,69 @@ describe('seedResourcesLazily', () => {
     expect(options.resources).toEqual(['r']);
   });
 });
+
+describe('the token and client hooks, at their edges (MOTIR-12640)', () => {
+  const tokenHook = hook(3);
+  const clientHook = hook(4);
+
+  function basicRequest(header: string, body?: string): Request {
+    return new Request('http://localhost:3000/api/auth/oauth2/token', {
+      method: 'POST',
+      headers: { authorization: header, 'content-type': 'application/x-www-form-urlencoded' },
+      body: body ?? '',
+    });
+  }
+
+  it('a token request naming no client is left to the provider', async () => {
+    await expect(tokenHook({ context: context() })).resolves.toBeUndefined();
+    await expect(tokenHook({ body: {}, context: context() })).resolves.toBeUndefined();
+  });
+
+  it('a malformed Basic header falls back to the body’s client_id', async () => {
+    await expect(
+      tokenHook({
+        request: basicRequest('Basic !!!not-base64'),
+        body: { client_id: 'mcp_1', resource: mcpResourceUrl() },
+        context: context(),
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      tokenHook({
+        request: basicRequest(`Basic ${Buffer.from('no-separator').toString('base64')}`),
+        body: { client_id: 'mcp_1', resource: 'https://elsewhere.example/api' },
+        context: context(),
+      }),
+    ).rejects.toBeInstanceOf(APIError);
+  });
+
+  it('reads the client from Basic auth, form-decoded', async () => {
+    const header = `Basic ${Buffer.from('mcp%5F1:secret').toString('base64')}`;
+    await expect(
+      tokenHook({
+        request: basicRequest(header, `resource=${encodeURIComponent(mcpResourceUrl())}`),
+        body: { resource: mcpResourceUrl() },
+        context: context(),
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('a JSON token body has no repeated form values to read', async () => {
+    await expect(
+      tokenHook({
+        request: new Request('http://localhost:3000/api/auth/oauth2/token', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        }),
+        body: { client_id: 'mcp_1' },
+        context: context(),
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('a revoke or introspect by any client but the gateway is left to the provider', async () => {
+    await expect(clientHook({ body: { client_id: 'mcp_1' }, context: context() })).resolves.toBe(
+      undefined,
+    );
+  });
+});
