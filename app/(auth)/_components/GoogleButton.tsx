@@ -15,15 +15,23 @@ import { signIn } from '@/lib/auth/client';
  * on if the redirect throws so the user sees what went wrong via the
  * `onError` prop's parent-level alert.
  *
+ * `errorCallbackURL` is where a cancelled or failed consent comes back to
+ * (MOTIR-12629): the page the person started from, with its own `next`, built by
+ * `oauthErrorCallbackURL`. Without it Better-Auth sends them to its own
+ * `/api/auth/error` page, which has no way back into Motir. Better-Auth appends
+ * `?error=<code>` and the page maps it to its message (`oauthErrorMessageKey`).
+ *
  * The label is "Continue with Google" — Google's branding guidelines
  * approve this phrasing across both sign-in and sign-up flows, and using
  * one string keeps the component context-free.
  */
 export function GoogleButton({
   callbackURL,
+  errorCallbackURL,
   onError,
 }: {
   callbackURL: string;
+  errorCallbackURL: string;
   onError: (message: string) => void;
 }) {
   const t = useTranslations('auth');
@@ -33,7 +41,11 @@ export function GoogleButton({
     setLoading(true);
     onError('');
     try {
-      const result = await signIn.social({ provider: 'google', callbackURL });
+      const result = await signIn.social({
+        provider: 'google',
+        callbackURL,
+        errorCallbackURL,
+      });
       // Better-Auth's React client returns `{ data, error }` — if error is
       // populated the redirect never happened, so we surface it inline.
       if (result?.error) {
