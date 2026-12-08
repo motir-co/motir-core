@@ -192,12 +192,22 @@ async function bound<T>(
  *
  * `ef_search` is pinned at pgvector's DEFAULT (40), so the short read below is
  * the index's ordinary behaviour rather than an artificially starved one.
+ *
+ * `hnsw.iterative_scan` is pinned `off`. pgvector 1.0.0 (2026-12-08) turned
+ * iterative HNSW scans ON by default, and an iterative scan keeps walking the
+ * graph until the filter is satisfied — so on 1.0 the short read never happens
+ * and this file's first case fails (`expected 3 to be less than 3`, MOTIR-12671).
+ * The mitigation exists for a server that does not scan iteratively (a
+ * self-hoster on 0.7, or 0.8 with the default `off`), so that is the index this
+ * case pins. The GUC exists from pgvector 0.8; CI's `pgvector:pg18` image is
+ * 1.0.
  */
 async function forceAnnPath(tx: Prisma.TransactionClient): Promise<void> {
   await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
   await tx.$executeRawUnsafe('SET LOCAL enable_bitmapscan = off');
   await tx.$executeRawUnsafe('SET LOCAL enable_sort = off');
   await tx.$executeRawUnsafe('SET LOCAL hnsw.ef_search = 40');
+  await tx.$executeRawUnsafe('SET LOCAL hnsw.iterative_scan = off');
 }
 
 /** Whether a plan for the ranking query touches the ANN index. */
