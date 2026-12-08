@@ -37,7 +37,7 @@ import {
   ProjectAccessDeniedError,
   ProjectNotFoundError,
 } from '@/lib/projects/errors';
-import { MotirAiOutOfCreditsError } from '@/lib/ai/errors';
+import { MotirAiError, MotirAiOutOfCreditsError } from '@/lib/ai/errors';
 import { pendingPlanOfferOf } from '@/lib/planChange/planOffer';
 import type { AskOfferReply } from '@/lib/planning/askResult';
 import {
@@ -332,6 +332,38 @@ async function carriedAnswersOrNone(
 
 function attemptOf(turn: PlanChangeTurnDto): TurnAttempt {
   return { turnId: turn.id, attempt: turn.jobId ?? null };
+}
+
+/** A turn already on the thread whose ask job never opened. */
+export interface UnsentAskTurn {
+  turnId: string;
+  sessionId: string;
+}
+
+/**
+ * THE TURN A REFUSED SUBMIT LEFT BEHIND (Story MOTIR-12567). The turn is appended
+ * BEFORE motir-ai is asked for its job, so when motir-ai refuses (it is starting
+ * and did not answer within the wake's bound, it is down, or the credits ran out)
+ * the turn stays on the thread with no job. Without its id the client's Try again
+ * would have nothing to re-run and would fall through to submitting the
+ * conversation as a plan, so the refusal carries the id to the door, which hands
+ * it back for the `{ turnId }` re-run. Kept beside the error, never on it: the
+ * error stays the plain typed `MotirAiError` every caller already maps.
+ */
+const unsentTurns = new WeakMap<Error, UnsentAskTurn>();
+
+async function submitForTurn<T>(turn: UnsentAskTurn, submit: () => Promise<T>): Promise<T> {
+  try {
+    return await submit();
+  } catch (err) {
+    if (err instanceof MotirAiError) unsentTurns.set(err, turn);
+    throw err;
+  }
+}
+
+/** The turn a refused ask submit left on the thread without a job, or null. */
+export function unsentAskTurnOf(err: unknown): UnsentAskTurn | null {
+  return err instanceof Error ? (unsentTurns.get(err) ?? null) : null;
 }
 
 /**
@@ -815,13 +847,8 @@ export const aiAskService = {
       const first = started.turns.at(-1);
       if (!first) throw new PlanChangeTurnNotFoundError('(the turn just appended)');
       // A fresh session has no pending question, so this is the ask branch.
-      const { jobId } = await submitAsk(
-        trimmed,
-        anchor,
-        ctx,
-        started.grillMe === true,
-        undefined,
-        attemptOf(first),
+      const { jobId } = await submitForTurn({ turnId: first.id, sessionId: started.id }, () =>
+        submitAsk(trimmed, anchor, ctx, started.grillMe === true, undefined, attemptOf(first)),
       );
       const session = await planChangeSessionsService.recordTurnIntent(
         first.id,
@@ -909,16 +936,18 @@ export const aiAskService = {
     const waitingPlan = waitingPlanId
       ? await planRunContextService.buildWaitingPlanContext(waitingPlanId, ctx)
       : undefined;
-    const { jobId } = await submitAsk(
-      trimmed,
-      anchor,
-      ctx,
-      current.grillMe === true,
-      undefined,
-      attemptOf(turn),
-      pendingPlanOffer,
-      conversation,
-      waitingPlan,
+    const { jobId } = await submitForTurn({ turnId: turn.id, sessionId: current.id }, () =>
+      submitAsk(
+        trimmed,
+        anchor,
+        ctx,
+        current.grillMe === true,
+        undefined,
+        attemptOf(turn),
+        pendingPlanOffer,
+        conversation,
+        waitingPlan,
+      ),
     );
     const session = await planChangeSessionsService.recordTurnIntent(
       turn.id,

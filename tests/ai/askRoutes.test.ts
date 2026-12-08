@@ -207,6 +207,49 @@ describe('POST /api/ai/ask — the gates and the body', () => {
     expect(thread.turns.map((t) => t.body)).toEqual(['which stories are blocked?']);
     expect(thread.turns[0]!.jobId).toBeNull();
   });
+
+  it('the 502 NAMES the turn it left on the thread, so Try again re-runs it (MOTIR-12567)', async () => {
+    submitJobMock.mockRejectedValueOnce(new MotirAiUnavailableError('down'));
+    const first = await ask(askReq({ body: 'which stories are blocked?' }));
+    expect(first.status).toBe(502);
+    const thread = await openTestSession(activeCtx.current!);
+    expect(await first.json()).toEqual({
+      code: 'MOTIR_AI_UNAVAILABLE',
+      error: expect.any(String),
+      turnId: thread.turns[0]!.id,
+      sessionId: thread.id,
+    });
+
+    // …and on a session that already exists, the turn appended to it.
+    submitJobMock.mockRejectedValueOnce(new MotirAiUnavailableError('down'));
+    const second = await ask(askReq({ body: 'and now?', sessionId: thread.id }));
+    expect(second.status).toBe(502);
+    const after = await openTestSession(activeCtx.current!);
+    expect(await second.json()).toMatchObject({
+      turnId: after.turns.at(-1)!.id,
+      sessionId: thread.id,
+    });
+  });
+
+  it("a failure that is not motir-ai's is not mapped, and names no turn", async () => {
+    const boom = new Error('boom');
+    submitJobMock.mockRejectedValueOnce(boom);
+    await expect(ask(askReq({ body: 'which stories are blocked?' }))).rejects.toBe(boom);
+    const { unsentAskTurnOf } = await import('@/lib/services/aiAskService');
+    expect(unsentAskTurnOf(boom)).toBeNull();
+    expect(unsentAskTurnOf('not an error')).toBeNull();
+  });
+
+  it("a RE-RUN's refusal adds nothing: the client already names its turn", async () => {
+    submitJobMock.mockRejectedValueOnce(new MotirAiUnavailableError('down'));
+    await ask(askReq({ body: 'which stories are blocked?' }));
+    const thread = await openTestSession(activeCtx.current!);
+    // A re-run already names its turn: its refusal adds nothing.
+    submitJobMock.mockRejectedValueOnce(new MotirAiUnavailableError('down'));
+    const res = await ask(askReq({ turnId: thread.turns[0]!.id }));
+    expect(res.status).toBe(502);
+    expect(await res.json()).not.toHaveProperty('turnId');
+  });
 });
 
 describe('POST /api/ai/ask — the ONE door', () => {

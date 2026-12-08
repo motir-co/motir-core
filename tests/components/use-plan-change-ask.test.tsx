@@ -56,7 +56,10 @@ vi.mock('@/lib/planning/planReviewClient', async (importOriginal) => {
   return { ...actual, fetchPlanReview: fetchReview };
 });
 
-import { usePlanChangeConversation } from '@/lib/hooks/usePlanChangeConversation';
+import {
+  unsentAskTurnIdOf,
+  usePlanChangeConversation,
+} from '@/lib/hooks/usePlanChangeConversation';
 import { consumeStream, PlanEditsClientError } from '@/lib/planning/planEditsClient';
 import { planReview, planReviewItem } from '../helpers/planReview';
 
@@ -520,6 +523,40 @@ describe('the redirect that arrives BEFORE any stream', () => {
     });
 
     expect(rerunAsk).not.toHaveBeenCalled();
+  });
+});
+
+describe('Try again after motir-ai REFUSED a new turn (MOTIR-12567)', () => {
+  const refused = (body: unknown) => new PlanEditsClientError(502, 'MOTIR_AI_UNAVAILABLE', body);
+
+  it('re-runs the turn the refusal names — never the conversation as a plan', async () => {
+    submitAsk.mockRejectedValueOnce(
+      refused({ code: 'MOTIR_AI_UNAVAILABLE', turnId: 't9', sessionId: 's1' }),
+    );
+    const { result } = await mounted();
+    await act(async () => {
+      await result.current.send('is anything blocked?');
+    });
+    expect(result.current.state.errorCode).toBe('MOTIR_AI_UNAVAILABLE');
+
+    await act(async () => {
+      await result.current.retry();
+    });
+
+    expect(rerunAsk).toHaveBeenCalledWith('t9', { sessionId: 's1' }, expect.anything());
+    expect(submitAsk).toHaveBeenCalledTimes(1);
+    expect(stream).not.toHaveBeenCalled();
+    expect(result.current.state.session).toEqual(ANSWERED);
+    expect(result.current.state.errorCode).toBeNull();
+  });
+
+  it('a refusal that names no turn re-runs nothing it cannot name', () => {
+    expect(unsentAskTurnIdOf(refused({ code: 'MOTIR_AI_UNAVAILABLE', turnId: 't9' }))).toBe('t9');
+    expect(unsentAskTurnIdOf(refused({ code: 'MOTIR_AI_UNAVAILABLE' }))).toBeNull();
+    expect(unsentAskTurnIdOf(refused({ turnId: '' }))).toBeNull();
+    expect(unsentAskTurnIdOf(refused({ turnId: 9 }))).toBeNull();
+    expect(unsentAskTurnIdOf(refused(null))).toBeNull();
+    expect(unsentAskTurnIdOf(new Error('boom'))).toBeNull();
   });
 });
 

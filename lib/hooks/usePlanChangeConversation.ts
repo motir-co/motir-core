@@ -1063,6 +1063,18 @@ export function refusalCodeOf(
     : null;
 }
 
+/**
+ * The turn a refused NEW ask left on the thread without a job (Story MOTIR-12567):
+ * motir-ai refused after the turn was appended, and the refusal names it so Try
+ * again re-runs THAT turn instead of submitting the conversation as a plan. `null`
+ * for any other failure, a re-run's included (it already names its turn).
+ */
+export function unsentAskTurnIdOf(err: unknown): string | null {
+  if (!(err instanceof PlanEditsClientError)) return null;
+  const turnId = (err.body as { turnId?: unknown } | null)?.turnId;
+  return typeof turnId === 'string' && turnId.length > 0 ? turnId : null;
+}
+
 /** The session a guide-seeded send was answered `409 GUIDE_REPLAN_OFFER_CONFIRMED` with
  *  (MOTIR-8693) — the offer already started it — or `null` for any other answer. */
 export function guideOfferConfirmedSession(err: unknown): string | null {
@@ -2720,6 +2732,9 @@ export function usePlanChangeConversation({
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         if (!mountedRef.current) return;
+        // A NEW turn motir-ai refused after it was appended: Try again re-runs it.
+        const unsent = unsentAskTurnIdOf(err);
+        if (unsent) lastAskTurnRef.current = unsent;
         refuseRun(err, controller);
       } finally {
         if (abortRef.current === controller) abortRef.current = null;

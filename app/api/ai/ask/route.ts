@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { requireCompliantSession } from '@/lib/auth/requireCompliantSession';
 import { getActiveProject } from '@/lib/projects';
-import { aiAskService } from '@/lib/services/aiAskService';
+import { aiAskService, unsentAskTurnOf } from '@/lib/services/aiAskService';
 import {
   invalidAttachmentIds,
   mapPlanChangeError,
@@ -180,7 +180,14 @@ export async function POST(req: Request): Promise<Response> {
       return NextResponse.json({ code: 'SEED_NOT_APPLICABLE' }, { status: 422 });
     }
     const mapped = mapPlanChangeError(err);
-    if (mapped) return mapped;
-    throw err;
+    if (!mapped) throw err;
+    // A NEW turn motir-ai refused after it was appended (Story MOTIR-12567): the
+    // refusal names it, so Try again re-runs THAT turn with `{ turnId }`.
+    const unsent = unsentAskTurnOf(err);
+    if (!unsent) return mapped;
+    return NextResponse.json(
+      { ...((await mapped.json()) as Record<string, unknown>), ...unsent },
+      { status: mapped.status },
+    );
   }
 }
