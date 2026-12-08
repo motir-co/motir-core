@@ -13,6 +13,10 @@ import path from 'node:path';
 import { config as loadEnv } from 'dotenv';
 import { e2eGatewaySiteEnv } from './tests/e2e/_helpers/gateway-site-const';
 import {
+  FAKE_SLEEPING_STATE_PATH,
+  FAKE_SLEEPING_WAKE_MAP,
+} from './tests/e2e/_helpers/fake-sleeping-const';
+import {
   E2E_GITHUB_APP_SLUG,
   E2E_GITHUB_CLIENT_ID,
   E2E_GITHUB_CLIENT_SECRET,
@@ -538,6 +542,15 @@ const APP_SERVER_ENV = {
   MOTIR_E2E_FAKE_GATEWAY_STATUS: '1',
   AWS_EXECUTION_ENV: 'AWS_ECS_FARGATE',
   MOTIR_ECS_CLUSTER: 'motir-core',
+  // Story MOTIR-12567 · MOTIR-12669 — THE SERVICE WAKE, turned on: the nine
+  // services it may raise, mapped to fake ECS names, beside the cluster above, and
+  // the fake sleeping services' state file (`lib/test-fake-sleeping-services.ts`),
+  // which answers the wake's ECS calls and the hold's health probes. A service the
+  // file does not name is awake, so the wake costs every other spec one cached
+  // probe. The web server's alone: neither reaches the job worker, whose wake
+  // reads no map and raises nothing.
+  MOTIR_WAKE_SERVICES: FAKE_SLEEPING_WAKE_MAP,
+  MOTIR_FAKE_SLEEPING_PATH: FAKE_SLEEPING_STATE_PATH,
   // `next build` is memory-heavy; give V8 old-space headroom (harmless for
   // the lightweight `next start` that follows). Inside the CI 16 GB budget.
   // MOTIR-1753 — size the libuv THREADPOOL for a Node-served build.

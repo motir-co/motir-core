@@ -4,6 +4,7 @@ import {
   type EcsTaskWakeRead,
 } from '@/lib/awsServices/ecsServiceWakeRepository';
 import { ServiceStartingError } from '@/lib/serviceWake/errors';
+import { createEpochTracker } from '@/lib/serviceWake/memoryEpoch';
 import { HEALTH_TARGETS, type HttpHealthTarget } from '@/lib/serviceWake/healthTargets';
 import {
   readWakeConfig,
@@ -93,11 +94,19 @@ const answeredAt = new Map<WakeServiceName, number>();
 /** When each unwaited service last wrote its `raised` line. */
 const raisedLoggedAt = new Map<WakeServiceName, number>();
 
-/** Test seam: forget every probe loop, answer and logged raise. */
-export function resetServiceWakeHoldForTests(): void {
+/** The acceptance lane's "forget now" (`lib/serviceWake/memoryEpoch.ts`); inert elsewhere. */
+const epoch = createEpochTracker();
+
+/** Forget every probe loop, answer and logged raise this process holds. */
+function forgetHolds(): void {
   inflight.clear();
   answeredAt.clear();
   raisedLoggedAt.clear();
+}
+
+/** Test seam: forget every probe loop, answer and logged raise. */
+export function resetServiceWakeHoldForTests(): void {
+  forgetHolds();
   leaf = null;
 }
 
@@ -232,6 +241,7 @@ export async function wakeAndHold(
   deps: WakeHoldDeps = {},
 ): Promise<void> {
   const d = resolveDeps(deps);
+  if (epoch.moved()) forgetHolds();
   const report = await d.raise(trigger, services);
   const notConfigured = new Set(
     report.services.filter((r) => r.outcome === 'not_configured').map((r) => r.service),

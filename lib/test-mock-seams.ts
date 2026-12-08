@@ -368,6 +368,21 @@ export const E2E_MOCK_SEAMS: readonly MockSeam[] = [
       installFakeAwsTenantSeam();
     },
   },
+  {
+    // Story MOTIR-12567 · MOTIR-12669 — the fake SLEEPING SERVICES: the service
+    // wake's ECS leaf and the hold's health probes answered from one state file,
+    // so the real wake runs against a service that sleeps, takes its time to
+    // start, or never does. Keyed on the state file's path, which the lane hands
+    // the WEB SERVER only: every wake the acceptance spec drives runs in a route,
+    // so the job worker installs nothing (and gets no wake map either).
+    flag: 'MOTIR_FAKE_SLEEPING_PATH',
+    message: 'fake sleeping services (file-backed ECS wake + health probes) installed.',
+    active: () => Boolean(process.env['MOTIR_FAKE_SLEEPING_PATH']?.trim()),
+    install: async (agent) => {
+      const { installFakeSleepingServicesSeam } = await import('@/lib/test-fake-sleeping-services');
+      await installFakeSleepingServicesSeam(agent);
+    },
+  },
 ];
 
 /** Is `seam` on in THIS process? */

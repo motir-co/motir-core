@@ -3,6 +3,7 @@ import {
   createEcsServiceWakeRepository,
   type EcsServiceWakeRepository,
 } from '@/lib/awsServices/ecsServiceWakeRepository';
+import { createEpochTracker } from '@/lib/serviceWake/memoryEpoch';
 
 // THE SERVICE WAKE (MOTIR-12657, story MOTIR-12567). Nine services sleep at 0
 // tasks when idle (story MOTIR-12566); when work arrives for one, core raises it
@@ -162,6 +163,8 @@ export function createServiceWake(deps: ServiceWakeDeps): ServiceWake {
   const knownAwakeAt = new Map<string, number>();
   /** `<cluster>/<ecs service>` → the wake in flight for it. */
   const inflight = new Map<string, Promise<RaiseVerdict>>();
+  /** The acceptance lane's "forget now" (`lib/serviceWake/memoryEpoch.ts`); inert elsewhere. */
+  const epoch = createEpochTracker();
 
   async function raise(cluster: string, ecsServiceName: string): Promise<RaiseVerdict> {
     try {
@@ -200,6 +203,10 @@ export function createServiceWake(deps: ServiceWakeDeps): ServiceWake {
 
   return {
     async wakeServices(trigger, services) {
+      if (epoch.moved()) {
+        knownAwakeAt.clear();
+        inflight.clear();
+      }
       const config = readWakeConfig(env());
       const results = await Promise.all(
         withCompanions(services).map(async ({ service, via }): Promise<ServiceWakeResult> => {

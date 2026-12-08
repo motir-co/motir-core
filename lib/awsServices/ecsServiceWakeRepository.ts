@@ -60,12 +60,45 @@ export interface EcsServiceWakeRepository {
   raiseToOne(cluster: string, service: string): Promise<void>;
 }
 
+/**
+ * THE LANE'S ECS, for the acceptance lane only (MOTIR-12669). The lane's
+ * fake sleeping services (`lib/test-fake-sleeping-services.ts`) install a
+ * repository answered from one state file, so the REAL wake service and hold run
+ * against a service that sleeps and wakes on the spec's say-so.
+ *
+ * Held on `globalThis`, as `lib/orchestrator`'s EC2 override is: the seam installs
+ * at instrumentation, and each route bundle holds its own copy of this module, so
+ * a module variable set there is not the binding a route reads. Read on EVERY
+ * call, so a repository made before the seam installed still defers to it. Unset
+ * in every real deployment, and with it unset every call below is unchanged.
+ */
+const ECS_SERVICE_WAKE_OVERRIDE_KEY = Symbol.for('motir.serviceWake.e2eEcsRepository');
+type EcsServiceWakeOverrideHolder = {
+  [ECS_SERVICE_WAKE_OVERRIDE_KEY]?: EcsServiceWakeRepository;
+};
+
+/** Install (or with `null`, remove) the lane's ECS repository — tests and the lane only. */
+export function setEcsServiceWakeRepositoryOverrideForTests(
+  repository: EcsServiceWakeRepository | null,
+): void {
+  const holder = globalThis as EcsServiceWakeOverrideHolder;
+  if (repository) holder[ECS_SERVICE_WAKE_OVERRIDE_KEY] = repository;
+  else delete holder[ECS_SERVICE_WAKE_OVERRIDE_KEY];
+}
+
+/** The lane's ECS repository, or null outside it. */
+function laneOverride(): EcsServiceWakeRepository | null {
+  return (globalThis as EcsServiceWakeOverrideHolder)[ECS_SERVICE_WAKE_OVERRIDE_KEY] ?? null;
+}
+
 /** The leaf over the default credential chain and region; the client is made on first use. */
 export function createEcsServiceWakeRepository(): EcsServiceWakeRepository {
   let client: ECSClient | null = null;
   const ecs = () => (client ??= new ECSClient({}));
   return {
     async describeService(cluster, service) {
+      const lane = laneOverride();
+      if (lane) return lane.describeService(cluster, service);
       const { services = [], failures = [] } = await ecs().send(
         new DescribeServicesCommand({ cluster, services: [service] }),
       );
@@ -86,6 +119,8 @@ export function createEcsServiceWakeRepository(): EcsServiceWakeRepository {
       };
     },
     async listRunningTasks(cluster, service) {
+      const lane = laneOverride();
+      if (lane) return lane.listRunningTasks(cluster, service);
       const { taskArns = [] } = await ecs().send(
         new ListTasksCommand({ cluster, serviceName: service, desiredStatus: 'RUNNING' }),
       );
@@ -100,6 +135,8 @@ export function createEcsServiceWakeRepository(): EcsServiceWakeRepository {
       }));
     },
     async raiseToOne(cluster, service) {
+      const lane = laneOverride();
+      if (lane) return lane.raiseToOne(cluster, service);
       await ecs().send(new UpdateServiceCommand({ cluster, service, desiredCount: 1 }));
     },
   };
