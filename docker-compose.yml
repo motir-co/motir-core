@@ -31,7 +31,15 @@ services:
     # an existing 16 volume is left untouched instead of half-reused, and the
     # first `docker compose up` initialises an empty 18 cluster with the pinned
     # locale below. README.md § *Local setup* says what to do with the old one.
-    image: pgvector/pgvector:pg18
+    #
+    # ⚠️ AN EXACT pgvector VERSION, PRODUCTION'S (RDS 18.6 ships pgvector 0.8.2),
+    # never the floating `pg18`, which Docker Hub re-points at every pgvector
+    # release — 1.0.0 on 2026-12-08 (MOTIR-12673). The action's `image-tag`
+    # input says why. A volume whose `vector` extension was created by a NEWER
+    # pgvector (a `pg18` pulled on or after 2026-12-08 is 1.0.0) cannot be
+    # downgraded in place — `ALTER EXTENSION` has no path down — so recreate it:
+    #   docker compose down -v && docker compose up -d postgres
+    image: pgvector/pgvector:0.8.2-pg18
     container_name: prodect-postgres
     restart: unless-stopped
     environment:

@@ -199,8 +199,9 @@ async function bound<T>(
  * and this file's first case fails (`expected 3 to be less than 3`, MOTIR-12671).
  * The mitigation exists for a server that does not scan iteratively (a
  * self-hoster on 0.7, or 0.8 with the default `off`), so that is the index this
- * case pins. The GUC exists from pgvector 0.8; CI's `pgvector:pg18` image is
- * 1.0.
+ * case pins. The GUC exists from pgvector 0.8. CI's image is pinned to
+ * production's exact release, `pgvector/pgvector:0.8.2-pg18` (MOTIR-12673), so
+ * the `off` is already the default there — it stays, so the case holds on 1.0.
  */
 async function forceAnnPath(tx: Prisma.TransactionClient): Promise<void> {
   await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');

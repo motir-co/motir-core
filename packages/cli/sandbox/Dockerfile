@@ -258,8 +258,9 @@ RUN apt-get update \
 #
 # Versions read from apt.postgresql.org's bookworm-pgdg Packages index on
 # 2026-11-02 and pinned exactly; both published architectures carry the same
-# versions, so the arm64 leg cannot diverge. pgvector 0.8.7 is also what CI's
-# `pgvector/pgvector:pg18` ships (its `0.8.7-pg18` tag is the same digest):
+# versions, so the arm64 leg cannot diverge. pgvector 0.8.7 was what CI's
+# floating `pgvector/pgvector:pg18` shipped then; CI now pins production's exact
+# `0.8.2-pg18` (MOTIR-12673), so this pin no longer matches it (MOTIR-12677):
 #   curl -fsSL https://apt.postgresql.org/pub/repos/apt/dists/bookworm-pgdg/main/binary-$arch/Packages.gz \
 #     | gunzip | awk '/^Package: (postgresql-18|postgresql-18-pgvector)$/{p=$2} /^Version:/{if(p){print p" "$2; p=""}}'
 ARG PG_MAJOR=18
