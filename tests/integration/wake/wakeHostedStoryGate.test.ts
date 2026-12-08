@@ -254,11 +254,17 @@ describe('a hosted run’s boot while the gateway sleeps', () => {
       ['gateway', 3_000],
       ['gateway-run', 4_000],
     ] as const) {
-      // The boot hold's own line; a motir-ai call's hold may have raised the
-      // gateway first, as conversation's companion, and logged that raise.
+      // The boot hold's own line. A motir-ai call's hold may have raised the
+      // gateway first, as conversation's companion, and logged that raise; the
+      // boot's wait then starts part-way through the start (or after it), so
+      // it is bounded by the start time rather than equal to it.
       const boot = logsOf(service).filter((l) => l.trigger === HOSTED_RUN_BOOT_WAKE_TRIGGER);
       expect(boot).toMatchObject([{ outcome: 'answered' }]);
-      expect(Math.abs(boot[0]!.waitedMs! - after)).toBeLessThanOrEqual(1_000);
+      const raisedElsewhere = logsOf(service).some(
+        (l) => l.trigger !== HOSTED_RUN_BOOT_WAKE_TRIGGER && l.outcome === 'raised',
+      );
+      if (raisedElsewhere) expect(boot[0]!.waitedMs!).toBeLessThanOrEqual(after + 1_000);
+      else expect(Math.abs(boot[0]!.waitedMs! - after)).toBeLessThanOrEqual(1_000);
       expect(
         logsOf(service).every(
           (l) => l.trigger === HOSTED_RUN_BOOT_WAKE_TRIGGER || l.outcome === 'raised',
