@@ -147,10 +147,10 @@ describe('raise first, then wait', () => {
 describe('the real seams', () => {
   it('real fetch, clock, sleep, timeout, ECS leaf and console log', async () => {
     let hits = 0;
-    const server = createServer((req, res) => {
+    const server = createServer((_req, res) => {
       hits += 1;
       res.statusCode = hits === 1 ? 503 : 200;
-      res.end(req.url);
+      res.end('ok');
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     try {
