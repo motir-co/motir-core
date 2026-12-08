@@ -292,13 +292,20 @@ describe('services that are raised and not waited on', () => {
     },
   );
 
-  it('a service whose origin is unset is skipped the same way', async () => {
+  it('a service whose origin is unset is skipped the same way, and logged as raised', async () => {
     delete process.env.MOTIR_AI_URL;
     delete process.env.MOTIR_GATEWAY_URL;
     delete process.env.MOTIR_GATEWAY_RUN_URL;
     await wakeAndHold('t', ['conversation', 'gateway', 'gateway-run'], deps());
     expect(probes()).toEqual([]);
-    expect(lines()).toEqual([]);
+    expect(lines()).toEqual(
+      (['conversation', 'gateway', 'gateway-run'] as const).map((service) => ({
+        event: 'service_wake',
+        service,
+        trigger: 't',
+        outcome: 'raised',
+      })),
+    );
   });
 
   it('not_configured: no probe, no ECS read, no log line — even with MOTIR_AI_URL set', async () => {
@@ -472,5 +479,85 @@ describe('the log line', () => {
     clock += 1;
     await wakeAndHold('push', ['codegraph-worker'], deps());
     expect(lines()).toHaveLength(3);
+  });
+
+  it('a companion the raise raised writes one raised line, and is not waited on', async () => {
+    const raise = async (trigger: string): Promise<ServiceWakeReport> => ({
+      trigger,
+      services: [
+        { service: 'planning', via: 'requested', ecsServiceName: 'planning', outcome: 'raised' },
+        { service: 'gateway', via: 'companion', ecsServiceName: 'gateway', outcome: 'raised' },
+      ],
+    });
+    await wakeAndHold('plan', ['planning'], deps({ raise }));
+    await wakeAndHold('plan', ['planning'], deps({ raise }));
+    expect(probes()).toEqual([]);
+    expect(lines()).toEqual([
+      { event: 'service_wake', service: 'planning', trigger: 'plan', outcome: 'raised' },
+      { event: 'service_wake', service: 'gateway', trigger: 'plan', outcome: 'raised' },
+    ]);
+  });
+
+  it('already_desired writes no raised line, for a named service or a companion', async () => {
+    outcomes = { 'codegraph-worker': 'already_desired' };
+    const raise = async (trigger: string): Promise<ServiceWakeReport> => ({
+      trigger,
+      services: [
+        {
+          service: 'codegraph-worker',
+          via: 'requested',
+          ecsServiceName: 'codegraph-worker',
+          outcome: 'already_desired',
+        },
+        {
+          service: 'gateway',
+          via: 'companion',
+          ecsServiceName: 'gateway',
+          outcome: 'already_desired',
+        },
+      ],
+    });
+    await wakeAndHold('push', ['codegraph-worker'], deps({ raise }));
+    expect(lines()).toEqual([]);
+  });
+
+  it('a waited service the raise raised writes only its probe line', async () => {
+    statuses.set(HEALTH.gateway, [200]);
+    await wakeAndHold('run', ['gateway'], deps());
+    expect(lines()).toEqual([expect.objectContaining({ service: 'gateway', outcome: 'answered' })]);
+  });
+
+  it('a raise that failed writes one warn line with its reason, a companion included', async () => {
+    const raise = async (trigger: string): Promise<ServiceWakeReport> => ({
+      trigger,
+      services: [
+        {
+          service: 'precise-worker',
+          via: 'requested',
+          ecsServiceName: 'precise-worker',
+          outcome: 'failed',
+          reason: 'AccessDeniedException',
+        },
+        { service: 'gateway', via: 'companion', ecsServiceName: 'gateway', outcome: 'failed' },
+      ],
+    });
+    await wakeAndHold('push', ['precise-worker'], deps({ raise }));
+    expect(info).toEqual([]);
+    expect(warn.map((line) => JSON.parse(line) as unknown)).toEqual([
+      {
+        event: 'service_wake',
+        service: 'precise-worker',
+        trigger: 'push',
+        outcome: 'raise_failed',
+        reason: 'AccessDeniedException',
+      },
+      {
+        event: 'service_wake',
+        service: 'gateway',
+        trigger: 'push',
+        outcome: 'raise_failed',
+        reason: 'unknown',
+      },
+    ]);
   });
 });

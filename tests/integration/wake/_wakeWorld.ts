@@ -84,8 +84,9 @@ export interface WakeLogLine {
   event: 'service_wake';
   service: WakeServiceName;
   trigger: string;
-  outcome: 'answered' | 'timed_out' | 'raised';
+  outcome: 'answered' | 'timed_out' | 'raised' | 'raise_failed';
   waitedMs?: number;
+  reason?: string;
 }
 
 const states = new Map<WakeServiceName, ServiceState>();

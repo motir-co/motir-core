@@ -10,6 +10,7 @@ import {
   readWakeConfig,
   wakeServices,
   type ServiceWakeReport,
+  type ServiceWakeResult,
   type WakeServiceName,
 } from '@/lib/services/serviceWakeService';
 
@@ -37,6 +38,10 @@ import {
 // - A service that answered within {@link ANSWERED_MEMORY_MS} costs no probe.
 // - Each probe loop writes ONE log line (`event: service_wake`), so each
 //   service's wake time can be read from the install's logs.
+// - Every service the raise reports — companions included — that the hold does
+//   not wait on writes ONE `raised` line per {@link ANSWERED_MEMORY_MS} window
+//   when the raise actually raised it; `already_desired` writes no line. A raise
+//   that FAILED writes one warn line, `raise_failed`, with its reason.
 
 /** The hold's bound — the same figure as the motir-ai client's `MOTIR_AI_SUBMIT_BUDGET_MS`. */
 export const WAKE_BOUND_MS = 90_000;
@@ -157,7 +162,13 @@ function ecsProbe(cluster: string, ecsServiceName: string, d: Resolved): Probe {
 function logLine(
   d: Resolved,
   level: 'info' | 'warn',
-  fields: { service: WakeServiceName; trigger: string; outcome: string; waitedMs?: number },
+  fields: {
+    service: WakeServiceName;
+    trigger: string;
+    outcome: string;
+    waitedMs?: number;
+    reason?: string;
+  },
 ): void {
   const line = JSON.stringify({ event: 'service_wake', ...fields });
   if (level === 'warn') d.log.warn(line);
@@ -212,21 +223,43 @@ function hold(service: WakeServiceName, trigger: string, d: Resolved): Promise<v
   const pending = inflight.get(service);
   if (pending) return pending;
   const probe = probeFor(service, d);
-  if (!probe) {
-    // Raised and not waited on: one `raised` line per window, so every wake
-    // leaves a trace without a line per request.
-    if (HEALTH_TARGETS[service].kind === 'none') {
-      const logged = raisedLoggedAt.get(service);
-      if (logged === undefined || d.now() - logged >= ANSWERED_MEMORY_MS) {
-        raisedLoggedAt.set(service, d.now());
-        logLine(d, 'info', { service, trigger, outcome: 'raised' });
-      }
-    }
-    return Promise.resolve();
-  }
+  if (!probe) return Promise.resolve();
   const loop = probeLoop(service, trigger, probe, d).finally(() => inflight.delete(service));
   inflight.set(service, loop);
   return loop;
+}
+
+/**
+ * Log what the raise did for every service the hold will not wait on — the
+ * companions and the services with no way to answer — read from the raise's own
+ * report, so the line says what happened rather than what was asked. A waited
+ * service's loop writes its own line; `not_configured` and `already_desired`
+ * write none.
+ */
+function logRaiseReport(
+  results: readonly ServiceWakeResult[],
+  trigger: string,
+  waited: ReadonlySet<WakeServiceName>,
+  d: Resolved,
+): void {
+  for (const { service, outcome, reason } of results) {
+    if (outcome === 'failed') {
+      logLine(d, 'warn', {
+        service,
+        trigger,
+        outcome: 'raise_failed',
+        reason: reason ?? 'unknown',
+      });
+      continue;
+    }
+    if (outcome !== 'raised' || waited.has(service)) continue;
+    // One `raised` line per window, so every wake leaves a trace without a
+    // line per request.
+    const logged = raisedLoggedAt.get(service);
+    if (logged !== undefined && d.now() - logged < ANSWERED_MEMORY_MS) continue;
+    raisedLoggedAt.set(service, d.now());
+    logLine(d, 'info', { service, trigger, outcome: 'raised' });
+  }
 }
 
 /**
@@ -247,6 +280,12 @@ export async function wakeAndHold(
     report.services.filter((r) => r.outcome === 'not_configured').map((r) => r.service),
   );
   const named = [...new Set(services)].filter((service) => !notConfigured.has(service));
+  logRaiseReport(
+    report.services,
+    trigger,
+    new Set(named.filter((service) => probeFor(service, d) !== null)),
+    d,
+  );
   const settled = await Promise.allSettled(named.map((service) => hold(service, trigger, d)));
   const failure = settled.find((s): s is PromiseRejectedResult => s.status === 'rejected');
   if (failure) throw failure.reason;

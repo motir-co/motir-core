@@ -425,6 +425,10 @@ describe('the job pools', () => {
       expect.objectContaining({ trigger: jobSubmitWakeTrigger('plan'), outcome: 'raised' }),
     ]);
     expect(healthProbesOf('gateway')).toEqual([]);
+    // The companion's raise is in the log too, read from the raise's report.
+    expect(logsOf('gateway')).toEqual([
+      expect.objectContaining({ trigger: jobSubmitWakeTrigger('plan'), outcome: 'raised' }),
+    ]);
     expect(jobPosts()).toHaveLength(1);
     expect(jobPosts()[0]!.awake.has('codegraph-api')).toBe(true);
 
