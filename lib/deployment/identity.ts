@@ -192,6 +192,29 @@ export function hostProcessGroup(
   return onFargate(env) ? nonEmpty(env['MONITORING_CLOUDWATCH_SERVICE']) : undefined;
 }
 
+/** The ECS container agent's and the task metadata's endpoints, as ECS injects them. */
+export interface HostEcsEndpoints {
+  /** `ECS_AGENT_URI`: the agent's own API, task scale-in protection among it. */
+  readonly agentUri: string;
+  /** `ECS_CONTAINER_METADATA_URI_V4`: this container's task metadata. */
+  readonly metadataUri: string;
+}
+
+/**
+ * THE ECS ENDPOINTS THIS TASK'S CONTAINERS ARE GIVEN, on EITHER launch type (the
+ * relay runs on the warm EC2 hosts as well as on Fargate), or `undefined` when
+ * either is missing: not an ECS task, or an agent too old to serve both. The
+ * relay holds its task's scale-in protection through the agent one and reads
+ * which deployment started its task through the metadata one (MOTIR-12649).
+ */
+export function hostEcsEndpoints(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): HostEcsEndpoints | undefined {
+  const agentUri = nonEmpty(env['ECS_AGENT_URI']);
+  const metadataUri = nonEmpty(env['ECS_CONTAINER_METADATA_URI_V4']);
+  return agentUri && metadataUri ? { agentUri, metadataUri } : undefined;
+}
+
 function nonEmpty(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed ? trimmed : undefined;

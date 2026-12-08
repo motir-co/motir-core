@@ -105,6 +105,13 @@ export interface TerminalRelayDeps {
   /** How long the dial to the machine may take before 4502. */
   dialTimeoutMs?: number;
   heartbeatIntervalMs?: number;
+  /**
+   * The count of held connections changed (MOTIR-12649) — called after each one
+   * starts dialling and after each one closes. The entrypoint holds the task's
+   * ECS scale-in protection on it, so a scale-in never stops a task with a
+   * session open.
+   */
+  onLiveConnectionsChange?(count: number): void;
 }
 
 export interface TerminalRelay {
@@ -307,7 +314,7 @@ export function createTerminalRelay(deps: TerminalRelayDeps): TerminalRelay {
       if (phase === 'closed') return settled;
       phase = 'closed';
       stopTimers();
-      live.delete(conn);
+      if (live.delete(conn)) deps.onLiveConnectionsChange?.(live.size);
       openRows.delete(conn);
       if (browser.readyState === WebSocket.OPEN || browser.readyState === WebSocket.CONNECTING) {
         browser.close(sendableCode(code) ? code : 1011);
@@ -415,6 +422,7 @@ export function createTerminalRelay(deps: TerminalRelayDeps): TerminalRelay {
       target = t;
       phase = 'dialing';
       live.set(conn, finish);
+      deps.onLiveConnectionsChange?.(live.size);
       rowId = deps
         .openConnection({
           workspaceId: t.workspaceId,
