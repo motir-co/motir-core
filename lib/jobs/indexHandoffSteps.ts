@@ -17,6 +17,7 @@ import {
 } from '@/lib/services/codeGraphIndexService';
 import { withSystemContext } from '@/lib/workspaces/context';
 import { deferRun } from './engine/defer';
+import { wakeForIndexHandoff } from './indexHandoffWake';
 import type { JobContext } from './defineJob';
 import {
   claimIndexingRepo,
@@ -47,7 +48,9 @@ import type { JobServices } from './services';
 //   step  index-push-diff-v1    a PUSH-caused refresh only (MOTIR-11884): the stamped
 //                               head, the host's changed paths between it and the
 //                               head, and the push-or-refresh decision over them
-//   step  index-handoff-v1      mint the URL at the head and hand off: ONE memo,
+//   step  index-handoff-v1      wake the code-graph API (held) and its workers,
+//                               the precise worker too (MOTIR-12665), then mint
+//                               the URL at the head and hand off: ONE memo,
 //                               holding only `{ jobId, commitSha, handedAt }`
 //         ONE status read per pass, then settle or defer
 //   step  cancel-offboarding    on the published arm only
@@ -398,6 +401,9 @@ async function handOff(
   kindFields: HandoffKindFields,
   head: string,
 ): Promise<IndexHandoffMemo> {
+  // Wake the code-graph services first (MOTIR-12665): an unanswered wake defers
+  // the run from inside this step, so nothing is minted and nothing is recorded.
+  await wakeForIndexHandoff(`index-handoff:${kindFields.kind}`, { defaultBranch: true });
   const sourceUrl = await requireRepoTarballUrlResolver(getGitProvider(target.providerId))(
     input.installationId,
     input.repoOwner,

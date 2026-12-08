@@ -13,6 +13,7 @@ import {
 import { withSystemContext } from '@/lib/workspaces/context';
 import { defineJob } from '../defineJob';
 import { deferRun } from '../engine/defer';
+import { wakeForIndexHandoff } from '../indexHandoffWake';
 import {
   INDEX_HANDOFF_PLAN_UNKNOWN_RETRY_MS,
   INDEX_HANDOFF_REGISTRATION_RETRY_MS,
@@ -39,8 +40,10 @@ import type { CodeGraphPrHeadIndexData } from '../types';
 //   step  pr-head-diff-v1     the row's stamped head, the host's two listings
 //                             between it and the head, and the push-or-first-index
 //                             decision over them
-//   step  pr-handoff-v1       mint the URL at the head and hand off: ONE memo,
-//                             holding only `{ jobId, commitSha, handedAt }`
+//   step  pr-handoff-v1       wake the code-graph API (held) and its worker, not the
+//                             precise worker (MOTIR-12665), then mint the URL at the
+//                             head and hand off: ONE memo, holding only
+//                             `{ jobId, commitSha, handedAt }`
 //
 // ⚠️ WHY THIS IS NOT `runIndexHandoffSteps`. That runner is built for ONE ref per
 // repository and two of its steps belong to the DEFAULT BRANCH: it settles on
@@ -320,6 +323,9 @@ async function handOff(
   live: Extract<LivePullRequestHead, { open: true }>,
   comparison: PrHeadComparison,
 ): Promise<IndexHandoffMemo> {
+  // Wake the code-graph API (held) and its worker first, never the precise worker:
+  // a pull-request head leads to no precise run (MOTIR-12665).
+  await wakeForIndexHandoff('index-handoff:pr-head', { defaultBranch: false });
   const sourceUrl = await requireRepoTarballUrlResolver(getGitProvider(target.providerId))(
     data.installationId,
     data.repoOwner,

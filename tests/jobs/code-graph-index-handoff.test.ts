@@ -1,4 +1,32 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// THE INDEX HAND-OFF WAKE (MOTIR-12665) is faked at the hold's module boundary: it
+// answers at once unless a case swaps `wake.impl`, so every case that predates it
+// runs unchanged. Each call is recorded with how many tarball URLs had been minted
+// and how many hand-off bodies recorded by then — the call ORDER, read off the world.
+const wake = vi.hoisted(() => ({
+  impl: (_trigger: string, _services: readonly string[]): Promise<void> => Promise.resolve(),
+  calls: [] as {
+    trigger: string;
+    services: readonly string[];
+    tarballsBefore: number;
+    handoffsBefore: number;
+  }[],
+  snapshot: (): { tarballsBefore: number; handoffsBefore: number } => ({
+    tarballsBefore: 0,
+    handoffsBefore: 0,
+  }),
+}));
+vi.mock('@/lib/services/serviceWakeHoldService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/services/serviceWakeHoldService')>();
+  return {
+    ...actual,
+    wakeAndHold: (trigger: string, services: readonly string[]) => {
+      wake.calls.push({ trigger, services, ...wake.snapshot() });
+      return wake.impl(trigger, services);
+    },
+  };
+});
 import { AI_PLAN_INDEX_PAUSE_REASON } from '@/lib/ciFleet/indexAllowance';
 import { db } from '@/lib/db';
 import { _resetInstallationTokenCache } from '@/lib/github/appAuth';
@@ -6,6 +34,7 @@ import { codeGraphIndex } from '@/lib/jobs/definitions/codeGraphIndex';
 import { codeGraphRefresh } from '@/lib/jobs/definitions/codeGraphRefresh';
 import type { EngineJobDefinition, JobContext } from '@/lib/jobs/defineJob';
 import { isJobRunDefer } from '@/lib/jobs/engine/defer';
+import { ServiceStartingError } from '@/lib/serviceWake/errors';
 import {
   INDEX_HANDOFF_DEADLINE_MS,
   IndexHandoffFailedError,
@@ -15,6 +44,8 @@ import { jobServices } from '@/lib/jobs/services';
 import { jobRunRepository } from '@/lib/repositories/jobRunRepository';
 import { aiPlanGateService } from '@/lib/services/aiPlanGateService';
 import { codeGraphIndexService } from '@/lib/services/codeGraphIndexService';
+import { githubProvider } from '@/lib/git/providers/github';
+import type { ChangedFilesResult } from '@/lib/git';
 import { firstAuditTriggerService } from '@/lib/services/firstAuditTriggerService';
 import { scipUploadManagedCredentialService } from '@/lib/services/scipUploadManagedCredentialService';
 import { withSystemContext } from '@/lib/workspaces/context';
@@ -56,6 +87,12 @@ beforeEach(async () => {
   _resetInstallationTokenCache();
   stubIndexHandoff();
   consoleLines.length = 0;
+  wake.impl = () => Promise.resolve();
+  wake.calls.length = 0;
+  wake.snapshot = () => ({
+    tarballsBefore: handoffWorld.tarballRefs.length,
+    handoffsBefore: handoffWorld.handoffs.length,
+  });
   for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
     vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       consoleLines.push(
@@ -492,5 +529,114 @@ describe('a deferred pass never hands off twice', () => {
     expect(run.error?.message).toContain('could not read the head');
     expect(handoffWorld.handoffs).toEqual([]);
     expect(handoffWorld.tarballRefs).toEqual([]);
+  });
+});
+
+// ── the code-graph wake before the hand-off (MOTIR-12665) ────────────────────
+
+describe('the hand-off wakes the code-graph services first (MOTIR-12665)', () => {
+  const handoffWakes = () => wake.calls.filter((c) => c.trigger.startsWith('index-handoff:'));
+  const DEFAULT_BRANCH_WAKE = ['codegraph-api', 'codegraph-worker', 'precise-worker'];
+
+  /** Stamp the row's head and enqueue a push-caused refresh, as the push webhook does. */
+  async function runPushRefresh(slug: string) {
+    vi.spyOn(githubProvider, 'listChangedFiles').mockResolvedValue({
+      outcome: 'ok',
+      base: HANDOFF_OLDER,
+      head: HANDOFF_HEAD,
+      files: [{ path: 'a.ts', status: 'modified' }],
+      truncated: false,
+      baseSha: HANDOFF_OLDER,
+      headSha: HANDOFF_HEAD,
+    } as ChangedFilesResult);
+    const seeded = await seedIndexWorkspace(slug, 1);
+    await adminDb.githubRepo.updateMany({
+      where: { owner: REPO_OWNER, name: REPO_NAME },
+      data: { indexedHeadSha: HANDOFF_OLDER },
+    });
+    const event = refreshEventFor(seeded);
+    return new JobTestEngine({ function: codeGraphRefresh }).execute({
+      events: [{ ...event, data: { ...event.data, refreshCause: 'push' as const } }],
+    });
+  }
+
+  it.each([
+    ['first_index', () => runJob(codeGraphIndex, 'wake-first')],
+    ['refresh', () => runJob(codeGraphRefresh, 'wake-refresh')],
+    ['push', () => runPushRefresh('wake-push')],
+  ] as const)(
+    'a %s run wakes the API, its worker and the precise worker before the URL is minted and the body sent',
+    async (kind, run) => {
+      handoffWorld.statuses = [publishedAt(HANDOFF_HEAD)];
+      const outcome = await run();
+
+      expect(outcome.error).toBeUndefined();
+      expect(handoffWorld.handoffs.map((h) => h['kind'])).toEqual([kind]);
+      expect(handoffWakes()).toEqual([
+        {
+          trigger: `index-handoff:${kind}`,
+          services: DEFAULT_BRANCH_WAKE,
+          tarballsBefore: 0,
+          handoffsBefore: 0,
+        },
+      ]);
+      expect(handoffWorld.tarballRefs).toEqual([HANDOFF_HEAD]);
+    },
+  );
+
+  it('an unanswered wake defers with nothing minted, sent or memoized; the next pass hands off once', async () => {
+    handoffWorld.statuses = [publishedAt(HANDOFF_HEAD)];
+    wake.impl = (trigger) =>
+      trigger.startsWith('index-handoff:')
+        ? Promise.reject(new ServiceStartingError('codegraph-api', trigger, 90_000))
+        : Promise.resolve();
+    const driver = await passDriver(codeGraphIndex, 'wake-defer');
+
+    expect(await driver.pass()).toEqual({ kind: 'deferred' });
+    expect(handoffWorld.tarballRefs).toEqual([]);
+    expect(handoffWorld.handoffs).toEqual([]);
+    expect(driver.memo.has('index-handoff-v1')).toBe(false);
+
+    wake.impl = () => Promise.resolve();
+    const second = await driver.pass();
+    expect(second).toMatchObject({ kind: 'done', result: { indexed: true } });
+    expect(second).not.toMatchObject({ kind: 'threw' });
+    expect(handoffWorld.handoffs).toHaveLength(1);
+    expect(driver.memo.get('index-handoff-v1')).toMatchObject({ commitSha: HANDOFF_HEAD });
+    expect(handoffWakes()).toHaveLength(2);
+  });
+
+  it('once the hand-off is memoized, later deferring passes wake nothing: three passes, one wake, one hand-off', async () => {
+    handoffWorld.statuses = [runningAt(HANDOFF_HEAD)];
+    const driver = await passDriver(codeGraphRefresh, 'wake-memo');
+
+    for (let i = 0; i < 3; i += 1) expect(await driver.pass()).toEqual({ kind: 'deferred' });
+
+    expect(handoffWakes()).toHaveLength(1);
+    expect(handoffWorld.handoffs).toHaveLength(1);
+    expect(handoffWorld.statusReads).toHaveLength(3);
+  });
+
+  it('a run that stops before the hand-off step wakes nothing', async () => {
+    handoffWorld.allowanceOutcome = 'hard_stop_allowance_exhausted';
+    await runJob(codeGraphIndex, 'wake-allowance');
+    handoffWorld.allowanceOutcome = 'ok';
+
+    vi.spyOn(aiPlanGateService, 'hasPaidAiPlan').mockResolvedValue(false);
+    await runJob(codeGraphIndex, 'wake-noplan');
+    vi.mocked(aiPlanGateService.hasPaidAiPlan).mockRestore();
+
+    const resolve = vi
+      .spyOn(codeGraphIndexService, 'resolveIndexTarget')
+      .mockResolvedValue({ indexed: false, reason: 'provider_cannot_index' });
+    await runJob(codeGraphIndex, 'wake-notindexed');
+    resolve.mockRestore();
+
+    const provider = (await import('@/lib/git/providers/github')).githubProvider;
+    vi.spyOn(provider, 'resolveRef').mockResolvedValue({ outcome: 'ref_not_found', ref: 'main' });
+    await runJob(codeGraphIndex, 'wake-nohead');
+
+    expect(handoffWakes()).toEqual([]);
+    expect(handoffWorld.handoffs).toEqual([]);
   });
 });

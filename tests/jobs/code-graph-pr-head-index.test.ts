@@ -1,4 +1,32 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// THE INDEX HAND-OFF WAKE (MOTIR-12665) is faked at the hold's module boundary: it
+// answers at once unless a case swaps `wake.impl`, so every case that predates it
+// runs unchanged. Each call is recorded with how many tarball URLs had been minted
+// and how many hand-off bodies recorded by then — the call ORDER, read off the world.
+const wake = vi.hoisted(() => ({
+  impl: (_trigger: string, _services: readonly string[]): Promise<void> => Promise.resolve(),
+  calls: [] as {
+    trigger: string;
+    services: readonly string[];
+    tarballsBefore: number;
+    handoffsBefore: number;
+  }[],
+  snapshot: (): { tarballsBefore: number; handoffsBefore: number } => ({
+    tarballsBefore: 0,
+    handoffsBefore: 0,
+  }),
+}));
+vi.mock('@/lib/services/serviceWakeHoldService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/services/serviceWakeHoldService')>();
+  return {
+    ...actual,
+    wakeAndHold: (trigger: string, services: readonly string[]) => {
+      wake.calls.push({ trigger, services, ...wake.snapshot() });
+      return wake.impl(trigger, services);
+    },
+  };
+});
 import type { ChangedFilesResult } from '@/lib/git';
 import { githubProvider } from '@/lib/git/providers/github';
 import { db } from '@/lib/db';
@@ -10,6 +38,7 @@ import {
 import { codeGraphRefresh } from '@/lib/jobs/definitions/codeGraphRefresh';
 import type { JobContext } from '@/lib/jobs/defineJob';
 import { isJobRunDefer } from '@/lib/jobs/engine/defer';
+import { ServiceStartingError } from '@/lib/serviceWake/errors';
 import * as indexRepoRow from '@/lib/jobs/indexRepoRow';
 import { jobServices } from '@/lib/jobs/services';
 import type { CodeGraphPrHeadIndexData } from '@/lib/jobs/types';
@@ -68,6 +97,12 @@ beforeEach(async () => {
   _resetInstallationTokenCache();
   stubIndexHandoff();
   handoffWorld.pullRequest = livePullRequest();
+  wake.impl = () => Promise.resolve();
+  wake.calls.length = 0;
+  wake.snapshot = () => ({
+    tarballsBefore: handoffWorld.tarballRefs.length,
+    handoffsBefore: handoffWorld.handoffs.length,
+  });
   consoleLines.length = 0;
   for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
     vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
@@ -536,5 +571,73 @@ describe('the deferring arms re-ask inside their steps', () => {
     plan.mockResolvedValue(true);
     expect(await pass()).toMatchObject({ handed: true });
     expect(plan).toHaveBeenCalledTimes(2);
+  });
+});
+
+// ── the code-graph wake before the hand-off (MOTIR-12665) ────────────────────
+
+describe('a pull-request head wakes the API and its worker first, never the precise worker (MOTIR-12665)', () => {
+  const handoffWakes = () => wake.calls.filter((c) => c.trigger.startsWith('index-handoff:'));
+  const bothListingsClean = () =>
+    listings({
+      [`${HANDOFF_OLDER}...${HANDOFF_HEAD}`]: ok([]),
+      [`${HANDOFF_HEAD}...${HANDOFF_OLDER}`]: ok([]),
+    });
+
+  it('wakes codegraph-api and codegraph-worker before the URL is minted and the body sent', async () => {
+    bothListingsClean();
+    const { run } = await runPrHead('prh-wake');
+
+    expect(run.error).toBeUndefined();
+    expect(handoffWorld.handoffs).toHaveLength(1);
+    expect(handoffWakes()).toEqual([
+      {
+        trigger: 'index-handoff:pr-head',
+        services: ['codegraph-api', 'codegraph-worker'],
+        tarballsBefore: 0,
+        handoffsBefore: 0,
+      },
+    ]);
+  });
+
+  it('an unanswered wake defers the run with no URL minted and no body sent', async () => {
+    bothListingsClean();
+    wake.impl = (trigger) =>
+      trigger.startsWith('index-handoff:')
+        ? Promise.reject(new ServiceStartingError('codegraph-api', trigger, 90_000))
+        : Promise.resolve();
+    const seeded = await seed('prh-wake-defer');
+    const memo = new Map<string, unknown>();
+    const ctx = {
+      event: prHeadEvent(seeded),
+      step: {
+        run: async (id: string, fn: () => unknown) => {
+          if (memo.has(id)) return memo.get(id);
+          const value = JSON.parse(JSON.stringify(await fn())) as unknown;
+          memo.set(id, value);
+          return value;
+        },
+        sleep: async () => undefined,
+      },
+      runId: 'run-pr-head-wake',
+      attempt: 0,
+    } as unknown as JobContext;
+
+    const err = await Promise.resolve(codeGraphPrHeadIndex.handler(ctx, jobServices)).catch(
+      (e: unknown) => e,
+    );
+
+    expect(isJobRunDefer(err)).toBe(true);
+    expect(handoffWorld.tarballRefs).toEqual([]);
+    expect(handoffWorld.handoffs).toEqual([]);
+    expect(memo.has('pr-handoff-v1')).toBe(false);
+  });
+
+  it('a pull request that is not open wakes nothing', async () => {
+    handoffWorld.pullRequest = livePullRequest({ state: 'closed' });
+    const { run } = await runPrHead('prh-wake-closed');
+
+    expect(run.result).toEqual({ handed: false, reason: 'not_open' });
+    expect(handoffWakes()).toEqual([]);
   });
 });
