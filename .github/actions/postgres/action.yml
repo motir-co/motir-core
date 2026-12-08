@@ -38,8 +38,18 @@ inputs:
       with `show server_version` on 2026-11-02), so CI runs 18 too — a
       migration, plan or behaviour that differs between majors must fail here,
       not first in production (MOTIR-10221).
+
+      ⚠️ AN EXACT pgvector VERSION, NEVER THE FLOATING `pg18`. `pg18` names
+      whatever pgvector release is newest, and it moves under every open pull
+      request at once: on 2026-12-08 Docker Hub re-pointed it from 0.8.7 to
+      1.0.0, which turned iterative HNSW scans on by default, and the ranking
+      suite went red on pull requests that touched nothing near it
+      (MOTIR-12671, MOTIR-12673). The version is PRODUCTION'S: Amazon RDS for
+      PostgreSQL 18.6 ships pgvector 0.8.2 (AWS's "Extension versions for
+      Amazon RDS for PostgreSQL" table). When production's engine minor moves,
+      this tag moves with it in the same change — RDS 18.7 ships 0.8.6.
     required: false
-    default: pg18
+    default: 0.8.2-pg18
   container-name:
     description: Docker container name (one Postgres per job, so the default is fine).
     required: false

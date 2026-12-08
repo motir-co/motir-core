@@ -16,6 +16,17 @@ const ACTION_REF = 'uses: ./.github/actions/postgres';
 
 const workflowFiles = readdirSync(WORKFLOWS_DIR).filter((f) => /\.ya?ml$/.test(f));
 
+/** The `image-tag` input's `default:` in the composite action. */
+function actionImageTag(action: string): string {
+  const match = /^ {2}image-tag:\n(?: {4}.*\n|\s*\n)*? {4}default:\s*(\S+)\s*$/m.exec(action);
+  if (!match) throw new Error('the postgres action declares no `image-tag` default');
+  return match[1]!;
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Split a workflow's `jobs:` mapping into { jobId → body } without a YAML
  * dependency (the repo has none). Job ids sit at exactly two spaces of
@@ -240,8 +251,29 @@ describe('the postgres composite action', () => {
     // MOTIR-2696 spent a CI round learning. Both files carry a comment pointing
     // at the other; this is the check that makes the pointer true.
     const compose = readFileSync(join(process.cwd(), 'docker-compose.yml'), 'utf8');
-    expect(compose).toMatch(/image:\s*pgvector\/pgvector:pg18/);
+    // Derived from the action's own default, so a bump of one file without the
+    // other fails here rather than as a local/CI disagreement nobody can name.
+    expect(compose).toMatch(
+      new RegExp(`image:\\s*pgvector/pgvector:${escapeRegExp(actionImageTag(action))}\\s*$`, 'm'),
+    );
     expect(compose).toMatch(/POSTGRES_INITDB_ARGS:\s*'--locale=C\.UTF-8'/);
+  });
+
+  it("pins an EXACT pgvector release on production's major — never the floating `pg18`", () => {
+    // `pg18` is re-pointed at every pgvector release, so it changes under every
+    // open pull request at once. On 2026-12-08 it moved 0.8.7 → 1.0.0, which
+    // turned iterative HNSW scans on by default, and the ranking suite went red
+    // on pull requests that touched nothing near it (MOTIR-12671, MOTIR-12673).
+    // The version is production's (RDS 18.6 ships 0.8.2); this asserts only the
+    // SHAPE, so moving with production is a one-line change in both files.
+    expect(actionImageTag(action)).toMatch(/^\d+\.\d+\.\d+-pg18$/);
+    // …and no caller puts the floating tag back by overriding the input.
+    for (const file of workflowFiles) {
+      const text = readFileSync(join(WORKFLOWS_DIR, file), 'utf8');
+      for (const m of text.matchAll(/^\s*image-tag:\s*['"]?([^'"\s#]+)/gm)) {
+        expect(m[1], `${file} overrides image-tag`).toMatch(/^\d+\.\d+\.\d+-pg\d+$/);
+      }
+    }
   });
 
   it('runs an image that carries pgvector (MOTIR-2696)', () => {
@@ -250,7 +282,7 @@ describe('the postgres composite action', () => {
     // migrations needs this one. Guarded here because the workflow files are not
     // type-checked, linted or executed by any other suite.
     expect(action).toMatch(/default:\s*pgvector\/pgvector/);
-    expect(action).toMatch(/default:\s*pg18/);
+    expect(actionImageTag(action)).toMatch(/-pg18$/);
   });
 
   it("PINS the initdb locale to production's byte-ordering collation", () => {
