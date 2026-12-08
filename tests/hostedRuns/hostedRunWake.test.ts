@@ -42,14 +42,29 @@ import { truncateAuthTables, truncateJobRuns } from '../helpers/db';
 
 const hold = vi.hoisted(() => ({
   impl: async (_trigger: string, _services: readonly string[]): Promise<void> => {},
+  /** The boot's holds, in order: [trigger, services]. */
+  boot: [] as [string, readonly string[]][],
 }));
+// motir-ai's client holds conversation before each call it makes (MOTIR-12662) —
+// the start's model and credit reads pass through the same hold. Those holds are
+// the client's own suite's; here they answer at once and are not counted, so the
+// fake and its record speak only of the BOOT's wake.
 vi.mock('@/lib/services/serviceWakeHoldService', () => ({
-  wakeAndHold: vi.fn((trigger: string, services: readonly string[]) =>
-    hold.impl(trigger, services),
-  ),
+  wakeAndHold: vi.fn(async (trigger: string, services: readonly string[]) => {
+    if (trigger !== 'hosted-run-boot') return;
+    hold.boot.push([trigger, services]);
+    return hold.impl(trigger, services);
+  }),
 }));
-const { wakeAndHold } = await import('@/lib/services/serviceWakeHoldService');
-const holdMock = vi.mocked(wakeAndHold);
+/** The boot's holds alone, in the shape the assertions read. */
+const holdMock = {
+  mockClear: () => {
+    hold.boot.length = 0;
+  },
+  get calls() {
+    return hold.boot;
+  },
+};
 
 let order: string[] = [];
 
@@ -328,8 +343,8 @@ describe('the boot wakes the gateway and gateway-run, then mints once', () => {
     const card = await oneCard();
     const started = await start(card.identifier);
 
-    expect(holdMock).toHaveBeenCalledTimes(1);
-    expect(holdMock).toHaveBeenCalledWith('hosted-run-boot', ['gateway', 'gateway-run']);
+    expect(holdMock.calls).toHaveLength(1);
+    expect(holdMock.calls).toEqual([['hosted-run-boot', ['gateway', 'gateway-run']]]);
     expect(order).toEqual(['hold', 'mint', 'provision']);
     expect(mintCalls()).toHaveLength(1);
     expect(fakeOrchestrator.specs[0]!.env).toMatchObject({
@@ -360,12 +375,12 @@ describe('a cancelled run wakes nothing', () => {
     const send = vi.spyOn(ECSClient.prototype, 'send');
     const { first, held } = await oneRunningAndOneHeld();
     // The first run's boot woke once; the held run's pass never reached its builder.
-    expect(holdMock).toHaveBeenCalledTimes(1);
+    expect(holdMock.calls).toHaveLength(1);
     await hostedRunService.cancel(held, fx.ctx);
     await releaseSlotOf(first);
 
     expect(await hostedRunService.admit(await admitPayload(held))).toEqual({ kind: 'closed' });
-    expect(holdMock).toHaveBeenCalledTimes(1);
+    expect(holdMock.calls).toHaveLength(1);
     expect(mintCalls()).toHaveLength(1);
     expect(send).not.toHaveBeenCalled();
     expect(await runCredentials(held)).toBe(0);
@@ -384,7 +399,7 @@ describe('a cancelled run wakes nothing', () => {
     });
 
     expect(await hostedRunService.admit(await admitPayload(held))).toEqual({ kind: 'closed' });
-    expect(holdMock).not.toHaveBeenCalled();
+    expect(holdMock.calls).toEqual([]);
     expect(mintCalls()).toHaveLength(1);
     expect(send).not.toHaveBeenCalled();
     expect(fakeOrchestrator.provisioned).toHaveLength(1);
