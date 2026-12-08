@@ -34,6 +34,27 @@ const directivesOf = (source: string): string =>
     .filter((line) => !/^\s*#/.test(line))
     .join('\n');
 
+/**
+ * The `image-tag` input's `default:` in the repository's Postgres composite
+ * action — the one statement of the pgvector release CI runs (MOTIR-12673).
+ * Read line by line: the input's body is every line indented deeper than its
+ * two-space key, up to the next key.
+ */
+function postgresActionImageTag(): string {
+  const action = readFileSync(
+    join(SANDBOX_DIR, '..', '..', '..', '.github', 'actions', 'postgres', 'action.yml'),
+    'utf8',
+  );
+  const lines = action.split('\n');
+  const start = lines.indexOf('  image-tag:');
+  for (const line of start === -1 ? [] : lines.slice(start + 1)) {
+    if (/^ {0,3}\S/.test(line)) break;
+    const value = /^ {4}default:[ \t]*(\S+)[ \t]*$/.exec(line)?.[1];
+    if (value) return value;
+  }
+  throw new Error('the postgres action declares no `image-tag` default');
+}
+
 const dockerfile = read('Dockerfile');
 const installAgent = read('install-agent.sh');
 const entrypoint = read('entrypoint.sh');
@@ -334,6 +355,31 @@ describe('sandbox Dockerfile', () => {
     );
     expect(spelled.length).toBeGreaterThanOrEqual(3);
     expect(new Set(spelled)).toEqual(new Set([major]));
+  });
+
+  it("pins CI's pgvector release, which is production's (MOTIR-12673, MOTIR-12677)", () => {
+    // The sandbox installs pgvector from apt.postgresql.org while CI runs the
+    // `pgvector/pgvector` image, so nothing ties the two releases together but
+    // this. The pin once read 0.8.7 (CI's FLOATING `pg18` on the day it was
+    // written) while CI and production ran 0.8.2 — a debugging database on a
+    // pgvector neither of them runs. The action's `image-tag` is the one
+    // statement of the release; this holds the Dockerfile to it.
+    const directives = directivesOf(dockerfile);
+    const sandboxRelease = /^ARG PGVECTOR_VERSION=(\d+\.\d+\.\d+)-/m.exec(directives)?.[1];
+    const major = /^ARG PG_MAJOR=(\d+)$/m.exec(directives)?.[1];
+    const tag = postgresActionImageTag();
+    expect(tag).toMatch(/^\d+\.\d+\.\d+-pg\d+$/);
+    const [, ciRelease, ciMajor] = /^(\d+\.\d+\.\d+)-pg(\d+)$/.exec(tag) ?? [];
+    expect(sandboxRelease).toBe(ciRelease);
+    expect(major).toBe(ciMajor);
+    // An older release lives only in the pgdg ARCHIVE repository once the main
+    // one moves on, so both sources stay configured, under the one signing key.
+    expect(directives).toContain(
+      '"deb [signed-by=/etc/apt/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main"',
+    );
+    expect(directives).toContain(
+      '"deb [signed-by=/etc/apt/keyrings/pgdg.asc] https://apt-archive.postgresql.org/pub/repos/apt bookworm-pgdg-archive main"',
+    );
   });
 
   it('ships a browser AND the libraries only root could install (MOTIR-6204)', () => {
