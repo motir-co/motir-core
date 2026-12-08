@@ -568,7 +568,15 @@ describe('the raise is sent from ONE place', () => {
   it('UpdateServiceCommand appears in lib/ and app/ only inside lib/awsServices/, in the wake leaf', () => {
     const root = process.cwd();
     const users = [...sources(join(root, 'lib')), ...sources(join(root, 'app'))]
-      .filter((path) => stripComments(readFileSync(path, 'utf8')).includes('UpdateServiceCommand'))
+      .filter((path) => {
+        // The cheap test first: only a file that names the command at all is
+        // stripped of its comments, so the walk stays fast on a loaded runner.
+        const text = readFileSync(path, 'utf8');
+        return (
+          text.includes('UpdateServiceCommand') &&
+          stripComments(text).includes('UpdateServiceCommand')
+        );
+      })
       .map((path) => relative(root, path).split(sep).join('/'));
 
     expect(users).toEqual(['lib/awsServices/ecsServiceWakeRepository.ts']);
@@ -585,5 +593,5 @@ describe('the raise is sent from ONE place', () => {
     ]) {
       expect(readFileSync(join(root, point), 'utf8'), point).not.toContain('@aws-sdk/');
     }
-  });
+  }, 60_000);
 });
