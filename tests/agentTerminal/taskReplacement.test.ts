@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ecsTaskReplacementProbe } from '@/lib/agentTerminal/relay/ecs/ecsTaskReplacement';
 import {
   createTaskReplacementProbe,
-  ecsTaskReplacementProbe,
   TaskReplacementReadFailed,
 } from '@/lib/agentTerminal/relay/taskReplacement';
 

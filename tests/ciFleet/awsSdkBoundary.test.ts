@@ -111,6 +111,19 @@ const COST_READ = {
   modules: new Set(['@aws-sdk/client-cost-explorer', '@aws-sdk/client-sts']),
 };
 
+/**
+ * The terminal relay's own deployment read (MOTIR-12649): the relay holds its
+ * ECS task's scale-in protection while a terminal is open and lets it go once a
+ * newer deployment of its service replaced the task, which it reads with
+ * DescribeTasks on its own task and DescribeServices on its own service through
+ * `lib/agentTerminal/relay/ecs/ecsTaskReplacement.ts` and nothing else, the
+ * `lib/ses` shape: the logic deciding it sees plain rows and is tested offline.
+ */
+const RELAY_DEPLOYMENT_READ = {
+  dir: join('lib', 'agentTerminal', 'relay', 'ecs'),
+  modules: new Set(['@aws-sdk/client-ecs']),
+};
+
 const EXCEPTIONS = [
   BLOB_STORE,
   SERVERLESS_HOSTING,
@@ -118,6 +131,7 @@ const EXCEPTIONS = [
   SERVICES_READ,
   DEPLOYMENT_STATUS,
   COST_READ,
+  RELAY_DEPLOYMENT_READ,
 ];
 
 const SDK_IMPORT =

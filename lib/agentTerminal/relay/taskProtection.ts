@@ -1,6 +1,7 @@
 import { hostEcsEndpoints } from '@/lib/deployment/identity';
 import { scrubbedError } from './monitoring';
-import { ecsTaskReplacementProbe, type TaskReplacementProbe } from './taskReplacement';
+import { ecsTaskReplacementProbe } from './ecs/ecsTaskReplacement';
+import type { TaskReplacementProbe } from './taskReplacement';
 
 // THE RELAY'S ECS TASK SCALE-IN PROTECTION (MOTIR-12649).
 //
