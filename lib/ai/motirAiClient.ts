@@ -11,6 +11,7 @@ import 'server-only';
 // streams them, mapping the §5 problem+json taxonomy to motir-core typed errors.
 
 import { mintJobToken } from './jobToken';
+import { wakeTargetsForJobKind } from './jobKindWakes';
 import { ServiceStartingError } from '@/lib/serviceWake/errors';
 import { wakeAndHold } from '@/lib/services/serviceWakeHoldService';
 import { assertFlagOn, evaluateOrgFeatureFlags } from '@/lib/featureFlags/evaluate';
@@ -421,6 +422,24 @@ async function postJobWithinBudget(
   }
 }
 
+/** The wake trigger a submitted job of `kind` records (MOTIR-12663). */
+export function jobSubmitWakeTrigger(kind: string): string {
+  return `job-submit:${kind}`;
+}
+
+/** Raise the pool that will claim a job of `kind`; see `jobKindWakes.ts`. */
+async function wakeJobPool(kind: JobKind): Promise<void> {
+  const targets = wakeTargetsForJobKind(kind);
+  if (targets.length === 0) return;
+  try {
+    await wakeAndHold(jobSubmitWakeTrigger(kind), targets);
+  } catch (err) {
+    if (err instanceof MotirAiUnavailableError) throw err;
+    // The detail is returned to the caller, so the wake's own text rides `cause`.
+    throw new MotirAiUnavailableError(`the ${kind} job's pool could not be woken`, { cause: err });
+  }
+}
+
 // POST /v1/jobs — mint the read-back token, post a valid v1 envelope, return the
 // jobId. Never blocks on execution (motir-ai returns 202 immediately).
 export async function submitJob(
@@ -445,6 +464,13 @@ export async function submitJob(
   // `tenant.webSearch: false` for motir-ai to honour.
   const switches = await evaluateOrgFeatureFlags(tenant.organizationId);
   assertFlagOn(switches, 'ai_planning');
+  // THE POOL WAKE (MOTIR-12663): a planning-pool job raises the planning pool and
+  // the code graph and holds until they answer, before anything is minted or
+  // sent — a refused job wakes nothing. A pool that does not answer in the bound
+  // is `ServiceStartingError`, itself a `MotirAiUnavailableError`, and nothing is
+  // posted; any other failure of the wake is wrapped as one, so a caller sees the
+  // single typed outage error it already handles.
+  await wakeJobPool(kind);
   const sentTenant: Tenant = switches.web_search ? tenant : { ...tenant, webSearch: false };
   // Each submission — a resume included — is a NEW job, so the mint gives it a
   // fresh `jobKey`: its read-backs are metered per job (MOTIR-8599 / MOTIR-8604).

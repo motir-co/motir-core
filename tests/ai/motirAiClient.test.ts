@@ -26,13 +26,17 @@ import {
   streamJob,
   MOTIR_AI_REQUEST_TIMEOUT_MS,
   MOTIR_AI_SUBMIT_BUDGET_MS,
+  MOTIR_AI_SUBMIT_RESEND_PAUSE_MS,
   MOTIR_AI_HEALTH_PROBE_TIMEOUT_MS,
   isMotirAiAnswering,
   readCodeGraph,
   handOffCodeGraphIndex,
   MOTIR_AI_WAKE_TRIGGER,
+  jobSubmitWakeTrigger,
   type RequestActor,
 } from '@/lib/ai/motirAiClient';
+import * as featureFlagsEvaluate from '@/lib/featureFlags/evaluate';
+import { OrgFeatureDisabledError } from '@/lib/featureFlags/errors';
 import { wakeAndHold } from '@/lib/services/serviceWakeHoldService';
 import { ServiceStartingError } from '@/lib/serviceWake/errors';
 import { stripComments } from '../helpers/importGraph';
@@ -1003,7 +1007,8 @@ describe('every call wakes conversation first, then sends once (MOTIR-12662)', (
   });
 
   it.each([
-    ['submitJob', () => submitJob('noop', tenant, {}, actor)],
+    // A conversation-pool kind: a planning kind adds its own pool wake (MOTIR-12663).
+    ['submitJob', () => submitJob('ask_project', tenant, {}, actor)],
     ['getJob', () => getJob('job_1', 'pj_1')],
     ['cancelJob', () => cancelJob('job_1', 'pj_1')],
     ['streamJob', () => streamJob('job_1', 'pj_1').next()],
@@ -1090,7 +1095,9 @@ describe('every call wakes conversation first, then sends once (MOTIR-12662)', (
     const fetchMock = vi.fn(async () => jsonResponse({ jobId: 'job_1', status: 'queued' }, 202));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(submitJob('noop', tenant, {}, actor, { idempotencyKey: 'k' })).resolves.toEqual({
+    await expect(
+      submitJob('ask_project', tenant, {}, actor, { idempotencyKey: 'k' }),
+    ).resolves.toEqual({
       jobId: 'job_1',
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -1107,5 +1114,153 @@ describe('every call wakes conversation first, then sends once (MOTIR-12662)', (
     await submitJob('noop', tenant, {}, actor);
     await submitJob('noop', tenant, {}, actor, { idempotencyKey: 'k' });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('submitJob wakes the pool that will claim the job (MOTIR-12663)', () => {
+  /** Records every wake and fetch, in order, and answers each submit 202. */
+  function recordOrder(): { order: string[]; fetchMock: ReturnType<typeof vi.fn> } {
+    const order: string[] = [];
+    wake.impl = (trigger) => {
+      order.push(`wake:${trigger}`);
+      return Promise.resolve();
+    };
+    const fetchMock = vi.fn(async () => {
+      order.push('fetch');
+      return jsonResponse({ jobId: 'job_1', status: 'queued' }, 202);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return { order, fetchMock };
+  }
+
+  it('a plan job wakes job-submit:plan with planning and the code graph, before anything is sent', async () => {
+    const { order, fetchMock } = recordOrder();
+
+    await expect(submitJob('plan', tenant, {}, actor)).resolves.toEqual({ jobId: 'job_1' });
+    expect(jobSubmitWakeTrigger('plan')).toBe('job-submit:plan');
+    expect(wakeMock).toHaveBeenNthCalledWith(1, 'job-submit:plan', ['planning', 'codegraph-api']);
+    // The pool wake, then the client's own conversation wake, then ONE post.
+    expect(order).toEqual(['wake:job-submit:plan', 'wake:motir-ai-call', 'fetch']);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['plan_sprint', 'discovery', 'analyze_bug', 'propose_convention', 'noop'] as const)(
+    'the planning-pool kind %s wakes the planning pool the same way',
+    async (kind) => {
+      const { order } = recordOrder();
+      await submitJob(kind, tenant, {}, actor);
+      expect(wakeMock).toHaveBeenNthCalledWith(1, `job-submit:${kind}`, [
+        'planning',
+        'codegraph-api',
+      ]);
+      expect(order).toEqual([`wake:job-submit:${kind}`, 'wake:motir-ai-call', 'fetch']);
+    },
+  );
+
+  it.each([
+    'ask_project',
+    'sharpen_turn',
+    'guide_work_item',
+    'author_bug',
+    'generate_explanation',
+    'translate',
+  ] as const)(
+    'the conversation-pool kind %s gets only the conversation wake and one POST',
+    async (kind) => {
+      const { order, fetchMock } = recordOrder();
+      await submitJob(kind, tenant, {}, actor);
+      expect(wakeMock).toHaveBeenCalledTimes(1);
+      expect(wakeMock).toHaveBeenCalledWith('motir-ai-call', ['conversation']);
+      expect(order).toEqual(['wake:motir-ai-call', 'fetch']);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('a job the kill-switch refuses wakes nothing and sends nothing', async () => {
+    vi.spyOn(featureFlagsEvaluate, 'evaluateOrgFeatureFlags').mockResolvedValue({
+      organizationId: 'org_1',
+      suspended: false,
+      ai_planning: false,
+      hosted_runs: true,
+      web_search: true,
+    } as Awaited<ReturnType<typeof featureFlagsEvaluate.evaluateOrgFeatureFlags>>);
+    const { fetchMock } = recordOrder();
+
+    await expect(submitJob('plan', tenant, {}, actor)).rejects.toBeInstanceOf(
+      OrgFeatureDisabledError,
+    );
+    expect(wakeMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['keyed', { idempotencyKey: 'k' }],
+    ['unkeyed', {}],
+  ])(
+    'a %s planning submit whose pool does not answer is MotirAiUnavailableError, and nothing is posted',
+    async (_label, opts) => {
+      wake.impl = () =>
+        Promise.reject(new ServiceStartingError('planning', 'job-submit:plan', 90_000));
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const err = await submitJob('plan', tenant, {}, actor, opts).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(MotirAiUnavailableError);
+      expect(err).toBeInstanceOf(ServiceStartingError);
+      // The pool wake only: the client's conversation wake and the send never ran.
+      expect(wakeMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('any other pool-wake failure is wrapped as MotirAiUnavailableError, its text kept off the message', async () => {
+    const cause = new Error('ECS said no to 10.0.0.7');
+    wake.impl = (trigger) =>
+      trigger === 'job-submit:plan' ? Promise.reject(cause) : Promise.resolve();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const err = await submitJob('plan', tenant, {}, actor).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MotirAiUnavailableError);
+    expect(err).not.toBeInstanceOf(ServiceStartingError);
+    expect((err as Error).message).toBe(
+      "motir-ai is unavailable: the plan job's pool could not be woken",
+    );
+    expect((err as Error).cause).toBe(cause);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a keyed planning submit still re-sends under its key: one pool wake, one conversation wake', async () => {
+    const order: string[] = [];
+    wake.impl = (trigger) => {
+      order.push(`wake:${trigger}`);
+      return Promise.resolve();
+    };
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        order.push('fetch');
+        return jsonResponse({ code: 'internal_error', status: 503, title: 'x' }, 503);
+      })
+      .mockImplementationOnce(async () => {
+        order.push('fetch');
+        return jsonResponse({ jobId: 'job_1', status: 'queued' }, 202);
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const pending = submitJob('plan', tenant, {}, actor, { idempotencyKey: 'k' });
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(MOTIR_AI_SUBMIT_RESEND_PAUSE_MS);
+      await expect(pending).resolves.toEqual({ jobId: 'job_1' });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(order).toEqual(['wake:job-submit:plan', 'wake:motir-ai-call', 'fetch', 'fetch']);
+    const keys = fetchMock.mock.calls.map(
+      (c) => JSON.parse((c[1] as RequestInit).body as string).idempotencyKey,
+    );
+    expect(keys).toEqual(['k', 'k']);
   });
 });
