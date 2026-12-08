@@ -1,4 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// THE CONVERSATION WAKE (MOTIR-12662) is faked at its module boundary: by
+// default it answers at once, so every case below that predates it runs
+// unchanged; the wake's own cases swap `wake.impl`. The real hold is
+// `tests/serviceWake/serviceWakeHold.test.ts`'s.
+const wake = vi.hoisted(() => ({
+  impl: (_trigger: string, _services: readonly string[]): Promise<void> => Promise.resolve(),
+}));
+vi.mock('@/lib/services/serviceWakeHoldService', () => ({
+  wakeAndHold: vi.fn((trigger: string, services: readonly string[]) =>
+    wake.impl(trigger, services),
+  ),
+}));
+
 import {
   submitJob,
   getJob,
@@ -12,8 +28,14 @@ import {
   MOTIR_AI_SUBMIT_BUDGET_MS,
   MOTIR_AI_HEALTH_PROBE_TIMEOUT_MS,
   isMotirAiAnswering,
+  readCodeGraph,
+  handOffCodeGraphIndex,
+  MOTIR_AI_WAKE_TRIGGER,
   type RequestActor,
 } from '@/lib/ai/motirAiClient';
+import { wakeAndHold } from '@/lib/services/serviceWakeHoldService';
+import { ServiceStartingError } from '@/lib/serviceWake/errors';
+import { stripComments } from '../helpers/importGraph';
 import { verifyJobToken } from '@/lib/ai/jobToken';
 import { turnSubmitKey } from '@/lib/ai/turnSubmitKey';
 import {
@@ -49,7 +71,11 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+const wakeMock = vi.mocked(wakeAndHold);
+
 beforeEach(() => {
+  wakeMock.mockClear();
+  wake.impl = () => Promise.resolve();
   process.env['MOTIR_AI_URL'] = 'https://ai.example.test';
   process.env['MOTIR_AI_SERVICE_TOKEN'] = 'svc-token';
 });
@@ -857,5 +883,229 @@ describe('the boundary sends the core project id (MOTIR-2359)', () => {
     const url = String(fetchMock.mock.calls[0]![0]);
     expect(url).toContain('/v1/jobs/job_1/stream?');
     expect(new URL(url).searchParams.get('coreProjectId')).toBe('pj_42');
+  });
+});
+
+describe('every call wakes conversation first, then sends once (MOTIR-12662)', () => {
+  /** A fetch that hangs until the caller's own AbortSignal fires. */
+  const hang = (_url: string, init: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    });
+
+  /** A wake that answers after `ms` on the (fake) clock, recording when. */
+  function wakeAfter(ms: number, order?: string[]): void {
+    wake.impl = () =>
+      new Promise<void>((resolve) =>
+        setTimeout(() => {
+          order?.push('wake:answered');
+          resolve();
+        }, ms),
+      );
+  }
+
+  it('aiFetch wakes with the seam label and conversation alone, before fetch, on every call', async () => {
+    const order: string[] = [];
+    wake.impl = () => {
+      order.push('wake');
+      return Promise.resolve();
+    };
+    const fetchMock = vi.fn(async () => {
+      order.push('fetch');
+      return jsonResponse({ jobId: 'job_1', status: 'running' });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await getJob('job_1', 'pj_1');
+    await getJob('job_1', 'pj_1');
+    expect(MOTIR_AI_WAKE_TRIGGER).toBe('motir-ai-call');
+    expect(wakeMock).toHaveBeenCalledTimes(2);
+    expect(wakeMock).toHaveBeenCalledWith('motir-ai-call', ['conversation']);
+    expect(order).toEqual(['wake', 'fetch', 'wake', 'fetch']);
+  });
+
+  describe('with fake timers', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('a plan-screen read waits for a slow wake: no fetch while it is pending, one after', async () => {
+      wakeAfter(20_000);
+      const fetchMock = vi.fn(async () => jsonResponse({ jobId: 'job_1', status: 'running' }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = getJob('job_1', 'pj_1');
+      await vi.advanceTimersByTimeAsync(19_000);
+      expect(fetchMock).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(pending).resolves.toMatchObject({ status: 'running' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('the wake does not spend the request deadline: the timeout is 30 s after the wake answered', async () => {
+      wakeAfter(60_000);
+      vi.stubGlobal('fetch', vi.fn(hang));
+
+      const pending = getJob('job_1', 'pj_1');
+      let settled = false;
+      const caught = pending.catch((err: unknown) => {
+        settled = true;
+        return err;
+      });
+      await vi.advanceTimersByTimeAsync(60_000 + MOTIR_AI_REQUEST_TIMEOUT_MS - 1);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await caught).toBeInstanceOf(MotirAiTimeoutError);
+    });
+
+    it('a keyed submit counts its 90 s budget from the wake: an 85 s wake then a 2xx is one POST', async () => {
+      wakeAfter(85_000);
+      const fetchMock = vi.fn(async () => jsonResponse({ jobId: 'job_1', status: 'queued' }, 202));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = submitJob('ask_project', tenant, {}, actor, { idempotencyKey: 'k' });
+      // Let the org-flag read reach the wake before time is jumped.
+      await vi.waitFor(() => expect(wakeMock).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(85_000);
+      await expect(pending).resolves.toEqual({ jobId: 'job_1' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(wakeMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('a keyed submit whose 60 s wake is followed by a 503 still re-sends under the same key within a full budget', async () => {
+      wakeAfter(60_000);
+      const fetchMock = vi
+        .fn()
+        .mockImplementationOnce(hang)
+        .mockResolvedValueOnce(
+          jsonResponse({ code: 'internal_error', status: 503, title: 'x' }, 503),
+        )
+        .mockResolvedValueOnce(jsonResponse({ jobId: 'job_1', status: 'queued' }, 202));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = submitJob('ask_project', tenant, {}, actor, { idempotencyKey: 'k' });
+      await vi.waitFor(() => expect(wakeMock).toHaveBeenCalled());
+      // 60 s wake, a 30 s timeout, a pause, a 503, a pause, then the 2xx — all of
+      // it past 90 s from the CALL, and inside 90 s from the wake's answer.
+      await vi.advanceTimersByTimeAsync(60_000 + MOTIR_AI_REQUEST_TIMEOUT_MS + 10_000);
+      await expect(pending).resolves.toEqual({ jobId: 'job_1' });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      const keys = fetchMock.mock.calls.map(
+        (c) => JSON.parse((c[1] as RequestInit).body as string).idempotencyKey,
+      );
+      expect(keys).toEqual(['k', 'k', 'k']);
+      // The loop never woke again.
+      expect(wakeMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it.each([
+    ['submitJob', () => submitJob('noop', tenant, {}, actor)],
+    ['getJob', () => getJob('job_1', 'pj_1')],
+    ['cancelJob', () => cancelJob('job_1', 'pj_1')],
+    ['streamJob', () => streamJob('job_1', 'pj_1').next()],
+    ['getPreplanState', () => getPreplanState({ coreWorkspaceId: 'ws_1', coreProjectId: 'pj_1' })],
+    ['readCodeGraph', () => readCodeGraph({} as never)],
+    ['handOffCodeGraphIndex', () => handOffCodeGraphIndex({} as never)],
+  ])('%s passes through the wake: one wake, then one fetch', async (_name, call) => {
+    const order: string[] = [];
+    wake.impl = () => {
+      order.push('wake');
+      return Promise.resolve();
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        order.push('fetch');
+        return jsonResponse({ code: 'internal_error', status: 500, title: 'x' }, 500);
+      }),
+    );
+    await Promise.resolve(call()).catch(() => undefined);
+    expect(order).toEqual(['wake', 'fetch']);
+  });
+
+  it('the file has ONE fetch call site, inside sendToMotirAi, so nothing can bypass the wake', () => {
+    const code = stripComments(
+      readFileSync(join(process.cwd(), 'lib', 'ai', 'motirAiClient.ts'), 'utf8'),
+    );
+    const sites = [...code.matchAll(/(?<![\w.])fetch\(/g)].map((m) => m.index!);
+    expect(sites).toHaveLength(1);
+    const owner = code.lastIndexOf('async function ', sites[0]!);
+    expect(code.slice(owner, owner + 'async function sendToMotirAi'.length)).toBe(
+      'async function sendToMotirAi',
+    );
+  });
+
+  it('the health probe does not wake: one GET /health, no bearer, and the wake never called', async () => {
+    wake.impl = () => Promise.reject(new Error('the probe must not wake'));
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'ok' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(isMotirAiAnswering()).resolves.toBe(true);
+    expect(wakeMock).not.toHaveBeenCalled();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://ai.example.test/health');
+    expect(init.headers).toBeUndefined();
+  });
+
+  it('a wake that does not answer is MotirAiUnavailableError, and nothing is sent', async () => {
+    wake.impl = () =>
+      Promise.reject(new ServiceStartingError('conversation', 'motir-ai-call', 90_000));
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const err = await getPreplanState({ coreWorkspaceId: 'ws_1', coreProjectId: 'pj_1' }).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(MotirAiUnavailableError);
+    expect(err).toBeInstanceOf(ServiceStartingError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['keyed', { idempotencyKey: 'k' }],
+    ['unkeyed', {}],
+  ])(
+    'a %s submit whose wake does not answer wakes once, starts no re-send loop and sends nothing',
+    async (_label, opts) => {
+      wake.impl = () =>
+        Promise.reject(new ServiceStartingError('conversation', 'motir-ai-call', 90_000));
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(submitJob('ask_project', tenant, {}, actor, opts)).rejects.toBeInstanceOf(
+        MotirAiUnavailableError,
+      );
+      expect(wakeMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('any other wake failure writes one warning and the request is still sent once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    wake.impl = () => Promise.reject(new Error('ECS said no'));
+    const fetchMock = vi.fn(async () => jsonResponse({ jobId: 'job_1', status: 'queued' }, 202));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(submitJob('noop', tenant, {}, actor, { idempotencyKey: 'k' })).resolves.toEqual({
+      jobId: 'job_1',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      '[motirAiClient] the conversation wake failed; sending anyway',
+      { detail: 'ECS said no' },
+    );
+  });
+
+  it('no request is sent twice because of a wake: an unkeyed and a keyed 2xx submit each POST once', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ jobId: 'job_1', status: 'queued' }, 202));
+    vi.stubGlobal('fetch', fetchMock);
+    await submitJob('noop', tenant, {}, actor);
+    await submitJob('noop', tenant, {}, actor, { idempotencyKey: 'k' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

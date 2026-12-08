@@ -11,6 +11,8 @@ import 'server-only';
 // streams them, mapping the §5 problem+json taxonomy to motir-core typed errors.
 
 import { mintJobToken } from './jobToken';
+import { ServiceStartingError } from '@/lib/serviceWake/errors';
+import { wakeAndHold } from '@/lib/services/serviceWakeHoldService';
 import { assertFlagOn, evaluateOrgFeatureFlags } from '@/lib/featureFlags/evaluate';
 import { WORK_ITEM_DIFFICULTIES } from '@/lib/issues/difficulty';
 import type { WorkItemDifficultyDto } from '@/lib/dto/workItems';
@@ -241,13 +243,49 @@ function describeTransportFailure(err: unknown): string {
 }
 
 /**
+ * The wake label every call through {@link aiFetch} writes on the hold's
+ * `service_wake` log line (MOTIR-12662) — the seam, not the path, so the line
+ * stays low-cardinality.
+ */
+export const MOTIR_AI_WAKE_TRIGGER = 'motir-ai-call';
+
+/**
+ * WAKE CONVERSATION AND WAIT FOR IT (MOTIR-12662, story MOTIR-12567). motir-ai's
+ * conversation service may sleep at 0 tasks; every core call to motir-ai reaches
+ * it through conversation's origin, so before a request leaves the process the
+ * hold raises conversation (the wake service brings the gateway as its
+ * companion, raised and not waited on) and waits for conversation's own health
+ * answer. An install with no wake map raises nothing and returns at once.
+ *
+ * The hold's {@link ServiceStartingError} IS a {@link MotirAiUnavailableError},
+ * so it propagates as one and every caller's existing mapping applies. Any other
+ * wake failure is logged and swallowed: the wake is additive and must never fail
+ * a call that would have worked.
+ */
+async function wakeConversation(): Promise<void> {
+  try {
+    await wakeAndHold(MOTIR_AI_WAKE_TRIGGER, ['conversation']);
+  } catch (err) {
+    if (err instanceof ServiceStartingError) throw err;
+    console.warn('[motirAiClient] the conversation wake failed; sending anyway', {
+      detail: describe(err),
+    });
+  }
+}
+
+/**
  * `fetch` with a deadline, mapping BOTH a transport failure and a timeout to
  * `MotirAiUnavailableError` — the single typed error every caller (and every
  * job retry budget) already understands. The timeout is its subclass
  * `MotirAiTimeoutError` (MOTIR-12460), because a deadline alone does not say
  * whether motir-ai is down or still working.
+ *
+ * ⚠️ THE ONE `fetch` IN THIS FILE, and it does NOT wake: {@link aiFetch} wakes,
+ * then calls it; the health probe and the keyed submit's re-send loop call it
+ * directly. A source scan in `tests/ai/motirAiClient.test.ts` pins that no
+ * other `fetch(` exists here, so no function can bypass the wake.
  */
-async function aiFetch(
+async function sendToMotirAi(
   input: string,
   init: RequestInit,
   timeoutMs: number = MOTIR_AI_REQUEST_TIMEOUT_MS,
@@ -267,6 +305,20 @@ async function aiFetch(
 }
 
 /**
+ * Every call to motir-ai: wake conversation and wait for it, THEN start the
+ * request's deadline and send it once — so the wake never spends the 30 s
+ * deadline, and the request only ever reaches a conversation that answered.
+ */
+async function aiFetch(
+  input: string,
+  init: RequestInit,
+  timeoutMs: number = MOTIR_AI_REQUEST_TIMEOUT_MS,
+): Promise<Response> {
+  await wakeConversation();
+  return sendToMotirAi(input, init, timeoutMs);
+}
+
+/**
  * How long {@link isMotirAiAnswering} waits for motir-ai's `/health`. Short: the
  * route is static (motir-ai `src/app.ts`), so a live process answers it at once,
  * and the probe runs after a call has already spent its whole deadline.
@@ -282,7 +334,9 @@ export const MOTIR_AI_HEALTH_PROBE_TIMEOUT_MS = 5_000;
  */
 export async function isMotirAiAnswering(): Promise<boolean> {
   try {
-    const res = await aiFetch(
+    // NOT a wake: the probe classifies a failure the caller already holds, and
+    // a wake here would hold it up to the wake's whole bound.
+    const res = await sendToMotirAi(
       `${motirAiBaseUrl()}/health`,
       { method: 'GET' },
       MOTIR_AI_HEALTH_PROBE_TIMEOUT_MS,
@@ -338,17 +392,25 @@ export const MOTIR_AI_SUBMIT_RESEND_PAUSE_MS = 2_000;
  * that could not wake the machine — is re-sent; anything else is final. Without a
  * key there is ONE attempt, as there always was: a keyless re-send could create a
  * second job.
+ *
+ * The wake comes FIRST and ONCE (MOTIR-12662), before the budget is counted, so a
+ * conversation that took 85 s to start still leaves the submit its whole 90 s;
+ * the loop then sends through {@link sendToMotirAi} and never wakes again. A
+ * wake that did not answer ({@link ServiceStartingError}) is thrown at once: it
+ * has spent the same 90 s and no request left the process, so there is nothing
+ * to re-send.
  */
 async function postJobWithinBudget(
   url: string,
   init: RequestInit,
   keyed: boolean,
 ): Promise<Response> {
+  await wakeConversation();
   const deadline = Date.now() + MOTIR_AI_SUBMIT_BUDGET_MS;
   for (;;) {
     const remaining = deadline - Date.now();
     try {
-      const res = await aiFetch(url, init, Math.min(MOTIR_AI_REQUEST_TIMEOUT_MS, remaining));
+      const res = await sendToMotirAi(url, init, Math.min(MOTIR_AI_REQUEST_TIMEOUT_MS, remaining));
       if (!res.ok) throw errorFromProblem(await readProblem(res));
       return res;
     } catch (err) {
