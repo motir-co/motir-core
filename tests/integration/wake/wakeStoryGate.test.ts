@@ -185,6 +185,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** A drive slow enough in real time that no open transaction meets its faked timeout. */
+const UNHURRIED = { realPauseMs: 10 } as const;
+
 afterAll(async () => {
   await db.$disconnect();
   await adminDb.$disconnect();
@@ -493,8 +496,12 @@ describe('a wake that does not answer within the bound', () => {
     const graphReads = () =>
       workRequestsOf('conversation').filter((r) => r.url.endsWith('/v1/code-graph/read'));
 
+    // The read opens a project transaction before it wakes anything, and Prisma's
+    // transaction timeout runs on the faked clock: a slow CI query must not let
+    // virtual time outrun it, so this case advances 50 ms per 10 ms real.
     const first = await drive(
       codeGraphReadService.read('code_explore', fx.projectIdentifier, { query: 'x' }, fx.ctx),
+      UNHURRIED,
     );
     expect(first).toEqual({ state: 'graph_unavailable', reason: CODEGRAPH_STARTING_REASON });
     expect(graphReads()).toEqual([]);
@@ -502,10 +509,11 @@ describe('a wake that does not answer within the bound', () => {
     startsAnswering('codegraph-api');
     const second = await drive(
       codeGraphReadService.read('code_explore', fx.projectIdentifier, { query: 'x' }, fx.ctx),
+      UNHURRIED,
     );
     expect(second).toMatchObject({ state: 'ok' });
     expect(graphReads()).toHaveLength(1);
-  });
+  }, 120_000);
 });
 
 // ── an install that does not map a service ──────────────────────────────────
