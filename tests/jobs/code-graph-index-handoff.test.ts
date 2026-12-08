@@ -27,8 +27,8 @@ import {
   handoffWorld,
   publishedAt,
   runningAt,
-  SOURCE_URL_SENTINEL,
-  presignedUrlFor,
+  carriesSourceCredential,
+  sourceDoorFor,
   statusAnswer,
   stubIndexHandoff,
   HANDOFF_AI_PATHS,
@@ -145,7 +145,7 @@ async function passDriver(def: EngineJobDefinition, slug: string) {
 const HANDED = { commitSha: HANDOFF_HEAD, handedAt: '2026-11-22T10:00:00.000Z' };
 
 const leaksUrl = (value: unknown): boolean =>
-  JSON.stringify(value ?? null).includes(SOURCE_URL_SENTINEL);
+  carriesSourceCredential(JSON.stringify(value ?? null));
 
 // ── the first index ──────────────────────────────────────────────────────────
 
@@ -176,7 +176,7 @@ describe('system.code-graph-index hands a first_index off and settles on the pub
         kind: 'first_index',
         commitSha: HANDOFF_HEAD,
         ref: 'main',
-        sourceUrl: presignedUrlFor(HANDOFF_HEAD),
+        sourceUrl: sourceDoorFor(HANDOFF_HEAD),
       },
     ]);
     expect(handoffWorld.statusReads).toHaveLength(2);
@@ -270,11 +270,11 @@ describe('the source URL reaches motir-ai and nowhere else', () => {
     handoffWorld.statuses = [runningAt(HANDOFF_HEAD), publishedAt(HANDOFF_HEAD)];
     const run = await runJob(codeGraphIndex, 'handoff-secret-ok');
 
-    expect(handoffWorld.handoffs[0]!['sourceUrl']).toContain(SOURCE_URL_SENTINEL);
+    expect(handoffWorld.handoffs[0]!['sourceUrl']).toEqual(sourceDoorFor(HANDOFF_HEAD));
     expect(run.memos.filter(leaksUrl)).toEqual([]);
     const ledger = await ledgerRows('system.code-graph-index');
     expect(ledger.filter((row) => leaksUrl(row))).toEqual([]);
-    expect(consoleLines.filter((l) => l.includes(SOURCE_URL_SENTINEL))).toEqual([]);
+    expect(consoleLines.filter(carriesSourceCredential)).toEqual([]);
   });
 
   it('appears in no error message, memo or console line of a refused handoff', async () => {
@@ -282,13 +282,15 @@ describe('the source URL reaches motir-ai and nowhere else', () => {
     const run = await runJob(codeGraphIndex, 'handoff-secret-refused');
 
     expect(run.error).toBeDefined();
-    expect(handoffWorld.handoffs[0]!['sourceUrl']).toContain(SOURCE_URL_SENTINEL);
-    expect(`${run.error!.message} ${String(run.error!.stack)}`).not.toContain(SOURCE_URL_SENTINEL);
+    expect(handoffWorld.handoffs[0]!['sourceUrl']).toEqual(sourceDoorFor(HANDOFF_HEAD));
+    expect(carriesSourceCredential(`${run.error!.message} ${String(run.error!.stack)}`)).toBe(
+      false,
+    );
     expect(run.memos.filter(leaksUrl)).toEqual([]);
     const ledger = await ledgerRows('system.code-graph-index');
     expect(ledger.filter((row) => leaksUrl(row))).toEqual([]);
     expect(ledger.some((row) => row.status === 'succeeded')).toBe(false);
-    expect(consoleLines.filter((l) => l.includes(SOURCE_URL_SENTINEL))).toEqual([]);
+    expect(consoleLines.filter(carriesSourceCredential)).toEqual([]);
   });
 });
 

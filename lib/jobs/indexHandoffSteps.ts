@@ -4,7 +4,8 @@ import {
   type CodeGraphIndexStatus,
 } from '@/lib/ai/motirAiClient';
 import { AI_PLAN_INDEX_PAUSE_REASON } from '@/lib/ciFleet/indexAllowance';
-import { getGitProvider, requireRepoTarballUrlResolver, type ChangedFilesResult } from '@/lib/git';
+import { codeGraphHandoffSourceUrl } from '@/lib/codeGraph/sourceDoor';
+import { getGitProvider, type ChangedFilesResult } from '@/lib/git';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { CODE_GRAPH_HANDOFF_INDEXED_BY } from '@/lib/repositories/jobRunRepository';
 import { aiPlanGateService } from '@/lib/services/aiPlanGateService';
@@ -388,6 +389,10 @@ async function comparePush(
 /**
  * The handoff step's body: mint the source URL AT the head and hand off.
  *
+ * The URL is the code-graph SOURCE DOOR (`lib/codeGraph/sourceDoor.ts`,
+ * MOTIR-12694), not the host's short-lived archive link: the worker downloads
+ * when it claims the job, which can be long after this step.
+ *
  * ⚠️ THE URL LIVES ONLY IN THIS FUNCTION'S SCOPE, and the step records what it
  * returns — so it returns no URL. A `429 rate_limited` answer defers from inside the
  * step, unrecorded, so the next pass mints a fresh URL and hands off again.
@@ -398,12 +403,13 @@ async function handOff(
   kindFields: HandoffKindFields,
   head: string,
 ): Promise<IndexHandoffMemo> {
-  const sourceUrl = await requireRepoTarballUrlResolver(getGitProvider(target.providerId))(
-    input.installationId,
-    input.repoOwner,
-    input.repoName,
-    head,
-  );
+  const sourceUrl = await codeGraphHandoffSourceUrl({
+    provider: target.providerId,
+    installationId: input.installationId,
+    owner: input.repoOwner,
+    name: input.repoName,
+    commit: head,
+  });
   const answer = await handOffCodeGraphIndex({
     coreOrganizationId: target.organizationId,
     coreWorkspaceId: input.workspaceId,

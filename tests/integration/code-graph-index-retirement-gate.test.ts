@@ -66,7 +66,7 @@ import {
   HANDOFF_HEAD,
   HANDOFF_OLDER,
   handoffWorld,
-  presignedUrlFor,
+  sourceDoorFor,
   stubIndexHandoff,
 } from '../helpers/indexHandoff';
 import { seedIndexWorkspace, type SeededIndexWorkspace } from '../helpers/indexFleet';
@@ -324,11 +324,13 @@ describe('the handoff and the catch-up sweep, after every deletion', () => {
     expect(fakeOrchestrator.provisioned, 'no container is provisioned').toEqual([]);
     expect(fakeOrchestrator.specs, 'no container spec is built').toEqual([]);
     expect(handoffWorld.aiPaths.filter((p) => !HANDOFF_AI_PATHS.includes(p))).toEqual([]);
-    // Every mint was at a handed commit, and every handoff carries its mint's URL.
+    // Every mint was at a handed commit, and every handoff carries the door for that commit.
     const handed = handoffWorld.handoffs.map((h) => String(h['commitSha']));
     expect(mint.calls.map((call) => call[3])).toEqual(handed);
     for (const handoff of handoffWorld.handoffs) {
-      expect(handoff['sourceUrl']).toBe(presignedUrlFor(String(handoff['commitSha'])));
+      expect(handoff['sourceUrl']).toEqual(
+        sourceDoorFor(String(handoff['commitSha']), String(handoff['repoRef'])),
+      );
     }
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -350,7 +352,7 @@ describe('the handoff and the catch-up sweep, after every deletion', () => {
           kind: 'first_index',
           commitSha: HANDOFF_HEAD,
           repoRef: 'moooon/motir-core',
-          sourceUrl: presignedUrlFor(HANDOFF_HEAD),
+          sourceUrl: sourceDoorFor(HANDOFF_HEAD),
         }),
       ]);
       expect((await repoRow()).indexedHeadSha).toBe(HANDOFF_HEAD);

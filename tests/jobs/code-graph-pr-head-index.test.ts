@@ -24,7 +24,8 @@ import {
   handoffWorld,
   livePullRequest,
   publishedAt,
-  SOURCE_URL_SENTINEL,
+  carriesSourceCredential,
+  sourceDoorFor,
   stubIndexHandoff,
 } from '../helpers/indexHandoff';
 import { JobTestEngine } from '../helpers/jobs';
@@ -228,12 +229,12 @@ async function expectNoSourceUrl(run: {
   result?: unknown;
   ctx: { step: { run: { mock: { results: { value: unknown }[] } } } };
 }) {
-  expect(JSON.stringify(run.result ?? null)).not.toContain(SOURCE_URL_SENTINEL);
+  expect(carriesSourceCredential(JSON.stringify(run.result ?? null))).toBe(false);
   for (const memo of run.ctx.step.run.mock.results) {
     // Each step's memo is the resolved value of its (async) body.
-    expect(JSON.stringify((await memo.value) ?? null)).not.toContain(SOURCE_URL_SENTINEL);
+    expect(carriesSourceCredential(JSON.stringify((await memo.value) ?? null))).toBe(false);
   }
-  expect(consoleLines.filter((l) => l.includes(SOURCE_URL_SENTINEL))).toEqual([]);
+  expect(consoleLines.filter(carriesSourceCredential)).toEqual([]);
 }
 
 describe('an open same-repository pull request hands off its live head', () => {
@@ -263,7 +264,7 @@ describe('an open same-repository pull request hands off its live head', () => {
       previousCommitSha: HANDOFF_OLDER,
       changedPaths: ['branch.ts', 'F.ts'],
     });
-    expect(String(handoffWorld.handoffs[0]!['sourceUrl'])).toContain(SOURCE_URL_SENTINEL);
+    expect(handoffWorld.handoffs[0]!['sourceUrl']).toEqual(sourceDoorFor(HANDOFF_HEAD));
     expect(run.result).toEqual({
       handed: true,
       repoRef: 'moooon/motir-core',

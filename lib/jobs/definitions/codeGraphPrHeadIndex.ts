@@ -1,6 +1,7 @@
 import { handOffCodeGraphIndex } from '@/lib/ai/motirAiClient';
 import { AI_PLAN_INDEX_PAUSE_REASON, type IndexPauseReason } from '@/lib/ciFleet/indexAllowance';
-import { getGitProvider, requireRepoTarballUrlResolver, type ChangedFilesResult } from '@/lib/git';
+import { codeGraphHandoffSourceUrl } from '@/lib/codeGraph/sourceDoor';
+import { getGitProvider, type ChangedFilesResult } from '@/lib/git';
 import { readPullRequest } from '@/lib/github/pullRequestRead';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { aiPlanGateService } from '@/lib/services/aiPlanGateService';
@@ -311,7 +312,8 @@ async function compareHead(
 
 /**
  * The handoff step's body: mint the source URL AT the head and hand off a branch
- * head. The URL lives only in this function's scope; a `429 rate_limited` answer
+ * head. The URL is the code-graph source door (MOTIR-12694), which the worker
+ * resolves to a fresh archive link when it claims the job. The URL lives only in this function's scope; a `429 rate_limited` answer
  * defers from inside the step, unrecorded, so the next pass mints afresh.
  */
 async function handOff(
@@ -320,12 +322,13 @@ async function handOff(
   live: Extract<LivePullRequestHead, { open: true }>,
   comparison: PrHeadComparison,
 ): Promise<IndexHandoffMemo> {
-  const sourceUrl = await requireRepoTarballUrlResolver(getGitProvider(target.providerId))(
-    data.installationId,
-    data.repoOwner,
-    data.repoName,
-    live.headSha,
-  );
+  const sourceUrl = await codeGraphHandoffSourceUrl({
+    provider: target.providerId,
+    installationId: data.installationId,
+    owner: data.repoOwner,
+    name: data.repoName,
+    commit: live.headSha,
+  });
   const answer = await handOffCodeGraphIndex({
     coreOrganizationId: target.organizationId,
     coreWorkspaceId: data.workspaceId,

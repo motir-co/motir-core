@@ -27,9 +27,9 @@ import {
   HANDOFF_HEAD,
   HANDOFF_OLDER,
   handoffWorld,
-  presignedUrlFor,
+  carriesSourceCredential,
+  sourceDoorFor,
   publishedAt,
-  SOURCE_URL_SENTINEL,
   stubIndexHandoff,
   HANDOFF_AI_PATHS,
 } from '../helpers/indexHandoff';
@@ -153,23 +153,25 @@ afterEach(async () => {
     handoffWorld.aiPaths.filter((p) => !HANDOFF_AI_PATHS.includes(p)),
     'no run credential is minted: motir-ai is asked only the handoff world’s paths',
   ).toEqual([]);
-  // The URL at the commit: every handoff names the URL GitHub minted for ITS commit.
+  // The door at the commit: every handoff names the source door for ITS commit (MOTIR-12694).
   for (const handoff of handoffWorld.handoffs) {
     expect(handoff['commitSha']).toMatch(/^[0-9a-f]{40}$/);
-    expect(handoff['sourceUrl']).toBe(presignedUrlFor(String(handoff['commitSha'])));
+    expect(handoff['sourceUrl']).toEqual(
+      sourceDoorFor(String(handoff['commitSha']), String(handoff['repoRef'])),
+    );
   }
   const handed = new Set(handoffWorld.handoffs.map((h) => String(h['commitSha'])));
   for (const ref of handoffWorld.tarballRefs) {
     expect(handed.has(ref), `a tarball was asked at ${ref}, not at a handed commit`).toBe(true);
   }
   // The URL never stored or logged.
-  expect(consoleLines.filter((line) => line.includes(SOURCE_URL_SENTINEL))).toEqual([]);
+  expect(consoleLines.filter(carriesSourceCredential)).toEqual([]);
   const stored = [
     ...(await adminDb.jobRun.findMany()),
     ...(await adminDb.jobStep.findMany()),
     ...(await adminDb.githubRepo.findMany()),
   ];
-  expect(stored.filter((row) => safeJson(row).includes(SOURCE_URL_SENTINEL))).toEqual([]);
+  expect(stored.filter((row) => carriesSourceCredential(safeJson(row)))).toEqual([]);
 
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -303,7 +305,7 @@ describe('a first index from the bind / reconcile gate', () => {
       kind: 'first_index',
       commitSha: HANDOFF_HEAD,
       repoRef: 'moooon/motir-core',
-      sourceUrl: presignedUrlFor(HANDOFF_HEAD),
+      sourceUrl: sourceDoorFor(HANDOFF_HEAD),
     });
     const [row] = await ledger('system.code-graph-index');
     expect(row!.status).toBe('succeeded');
