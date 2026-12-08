@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  CODE_GRAPH_SOURCE_DOOR_PATH,
+  verifySourceDoorToken,
+  type SourceDoorClaims,
+} from '@/lib/codeGraph/sourceDoor';
 import { INDEX_AI_URL, INDEX_SERVICE_TOKEN, stubAppCredentials } from './indexFleet';
 
 // THE INDEX HANDOFF'S WORLD (MOTIR-11883). Both index jobs hand the index to
@@ -16,6 +21,12 @@ import { INDEX_AI_URL, INDEX_SERVICE_TOKEN, stubAppCredentials } from './indexFl
 //             /pulls/<number>                    `handoffWorld.pullRequest` (MOTIR-12257)
 //             /tarball/<ref>                     a 302 to a URL carrying `SOURCE_URL_SENTINEL`
 //
+// Since MOTIR-12694 the handoff does not carry GitHub's link: GitHub's archive link
+// lives about five minutes, and motir-codegraph downloads when a worker claims the
+// job. The handoff carries Motir's source door instead (`sourceDoorFor`), which
+// resolves a fresh GitHub link at each download. The tarball is still asked once at
+// the handoff, as a preflight, so `tarballRefs` keeps its meaning.
+//
 // Any other request throws, so a call to the container path (a credential mint, a
 // verdict read) fails the suite by name rather than passing quietly.
 
@@ -29,6 +40,31 @@ export const SOURCE_URL_SENTINEL = `sentinel-${randomUUID()}`;
 /** The pre-signed URL GitHub's 302 names for `ref`. */
 export function presignedUrlFor(ref: string): string {
   return `https://codeload.github.com/moooon/motir-core/legacy.tar.gz/${ref}?token=${SOURCE_URL_SENTINEL}`;
+}
+
+/** The path every handed source door carries; the secrecy guards search for it too. */
+export const SOURCE_DOOR_MARK = `${CODE_GRAPH_SOURCE_DOOR_PATH}/`;
+
+/** The claims a handed source door carries, or null when `url` is no valid door. */
+export function sourceDoorClaims(url: unknown): SourceDoorClaims | null {
+  if (typeof url !== 'string') return null;
+  const at = url.indexOf(SOURCE_DOOR_MARK);
+  if (at < 0) return null;
+  const verdict = verifySourceDoorToken(url.slice(at + SOURCE_DOOR_MARK.length));
+  return verdict.ok ? verdict.claims : null;
+}
+
+/** Matches the source door handed for `ref` of `repoRef` (`owner/name`). */
+export function sourceDoorFor(ref: string, repoRef = 'moooon/motir-core'): unknown {
+  return expect.toSatisfy((url: unknown) => {
+    const claims = sourceDoorClaims(url);
+    return claims?.commit === ref && `${claims.owner}/${claims.name}` === repoRef;
+  }, `the source door for ${repoRef}@${ref}`);
+}
+
+/** True when `text` carries a source credential: GitHub's link or Motir's door. */
+export function carriesSourceCredential(text: string): boolean {
+  return text.includes(SOURCE_URL_SENTINEL) || text.includes(SOURCE_DOOR_MARK);
 }
 
 type StatusAnswer = Record<string, unknown>;

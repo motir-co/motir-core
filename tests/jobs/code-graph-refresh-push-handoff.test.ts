@@ -17,7 +17,7 @@ import {
   handoffWorld,
   publishedAt,
   runningAt,
-  SOURCE_URL_SENTINEL,
+  carriesSourceCredential,
   statusAnswer,
   stubIndexHandoff,
 } from '../helpers/indexHandoff';
@@ -209,7 +209,7 @@ describe('a push-caused refresh falls back to kind: refresh, logged without the 
     expect(handoffWorld.handoffs[0]!['kind']).toBe('refresh');
     expect(handoffWorld.handoffs[0]).not.toHaveProperty('previousCommitSha');
     expect(handoffWorld.handoffs[0]).not.toHaveProperty('changedPaths');
-    expect(consoleLines.filter((l) => l.includes(SOURCE_URL_SENTINEL))).toEqual([]);
+    expect(consoleLines.filter(carriesSourceCredential)).toEqual([]);
   };
   const loggedReason = (reason: string) =>
     expect(
