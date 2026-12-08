@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   deploymentIdentity,
+  hostEcsEndpoints,
   hostInstanceId,
   hostProcessGroup,
   hostRegion,
@@ -103,5 +104,26 @@ describe('deploymentIdentity (unchanged by MOTIR-10962)', () => {
       region: 'us-east-1',
       instanceId: null,
     });
+  });
+});
+
+describe('hostEcsEndpoints (MOTIR-12649)', () => {
+  const ON_ECS = {
+    ECS_AGENT_URI: ' http://169.254.170.2/api/abc ',
+    ECS_CONTAINER_METADATA_URI_V4: 'http://169.254.170.2/v4/abc',
+  };
+
+  it('names both endpoints on either launch type, trimmed', () => {
+    expect(hostEcsEndpoints(ON_ECS)).toEqual({
+      agentUri: 'http://169.254.170.2/api/abc',
+      metadataUri: 'http://169.254.170.2/v4/abc',
+    });
+    expect(hostEcsEndpoints({ ...ON_ECS, AWS_EXECUTION_ENV: 'AWS_ECS_EC2' })).toBeDefined();
+  });
+
+  it('is undefined when either is missing or blank', () => {
+    expect(hostEcsEndpoints({})).toBeUndefined();
+    expect(hostEcsEndpoints({ ...ON_ECS, ECS_AGENT_URI: ' ' })).toBeUndefined();
+    expect(hostEcsEndpoints({ ECS_AGENT_URI: ON_ECS.ECS_AGENT_URI })).toBeUndefined();
   });
 });

@@ -36,6 +36,7 @@ import { relaySentryInitOptions, scrubbedError } from '@/lib/agentTerminal/relay
 import { startEventLoopDelayPublisher } from '@/lib/monitoring/cloudwatchMetrics';
 import { startWatchdogMetricsPublisher } from '@/lib/monitoring/watchdogMetrics';
 import { startOpenTerminalSessionsPublisher } from '@/lib/monitoring/relayMetrics';
+import { taskProtectionFromEnv } from '@/lib/agentTerminal/relay/taskProtection';
 import { agentTerminalRelayService } from '@/lib/services/agentTerminalRelayService';
 import { agentInstanceActivityService } from '@/lib/services/agentInstanceActivityService';
 
@@ -79,6 +80,19 @@ async function main(): Promise<void> {
     Sentry.captureException(scrubbedError('relay: closing leftover connections failed', err));
   }
 
+  const reportError = (err: Error) => {
+    console.error(`[relay] ${err.message}`);
+    Sentry.captureException(err);
+  };
+  // Hold this task's ECS scale-in protection while a session is open
+  // (MOTIR-12649), so the terminal policy's scale-in stops idle tasks only. Null
+  // off ECS (no ECS_AGENT_URI): nothing to protect.
+  const protection = taskProtectionFromEnv(process.env, {
+    fetch: globalThis.fetch,
+    log: (line) => console.info(line),
+    reportError,
+  });
+
   const relay = createTerminalRelay({
     allowedOrigin,
     authorize: (ticket, channel) => agentTerminalRelayService.authorizeConnection(ticket, channel),
@@ -93,11 +107,9 @@ async function main(): Promise<void> {
       });
     },
     log: (line) => console.info(line),
-    reportError: (err) => {
-      console.error(`[relay] ${err.message}`);
-      Sentry.captureException(err);
-    },
+    reportError,
     now: () => Date.now(),
+    onLiveConnectionsChange: (count) => protection?.sessionsChanged(count),
   });
   // The open connection count as the OpenTerminalSessions gauge, once a minute,
   // when MONITORING_CLOUDWATCH_NAMESPACE is set (MOTIR-12617): the signal the
@@ -116,6 +128,8 @@ async function main(): Promise<void> {
     console.info(`[relay] ${signal} — closing ${relay.liveConnections} connection(s)`);
     void (async () => {
       await relay.close();
+      // Every session is closed: clear the protection rather than leave it to lapse.
+      await protection?.stop();
       await Sentry.flush(2_000).catch(() => false);
       await db.$disconnect();
       console.info('[relay] drained; exiting');

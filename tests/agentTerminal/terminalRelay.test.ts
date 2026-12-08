@@ -141,6 +141,8 @@ const logs: string[] = [];
 const reported: Error[] = [];
 const touches: string[] = [];
 const heartbeats: { id: string; workspaceId: string }[][] = [];
+/** Every count `onLiveConnectionsChange` was called with (MOTIR-12649). */
+const liveCounts: number[] = [];
 let failTouch = false;
 /** While set, every touch waits on it — a touch still writing when the relay closes. */
 let holdTouch: Promise<void> | null = null;
@@ -169,6 +171,7 @@ async function startRelay(
     authTimeoutMs: overrides.authTimeoutMs ?? LOADED_SHARD_MS,
     pingIntervalMs: overrides.pingIntervalMs ?? 60_000,
     dialTimeoutMs: 2_000,
+    onLiveConnectionsChange: (count) => liveCounts.push(count),
   });
   await new Promise<void>((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
   relayUrl = `ws://127.0.0.1:${(relay.server.address() as AddressInfo).port}/v1/terminal`;
@@ -182,6 +185,7 @@ beforeEach(async () => {
   reported.length = 0;
   touches.length = 0;
   heartbeats.length = 0;
+  liveCounts.length = 0;
   failTouch = false;
   holdTouch = null;
   nowMs = 1_000_000;
@@ -563,6 +567,26 @@ describe('a live terminal (Q3, Q4, Q5)', () => {
       closeCode: 1012,
       closeReason: 'relay_shutdown',
     });
+    await startRelay(); // for afterEach
+  });
+
+  it('reports the held count as each connection dials and closes, and never for a refusal (MOTIR-12649)', async () => {
+    const refused = browser('https://evil.test');
+    expect(await refused.closed).toBe(4403);
+    expect(liveCounts).toEqual([]);
+
+    const id = await runningAgent();
+    const first = await openTerminal(id);
+    const second = await openTerminal(id);
+    expect(liveCounts).toEqual([1, 2]);
+    first.ws.close(1000);
+    await first.closed;
+    await until(() => liveCounts.length === 3);
+    expect(liveCounts).toEqual([1, 2, 1]);
+    await relay.close();
+    expect(await second.closed).toBe(1012);
+    expect(liveCounts).toEqual([1, 2, 1, 0]);
+    expect(relay.liveConnections).toBe(0);
     await startRelay(); // for afterEach
   });
 
