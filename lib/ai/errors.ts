@@ -55,6 +55,22 @@ export class MotirAiCodeGraphUnavailableError extends MotirAiUnavailableError {
   }
 }
 
+/**
+ * The code-graph service was ASLEEP and core's wake did not see it answer within
+ * the hold's bound (MOTIR-12664). Not an outage — nothing failed, the service is
+ * starting — so it is its own class: the read answers the retryable
+ * `codegraph_starting` reason, with no health probe, because a wake that did not
+ * answer says nothing about motir-ai's own health. Still a
+ * `MotirAiUnavailableError`, so every retry reading of that class is unchanged.
+ * Nothing was sent to motir-ai.
+ */
+export class MotirAiCodeGraphStartingError extends MotirAiUnavailableError {
+  constructor(detail: string, options?: { cause?: unknown }) {
+    super(detail, options);
+    this.name = 'MotirAiCodeGraphStartingError';
+  }
+}
+
 // Missing/invalid config (URL or service token) — a deploy misconfiguration.
 export class MotirAiConfigError extends MotirAiError {
   readonly code = 'MOTIR_AI_CONFIG' as const;

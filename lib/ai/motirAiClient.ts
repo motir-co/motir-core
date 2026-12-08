@@ -34,6 +34,7 @@ import {
   type IndexAllowanceVerdict,
 } from '@/lib/ciFleet/indexAllowance';
 import {
+  MotirAiCodeGraphStartingError,
   MotirAiConfigError,
   MotirAiConflictError,
   MotirAiInsufficientBalanceError,
@@ -1602,8 +1603,36 @@ export type RawCodeGraphRead =
 // and the tool's args cross: the graph-read credential is minted INSIDE motir-ai
 // and never comes back. Every named state is a 200; a non-2xx is THROWN, as every
 // sibling here throws it — mapping a failure to a state is the service's call.
+/** The wake trigger a code-graph read records (MOTIR-12664). */
+export const CODE_GRAPH_READ_WAKE_TRIGGER = 'code-graph-read';
+
+/**
+ * Raise the code-graph API and hold until ECS reports its task running (MOTIR-12664).
+ * Core reaches the graph only through motir-ai, so the API is a hop core cannot
+ * address; waking it here is what lets the read that follows find it serving. A
+ * hold that does not answer is {@link MotirAiCodeGraphStartingError} — nothing is
+ * sent. Any other failure of the wake is logged and the read goes ahead, as the
+ * conversation wake does: a broken wake must not take reads down with it.
+ */
+async function wakeCodeGraphForRead(): Promise<void> {
+  try {
+    await wakeAndHold(CODE_GRAPH_READ_WAKE_TRIGGER, ['codegraph-api']);
+  } catch (err) {
+    if (err instanceof ServiceStartingError) {
+      throw new MotirAiCodeGraphStartingError(
+        'the code-graph service is starting and did not answer within the wake',
+        { cause: err },
+      );
+    }
+    console.warn('[motirAiClient] the code-graph wake failed; reading anyway', {
+      detail: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 export async function readCodeGraph(input: CodeGraphReadRequest): Promise<RawCodeGraphRead> {
   const { url, serviceToken } = config();
+  await wakeCodeGraphForRead();
   const res = await aiFetch(`${url}/v1/code-graph/read`, {
     method: 'POST',
     headers: authHeaders(serviceToken),

@@ -1,6 +1,7 @@
 import { isMotirAiAnswering, readCodeGraph, type RawCodeGraphRead } from '@/lib/ai/motirAiClient';
 import {
   MotirAiBadRequestError,
+  MotirAiCodeGraphStartingError,
   MotirAiCodeGraphUnavailableError,
   MotirAiConfigError,
   MotirAiError,
@@ -40,12 +41,17 @@ import type { ServiceContext } from '@/lib/workItems/serviceContext';
 //     them — so an absence read off a stale graph is never mistaken for one on the
 //     default branch. motir-ai holds no git credential and no head sha;
 //   - the BOUNDARY'S FAILURES, mapped to `graph_unavailable` with a reason code that
-//     names the service that failed — motir-ai or the code graph (MOTIR-12460).
+//     names the service that failed — motir-ai or the code graph (MOTIR-12460) —
+//     or `codegraph_starting` when the code-graph service was asleep and did not
+//     answer the wake `readCodeGraph` sends first (MOTIR-12664): retry shortly.
 //
 // ⚠️ NO RE-RENDERING. `ok.text` is the planner executor's bytes, and the story's
 // parity claim (the MCP agent reads what the hosted planner reads) rests on this
 // service passing it through untouched. The drift rides BESIDE it, as data; the
 // tool appends its note after those bytes, never inside them.
+
+/** The reason a read answers when the code-graph service was asleep and did not answer the wake (MOTIR-12664). */
+export const CODEGRAPH_STARTING_REASON = 'codegraph_starting';
 
 /** Match an agent's `repo` against the set: `owner/name` first, then the bare name. */
 function matchRepo(repo: string, repoSet: readonly string[]): string | null {
@@ -75,6 +81,9 @@ async function failureReason(err: unknown): Promise<string | null> {
   // argument it validated) — the caller must see it, not a soft state.
   if (err instanceof MotirAiBadRequestError) return null;
   if (err instanceof MotirAiConfigError) return 'ai_not_configured';
+  // The code-graph service was asleep and did not answer core's wake in time
+  // (MOTIR-12664): nothing was sent, so there is no motir-ai health to ask about.
+  if (err instanceof MotirAiCodeGraphStartingError) return CODEGRAPH_STARTING_REASON;
   if (err instanceof MotirAiCodeGraphUnavailableError) return 'codegraph_unavailable';
   if (err instanceof MotirAiTimeoutError) {
     return (await isMotirAiAnswering()) ? 'codegraph_timeout' : 'ai_unreachable';

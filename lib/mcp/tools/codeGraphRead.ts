@@ -7,7 +7,11 @@ import type {
   CodeGraphReadDTO,
   CodeGraphReadTool,
 } from '@/lib/dto/codeGraphRead';
-import { codeGraphReadService, type CodeGraphReadArgs } from '@/lib/services/codeGraphReadService';
+import {
+  CODEGRAPH_STARTING_REASON,
+  codeGraphReadService,
+  type CodeGraphReadArgs,
+} from '@/lib/services/codeGraphReadService';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import type { McpContextResolver } from '../context';
 import { toToolError, toolError, toolOk } from '../toolResult';
@@ -260,6 +264,11 @@ export function summarizeCodeGraphRead(dto: CodeGraphReadDTO): string {
     case 'invalid_cursor':
       return 'That cursor was not issued for this read. Re-run the query without `cursor`, or pass a cursor exactly as a page line printed it.';
     case 'graph_unavailable':
+      // The code-graph service was asleep and is starting (MOTIR-12664): the same
+      // call will answer once it is up, so say so instead of "retry later".
+      if (dto.reason === CODEGRAPH_STARTING_REASON) {
+        return `The code graph is starting up and could not answer yet (${dto.reason}). Nothing is wrong with the read — retry the same call in a few seconds.`;
+      }
       return `The code graph could not be read right now (${dto.reason}). This is a failure to ASK, not an answer — retry later, or read files with \`read_file\`.`;
   }
 }

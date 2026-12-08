@@ -1008,14 +1008,19 @@ describe('every call wakes conversation first, then sends once (MOTIR-12662)', (
 
   it.each([
     // A conversation-pool kind: a planning kind adds its own pool wake (MOTIR-12663).
-    ['submitJob', () => submitJob('ask_project', tenant, {}, actor)],
-    ['getJob', () => getJob('job_1', 'pj_1')],
-    ['cancelJob', () => cancelJob('job_1', 'pj_1')],
-    ['streamJob', () => streamJob('job_1', 'pj_1').next()],
-    ['getPreplanState', () => getPreplanState({ coreWorkspaceId: 'ws_1', coreProjectId: 'pj_1' })],
-    ['readCodeGraph', () => readCodeGraph({} as never)],
-    ['handOffCodeGraphIndex', () => handOffCodeGraphIndex({} as never)],
-  ])('%s passes through the wake: one wake, then one fetch', async (_name, call) => {
+    ['submitJob', () => submitJob('ask_project', tenant, {}, actor), 1],
+    ['getJob', () => getJob('job_1', 'pj_1'), 1],
+    ['cancelJob', () => cancelJob('job_1', 'pj_1'), 1],
+    ['streamJob', () => streamJob('job_1', 'pj_1').next(), 1],
+    [
+      'getPreplanState',
+      () => getPreplanState({ coreWorkspaceId: 'ws_1', coreProjectId: 'pj_1' }),
+      1,
+    ],
+    // The code-graph read wakes the code-graph API first (MOTIR-12664).
+    ['readCodeGraph', () => readCodeGraph({} as never), 2],
+    ['handOffCodeGraphIndex', () => handOffCodeGraphIndex({} as never), 1],
+  ])('%s passes through the wake: its wakes, then one fetch', async (_name, call, wakes) => {
     const order: string[] = [];
     wake.impl = () => {
       order.push('wake');
@@ -1029,7 +1034,7 @@ describe('every call wakes conversation first, then sends once (MOTIR-12662)', (
       }),
     );
     await Promise.resolve(call()).catch(() => undefined);
-    expect(order).toEqual(['wake', 'fetch']);
+    expect(order).toEqual([...Array<string>(wakes).fill('wake'), 'fetch']);
   });
 
   it('the file has ONE fetch call site, inside sendToMotirAi, so nothing can bypass the wake', () => {

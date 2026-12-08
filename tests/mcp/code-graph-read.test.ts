@@ -1,4 +1,28 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// THE CODE-GRAPH WAKE (MOTIR-12664). By default the REAL hold runs: no wake map is
+// set here, so every service is not configured and a read behaves exactly as it
+// did before the wake existed. The wake's own cases swap `wake.impl` for a fake,
+// and every call is recorded with how many motir-ai reads had been made by then.
+const wake = vi.hoisted(() => ({
+  impl: null as null | ((trigger: string, services: readonly string[]) => Promise<void>),
+  calls: [] as { trigger: string; services: readonly string[]; readsBefore: number }[],
+  readsSoFar: (): number => 0,
+}));
+vi.mock('@/lib/services/serviceWakeHoldService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/services/serviceWakeHoldService')>();
+  return {
+    ...actual,
+    wakeAndHold: (
+      trigger: string,
+      services: Parameters<typeof actual.wakeAndHold>[1],
+      deps?: Parameters<typeof actual.wakeAndHold>[2],
+    ) => {
+      wake.calls.push({ trigger, services, readsBefore: wake.readsSoFar() });
+      return wake.impl ? wake.impl(trigger, services) : actual.wakeAndHold(trigger, services, deps);
+    },
+  };
+});
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -17,7 +41,14 @@ import {
   CODE_GREP_TOOL_NAME,
   CODE_SEARCH_TOOL_NAME,
 } from '@/lib/mcp/tools/codeGraphRead';
-import { MOTIR_AI_REQUEST_TIMEOUT_MS } from '@/lib/ai/motirAiClient';
+import {
+  CODE_GRAPH_READ_WAKE_TRIGGER,
+  MOTIR_AI_REQUEST_TIMEOUT_MS,
+  MOTIR_AI_WAKE_TRIGGER,
+  readCodeGraph,
+} from '@/lib/ai/motirAiClient';
+import { MotirAiCodeGraphStartingError, MotirAiUnavailableError } from '@/lib/ai/errors';
+import { ServiceStartingError } from '@/lib/serviceWake/errors';
 import { githubInstallationService } from '@/lib/services/githubInstallationService';
 import { _resetChangedFilesCache } from '@/lib/services/repoChangesService';
 import { codeGraphReadDriftService } from '@/lib/services/codeGraphReadDriftService';
@@ -130,6 +161,9 @@ let fx: WorkItemFixture;
 beforeEach(async () => {
   await truncateAuthTables();
   aiCalls.length = 0;
+  wake.impl = null;
+  wake.calls.length = 0;
+  wake.readsSoFar = () => aiCalls.length;
   aiReply = () => okText({ state: 'ok', text: 'unset' });
   healthReply = () => okText({ status: 'ok' });
   healthCalls = 0;
@@ -1232,4 +1266,191 @@ describe('grep for the name, explore it exactly, search as the fallback (MOTIR-1
       expect(aiCalls).toEqual([]);
     },
   );
+});
+
+describe('a code-graph read wakes the code-graph service first (MOTIR-12664)', () => {
+  const READS = [
+    [CODE_EXPLORE_TOOL_NAME, { query: 'readFile' }],
+    [CODE_SEARCH_TOOL_NAME, { query: 'readFile' }],
+    [CODE_GREP_TOOL_NAME, { pattern: 'readFile' }],
+    [CODE_CALLERS_TOOL_NAME, { nodeId: `${OWNER}/motir-core::function:readFile` }],
+    [CODE_CALLEES_TOOL_NAME, { nodeId: `${OWNER}/motir-core::function:readFile` }],
+  ] as const;
+
+  /** The code-graph wakes recorded, as `[readsBefore]` — each wake's place before the reads. */
+  const graphWakes = () => wake.calls.filter((c) => c.trigger === CODE_GRAPH_READ_WAKE_TRIGGER);
+
+  it('readCodeGraph wakes codegraph-api with the code-graph-read label, then sends the read once', async () => {
+    wake.impl = () => Promise.resolve();
+    aiReply = () => okText({ state: 'ok', text: 'the definition' });
+
+    const answer = await readCodeGraph({
+      coreWorkspaceId: fx.workspaceId,
+      coreProjectId: fx.projectId,
+      tool: 'code_explore',
+      repoRefs: SET,
+      args: { query: 'readFile' },
+    } as Parameters<typeof readCodeGraph>[0]);
+
+    expect(answer).toEqual({ state: 'ok', text: 'the definition' });
+    expect(CODE_GRAPH_READ_WAKE_TRIGGER).toBe('code-graph-read');
+    // The code-graph wake, then the client's conversation wake, both before the one read.
+    expect(wake.calls).toEqual([
+      { trigger: 'code-graph-read', services: ['codegraph-api'], readsBefore: 0 },
+      { trigger: MOTIR_AI_WAKE_TRIGGER, services: ['conversation'], readsBefore: 0 },
+    ]);
+    expect(aiCalls).toHaveLength(1);
+  });
+
+  it.each(READS)(
+    '%s waits out a slow wake and answers ok with the executor’s text, never graph_unavailable',
+    async (name, args) => {
+      let answered = false;
+      wake.impl = (trigger) =>
+        trigger === CODE_GRAPH_READ_WAKE_TRIGGER
+          ? new Promise<void>((resolve) =>
+              setTimeout(() => {
+                answered = true;
+                resolve();
+              }, 50),
+            )
+          : Promise.resolve();
+      aiReply = () => {
+        // The read is sent only once the wake has answered.
+        expect(answered).toBe(true);
+        return okText({ state: 'ok', text: `${name} text` });
+      };
+
+      const res = await callTool(name, fx.ctx, { projectKey: fx.projectIdentifier, ...args });
+
+      expect(dtoOf(res)).toMatchObject({ state: 'ok', text: `${name} text` });
+      expect(graphWakes()).toEqual([
+        { trigger: 'code-graph-read', services: ['codegraph-api'], readsBefore: 0 },
+      ]);
+      expect(aiCalls).toHaveLength(1);
+    },
+  );
+
+  it('a wake that does not answer is MotirAiCodeGraphStartingError from readCodeGraph, and nothing is sent', async () => {
+    const starting = new ServiceStartingError('codegraph-api', 'code-graph-read', 90_000);
+    wake.impl = () => Promise.reject(starting);
+
+    const err = await readCodeGraph({
+      coreWorkspaceId: fx.workspaceId,
+      coreProjectId: fx.projectId,
+      tool: 'code_explore',
+      repoRefs: SET,
+      args: { query: 'q' },
+    } as Parameters<typeof readCodeGraph>[0]).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(MotirAiCodeGraphStartingError);
+    expect(err).toBeInstanceOf(MotirAiUnavailableError);
+    expect((err as Error).cause).toBe(starting);
+    expect(aiCalls).toEqual([]);
+  });
+
+  it('the tool answers graph_unavailable codegraph_starting, not an error, with no health probe and a retry sentence', async () => {
+    wake.impl = () =>
+      Promise.reject(new ServiceStartingError('codegraph-api', 'code-graph-read', 90_000));
+
+    const res = await callTool(CODE_EXPLORE_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      query: 'q',
+    });
+
+    expect(res.isError).toBeFalsy();
+    expect(dtoOf(res)).toEqual({ state: 'graph_unavailable', reason: 'codegraph_starting' });
+    expect(summaryOf(res)).toBe(
+      'The code graph is starting up and could not answer yet (codegraph_starting). Nothing is wrong with the read — retry the same call in a few seconds.',
+    );
+    expect(healthCalls).toBe(0);
+    expect(aiCalls).toEqual([]);
+  });
+
+  it('every other reason keeps its existing sentence', async () => {
+    aiReply = () => new Response('{}', { status: 502 });
+    const res = await callTool(CODE_EXPLORE_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      query: 'q',
+    });
+    expect(dtoOf(res)).toEqual({ state: 'graph_unavailable', reason: 'ai_unreachable' });
+    expect(summaryOf(res)).toBe(
+      'The code graph could not be read right now (ai_unreachable). This is a failure to ASK, not an answer — retry later, or read files with `read_file`.',
+    );
+  });
+
+  it.each([
+    ['an Error', new Error('ECS said no'), 'ECS said no'],
+    ['a non-Error', 'throttled', 'throttled'],
+  ])(
+    'any other wake failure (%s) is logged once and the read still goes ahead',
+    async (_label, failure, detail) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      wake.impl = (trigger) =>
+        trigger === CODE_GRAPH_READ_WAKE_TRIGGER ? Promise.reject(failure) : Promise.resolve();
+      aiReply = () => okText({ state: 'ok', text: 'read anyway' });
+
+      const res = await callTool(CODE_SEARCH_TOOL_NAME, fx.ctx, {
+        projectKey: fx.projectIdentifier,
+        query: 'q',
+      });
+
+      expect(dtoOf(res)).toMatchObject({ state: 'ok', text: 'read anyway' });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        '[motirAiClient] the code-graph wake failed; reading anyway',
+        { detail },
+      );
+      expect(aiCalls).toHaveLength(1);
+    },
+  );
+
+  it('a read core refuses first wakes nothing: no ai:plan, no repository, a repo outside the set', async () => {
+    wake.impl = () => Promise.reject(new Error('a refused read must not wake'));
+
+    const denied = await callTool(
+      CODE_EXPLORE_TOOL_NAME,
+      fx.ctx,
+      { projectKey: fx.projectIdentifier, query: 'q' },
+      GRANTABLE_PERMISSIONS.filter((k) => k !== 'ai:plan'),
+    );
+    expect(denied.isError).toBe(true);
+
+    const bare = await makeWorkItemFixture({ name: 'Bare', identifier: 'BARE' });
+    const none = await callTool(CODE_SEARCH_TOOL_NAME, bare.ctx, {
+      projectKey: bare.projectIdentifier,
+      query: 'q',
+    });
+    expect(dtoOf(none)).toEqual({ state: 'no_repositories' });
+
+    const outside = await callTool(CODE_EXPLORE_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      query: 'q',
+      repo: 'someone/else',
+    });
+    expect(dtoOf(outside)).toMatchObject({ state: 'repo_not_in_set' });
+
+    expect(wake.calls).toEqual([]);
+    expect(aiCalls).toEqual([]);
+  });
+
+  it.each([
+    ['no wake map at all', undefined],
+    ['a wake map that omits codegraph-api', JSON.stringify({ relay: 'motir-relay' })],
+  ])('with %s, the real wake is a no-op and the read answers as before', async (_label, map) => {
+    if (map !== undefined) {
+      vi.stubEnv('MOTIR_ECS_CLUSTER', 'motir-test');
+      vi.stubEnv('MOTIR_WAKE_SERVICES', map);
+    }
+    aiReply = () => okText({ state: 'ok', text: 'as before' });
+
+    const res = await callTool(CODE_EXPLORE_TOOL_NAME, fx.ctx, {
+      projectKey: fx.projectIdentifier,
+      query: 'q',
+    });
+
+    expect(dtoOf(res)).toEqual({ state: 'ok', text: 'as before', commits: [] });
+    expect(graphWakes()).toHaveLength(1);
+    expect(aiCalls).toHaveLength(1);
+  });
 });
