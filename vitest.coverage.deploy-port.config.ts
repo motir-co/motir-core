@@ -176,6 +176,8 @@ export default defineConfig({
       // MOTIR-10030 — the release service's four errors and the extracted
       // repository access it reads the manifest through.
       'tests/hosting/productionReleaseService.test.ts',
+      // MOTIR-12661 — the release's gateway-app raise, in the same file.
+      'tests/hosting/productionReleaseWake.test.ts',
       'tests/hosting/hostedRepositoryAccessService.test.ts',
       // MOTIR-10033 — the release status post's error.
       'tests/hosting/releaseDeploymentStatus.test.ts',
