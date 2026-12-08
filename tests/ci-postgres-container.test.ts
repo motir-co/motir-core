@@ -18,9 +18,16 @@ const workflowFiles = readdirSync(WORKFLOWS_DIR).filter((f) => /\.ya?ml$/.test(f
 
 /** The `image-tag` input's `default:` in the composite action. */
 function actionImageTag(action: string): string {
-  const match = /^ {2}image-tag:\n(?: {4}.*\n|\s*\n)*? {4}default:\s*(\S+)\s*$/m.exec(action);
-  if (!match) throw new Error('the postgres action declares no `image-tag` default');
-  return match[1]!;
+  // Line by line rather than one multi-line pattern: the input's body is every
+  // line indented deeper than its two-space key, up to the next key.
+  const lines = action.split('\n');
+  const start = lines.indexOf('  image-tag:');
+  for (const line of start === -1 ? [] : lines.slice(start + 1)) {
+    if (/^ {0,3}\S/.test(line)) break;
+    const value = /^ {4}default:[ \t]*(\S+)[ \t]*$/.exec(line)?.[1];
+    if (value) return value;
+  }
+  throw new Error('the postgres action declares no `image-tag` default');
 }
 
 function escapeRegExp(text: string): string {
