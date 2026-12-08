@@ -256,16 +256,31 @@ RUN apt-get update \
 #                  cause. A debugging database that invents eleven failures is
 #                  worse than no database.
 #
-# Versions read from apt.postgresql.org's bookworm-pgdg Packages index on
-# 2026-11-02 and pinned exactly; both published architectures carry the same
-# versions, so the arm64 leg cannot diverge. pgvector 0.8.7 was what CI's
-# floating `pgvector/pgvector:pg18` shipped then; CI now pins production's exact
-# `0.8.2-pg18` (MOTIR-12673), so this pin no longer matches it (MOTIR-12677):
-#   curl -fsSL https://apt.postgresql.org/pub/repos/apt/dists/bookworm-pgdg/main/binary-$arch/Packages.gz \
-#     | gunzip | awk '/^Package: (postgresql-18|postgresql-18-pgvector)$/{p=$2} /^Version:/{if(p){print p" "$2; p=""}}'
+# Versions pinned exactly; both published architectures carry the same
+# versions, so the arm64 leg cannot diverge. PG_VERSION was read from
+# apt.postgresql.org's bookworm-pgdg Packages index on 2026-11-02.
+#
+# ⚠️ THE pgvector VERSION IS PRODUCTION'S TOO, AND CI'S. Amazon RDS for
+# PostgreSQL 18.6 ships pgvector 0.8.2 (AWS's "Extension versions for Amazon RDS
+# for PostgreSQL" table), and `.github/actions/postgres` (`image-tag`) plus
+# `docker-compose.yml` pin `pgvector/pgvector:0.8.2-pg18` to match (MOTIR-12673).
+# This pin once read 0.8.7 — CI's FLOATING `pg18` tag on 2026-11-02, not
+# production — which let an HNSW or ranking behaviour that differs between the
+# two releases reproduce here and not there (MOTIR-12677).
+# `packages/cli/test/sandbox.test.ts` holds this release equal to the action's
+# `image-tag`, so the two move in one change or not at all.
+#
+# The main pgdg repository keeps only the NEWEST builds of a package, so an
+# older release such as 0.8.2 is served by its ARCHIVE repository,
+# apt-archive.postgresql.org (same signing key, every build ever published).
+# Both sources are configured below; with every package pinned to an exact
+# version, apt takes each from whichever repository carries it, and the build
+# keeps resolving after the main repository drops a pinned build. Read with:
+#   curl -fsSL https://apt-archive.postgresql.org/pub/repos/apt/dists/bookworm-pgdg-archive/main/binary-$arch/Packages.bz2 \
+#     | bunzip2 | awk '/^Package: (postgresql-18|postgresql-18-pgvector)$/{p=$2} /^Version:/{if(p){print p" "$2; p=""}}'
 ARG PG_MAJOR=18
 ARG PG_VERSION=18.6-1.pgdg12+2
-ARG PGVECTOR_VERSION=0.8.7-1.pgdg12+1
+ARG PGVECTOR_VERSION=0.8.2-1.pgdg12+1
 # The cluster lives outside /var/lib/postgresql so it is plainly not Debian's.
 # `create_main_cluster = false` below stops postgresql-common making one at all:
 # its cluster is initialised under the SYSTEM locale, which is exactly the
@@ -282,8 +297,10 @@ RUN set -eux; \
         https://www.postgresql.org/media/keys/ACCC4CF8.asc \
         -o /etc/apt/keyrings/pgdg.asc; \
     chmod go+r /etc/apt/keyrings/pgdg.asc; \
-    echo "deb [signed-by=/etc/apt/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" \
-        > /etc/apt/sources.list.d/pgdg.list; \
+    { \
+        echo "deb [signed-by=/etc/apt/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main"; \
+        echo "deb [signed-by=/etc/apt/keyrings/pgdg.asc] https://apt-archive.postgresql.org/pub/repos/apt bookworm-pgdg-archive main"; \
+    } > /etc/apt/sources.list.d/pgdg.list; \
     mkdir -p /etc/postgresql-common; \
     echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf; \
     apt-get update; \
