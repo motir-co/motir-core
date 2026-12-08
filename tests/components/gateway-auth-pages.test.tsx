@@ -207,11 +207,11 @@ describe('sign-in with the gateway’s request', () => {
     await waitFor(() => expect(navigations).toEqual([RETURN]));
   });
 
-  it('with no return address a suspended passkey or two-factor sign-in stays here as today', async () => {
+  it('with no return address a suspended passkey or two-factor sign-in stays here and shows the suspension message', async () => {
     signInPasskey.mockResolvedValue({ error: { code: 'ACCOUNT_SUSPENDED', status: 403 } });
     renderWithIntl(<SignInCard />);
     fireEvent.click(screen.getByRole('button', { name: AUTH.passkey.signIn }));
-    expect(await screen.findByText(AUTH.passkey.noMatch)).toBeTruthy();
+    expect(await screen.findByText(AUTH.accountSuspended)).toBeTruthy();
     cleanup();
 
     signInEmail.mockResolvedValue({
@@ -224,7 +224,7 @@ describe('sign-in with the gateway’s request', () => {
     const code = await screen.findByLabelText(AUTH.twoFactor.codeLabel);
     fireEvent.change(code, { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: AUTH.twoFactor.verify }));
-    expect(await screen.findByText(AUTH.twoFactor.errors.totp)).toBeTruthy();
+    expect(await screen.findByText(AUTH.accountSuspended)).toBeTruthy();
     expect(navigations).toEqual([]);
   });
 
