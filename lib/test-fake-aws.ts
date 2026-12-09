@@ -321,6 +321,12 @@ export function createFileBackedEc2(
       };
     },
 
+    // The lane launches no Spot instance, so it holds no Spot request: EC2
+    // answers an id it does not know with this code (MOTIR-12751).
+    async describeSpotInstanceRequests() {
+      return fail('InvalidSpotInstanceRequestID.NotFound');
+    },
+
     async terminateInstances(instanceIds) {
       const known = readAccount(path, shard);
       for (const id of instanceIds) {

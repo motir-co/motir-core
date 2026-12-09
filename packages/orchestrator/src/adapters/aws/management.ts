@@ -1960,7 +1960,9 @@ export function awsRunnerPolicyDocument(input: {
       {
         // `DescribeImages` reads the pinned runner AMI's name, which carries the
         // commit it was built from, for the daily health check's freshness step
-        // (MOTIR-10395). Like the others it takes no resource-level permission.
+        // (MOTIR-10395). `DescribeSpotInstanceRequests` reads whether EC2
+        // interrupted a Spot runner whose VM powered itself off first
+        // (MOTIR-12751). Like the others they take no resource-level permission.
         Sid: 'Describe',
         Effect: 'Allow',
         Action: [
@@ -1968,6 +1970,7 @@ export function awsRunnerPolicyDocument(input: {
           'ec2:DescribeSubnets',
           'ec2:DescribeSecurityGroups',
           'ec2:DescribeImages',
+          'ec2:DescribeSpotInstanceRequests',
         ],
         Resource: '*',
       },
