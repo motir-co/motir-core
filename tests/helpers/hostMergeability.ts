@@ -36,3 +36,26 @@ export async function hostAnswersCleanAt(
     spy.mockRestore();
   }
 }
+
+/**
+ * The host answers CLEAN for a pull request the test just OPENED at `headSha`
+ * (MOTIR-12747), resolving its workspace from the mirror row the `opened` delivery wrote.
+ *
+ * An `opened` / `reopened` delivery that names its head commit marks the reading pending
+ * there and enqueues the same `pull-request/head-moved` re-read a push does, so a test
+ * that opens a pull request and then expects its green to promote must first let the
+ * host say the new head merges — exactly as production does. For a suite whose open
+ * helper does not have the workspace in hand.
+ */
+export async function hostAnswersCleanOnOpen(
+  number: number,
+  headSha: string,
+  /** The repository's name, where several repositories carry this number. */
+  repoName?: string,
+): Promise<void> {
+  const pr = await adminDb.githubPullRequest.findFirstOrThrow({
+    where: { number, ...(repoName ? { repo: { name: repoName } } : {}) },
+    select: { repo: { select: { workspaceId: true, name: true } } },
+  });
+  await hostAnswersCleanAt(pr.repo.workspaceId, number, headSha, pr.repo.name);
+}

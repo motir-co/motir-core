@@ -42,7 +42,7 @@ import type { MergeChangeRequestResult } from '@/lib/git/types';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables, truncateJobRuns } from '../helpers/db';
 import { grantPaidAiPlan } from '../helpers/paidAiPlan';
-import { hostAnswersCleanAt } from '../helpers/hostMergeability';
+import { hostAnswersCleanAt, hostAnswersCleanOnOpen } from '../helpers/hostMergeability';
 import { linkPrByIdentifier } from '../helpers/prLink';
 import { addToProjectAs } from '../helpers/workspaceRoleFixtures';
 import { pressReview } from '../helpers/reviewRequest';
@@ -357,6 +357,9 @@ async function openPr(t: Tenant, identifier: string, number: number, author = au
     'pull_request',
     pullRequestPayload(t, 'opened', number, headRef, 'sha-a', author),
   );
+  // The `opened` delivery asks the host whether the new head merges (MOTIR-12747), and a
+  // green build waits on that answer: the host says it does.
+  await hostAnswersCleanOnOpen(number, 'sha-a', t.repo);
 }
 
 const ci = (t: Tenant, headSha: string, number: number) =>

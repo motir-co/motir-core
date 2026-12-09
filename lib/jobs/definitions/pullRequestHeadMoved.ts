@@ -2,7 +2,9 @@ import { defineJob } from '../defineJob';
 import type { PullRequestHeadMovedData } from '../types';
 import { BASE_MOVED_RETRY_WAITS_MS } from './pullRequestBaseMoved';
 
-// THE HEAD-PUSH MERGEABILITY RE-READ (MOTIR-7063) — one run per `synchronize`. The
+// THE HEAD-PUSH MERGEABILITY RE-READ (MOTIR-7063) — one run per `synchronize`, and one per
+// `opened` / `reopened` (MOTIR-12747: a NEW head on a base that already moved is the same
+// question, asked by the same run, with the occasion appended to its idempotency key). The
 // base-branch re-read (`pull-request/base-moved`) asks about every pull request on a base
 // that moved; this asks about the ONE pull request whose own head moved, because a head
 // pushed onto a base that has already moved past it conflicts with no event on the base
@@ -18,8 +20,8 @@ import { BASE_MOVED_RETRY_WAITS_MS } from './pullRequestBaseMoved';
 // ⚠️ EVERY HOST READ IS INSIDE A `step.run`, for the base-branch job's reason: a resumed
 // run re-executes the handler and serves completed steps from their memo.
 //
-// `idempotency` on `<pullRequestId>:<headSha>`: a redelivered push for the same head
-// enqueues nothing new. `retryPolicy: 'idempotent'` because a pass is safe to repeat —
+// `idempotency` on `<pullRequestId>:<headSha>` (plus `:opened` / `:reopened:<updated_at>` for
+// a new pull request): a redelivered push for the same head enqueues nothing new. `retryPolicy: 'idempotent'` because a pass is safe to repeat —
 // a stored reading is overwritten with the same answer, a withdrawn gate matches
 // nothing, a promoted card is no longer at Implemented, and the gate re-derivation
 // raises only what is missing.

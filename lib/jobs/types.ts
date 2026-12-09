@@ -1110,7 +1110,10 @@ export interface PullRequestHeadMovedData {
   number: number;
   /** The head the push delivered — the one the pending reading is owed at. */
   headSha: string;
-  /** `<pullRequestId>:<headSha>` — a redelivered push for the same head enqueues nothing new. */
+  /** `<pullRequestId>:<headSha>` for a push — a redelivered push for the same head enqueues
+   *  nothing new. An `opened` / `reopened` delivery appends its occasion
+   *  (`:opened`, `:reopened:<updated_at>`; MOTIR-12747), so a reopen at an unchanged head is
+   *  asked again while a redelivery of the same event is not. */
   idempotencyKey: string;
 }
 

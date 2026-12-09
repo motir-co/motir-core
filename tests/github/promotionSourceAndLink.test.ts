@@ -14,6 +14,7 @@ import { getGitProvider } from '@/lib/git';
 import type { GitProvider } from '@/lib/git/provider';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
+import { hostAnswersCleanOnOpen } from '../helpers/hostMergeability';
 import { linkPrByIdentifier } from '../helpers/prLink';
 
 // Bug MOTIR-12094 — CI GREEN PROMOTED ONLY CARDS AT `implemented`, AND LINKING A GREEN
@@ -164,6 +165,9 @@ async function opened(number: number, draft = false) {
       user: { id: 4242 },
     },
   });
+  // The `opened` delivery asks the host whether the new head merges (MOTIR-12747), and a
+  // green build waits on that answer: the host says it does.
+  await hostAnswersCleanOnOpen(number, SHA);
 }
 
 /** A terminal check-suite verdict at `headSha` for pull request `number`. */
