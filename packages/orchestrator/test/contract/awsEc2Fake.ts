@@ -7,6 +7,7 @@ import {
   type Ec2Image,
   type Ec2Instance,
   type Ec2InternetGateway,
+  type Ec2SpotInstanceRequest,
   type Ec2RouteTable,
   type Ec2RunInstanceInput,
   type Ec2SecurityGroup,
@@ -156,6 +157,8 @@ export class AwsEc2Fake implements Ec2Api {
   private readonly failures = new Map<string, string>();
   /** Each instance's serial console, as GetConsoleOutput reads it. */
   readonly consoles = new Map<string, string>();
+  /** The one-time Spot request each Spot launch made, by request id (MOTIR-12751). */
+  readonly spotRequests = new Map<string, Ec2SpotInstanceRequest>();
 
   /**
    * EC2'S EVENTUAL CONSISTENCY for an instance it has just made (MOTIR-10826):
@@ -188,6 +191,7 @@ export class AwsEc2Fake implements Ec2Api {
       this.userData,
       this.ingressRules,
       this.consoles,
+      this.spotRequests,
     ]) {
       map.clear();
     }
@@ -328,13 +332,32 @@ export class AwsEc2Fake implements Ec2Api {
   }
 
   /** The VM powers itself off: `stopped` or `terminated`, as its launch asked. */
-  powerOff(instanceId: string): void {
+  powerOff(instanceId: string, { holdShuttingDown = false } = {}): void {
     const behaviour = this.instance(instanceId).request.instanceInitiatedShutdownBehavior;
     this.setState(
       instanceId,
-      behaviour === 'stop' ? 'stopped' : 'terminated',
+      behaviour === 'stop' ? 'stopped' : holdShuttingDown ? 'shutting-down' : 'terminated',
       'Client.InstanceInitiatedShutdown: Instance initiated shutdown',
+      INSTANCE_INITIATED_CODE,
     );
+  }
+
+  /**
+   * EC2 issues a Spot INTERRUPTION NOTICE (MOTIR-12751): with terminate
+   * behaviour it sets the instance's Spot request to
+   * `instance-terminated-no-capacity` at once, while the instance still runs
+   * for its two minutes. What ends the instance is a separate step — EC2's own
+   * termination ({@link reclaimSpot}) or the VM powering itself off first
+   * ({@link powerOff}), which is what leaves `Client.InstanceInitiatedShutdown`.
+   */
+  noticeSpotInterruption(instanceId: string, statusCode = 'instance-terminated-no-capacity'): void {
+    const requestId = this.instance(instanceId).spotInstanceRequestId;
+    if (!requestId) throw new Error(`${instanceId} is not a Spot instance`);
+    this.spotRequests.set(requestId, {
+      ...this.spotRequests.get(requestId)!,
+      state: 'closed',
+      statusCode,
+    });
   }
 
   /** The instance's VM powers off with `terminate` behaviour — a finished job. */
@@ -347,6 +370,18 @@ export class AwsEc2Fake implements Ec2Api {
    *  `code` is EC2's structured `StateReason.Code` for the move (MOTIR-11728);
    *  omitted, the instance carries none. */
   setState(instanceId: string, state: string, reason: string | null = null, code?: string): void {
+    // A Spot instance that ends while its request still reads `fulfilled` ended
+    // by a user's hand, as EC2 records it; an interruption notice already moved
+    // its request on, and nothing after it moves the request back.
+    const requestId = this.instance(instanceId).spotInstanceRequestId;
+    const request = requestId ? this.spotRequests.get(requestId) : undefined;
+    if (request?.statusCode === 'fulfilled' && ['shutting-down', 'terminated'].includes(state)) {
+      this.spotRequests.set(request.spotInstanceRequestId, {
+        ...request,
+        state: 'closed',
+        statusCode: 'instance-terminated-by-user',
+      });
+    }
     const {
       publicIpAddress,
       stateReasonCode: _previousCode,
@@ -374,6 +409,11 @@ export class AwsEc2Fake implements Ec2Api {
     { holdShuttingDown = false, code = SPOT_TERMINATION_CODE } = {},
   ): void {
     const reason = 'Server.SpotInstanceTermination: Spot instance termination';
+    // A real reclaim's notice precedes it (MOTIR-12751); any other code is some
+    // other end, which leaves the request to read as a user's.
+    if (code === SPOT_TERMINATION_CODE && this.instance(instanceId).spotInstanceRequestId) {
+      this.noticeSpotInterruption(instanceId);
+    }
     if (holdShuttingDown) {
       this.setState(instanceId, 'shutting-down', reason, code);
       return;
@@ -706,6 +746,17 @@ export class AwsEc2Fake implements Ec2Api {
       throw new Ec2ApiError(code, status, status >= 500);
     }
     const instanceId = this.nextId('i');
+    // A Spot launch through RunInstances makes a one-time Spot request
+    // (MOTIR-12751), which DescribeInstances names on the instance.
+    const spotInstanceRequestId = market === 'spot' ? this.nextId('sir') : undefined;
+    if (spotInstanceRequestId) {
+      this.spotRequests.set(spotInstanceRequestId, {
+        spotInstanceRequestId,
+        state: 'active',
+        statusCode: 'fulfilled',
+        instanceId,
+      });
+    }
     const volumes = input.blockDeviceMappings.map((mapping) => {
       const volumeId = this.nextId('vol');
       this.volumes.set(volumeId, {
@@ -730,6 +781,7 @@ export class AwsEc2Fake implements Ec2Api {
       availabilityZone: subnet.availabilityZone,
       // EC2 reports a Spot launch's lifecycle on every describe (MOTIR-11728).
       ...(market === 'spot' ? { instanceLifecycle: 'spot' } : {}),
+      ...(spotInstanceRequestId ? { spotInstanceRequestId } : {}),
       tags: [...input.tags],
       ...(volumes.length > 0 ? { volumes } : {}),
       request: input,
@@ -796,6 +848,15 @@ export class AwsEc2Fake implements Ec2Api {
       instances: matching.slice(start, end),
       nextToken: end < matching.length ? String(end) : null,
     };
+  }
+
+  async describeSpotInstanceRequests(requestIds: readonly string[]) {
+    this.record('describeSpotInstanceRequests', requestIds);
+    return requestIds.map((id) => {
+      const request = this.spotRequests.get(id);
+      if (!request) throw new Ec2ApiError('InvalidSpotInstanceRequestID.NotFound', 400, false);
+      return { ...request };
+    });
   }
 
   async terminateInstances(instanceIds: readonly string[]) {
@@ -979,6 +1040,9 @@ export class AwsEc2Fake implements Ec2Api {
 
 /** EC2's `StateReason.Code` for a Spot reclaim (MOTIR-11728). */
 export const SPOT_TERMINATION_CODE = 'Server.SpotInstanceTermination';
+
+/** EC2's `StateReason.Code` for a VM that powered itself off (MOTIR-12751). */
+export const INSTANCE_INITIATED_CODE = 'Client.InstanceInitiatedShutdown';
 
 /** EC2's `StateReason.Code` for a terminate sent through the API. */
 export const USER_INITIATED_CODE = 'Client.UserInitiatedShutdown';

@@ -110,17 +110,55 @@ const SPOT_TERMINATION_CODE = 'Server.SpotInstanceTermination';
 const SPOT_LIFECYCLE = 'spot';
 
 /**
- * Whether EC2 RECLAIMED this instance for Spot capacity (MOTIR-11728): it was a
- * Spot instance AND its state-reason code is the Spot termination code. Read
- * from the structured fields only, never from the free-text reason; our own
- * terminate (`Client.UserInitiatedShutdown`), a health check, or an on-demand
- * instance never qualify. Only a `shutting-down` or `terminated` instance can be.
+ * The Spot request `Status.Code`s that mean EC2 ITSELF interrupted the instance
+ * (MOTIR-12751) — capacity, price, a launch-group constraint, or an AWS FIS
+ * interruption experiment, which exists to rehearse exactly this. EC2 writes the
+ * code AT THE INTERRUPTION NOTICE, two minutes before it terminates the
+ * instance: "the status is immediately set to `instance-terminated-no-capacity`
+ * (it is not set to `marked-for-termination`)". So it holds whoever powers the
+ * VM off first — unlike the instance's state reason, which a guest that powers
+ * itself off inside those two minutes turns into
+ * `Client.InstanceInitiatedShutdown`. `instance-terminated-by-user` (our own
+ * terminate, or a VM that powered off at the end of its job),
+ * `-by-service` and `-by-schedule` are not interruptions and are absent.
+ * https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-request-status.html
+ * https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-instances-request-status-lifecycle.html
  */
-function reclaimedBySpot(instance: Ec2Instance): boolean {
+export const AWS_SPOT_INTERRUPTION_STATUS_CODES: ReadonlySet<string> = new Set([
+  'marked-for-termination',
+  'instance-terminated-no-capacity',
+  'instance-terminated-by-price',
+  'instance-terminated-capacity-oversubscribed',
+  'instance-terminated-launch-group-constraint',
+  'instance-terminated-by-experiment',
+]);
+
+/**
+ * Whether the instance's own record says EC2 RECLAIMED it for Spot capacity
+ * (MOTIR-11728): it was a Spot instance AND its state-reason code is the Spot
+ * termination code. Read from the structured fields only, never from the
+ * free-text reason; our own terminate (`Client.UserInitiatedShutdown`), a health
+ * check, or an on-demand instance never qualify.
+ *
+ * ⚠️ NOT THE WHOLE ANSWER (MOTIR-12751). A reclaim shuts the guest down, the
+ * runner unit's `ExecStopPost` powers the VM off, and when that power-off lands
+ * before EC2's own termination the state reason reads
+ * `Client.InstanceInitiatedShutdown` — 16 of 26 reclaims on 2026-12-09. A Spot
+ * instance that ended with any other code is therefore asked about its Spot
+ * REQUEST ({@link AWS_SPOT_INTERRUPTION_STATUS_CODES}) before it is called a
+ * finished job; see `reclaimed` in the adapter.
+ */
+function reclaimedByStateReason(instance: Ec2Instance): boolean {
+  return instance.stateReasonCode === SPOT_TERMINATION_CODE;
+}
+
+/** A Spot instance that has ended — the only kind that can have been reclaimed.
+ *  Only a `shutting-down` or `terminated` instance can be: the runner launches
+ *  with `InstanceInitiatedShutdownBehavior: terminate`, so it never stops. */
+function endedSpot(instance: Ec2Instance): boolean {
   return (
     (instance.state === 'terminated' || instance.state === 'shutting-down') &&
-    instance.instanceLifecycle === SPOT_LIFECYCLE &&
-    instance.stateReasonCode === SPOT_TERMINATION_CODE
+    instance.instanceLifecycle === SPOT_LIFECYCLE
   );
 }
 
@@ -575,6 +613,44 @@ export function createAwsOrchestrator(config: AwsOrchestratorConfig): ContainerO
     }
   }
 
+  /**
+   * Whether EC2 reclaimed this instance for Spot capacity (MOTIR-11728,
+   * MOTIR-12751): an ended Spot instance whose state reason is the Spot
+   * termination code, or — when the VM powered itself off first and the reason
+   * reads as its own shutdown — whose Spot REQUEST carries an interruption
+   * status. The request is read only for an ended Spot instance without the
+   * code, so an on-demand instance, a live one and the common reclaim cost no
+   * extra call.
+   *
+   * ⚠️ A FAILED READ IS "NOT KNOWN", NEVER A THROW. The status read is what
+   * supervision polls; a refusal here (an account whose runner role does not
+   * hold `ec2:DescribeSpotInstanceRequests` yet, a request EC2 has forgotten, a
+   * blip) must not turn a container that ended into a read failure. It answers
+   * what the instance's own record says — the pre-MOTIR-12751 verdict — and
+   * says so in the log.
+   */
+  async function reclaimed(instance: Ec2Instance): Promise<boolean> {
+    if (!endedSpot(instance)) return false;
+    if (reclaimedByStateReason(instance)) return true;
+    const requestId = instance.spotInstanceRequestId;
+    if (!requestId) return false;
+    try {
+      const [request] = await ec2.describeSpotInstanceRequests([requestId]);
+      return !!request?.statusCode && AWS_SPOT_INTERRUPTION_STATUS_CODES.has(request.statusCode);
+    } catch (err) {
+      console.warn(
+        '[awsOrchestrator] could not read a Spot request — the instance is not counted as reclaimed',
+        {
+          instanceId: instance.instanceId,
+          spotInstanceRequestId: requestId,
+          stateReasonCode: instance.stateReasonCode ?? null,
+          detail: err instanceof Ec2ApiError ? err.code : 'unknown',
+        },
+      );
+      return false;
+    }
+  }
+
   /** Terminate; an id EC2 no longer knows is already gone. */
   async function terminate(id: string): Promise<void> {
     try {
@@ -672,7 +748,7 @@ export function createAwsOrchestrator(config: AwsOrchestratorConfig): ContainerO
       // EC2 keeps a terminated instance describable for a while after it ends,
       // and supervision polls far more often than that — so WHY it ended is read
       // here, while it still can be (MOTIR-11728).
-      const reclaim = reclaimedBySpot(instance) ? { reclaimed: true } : {};
+      const reclaim = (await reclaimed(instance)) ? { reclaimed: true } : {};
       if (instance.state === 'terminated') return { ...gone(handle), ...reclaim };
       return {
         exitCode: null,
