@@ -897,6 +897,15 @@ export const githubWebhookService = {
       resolveGithubChangeRequestContext(body, cr, tx),
     );
 
+    // A NEW PULL REQUEST IS ASKED WHETHER IT MERGES (MOTIR-12747) — AFTER the sync,
+    // because on `opened` the mirror row does not exist until the sync writes it. A
+    // branch cut before its base moved conflicts from the moment it is opened, and
+    // neither the base push (it listed the members before this one existed) nor a
+    // `synchronize` (there has been no push) asks about it.
+    if (body['action'] === 'opened' || body['action'] === 'reopened') {
+      await askMergeabilityOnOpen(body);
+    }
+
     // POST-COMMIT, best-effort (MOTIR-2922): capture WHAT the merge changed and
     // WHEN it landed. Runs AFTER the sync's transaction has committed and can
     // never affect `result` — the status sync is the load-bearing effect of this
@@ -1501,6 +1510,93 @@ async function withdrawGatesOnSynchronize(body: Record<string, unknown>): Promis
     }
   } catch (err) {
     console.warn('[githubWebhookService] could not withdraw merge gates on a push', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+/**
+ * ASK WHETHER A NEW PULL REQUEST MERGES (MOTIR-12747): an `opened` or `reopened`
+ * delivery marks the stored mergeability reading PENDING at the delivered head and
+ * enqueues the `pull-request/head-moved` re-read — the `synchronize` arm's ask above,
+ * for the occasion it does not cover.
+ *
+ * Without it a pull request opened onto a base that had already moved past its branch
+ * point waited for the reconcile tick (10–15 minutes) with its reading `null`: the base
+ * push's re-read listed its members before this one existed, and GitHub runs no CI on a
+ * conflicting pull request, so nothing else would ever say so. The pending reading also
+ * holds a green CI promotion until the host answers — MOTIR-7063's owed-reading rule,
+ * which is as right for a new head as for a pushed one.
+ *
+ * ⚠️ NOT GATED ON THE PULL REQUEST DELIVERING A CARD YET. A run opens its pull request
+ * and links it a moment later, so at `opened` the row usually delivers nothing; the
+ * reading is a fact about the pull request, and the transition the run makes after the
+ * link re-decides the card's to-fix answer from it.
+ *
+ * ⚠️ THE IDEMPOTENCY KEY NAMES THE OCCASION. `opened` happens once per pull request, so
+ * `<pullRequestId>:<headSha>:opened` collapses only a redelivery. A pull request can be
+ * closed and reopened at the SAME head, any number of times, after its base moved — so
+ * `reopened` adds the pull request's `updated_at` (the reopen's own instant, identical
+ * across a redelivery of that one event). A bare `<pullRequestId>:<headSha>` would have
+ * collided with a later `synchronize` back to that head, whose key it is, and the engine's
+ * dedup has no window.
+ *
+ * POST-commit and best-effort, like the `synchronize` ask: `sendEvent` swallows a
+ * transport failure, and the reconcile tick re-reads the member if this never runs.
+ * SWALLOWS EVERYTHING, for the link check's reason: the delivery's load-bearing effect
+ * is the status sync.
+ */
+async function askMergeabilityOnOpen(body: Record<string, unknown>): Promise<void> {
+  try {
+    const action = body['action'];
+    const installationId = readInstallationId(body);
+    const pr = asRecord(body['pull_request']);
+    const providerRepoId = readId(asRecord(body['repository'])?.['id']);
+    const number = typeof pr?.['number'] === 'number' ? pr['number'] : null;
+    const headSha = asRecord(pr?.['head'])?.['sha'];
+    if (!installationId || !providerRepoId || number === null || typeof headSha !== 'string') {
+      return;
+    }
+
+    const asked = await withSystemContext(async (tx) => {
+      const installation = await githubInstallationRepository.findByInstallationId(
+        installationId,
+        tx,
+      );
+      if (!installation) return null;
+      const repo = await githubRepoRepository.findByInstallationAndRepoId(
+        installation.id,
+        providerRepoId,
+        tx,
+      );
+      if (!repo) return null;
+      await bindWorkspaceContext(tx, repo.workspaceId);
+      const row = await githubPullRequestRepository.findByRepoAndNumber(repo.id, number, tx);
+      // A CLOSED row is not asked: a `reopened` that raced a later `closed` is no
+      // longer a merge question.
+      if (!row || row.state !== 'open') return null;
+      // OWED at this head: replaces a reading a reopened pull request kept from before
+      // it was closed, which says nothing about the base it reopens onto.
+      await githubPullRequestRepository.markMergeabilityPending(row.id, headSha, tx);
+      // A replaced `dirty` ends a CONFLICTED to-fix reason until the host answers again.
+      for (const ref of await resolveDeliveredWorkItems(row.id, tx)) {
+        await recomputeWorkItemFixReason(ref.id, tx);
+      }
+      return { workspaceId: repo.workspaceId, pullRequestId: row.id };
+    });
+    if (!asked) return;
+
+    const updatedAt = typeof pr?.['updated_at'] === 'string' ? pr['updated_at'] : null;
+    const occasion = action === 'reopened' ? `reopened:${updatedAt ?? 'unknown'}` : String(action);
+    await sendEvent('pull-request/head-moved', {
+      workspaceId: asked.workspaceId,
+      pullRequestId: asked.pullRequestId,
+      number,
+      headSha,
+      idempotencyKey: `${asked.pullRequestId}:${headSha}:${occasion}`,
+    });
+  } catch (err) {
+    console.warn('[githubWebhookService] could not ask whether a new pull request merges', {
       error: err instanceof Error ? err.message : String(err),
     });
   }

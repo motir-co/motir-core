@@ -23,6 +23,7 @@ import { workspacesService } from '@/lib/services/workspacesService';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
+import { hostAnswersCleanAt } from '../helpers/hostMergeability';
 import { homePageItems } from '../helpers/homePage';
 import { linkPrByIdentifier } from '../helpers/prLink';
 
@@ -141,6 +142,9 @@ async function card(s: Scenario, title: string, numbers: number[]) {
       headRef,
     });
     await pullRequestEvent(s, 'opened', number, headRef, 'sha-a');
+    // The `opened` delivery asks the host whether the new head merges (MOTIR-12747), and
+    // a green build waits on that answer: the host says it does.
+    await hostAnswersCleanAt(s.workspace.id, number, 'sha-a', s.repoName);
   }
   return { item, heads };
 }

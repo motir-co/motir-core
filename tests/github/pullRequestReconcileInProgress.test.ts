@@ -13,6 +13,7 @@ import {
 } from '@/lib/services/pullRequestReconcileService';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
+import { hostAnswersCleanAt } from '../helpers/hostMergeability';
 
 // THE FIRST RUNG'S BACKSTOP (MOTIR-9455) over real Postgres, driven through the real
 // `pull_request` webhook seam and the real link door.
@@ -144,6 +145,9 @@ async function openAndLink(s: Scenario, item: { id: string; identifier: string }
     repository: { id: Number(REPO_ID) },
     pull_request: hostPayload(host),
   });
+  // The `opened` delivery asks the host whether the new head merges (MOTIR-12747), and a
+  // green build waits on that answer: the host says it does.
+  await hostAnswersCleanAt(s.ctx.workspaceId, NUMBER, HEAD_SHA);
   await githubPullRequestService.linkPullRequestByCoordinates(
     {
       workItemId: item.id,
