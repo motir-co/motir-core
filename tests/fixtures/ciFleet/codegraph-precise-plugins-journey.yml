@@ -1,0 +1,117 @@
+# motir-codegraph `.github/workflows/ci.yml` at 7b14cf4f5, the
+# `precise-plugins-journey` job only, copied verbatim (MOTIR-12744). Its "Load
+# every indexer image" step starts `xargs` with its option values as separate
+# words (`-P 4 -I '{}'`), which the shell reader once read as a command named
+# `4`. Do not reformat the steps: the test judges them as written.
+name: CI
+on: [pull_request]
+jobs:
+  precise-plugins-journey:
+    name: Precise plug-ins journey
+    needs: [fixture-matrix, journey-images]
+    if: needs.fixture-matrix.outputs.count != '0' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: codegraph
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d codegraph"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      DATABASE_URL: postgresql://codegraph_owner:codegraph_owner@localhost:5432/codegraph
+      DATABASE_APP_URL: postgresql://codegraph_app:codegraph_app@localhost:5432/codegraph
+    steps:
+      # With `vars.MOTIR_RUNNER` unset the job falls back to a GitHub-hosted
+      # runner, where docker shares a root disk that has about 14 GB free:
+      # every image loaded at once runs it out of space (MOTIR-12461). The
+      # toolchains that image preinstalls and this job never uses (.NET,
+      # Android, GHC, CodeQL) are removed first. A fleet runner has its own
+      # docker disk, so the step does not run there.
+      - name: Free the hosted runner's disk for the images
+        if: runner.environment == 'github-hosted'
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:bootstrap
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: journey-image-*
+          path: ${{ runner.temp }}/journey-images
+      # The journey reads each image from the variable that plug-in's lane
+      # reads. Loaded one after another the ten images took 225 s, as long as
+      # the journey's own runs, so four load at once (a hosted runner has four
+      # vCPU): each `docker load` spends its time decompressing and unpacking
+      # layers. Each load writes its own log, printed afterwards so the output
+      # does not interleave, and removes its archive once loaded.
+      - name: Load every indexer image
+        env:
+          EXPECTED: ${{ needs.fixture-matrix.outputs.every }}
+        run: |
+          set -euo pipefail
+          want="$(jq '.include | length' <<<"$EXPECTED")"
+          got=0
+          : > "$RUNNER_TEMP/journey-archives.txt"
+          for dir in "$RUNNER_TEMP"/journey-images/journey-image-*; do
+            line="$(cat "$dir/variable.env")"
+            variable="${line%%=*}"
+            if ! [[ "$variable" =~ ^[A-Z0-9_]+_IMAGE$ ]]; then
+              echo "::error::$dir names an image variable '$variable' that is no *_IMAGE name"
+              exit 1
+            fi
+            ls "$dir"/image.tar.* >> "$RUNNER_TEMP/journey-archives.txt"
+            echo "$line" >> "$GITHUB_ENV"
+            got=$((got + 1))
+          done
+          if [ "$got" -ne "$want" ]; then
+            echo "::error::found $got indexer images, the matrix lists $want"
+            exit 1
+          fi
+          df -h /var/lib/docker
+          status=0
+          xargs -P 4 -I '{}' sh -c 'docker load --input "$1" > "$1.log" 2>&1 && rm -f "$1"' _ '{}' \
+            < "$RUNNER_TEMP/journey-archives.txt" || status=$?
+          while read -r archive; do
+            dir="${archive%/*}"
+            echo "::group::Load ${dir##*/}"
+            cat "$archive.log"
+            echo "::endgroup::"
+            if [ -e "$archive" ]; then
+              echo "::error::$archive did not load"
+            fi
+          done < "$RUNNER_TEMP/journey-archives.txt"
+          df -h /var/lib/docker
+          exit "$status"
+      # As in indexer-image-fixtures: docker refuses a --cpus above the runner's.
+      - name: Fit the sandbox limits to the runner
+        run: |
+          set -euo pipefail
+          cpus="$(nproc)"
+          [ "$cpus" -gt 4 ] && cpus=4
+          memory="$(awk '/^MemTotal:/ { printf "%d", $2 / 1048576 }' /proc/meminfo)"
+          [ "$memory" -gt 16 ] && memory=16
+          [ "$memory" -lt 1 ] && memory=1
+          echo "Sandbox limits on this runner: $cpus vCPU, $memory GiB."
+          {
+            echo "SCIP_SANDBOX_CPU=$cpus"
+            echo "SCIP_SANDBOX_MEMORY_GIB=$memory"
+          } >> "$GITHUB_ENV"
+      - run: pnpm test:precise-plugins-journey

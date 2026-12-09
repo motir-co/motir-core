@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   judgeJob,
@@ -11,6 +12,7 @@ import {
   requestsFleetRunner,
   type ActionLookup,
 } from '@/lib/ciFleet/jobCoverage';
+import { parseRunnerImageTools, RUNNER_IMAGE_TOOLS_LABEL } from '@/lib/ciFleet/runnerImageTools';
 import {
   parseWorkflows,
   type ActionMetadata,
@@ -388,5 +390,57 @@ describe('judgeWorkflows and remoteActionsToRead', () => {
       },
     ]);
     expect(remoteActionsToRead(chain, lookupOf(deep))).toEqual([]);
+  });
+});
+
+describe('a wrapper option and its value (MOTIR-12744)', () => {
+  it('judges the command a wrapper runs past an option value given as its own word', () => {
+    expect(judge(job([run("xargs -P 4 -I '{}' sh -c 'echo $1' _ '{}'")]))).toMatchObject({
+      verdict: 'needs-image',
+      missing: ['xargs'],
+      unjudged: [],
+    });
+    expect(
+      judgeJob(
+        job([run('timeout -s KILL 10 curl -sf x')]),
+        new Set([...IMAGE, 'timeout']),
+        () => undefined,
+        new Map(),
+      ),
+    ).toMatchObject({ verdict: 'runnable', missing: [], unjudged: [] });
+  });
+
+  it('is unverified, never runnable, when a wrapper option is one the reader does not know', () => {
+    const tools = new Set([...IMAGE, 'xargs', '4']);
+    expect(
+      judgeJob(job([run('xargs -Z 4 git status')]), tools, () => undefined, new Map()),
+    ).toMatchObject({
+      verdict: 'unverified',
+      missing: [],
+      unjudged: ['the command run by xargs -Z, an option the reader does not know'],
+    });
+  });
+
+  it("judges motir-codegraph's precise-plugins-journey, as written at 7b14cf4f5, runnable on runner image 0.2.6", () => {
+    const fixture = (name: string) =>
+      readFileSync(new URL(`../fixtures/ciFleet/${name}`, import.meta.url), 'utf8');
+    const tools = parseRunnerImageTools({
+      [RUNNER_IMAGE_TOOLS_LABEL]: fixture('runner-image-0.2.6-tools.txt'),
+    })!;
+    expect(tools.size).toBe(840);
+    const text = fixture('codegraph-precise-plugins-journey.yml');
+    // The step in its original, detached form — not the attached workaround.
+    expect(text).toContain("xargs -P 4 -I '{}' sh -c 'docker load");
+    const set = parseWorkflows([{ path: '.github/workflows/ci.yml', text }]);
+    // Every action the job uses is a JavaScript action.
+    const lookup: ActionLookup = () => NODE;
+    expect(judgeWorkflows(set, tools, lookup)).toEqual([
+      expect.objectContaining({
+        jobId: 'precise-plugins-journey',
+        verdict: 'runnable',
+        missing: [],
+        unjudged: [],
+      }),
+    ]);
   });
 });

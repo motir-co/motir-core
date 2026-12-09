@@ -55,8 +55,253 @@ const SHELL_WORDS = new Set([
   ']]',
 ]);
 
+/**
+ * How a wrapper's own options read, so the word it runs is found past them
+ * (MOTIR-12744). `short` is a getopt option string: a letter alone takes no
+ * value, `x:` takes one — attached (`-P4`) or as the NEXT word (`-P 4`) — and
+ * `x::` takes one only when attached (`-i{}`). `long` names every long option
+ * with the same three arities; a long value is `--name=value` or the next word
+ * (`--max-procs 4`), and a unique prefix (`--max-p=4`) names its option, as
+ * getopt_long reads it. `operands` counts the words the wrapper takes before
+ * the command (`timeout`'s DURATION).
+ *
+ * The sets are the complete option lists of GNU coreutils / findutils
+ * (`env`, `nice`, `nohup`, `timeout`, `xargs`), GNU `time`, bash's `exec` and
+ * sudo 1.9. An option outside them is one the reader cannot read past: whether
+ * the next word is its value or the command is a guess, and a guess here either
+ * names a tool the job does not need or leaves one it does need unchecked. So
+ * the reader stops, and the job is `unverified` (`ScriptCommands.unread`).
+ */
+type Arity = 'none' | 'required' | 'optional';
+interface WrapperOptions {
+  short: string;
+  long: Record<string, Arity>;
+  operands?: number;
+  /** `nice -10 cmd` — the historical spelling of `-n 10`. */
+  numericOption?: boolean;
+  /** `env -S 'cmd args'` / `--split-string` — the option whose value is split
+   *  into the words that follow, by its short and its long name. */
+  splitString?: readonly string[];
+  /** `env - cmd` — a lone `-` is an option (`-i`), not an operand. */
+  loneDash?: boolean;
+}
+
+const HELP_VERSION: Record<string, Arity> = { help: 'none', version: 'none' };
+
 /** Words that run the NEXT word as a command (`sudo apt-get`, `env X=1 make`). */
-const WRAPPERS = new Set(['sudo', 'env', 'time', 'nohup', 'exec', 'nice', 'timeout', 'xargs']);
+const WRAPPERS: ReadonlyMap<string, WrapperOptions> = new Map([
+  [
+    'sudo',
+    {
+      short: 'Aa:BbC:c:D:Eeg:Hh::iKklNnPp:R:r:SsT:t:U:u:Vv',
+      long: {
+        askpass: 'none',
+        'auth-type': 'required',
+        background: 'none',
+        bell: 'none',
+        'close-from': 'required',
+        'login-class': 'required',
+        chdir: 'required',
+        'preserve-env': 'optional',
+        edit: 'none',
+        group: 'required',
+        'set-home': 'none',
+        help: 'none',
+        host: 'required',
+        login: 'none',
+        'remove-timestamp': 'none',
+        'reset-timestamp': 'none',
+        list: 'none',
+        'non-interactive': 'none',
+        'no-update': 'none',
+        'preserve-groups': 'none',
+        prompt: 'required',
+        chroot: 'required',
+        role: 'required',
+        stdin: 'none',
+        shell: 'none',
+        type: 'required',
+        'command-timeout': 'required',
+        'other-user': 'required',
+        user: 'required',
+        version: 'none',
+        validate: 'none',
+      },
+    },
+  ],
+  [
+    'env',
+    {
+      short: 'iC:0u:vS:',
+      long: {
+        'ignore-environment': 'none',
+        null: 'none',
+        unset: 'required',
+        chdir: 'required',
+        'split-string': 'required',
+        'block-signal': 'optional',
+        'default-signal': 'optional',
+        'ignore-signal': 'optional',
+        'list-signal-handling': 'none',
+        debug: 'none',
+        ...HELP_VERSION,
+      },
+      splitString: ['S', 'split-string'],
+      loneDash: true,
+    },
+  ],
+  [
+    'time',
+    {
+      short: 'af:o:pqvV',
+      long: {
+        append: 'none',
+        format: 'required',
+        output: 'required',
+        portability: 'none',
+        quiet: 'none',
+        verbose: 'none',
+        ...HELP_VERSION,
+      },
+    },
+  ],
+  ['nohup', { short: '', long: HELP_VERSION }],
+  ['exec', { short: 'cla:', long: {} }],
+  ['nice', { short: 'n:', long: { adjustment: 'required', ...HELP_VERSION }, numericOption: true }],
+  [
+    'timeout',
+    {
+      short: 'k:s:v',
+      long: {
+        'kill-after': 'required',
+        signal: 'required',
+        'preserve-status': 'none',
+        foreground: 'none',
+        verbose: 'none',
+        ...HELP_VERSION,
+      },
+      operands: 1,
+    },
+  ],
+  [
+    'xargs',
+    {
+      short: '0a:d:E:e::I:i::L:l::n:opP:rs:tx',
+      long: {
+        null: 'none',
+        'arg-file': 'required',
+        delimiter: 'required',
+        eof: 'optional',
+        replace: 'optional',
+        'max-lines': 'optional',
+        'max-args': 'required',
+        'open-tty': 'none',
+        'max-procs': 'required',
+        interactive: 'none',
+        'process-slot-var': 'required',
+        'no-run-if-empty': 'none',
+        'max-chars': 'required',
+        'show-limits': 'none',
+        verbose: 'none',
+        exit: 'none',
+        ...HELP_VERSION,
+      },
+    },
+  ],
+]);
+
+/** The arity a getopt option string gives a short option, or null when the
+ *  string does not name it. */
+function shortArity(optstring: string, letter: string): Arity | null {
+  for (let i = 0; i < optstring.length; i++) {
+    const c = optstring[i]!;
+    if (c === ':' || c === '+') continue;
+    const colons = optstring.slice(i + 1).match(/^:*/)![0].length;
+    if (c === letter) return colons === 0 ? 'none' : colons === 1 ? 'required' : 'optional';
+  }
+  return null;
+}
+
+/** The long option a `--name` names, with its arity — exactly, else as the one
+ *  option it is a prefix of — or null when it names none or more than one. */
+function longOption(options: Record<string, Arity>, name: string): [string, Arity] | null {
+  if (name in options) return [name, options[name]!];
+  const matches = Object.keys(options).filter((o) => o.startsWith(name));
+  return name !== '' && matches.length === 1 ? [matches[0]!, options[matches[0]!]!] : null;
+}
+
+/**
+ * The words after a wrapper's options and operands — the command it runs and
+ * that command's arguments — or `{ unread }`, the option the reader does not
+ * know, when it cannot tell where the command starts.
+ */
+function pastWrapperOptions(
+  wrapper: WrapperOptions,
+  words: string[],
+): { rest: string[] } | { unread: string } {
+  let tokens = words;
+  let operands = wrapper.operands ?? 0;
+  while (tokens.length > 0) {
+    const word = tokens[0]!;
+    const bare = unquote(word);
+    if (ASSIGNMENT.test(word)) {
+      tokens = tokens.slice(1);
+      continue;
+    }
+    if (bare === '--') {
+      tokens = tokens.slice(1);
+      break;
+    }
+    if (bare === '-' && wrapper.loneDash) {
+      tokens = tokens.slice(1);
+      continue;
+    }
+    if (!bare.startsWith('-') || bare === '-') break;
+    if (wrapper.numericOption && /^-\d+$/.test(bare)) {
+      tokens = tokens.slice(1);
+      continue;
+    }
+    // A long option (`--max-procs=4`, `--max-procs 4`), or a cluster of short
+    // ones (`-0rP4`, `-0rP 4`): letters with no value, then at most one that
+    // takes a value — the rest of the word, or the next word.
+    const raw = word.startsWith('-') ? word : bare;
+    let option: string;
+    let arity: Arity;
+    let attached: string | null = null;
+    if (bare.startsWith('--')) {
+      const eq = raw.indexOf('=');
+      const name = (eq < 0 ? raw : raw.slice(0, eq)).slice(2);
+      const known = longOption(wrapper.long, name);
+      if (known === null) return { unread: `--${name}` };
+      [option, arity] = known;
+      if (eq >= 0) attached = raw.slice(eq + 1);
+    } else {
+      let letter = '';
+      let found: Arity | null = 'none';
+      let i = 1;
+      for (; i < raw.length && found === 'none'; i++) {
+        letter = raw[i]!;
+        found = shortArity(wrapper.short, letter);
+        if (found === null) return { unread: `-${letter}` };
+      }
+      option = letter;
+      arity = found;
+      if (i < raw.length) attached = raw.slice(i);
+    }
+    const value = attached ?? (arity === 'required' ? tokens[1] : undefined);
+    const split =
+      value !== undefined && wrapper.splitString?.includes(option)
+        ? shellWords(unquote(value))
+        : [];
+    tokens = [...split, ...tokens.slice(attached === null && arity === 'required' ? 2 : 1)];
+  }
+  // The operands the wrapper takes before the command (`timeout 30s`).
+  while (operands > 0 && tokens.length > 0) {
+    tokens = tokens.slice(1);
+    operands--;
+  }
+  return { rest: tokens };
+}
 
 type Frame = 'code' | 'subst' | 'paren' | 'backtick' | 'single' | 'double' | 'array';
 
@@ -357,6 +602,10 @@ export interface ScriptCommands {
   /** Executables an install command in this body puts on PATH for the steps
    *  after it (`pipx install ruff` → `ruff`). Sorted, distinct. */
   installs: string[];
+  /** A wrapper and the option of it the reader does not know (`xargs -Z`): the
+   *  command it runs cannot be found without guessing whether the next word is
+   *  that option's value, so it is not read (MOTIR-12744). Sorted, distinct. */
+  unread: string[];
 }
 
 /**
@@ -370,6 +619,7 @@ export function scriptCommands(script: string): ScriptCommands {
   const commands = new Set<string>();
   const dynamic = new Set<string>();
   const installs = new Set<string>();
+  const unread = new Set<string>();
   const functions = definedFunctions(script);
   for (const part of commandSegments(stripCasePatterns(script))) {
     let tokens = shellWords(part);
@@ -408,24 +658,23 @@ export function scriptCommands(script: string): ScriptCommands {
       if (bare.includes('/') || functions.has(bare)) break;
       commands.add(bare);
       for (const name of installedBy(tokens.map(unquote))) installs.add(name);
-      if (!WRAPPERS.has(bare)) break;
-      // The wrapped command: past the wrapper's flags, assignments and — for
-      // `timeout` — its duration.
-      tokens = tokens.slice(1);
-      while (
-        tokens.length > 0 &&
-        (tokens[0]!.startsWith('-') ||
-          ASSIGNMENT.test(tokens[0]!) ||
-          (bare === 'timeout' && /^\d+[smhd]?$/.test(tokens[0]!)))
-      ) {
-        tokens = tokens.slice(1);
+      const wrapper = WRAPPERS.get(bare);
+      if (!wrapper) break;
+      // The wrapped command: past the wrapper's options — with the values they
+      // take — its assignments and its operands (`timeout`'s duration).
+      const past = pastWrapperOptions(wrapper, tokens.slice(1));
+      if ('unread' in past) {
+        unread.add(`${bare} ${past.unread}`);
+        break;
       }
+      tokens = past.rest;
     }
   }
   return {
     commands: [...commands].sort(),
     dynamic: [...dynamic].sort(),
     installs: [...installs].sort(),
+    unread: [...unread].sort(),
   };
 }
 
