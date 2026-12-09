@@ -67,11 +67,11 @@ afterAll(async () => {
 // ⚠️ IT WRAPS `$transaction` AND NOTHING ELSE. `tests/account-erasure-preview`
 // records the reason at length and it applies verbatim here: replacing
 // `db.$executeRaw` on the SINGLETON makes `withUserContext`'s own
-// `SELECT set_config('app.user_id', …)` run outside the transaction it was
+// `SELECT app_bind_local('app.user_id', …)` run outside the transaction it was
 // meant to bind, every RLS policy then reads NULL, and the suite measures a
 // service that can no longer see its own rows. The raw statements this probe
 // does observe are the ones issued ON the transaction client, which is where
-// both the `set_config` and the `FOR UPDATE` legitimately live.
+// both the `app_bind_local` and the `FOR UPDATE` legitimately live.
 
 const WRITE_METHODS = [
   'create',
@@ -494,7 +494,7 @@ describe('the SIGN-OUT — a post-commit side effect, outside the deciding trans
     expect(at(deciding).writes).toEqual(['accountDeletionRequest.create']);
     // …and it did bind its RLS context and take its lock, so this is a
     // transaction that ran rather than one the probe failed to observe.
-    expect(at(deciding).rawSql.join(' ')).toContain('set_config');
+    expect(at(deciding).rawSql.join(' ')).toContain('app_bind_local');
     expect(at(deciding).rawSql.join(' ')).toContain('FOR UPDATE');
 
     // The sign-out happened, in a LATER transaction of its own.
@@ -697,7 +697,7 @@ describe('findOpenDeletion', () => {
     );
 
     expect(transactions).toHaveLength(1);
-    expect(at(transactions).rawSql.join(' ')).toContain('set_config');
+    expect(at(transactions).rawSql.join(' ')).toContain('app_bind_local');
   });
 });
 

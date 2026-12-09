@@ -13,7 +13,7 @@ import { truncateAuthTables } from '../../helpers/db';
 // Timings on a loopback database are noise (MOTIR-8103 measured 30 ms and 95 ms medians for the same
 // read on consecutive runs); what is stable, and what a deployed database multiplies by its round-trip
 // latency, is the NUMBER OF TRANSACTIONS a read opens — each `withWorkspaceServiceContext` is a BEGIN,
-// a `set_config` and a COMMIT around its statements — and the number of times the plan's items are read.
+// an `app_bind_local` and a COMMIT around its statements — and the number of times the plan's items are read.
 //
 // Measured on this tree for a 3-card generating plan:
 //

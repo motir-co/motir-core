@@ -294,7 +294,7 @@ describe('ONE query, however many decisions', () => {
     const countQueries = async (fn: () => Promise<unknown>): Promise<number> => {
       let calls = 0;
       const listener = (e: { query: string }) => {
-        if (!/^(BEGIN|COMMIT|ROLLBACK|SELECT set_config)/i.test(e.query.trim())) calls += 1;
+        if (!/^(BEGIN|COMMIT|ROLLBACK|SELECT app_bind_local)/i.test(e.query.trim())) calls += 1;
       };
       (db as unknown as { $on: (e: 'query', cb: (e: { query: string }) => void) => void }).$on(
         'query',

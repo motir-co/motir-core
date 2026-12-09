@@ -401,7 +401,7 @@ describe('Q4 — the designs a work item waits on', () => {
       let calls = 0;
       const listener = (e: { query: string }) => {
         // The transaction's own frames are not the N+1 this is measuring.
-        if (!/^(BEGIN|COMMIT|ROLLBACK|SELECT set_config)/i.test(e.query.trim())) calls += 1;
+        if (!/^(BEGIN|COMMIT|ROLLBACK|SELECT app_bind_local)/i.test(e.query.trim())) calls += 1;
       };
       const client = db as unknown as {
         $on: (e: 'query', cb: (e: { query: string }) => void) => void;

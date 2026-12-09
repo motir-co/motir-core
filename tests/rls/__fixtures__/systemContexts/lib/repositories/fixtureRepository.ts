@@ -23,6 +23,7 @@ interface Client {
   gadget: { findUnique(args: unknown): Promise<unknown> };
   globalSetting: { findUnique(args: unknown): Promise<unknown> };
   $queryRaw(strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown>;
+  $executeRaw(strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown>;
 }
 
 // A LOCAL stand-in for Prisma's namespace, so the annotations below read

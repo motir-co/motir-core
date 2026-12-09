@@ -24,10 +24,10 @@ declare function withWorkspaceContext<T>(
 ): Promise<T>;
 
 // A same-file helper that binds its OWN GUCs inline — the
-// `insertWorkspaceWithOwner` shape. Recognised STRUCTURALLY, by the `set_config`
-// in its body, not by its name or its file.
+// `insertWorkspaceWithOwner` shape. Recognised STRUCTURALLY, by the
+// `app_bind_local` in its body, not by its name or its file.
 async function insertWidgetWithOwner(id: string, workspaceId: string, tx: Tx) {
-  await tx.$executeRaw`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
+  await tx.$executeRaw`SELECT app_bind_local('app.workspace_id', ${workspaceId})`;
   return fixtureRepository.findWidgetMandatoryTx(id, tx);
 }
 
@@ -68,12 +68,35 @@ export const fixtureService = {
     });
   },
 
-  // (E) binds-inline — `set_config` written directly in the body, BEFORE the
-  //     read. The `workspaceInvitesService.acceptInvite` shape (MOTIR-2777).
+  // (E) binds-inline — `app_bind_local` written directly in the body, BEFORE the
+  //     read. The `workspaceInvitesService.acceptInvite` shape (MOTIR-2777), in
+  //     the form every service binds with since MOTIR-12708.
   async bareBindingBeforeRead(id: string, workspaceId: string) {
+    return db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT app_bind_local('app.workspace_id', ${workspaceId})`;
+      return fixtureRepository.findWidgetMandatoryTx(id, tx);
+    });
+  },
+
+  // (E') binds-inline — the DIRECT `set_config` that `app_bind_local` wraps. It
+  //      still binds, so the tenancy scan must still read it as a binding; that
+  //      the services may not SEND it is the RDS Proxy pinning guard's question
+  //      (`tests/rls/proxy-pinning-guard.test.ts`), not this scan's.
+  async bareSetConfigBeforeRead(id: string, workspaceId: string) {
     return db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
       return fixtureRepository.findWidgetMandatoryTx(id, tx);
+    });
+  },
+
+  // (D') ⚠️ gated-statement DESPITE an inline `app_bind_local` — the read runs
+  //      first. (D) in the new binding form: recognising `app_bind_local` must add
+  //      a POSITION, never a whole-site "this transaction binds" flag.
+  async bareAppBindAfterRead(id: string, workspaceId: string) {
+    return db.$transaction(async (tx) => {
+      const existing = await fixtureRepository.countWidgets(workspaceId, tx);
+      await tx.$executeRaw`SELECT app_bind_local('app.workspace_id', ${workspaceId})`;
+      return existing;
     });
   },
 
@@ -140,7 +163,7 @@ export const fixtureService = {
   },
 
   // (M) gated-statement — an IMPORTED callee that binds nothing. The control for
-  //     (K): what clears a statement is the `set_config` in the callee's body,
+  //     (K): what clears a statement is the binding in the callee's body,
   //     not the fact that a `tx` crossed a module boundary.
   async bareWithImportedNonBinder(workspaceId: string) {
     return db.$transaction(async (tx) => {

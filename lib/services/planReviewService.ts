@@ -1200,7 +1200,7 @@ export const planReviewService = {
     // kept history. Bound for the trail's reason — both policies join to `plan`.
     //
     // ⚠️ ONE TRANSACTION FOR THE FOUR INDEPENDENT READS (MOTIR-8127). They used to open one each,
-    // and every `withWorkspaceServiceContext` is a BEGIN, a `set_config` and a COMMIT around its
+    // and every `withWorkspaceServiceContext` is a BEGIN, an `app_bind_local` and a COMMIT around its
     // statements: three round trips of overhead apiece, paid on every tick of the poll. None of them
     // reads what another wrote, so they share the one.
     const { revisions, lastActivityAt, inFlightSteps, inFlightDrafts, conversation, narration } =
@@ -1311,7 +1311,7 @@ export const planReviewService = {
     // They are one dependent chain — the edges name blockers the target read must include, and the
     // target read's parents seed the walk — with only pure id arithmetic between them, and they
     // used to open a transaction EACH (the walk one per tree level). Every one is a BEGIN, a
-    // `set_config` and a COMMIT paid on every tick of the poll.
+    // `app_bind_local` and a COMMIT paid on every tick of the poll.
     const { committedBlockersByItemId, targetById, ancestorById, todoCountById, parkPriorById } =
       await withWorkspaceServiceContext(ctx.workspaceId, async (tx) => {
         const committedEdgeRows = await workItemLinkRepository.findBlockerEdgesForItems(

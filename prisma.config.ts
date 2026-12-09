@@ -12,12 +12,14 @@ loadEnv();
 // adapters belong to the client constructor, not the CLI config.
 //
 // Migrations use the UNPOOLED URL (direct connection); runtime queries use
-// the pooled URL. Neon's pooler (PgBouncer in transaction mode) breaks
-// long-running statements + prepared statements, both of which migrations
-// need. Vercel-Neon integration sets both DATABASE_URL (pooled) and
-// DATABASE_URL_UNPOOLED. For local dev (single Docker Postgres, no pooler),
-// the same URL works for both, so fall back to DATABASE_URL when UNPOOLED
-// isn't set.
+// the pooled URL. A pooler or proxy in front of the database — RDS Proxy on
+// AWS — would pin the session a migration runs in (its session advisory lock,
+// its prepared statements, DDL text past 16 KB) or break it outright, so
+// migrations bypass it (MOTIR-12708; `docs/decisions/bound-read-transaction-shape.md`
+// § *Binding without pinning*). For local dev and CI (one Postgres, no
+// pooler) the same URL works for both, so fall back to DATABASE_URL when
+// UNPOOLED isn't set. `tests/prisma/prismaConfigMigrationUrl.test.ts` holds
+// both arms.
 //
 // Why datasource is conditional: Prisma 7 loads this entire config at every
 // CLI startup, including `prisma generate` (which doesn't need a database

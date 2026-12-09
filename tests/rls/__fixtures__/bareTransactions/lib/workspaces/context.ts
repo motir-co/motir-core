@@ -11,8 +11,9 @@
 //
 // The path mirrors the real module's so the fixture reads as the shape it stands
 // for. Nothing matches on that path: the scan resolves the IMPORT and then reads
-// the declaration's body, so what makes a callee a binder is its `set_config`,
-// never its name or its file.
+// the declaration's body, so what makes a callee a binder is its binding SQL
+// (`app_bind_local`, as in the real module since MOTIR-12708), never its name or
+// its file.
 
 interface Client {
   widget: { findUnique(args: unknown): Promise<unknown> };
@@ -21,7 +22,7 @@ interface Client {
 
 /** Binds `app.workspace_id` on an already-open transaction. */
 export async function bindWorkspaceContext(tx: Client, workspaceId: string): Promise<void> {
-  await tx.$executeRaw`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
+  await tx.$executeRaw`SELECT app_bind_local('app.workspace_id', ${workspaceId})`;
 }
 
 /**

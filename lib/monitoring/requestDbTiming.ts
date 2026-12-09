@@ -64,7 +64,7 @@ function build(): RequestDbTimingState {
     registry,
     wait: new Histogram({
       name: m.wait,
-      help: 'Interactive transaction WAIT: the helper asked → the body started (pool acquire, BEGIN, set_config binds).',
+      help: 'Interactive transaction WAIT: the helper asked → the body started (pool acquire, BEGIN, app_bind_local binds).',
       labelNames: TX_LABELS,
       buckets: TX_SECONDS_BUCKETS,
       registers,

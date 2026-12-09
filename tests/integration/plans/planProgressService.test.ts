@@ -91,7 +91,7 @@ async function countQueries(fn: () => Promise<unknown>): Promise<number> {
     await fn();
     return spy.mock.calls.filter(([q]) => {
       const text = typeof q === 'string' ? q : ((q as { text?: string })?.text ?? '');
-      return !/^\s*(BEGIN|COMMIT|ROLLBACK|SELECT set_config)/i.test(text);
+      return !/^\s*(BEGIN|COMMIT|ROLLBACK|SELECT app_bind_local)/i.test(text);
     }).length;
   } finally {
     spy.mockRestore();

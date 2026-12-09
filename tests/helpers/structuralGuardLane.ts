@@ -35,6 +35,9 @@ export const STRUCTURAL_GUARD_SPECS = [
   'tests/rls/singleton-read-guard.test.ts',
   'tests/rls/test-call-site-guard.test.ts',
   'tests/rls/test-singleton-statement-guard.test.ts',
+  // MOTIR-12708 — RDS Proxy pinning: every SQL string the web, worker and relay
+  // send, classified against AWS's pinning list. Its own walk; no database.
+  'tests/rls/proxy-pinning-guard.test.ts',
   // ── tests/rateLimit/ — the one-counter and store-deadline guards ───────────
   // ⚠️ `storeDeadline` had to be UNPICKED before it could come here, and the
   // detail is worth keeping because a grep says the opposite twice over. Its

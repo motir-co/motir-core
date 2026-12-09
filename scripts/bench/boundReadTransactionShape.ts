@@ -2,7 +2,7 @@
  * The MEASUREMENT behind `docs/decisions/bound-read-transaction-shape.md`
  * (MOTIR-2799).
  *
- * `app.workspace_id` is bound with `set_config(…, true)`, which is
+ * `app.workspace_id` is bound with `app_bind_local` (`set_config(…, true)`), which is
  * TRANSACTION-local, so every read MOTIR-2796 binds has to run inside a
  * transaction. A service method with N reads then has two shapes, and the whole
  * story ships whichever this script says is cheaper:
@@ -31,7 +31,7 @@
  *                           regressions against, not a candidate (it is the bug).
  *   • `A-one-tx`          — one bound transaction, the 8 statements sequentially.
  *   • `B-tx-per-read`     — 8 bound transactions in `Promise.all`.
- *   • `tx-overhead`       — BEGIN + set_config + `SELECT 1` + COMMIT, so the
+ *   • `tx-overhead`       — BEGIN + app_bind_local + `SELECT 1` + COMMIT, so the
  *                           per-transaction cost is attributable rather than
  *                           inferred.
  *
@@ -88,11 +88,11 @@ function installLoggingClient(): PrismaClient {
   (client as unknown as { $on: (e: 'query', cb: (ev: QueryEvent) => void) => void }).$on(
     'query',
     (ev) => {
-      // BEGIN / COMMIT and the `set_config` GUC binding are not reads. A real
+      // BEGIN / COMMIT and the `app_bind_local` GUC binding are not reads. A real
       // read starts `SELECT` or `WITH` (four of the eight are CTEs).
       const sql = ev.query.trim();
       if (!/^(SELECT|WITH)\b/i.test(sql)) return;
-      if (/set_config\(/i.test(sql)) return;
+      if (/(app_bind_local|set_config)\(/i.test(sql)) return;
       captured.push({ sql, params: JSON.parse(ev.params || '[]') as unknown[] });
     },
   );
@@ -268,7 +268,7 @@ async function main() {
     ['unbound-sequential', unboundSequential],
     ['A-one-tx-sequential', shapeA],
     ['B-tx-per-read-parallel', shapeB],
-    ['tx-overhead (BEGIN+set_config+SELECT 1+COMMIT)', txOverhead],
+    ['tx-overhead (BEGIN+app_bind_local+SELECT 1+COMMIT)', txOverhead],
   ];
 
   for (let i = 0; i < WARMUP; i++) for (const [, fn] of shapes) await fn();
