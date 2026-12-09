@@ -25,9 +25,7 @@ import {
   SECRET_ARN,
   TARGET,
   completesAfter,
-  container,
   migrateExits,
-  taskDefinition,
 } from './fakeDeployAws';
 
 // MOTIR-9927 — the deploy's ORDER is the product: verify, migrate, roll, and
@@ -534,200 +532,81 @@ describe('--no-roll', () => {
   });
 });
 
-describe('the warm-host pull (MOTIR-12577)', () => {
-  const WARM_HOSTS = {
+describe('a deploy target that still carries a warmHosts section (MOTIR-12705)', () => {
+  // motir-infra wrote the section while the relay ran on its warm hosts, and
+  // removes it on its own schedule: the deploy reads only the keys it needs, so a
+  // target with the section and one without it make the same deploy.
+  const LEFTOVER = {
     document: 'motir-prod-warm-host-pull',
     autoScalingGroup: 'motir-prod-core-warm-hosts',
     tag: 'motir:warm-hosts',
   };
-  const NEW_IMAGE = `${CORE_REPO}@${DIGEST}`;
 
-  /** The core fleet with the relay on the warm hosts, and the deploy target naming them. */
-  function warmFleet(warmHosts: unknown = WARM_HOSTS) {
+  function withTarget(section: boolean) {
     const fleet = coreFleet();
-    fleet.aws.capacityProviders.set('relay', 'motir-prod-core-warm');
     fleet.aws.params.set(
       `/${PREFIX}/core/deploy-target`,
-      JSON.stringify({ ...TARGET, ...(warmHosts ? { warmHosts } : {}) }),
+      JSON.stringify(section ? { ...TARGET, warmHosts: LEFTOVER } : TARGET),
     );
     return fleet;
   }
 
-  /** What the deploy decides: its exit code, JSON line, recorded digest and service revisions. */
+  /** What the deploy did and decided: its calls in order, exit code, JSON line, digest and revisions. */
   const outcome = (aws: FakeDeployAws, run: Awaited<ReturnType<typeof deploy>>) => ({
+    calls: aws.calls,
     code: run.code,
     result: run.result,
     digest: aws.params.get(DIGEST_PARAM),
     services: Object.fromEntries(aws.services),
-    errorLine: run.err.find((l) => l.startsWith('error:')),
-  });
-
-  it('sends the pull once, after the migrate and before the first roll, then reads it after the roll', async () => {
-    const { aws } = warmFleet();
-    const { code, err } = await deploy(aws);
-    expect(code).toBe(0);
-    expect(aws.pulls).toEqual([{ target: WARM_HOSTS, images: [NEW_IMAGE] }]);
-    const methods = aws.methods();
-    const send = methods.indexOf('sendWarmHostPull');
-    expect(methods.filter((m) => m === 'sendWarmHostPull')).toHaveLength(1);
-    expect(send).toBeGreaterThan(methods.lastIndexOf('describeTask'));
-    expect(send).toBeLessThan(
-      methods.indexOf('registerTaskDefinition', methods.indexOf('runTask') + 1),
-    );
-    expect(send).toBeLessThan(methods.indexOf('updateService'));
-    const read = methods.indexOf('warmHostPullOutcome');
-    expect(read).toBeGreaterThan(methods.lastIndexOf('describeServices'));
-    expect(read).toBeLessThan(methods.indexOf('putParameter'));
-    expect(aws.calls[send]).toEqual([
-      'sendWarmHostPull',
-      WARM_HOSTS.document,
-      WARM_HOSTS.tag,
-      WARM_HOSTS.autoScalingGroup,
-      NEW_IMAGE,
-    ]);
-    expect(err).toContain(
-      `warm-host pull: sent ${WARM_HOSTS.document} (command-1) to ${WARM_HOSTS.autoScalingGroup} for relay`,
-    );
-    expect(err).toContain(`warm-host pull: 1 of 1 hosts hold ${NEW_IMAGE}`);
-  });
-
-  it('picks the hosted services by their strategy, never by name', async () => {
-    const { aws } = warmFleet();
-    aws.capacityProviders.delete('relay');
-    aws.capacityProviders.set('worker', 'motir-prod-core-warm');
-    await deploy(aws);
-    expect(aws.pulls).toHaveLength(1);
-    expect(aws.methods()).toContain('warmHostPullOutcome');
-  });
-
-  it('sends nothing when the hosted service already runs the new image', async () => {
-    const { aws } = warmFleet();
-    aws.services.set(
-      'relay',
-      aws.addDefinition(
-        taskDefinition('motir-prod-core-relay', 8, [container('relay', NEW_IMAGE)]),
-      ),
-    );
-    const { code, err } = await deploy(aws);
-    expect(code).toBe(0);
-    expect(aws.methods()).not.toContain('sendWarmHostPull');
-    expect(aws.methods()).not.toContain('warmHostPullOutcome');
-    expect(err).toContain(`warm-host pull: skipped, relay already run ${NEW_IMAGE}`);
-  });
-
-  it('sends nothing, and says nothing, when every core service is on Fargate', async () => {
-    const { aws } = warmFleet();
-    aws.capacityProviders.clear();
-    aws.capacityProviders.set('web', 'FARGATE_SPOT');
-    const { code, err } = await deploy(aws);
-    expect(code).toBe(0);
-    expect(aws.methods()).not.toContain('sendWarmHostPull');
-    expect(err.filter((l) => l.startsWith('warm-host pull'))).toEqual([]);
+    err: run.err,
   });
 
   it.each([
-    ['names no warm hosts', null, 'the deploy target names no warm hosts'],
+    ['a completed roll', () => undefined, 0],
     [
-      'has no group',
-      { document: WARM_HOSTS.document, tag: WARM_HOSTS.tag },
-      "the deploy target's warmHosts has no autoScalingGroup",
-    ],
-  ])(
-    'skips the pull, logged, when the deploy target %s, and deploys as before',
-    async (_c, warm, why) => {
-      const { aws } = warmFleet(warm);
-      const run = await deploy(aws);
-      const { aws: plain } = coreFleet();
-      const before = await deploy(plain);
-      expect(outcome(aws, run)).toEqual(outcome(plain, before));
-      expect(aws.methods()).not.toContain('sendWarmHostPull');
-      expect(run.err).toContain(
-        `warm-host pull: skipped, ${why}; the next task pulls its own image`,
-      );
-    },
-  );
-
-  describe.each([
-    [
-      'a refused send',
+      'a failed roll',
       (aws: FakeDeployAws) => {
-        const refused = new Error('not authorized to perform ssm:SendCommand');
-        refused.name = 'AccessDeniedException';
-        aws.failPullSend = refused;
+        aws.failUpdateOf = 'worker';
       },
-      'warm-host pull: not sent (AccessDeniedException: not authorized to perform ssm:SendCommand); the next task pulls its own image',
+      1,
     ],
     [
-      'a failed outcome read',
+      'a failed migrate',
       (aws: FakeDeployAws) => {
-        aws.pullOutcome = () => {
-          throw new Error('throttled');
-        };
+        aws.migrate = migrateExits(1);
       },
-      'warm-host pull: outcome not read (Error: throttled)',
+      1,
     ],
-    [
-      'a host whose pull failed',
-      (aws: FakeDeployAws) => {
-        aws.pullOutcome = () => [
-          { instanceId: 'i-0aaa', status: 'Success' },
-          { instanceId: 'i-0bbb', status: 'Failed', statusDetails: 'Failed' },
-          { instanceId: 'i-0ccc', status: 'TimedOut', statusDetails: 'DeliveryTimedOut' },
-        ];
-      },
-      'warm-host pull: i-0bbb Failed',
-    ],
-  ])('with %s', (_case, breakPull, line) => {
-    it.each([
-      ['a completed roll', () => undefined],
-      [
-        'a failed roll',
-        (aws: FakeDeployAws) => {
-          aws.failUpdateOf = 'worker';
-        },
-      ],
-    ])('leaves %s exactly as it is without the pull, and logs it', async (_roll, breakRoll) => {
-      const { aws } = warmFleet();
-      breakPull(aws);
-      breakRoll(aws);
-      const run = await deploy(aws);
-      const { aws: plain } = warmFleet(null);
-      breakRoll(plain);
-      const before = await deploy(plain);
-      expect(outcome(aws, run)).toEqual(outcome(plain, before));
-      expect(run.err).toContain(line);
-    });
+  ])('makes the same calls and ends the same way, with %s', async (_case, arrange, code) => {
+    const { aws: kept } = withTarget(true);
+    arrange(kept);
+    const withSection = await deploy(kept);
+    const { aws: gone } = withTarget(false);
+    arrange(gone);
+    const without = await deploy(gone);
+    expect(withSection.code).toBe(code);
+    expect(outcome(kept, withSection)).toEqual(outcome(gone, without));
   });
 
-  it('names each host that did not succeed, with SSM detail when it adds any', async () => {
-    const { aws } = warmFleet();
-    aws.pullOutcome = () => [
-      { instanceId: 'i-0aaa', status: 'Success' },
-      { instanceId: 'i-0ccc', status: 'TimedOut', statusDetails: 'DeliveryTimedOut' },
-    ];
-    const { err } = await deploy(aws);
-    expect(err).toContain('warm-host pull: i-0ccc TimedOut (DeliveryTimedOut)');
-    expect(err).toContain(`warm-host pull: 1 of 2 hosts hold ${NEW_IMAGE}`);
+  it('makes the same calls with --no-roll', async () => {
+    const argv = ['--digest', DIGEST, '--commit', COMMIT, '--no-roll'];
+    const { aws: kept } = withTarget(true);
+    const withSection = await deploy(kept, argv);
+    const { aws: gone } = withTarget(false);
+    const without = await deploy(gone, argv);
+    expect(withSection.code).toBe(0);
+    expect(outcome(kept, withSection)).toEqual(outcome(gone, without));
   });
 
-  it('reads the outcome after a roll that throws, and still fails the deploy as before', async () => {
-    const { aws } = warmFleet();
-    // Once the roll has begun, every read fails: the rollback throws out of the roll.
-    const read = aws.describeServices.bind(aws);
-    aws.describeServices = (cluster, services) =>
-      aws.methods().includes('updateService')
-        ? Promise.reject(new Error('describe broke'))
-        : read(cluster, services);
-    const run = await deploy(aws);
-    expect(run.code).toBe(1);
-    expect(aws.methods()).toContain('warmHostPullOutcome');
-    expect(aws.params.get(DIGEST_PARAM)).toBe(OLD_DIGEST);
-  });
-
-  it('pulls nothing with --no-roll', async () => {
-    const { aws } = warmFleet();
-    await deploy(aws, ['--digest', DIGEST, '--commit', COMMIT, '--no-roll']);
-    expect(aws.methods()).not.toContain('sendWarmHostPull');
+  it('goes from a migrate that exited 0 straight to the stack wait, the pins and the roll', async () => {
+    const { aws } = withTarget(true);
+    const { code } = await deploy(aws);
+    expect(code).toBe(0);
+    const methods = aws.methods();
+    const migrateDone = methods.lastIndexOf('describeTask');
+    expect(methods[migrateDone + 1]).toBe('stackStatus');
+    expect(aws.actions()).not.toContain('ssm:SendCommand');
+    expect(aws.actions()).not.toContain('ssm:ListCommandInvocations');
   });
 });
 
@@ -793,10 +672,6 @@ describe('the grant and the credentials', () => {
         'ssm:PutParameter',
         // The stack wait after the migrate (MOTIR-11235): motir-infra's `ReadServicesStack`.
         'cloudformation:DescribeStacks',
-        // The warm-host pull (MOTIR-12577): motir-infra's `SendWarmHostPullDocument`,
-        // `SendWarmHostPullToWarmHosts` and `ReadWarmHostPull` statements.
-        'ssm:SendCommand',
-        'ssm:ListCommandInvocations',
       ].sort(),
     );
   });

@@ -32,14 +32,6 @@ export interface CoreService {
   name: string;
   previousTaskDefinition: string;
   containers: string[];
-  /**
-   * The capacity providers its strategy names, `[]` for a service placed by
-   * launch type: where its tasks run, which the warm-host pull reads
-   * (MOTIR-12577, `warmHostPull.ts`).
-   */
-  capacityProviders: string[];
-  /** The distinct images its core containers run on `previousTaskDefinition`. */
-  images: string[];
 }
 
 export type RolloutState = 'COMPLETED' | 'FAILED' | 'IN_PROGRESS' | 'SUPERSEDED' | 'TIMED_OUT';
@@ -105,16 +97,6 @@ export async function findCoreServices(
       name: service.serviceName,
       previousTaskDefinition: service.taskDefinition,
       containers,
-      capacityProviders: (service.capacityProviderStrategy ?? []).flatMap((s) =>
-        s.capacityProvider ? [s.capacityProvider] : [],
-      ),
-      images: [
-        ...new Set(
-          (definition.containerDefinitions ?? []).flatMap((c) =>
-            c.name && containers.includes(c.name) && c.image ? [c.image] : [],
-          ),
-        ),
-      ],
     });
   }
   return found;

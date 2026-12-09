@@ -25,21 +25,6 @@ export interface DeployTarget {
   migrateFamily: string;
   migrateContainer: string;
   region: string;
-  /**
-   * The warm ECS hosts the deploy pulls a new image onto (MOTIR-12577): the
-   * Run Command document, the hosts' Auto Scaling group, and the tag that
-   * carries the group's name on each host. motir-infra's `relayWarmHosts`
-   * writes it while the relay runs on those hosts; absent otherwise, and never
-   * required (`warmHostPull.ts` skips the pull without it).
-   */
-  warmHosts?: WarmHostsTarget;
-}
-
-/** The `warmHosts` section of the deploy target, as motir-infra's `ManifestWarmHosts` writes it. */
-export interface WarmHostsTarget {
-  document: string;
-  autoScalingGroup: string;
-  tag: string;
 }
 
 export interface DeployLog {
