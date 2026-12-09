@@ -49,22 +49,16 @@ describe('findCoreServices', () => {
         name: 'web',
         previousTaskDefinition: previous.web,
         containers: ['web'],
-        capacityProviders: [],
-        images: [`${CORE_REPO}@${OLD_DIGEST}`],
       },
       {
         name: 'worker',
         previousTaskDefinition: previous.worker,
         containers: ['worker'],
-        capacityProviders: [],
-        images: [`${CORE_REPO}@${OLD_DIGEST}`],
       },
       {
         name: 'relay',
         previousTaskDefinition: previous.relay,
         containers: ['relay'],
-        capacityProviders: [],
-        images: [`${CORE_REPO}@${OLD_DIGEST}`],
       },
     ]);
   });
