@@ -203,6 +203,115 @@ describe('scriptCommands', () => {
   });
 });
 
+// MOTIR-12744: a wrapper's option that takes its value as a SEPARATE word
+// (`xargs -P 4`) left the value behind as the "command", so a job read as needing
+// a tool named `4`. Each wrapper now knows its options and their arities.
+describe('scriptCommands — past a wrapper option and its value (MOTIR-12744)', () => {
+  const wrapped = (script: string) => scriptCommands(script).commands;
+
+  it.each([
+    ["xargs -P 4 -I '{}' sh -c 'echo $1' _ '{}'", 'xargs', 'sh'],
+    ['xargs -n 1 cmd', 'xargs', 'cmd'],
+    ['xargs -L 2 cmd', 'xargs', 'cmd'],
+    ['xargs -s 4096 cmd', 'xargs', 'cmd'],
+    ["xargs -d '\\n' cmd", 'xargs', 'cmd'],
+    ['xargs -E EOF cmd', 'xargs', 'cmd'],
+    ['xargs -a list.txt cmd', 'xargs', 'cmd'],
+    ['xargs --max-procs 4 --process-slot-var SLOT cmd', 'xargs', 'cmd'],
+    ['timeout -s KILL 10 cmd', 'timeout', 'cmd'],
+    ['timeout -k 5 10 cmd', 'timeout', 'cmd'],
+    ['timeout --signal KILL --kill-after 5 1.5m cmd', 'timeout', 'cmd'],
+    ['timeout "$LIMIT" cmd', 'timeout', 'cmd'],
+    ['timeout -- 10 cmd', 'timeout', 'cmd'],
+    ['nice -n 10 cmd', 'nice', 'cmd'],
+    ['nice --adjustment 10 cmd', 'nice', 'cmd'],
+    ['nice -10 cmd', 'nice', 'cmd'],
+    ['sudo -u runner cmd', 'sudo', 'cmd'],
+    ['sudo -g grp cmd', 'sudo', 'cmd'],
+    ['sudo -E -u runner --chdir /tmp cmd', 'sudo', 'cmd'],
+    ['sudo -- cmd', 'sudo', 'cmd'],
+    ['env -u VAR cmd', 'env', 'cmd'],
+    ['env -C dir cmd', 'env', 'cmd'],
+    ['env - X=1 cmd', 'env', 'cmd'],
+    ["env -S 'X=1 cmd --flag'", 'env', 'cmd'],
+    ["env -S'cmd a'", 'env', 'cmd'],
+    ["env --split-string 'cmd a'", 'env', 'cmd'],
+    ["time -f '%e' cmd", 'time', 'cmd'],
+    ['time -p cmd', 'time', 'cmd'],
+    ['exec -a name cmd', 'exec', 'cmd'],
+    ['nohup cmd &', 'nohup', 'cmd'],
+  ])('%s runs %s', (script, wrapper, command) => {
+    const read = scriptCommands(script);
+    expect(read.commands.sort()).toEqual([command, wrapper].sort());
+    expect(read.unread).toEqual([]);
+  });
+
+  it('still reads the attached forms, clusters and unique long-option prefixes', () => {
+    for (const script of [
+      "xargs -P4 -I'{}' sh -c x",
+      'xargs -P4 -I{} sh -c x',
+      'xargs --max-procs=4 --replace={} sh -c x',
+      'xargs --max-p=4 sh -c x',
+      'xargs -0rP4 sh -c x',
+      'xargs -0rP 4 sh -c x',
+      'xargs -i{} sh -c x',
+      'xargs -i sh -c x',
+      'xargs --replace sh -c x',
+      'timeout -sKILL -k5 10 sh -c x',
+      'timeout --signal=KILL 10 sh -c x',
+      'nice -n10 sh -c x',
+      'sudo -urunner sh -c x',
+      'env --unset=VAR --default-signal sh -c x',
+    ]) {
+      expect(scriptCommands(script), script).toMatchObject({ unread: [] });
+      expect(wrapped(script)).toContain('sh');
+      expect(wrapped(script).length, script).toBe(2);
+    }
+  });
+
+  it('reads through wrappers nested in one another', () => {
+    expect(wrapped('sudo -E env -u X timeout -s KILL 5 nice -n 5 make').sort()).toEqual([
+      'env',
+      'make',
+      'nice',
+      'sudo',
+      'timeout',
+    ]);
+  });
+
+  it('names nothing more when a wrapper has no command after it', () => {
+    expect(scriptCommands('env')).toMatchObject({ commands: ['env'], unread: [] });
+    expect(scriptCommands('xargs -P')).toMatchObject({ commands: ['xargs'], unread: [] });
+    expect(scriptCommands('env -S')).toMatchObject({ commands: ['env'], unread: [] });
+    expect(scriptCommands('timeout 10')).toMatchObject({ commands: ['timeout'], unread: [] });
+  });
+
+  it('never guesses past an option it does not know: the command is unread, not named', () => {
+    expect(scriptCommands('xargs -Z 4 cmd')).toMatchObject({
+      commands: ['xargs'],
+      unread: ['xargs -Z'],
+    });
+    expect(scriptCommands('xargs -0Z cmd')).toMatchObject({
+      commands: ['xargs'],
+      unread: ['xargs -Z'],
+    });
+    expect(scriptCommands('xargs --frobnicate=4 cmd')).toMatchObject({
+      commands: ['xargs'],
+      unread: ['xargs --frobnicate'],
+    });
+    // `--max` is a prefix of four options, so it names none of them.
+    expect(scriptCommands('xargs --max 4 cmd')).toMatchObject({
+      commands: ['xargs'],
+      unread: ['xargs --max'],
+    });
+    expect(scriptCommands('timeout -q 10 cmd\nnice -x 3 cmd')).toMatchObject({
+      commands: ['nice', 'timeout'],
+      unread: ['nice -x', 'timeout -q'],
+    });
+    expect(scriptCommands('nohup --foo cmd').unread).toEqual(['nohup --foo']);
+  });
+});
+
 describe('isWorkflowSourcePath', () => {
   it('takes workflow files and local action metadata only', () => {
     expect(isWorkflowSourcePath('.github/workflows/ci.yml')).toBe(true);
