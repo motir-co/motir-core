@@ -32,10 +32,11 @@ import {
 //     (`pipx install ruff`) provides it to every step after it.
 //
 // ⚠️ FAILS CLOSED. What cannot be judged is never runnable: a command whose name
-// is computed (`$PYTHON`), a `uses:` whose reference is an expression, an action
-// with no `action.yml`, an action kind the judge does not know, a remote
-// reusable workflow, composite actions nested deeper than `MAX_ACTION_DEPTH`, a
-// workflow file that is not valid YAML. Each is `unverified`, and the condition
+// is computed (`$PYTHON`), a command run through a wrapper option the shell
+// reader does not know (`xargs -Z …`, MOTIR-12744), a `uses:` whose reference
+// is an expression, an action with no `action.yml`, an action kind the judge
+// does not know, a remote reusable workflow, composite actions nested deeper
+// than `MAX_ACTION_DEPTH`, a workflow file that is not valid YAML. Each is `unverified`, and the condition
 // it feeds is unmet, naming the job and what could not be judged.
 //
 // A tool a job installs some way this file does not recognise reads as MISSING —
@@ -228,6 +229,9 @@ function judgeRun(walk: Walk, step: Extract<WorkflowStep, { kind: 'run' }>): voi
     if (!PUNCTUATION_BUILTINS.has(tool)) need(walk, tool);
   }
   for (const word of read.dynamic) walk.unjudged.add(`the computed command ${word}`);
+  for (const option of read.unread) {
+    walk.unjudged.add(`the command run by ${option}, an option the reader does not know`);
+  }
 }
 
 function judgeAction(walk: Walk, meta: ActionMetadata, label: string, depth: number): void {
