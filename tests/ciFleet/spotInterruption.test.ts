@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import {
   afterAll,
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -9,7 +10,15 @@ import {
   vi,
   type MockInstance,
 } from 'vitest';
-import { fakeOrchestrator, type ContainerHandle, type ContainerStatus } from '@motir/orchestrator';
+import {
+  FLEET_CONTAINER_SIZE,
+  createAwsOrchestrator,
+  fakeOrchestrator,
+  type ContainerHandle,
+  type ContainerSpec,
+  type ContainerStatus,
+  type Ec2Api,
+} from '@motir/orchestrator';
 import { db } from '@/lib/db';
 import {
   ciRunnerBootService,
@@ -903,6 +912,143 @@ describe('the re-run asks through the runner’s installation', () => {
     });
 
     expect(answer).toBe('refused');
+    expect(rerunJob).not.toHaveBeenCalled();
+  });
+});
+
+// MOTIR-12751: the same settle, driven by the REAL AWS adapter's `describe` over
+// the in-memory EC2, for the reclaim the adapter used to miss — EC2 issued the
+// Spot interruption notice, and the VM powered itself off before EC2 terminated
+// it, so the instance's state reason reads `Client.InstanceInitiatedShutdown`.
+// On 2026-12-09 that was 16 of 26 reclaims, each settled `job_completed` and
+// never re-run.
+describe('a reclaimed Spot runner whose VM powered itself off first', () => {
+  const ec2FakePath = '../../packages/orchestrator/test/contract/awsEc2Fake';
+  type Ec2Fake = Ec2Api & {
+    seedShardNetwork(tag: string, zones?: readonly string[]): unknown;
+    noticeSpotInterruption(instanceId: string): void;
+    powerOff(instanceId: string): void;
+    instances: Map<string, { stateReasonCode?: string }>;
+  };
+  const SHARD = 'ci-spot-self-power-off';
+  const RUNNER_SPEC: ContainerSpec = {
+    orgId: 'org-spot',
+    workspaceId: 'ws-spot',
+    projectId: 'proj-spot',
+    repoFullName: `${MOTIR_ORG}/${REPO_NAME}`,
+    workload: 'ci_runner',
+    workflowJobId: 61_001,
+    image: 'unused-on-aws',
+    size: FLEET_CONTAINER_SIZE,
+    env: {
+      ACTIONS_RUNNER_INPUT_JITCONFIG: 'jit',
+      MOTIR_RUNNER_LABEL: 'motir-spot',
+      MOTIR_INTENT_ID: 'intent-spot',
+      MOTIR_WORKFLOW_JOB_ID: '61001',
+    },
+    timeoutSeconds: 3600,
+    region: 'us-east-1',
+    capacity: 'spot',
+  };
+  let ec2: Ec2Fake;
+
+  beforeAll(async () => {
+    const { AwsEc2Fake } = (await import(/* @vite-ignore */ ec2FakePath)) as {
+      AwsEc2Fake: new () => Ec2Fake;
+    };
+    ec2 = new AwsEc2Fake();
+    ec2.seedShardNetwork(SHARD, ['us-east-1a']);
+  });
+
+  /**
+   * The boot's container ends as an EC2 instance does: a Spot runner on the AWS
+   * adapter, ended `how`, and the supervisor's describe answered by that
+   * adapter — what a CI pool account's composition root wires.
+   */
+  async function containerEndsOnAws(how: 'reclaimed_after_self_power_off' | 'job_finished') {
+    const aws = createAwsOrchestrator({
+      ec2,
+      region: 'us-east-1',
+      shardTag: SHARD,
+      amiId: 'ami-0123456789abcdef0',
+      spotInstanceTypes: ['m6i.large'],
+    });
+    const instance = await aws.provision(RUNNER_SPEC);
+    expect(instance.capacity).toBe('spot');
+    if (how === 'reclaimed_after_self_power_off') ec2.noticeSpotInterruption(instance.id);
+    ec2.powerOff(instance.id);
+    expect(ec2.instances.get(instance.id)?.stateReasonCode).toBe(
+      'Client.InstanceInitiatedShutdown',
+    );
+    vi.spyOn(fakeOrchestrator, 'describe').mockImplementation(
+      async (handle: ContainerHandle): Promise<ContainerStatus> => ({
+        ...(await aws.describe(instance)),
+        handleId: handle.id,
+        startedAt: new Date(Date.now() - 1_000),
+      }),
+    );
+  }
+
+  it('settles spot_interrupted and re-runs the job it took, once on Spot', async () => {
+    await seedTenant();
+    await spotSetting(true);
+    const { intentId, job } = await queue(1);
+    const session = await boot(intentId);
+    await takes(session, job);
+    await containerEndsOnAws('reclaimed_after_self_power_off');
+
+    const { verdict, outcome } = await superviseToEnd(session);
+
+    expect(verdict).toMatchObject({ done: true, reason: 'spot_interrupted' });
+    expect(outcome).toMatchObject({ outcome: 'settled', reason: 'spot_interrupted' });
+    expect(await read(intentId)).toMatchObject({
+      status: 'completed',
+      teardownReason: 'spot_interrupted',
+      takenJobSpotInterruptions: 1,
+      rerunState: 'requested',
+    });
+    expect(rerunJob).toHaveBeenCalledTimes(1);
+    expect(rerunJob).toHaveBeenCalledWith(
+      { owner: MOTIR_ORG, repo: REPO_NAME, target: undefined },
+      job.jobId,
+      RUN_ID,
+    );
+
+    // The re-run's attempt is still Spot; interrupted the same way again, its
+    // re-run boots on-demand (MOTIR-11732).
+    vi.mocked(fakeOrchestrator.describe).mockRestore();
+    const second = await queue(2);
+    const s2 = await boot(second.intentId);
+    expect(fakeOrchestrator.specs.at(-1)?.capacity).toBe('spot');
+    await takes(s2, second.job);
+    await containerEndsOnAws('reclaimed_after_self_power_off');
+    await superviseToEnd(s2);
+    vi.mocked(fakeOrchestrator.describe).mockRestore();
+    expect(rerunJob).toHaveBeenCalledTimes(2);
+
+    const third = await queue(3);
+    await boot(third.intentId);
+    expect(fakeOrchestrator.specs.at(-1)).not.toHaveProperty('capacity');
+    expect((await read(third.intentId)).capacity).toBe('on_demand');
+  });
+
+  it('a Spot runner whose job finished and that powered off normally settles job_completed, with no re-run', async () => {
+    await seedTenant();
+    await spotSetting(true);
+    const { intentId, job } = await queue(1);
+    const session = await boot(intentId);
+    await takes(session, job);
+    await completes(session, job, 'success');
+    await containerEndsOnAws('job_finished');
+
+    const { verdict } = await superviseToEnd(session);
+
+    expect(verdict).toMatchObject({ done: true, reason: 'job_completed' });
+    expect(await read(intentId)).toMatchObject({
+      teardownReason: 'job_completed',
+      takenJobSpotInterruptions: null,
+      rerunState: null,
+    });
     expect(rerunJob).not.toHaveBeenCalled();
   });
 });

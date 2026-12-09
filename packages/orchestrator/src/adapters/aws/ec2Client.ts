@@ -16,6 +16,7 @@ import {
   DescribeInternetGatewaysCommand,
   DescribeRouteTablesCommand,
   DescribeSecurityGroupsCommand,
+  DescribeSpotInstanceRequestsCommand,
   DeleteVolumeCommand,
   DescribeSubnetsCommand,
   DescribeVolumesCommand,
@@ -32,6 +33,7 @@ import {
   type Image,
   type Instance,
   type ResourceType,
+  type SpotInstanceRequest,
   type Tag,
   type Volume,
 } from '@aws-sdk/client-ec2';
@@ -180,6 +182,13 @@ export interface Ec2Instance {
    * https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_Instance.html
    */
   readonly instanceLifecycle?: string;
+  /**
+   * `SpotInstanceRequestId` (MOTIR-12751): the one-time Spot request a Spot
+   * launch made, whose status says whether EC2 interrupted the instance — read
+   * with {@link Ec2Api.describeSpotInstanceRequests}. Absent on an on-demand
+   * instance.
+   */
+  readonly spotInstanceRequestId?: string;
   readonly availabilityZone: string | null;
   readonly tags: readonly Ec2Tag[];
   /** The public IPv4 address (`PublicIpAddress`), present only while the instance
@@ -188,6 +197,23 @@ export interface Ec2Instance {
   /** The EBS volumes attached to it, by device name (MOTIR-9469: an agent
    *  instance's home disk). Absent when the answer listed none. */
   readonly volumes?: ReadonlyArray<{ readonly deviceName: string; readonly volumeId: string }>;
+}
+
+/**
+ * One Spot Instance request as `DescribeSpotInstanceRequests` answers it
+ * (MOTIR-12751). `statusCode` is the request's `Status.Code` — EC2's own record
+ * of what happened to the instance, e.g. `fulfilled`,
+ * `instance-terminated-no-capacity` or `instance-terminated-by-user`.
+ * https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-request-status.html
+ */
+export interface Ec2SpotInstanceRequest {
+  readonly spotInstanceRequestId: string;
+  /** `open` · `active` · `closed` · `cancelled` · `failed` · `disabled`. */
+  readonly state: string;
+  /** `Status.Code`; null when the answer gives none. */
+  readonly statusCode: string | null;
+  /** The instance fulfilling the request; null when it names none. */
+  readonly instanceId: string | null;
 }
 
 /** One EBS volume (MOTIR-9469) — an agent instance's home disk. */
@@ -333,6 +359,10 @@ export interface Ec2Api {
   describeInstances(
     input: Ec2DescribeInstancesInput,
   ): Promise<{ instances: Ec2Instance[]; nextToken: string | null }>;
+  /** https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeSpotInstanceRequests.html —
+   *  the named Spot requests (MOTIR-12751). An unknown id is
+   *  `InvalidSpotInstanceRequestID.NotFound`, thrown. */
+  describeSpotInstanceRequests(requestIds: readonly string[]): Promise<Ec2SpotInstanceRequest[]>;
   /** https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_TerminateInstances.html */
   terminateInstances(instanceIds: readonly string[]): Promise<void>;
   /** https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_StopInstances.html —
@@ -485,6 +515,7 @@ type Send = <T>(command: unknown) => Promise<T>;
 type InstanceMethod =
   | 'runInstances'
   | 'describeInstances'
+  | 'describeSpotInstanceRequests'
   | 'terminateInstances'
   | 'stopInstances'
   | 'startInstances'
@@ -507,6 +538,7 @@ function toInstance(i: Instance): Ec2Instance {
     stateTransitionReason: i.StateTransitionReason || null,
     ...(i.StateReason?.Code ? { stateReasonCode: i.StateReason.Code } : {}),
     ...(i.InstanceLifecycle ? { instanceLifecycle: i.InstanceLifecycle } : {}),
+    ...(i.SpotInstanceRequestId ? { spotInstanceRequestId: i.SpotInstanceRequestId } : {}),
     availabilityZone: i.Placement?.AvailabilityZone ?? null,
     tags: tagsOf(i.Tags),
     ...(i.PublicIpAddress ? { publicIpAddress: i.PublicIpAddress } : {}),
@@ -615,6 +647,17 @@ function instanceCalls(send: Send): InstanceCalls {
         instances: (out.Reservations ?? []).flatMap((r) => (r.Instances ?? []).map(toInstance)),
         nextToken: out.NextToken || null,
       };
+    },
+    async describeSpotInstanceRequests(requestIds) {
+      const out = await send<{ SpotInstanceRequests?: SpotInstanceRequest[] }>(
+        new DescribeSpotInstanceRequestsCommand({ SpotInstanceRequestIds: [...requestIds] }),
+      );
+      return (out.SpotInstanceRequests ?? []).map((r) => ({
+        spotInstanceRequestId: required(r.SpotInstanceRequestId, 'SpotInstanceRequestId'),
+        state: r.State ?? '',
+        statusCode: r.Status?.Code || null,
+        instanceId: r.InstanceId || null,
+      }));
     },
     async terminateInstances(instanceIds) {
       await send(new TerminateInstancesCommand({ InstanceIds: [...instanceIds] }));
