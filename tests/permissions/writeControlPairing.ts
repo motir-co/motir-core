@@ -76,6 +76,9 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
     reason: 'workspace membership starts a new project',
   },
 
+  // ── the Code page (MOTIR-12758) ──────────────────────────────────────────
+  'code/_actions.ts#resumeFirstIndexAction': { kind: 'key', key: 'repository:manage' },
+
   // ── the work item page ─────────────────────────────────────────────────────
   'items/[key]/acceptanceActions.ts#turnOnAcceptanceVideoAction': {
     kind: 'key',
