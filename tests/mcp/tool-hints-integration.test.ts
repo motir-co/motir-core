@@ -71,7 +71,7 @@ vi.mock('@/lib/blob/uploader', async (importOriginal) => ({
 //     one Postgres lane since MOTIR-3418), so it is an INSERT like any other,
 //     and a NOTIFY is counted too.
 //
-// What it deliberately does NOT count: `SELECT set_config(...)` (the RLS
+// What it deliberately does NOT count: `SELECT app_bind_local(...)` (the RLS
 // workspace binding every repository read runs inside) and `SELECT … FOR UPDATE`
 // (a lock, not a write) — both are SELECTs, and the classifier strips the
 // locking clause before it looks for a write verb.
@@ -372,6 +372,7 @@ describe('a read-only tool writes nothing — measured, not asserted', () => {
     expect(isWriteSql('NOTIFY job_queue')).toBe(true);
     // Not writes: the RLS binding, a plain read, and a row lock.
     expect(isWriteSql("SELECT set_config('app.workspace_id', $1, true)")).toBe(false);
+    expect(isWriteSql("SELECT app_bind_local('app.workspace_id', $1)")).toBe(false);
     expect(isWriteSql('SELECT "id" FROM "public"."work_item" WHERE "id" = $1')).toBe(false);
     expect(isWriteSql('SELECT "id" FROM "work_item" WHERE "id" = $1 FOR UPDATE')).toBe(false);
     expect(isWriteSql('SELECT "id" FROM "work_item" FOR UPDATE SKIP LOCKED LIMIT 1')).toBe(false);

@@ -19,15 +19,20 @@ import { retryOnceBeforeBody } from '@/lib/workspaces/retryBeforeBody';
 // these GUCs would be bound by "6.10.4's org-context layer". This file IS that
 // layer.
 //
-// Why $transaction (not $executeRaw on the singleton): set_config(..., true) is
+// Why $transaction (not $executeRaw on the singleton): every binding is
 // transaction-scoped — outside a transaction each statement is its own implicit
-// txn, so the GUC would die between the SET and the next query, leaving the RLS
+// txn, so the GUC would die between the bind and the next query, leaving the RLS
 // policies seeing NULL and hiding everything. Wrapping the work in $transaction
-// binds the GUCs to every query routed through `tx`. Why set_config(..., true)
-// over `SET LOCAL`: SET LOCAL can't take a parameter binding, so passing a
-// user-supplied id through it would require string interpolation (injection
-// risk); set_config() is a function call that binds safely through Prisma's
-// tagged-template $executeRaw. (Mirrors lib/workspaces/context.ts exactly.)
+// binds the GUCs to every query routed through `tx`. Why `app_bind_local(name,
+// value)` (MOTIR-12708): `SET LOCAL` can't take a parameter binding, so a
+// user-supplied id would be interpolated into the statement text (injection risk,
+// and the id would reach monitoring traces); and a DIRECT `set_config(..., true)`,
+// though parameterised, is on AWS's list of statements that pin an RDS Proxy
+// session. `app_bind_local` is a stored function wrapping `set_config(name,
+// value, true)` — same setting, same transaction-local lifetime, value still a
+// bound parameter — and calling a stored function does not pin. (Mirrors
+// lib/workspaces/context.ts exactly; the decision is
+// docs/decisions/bound-read-transaction-shape.md § *Binding without pinning*.)
 
 export interface OrganizationContext {
   userId: string;
@@ -53,8 +58,8 @@ export async function withOrgContext<T>(
     (bodyStarted, settled) =>
       settled(
         db.$transaction(async (tx) => {
-          await tx.$executeRaw`SELECT set_config('app.user_id', ${ctx.userId}, true)`;
-          await tx.$executeRaw`SELECT set_config('app.organization_id', ${ctx.organizationId}, true)`;
+          await tx.$executeRaw`SELECT app_bind_local('app.user_id', ${ctx.userId})`;
+          await tx.$executeRaw`SELECT app_bind_local('app.organization_id', ${ctx.organizationId})`;
           return bodyStarted(() => fn(tx));
         }),
       ),
@@ -91,7 +96,7 @@ export async function withOrgServiceWriteContext<T>(
     (bodyStarted, settled) =>
       settled(
         db.$transaction(async (tx) => {
-          await tx.$executeRaw`SELECT set_config('app.organization_id', ${organizationId}, true)`;
+          await tx.$executeRaw`SELECT app_bind_local('app.organization_id', ${organizationId})`;
           return bodyStarted(() => fn(tx));
         }),
       ),
@@ -112,7 +117,7 @@ export async function withOrgServiceWriteContext<T>(
  * upward-membership invariant depends on (6.10.2 §5i: you cannot be in a workspace
  * without being in its org), so the binding moves instead.
  *
- * `set_config(..., true)` is transaction-LOCAL, so the binding dies with `tx` exactly as
+ * `app_bind_local` binds transaction-LOCALLY, so the binding dies with `tx` exactly as
  * the wrappers' do. SECURITY: same constraint as `withOrgServiceWriteContext` — the id
  * must come from a TRUSTED resolution (here, the workspace row's own `organizationId`),
  * never from request input.
@@ -121,5 +126,5 @@ export async function bindOrganizationContext(
   tx: Prisma.TransactionClient,
   organizationId: string,
 ): Promise<void> {
-  await tx.$executeRaw`SELECT set_config('app.organization_id', ${organizationId}, true)`;
+  await tx.$executeRaw`SELECT app_bind_local('app.organization_id', ${organizationId})`;
 }

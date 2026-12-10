@@ -17,7 +17,9 @@
 
 ## Context
 
-`app.workspace_id` is bound with `set_config(…, true)`, which is **transaction-local**.
+`app.workspace_id` is bound with `set_config(…, true)` — since MOTIR-12708 through
+`app_bind_local`, see [Binding without pinning](#binding-without-pinning-motir-12708) —
+which is **transaction-local**.
 A read that must be seen by an RLS policy therefore has to run inside a transaction —
 and a service method with N such reads has two shapes:
 
@@ -256,6 +258,141 @@ would DISABLE the public arm rather than fix anything.
   past ~1 s, or a fan-out member that genuinely cannot share a binding. Both are
   card-level exceptions with evidence, not a re-decision.
 
+## Binding without pinning (MOTIR-12708)
+
+- **Status:** Accepted (2026-12-09)
+- **Story / Subtask:** MOTIR-12568 · Subtask MOTIR-12708
+
+On AWS the application reaches Postgres through **RDS Proxy**, which lends a
+database connection to a client for one transaction and takes it back after. A
+statement that changes the state of the SESSION breaks that: the proxy cannot carry
+the state to whichever connection serves the client next, so it **pins** the client
+to the one database connection it has until the client disconnects. Nothing fails
+when a session pins. The proxy's pool simply stops being shared, and the database
+connection count climbs back towards one per client.
+
+### How a setting is bound, and why that way
+
+Every transaction-local setting — the tenant settings `app.user_id`,
+`app.workspace_id`, `app.project_id`, `app.organization_id`, `app.system_admin`,
+`app.bootstrap_slug`, `app.platform_staff`, and the `lock_timeout` the translation
+writer takes — is bound with
+
+```sql
+SELECT app_bind_local('app.workspace_id', $1)
+```
+
+`app_bind_local(setting, value)` (migration `20261209230000_app_bind_local`) is
+`SELECT pg_catalog.set_config(setting, value, true)` inside a plain SQL function,
+`SECURITY INVOKER`, executable by every role. It is the same binding as before: the
+same name, the same value, in force for every later statement of the transaction,
+gone when the transaction commits or rolls back. Two other ways to write it were
+ruled out:
+
+- **`set_config(name, value, true)` called directly**, which is what the 25 call
+  sites did until MOTIR-12708. AWS names it as pinning even with `is_local = true`:
+  the proxy reads the call as "setting a parameter" and does not look at the flag.
+- **`SET LOCAL name = value`**, which AWS exempts inside an explicit transaction. SET
+  takes no bind parameter, so the value would have to be written into the statement
+  text: a quoting job in our code instead of the driver's, and a tenant id in every
+  statement text a monitoring trace records (`lib/monitoring/transactionSpan.ts`
+  records statement text, never parameters).
+
+A stored function is opaque to the proxy — AWS: calling stored procedures and
+functions does not pin, and the proxy does not detect a session state change made
+inside one. The value stays a bind parameter, so quotes, backslashes and SQL text in
+it are stored as that exact value and run nothing
+(`tests/rls/proxy-pinning-runtime.test.ts`). The function has no `SET` clause of its
+own, because a function-level `SET` would undo the binding when the call returns.
+
+The two tenancy scanners (`tests/rls/bareTransactionScan.ts`,
+`tests/rls/contextArmScan.ts`) read a binding off its text through one recogniser,
+`tests/rls/gucBindText.ts`, which accepts both forms. Whether a form pins is the
+proxy guard's question, not theirs.
+
+### What pins a session
+
+AWS's list for PostgreSQL ("Avoiding pinning an RDS Proxy" in the RDS user guide),
+as `tests/rls/proxyPinning.ts` classifies it:
+
+| On the list                                        | What this tree does instead                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------ |
+| `SET` / `RESET` (not `SET LOCAL` in a transaction) | `app_bind_local`, or `SET LOCAL` for a constant (`hnsw.ef_search`) |
+| `set_config(…)`, local or not                      | `app_bind_local`                                                   |
+| `PREPARE` / `EXECUTE` / `DEALLOCATE` / `DISCARD`   | nothing; Prisma's statements are unnamed                           |
+| a temporary table, sequence or view                | nothing                                                            |
+| `DECLARE … CURSOR`                                 | nothing                                                            |
+| `LISTEN`                                           | only on the two listening connections, over the direct address     |
+| `LOAD`                                             | nothing                                                            |
+| `nextval` / `setval`                               | nothing in statement text (a column default runs server-side)      |
+| `pg_advisory_lock` / `pg_try_advisory_lock`        | the `_xact_` forms, which AWS exempts                              |
+| a statement over 16 KB of text                     | see _Statement size_ below                                         |
+
+Two tests hold it. `tests/rls/proxy-pinning-guard.test.ts` (structural lane) reads
+every SQL string in `lib/`, `app/`, `packages/*/src`, the worker and relay entries,
+`instrumentation.ts` and `proxy.ts`, and fails on any statement on the list outside
+the two `LISTEN` connections; it proves the check on one example of every kind.
+`tests/rls/proxy-pinning-runtime.test.ts` reads the statements really sent on the
+connection by a transaction through each context helper — workspace, workspace
+service, user, system, bootstrap slug, organisation, organisation service and
+platform staff — and finds none on the list and no named prepared statement.
+
+### Which connections need the direct address
+
+`DATABASE_URL` is the proxy. `DATABASE_URL_UNPOOLED` is the database itself, and
+three connections use it when it is set, falling back to `DATABASE_URL` when it is
+not (local Postgres and CI, where the two are the same):
+
+| Connection                                          | Why it cannot go through the proxy                          | Test                                            |
+| --------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------- |
+| the job wake listener (`lib/jobs/engine/notify.ts`) | `LISTEN` holds a session open, and pins it                  | `tests/jobs/engine-units.test.ts`               |
+| the live-update hub (`lib/live/liveSignalHub.ts`)   | the same                                                    | `tests/lib/live/liveSignalHub.test.ts`          |
+| migrations (`prisma.config.ts`)                     | a session advisory lock, long DDL text, prepared statements | `tests/prisma/prismaConfigMigrationUrl.test.ts` |
+
+The NOTIFY that wakes a listener stays on the pooled address: Postgres delivers it
+server-side to every listening session.
+
+### Statement size
+
+AWS pins any statement whose text is over 16 KB. Bind values do not count; the text
+does, and two shapes grow with their input. Measured against Prisma 7.9 on this tree:
+
+- **An id list** (`where: { id: { in: ids } }`) renders `IN ($1,$2,…)`: about 5 bytes
+  per id, so it passes 16 KB at roughly **3,200 ids**.
+- **A bulk insert** (`createMany`, `createManyAndReturn`) renders one `($n,…)` tuple
+  per row: about 6.5 bytes per column per row — 26 bytes a row for a two-column join
+  row, ~65 for a ten-column one — so a ten-column table passes 16 KB at roughly
+  **250 rows**.
+
+**What the check found.** Every bulk write and id list in `lib/` was read for how
+large its input gets in ordinary traffic, and the statement text of a slice of the
+integration suite (`tests/integration`, `tests/boards`, `tests/plans`,
+`tests/dispatch`, `tests/notifications`) was measured on the wire. No ordinary path
+passes 16 KB, so nothing was split. The only statements over 8 KB in that run were
+`work_item` bulk inserts made by test fixtures (`tests/fixtures/workItemFixtures.ts`
+and the at-scale board seeds); no code in `lib/` or `app/` bulk-inserts work items.
+The ordinary inputs stay well under the limit:
+
+- the notification fan-in writes in pages of `FAN_IN_PAGE_SIZE` = 100 recipients
+  (about 6.5 KB a page), and checks access over the same page;
+- a run's cards, its events and held gates, a comment's mentions, an item's labels,
+  components and repositories, and a plan's narration, code reads and lesson calls
+  are tens of rows at most.
+
+These pass the limit **only for an unusually large input**. They stay correct — the
+statement still runs — but the session that sends one is pinned until it disconnects:
+
+| Path                                                                       | Passes 16 KB at about                             |
+| -------------------------------------------------------------------------- | ------------------------------------------------- |
+| any `id: { in: ids }` read                                                 | 3,200 ids                                         |
+| a sprint's completion snapshot (`sprintReportEntry`)                       | 230 items in one sprint                           |
+| a plan approval's link batch (`workItemLinkRepository.createManyIfAbsent`) | 360 `blocked_by` / `supersedes` edges in one plan |
+| a run's card rows (`dispatchRunCardRepository.createMany`)                 | 160 cards in one run                              |
+| a plan's repository rows (`workItemRepoRepository.createMany`)             | 450 card–repository pairs                         |
+
+`classifyPinning` in `tests/rls/proxyPinning.ts` flags a statement over the limit,
+and the runtime test applies it to every statement each context helper sends.
+
 ---
 
 ## References
@@ -272,3 +409,8 @@ would DISABLE the public arm rather than fix anything.
 - `tests/rls/singleton-read-guard.test.ts` / `tests/rls/singletonReadScan.ts` — the
   `tx ?? db` form this ADR mandates is exactly what the scanner treats as bindable.
 - `docs/rls-runtime-role-inventory.md` — the running measurement this story extends.
+- `prisma/migrations/20261209230000_app_bind_local/migration.sql` — `app_bind_local` (MOTIR-12708).
+- `tests/rls/proxyPinning.ts`, `tests/rls/proxy-pinning-guard.test.ts`,
+  `tests/rls/proxy-pinning-runtime.test.ts` — the pinning list and its two tests.
+- AWS, _Avoiding pinning an RDS Proxy_ —
+  https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-pinning.html

@@ -651,7 +651,7 @@ export const workspaceInvitesService = {
       // caller; its migration comment names the invite path explicitly. Unbound,
       // `current_setting(…, true)` is NULL, the predicate is NULL, and every write
       // below is refused with `new row violates row-level security policy`. Set
-      // per-transaction (`set_config(…, true)`), so they die with the transaction —
+      // per-transaction (`app_bind_local`), so they die with the transaction —
       // the same shape `insertWorkspaceWithOwner` uses for the bootstrap path.
       //
       // WHY BINDING THE ACTIVE-WORKSPACE GUC IS LEGITIMATE HERE, since a reader will
@@ -663,8 +663,8 @@ export const workspaceInvitesService = {
       // not already carry, and it is NOT the self-join arm the migration deliberately
       // refused (that would key on `app.user_id` and admit any workspace a user can
       // name; this keys on the workspace the invite names).
-      await tx.$executeRaw`SELECT set_config('app.user_id', ${sessionUser.id}, true)`;
-      await tx.$executeRaw`SELECT set_config('app.workspace_id', ${payload.workspaceId}, true)`;
+      await tx.$executeRaw`SELECT app_bind_local('app.user_id', ${sessionUser.id})`;
+      await tx.$executeRaw`SELECT app_bind_local('app.workspace_id', ${payload.workspaceId})`;
       try {
         await workspaceMembershipRepository.create(
           {
@@ -713,7 +713,7 @@ export const workspaceInvitesService = {
         // 6.10.2 §5i invariant forbids and what `resolveWorkspaceAccess` then reads
         // as no access. A test that only asserts the workspace membership cannot see
         // it, which is why the regression test asserts BOTH rows.
-        await tx.$executeRaw`SELECT set_config('app.organization_id', ${workspace.organizationId}, true)`;
+        await tx.$executeRaw`SELECT app_bind_local('app.organization_id', ${workspace.organizationId})`;
         await organizationsService.ensureOrgMembership(
           sessionUser.id,
           workspace.organizationId,

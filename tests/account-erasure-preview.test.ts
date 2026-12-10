@@ -49,7 +49,7 @@ afterAll(async () => {
 //     nothing bound (`account` / `passkey` / `two_factor` carry no RLS) plus the
 //     tenant models, so an unbound write cannot slip past the transaction proxy.
 //
-// The `set_config` statements the `with*Context` helpers issue are the expected
+// The `app_bind_local` statements the `with*Context` helpers issue are the expected
 // traffic and are asserted ON — a probe that saw no raw SQL at all would be
 // reporting that the contexts never bound, which is the failure mode these
 // counts exist to avoid.
@@ -173,7 +173,7 @@ async function probeReadOnly<T>(fn: () => Promise<T>): Promise<ReadOnlyProbe<T>>
   // ⚠️ THE SINGLETON'S RAW METHODS ARE DELIBERATELY NOT OBSERVED, and the reason
   // is worth more than the coverage it costs: a transaction client resolves
   // `$executeRaw` back through the parent client, so replacing `db.$executeRaw`
-  // makes `withUserContext`'s own `SELECT set_config('app.user_id', …)` run on
+  // makes `withUserContext`'s own `SELECT app_bind_local('app.user_id', …)` run on
   // the SINGLETON — outside the transaction it was meant to bind. The GUC dies
   // with that implicit statement, every policy-gated read inside the
   // transaction then sees NULL, and the preview comes back all-zero AND
@@ -649,7 +649,7 @@ describe('previewAccountErasure — it is a READ', () => {
       expect(probe.rawSql.filter((sql) => /FOR\s+UPDATE/i.test(sql))).toEqual([]);
       // The contexts DID bind — otherwise every count above is a denial read as
       // absence, and "no writes" would be true of a preview that saw nothing.
-      expect(probe.rawSql.some((sql) => sql.includes('set_config'))).toBe(true);
+      expect(probe.rawSql.some((sql) => sql.includes('app_bind_local'))).toBe(true);
 
       expect(orgRemove).not.toHaveBeenCalled();
       expect(orgDemote).not.toHaveBeenCalled();

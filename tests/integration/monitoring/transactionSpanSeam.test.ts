@@ -147,12 +147,12 @@ describe('the spans, on a sampled request', () => {
     const statements = spans.filter((s) => s.op === TRANSACTION_SPAN.statementOp);
     const underWait = descendants(spans, wait!.span_id).filter((s) => statements.includes(s));
     const underHold = descendants(spans, hold!.span_id).filter((s) => statements.includes(s));
-    expect(underWait.some((s) => s.description?.includes('set_config'))).toBe(true);
+    expect(underWait.some((s) => s.description?.includes('app_bind_local'))).toBe(true);
     const body = underHold.find((s) => s.description?.includes('::text AS v'));
     expect(body).toBeDefined();
     expect(body!.description).toMatch(/\$1/);
     expect(body!.data?.[TRANSACTION_ATTR.statement]).toBe(body!.description);
-    expect(underHold.some((s) => s.description?.includes('set_config'))).toBe(false);
+    expect(underHold.some((s) => s.description?.includes('app_bind_local'))).toBe(false);
   });
 
   it('no bound value reaches any span — a sentinel parameter appears nowhere in the event', async () => {
@@ -161,6 +161,8 @@ describe('the spans, on a sampled request', () => {
       withSystemContext(async (tx) => {
         await tx.$queryRaw`SELECT ${SENTINEL}::text AS v`;
         await tx.$executeRaw`SELECT set_config('app.sentinel_probe', ${SENTINEL}, true)`;
+        // The helpers' own bind (MOTIR-12708) — its value is a parameter too.
+        await tx.$executeRaw`SELECT app_bind_local('app.sentinel_probe', ${SENTINEL})`;
       }),
     );
     expect((event.spans ?? []).length).toBeGreaterThan(3);

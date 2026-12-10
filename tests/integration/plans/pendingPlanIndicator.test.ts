@@ -312,7 +312,7 @@ async function recordModelOps<T>(run: () => Promise<T>): Promise<{ result: T; op
     new Proxy(tx as object, {
       get(client, key) {
         const value = Reflect.get(client, key) as unknown;
-        // Only a MODEL delegate is wrapped: `$executeRaw` (the `set_config` the
+        // Only a MODEL delegate is wrapped: `$executeRaw` (the `app_bind_local` the
         // context binds) and the symbols Prisma hangs off the client are not
         // queries this assertion is about.
         if (typeof key !== 'string' || key.startsWith('$') || typeof value !== 'object' || !value) {

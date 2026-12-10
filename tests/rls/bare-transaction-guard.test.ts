@@ -324,9 +324,21 @@ describe('bare `db.$transaction`s enclosing policy-gated statements are all acco
     ).toBe('gated-statement');
 
     // (E)–(F) — the legitimate inline binds, recognised STRUCTURALLY.
-    expect(verdictOf('bareBindingBeforeRead'), 'set_config in the body, before the read').toBe(
+    expect(verdictOf('bareBindingBeforeRead'), 'app_bind_local in the body, before the read').toBe(
       'binds-inline',
     );
+    // (E') — the direct `set_config` still BINDS, so this scan still reads it as
+    // one (MOTIR-12708). That ordinary code may not send it is the RDS Proxy
+    // pinning guard's ruling, kept out of this scan on purpose.
+    expect(
+      verdictOf('bareSetConfigBeforeRead'),
+      'set_config in the body, before the read — still a binding',
+    ).toBe('binds-inline');
+    // (D') — (D) in the new binding form: the position still decides.
+    expect(
+      verdictOf('bareAppBindAfterRead'),
+      'an app_bind_local AFTER the read cannot retroactively bind it',
+    ).toBe('gated-statement');
     expect(verdictOf('bareBindingHelperOnly'), 'a helper that binds before its own reads').toBe(
       'binds-inline',
     );

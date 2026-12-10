@@ -85,7 +85,7 @@ export interface PlatformTransactionOptions {
  * Open an audited platform transaction, bind `app.platform_staff`, append the
  * audit row, and run `fn`.
  *
- * The statement ORDER is the contract: `set_config` first (so the INSERT itself
+ * The statement ORDER is the contract: the `app_bind_local` binds first (so the INSERT itself
  * passes the table's own policy — the audit row is subject to the gate it
  * records), the audit row second, the caller's work last.
  *
@@ -184,8 +184,8 @@ async function inPlatformTransaction<T>(
 ): Promise<T> {
   return db.$transaction(
     async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.platform_staff', 'true', true)`;
-      await tx.$executeRaw`SELECT set_config('app.user_id', ${principal.userId}, true)`;
+      await tx.$executeRaw`SELECT app_bind_local('app.platform_staff', 'true')`;
+      await tx.$executeRaw`SELECT app_bind_local('app.user_id', ${principal.userId})`;
       return fn(tx);
     },
     options.timeoutMs === undefined ? undefined : { timeout: options.timeoutMs },

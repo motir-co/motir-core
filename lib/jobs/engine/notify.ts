@@ -97,6 +97,10 @@ export async function listenForQueuedJobs(
   // reads notifications. It must never be reused to query a table; a bypassing
   // connection with no tenant context is the one thing RLS cannot protect.
   //
+  // Behind RDS Proxy (MOTIR-12708) the same holds from the other side: a
+  // `LISTEN` PINS the proxied session, so this connection goes to the direct
+  // address and `tests/rls/proxy-pinning-guard.test.ts` allows it here only.
+  //
   // Falls back to `DATABASE_URL` for local dev and CI, where there is no pooler
   // and the two variables name the same database.
   const connectionString =

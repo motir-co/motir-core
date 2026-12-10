@@ -7,8 +7,8 @@ import ts from 'typescript';
 // ── The class of bug it exists to stop ──────────────────────────────────────
 // Every tenant-scoped table carries an RLS policy keyed on a per-transaction GUC
 // (`app.workspace_id` / `app.user_id` / `app.organization_id`), bound by
-// `withWorkspaceContext` and friends with `set_config(…, true)`. That binding is
-// TRANSACTION-local. A repository method that issues its statement on the
+// `withWorkspaceContext` and friends with `app_bind_local` (MOTIR-12708). That
+// binding is TRANSACTION-local. A repository method that issues its statement on the
 // `@/lib/db` SINGLETON therefore runs outside any such transaction: the policy
 // sees NULL, and the read returns ZERO ROWS WITHOUT RAISING. An empty result is
 // an ordinary result, so the caller reports "missing" for a row that exists.

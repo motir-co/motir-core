@@ -342,6 +342,31 @@ describe('the hub, at its edges', () => {
     }
   });
 
+  it('connects to DATABASE_URL_UNPOOLED when it is set — the direct address, not the proxy (MOTIR-12708)', async () => {
+    const saved = process.env['DATABASE_URL_UNPOOLED'];
+    process.env['DATABASE_URL_UNPOOLED'] = 'postgresql://nobody:nobody@127.0.0.1:1/unpooled_probe';
+    const dialled: string[] = [];
+    const connect = vi.spyOn(Client.prototype, 'connect').mockImplementation(function (
+      this: Client,
+    ) {
+      dialled.push((this as unknown as { database: string }).database);
+      return Promise.reject(new Error('not dialled in this test')) as never;
+    });
+    try {
+      const hub = createLiveSignalHub(quietLog());
+      hubs.push(hub);
+      hub.subscribe({ onSignal: () => {} });
+      await until(() => dialled.length > 0, 'a session dialled');
+      await hub.stop();
+      expect(dialled[0]).toBe('unpooled_probe');
+      expect(hub.connected).toBe(false);
+    } finally {
+      connect.mockRestore();
+      if (saved === undefined) delete process.env['DATABASE_URL_UNPOOLED'];
+      else process.env['DATABASE_URL_UNPOOLED'] = saved;
+    }
+  });
+
   it('a hub stopped while its session is still connecting logs nothing and keeps nothing', async () => {
     const log = quietLog();
     const hub = createLiveSignalHub({

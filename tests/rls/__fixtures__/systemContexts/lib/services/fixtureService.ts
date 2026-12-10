@@ -68,6 +68,26 @@ export const fixtureService = {
     });
   },
 
+  // (E') binds-tenant in RAW SQL — `app_bind_local('app.workspace_id', …)` written
+  //      in the body, the form `bindWorkspaceContext` itself sends since
+  //      MOTIR-12708. A narrowing GUC bound before the read narrows it.
+  async bindsRawBeforeRead(id: string, workspaceId: string) {
+    return withSystemContext(async (tx) => {
+      await tx.$executeRaw`SELECT app_bind_local('app.workspace_id', ${workspaceId})`;
+      return repo.findWidget(id, tx);
+    });
+  },
+
+  // (F') ⚠️ system-only DESPITE the raw bind — the read runs first. (F) in the
+  //      new binding form: the bind's POSITION still decides.
+  async bindsRawAfterRead(id: string, workspaceId: string) {
+    return withSystemContext(async (tx) => {
+      const first = await repo.findWidget(id, tx);
+      await tx.$executeRaw`SELECT app_bind_local('app.workspace_id', ${workspaceId})`;
+      return first;
+    });
+  },
+
   // (G) The real shape of the fix at a webhook: an ARMED connection-tier read,
   //     then the bind, then the tenant read. Only the first is system-only, which
   //     is correct — that is what the connection tier's arm is for.

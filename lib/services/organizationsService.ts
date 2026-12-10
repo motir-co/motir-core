@@ -302,8 +302,8 @@ export const organizationsService = {
           // opens a fresh tx (a P2002 poisons the current one) and must rebind to
           // the slug it is actually attempting. Set per-transaction, so it dies
           // with the tx and cannot leak into the connection's next use.
-          await tx.$executeRaw`SELECT set_config('app.user_id', ${input.actorUserId}, true)`;
-          await tx.$executeRaw`SELECT set_config('app.bootstrap_slug', ${slug}, true)`;
+          await tx.$executeRaw`SELECT app_bind_local('app.user_id', ${input.actorUserId})`;
+          await tx.$executeRaw`SELECT app_bind_local('app.bootstrap_slug', ${slug})`;
 
           // §4.5 org-creation gate (8.1.11): the first org is always free; a
           // 2nd+ requires the actor to own/admin a paid (active scaled-tracker)
