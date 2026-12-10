@@ -119,7 +119,7 @@ const SLUG_RETRY_ATTEMPTS = 3;
  * `ACTIVE_PROJECT_RESOLVE_TX` (MOTIR-6254), on the door in front of both:
  * `getWorkspaceContext` runs this for every signed-in page, action and route.
  *
- * It does almost nothing: one `set_config`, then a handful of indexed reads —
+ * It does almost nothing: one `app_bind_local` bind, then a handful of indexed reads —
  * the cookie-pinned membership, the last-active pointer, the first membership,
  * and the org access gate's three reads for whichever candidate wins. It writes
  * nothing and takes NO lock at all. Production still expired it — four events
@@ -218,17 +218,17 @@ async function insertWorkspaceWithOwner(
   // bootstrap policies key on, for INSERT and for the SELECT that RETURNING
   // performs.
   //
-  // Set per-transaction (`set_config(..., true)`), so it dies with the
+  // Set per-transaction (`app_bind_local`), so it dies with the
   // transaction and cannot leak into the connection's next use. The caller's
   // slug-retry loop opens a FRESH transaction per attempt, which is why this
   // binding lives inside the function rather than around it: each retry rebinds
   // to the slug it is actually attempting.
-  await tx.$executeRaw`SELECT set_config('app.user_id', ${input.ownerUserId}, true)`;
-  await tx.$executeRaw`SELECT set_config('app.bootstrap_slug', ${input.slug}, true)`;
+  await tx.$executeRaw`SELECT app_bind_local('app.user_id', ${input.ownerUserId})`;
+  await tx.$executeRaw`SELECT app_bind_local('app.bootstrap_slug', ${input.slug})`;
   if (input.organizationId) {
     // The nest-under-an-existing-org path also READS that org (the workspace
     // cap, the membership check), so it needs the ordinary org context too.
-    await tx.$executeRaw`SELECT set_config('app.organization_id', ${input.organizationId}, true)`;
+    await tx.$executeRaw`SELECT app_bind_local('app.organization_id', ${input.organizationId})`;
   }
 
   // Story 6.10: every workspace lives under an Organization (the root tenancy

@@ -74,7 +74,10 @@ export function createLiveSignalHub(opts: LiveSignalHubOptions = {}): LiveSignal
   // ⚠️ THE UNPOOLED URL, and it must STAY direct — the connection-model work may
   // move the app's own traffic behind a transaction-mode pooler, and a pooler
   // hands the session back the moment a statement ends, which silently drops a
-  // `LISTEN`. `listenForQueuedJobs` resolves its URL the same way, for the same
+  // `LISTEN`. Behind RDS Proxy it is the other failure: `LISTEN` PINS the
+  // proxied session for good (MOTIR-12708, `tests/rls/proxy-pinning-guard.test.ts`
+  // allows it only on this connection and the job listener's).
+  // `listenForQueuedJobs` resolves its URL the same way, for the same
   // reason. The senders (the triggers) need no such care: Postgres broadcasts a
   // NOTIFY server-side to every listening session on the database.
   //

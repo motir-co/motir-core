@@ -385,6 +385,15 @@ describe('the scanner itself', () => {
       'a binding AFTER the read cannot retroactively bind it — a whole-site boolean ' +
         'gets this wrong, and every site this card fixed binds MID-BLOCK',
     ).toBe('context-only');
+    // The same two cases with the bind written as raw SQL in the form every
+    // service sends since MOTIR-12708 — `app_bind_local('app.workspace_id', …)`.
+    expect(site('bindsRawBeforeRead')?.verdict, 'an app_bind_local before the read').toBe(
+      'narrowed',
+    );
+    expect(
+      site('bindsRawAfterRead')?.verdict,
+      'an app_bind_local AFTER the read cannot retroactively bind it',
+    ).toBe('context-only');
     expect(
       site('discoversThenBinds')?.contextOnlyModels,
       'the connection-tier read before the bind is system-only BY DESIGN; only the ' +

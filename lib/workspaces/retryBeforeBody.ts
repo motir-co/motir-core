@@ -11,16 +11,17 @@ import {
  *
  * `attempt` opens the transaction and calls `bodyStarted()` immediately before
  * it hands control to the caller's `fn` — after the transaction-local
- * `set_config` binds and nothing else. Until that call, the transaction has done
- * nothing but bind GUCs that die with it, so a fresh attempt duplicates nothing,
- * whether the caller goes on to read or to write.
+ * `app_bind_local` binds and nothing else. Until that call, the transaction has
+ * done nothing but bind GUCs that die with it, so a fresh attempt duplicates
+ * nothing, whether the caller goes on to read or to write.
  *
  * Both halves of P2028 are retried on that side of the line:
  *   * `maxWait` — "Unable to start a transaction in the given time" (MOTIR-8288);
  *   * `timeout` — "A query cannot be executed on an expired transaction", raised
- *     by a `set_config` bind. In production (2026-10-12T17:36Z) the authed
- *     layout's `listProjects` transaction expired 8 241 ms in, on its FIRST bind:
- *     the process was stalled under host CPU steal (MOTIR-8296), not the query.
+ *     by a bind (`set_config` then, `app_bind_local` since MOTIR-12708). In
+ *     production (2026-10-12T17:36Z) the authed layout's `listProjects`
+ *     transaction expired 8 241 ms in, on its FIRST bind: the process was
+ *     stalled under host CPU steal (MOTIR-8296), not the query.
  *
  * Once `bodyStarted()` has run, nothing is retried: the body may have written,
  * and only the caller knows whether re-running it is safe. Any other error, and

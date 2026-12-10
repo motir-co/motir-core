@@ -19,7 +19,7 @@ import {
 // time" (the `maxWait` for a pooled connection ran out) and "A commit cannot be
 // executed on an expired transaction" (the `timeout` ran out mid-body). The
 // stack trace names whichever code happened to be waiting, and in production that
-// has repeatedly been code doing almost nothing: a `set_config` plus a
+// has repeatedly been code doing almost nothing: an `app_bind_local` plus a
 // primary-key read expired after 10 s on `GET /api/plans/[id]`, while other
 // trivial transactions on other routes failed in the same minute on the same
 // machine. The frame is where a stall SURFACED, not what caused it.

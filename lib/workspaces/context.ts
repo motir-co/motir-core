@@ -19,19 +19,28 @@ import { retryOnceBeforeBody } from './retryBeforeBody';
 //                      with no "unset vs empty" ambiguity. Unused by the
 //                      workspace/project/work_item_link policies.
 //
-// Why $transaction (not just $executeRaw on the singleton): SET LOCAL /
-// set_config(..., true) are transaction-scoped. Outside a transaction
-// each statement is its own implicit txn, so the GUC would die between
-// the SET and the next query — leaving the RLS policies seeing NULL and
-// hiding everything. Wrapping the work in $transaction binds the GUC to
-// every query routed through the `tx` client.
+// Why $transaction (not just $executeRaw on the singleton): every binding is
+// transaction-scoped. Outside a transaction each statement is its own implicit
+// txn, so the GUC would die between the bind and the next query — leaving the
+// RLS policies seeing NULL and hiding everything. Wrapping the work in
+// $transaction binds the GUC to every query routed through the `tx` client.
 //
-// Why set_config(..., true) instead of `SET LOCAL`: SET LOCAL is a
-// statement, not an expression, so it can't accept parameter bindings.
-// Passing user-supplied values through it would require string
-// interpolation (SQL injection risk). set_config() is a function call
-// that accepts parameters, so Prisma's tagged-template $executeRaw
-// binds userId/workspaceId safely.
+// Why `app_bind_local(name, value)` (MOTIR-12708): it is a stored function
+// (`prisma/migrations/20261209230000_app_bind_local`) that calls
+// `set_config(name, value, true)` — the same setting, value and transaction-local
+// lifetime. Two forms are ruled out, each for its own reason:
+//   * `SET LOCAL` is a statement, not an expression, so it cannot take a bound
+//     parameter: every user id, workspace id and slug would be written into the
+//     statement text, escaped by hand, and carried into monitoring traces.
+//   * `set_config(..., true)` called DIRECTLY takes parameters, but AWS lists it
+//     as PINNING an RDS Proxy session even when it is transaction-local, so a
+//     proxy would stop sharing almost every connection. Calling a stored function
+//     does not pin.
+// So every binding is `SELECT app_bind_local('<literal name>', ${value})`: the
+// value stays a bound parameter, and the name stays a literal the tenancy
+// scanners (`tests/rls/`) read. `tests/rls/proxy-pinning-guard.test.ts` keeps
+// pinning statements out of ordinary traffic; the decision is
+// docs/decisions/bound-read-transaction-shape.md § *Binding without pinning*.
 //
 // ⚠️ THE SHAPE OF A BOUND READ PATH — ONE TRANSACTION PER SERVICE METHOD.
 // Decided and MEASURED in docs/decisions/bound-read-transaction-shape.md
@@ -124,12 +133,12 @@ export async function withWorkspaceContext<T>(
         settled(
           db.$transaction(
             async (tx) => {
-              await tx.$executeRaw`SELECT set_config('app.user_id', ${ctx.userId}, true)`;
-              await tx.$executeRaw`SELECT set_config('app.workspace_id', ${ctx.workspaceId}, true)`;
+              await tx.$executeRaw`SELECT app_bind_local('app.user_id', ${ctx.userId})`;
+              await tx.$executeRaw`SELECT app_bind_local('app.workspace_id', ${ctx.workspaceId})`;
               // Always bind app.project_id (empty string when no project is active) so
               // the work_item project-narrowing policy's `coalesce(...) = ''` branch
               // fires cleanly — no ambiguity between "unset" and "deliberately empty".
-              await tx.$executeRaw`SELECT set_config('app.project_id', ${ctx.projectId ?? ''}, true)`;
+              await tx.$executeRaw`SELECT app_bind_local('app.project_id', ${ctx.projectId ?? ''})`;
               return bodyStarted(() => fn(tx));
             },
             options ? { timeout: options.timeoutMs, maxWait: options.maxWaitMs } : undefined,
@@ -223,7 +232,7 @@ export async function withSystemContext<T>(
       withAfterCommitScope(() =>
         settled(
           db.$transaction(async (tx) => {
-            await tx.$executeRaw`SELECT set_config('app.system_admin', 'true', true)`;
+            await tx.$executeRaw`SELECT app_bind_local('app.system_admin', 'true')`;
             return bodyStarted(() => fn(tx));
           }, options),
         ),
@@ -255,14 +264,14 @@ export async function withSystemContext<T>(
  * only ADMITS rows that were invisible before. It is also strictly NARROWING in
  * effect — nothing this grants sight of is outside the one workspace named.
  *
- * `set_config(..., true)` is transaction-LOCAL, so the binding dies with `tx` exactly
+ * `app_bind_local` binds transaction-LOCALLY, so the binding dies with `tx` exactly
  * as the wrappers' do.
  *
  * ⚠️ POSITION IS THE WHOLE POINT: a statement issued BEFORE this call is still
  * unbound. Call it immediately after the read that resolves the workspace, before
  * the first tenant-table statement — `tests/rls/system-context-arm-guard.test.ts`
  * adjudicates each statement against this call's position, exactly as
- * `bareTransactionScan` does for an inline `set_config`.
+ * `bareTransactionScan` does for an inline `app_bind_local`.
  *
  * SECURITY: same constraint as `withWorkspaceServiceContext` — the id must come from
  * a TRUSTED resolution (a stored `github_repo` / `github_installation` row, a job
@@ -272,7 +281,7 @@ export async function bindWorkspaceContext(
   tx: Prisma.TransactionClient,
   workspaceId: string,
 ): Promise<void> {
-  await tx.$executeRaw`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
+  await tx.$executeRaw`SELECT app_bind_local('app.workspace_id', ${workspaceId})`;
 }
 
 /**
@@ -315,7 +324,7 @@ export async function bindWorkspaceContext(
  * which the workspace policy governs but which a reader of this call would then
  * have to re-derive the scope of.
  *
- * `set_config(..., true)` is transaction-LOCAL both times, so a rollback discards
+ * `app_bind_local` binds transaction-LOCALLY both times, so a rollback discards
  * the rebinding along with everything else — which is why the restore is best
  * effort: if `fn` threw a SQL error the transaction is already aborted and the
  * rebinding cannot run, and there is nothing left for it to protect.
@@ -325,11 +334,11 @@ export async function withProjectNarrowingSuspended<T>(
   boundProjectId: string | null | undefined,
   fn: () => Promise<T>,
 ): Promise<T> {
-  await tx.$executeRaw`SELECT set_config('app.project_id', '', true)`;
+  await tx.$executeRaw`SELECT app_bind_local('app.project_id', '')`;
   try {
     return await fn();
   } finally {
-    await tx.$executeRaw`SELECT set_config('app.project_id', ${boundProjectId ?? ''}, true)`.catch(
+    await tx.$executeRaw`SELECT app_bind_local('app.project_id', ${boundProjectId ?? ''})`.catch(
       () => {
         // The transaction is aborted; the GUC dies with it. Swallowing here keeps
         // the ORIGINAL failure as the one the caller sees.
@@ -404,7 +413,7 @@ export async function withWorkspaceServiceContext<T>(
         settled(
           db.$transaction(
             async (tx) => {
-              await tx.$executeRaw`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
+              await tx.$executeRaw`SELECT app_bind_local('app.workspace_id', ${workspaceId})`;
               return bodyStarted(() => fn(tx));
             },
             options ? { timeout: options.timeoutMs, maxWait: options.maxWaitMs } : undefined,
@@ -442,7 +451,7 @@ export async function withBootstrapSlugContext<T>(
     (bodyStarted, settled) =>
       settled(
         db.$transaction(async (tx) => {
-          await tx.$executeRaw`SELECT set_config('app.bootstrap_slug', ${slug}, true)`;
+          await tx.$executeRaw`SELECT app_bind_local('app.bootstrap_slug', ${slug})`;
           return bodyStarted(() => fn(tx));
         }),
       ),
@@ -553,7 +562,7 @@ export async function withUserContext<T>(
       settled(
         db.$transaction(
           async (tx) => {
-            await tx.$executeRaw`SELECT set_config('app.user_id', ${userId}, true)`;
+            await tx.$executeRaw`SELECT app_bind_local('app.user_id', ${userId})`;
             return bodyStarted(() => fn(tx));
           },
           options ? { timeout: options.timeoutMs, maxWait: options.maxWaitMs } : undefined,

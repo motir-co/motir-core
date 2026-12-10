@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { bindsGucText } from './gucBindText';
 import { policyGatedModels } from './singletonReadScan';
 
 // The CONTEXT-ARM scanner — the FOURTH axis, and the first one that is not about
@@ -195,7 +196,10 @@ export interface ContextDescriptor {
    * body the window.
    */
   readonly narrowingBinds: readonly string[];
-  /** The GUCs those binds set, matched in raw `set_config` SQL. */
+  /**
+   * The GUCs those binds set, matched in raw SQL as an `app_bind_local` (or
+   * `set_config`) call naming them — the forms are `gucBindText`'s.
+   */
   readonly narrowingGucs: readonly string[];
   /**
    * Repo-relative files to skip: the helper's own definition binds the GUC it is
@@ -631,7 +635,10 @@ function queryModels(
 
 // ─── the scan ──────────────────────────────────────────────────────────────
 
-/** Does this subtree bind a NARROWING GUC — a helper call, or real `set_config` SQL? */
+/**
+ * Does this subtree bind a NARROWING GUC — a helper call, or real binding SQL
+ * (`app_bind_local` / `set_config`, per `gucBindText`)?
+ */
 function bindsNarrowingInline(node: ts.Node, gucs: readonly string[]): boolean {
   if (gucs.length === 0) return false;
   let found = false;
@@ -647,7 +654,7 @@ function bindsNarrowingInline(node: ts.Node, gucs: readonly string[]): boolean {
       ts.isTemplateMiddle(n) ||
       ts.isTemplateTail(n)
     ) {
-      if (gucs.some((g) => n.text.includes(`set_config('${g}'`))) found = true;
+      if (gucs.some((g) => bindsGucText(n.text, `${g}'`))) found = true;
     }
     if (!found) ts.forEachChild(n, visit);
   };
@@ -1046,7 +1053,7 @@ function classify(
           ts.isTemplateHead(n) ||
           ts.isTemplateMiddle(n) ||
           ts.isTemplateTail(n)) &&
-        descriptor.narrowingGucs.some((g) => n.text.includes(`set_config('${g}'`))
+        descriptor.narrowingGucs.some((g) => bindsGucText(n.text, `${g}'`))
       ) {
         noteBind(n.getStart(sf));
       }
@@ -1075,7 +1082,8 @@ function classify(
       const name = n.name.text;
       const pos = n.getStart(sf);
       if (name.startsWith('$')) {
-        // A `set_config` binding is the binding, not a statement to adjudicate —
+        // A binding (`app_bind_local` / `set_config`) is the binding, not a
+        // statement to adjudicate —
         // whether it is this descriptor's own GUC or a narrowing one.
         if (
           (name.startsWith('$queryRaw') || name.startsWith('$executeRaw')) &&

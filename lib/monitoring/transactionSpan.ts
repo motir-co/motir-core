@@ -15,7 +15,7 @@ import {
 // slow":
 //
 //   WAIT  the helper asks for the transaction → `bodyStarted()`: pool acquire,
-//         `BEGIN` and the `set_config` binds.
+//         `BEGIN` and the `app_bind_local` binds.
 //   HOLD  `bodyStarted()` → the `db.$transaction` promise settles, at COMMIT or
 //         ROLLBACK. NOT the attempt's own promise: `withAfterCommitScope` runs
 //         deferred work between the two, after the connection is back in the
@@ -63,7 +63,7 @@ export type TransactionOutcome =
   | 'rolled_back'
   /** P2028 before the body: no connection within `maxWait`. */
   | 'p2028_wait'
-  /** P2028 before the body: a `set_config` bind ran on an expired transaction. */
+  /** P2028 before the body: an `app_bind_local` bind ran on an expired transaction. */
   | 'p2028_timeout'
   | 'error_before_body';
 
@@ -259,7 +259,7 @@ export async function measureTransactionAttempt<T>(
         op: TRANSACTION_SPAN.wait,
         parentSpan: span,
       });
-      // The `set_config` binds run before `bodyStarted()`, so they nest under WAIT.
+      // The `app_bind_local` binds run before `bodyStarted()`, so they nest under WAIT.
       return Sentry.withActiveSpan(waitSpan, execute);
     },
   );

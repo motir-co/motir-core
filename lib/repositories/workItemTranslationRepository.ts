@@ -109,13 +109,14 @@ export const workItemTranslationRepository = {
    */
   /**
    * Bound how long the NEXT lock wait in this transaction may block, in ms
-   * (`SET LOCAL lock_timeout`). A wait past it raises `55P03` and aborts the
-   * transaction, which `translationSingleFlight` reads as a timed-out wait.
+   * (`lock_timeout`, bound through `app_bind_local`). A wait past it raises
+   * `55P03` and aborts the transaction, which `translationSingleFlight` reads as
+   * a timed-out wait.
    * Transaction-local: it ends with the transaction that set it.
    */
   async setLockTimeout(ms: number, tx: Prisma.TransactionClient): Promise<void> {
     const value = `${Math.max(1, Math.ceil(ms))}ms`;
-    await tx.$executeRaw`SELECT set_config('lock_timeout', ${value}, true)`;
+    await tx.$executeRaw`SELECT app_bind_local('lock_timeout', ${value})`;
   },
 
   /**

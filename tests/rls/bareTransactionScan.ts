@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { bindsGucText } from './gucBindText';
 import { policyGatedModels } from './singletonReadScan';
 
 // The BARE-TRANSACTION scanner (MOTIR-2876) — the THIRD axis, and the one the
@@ -98,8 +99,9 @@ export type BareTransactionVerdict =
    */
   | 'gated-statement'
   /**
-   * NOT a finding — the transaction binds its OWN GUCs inline, with a
-   * `set_config('app.…')` in the body, or in a helper it hands the `tx` to:
+   * NOT a finding — the transaction binds its OWN GUCs inline, with an
+   * `app_bind_local('app.…')` (or `set_config`) in the body, or in a helper it
+   * hands the `tx` to:
    * declared in the same file, or imported and resolved to its declaration
    * (`bindWorkspaceContext` / `bindOrganizationContext` are the second kind —
    * MOTIR-2945). This is the shape `withWorkspaceContext` and friends use internally, and
@@ -223,7 +225,10 @@ export function repositoryStatementModels(
   return out;
 }
 
-/** Does this subtree bind a GUC — a `set_config('app.…')` in real SQL? */
+/**
+ * Does this subtree bind a GUC — an `app_bind_local('app.…')` (or the
+ * `set_config('app.…')` it wraps) in real SQL? The forms are `gucBindText`'s.
+ */
 function bindsGucInline(node: ts.Node): boolean {
   let found = false;
   const visit = (n: ts.Node): void => {
@@ -238,7 +243,7 @@ function bindsGucInline(node: ts.Node): boolean {
       ts.isTemplateMiddle(n) ||
       ts.isTemplateTail(n)
     ) {
-      if (n.text.includes("set_config('app.")) found = true;
+      if (bindsGucText(n.text, 'app.')) found = true;
     }
     if (!found) ts.forEachChild(n, visit);
   };
@@ -276,8 +281,8 @@ function resolveModule(spec: string, from: string, root: string): string | undef
  * shaped like them.
  *
  * ⚠️ WHY THIS EXISTS (MOTIR-2945). `bindPos` used to come from two sources: a
- * `set_config('app.…')` written in the body, and a call to a SAME-FILE helper
- * that binds. `bindWorkspaceContext` is neither — `lib/workspaces/context.ts`
+ * binding (`app_bind_local('app.…')`) written in the body, and a call to a
+ * SAME-FILE helper that binds. `bindWorkspaceContext` is neither — `lib/workspaces/context.ts`
  * ships it for the one case the `with*Context` wrappers cannot serve, *"because
  * the workspace is not known until partway through the transaction"*, and a
  * helper in another module is always reached through an import. So the ONE call
@@ -291,7 +296,7 @@ function resolveModule(spec: string, from: string, root: string): string | undef
  * that calls something SPELLED that way — the `notes.html` #231 shape, where a
  * name-matching recogniser answers a proxy for the question actually asked. So
  * the import is followed to the declaration and the declaration is read: what
- * makes a callee a binder is its `set_config`, exactly as for a same-file
+ * makes a callee a binder is its binding SQL, exactly as for a same-file
  * helper, and a local declaration of the same name shadows the import and is
  * judged on its own body. There is no list of blessed names to drift.
  *
@@ -509,14 +514,14 @@ function classify(
   //
   // So the binding has a POSITION, and a gated statement is exempt only when it
   // sits after one. `bindPos` is the earliest of:
-  //   * a `set_config('app.…')` written directly in the body, and
+  //   * a binding (`app_bind_local('app.…')`) written directly in the body, and
   //   * the CALL to a helper that binds inline — the binding takes effect where
   //     the call is, not where the helper is declared. The helper may be
   //     declared in this file or IMPORTED ({@link importedBinders}, MOTIR-2945);
   //     `bindWorkspaceContext` is the second kind and is the shape the codebase
   //     documents for a workspace that is only known mid-transaction.
   //
-  // ⚠️ LEXICAL, not control-flow. A `set_config` inside one arm of an `if` reads
+  // ⚠️ LEXICAL, not control-flow. A binding inside one arm of an `if` reads
   // as binding everything below it. Tightening that needs a CFG, which is a
   // different card; the limit is pinned by a fixture case rather than left
   // implicit, and it errs toward under-reporting exactly once — on a conditional
@@ -533,7 +538,7 @@ function classify(
           ts.isTemplateHead(n) ||
           ts.isTemplateMiddle(n) ||
           ts.isTemplateTail(n)) &&
-        n.text.includes("set_config('app.")
+        bindsGucText(n.text, 'app.')
       ) {
         noteBind(n.getStart(sf));
       }
@@ -578,7 +583,8 @@ function classify(
       const name = n.name.text;
       const pos = n.getStart(sf);
       if (name.startsWith('$')) {
-        // A `set_config` binding is the binding, not a statement to adjudicate.
+        // A binding (`app_bind_local` / `set_config`) is the binding, not a
+        // statement to adjudicate.
         if (
           (name.startsWith('$queryRaw') || name.startsWith('$executeRaw')) &&
           !bindsGucInline(n.parent)
