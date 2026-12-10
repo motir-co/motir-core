@@ -145,7 +145,9 @@ function FailedBlock({
     setRefusal(null);
     startTransition(async () => {
       const result = await resumeFirstIndexAction(repoRef);
-      if (!result.ok) setRefusal(refusalKey(result));
+      // A state update after an await leaves the transition unless wrapped again,
+      // so the refusal would show while the button still read "Resuming…".
+      if (!result.ok) startTransition(() => setRefusal(refusalKey(result)));
       // The row is server-rendered: a resume, and the two 409s, re-read it (§19.4),
       // so the fresh row — running, or no block at all — replaces this one.
       if (result.ok || result.reason !== 'unavailable') router.refresh();

@@ -183,6 +183,8 @@ describe('FirstIndexBlock — failed', () => {
     render(<FirstIndexBlock repoRef={REF} view={failed()} canResume />);
     fireEvent.click(screen.getByRole('button', { name: /Resume from/ }));
     await screen.findByRole('alert');
+    // The refusal and the button's own label come back in the same commit.
+    expect(screen.getByRole('button', { name: /Resume from/ })).toBeTruthy();
 
     let settle: (v: unknown) => void = () => {};
     resumeAction.mockReturnValueOnce(new Promise((r) => (settle = r)));
