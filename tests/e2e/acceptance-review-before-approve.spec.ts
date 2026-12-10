@@ -20,6 +20,7 @@ import {
 } from '@/tests/helpers/previewUpstreamStandIn';
 import { linkProjectRepo } from '@/tests/helpers/projectRepoLink';
 import { writeFixtureFileSync } from '@/lib/test-fixture-file';
+import type { GithubMergeControl } from '@/lib/test-github-merge-mock';
 import { PREVIEW_IMAGE_WORKFLOW_PATH } from '@/lib/preview/lifecycleEvents';
 import { workspaceMembershipRepository } from '@/lib/repositories/workspaceMembershipRepository';
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
@@ -301,6 +302,26 @@ test.beforeAll(async () => {
       repositories: [repository],
       manifests: { [repository]: JSON.stringify(MANIFEST) },
     }),
+  );
+  // GitHub's merge seam answers the pull-request read for both repositories, at each pull
+  // request's head. Since MOTIR-12747 an `opened` pull request is asked whether it merges,
+  // and the owed reading holds a green build's promotion until the host answers — with no
+  // seam for these repositories the read fails and the merge gate never rises.
+  const connected = `${CONNECTED.owner}/${CONNECTED.name}`;
+  const prOf = (repo: string, pr: { number: number }) => [
+    `${repo}#${pr.number}`,
+    { outcome: 'merged' as const, headSha: headOf(pr.number) },
+  ];
+  writeFixtureFileSync(
+    process.env['MOTIR_GITHUB_MERGE_CONTROL_PATH']!,
+    JSON.stringify({
+      repositories: [repository, connected],
+      pullRequests: Object.fromEntries([
+        prOf(repository, PRS.web),
+        prOf(connected, PRS.api),
+        prOf(repository, PRS.noPreview),
+      ]),
+    } satisfies GithubMergeControl),
   );
   standIn = await startPreviewUpstreamStandIn();
   front = await startPreviewTlsFront(TLS_PORT, test.info().project.use.baseURL!);
