@@ -973,6 +973,138 @@ line (the markup 18.3 specifies) into each row with happy-dom, and passed the pa
 `renderMock`. Dark panels sit in a `data-appearance-scope data-theme="dark"` wrapper. Timestamps
 and ids are illustrative values, rendered in UTC.
 
+## 19. MOTIR-12757 — a repository's FIRST INDEX, stage by stage, and Resume (delta)
+
+**Design card [MOTIR-12757]; built by [MOTIR-12758]. A DELTA, not an edit.** Drawn in
+`design/code-context/code-context--first-index-stages.mock.html`. It amends §4 (FRESHNESS, the
+repository row) and §18.3's order of the row's children. No earlier mock is edited.
+
+> **Decision (Xing, 2026-12-09):** the UI shows the stage of indexing, and a failed index can be
+> resumed from the failed step from the UI.
+
+### 19.0 Design system
+
+The same verdict as §18.0: branch (a), on Motir Design, axes `warm-editorial` / `motir` / `motir`,
+rendered with `renderMock` (`boardWidth: 'full'`). The row is the shipped `CodeRepositories`
+(`app/(authed)/code/_components/CodeRepositories.tsx`) with one new last child, the **first-index
+block**. Its parts are shipped: the package's `Button` (`variant="secondary"`, `size="sm"`, its
+`loading` state with the package `Spinner`) and lucide's `Check`, `CircleDot`, `Circle`,
+`TriangleAlert` and `RotateCw`. **No proposed addition to `@motir/design-system`.** There is no
+progress-bar primitive and none is added: counts are stated as text.
+
+### 19.1 What the row is told
+
+motir-ai's `firstIndex` member on `GET /v1/code-graph/index-status` ([MOTIR-12756]), passed through
+from motir-codegraph's §9 ([MOTIR-12755]): `stage` (`fetch` · `parse` · `build` · `load` ·
+`search` · `complete`), `state` (`running` · `failed` · `complete`), `startedAt`,
+`progress.parse` and `progress.load` (`{ done, total }` or null), and on a failed one
+`failedStage`, `reason`, `message`, `failedAt` and `resumeFrom`. The chip is **not** derived from
+it: `lib/codeGraph/indexState.ts` stays the only derivation (§4.1), so a running first index keeps
+its shipped **Indexing…** chip and a failed one its **Never indexed** chip. The block adds the
+how-far and the why.
+
+### 19.2 The states (panels)
+
+| #   | `firstIndex` says                         | the block                                                                                                 |
+| --- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 1   | `running`, `fetch`, `startedAt` null      | the step list, Download current; "Waiting to start."                                                      |
+| 2   | `running`, `parse`, `progress.parse` set  | Download done, Parse files current; "4,210 of 12,800 files parsed. Started …"                             |
+| 3   | `running`, `load`, `progress.load` set    | the first three done, Load the graph current; "37 of 112 load files loaded. Started …"                    |
+| 4   | `running`, `search`                       | the first four done, Build search current; "Started …"                                                    |
+| 5   | `failed`, `resumeFrom` = `failedStage`    | the failed step marked; the warning; the failure sentence; the resume hint; **Resume from "<step>"**      |
+| 6   | 5, after a press                          | the button in its `loading` state reading "Resuming…"; once queued, the row is panel 1–4 at `resumedFrom` |
+| 7   | 5, the resume refused                     | the button again, and one `role="alert"` sentence beside it naming why (19.4)                             |
+| 8   | `failed`, `resumeFrom` `fetch` (expired)  | as 5, but the hint says the saved work expired and the button reads **Start indexing again**              |
+| 9   | 5 or 8, viewer cannot manage repositories | as 5 or 8 with no button; one sentence names who can resume it                                            |
+| —   | `complete`, or the member null / absent   | **no block** — the row reads exactly as today, search line included                                       |
+
+Panels 10–12 are 2, 5 and 8 in the dark theme.
+
+### 19.3 Placement and register
+
+- **The block is the row's last child, full width** (`basis-full`), below name · provider · chip ·
+  drift · not-updating, as §18.3's search line is. **While the block shows, the search line is
+  not drawn**: building search is the block's last step, so the same fact would otherwise be said
+  twice. Once the first index is `complete` the block goes and §18's line is the last child again.
+- **The step list** is an `<ol aria-label="Indexing steps">`, `flex flex-wrap gap-x-4 gap-y-1`,
+  `text-sm`. Each step is a 3.5 × 3.5 glyph and its label:
+  - done — `Check`, `text-(--el-success)`; label `text-(--el-text-secondary)`;
+  - current — `CircleDot`, `text-(--el-info)`; label `font-medium text-(--el-text-strong)`;
+  - failed — `TriangleAlert`, `text-(--el-warning)`; label `font-medium text-(--el-text-strong)`;
+  - not started — `Circle`, `text-(--el-text-faint)` (decorative, `aria-hidden`); label
+    `text-(--el-text-secondary)`.
+    Every glyph is `aria-hidden`. The visible label is `aria-hidden` too, and an `sr-only` span says
+    the step and its state ("Parse files: in progress"), so the state never rests on colour or glyph.
+- **The progress line** is one `<p>` in `text-(--el-text-secondary)`: the count when the current
+  step has one, then the start time. Nothing claims an end time or a percentage of the whole: the
+  steps take very different times, and a bar would promise a pace.
+- **The failure** takes §18.3's missing-warning register exactly: `TriangleAlert` in
+  `text-(--el-warning)`, top-aligned (`mt-0.5`), the title in `text-(--el-warning-text)`, the
+  following sentences in `text-(--el-text-secondary)`, the `reason` as `<code>` in
+  `font-mono text-xs text-(--el-text)`. No red, no destructive family, no border or fill.
+- **The action** is the package `Button`, `variant="secondary"` `size="sm"`, with `RotateCw` as
+  its left icon, on its own line under the warning. It is **the row's only control**; §3's one
+  section affordance (the manage link) is unchanged. It is not a primary button: one failed row
+  must not out-shout the page.
+- **The refusal sentence** (panel 7) sits beside the button, `text-sm text-(--el-warning-text)`,
+  `role="alert"`, and goes when the button is pressed again.
+
+### 19.4 Copy — message keys and meaning
+
+All under `code.repositories.firstIndex`. Times use §18.4's formatter (absolute, medium date,
+short time). Counts use the locale's number format.
+
+| key                                        | en                                                                                         |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `stages.fetch` … `stages.search`           | Download · Parse files · Build the graph · Load the graph · Build search                   |
+| `stagesLabel`                              | Indexing steps                                                                             |
+| `stageState.{done,current,failed,pending}` | {stage}: done · {stage}: in progress · {stage}: stopped here · {stage}: not started        |
+| `progress.parse`                           | {done} of {total} files parsed.                                                            |
+| `progress.load`                            | {done} of {total} load files loaded.                                                       |
+| `started` · `queued`                       | Started {startedAt}. · Waiting to start.                                                   |
+| `failed.title`                             | Indexing stopped at “{stage}”.                                                             |
+| `failed.reason` (rich)                     | It failed {failedAt} (`<code>{reason}</code>`): {message}                                  |
+| `failed.resumeHint`                        | Resuming continues from “{stage}”; the steps before it are not run again.                  |
+| `failed.expired`                           | The work saved from this attempt has expired, so indexing starts again from the beginning. |
+| `failed.readOnly`                          | Someone who manages this project’s repositories can resume it.                             |
+| `resume` · `restart` · `resuming`          | Resume from “{stage}” · Start indexing again · Resuming…                                   |
+| `resumeError`                              | Couldn’t resume: {reason}                                                                  |
+| `resumeErrorReason.unavailable`            | the code graph didn’t answer. Try again.                                                   |
+| `resumeErrorReason.alreadyRunning`         | indexing is already running.                                                               |
+| `resumeErrorReason.nothingToResume`        | there is nothing left to resume.                                                           |
+
+- `{message}` and `{reason}` are the service's, verbatim, as §18.4 shows a search failure: the row
+  reports, it does not guess a translation of an operator code. The **plain words** are the title
+  (which step) and the service's own sentence.
+- **Promise nothing** (§10.1): no "soon", "almost done" or remaining time anywhere.
+- `alreadyRunning` and `nothingToResume` are motir-ai's 409s; when either comes back the row
+  re-reads the status, so the sentence shows only until the fresh row replaces it.
+
+### 19.5 Who sees the action
+
+The button shows only to someone who may manage the project's repositories, the permission
+behind Settings → Project → Repositories (§3); everyone else sees panel 9. The server action that
+the button calls checks the same permission, so hiding the button is a courtesy, not the guard.
+
+### 19.6 What this amendment does NOT decide
+
+- How motir-core mints the source URL the resume sends, and how it refreshes the row after a press
+  (the page-state-after-mutation convention) — [MOTIR-12758].
+- The four chips, the drift line, the not-updating line and §18's search line: composed, not
+  changed.
+- A resume of anything but a first index: a push's or a refresh's failure keeps today's row.
+
+### 19.7 How this asset was produced
+
+A throwaway vitest generator (not committed) rendered the shipped `CodeRepositories`, copied with
+the proposed block as its last child, with `next-intl/server` mocked onto `messages/en.json` plus
+the keys in 19.4, and passed the panels to `renderMock`. Dark panels sit in a
+`data-appearance-scope data-theme="dark"` wrapper. Times and counts are illustrative, in UTC.
+
+[MOTIR-12757]: https://app.motir.co/items/MOTIR-12757
+[MOTIR-12758]: https://app.motir.co/items/MOTIR-12758
+[MOTIR-12756]: https://app.motir.co/items/MOTIR-12756
+[MOTIR-12755]: https://app.motir.co/items/MOTIR-12755
 [MOTIR-12508]: https://app.motir.co/items/MOTIR-12508
 [MOTIR-12509]: https://app.motir.co/items/MOTIR-12509
 [MOTIR-12506]: https://app.motir.co/items/MOTIR-12506
