@@ -496,3 +496,65 @@ describe('a deferred pass never hands off twice', () => {
     expect(handoffWorld.tarballRefs).toEqual([]);
   });
 });
+
+// ── a resumed first index (MOTIR-12758) ─────────────────────────────────────────
+
+describe('system.code-graph-index watching a resumed first index', () => {
+  // The watch's 30-minute deadline runs from the resume, so the resume is NOW.
+  let resumedAt = '';
+
+  async function runResumeWatch(slug: string) {
+    resumedAt = new Date().toISOString();
+    const seeded = await seedIndexWorkspace(slug, 1);
+    const event = indexEventFor({
+      installationId: seeded.installationId,
+      workspaceId: seeded.workspaceId,
+    });
+    const engine = new JobTestEngine({ function: codeGraphIndex });
+    const outcome = await engine.execute({
+      events: [
+        {
+          ...event,
+          data: { ...event.data, resume: { commitSha: HANDOFF_HEAD, resumedAt } },
+        },
+      ],
+    });
+    const stepIds = [
+      ...new Set(outcome.ctx.step.run.mock.calls.map((c: unknown[]) => String(c[0]))),
+    ];
+    return { ...outcome, stepIds };
+  }
+
+  it('hands nothing off, reads no head, and settles on the resumed commit', async () => {
+    handoffWorld.statuses = [runningAt(HANDOFF_HEAD), publishedAt(HANDOFF_HEAD)];
+
+    const run = await runResumeWatch('handoff-resume');
+
+    expect(run.error).toBeUndefined();
+    expect(run.result).toMatchObject({ indexed: true, repoRef: REPO_REF });
+    // ⚠️ THE RESUME WAS THE HANDOFF: a second one would start the index over.
+    expect(handoffWorld.handoffs).toEqual([]);
+    expect(handoffWorld.headReads).toEqual([]);
+    expect(handoffWorld.tarballRefs).toEqual([]);
+    expect(run.stepIds).toContain('index-resume-watch-v1');
+    expect(run.stepIds).not.toContain('index-head-v1');
+    expect(run.stepIds).not.toContain('index-handoff-v1');
+    expect((await repoRow()).indexedHeadSha).toBe(HANDOFF_HEAD);
+  });
+
+  it('fails the run when the resumed commit fails after the resume', async () => {
+    handoffWorld.statuses = [
+      failedAt(
+        HANDOFF_HEAD,
+        'parse_failed',
+        'out of memory',
+        new Date(Date.now() + 60_000).toISOString(),
+      ),
+    ];
+
+    const run = await runResumeWatch('handoff-resume-failed');
+
+    expect(run.error).toBeInstanceOf(IndexHandoffFailedError);
+    expect(handoffWorld.handoffs).toEqual([]);
+  });
+});

@@ -32,8 +32,8 @@ const { getAudit, getConvention } = vi.hoisted(() => ({
   getAudit: vi.fn(),
   getConvention: vi.fn(),
 }));
-const { readProjectCodeSearchIndexes } = vi.hoisted(() => ({
-  readProjectCodeSearchIndexes: vi.fn(async () => ({})),
+const { readProjectCodeIndexes } = vi.hoisted(() => ({
+  readProjectCodeIndexes: vi.fn(async () => ({ searchIndexes: {}, firstIndexes: {} })),
 }));
 const { getPermissions } = vi.hoisted(() => ({ getPermissions: vi.fn() }));
 const { redirect } = vi.hoisted(() => ({
@@ -52,7 +52,7 @@ vi.mock('next-intl/server', async () => ({
 vi.mock('@/lib/auth', () => ({ getSession }));
 vi.mock('@/lib/projects', () => ({ getActiveProject }));
 vi.mock('@/lib/services/codeContextService', () => ({ resolveCodeContextState }));
-vi.mock('@/lib/services/codeSearchIndexService', () => ({ readProjectCodeSearchIndexes }));
+vi.mock('@/lib/services/codeSearchIndexService', () => ({ readProjectCodeIndexes }));
 vi.mock('@/lib/services/projectAccessService', () => ({
   projectAccessService: { getPermissions },
 }));
@@ -116,6 +116,32 @@ afterEach(() => {
 });
 
 describe('/code — the page’s own branches', () => {
+  it('hands each repository its first index, and Resume only to repository:manage (MOTIR-12758)', async () => {
+    const firstIndexes = {
+      'moooon/motir-core': {
+        state: 'running' as const,
+        commit: 'c'.repeat(40),
+        stage: 'parse' as const,
+        startedAt: '2026-12-09T10:00:00.000Z',
+        count: { done: 10, total: 20 },
+      },
+    };
+    readProjectCodeIndexes.mockResolvedValueOnce({ searchIndexes: {}, firstIndexes } as never);
+    getPermissions.mockResolvedValueOnce(new Set(['ai:plan', 'repository:manage']));
+
+    const rows = findFirst(await renderAt(), CodeRepositories)!;
+
+    expect(rows.props['firstIndexes']).toEqual(firstIndexes);
+    expect(rows.props['canResume']).toBe(true);
+  });
+
+  it('draws no Resume for a reader without repository:manage', async () => {
+    const rows = findFirst(await renderAt(), CodeRepositories)!;
+
+    expect(rows.props['canResume']).toBe(false);
+    expect(rows.props['firstIndexes']).toEqual({});
+  });
+
   it('seeds the island from the resolved repo set', async () => {
     const tree = await renderAt();
     const island = findFirst(tree, CodeHealthClient)!;

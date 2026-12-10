@@ -17058,6 +17058,45 @@
       "drift": {
         "commits": "{count, plural, one {# Commit zurück} other {# Commits zurück}}",
         "unknown": "Um eine unbekannte Anzahl von Commits zurück"
+      },
+      "firstIndex": {
+        "stages": {
+          "fetch": "Herunterladen",
+          "parse": "Dateien parsen",
+          "build": "Graph aufbauen",
+          "load": "Graph laden",
+          "search": "Suche aufbauen"
+        },
+        "stagesLabel": "Indexierungsschritte",
+        "stageState": {
+          "done": "{stage}: erledigt",
+          "current": "{stage}: läuft",
+          "failed": "{stage}: hier angehalten",
+          "pending": "{stage}: nicht gestartet"
+        },
+        "progress": {
+          "parse": "{done, number} von {total, number} Dateien geparst.",
+          "load": "{done, number} von {total, number} Ladedateien geladen."
+        },
+        "started": "Gestartet am {startedAt}.",
+        "queued": "Wartet auf den Start.",
+        "failed": {
+          "title": "Die Indexierung wurde bei „{stage}“ angehalten.",
+          "reason": "Fehlgeschlagen am {failedAt} (<code>{reason}</code>): {message}",
+          "resumeHint": "Beim Fortsetzen geht es bei „{stage}“ weiter; die Schritte davor werden nicht erneut ausgeführt.",
+          "expired": "Die aus diesem Versuch gespeicherte Arbeit ist abgelaufen, daher beginnt die Indexierung von vorn.",
+          "readOnly": "Fortsetzen kann jemand, der die Repositorys dieses Projekts verwaltet."
+        },
+        "resume": "Bei „{stage}“ fortsetzen",
+        "restart": "Indexierung neu starten",
+        "resuming": "Wird fortgesetzt…",
+        "resumeError": "Fortsetzen nicht möglich: {reason}",
+        "resumeErrorReason": {
+          "unavailable": "Der Code-Graph hat nicht geantwortet. Versuchen Sie es erneut.",
+          "alreadyRunning": "Die Indexierung läuft bereits.",
+          "nothingToResume": "Es gibt nichts mehr fortzusetzen.",
+          "forbidden": "Fortsetzen kann nur, wer die Repositorys dieses Projekts verwaltet."
+        }
       }
     }
   },

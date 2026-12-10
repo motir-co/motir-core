@@ -2,8 +2,14 @@ import { isMotirAiConfigured } from '@/lib/ai/availability';
 import { MotirAiError } from '@/lib/ai/errors';
 import { readCodeGraphIndexStatus } from '@/lib/ai/motirAiClient';
 import { hasBuiltGraph } from '@/lib/codeGraph/indexState';
+import { deriveCodeFirstIndex } from '@/lib/codeGraph/firstIndexState';
 import { deriveCodeSearchIndex } from '@/lib/codeGraph/searchIndexState';
-import type { CodeSearchIndexDTO, CodeSearchIndexesDTO } from '@/lib/dto/codeContext';
+import type {
+  CodeFirstIndexDTO,
+  CodeFirstIndexesDTO,
+  CodeSearchIndexDTO,
+  CodeSearchIndexesDTO,
+} from '@/lib/dto/codeContext';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import type { AccessActorContext } from '@/lib/services/projectAccessService';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
@@ -35,23 +41,70 @@ export const CODE_SEARCH_INDEX_READ_TIMEOUT_MS = 8_000;
 interface SearchIndexTarget {
   repoRef: string;
   organizationId: string;
+  /** True when motir-core holds a built graph (`hasBuiltGraph`). */
+  built: boolean;
 }
 
-/** One repository's answer: the derivation, or `unavailable` when the read failed. */
-async function readOne(target: SearchIndexTarget): Promise<CodeSearchIndexDTO | null> {
+/** One repository's two answers from ONE status read. */
+interface RepoIndexAnswer {
+  search: CodeSearchIndexDTO | null;
+  firstIndex: CodeFirstIndexDTO | null;
+}
+
+/**
+ * One repository's answers: the two derivations, or — when the read failed —
+ * `unavailable` for search and nothing for the first index.
+ *
+ * ⚠️ SEARCH IS ANSWERED ONLY FOR A BUILT GRAPH (§18.2), whatever was read: a
+ * never-indexed repository has no search line, and a failed read of one must not
+ * draw §18.5's `unavailable` sentence on a row that never had a search to lose. The
+ * first index is drawn from any successful read; a failed read draws none of it,
+ * which is the row as it read before MOTIR-12758.
+ */
+async function readOne(target: SearchIndexTarget): Promise<RepoIndexAnswer> {
   try {
     const status = await readCodeGraphIndexStatus({
       coreOrganizationId: target.organizationId,
       repoRef: target.repoRef,
       timeoutMs: CODE_SEARCH_INDEX_READ_TIMEOUT_MS,
     });
-    return deriveCodeSearchIndex(status);
+    return {
+      search: target.built ? deriveCodeSearchIndex(status) : null,
+      firstIndex: deriveCodeFirstIndex(status),
+    };
   } catch (err) {
     // Only the boundary's own failures degrade the row; anything else is a defect
     // in motir-core and is thrown, as `_health.ts`'s per-repo containment does.
-    if (err instanceof MotirAiError) return { state: 'unavailable', code: err.code };
+    if (err instanceof MotirAiError) {
+      return {
+        search: target.built ? { state: 'unavailable', code: err.code } : null,
+        firstIndex: null,
+      };
+    }
     throw err;
   }
+}
+
+/** The project's connected repositories, each with whether a graph is built. */
+async function projectTargets(
+  projectId: string,
+  ctx: AccessActorContext,
+): Promise<SearchIndexTarget[]> {
+  const rows = await withWorkspaceContext(
+    { userId: ctx.userId, workspaceId: ctx.workspaceId },
+    (tx) => projectRepoRepository.listByProject(projectId, ctx.workspaceId, tx),
+  );
+  return rows.flatMap((row) => {
+    const repo = row.githubRepo;
+    if (!repo) return [];
+    return [
+      {
+        repoRef: `${repo.owner}/${repo.name}`,
+        organizationId: repo.organizationId,
+        built: hasBuiltGraph(repo),
+      },
+    ];
+  });
 }
 
 /**
@@ -67,17 +120,42 @@ export async function readProjectCodeSearchIndexes(
   ctx: AccessActorContext,
 ): Promise<CodeSearchIndexesDTO> {
   if (!isMotirAiConfigured()) return {};
-  const rows = await withWorkspaceContext(
-    { userId: ctx.userId, workspaceId: ctx.workspaceId },
-    (tx) => projectRepoRepository.listByProject(projectId, ctx.workspaceId, tx),
-  );
-  const targets: SearchIndexTarget[] = rows.flatMap((row) => {
-    const repo = row.githubRepo;
-    if (!repo || !hasBuiltGraph(repo)) return [];
-    return [{ repoRef: `${repo.owner}/${repo.name}`, organizationId: repo.organizationId }];
-  });
+  const targets = (await projectTargets(projectId, ctx)).filter((target) => target.built);
   const answers = await Promise.all(
-    targets.map(async (target) => [target.repoRef, await readOne(target)] as const),
+    targets.map(async (target) => [target.repoRef, (await readOne(target)).search] as const),
   );
   return Object.fromEntries(answers);
+}
+
+/** The `/code` Repositories rows' two motir-ai facts, each by `repoRef`. */
+export interface ProjectCodeIndexes {
+  searchIndexes: CodeSearchIndexesDTO;
+  firstIndexes: CodeFirstIndexesDTO;
+}
+
+/**
+ * The `/code` page's read (MOTIR-12758): each repository's search answer AND its
+ * first index, from ONE status read per repository, concurrently.
+ *
+ * ⚠️ EVERY connected repository is read, not only a built one: a first index runs
+ * and fails BEFORE a graph is built, and its row is where §19 draws it. The search
+ * answers stay exactly `readProjectCodeSearchIndexes`'s (built graphs only), so
+ * `get_code_health`, which reads only search, keeps its one read per built graph.
+ */
+export async function readProjectCodeIndexes(
+  projectId: string,
+  ctx: AccessActorContext,
+): Promise<ProjectCodeIndexes> {
+  if (!isMotirAiConfigured()) return { searchIndexes: {}, firstIndexes: {} };
+  const targets = await projectTargets(projectId, ctx);
+  const answers = await Promise.all(
+    targets.map(async (target) => ({ target, answer: await readOne(target) })),
+  );
+  const searchIndexes: CodeSearchIndexesDTO = {};
+  const firstIndexes: CodeFirstIndexesDTO = {};
+  for (const { target, answer } of answers) {
+    if (target.built) searchIndexes[target.repoRef] = answer.search;
+    firstIndexes[target.repoRef] = answer.firstIndex;
+  }
+  return { searchIndexes, firstIndexes };
 }

@@ -114,6 +114,25 @@ export class MotirAiCodeGraphRefusedError extends MotirAiBadRequestError {
   }
 }
 
+/**
+ * motir-ai's refusal of a FIRST-INDEX RESUME (contract §5, motir-ai MOTIR-12756):
+ * `nothing_to_resume` — the repository holds no failed first index — or
+ * `already_running` — its first index is queued or running. Both 409s, so it IS a
+ * bad request; it keeps the code so the Code page's row can say which
+ * (MOTIR-12758). Its own class rather than {@link MotirAiCodeGraphRefusedError}'s,
+ * whose callers map every code it carries to an upload-credential refusal.
+ */
+export class MotirAiFirstIndexResumeRefusedError extends MotirAiBadRequestError {
+  constructor(
+    readonly problemCode: 'nothing_to_resume' | 'already_running',
+    detail: string,
+    httpStatus?: number,
+  ) {
+    super(detail, httpStatus);
+    this.name = 'MotirAiFirstIndexResumeRefusedError';
+  }
+}
+
 /** The 4xx statuses that mean "this request's CONTENT was refused". */
 const PER_INPUT_REJECTION_STATUSES: ReadonlySet<number> = new Set([400, 413, 422]);
 
@@ -538,6 +557,11 @@ export function errorFromProblem(p: Problem): MotirAiError {
     case 'codegraph_repository_not_registered':
     case 'upload_credential_limit_reached':
       return new MotirAiCodeGraphRefusedError(p.code, p.detail ?? p.title, p.status);
+    // A first-index resume's refusals (409; motir-ai MOTIR-12756), named for the
+    // same reason: the Code page's row shows its own sentence for each.
+    case 'nothing_to_resume':
+    case 'already_running':
+      return new MotirAiFirstIndexResumeRefusedError(p.code, p.detail ?? p.title, p.status);
     case 'not_found':
       return new MotirAiJobNotFoundError(p.jobId ?? '(unknown)');
     case 'out_of_credits':

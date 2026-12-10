@@ -24,6 +24,7 @@ vi.mock('@/lib/repositories/projectRepoRepository', () => ({
 import { MotirAiUnavailableError } from '@/lib/ai/errors';
 import {
   CODE_SEARCH_INDEX_READ_TIMEOUT_MS,
+  readProjectCodeIndexes,
   readProjectCodeSearchIndexes,
 } from '@/lib/services/codeSearchIndexService';
 
@@ -110,5 +111,71 @@ describe('readProjectCodeSearchIndexes', () => {
     mocks.rows = [row('web', new Date())];
     mocks.read.mockRejectedValue(new TypeError('a defect'));
     await expect(readProjectCodeSearchIndexes('p1', CTX)).rejects.toThrow('a defect');
+  });
+});
+
+// ── the /code page's read: search AND first index (MOTIR-12758) ──────────────
+
+const FAILED_FIRST = {
+  commit: 'f'.repeat(40),
+  stage: 'parse',
+  state: 'failed',
+  startedAt: '2026-12-09T10:00:00.000Z',
+  progress: { parse: { done: 1, total: 4 }, load: null },
+  failedStage: 'parse',
+  reason: 'parse_failed',
+  message: 'out of memory',
+  failedAt: '2026-12-09T10:05:00.000Z',
+  resumeFrom: 'parse',
+};
+
+describe('readProjectCodeIndexes', () => {
+  it('reads nothing when the AI layer is not configured', async () => {
+    mocks.configured = false;
+    mocks.rows = [row('web', new Date())];
+    expect(await readProjectCodeIndexes('p1', CTX)).toEqual({
+      searchIndexes: {},
+      firstIndexes: {},
+    });
+    expect(mocks.read).not.toHaveBeenCalled();
+  });
+
+  it('reads EVERY connected repository once, and answers search only for a built graph', async () => {
+    mocks.rows = [row('web', new Date()), row('api', null), { githubRepo: null }];
+    mocks.read.mockImplementation(async ({ repoRef }: { repoRef: string }) =>
+      repoRef === 'moooon/api'
+        ? { indexedCommit: null, firstIndex: FAILED_FIRST }
+        : { ...statusAnswering('a'.repeat(40)), firstIndex: null },
+    );
+
+    const answers = await readProjectCodeIndexes('p1', CTX);
+
+    expect(mocks.read).toHaveBeenCalledTimes(2);
+    expect(answers.searchIndexes).toEqual({
+      'moooon/web': { state: 'answering', answeringCommit: 'a'.repeat(40) },
+    });
+    expect(answers.firstIndexes).toEqual({
+      'moooon/web': null,
+      'moooon/api': {
+        state: 'failed',
+        commit: 'f'.repeat(40),
+        failedStage: 'parse',
+        resumeFrom: 'parse',
+        restart: false,
+        reason: 'parse_failed',
+        message: 'out of memory',
+        failedAt: '2026-12-09T10:05:00.000Z',
+      },
+    });
+  });
+
+  it('a failed read draws no first index, and an unbuilt row no unavailable search', async () => {
+    mocks.rows = [row('web', new Date()), row('api', null)];
+    mocks.read.mockRejectedValue(new MotirAiUnavailableError('timed out'));
+
+    expect(await readProjectCodeIndexes('p1', CTX)).toEqual({
+      searchIndexes: { 'moooon/web': { state: 'unavailable', code: 'MOTIR_AI_UNAVAILABLE' } },
+      firstIndexes: { 'moooon/web': null, 'moooon/api': null },
+    });
   });
 });

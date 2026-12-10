@@ -17058,6 +17058,45 @@
       "drift": {
         "commits": "{count, plural, one {# commit de retard} other {# commits de retard}}",
         "unknown": "En retard d'un nombre inconnu de commits"
+      },
+      "firstIndex": {
+        "stages": {
+          "fetch": "Téléchargement",
+          "parse": "Analyse des fichiers",
+          "build": "Construction du graphe",
+          "load": "Chargement du graphe",
+          "search": "Construction de la recherche"
+        },
+        "stagesLabel": "Étapes de l’indexation",
+        "stageState": {
+          "done": "{stage} : terminé",
+          "current": "{stage} : en cours",
+          "failed": "{stage} : arrêté ici",
+          "pending": "{stage} : pas commencé"
+        },
+        "progress": {
+          "parse": "{done, number} fichiers analysés sur {total, number}.",
+          "load": "{done, number} fichiers de chargement chargés sur {total, number}."
+        },
+        "started": "Commencé le {startedAt}.",
+        "queued": "En attente de démarrage.",
+        "failed": {
+          "title": "L’indexation s’est arrêtée à « {stage} ».",
+          "reason": "Échec le {failedAt} (<code>{reason}</code>) : {message}",
+          "resumeHint": "La reprise continue à partir de « {stage} » ; les étapes précédentes ne sont pas relancées.",
+          "expired": "Le travail enregistré lors de cette tentative a expiré, l’indexation recommence donc depuis le début.",
+          "readOnly": "Une personne qui gère les dépôts de ce projet peut la reprendre."
+        },
+        "resume": "Reprendre à « {stage} »",
+        "restart": "Relancer l’indexation",
+        "resuming": "Reprise…",
+        "resumeError": "Reprise impossible : {reason}",
+        "resumeErrorReason": {
+          "unavailable": "le graphe de code n’a pas répondu. Réessayez.",
+          "alreadyRunning": "l’indexation est déjà en cours.",
+          "nothingToResume": "il n’y a plus rien à reprendre.",
+          "forbidden": "seule une personne qui gère les dépôts de ce projet peut la reprendre."
+        }
       }
     }
   },

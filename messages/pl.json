@@ -17058,6 +17058,45 @@
       "drift": {
         "commits": "{count, plural, one {# commit w tyle} few {# commity w tyle} many {# commitów w tyle} other {# commita w tyle}}",
         "unknown": "W tyle o nieznaną liczbę commitów"
+      },
+      "firstIndex": {
+        "stages": {
+          "fetch": "Pobieranie",
+          "parse": "Parsowanie plików",
+          "build": "Budowanie grafu",
+          "load": "Ładowanie grafu",
+          "search": "Budowanie wyszukiwania"
+        },
+        "stagesLabel": "Kroki indeksowania",
+        "stageState": {
+          "done": "{stage}: gotowe",
+          "current": "{stage}: w toku",
+          "failed": "{stage}: tu zatrzymano",
+          "pending": "{stage}: nie rozpoczęto"
+        },
+        "progress": {
+          "parse": "Przeanalizowano {done, number} z {total, number} plików.",
+          "load": "Załadowano {done, number} z {total, number} plików ładowania."
+        },
+        "started": "Rozpoczęto {startedAt}.",
+        "queued": "Oczekiwanie na rozpoczęcie.",
+        "failed": {
+          "title": "Indeksowanie zatrzymało się na etapie „{stage}”.",
+          "reason": "Niepowodzenie {failedAt} (<code>{reason}</code>): {message}",
+          "resumeHint": "Wznowienie zaczyna się od „{stage}”; wcześniejsze kroki nie są uruchamiane ponownie.",
+          "expired": "Praca zapisana w tej próbie wygasła, więc indeksowanie zaczyna się od początku.",
+          "readOnly": "Wznowić je może osoba zarządzająca repozytoriami tego projektu."
+        },
+        "resume": "Wznów od „{stage}”",
+        "restart": "Zacznij indeksowanie od nowa",
+        "resuming": "Wznawianie…",
+        "resumeError": "Nie udało się wznowić: {reason}",
+        "resumeErrorReason": {
+          "unavailable": "graf kodu nie odpowiedział. Spróbuj ponownie.",
+          "alreadyRunning": "indeksowanie już trwa.",
+          "nothingToResume": "nie ma już nic do wznowienia.",
+          "forbidden": "wznowić je może tylko osoba zarządzająca repozytoriami tego projektu."
+        }
       }
     }
   },

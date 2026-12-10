@@ -195,6 +195,7 @@ const PUBLISHED = {
     message: 'fetch failed',
     failedAt: '2026-11-22T09:00:00.000Z',
   },
+  firstIndex: null,
 };
 
 describe('readCodeGraphIndexStatus', () => {
@@ -221,6 +222,7 @@ describe('readCodeGraphIndexStatus', () => {
       indexedCommit: null,
       inProgressJob: null,
       lastFailure: null,
+      firstIndex: null,
     };
     stubFetch(() => jsonResponse(empty));
     await expect(
@@ -242,6 +244,7 @@ describe('readCodeGraphIndexStatus', () => {
       indexedCommit: PUBLISHED.indexedCommit,
       inProgressJob: null,
       lastFailure: null,
+      firstIndex: null,
     });
   });
 

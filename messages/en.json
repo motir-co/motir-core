@@ -17055,6 +17055,45 @@
       "drift": {
         "commits": "{count, plural, one {# commit behind} other {# commits behind}}",
         "unknown": "Behind by an unknown number of commits"
+      },
+      "firstIndex": {
+        "stages": {
+          "fetch": "Download",
+          "parse": "Parse files",
+          "build": "Build the graph",
+          "load": "Load the graph",
+          "search": "Build search"
+        },
+        "stagesLabel": "Indexing steps",
+        "stageState": {
+          "done": "{stage}: done",
+          "current": "{stage}: in progress",
+          "failed": "{stage}: stopped here",
+          "pending": "{stage}: not started"
+        },
+        "progress": {
+          "parse": "{done, number} of {total, number} files parsed.",
+          "load": "{done, number} of {total, number} load files loaded."
+        },
+        "started": "Started {startedAt}.",
+        "queued": "Waiting to start.",
+        "failed": {
+          "title": "Indexing stopped at “{stage}”.",
+          "reason": "It failed {failedAt} (<code>{reason}</code>): {message}",
+          "resumeHint": "Resuming continues from “{stage}”; the steps before it are not run again.",
+          "expired": "The work saved from this attempt has expired, so indexing starts again from the beginning.",
+          "readOnly": "Someone who manages this project’s repositories can resume it."
+        },
+        "resume": "Resume from “{stage}”",
+        "restart": "Start indexing again",
+        "resuming": "Resuming…",
+        "resumeError": "Couldn’t resume: {reason}",
+        "resumeErrorReason": {
+          "unavailable": "the code graph didn’t answer. Try again.",
+          "alreadyRunning": "indexing is already running.",
+          "nothingToResume": "there is nothing left to resume.",
+          "forbidden": "only someone who manages this project’s repositories can resume it."
+        }
       }
     }
   },

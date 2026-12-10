@@ -17058,6 +17058,45 @@
       "drift": {
         "commits": "{count, plural, one {# commit indietro} other {# commit indietro}}",
         "unknown": "Indietro di un numero sconosciuto di commit"
+      },
+      "firstIndex": {
+        "stages": {
+          "fetch": "Download",
+          "parse": "Analisi dei file",
+          "build": "Costruzione del grafo",
+          "load": "Caricamento del grafo",
+          "search": "Costruzione della ricerca"
+        },
+        "stagesLabel": "Passaggi dell’indicizzazione",
+        "stageState": {
+          "done": "{stage}: completato",
+          "current": "{stage}: in corso",
+          "failed": "{stage}: interrotto qui",
+          "pending": "{stage}: non iniziato"
+        },
+        "progress": {
+          "parse": "{done, number} di {total, number} file analizzati.",
+          "load": "{done, number} di {total, number} file di caricamento caricati."
+        },
+        "started": "Iniziata il {startedAt}.",
+        "queued": "In attesa di iniziare.",
+        "failed": {
+          "title": "L’indicizzazione si è interrotta a «{stage}».",
+          "reason": "Non riuscita il {failedAt} (<code>{reason}</code>): {message}",
+          "resumeHint": "La ripresa continua da «{stage}»; i passaggi precedenti non vengono rieseguiti.",
+          "expired": "Il lavoro salvato da questo tentativo è scaduto, quindi l’indicizzazione riparte dall’inizio.",
+          "readOnly": "Può riprenderla chi gestisce i repository di questo progetto."
+        },
+        "resume": "Riprendi da «{stage}»",
+        "restart": "Riavvia l’indicizzazione",
+        "resuming": "Ripresa in corso…",
+        "resumeError": "Impossibile riprendere: {reason}",
+        "resumeErrorReason": {
+          "unavailable": "il grafo del codice non ha risposto. Riprova.",
+          "alreadyRunning": "l’indicizzazione è già in corso.",
+          "nothingToResume": "non c’è più nulla da riprendere.",
+          "forbidden": "solo chi gestisce i repository di questo progetto può riprenderla."
+        }
       }
     }
   },

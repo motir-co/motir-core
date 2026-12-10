@@ -6,8 +6,11 @@ import { Pill } from '@/components/ui/Pill';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GithubMark } from '@/components/icons/GithubMark';
 import { GitlabMark } from '@/components/icons/GitlabMark';
+import { formatCodeTime } from './formatCodeTime';
+import { FirstIndexBlock, FirstIndexRefresher } from './FirstIndexBlock';
 import type {
   CodeContextRepoDTO,
+  CodeFirstIndexesDTO,
   CodeSearchIndexDTO,
   CodeSearchIndexesDTO,
   CodeSearchIndexFailureDTO,
@@ -108,20 +111,6 @@ function notUpdatingLine(repo: CodeContextRepoDTO, t: (k: string) => string): st
 
 type RepositoriesT = Awaited<ReturnType<typeof getTranslations<'code.repositories'>>>;
 
-/**
- * Every time on a search line: the service's own timestamp, ABSOLUTE, at the
- * locale's medium date and short time (design/code-context §18.4). Never relative —
- * "5 minutes ago" would read so for ever on a page nobody reloads. Pinned to UTC,
- * the zone every absolute time on the app renders in (`i18n/request.ts`).
- */
-function formatSearchTime(iso: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(iso));
-}
-
 /** A job id at the git short-sha length (§18.4): a full uuid would wrap the row. */
 const SHORT_JOB_ID_LENGTH = 8;
 
@@ -132,7 +121,7 @@ const monoCode = (chunks: ReactNode) => (
 /** §18.4 `lastFailure` — appended to either line, the service's words verbatim. */
 function failureSentence(failure: CodeSearchIndexFailureDTO, locale: string, t: RepositoriesT) {
   return t.rich('searchIndex.lastFailure', {
-    failedAt: formatSearchTime(failure.failedAt, locale),
+    failedAt: formatCodeTime(failure.failedAt, locale),
     reason: failure.reason,
     message: failure.message,
     code: monoCode,
@@ -175,12 +164,12 @@ function SearchIndexLine({
         {job.startedAt !== null
           ? t.rich('searchIndex.building.jobStarted', {
               jobId,
-              startedAt: formatSearchTime(job.startedAt, locale),
+              startedAt: formatCodeTime(job.startedAt, locale),
               code: monoCode,
             })
           : t.rich('searchIndex.building.jobQueued', {
               jobId,
-              enqueuedAt: formatSearchTime(job.enqueuedAt, locale),
+              enqueuedAt: formatCodeTime(job.enqueuedAt, locale),
               code: monoCode,
             })}
         {search.lastFailure !== null ? (
@@ -200,7 +189,7 @@ function SearchIndexLine({
             <>
               {t('searchIndex.incomplete', {
                 count: search.incompleteLayers,
-                since: formatSearchTime(search.incompleteSince, locale),
+                since: formatCodeTime(search.incompleteSince, locale),
               })}{' '}
             </>
           ) : null}
@@ -219,6 +208,8 @@ function SearchIndexLine({
 export async function CodeRepositories({
   repos,
   searchIndexes,
+  firstIndexes = {},
+  canResume = false,
 }: {
   repos: CodeContextRepoDTO[];
   /**
@@ -226,6 +217,13 @@ export async function CodeRepositories({
    * the map, or `null`, says nothing about search and draws nothing.
    */
   searchIndexes: CodeSearchIndexesDTO;
+  /**
+   * Each repository's first index while it runs or after it failed, by `repoRef`
+   * (MOTIR-12758, §19). A ref absent from the map, or `null`, draws no block.
+   */
+  firstIndexes?: CodeFirstIndexesDTO;
+  /** True when the reader holds `repository:manage`, so a failed block offers Resume (§19.5). */
+  canResume?: boolean;
 }) {
   const t = await getTranslations('code.repositories');
   const locale = await getLocale();
@@ -262,7 +260,10 @@ export async function CodeRepositories({
         {repos.map((repo) => {
           const drift = driftLine(repo.indexState, repo.commitsBehind, t);
           const notUpdating = notUpdatingLine(repo, t);
-          const search = searchIndexes[repo.repoRef] ?? null;
+          const first = firstIndexes[repo.repoRef] ?? null;
+          // §19.3: while the first-index block shows, the search line is not drawn —
+          // building search is the block's last step, so it would say it twice.
+          const search = first === null ? (searchIndexes[repo.repoRef] ?? null) : null;
           return (
             <li
               key={repo.repoRef}
@@ -319,12 +320,24 @@ export async function CodeRepositories({
               {/* The search line is the row's last child (§18.6). No size refusal
                   follows it: MOTIR-12509 removed the refused-for-size block. */}
               {search !== null ? <SearchIndexLine search={search} locale={locale} t={t} /> : null}
+
+              {/* §19: the first index, stage by stage — the row's last child while
+                  it runs or after it failed, in the search line's place. */}
+              {first !== null ? (
+                <FirstIndexBlock repoRef={repo.repoRef} view={first} canResume={canResume} />
+              ) : null}
             </li>
           );
         })}
       </ul>
 
-      {/* The section's ONLY affordance (§3, as amended by MOTIR-4866). */}
+      {/* §19 (MOTIR-12758): while any first index runs, the rows re-read its stage
+          without a reload. Nothing ticks once none runs. */}
+      {Object.values(firstIndexes).some((first) => first?.state === 'running') ? (
+        <FirstIndexRefresher />
+      ) : null}
+
+      {/* The section's link to the repository set (§3, as amended by MOTIR-4866). */}
       <p className="text-sm text-(--el-text-secondary)">
         <Link
           href="/settings/project/repositories"

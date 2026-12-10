@@ -17058,6 +17058,45 @@
       "drift": {
         "commits": "{count, plural, one {# commit de retraso} other {# commits de retraso}}",
         "unknown": "Con un retraso de un número desconocido de commits"
+      },
+      "firstIndex": {
+        "stages": {
+          "fetch": "Descargar",
+          "parse": "Analizar archivos",
+          "build": "Construir el grafo",
+          "load": "Cargar el grafo",
+          "search": "Construir la búsqueda"
+        },
+        "stagesLabel": "Pasos de indexación",
+        "stageState": {
+          "done": "{stage}: hecho",
+          "current": "{stage}: en curso",
+          "failed": "{stage}: se detuvo aquí",
+          "pending": "{stage}: sin empezar"
+        },
+        "progress": {
+          "parse": "{done, number} de {total, number} archivos analizados.",
+          "load": "{done, number} de {total, number} archivos de carga cargados."
+        },
+        "started": "Empezó el {startedAt}.",
+        "queued": "Esperando para empezar.",
+        "failed": {
+          "title": "La indexación se detuvo en “{stage}”.",
+          "reason": "Falló el {failedAt} (<code>{reason}</code>): {message}",
+          "resumeHint": "Al reanudar se continúa desde “{stage}”; los pasos anteriores no se vuelven a ejecutar.",
+          "expired": "El trabajo guardado de este intento ha caducado, así que la indexación empieza de nuevo desde el principio.",
+          "readOnly": "Puede reanudarla quien gestione los repositorios de este proyecto."
+        },
+        "resume": "Reanudar desde “{stage}”",
+        "restart": "Volver a empezar la indexación",
+        "resuming": "Reanudando…",
+        "resumeError": "No se pudo reanudar: {reason}",
+        "resumeErrorReason": {
+          "unavailable": "el grafo de código no respondió. Inténtelo de nuevo.",
+          "alreadyRunning": "la indexación ya está en curso.",
+          "nothingToResume": "no queda nada por reanudar.",
+          "forbidden": "solo quien gestione los repositorios de este proyecto puede reanudarla."
+        }
       }
     }
   },

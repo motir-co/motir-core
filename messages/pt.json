@@ -17058,6 +17058,45 @@
       "drift": {
         "commits": "{count, plural, one {# commit atrás} other {# commits atrás}}",
         "unknown": "Atrás por um número desconhecido de commits"
+      },
+      "firstIndex": {
+        "stages": {
+          "fetch": "Baixar",
+          "parse": "Analisar arquivos",
+          "build": "Construir o grafo",
+          "load": "Carregar o grafo",
+          "search": "Construir a pesquisa"
+        },
+        "stagesLabel": "Etapas da indexação",
+        "stageState": {
+          "done": "{stage}: concluída",
+          "current": "{stage}: em andamento",
+          "failed": "{stage}: parou aqui",
+          "pending": "{stage}: não iniciada"
+        },
+        "progress": {
+          "parse": "{done, number} de {total, number} arquivos analisados.",
+          "load": "{done, number} de {total, number} arquivos de carga carregados."
+        },
+        "started": "Iniciada em {startedAt}.",
+        "queued": "Aguardando para iniciar.",
+        "failed": {
+          "title": "A indexação parou em “{stage}”.",
+          "reason": "Falhou em {failedAt} (<code>{reason}</code>): {message}",
+          "resumeHint": "Retomar continua a partir de “{stage}”; as etapas anteriores não são executadas novamente.",
+          "expired": "O trabalho salvo desta tentativa expirou, então a indexação recomeça do início.",
+          "readOnly": "Quem gerencia os repositórios deste projeto pode retomá-la."
+        },
+        "resume": "Retomar a partir de “{stage}”",
+        "restart": "Recomeçar a indexação",
+        "resuming": "Retomando…",
+        "resumeError": "Não foi possível retomar: {reason}",
+        "resumeErrorReason": {
+          "unavailable": "o grafo de código não respondeu. Tente novamente.",
+          "alreadyRunning": "a indexação já está em andamento.",
+          "nothingToResume": "não há mais nada para retomar.",
+          "forbidden": "só quem gerencia os repositórios deste projeto pode retomá-la."
+        }
       }
     }
   },

@@ -7,6 +7,7 @@ import {
   MotirAiBadRequestError,
   MotirAiCodeGraphRefusedError,
   MotirAiCodeGraphUnavailableError,
+  MotirAiFirstIndexResumeRefusedError,
   MotirAiJobNotFoundError,
   MotirAiUnavailableError,
   MotirAiOutOfCreditsError,
@@ -57,6 +58,11 @@ const CANONICAL_ERROR_CODES = [
   // repository's credential section shows their own copy.
   'codegraph_repository_not_registered',
   'upload_credential_limit_reached',
+  // `nothing_to_resume` and `already_running` (Story MOTIR-12735 — motir-ai
+  // MOTIR-12756, this side MOTIR-12758): a first-index resume's two 409 refusals,
+  // named in `errorFromProblem` so the Code page's row shows its own copy.
+  'nothing_to_resume',
+  'already_running',
 ] as const;
 
 // contract.md §2.3 — the jobKind enum. KEEP IN SYNC with motir-ai.
@@ -137,6 +143,8 @@ const EXPECTED_MAPPING: Record<string, new (...args: never[]) => MotirAiError> =
   codegraph_unavailable: MotirAiCodeGraphUnavailableError, // 503 — retried, and named for the graph service (MOTIR-12460)
   codegraph_repository_not_registered: MotirAiCodeGraphRefusedError, // 409 — never a retry
   upload_credential_limit_reached: MotirAiCodeGraphRefusedError, // 409 — revoke one first
+  nothing_to_resume: MotirAiFirstIndexResumeRefusedError, // 409 — no failed first index
+  already_running: MotirAiFirstIndexResumeRefusedError, // 409 — the first index is running
 };
 
 function problemFor(code: string, status = 400): Problem {
@@ -149,7 +157,9 @@ describe('contract: error taxonomy (§5)', () => {
       const status =
         code === 'conflict' ||
         code === 'codegraph_repository_not_registered' ||
-        code === 'upload_credential_limit_reached'
+        code === 'upload_credential_limit_reached' ||
+        code === 'nothing_to_resume' ||
+        code === 'already_running'
           ? 409
           : code === 'not_found'
             ? 404
