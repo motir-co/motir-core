@@ -307,7 +307,7 @@ test.beforeAll(async () => {
   // request's head. Since MOTIR-12747 an `opened` pull request is asked whether it merges,
   // and the owed reading holds a green build's promotion until the host answers — with no
   // seam for these repositories the read fails and the merge gate never rises.
-  const connected = `${CONNECTED.owner}/${CONNECTED.name}`;
+  const connectedRepository = `${CONNECTED.owner}/${CONNECTED.name}`;
   const prOf = (repo: string, pr: { number: number }) => [
     `${repo}#${pr.number}`,
     { outcome: 'merged' as const, headSha: headOf(pr.number) },
@@ -315,10 +315,10 @@ test.beforeAll(async () => {
   writeFixtureFileSync(
     process.env['MOTIR_GITHUB_MERGE_CONTROL_PATH']!,
     JSON.stringify({
-      repositories: [repository, connected],
+      repositories: [repository, connectedRepository],
       pullRequests: Object.fromEntries([
         prOf(repository, PRS.web),
-        prOf(connected, PRS.api),
+        prOf(connectedRepository, PRS.api),
         prOf(repository, PRS.noPreview),
       ]),
     } satisfies GithubMergeControl),
