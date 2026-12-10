@@ -123,9 +123,24 @@ export interface IndexHandoffMemo {
   handedAt: string;
 }
 
+/**
+ * A FAILED FIRST INDEX THE CODE PAGE RESUMED (MOTIR-12758): the commit motir-ai's
+ * resume queued, and when. The run hands nothing off — the resume was the handoff,
+ * made by `codeGraphFirstIndexResumeService` — and only waits for that commit, so
+ * the repository reads `indexing` while it runs and its graph is stamped when it
+ * publishes, exactly as a first index's own run would.
+ */
+export interface IndexResumeWatch {
+  commitSha: string;
+  /** ISO instant of the resume; the deadline and a failure's recency count from it. */
+  resumedAt: string;
+}
+
 /** What caused a refresh, from its payload: only the push webhooks say `push`. */
 export interface IndexHandoffOptions {
   refreshCause?: 'push' | undefined;
+  /** Set only on a first index's run that watches a resume (MOTIR-12758). */
+  resume?: IndexResumeWatch | undefined;
 }
 
 /** The kind-specific fields of one handoff body. */
@@ -245,21 +260,14 @@ export async function runIndexHandoffSteps(
     eventId: ctx.event.id ?? ctx.runId,
   });
 
-  const head = await ctx.step.run('index-head-v1', () => readHead(input, target));
-
-  let kindFields: HandoffKindFields = {
-    kind: jobId === 'system.code-graph-index' ? 'first_index' : 'refresh',
-  };
-  if (jobId === 'system.code-graph-refresh' && options.refreshCause === 'push') {
-    const comparison = await ctx.step.run('index-push-diff-v1', () =>
-      comparePush(input, target, head.commitSha),
-    );
-    kindFields = comparison.kind === 'push' ? comparison : { kind: 'refresh' };
-  }
-
-  const handed = await ctx.step.run('index-handoff-v1', () =>
-    handOff(input, target, kindFields, head.commitSha),
-  );
+  // ⚠️ A RESUME IS NOT HANDED OFF AGAIN (MOTIR-12758). A fresh `first_index` handoff
+  // at the head would start the index over from its download, which is the work the
+  // resume exists to keep; the resume already queued the commit's remaining stages.
+  const resume = options.resume;
+  const handed =
+    resume !== undefined
+      ? await ctx.step.run('index-resume-watch-v1', () => resumeMemo(resume))
+      : await handOffAtHead(ctx, input, target, jobId, options);
 
   const status = await readCodeGraphIndexStatus({
     coreOrganizationId: target.organizationId,
@@ -311,6 +319,43 @@ export async function runIndexHandoffSteps(
     new Date(Date.now() + INDEX_HANDOFF_POLL_INTERVAL_MS),
     'index handoff: waiting for motir-codegraph',
   );
+}
+
+/** The resume watch's memo: the resumed commit, handed at the resume. */
+function resumeMemo(resume: IndexResumeWatch): IndexHandoffMemo {
+  return {
+    jobId: RESUME_WATCH_JOB_ID,
+    commitSha: resume.commitSha,
+    handedAt: resume.resumedAt,
+  };
+}
+
+/** The memo's job id on a resume watch: the resume queued the service's jobs, and
+ *  this run handed none of its own. */
+export const RESUME_WATCH_JOB_ID = 'first-index-resume';
+
+/** Read the live head, pick the handoff kind and hand the head off: every run but a
+ *  resume watch. */
+async function handOffAtHead(
+  ctx: JobContext,
+  input: IndexRepoInput,
+  target: Extract<IndexTarget, { indexed: true }>,
+  jobId: IndexFleetJobId,
+  options: IndexHandoffOptions,
+): Promise<IndexHandoffMemo> {
+  const head = await ctx.step.run('index-head-v1', () => readHead(input, target));
+
+  let kindFields: HandoffKindFields = {
+    kind: jobId === 'system.code-graph-index' ? 'first_index' : 'refresh',
+  };
+  if (jobId === 'system.code-graph-refresh' && options.refreshCause === 'push') {
+    const comparison = await ctx.step.run('index-push-diff-v1', () =>
+      comparePush(input, target, head.commitSha),
+    );
+    kindFields = comparison.kind === 'push' ? comparison : { kind: 'refresh' };
+  }
+
+  return ctx.step.run('index-handoff-v1', () => handOff(input, target, kindFields, head.commitSha));
 }
 
 /** The head step's body: the live default-branch head. A failure throws, unrecorded,

@@ -163,3 +163,43 @@ export interface CodeSearchIndexFailureDTO {
 
 /** Each repository's search answer, by `repoRef`. A ref absent from the map was not read. */
 export type CodeSearchIndexesDTO = Record<string, CodeSearchIndexDTO | null>;
+
+/** A first index's stage that has not completed: every stage but `complete`. */
+export type CodeFirstIndexStageDTO = 'fetch' | 'parse' | 'build' | 'load' | 'search';
+
+/** How far a counted stage has got. */
+export interface CodeFirstIndexCountDTO {
+  done: number;
+  total: number;
+}
+
+/**
+ * A repository's FIRST index while it is under way or after it failed (MOTIR-12758,
+ * design/code-context §19), from `lib/codeGraph/firstIndexState.ts`. A complete
+ * first index, or a status that says nothing, is no DTO at all: the row reads as
+ * before. ISO timestamps.
+ */
+export type CodeFirstIndexDTO =
+  | {
+      state: 'running';
+      commit: string;
+      stage: CodeFirstIndexStageDTO;
+      startedAt: string | null;
+      /** The current stage's count, when it has one (parse and load do). */
+      count: CodeFirstIndexCountDTO | null;
+    }
+  | {
+      state: 'failed';
+      commit: string;
+      failedStage: CodeFirstIndexStageDTO;
+      /** Where a resume starts. */
+      resumeFrom: CodeFirstIndexStageDTO;
+      /** True when the failed attempt's saved work expired, so a resume starts over. */
+      restart: boolean;
+      reason: string | null;
+      message: string | null;
+      failedAt: string | null;
+    };
+
+/** Each repository's first index, by `repoRef`. A ref absent from the map draws nothing. */
+export type CodeFirstIndexesDTO = Record<string, CodeFirstIndexDTO | null>;

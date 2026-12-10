@@ -17055,6 +17055,45 @@
       "drift": {
         "commits": "{count, plural, other {# コミット遅れ}}",
         "unknown": "遅れているコミット数は不明です"
+      },
+      "firstIndex": {
+        "stages": {
+          "fetch": "ダウンロード",
+          "parse": "ファイルの解析",
+          "build": "グラフの構築",
+          "load": "グラフの読み込み",
+          "search": "検索の構築"
+        },
+        "stagesLabel": "インデックス作成の手順",
+        "stageState": {
+          "done": "{stage}：完了",
+          "current": "{stage}：実行中",
+          "failed": "{stage}：ここで停止",
+          "pending": "{stage}：未開始"
+        },
+        "progress": {
+          "parse": "{total, number} 件中 {done, number} 件のファイルを解析しました。",
+          "load": "{total, number} 件中 {done, number} 件の読み込みファイルを読み込みました。"
+        },
+        "started": "{startedAt} に開始しました。",
+        "queued": "開始を待っています。",
+        "failed": {
+          "title": "インデックス作成は「{stage}」で停止しました。",
+          "reason": "{failedAt} に失敗しました（<code>{reason}</code>）：{message}",
+          "resumeHint": "再開すると「{stage}」から続行します。それより前の手順は再実行されません。",
+          "expired": "この試行で保存された作業の有効期限が切れたため、インデックス作成は最初からやり直します。",
+          "readOnly": "このプロジェクトのリポジトリを管理する人が再開できます。"
+        },
+        "resume": "「{stage}」から再開",
+        "restart": "インデックス作成をやり直す",
+        "resuming": "再開しています…",
+        "resumeError": "再開できませんでした：{reason}",
+        "resumeErrorReason": {
+          "unavailable": "コードグラフが応答しませんでした。もう一度お試しください。",
+          "alreadyRunning": "インデックス作成はすでに実行中です。",
+          "nothingToResume": "再開するものは残っていません。",
+          "forbidden": "このプロジェクトのリポジトリを管理する人だけが再開できます。"
+        }
       }
     }
   },

@@ -413,6 +413,12 @@ export interface CodeGraphIndexData {
   repoOwner: string;
   repoName: string;
   defaultBranch: string;
+  /**
+   * Set only by the Code page's first-index RESUME (MOTIR-12758): the run hands
+   * nothing off and waits for the resumed commit (`IndexResumeWatch`). Optional, so
+   * every other producer's payload stays valid.
+   */
+  resume?: { commitSha: string; resumedAt: string };
 }
 
 /**

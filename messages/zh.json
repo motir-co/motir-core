@@ -17049,6 +17049,45 @@
       "drift": {
         "commits": "落后 {count, plural, other {#}} 个提交",
         "unknown": "落后的提交数未知"
+      },
+      "firstIndex": {
+        "stages": {
+          "fetch": "下载",
+          "parse": "解析文件",
+          "build": "构建图",
+          "load": "加载图",
+          "search": "构建搜索"
+        },
+        "stagesLabel": "索引步骤",
+        "stageState": {
+          "done": "{stage}：已完成",
+          "current": "{stage}：进行中",
+          "failed": "{stage}：在此停止",
+          "pending": "{stage}：未开始"
+        },
+        "progress": {
+          "parse": "已解析 {done, number} / {total, number} 个文件。",
+          "load": "已加载 {done, number} / {total, number} 个加载文件。"
+        },
+        "started": "开始于 {startedAt}。",
+        "queued": "等待开始。",
+        "failed": {
+          "title": "索引在“{stage}”处停止。",
+          "reason": "失败于 {failedAt}（<code>{reason}</code>）：{message}",
+          "resumeHint": "继续后将从“{stage}”接着进行；之前的步骤不会重新运行。",
+          "expired": "此次尝试保存的工作已过期，因此索引将从头开始。",
+          "readOnly": "管理此项目仓库的人员可以继续它。"
+        },
+        "resume": "从“{stage}”继续",
+        "restart": "重新开始索引",
+        "resuming": "正在继续…",
+        "resumeError": "无法继续：{reason}",
+        "resumeErrorReason": {
+          "unavailable": "代码图没有应答。请重试。",
+          "alreadyRunning": "索引已在运行。",
+          "nothingToResume": "没有可继续的内容了。",
+          "forbidden": "只有管理此项目仓库的人员才能继续它。"
+        }
       }
     }
   },

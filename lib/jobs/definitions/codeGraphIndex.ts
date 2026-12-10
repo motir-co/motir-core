@@ -110,6 +110,9 @@ export const codeGraphIndex = defineJob(
         defaultBranch: data.defaultBranch,
       },
       'system.code-graph-index',
+      // A resume watch (MOTIR-12758) waits for the resumed commit instead of
+      // handing the head off; every other payload carries no `resume`.
+      data.resume !== undefined ? { resume: data.resume } : {},
     );
 
     // ⚠️ GATED ON `indexed`, SO A NO-OP RUN'S STEP SHAPE IS UNCHANGED. The three

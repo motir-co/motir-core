@@ -5,6 +5,7 @@ import enMessages from '@/messages/en.json';
 import zhMessages from '@/messages/zh.json';
 import type {
   CodeContextRepoDTO,
+  CodeFirstIndexDTO,
   CodeSearchIndexDTO,
   CodeSearchIndexesDTO,
 } from '@/lib/dto/codeContext';
@@ -28,8 +29,16 @@ vi.mock('next-intl/server', () => ({
     }),
 }));
 
+// The first-index block (MOTIR-12758) is a client child: its router and its server
+// action are seams here, not under test (`firstIndexBlock.test.tsx` drives them).
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock('@/app/(authed)/code/_actions', () => ({
+  resumeFirstIndexAction: async () => ({ ok: true }),
+}));
+
 import { CodeRepositories } from '@/app/(authed)/code/_components/CodeRepositories';
-import { renderToHtml } from '../helpers/serverPageHarness';
+import { FirstIndexRefresher } from '@/app/(authed)/code/_components/FirstIndexBlock';
+import { findFirst, renderToHtml } from '../helpers/serverPageHarness';
 
 const REF = 'moooon/web';
 
@@ -211,5 +220,71 @@ describe('the /code row search line (§18)', () => {
     expect(text).toContain(
       (zhMessages as typeof enMessages).code.repositories.searchIndex.missing.remedy,
     );
+  });
+});
+
+// ── the first index on the row (MOTIR-12758, design §19) ─────────────────────
+
+describe('the /code row — a first index', () => {
+  const RUNNING: CodeFirstIndexDTO = {
+    state: 'running',
+    commit: 'c'.repeat(40),
+    stage: 'build',
+    startedAt: '2026-12-09T10:00:00.000Z',
+    count: null,
+  };
+  const FAILED: CodeFirstIndexDTO = {
+    state: 'failed',
+    commit: 'c'.repeat(40),
+    failedStage: 'parse',
+    resumeFrom: 'parse',
+    restart: false,
+    reason: 'parse_failed',
+    message: 'out of memory',
+    failedAt: '2026-12-09T10:05:00.000Z',
+  };
+
+  async function rowWith(first: CodeFirstIndexDTO | null, canResume = false): Promise<string> {
+    return renderToHtml(
+      await CodeRepositories({
+        repos: [repo({ indexState: 'indexing' })],
+        searchIndexes: { [REF]: { state: 'unavailable', code: 'upstream_timeout' } },
+        firstIndexes: first === null ? {} : { [REF]: first },
+        canResume,
+      }),
+    );
+  }
+
+  it('a running first index draws its steps in the search line’s place', async () => {
+    const text = textOf(await rowWith(RUNNING));
+    expect(text).toContain('Build the graph: in progress');
+    expect(text).toContain('Started ');
+    expect(text).not.toContain('Couldn’t read whether search answers');
+  });
+
+  it('a failed one offers Resume only to a manager', async () => {
+    const manager = textOf(await rowWith(FAILED, true));
+    expect(manager).toContain('Indexing stopped at “Parse files”.');
+    expect(manager).toContain('Resume from “Parse files”');
+    const reader = textOf(await rowWith(FAILED));
+    expect(reader).not.toContain('Resume from');
+    expect(reader).toContain('Someone who manages this project’s repositories can resume it.');
+  });
+
+  it('no first index leaves the row and its search line as they were', async () => {
+    const text = textOf(await rowWith(null));
+    expect(text).not.toContain('Indexing steps');
+    expect(text).toContain('Couldn’t read whether search answers');
+  });
+
+  it('only a running first index mounts the refresher', async () => {
+    const tree = (props: { first: CodeFirstIndexDTO }) =>
+      CodeRepositories({
+        repos: [repo()],
+        searchIndexes: {},
+        firstIndexes: { [REF]: props.first },
+      });
+    expect(findFirst(await tree({ first: RUNNING }), FirstIndexRefresher)).toBeDefined();
+    expect(findFirst(await tree({ first: FAILED }), FirstIndexRefresher)).toBeUndefined();
   });
 });

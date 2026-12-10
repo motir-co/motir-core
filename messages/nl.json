@@ -17058,6 +17058,45 @@
       "drift": {
         "commits": "{count, plural, one {# commit achter} other {# commits achter}}",
         "unknown": "Een onbekend aantal commits achter"
+      },
+      "firstIndex": {
+        "stages": {
+          "fetch": "Downloaden",
+          "parse": "Bestanden parsen",
+          "build": "Graaf opbouwen",
+          "load": "Graaf laden",
+          "search": "Zoeken opbouwen"
+        },
+        "stagesLabel": "Indexeerstappen",
+        "stageState": {
+          "done": "{stage}: klaar",
+          "current": "{stage}: bezig",
+          "failed": "{stage}: hier gestopt",
+          "pending": "{stage}: niet gestart"
+        },
+        "progress": {
+          "parse": "{done, number} van {total, number} bestanden geparst.",
+          "load": "{done, number} van {total, number} laadbestanden geladen."
+        },
+        "started": "Gestart op {startedAt}.",
+        "queued": "Wacht om te starten.",
+        "failed": {
+          "title": "Het indexeren is gestopt bij ‘{stage}’.",
+          "reason": "Mislukt op {failedAt} (<code>{reason}</code>): {message}",
+          "resumeHint": "Hervatten gaat verder vanaf ‘{stage}’; de stappen daarvoor worden niet opnieuw uitgevoerd.",
+          "expired": "Het werk dat bij deze poging is bewaard, is verlopen, dus het indexeren begint opnieuw vanaf het begin.",
+          "readOnly": "Iemand die de repository’s van dit project beheert, kan het hervatten."
+        },
+        "resume": "Hervatten vanaf ‘{stage}’",
+        "restart": "Opnieuw beginnen met indexeren",
+        "resuming": "Hervatten…",
+        "resumeError": "Hervatten is niet gelukt: {reason}",
+        "resumeErrorReason": {
+          "unavailable": "de codegraaf antwoordde niet. Probeer het opnieuw.",
+          "alreadyRunning": "het indexeren loopt al.",
+          "nothingToResume": "er valt niets meer te hervatten.",
+          "forbidden": "alleen iemand die de repository’s van dit project beheert, kan het hervatten."
+        }
       }
     }
   },

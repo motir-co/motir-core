@@ -488,6 +488,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     // MOTIR-11883. NEVER the source URL: it is a bearer secret and a memo is stored.
     shape: '{ commitSha: string; handedAt: string; jobId: string }',
   },
+  'index-resume-watch-v1': {
+    file: 'lib/jobs/indexHandoffSteps.ts',
+    // MOTIR-12758. A resumed first index's watch: the handoff memo's shape, with the
+    // resumed commit and the resume's instant. No URL: the resume was the handoff.
+    shape: '{ commitSha: string; handedAt: string; jobId: string }',
+  },
   'index-allowance': {
     file: 'lib/jobs/indexHandoffSteps.ts',
     shape:

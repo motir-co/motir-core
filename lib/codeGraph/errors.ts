@@ -34,3 +34,15 @@ export class CodeGraphSourceUnavailableError extends Error {
     this.reason = reason;
   }
 }
+
+/**
+ * A first-index resume named a repository that is not in the project's set
+ * (MOTIR-12758). The Code page draws Resume only on the project's own rows, so this
+ * is a crafted or stale call; the action answers it as nothing to resume.
+ */
+export class CodeGraphResumeRepoNotInProjectError extends Error {
+  constructor(readonly repoRef: string) {
+    super(`the repository ${repoRef} is not in this project's set`);
+    this.name = 'CodeGraphResumeRepoNotInProjectError';
+  }
+}

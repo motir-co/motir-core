@@ -1943,6 +1943,50 @@ export interface CodeGraphLastFailure {
   failedAt: string;
 }
 
+/** A first index's stages in order; `complete` follows the last (MOTIR-12755). */
+export const CODE_GRAPH_FIRST_INDEX_STAGES = [
+  'fetch',
+  'parse',
+  'build',
+  'load',
+  'search',
+  'complete',
+] as const;
+export type CodeGraphFirstIndexStage = (typeof CODE_GRAPH_FIRST_INDEX_STAGES)[number];
+/** A stage a first index can fail at, or resume from: every stage but `complete`. */
+export type CodeGraphFirstIndexOpenStage = Exclude<CodeGraphFirstIndexStage, 'complete'>;
+
+export const CODE_GRAPH_FIRST_INDEX_STATES = ['running', 'failed', 'complete'] as const;
+export type CodeGraphFirstIndexState = (typeof CODE_GRAPH_FIRST_INDEX_STATES)[number];
+
+/** How far a counted stage has got: `done` of `total`. */
+export interface CodeGraphFirstIndexCount {
+  done: number;
+  total: number;
+}
+
+/**
+ * `firstIndex` (motir-ai MOTIR-12756, from motir-codegraph's MOTIR-12755): how far the
+ * repository's FIRST index has got, stage by stage, and on a failed one where it
+ * stopped and where a resume starts. `resumeFrom` is `fetch` once the failed
+ * attempt's kept work has expired.
+ */
+export interface CodeGraphFirstIndex {
+  commit: string;
+  stage: CodeGraphFirstIndexStage;
+  state: CodeGraphFirstIndexState;
+  startedAt: string | null;
+  progress: {
+    parse: CodeGraphFirstIndexCount | null;
+    load: CodeGraphFirstIndexCount | null;
+  };
+  failedStage: CodeGraphFirstIndexOpenStage | null;
+  reason: string | null;
+  message: string | null;
+  failedAt: string | null;
+  resumeFrom: CodeGraphFirstIndexOpenStage | null;
+}
+
 /** GET /v1/code-graph/index-status's answer, under the route's own names. */
 export interface CodeGraphIndexStatus {
   /** `indexed` or `not_indexed`, the service's literal. */
@@ -1950,6 +1994,12 @@ export interface CodeGraphIndexStatus {
   indexedCommit: CodeGraphIndexedCommit | null;
   inProgressJob: CodeGraphInProgressJob | null;
   lastFailure: CodeGraphLastFailure | null;
+  /**
+   * The first index's stage (MOTIR-12758). Null when motir-ai sent none — the
+   * member null, or absent from a motir-ai deployed before it — which reads as
+   * every surface read the status before the member existed.
+   */
+  firstIndex: CodeGraphFirstIndex | null;
 }
 
 const INDEX_STATUS_ROUTE = 'GET /v1/code-graph/index-status';
@@ -2032,6 +2082,72 @@ function searchIndexOf(indexedCommit: Record<string, unknown>): CodeGraphSearchI
   };
 }
 
+const OPEN_STAGES: readonly string[] = CODE_GRAPH_FIRST_INDEX_STAGES.filter(
+  (s) => s !== 'complete',
+);
+const isStage = (v: unknown): boolean =>
+  typeof v === 'string' && (CODE_GRAPH_FIRST_INDEX_STAGES as readonly string[]).includes(v);
+const isOpenStageOrNull = (v: unknown): boolean =>
+  v === null || (typeof v === 'string' && OPEN_STAGES.includes(v));
+const isFirstIndexState = (v: unknown): boolean =>
+  typeof v === 'string' && (CODE_GRAPH_FIRST_INDEX_STATES as readonly string[]).includes(v);
+
+/** One counted stage: null, or `{ done, total }` of non-negative integers. */
+function firstIndexCountOf(value: unknown, field: string): CodeGraphFirstIndexCount | null {
+  if (value === null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) throw malformedStatus(field);
+  const record = value as Record<string, unknown>;
+  if (!isCount(record['done'])) throw malformedStatus(`${field}.done`);
+  if (!isCount(record['total'])) throw malformedStatus(`${field}.total`);
+  return { done: record['done'], total: record['total'] };
+}
+
+/**
+ * `firstIndex` (MOTIR-12758): absent or null reads null; present, it must be the
+ * contracted shape — a stage or state outside the lists, a count that is not a
+ * count — or the answer is malformed, never coerced. `field` names the route's
+ * member for the error.
+ */
+export function firstIndexOf(value: unknown, field = 'firstIndex'): CodeGraphFirstIndex | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) throw malformedStatus(field);
+  const record = value as Record<string, unknown>;
+  const scalars: Record<string, (v: unknown) => boolean> = {
+    commit: isStr,
+    stage: isStage,
+    state: isFirstIndexState,
+    startedAt: isStrOrNull,
+    failedStage: isOpenStageOrNull,
+    reason: isStrOrNull,
+    message: isStrOrNull,
+    failedAt: isStrOrNull,
+    resumeFrom: isOpenStageOrNull,
+  };
+  for (const [key, check] of Object.entries(scalars)) {
+    if (!check(record[key])) throw malformedStatus(`${field}.${key}`);
+  }
+  const progress = record['progress'];
+  if (!progress || typeof progress !== 'object' || Array.isArray(progress)) {
+    throw malformedStatus(`${field}.progress`);
+  }
+  const counts = progress as Record<string, unknown>;
+  return {
+    commit: record['commit'] as string,
+    stage: record['stage'] as CodeGraphFirstIndexStage,
+    state: record['state'] as CodeGraphFirstIndexState,
+    startedAt: record['startedAt'] as string | null,
+    progress: {
+      parse: firstIndexCountOf(counts['parse'], `${field}.progress.parse`),
+      load: firstIndexCountOf(counts['load'], `${field}.progress.load`),
+    },
+    failedStage: record['failedStage'] as CodeGraphFirstIndexOpenStage | null,
+    reason: record['reason'] as string | null,
+    message: record['message'] as string | null,
+    failedAt: record['failedAt'] as string | null,
+    resumeFrom: record['resumeFrom'] as CodeGraphFirstIndexOpenStage | null,
+  };
+}
+
 /** The status answer's `indexedCommit`, its `searchIndex` included. */
 function indexedCommitOf(record: Record<string, unknown>): CodeGraphIndexedCommit | null {
   const picked = statusObject<Omit<CodeGraphIndexedCommit, 'searchIndex'>>(
@@ -2096,7 +2212,65 @@ export async function readCodeGraphIndexStatus(input: {
       message: isStr,
       failedAt: isStr,
     }),
+    firstIndex: firstIndexOf(record['firstIndex']),
   };
+}
+
+const FIRST_INDEX_RESUME_ROUTE = 'POST /v1/code-graph/first-index/resume';
+
+/** A resume motir-ai accepted: the stage it starts from, and the status it left. */
+export interface CodeGraphFirstIndexResumed {
+  resumedFrom: CodeGraphFirstIndexOpenStage;
+  firstIndex: CodeGraphFirstIndex;
+}
+
+/**
+ * POST /v1/code-graph/first-index/resume (motir-ai MOTIR-12756) — resume a
+ * repository's FAILED first index from the stage it failed at; the stages before it
+ * are not run again. `sourceUrl` is the source door minted at the failed commit: a
+ * bearer secret, sent in the body and nowhere else.
+ *
+ * ONE attempt: a resume queues jobs, so it is never repeated here. Every refusal
+ * THROWS through `errorFromProblem`: `nothing_to_resume` and `already_running` as
+ * `MotirAiFirstIndexResumeRefusedError` (409), `not_found` as `MotirAiJobNotFoundError`, a
+ * 503 `codegraph_unavailable` as `MotirAiCodeGraphUnavailableError`. A 202 whose
+ * body is not the contracted shape is a malformed answer.
+ */
+export async function resumeCodeGraphFirstIndex(input: {
+  coreOrganizationId: string;
+  repoRef: string;
+  sourceUrl: string;
+}): Promise<CodeGraphFirstIndexResumed> {
+  const { url, serviceToken } = config();
+  const res = await aiFetch(`${url}/v1/code-graph/first-index/resume`, {
+    method: 'POST',
+    headers: authHeaders(serviceToken),
+    body: JSON.stringify({
+      coreOrganizationId: input.coreOrganizationId,
+      repoRef: input.repoRef,
+      sourceUrl: input.sourceUrl,
+    }),
+  });
+  if (!res.ok) throw errorFromProblem(await readProblem(res));
+  const malformed = (field: string) =>
+    new MotirAiUnavailableError(
+      `motir-ai returned a malformed '${field}' from ${FIRST_INDEX_RESUME_ROUTE}`,
+    );
+  const body = (await res.json().catch(() => null)) as unknown;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw malformed('body');
+  const record = body as Record<string, unknown>;
+  const resumedFrom = record['resumedFrom'];
+  if (typeof resumedFrom !== 'string' || !OPEN_STAGES.includes(resumedFrom)) {
+    throw malformed('resumedFrom');
+  }
+  let firstIndex: CodeGraphFirstIndex | null;
+  try {
+    firstIndex = firstIndexOf(record['firstIndex']);
+  } catch {
+    throw malformed('firstIndex');
+  }
+  if (firstIndex === null) throw malformed('firstIndex');
+  return { resumedFrom: resumedFrom as CodeGraphFirstIndexOpenStage, firstIndex };
 }
 
 // ── The code-graph FORWARD: pull-request state and branch retire (MOTIR-12055 ·
