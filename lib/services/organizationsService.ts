@@ -12,7 +12,11 @@ import { resolveRecipientLocale } from '@/lib/services/emailRecipientLocale';
 import { withOrgContext } from '@/lib/organizations/context';
 import { resolveOrganizationId } from '@/lib/github/resolveOrganizationId';
 import { enqueueScaledTrackerSeatSync } from '@/lib/billing/seatSync';
-import { entitlementsService } from '@/lib/services/entitlementsService';
+import {
+  insertOrganizationWithOwner,
+  insertWorkspaceWithManager,
+} from '@/lib/services/tenantProvisioning';
+import { toWorkspaceDTO } from '@/lib/mappers/workspaceMappers';
 import {
   bindWorkspaceContext,
   withUserContext,
@@ -45,6 +49,7 @@ import {
   toOrgMemberDTO,
 } from '@/lib/mappers/organizationMappers';
 import type {
+  CreatedOrganizationDTO,
   CurrentOrganizationDTO,
   OrganizationDTO,
   OrganizationSuspensionNoticeDTO,
@@ -251,11 +256,16 @@ export const organizationsService = {
   // ── Org CRUD ────────────────────────────────────────────────────────────
 
   /**
-   * Create a new organization with `actorUserId` as its owner, in a single
-   * transaction. Slug is derived from `name` with the same suffix-retry loop as
-   * workspace creation (a fresh transaction per attempt — a P2002 poisons the
-   * current one). Used for the multi-org case (a user creating a second org);
-   * the signup-time first org is minted by workspacesService.provisionForNewUser.
+   * Create a new organization with `actorUserId` as its owner AND its default
+   * workspace, with the creator as that workspace's manager, in a single
+   * transaction (MOTIR-12789) — the same shape the signup-time first org gets
+   * from workspacesService.provisionForNewUser, through the same inserts
+   * (`lib/services/tenantProvisioning.ts`). An org without a workspace can hold
+   * no project, so creating one without the other left the creator stranded.
+   * The workspace takes the org's name and slug, as signup's does. Slug is
+   * derived from `name` with the same suffix-retry loop as workspace creation
+   * (a fresh transaction per attempt — a P2002 poisons the current one). Used
+   * for the multi-org case (a user creating a second org).
    */
   async createOrganization(input: {
     name: string;
@@ -266,14 +276,14 @@ export const organizationsService = {
      * the column default, `en`.
      */
     contentLanguage?: Locale;
-  }): Promise<OrganizationDTO> {
+  }): Promise<CreatedOrganizationDTO> {
     const base = slugify(input.name);
     let lastAttempt = base;
     for (let attempt = 0; attempt < SLUG_RETRY_ATTEMPTS; attempt++) {
       const slug = attempt === 0 ? base : `${base}-${randomSuffix()}`;
       lastAttempt = slug;
       try {
-        const org = await db.$transaction(async (tx) => {
+        const created = await db.$transaction(async (tx) => {
           // Bind the TENANT-BOOTSTRAP context (MOTIR-2512 / MOTIR-2868), exactly
           // as `workspacesService.insertWorkspaceWithOwner` does — this is the
           // org-tier half of the same problem: the write ESTABLISHES a tenant
@@ -308,22 +318,35 @@ export const organizationsService = {
           // §4.5 org-creation gate (8.1.11): the first org is always free; a
           // 2nd+ requires the actor to own/admin a paid (active scaled-tracker)
           // org. Inert off-cloud. Throws EntitlementExceededError otherwise.
-          await entitlementsService.assertCanCreateOrganization(input.actorUserId, tx);
-          const organization = await organizationRepository.create(
-            { name: input.name, slug, contentLanguage: input.contentLanguage },
-            tx,
-          );
-          await organizationMembershipRepository.create(
+          const organization = await insertOrganizationWithOwner(
             {
-              organizationId: organization.id,
-              userId: input.actorUserId,
-              role: ORGANIZATION_ROLE.owner,
+              name: input.name,
+              slug,
+              ownerUserId: input.actorUserId,
+              contentLanguage: input.contentLanguage,
             },
             tx,
           );
-          return organization;
+          // The default workspace (MOTIR-12789) shares the org's slug, which is
+          // what the bootstrap binding above already names, so the workspace
+          // and membership INSERT policies admit it without a second binding.
+          // A collision on `workspace.slug` is a P2002 the retry loop below
+          // handles exactly as it handles one on `organization.slug`.
+          const { workspace } = await insertWorkspaceWithManager(
+            {
+              name: input.name,
+              slug,
+              organizationId: organization.id,
+              managerUserId: input.actorUserId,
+            },
+            tx,
+          );
+          return { organization, workspace };
         });
-        return toOrganizationDTO(org);
+        return {
+          organization: toOrganizationDTO(created.organization),
+          defaultWorkspace: toWorkspaceDTO(created.workspace),
+        };
       } catch (err) {
         if (isUniqueViolation(err)) continue;
         throw err;

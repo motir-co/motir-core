@@ -173,7 +173,7 @@ describe('resolveWorkspaceAccess (the org access gate)', () => {
       name: 'Alpha',
       ownerUserId: owner.id,
     });
-    const orgB = await organizationsService.createOrganization({
+    const { organization: orgB } = await organizationsService.createOrganization({
       name: 'Beta Org',
       actorUserId: owner.id,
     });
@@ -559,7 +559,7 @@ describe('provisioning + the user-orgs surface', () => {
     });
     const firstOrgId = await orgIdOfWorkspace(firstWorkspace.id);
 
-    const secondOrg = await organizationsService.createOrganization({
+    const { organization: secondOrg } = await organizationsService.createOrganization({
       name: 'Second Co',
       actorUserId: user.id,
     });

@@ -22,8 +22,10 @@ const NO_WORKSPACE_MEMBER_LANDING = '/settings/account';
 // signed-in landing, so a stale tab heals on its next load.
 //
 // It is also where every project page sends a reader with NO active workspace —
-// the active org has none (MOTIR-8777): a freshly created org, or one switched
-// to that holds no workspace yet. They land on that ORG: its settings, whose
+// the active org has none (MOTIR-8777): one whose last workspace was removed,
+// or one the reader belongs to without belonging to any of its workspaces. (A
+// freshly created org no longer lands here: it comes with its default
+// workspace, MOTIR-12789.) They land on that ORG: its settings, whose
 // Workspaces card is the door to its first workspace, when they may administer
 // it; their account settings otherwise. Never `/sign-in`, which would bounce a
 // signed-in reader straight back here.

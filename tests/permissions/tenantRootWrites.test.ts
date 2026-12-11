@@ -112,7 +112,7 @@ describe('tenant-root writes under the restricted runtime role', () => {
     // explicit multi-org path, which is the one `createOrganization` owns.
     await workspacesService.createWorkspace({ name: 'First Co', ownerUserId: owner.id });
 
-    const created = await organizationsService.createOrganization({
+    const { organization: created } = await organizationsService.createOrganization({
       name: 'Second Co',
       actorUserId: owner.id,
     });
@@ -130,5 +130,25 @@ describe('tenant-root writes under the restricted runtime role', () => {
       actorUserId: owner.id,
     });
     expect(page.members.find((m) => m.userId === owner.id)!.role).toBe('owner');
+  });
+
+  it('createOrganization gives the new org a default workspace its creator manages (MOTIR-12789)', async () => {
+    const owner = await makeUser('root-default-ws@example.com', 'Default WS Owner');
+    await workspacesService.createWorkspace({ name: 'First Co', ownerUserId: owner.id });
+
+    const { organization: created } = await organizationsService.createOrganization({
+      name: 'Taq',
+      actorUserId: owner.id,
+    });
+
+    // Bound read: the creator's workspaces, through `workspace_membership_visible`.
+    const inNewOrg = (await workspacesService.listUserWorkspaces(owner.id)).filter(
+      (w) => w.organizationId === created.id,
+    );
+    expect(inNewOrg).toHaveLength(1);
+    expect(inNewOrg[0]!.name).toBe('Taq');
+
+    const membership = await workspacesService.findMembership(owner.id, inNewOrg[0]!.id);
+    expect(membership?.workspaceRole).toBe('manager');
   });
 });

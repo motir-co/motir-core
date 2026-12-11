@@ -120,7 +120,7 @@ describe('platformOrgPageService.getOperations', () => {
 describe('organizationsService.getSuspensionNotice', () => {
   it('names a suspended org only to its member, and offers their other open orgs', async () => {
     const { workspace: acme, owner } = await createTestWorkspace({ name: 'Acme' });
-    const other = await organizationsService.createOrganization({
+    const { organization: other } = await organizationsService.createOrganization({
       name: 'Side Project',
       actorUserId: owner.id,
     });

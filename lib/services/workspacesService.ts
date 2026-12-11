@@ -35,10 +35,13 @@ import {
   WORKSPACE_ROLES,
   type WorkspaceRole,
 } from '@/lib/workspaces/roles';
-import { ORGANIZATION_ROLE } from '@/lib/organizations/roles';
 import { organizationsService } from '@/lib/services/organizationsService';
 import { entitlementsService } from '@/lib/services/entitlementsService';
 import { codeGraphOffboardingService } from '@/lib/services/codeGraphOffboardingService';
+import {
+  insertOrganizationWithOwner,
+  insertWorkspaceWithManager,
+} from '@/lib/services/tenantProvisioning';
 import { enqueueScaledTrackerSeatSync } from '@/lib/billing/seatSync';
 import {
   AccessScopeForbiddenError,
@@ -264,41 +267,27 @@ async function insertWorkspaceWithOwner(
     // gated (free org = exactly 1 workspace). Lock + count inside this tx.
     await entitlementsService.assertWithinWorkspaceCap(organizationId, tx);
   } else {
-    // §4.5 org-creation gate (8.1.11): minting a NEW org (the signup / "create
-    // workspace under a fresh org" path) is itself an org create — gate it
-    // exactly as organizationsService.createOrganization does (the first org is
-    // always free; a 2nd+ needs a paid org). Sweep ALL org-creators, not just
-    // the explicit createOrganization entry (new-access-gate-sweep-all-creators).
-    await entitlementsService.assertCanCreateOrganization(input.ownerUserId, tx);
+    // Minting a NEW org (the signup / "create workspace under a fresh org"
+    // path) is itself an org create, so it goes through the same insert —
+    // §4.5 org-creation gate included — as the org menu's "Create
+    // organization" (`organizationsService.createOrganization`; MOTIR-12789).
     // The minted org's content language is seeded from the creator's browser
     // (Story MOTIR-7731 · MOTIR-8093); absent, the column's `en` default holds.
-    const organization = await organizationRepository.create(
-      { name: input.name, slug: input.slug, contentLanguage: input.contentLanguage },
-      tx,
-    );
-    await organizationMembershipRepository.create(
+    const organization = await insertOrganizationWithOwner(
       {
-        organizationId: organization.id,
-        userId: input.ownerUserId,
-        role: ORGANIZATION_ROLE.owner,
+        name: input.name,
+        slug: input.slug,
+        ownerUserId: input.ownerUserId,
+        contentLanguage: input.contentLanguage,
       },
       tx,
     );
     organizationId = organization.id;
   }
-  const workspace = await workspaceRepository.create(
-    { name: input.name, slug: input.slug, organizationId },
+  return insertWorkspaceWithManager(
+    { name: input.name, slug: input.slug, organizationId, managerUserId: input.ownerUserId },
     tx,
   );
-  // The workspace creator is its MANAGER (Story MOTIR-6168 · MOTIR-6462 —
-  // `role-model.md` left who becomes a new workspace's Manager open; it is the
-  // creator, its first and only member). Invited members default to `member`
-  // (workspacesService.addMember).
-  const membership = await workspaceMembershipRepository.create(
-    { userId: input.ownerUserId, workspaceId: workspace.id, workspaceRole: 'manager' },
-    tx,
-  );
-  return { workspace, membership };
 }
 
 export interface CreateWorkspaceInput {
@@ -940,8 +929,9 @@ export const workspacesService = {
 
   /**
    * Whether `organizationId` names an organization the user is a member of that
-   * holds NO workspace at all (MOTIR-8777) — the state a freshly created org is
-   * in, and one the org switcher must be able to enter. `false` for a
+   * holds NO workspace at all (MOTIR-8777) — an org whose last workspace was
+   * removed (a freshly created one has its default workspace since
+   * MOTIR-12789), and one the org switcher must be able to enter. `false` for a
    * non-member (a stale or forged org cookie), so the caller keeps its default.
    *
    * The count runs under the org GUC, bound only after the membership read has

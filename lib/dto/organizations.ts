@@ -1,4 +1,5 @@
 import type { Locale } from '@/lib/i18n/locales';
+import type { WorkspaceDTO } from '@/lib/dto/workspaces';
 
 // DTOs for the organization endpoints + org-admin surfaces (Story 6.10). These
 // define EXACTLY what crosses the HTTP / Server-Action boundary — no Prisma
@@ -13,6 +14,17 @@ export interface OrganizationDTO {
    * Every member reads it; only an owner or admin changes it.
    */
   contentLanguage: Locale;
+}
+
+/**
+ * What "Create organization" made (MOTIR-12789): the org and the default
+ * workspace that comes with it, exactly as signup's first org does. The
+ * caller pins `defaultWorkspace` as the active workspace, so the creator lands
+ * somewhere they can create a project.
+ */
+export interface CreatedOrganizationDTO {
+  organization: OrganizationDTO;
+  defaultWorkspace: WorkspaceDTO;
 }
 
 /** One change of an organisation's content language, newest first (MOTIR-8094). */

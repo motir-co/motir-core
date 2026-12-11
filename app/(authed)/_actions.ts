@@ -67,6 +67,45 @@ export type CreateWorkspaceResult =
   | { ok: false; error: string; entitlement: EntitlementKind };
 
 /**
+ * Land the creator inside a workspace they have just created — by "New
+ * workspace", or as the default workspace of a new organization (MOTIR-12789):
+ * pin it as the active workspace, seed its default project, and record that
+ * project as their last-active one.
+ *
+ * MOTIR-4870 — YOU ARE ALWAYS IN A PROJECT, and a new workspace is a door into a
+ * project-less one (the others are registration and archiving the last
+ * project). The project is seeded here rather than inside the service for the
+ * same reason the default WORKSPACE is seeded in the auth hook rather than
+ * inside the user insert: the service layer has no service-to-service edge to
+ * spend on it, and `projectsService` already depends on `workspacesService`.
+ *
+ * The seed is BEST-EFFORT: the workspace is already committed and the cookie
+ * already points at it, so a throw here would 500 a switch that has in fact
+ * happened. The guarantee is the lazy self-heal in `getActiveProject`, which the
+ * very next page render goes through.
+ */
+async function enterNewWorkspace(
+  cookieStore: Awaited<ReturnType<typeof cookies>>,
+  userId: string,
+  workspaceId: string,
+): Promise<void> {
+  cookieStore.set(WORKSPACE_COOKIE_NAME, workspaceId, COOKIE_OPTIONS);
+  try {
+    await projectsService.ensureDefaultProject({ workspaceId, actorUserId: userId });
+  } catch (err) {
+    console.error(
+      `[workspaces] default-project seed failed for workspace ${workspaceId}; ` +
+        `the lazy self-heal will retry on the next active-project resolution.`,
+      err,
+    );
+  }
+  // 8.8.28 — the new workspace becomes active; record its active project for
+  // the global last-active pointer. It resolves a real project now that the
+  // seed above has run.
+  await projectsService.recordLastActiveProjectForWorkspace(userId, workspaceId);
+}
+
+/**
  * Create a new workspace under the ACTIVE organization and switch to it (Story
  * 6.10.5 — the org menu's "New workspace" entry, the discoverable path to
  * reveal tier 2). The active org is the one the shell names
@@ -117,38 +156,7 @@ export async function createWorkspaceAction(name: string): Promise<CreateWorkspa
     throw err;
   }
 
-  cookieStore.set(WORKSPACE_COOKIE_NAME, workspace.id, COOKIE_OPTIONS);
-
-  // MOTIR-4870 — YOU ARE ALWAYS IN A PROJECT, and this is the second of the
-  // three doors into a project-less workspace (the others are registration and
-  // archiving the last project). Seeded here rather than inside
-  // `createWorkspace` for the same reason the default WORKSPACE is seeded in
-  // the auth hook rather than inside the user insert: the service layer has no
-  // service-to-service edge to spend on it, and `projectsService` already
-  // depends on `workspacesService`.
-  //
-  // BEST-EFFORT, exactly like its workspace analogue: the workspace is already
-  // committed and the cookie already points at it, so a throw here would 500 a
-  // switch that has in fact happened. The guarantee is the lazy self-heal in
-  // `getActiveProject`, which the very next page render goes through.
-  try {
-    await projectsService.ensureDefaultProject({
-      workspaceId: workspace.id,
-      actorUserId: session.user.id,
-    });
-  } catch (err) {
-    console.error(
-      `[workspaces] default-project seed failed for workspace ${workspace.id}; ` +
-        `the lazy self-heal will retry on the next active-project resolution.`,
-      err,
-    );
-  }
-
-  // 8.8.28 — a newly created workspace becomes active; record its active project
-  // for the global last-active pointer. It resolves a real project now that the
-  // seed above has run (it used to be a no-op here, because a brand-new
-  // workspace had none until the reader created one).
-  await projectsService.recordLastActiveProjectForWorkspace(session.user.id, workspace.id);
+  await enterNewWorkspace(cookieStore, session.user.id, workspace.id);
 
   return { ok: true, workspace: toWorkspaceSummaryDTO(workspace) };
 }
@@ -182,9 +190,11 @@ export async function switchOrganizationAction(organizationId: string): Promise<
   const workspaces = await workspacesService.listUserWorkspaces(session.user.id);
   const firstInOrg = workspaces.find((w) => w.organizationId === organizationId);
   if (!firstInOrg) {
-    // MOTIR-8777 — CLEAR the old pin, exactly as `createOrganizationAction`
-    // does. Left in place it names the PREVIOUS org's workspace, whose org
-    // outranks this cookie in the shell, and the switch does nothing.
+    // MOTIR-8777 — CLEAR the old pin. Left in place it names the PREVIOUS
+    // org's workspace, whose org outranks this cookie in the shell, and the
+    // switch does nothing. (A new org comes with a workspace since MOTIR-12789,
+    // but an org can still have none: its last workspace removed, or a
+    // workspace-only member who belongs to none of them.)
     cookieStore.delete(WORKSPACE_COOKIE_NAME);
   } else {
     cookieStore.set(WORKSPACE_COOKIE_NAME, firstInOrg.id, COOKIE_OPTIONS);
@@ -208,10 +218,10 @@ export type CreateOrganizationResult =
 /**
  * Create a new organization (Story 6.10.5 — the org menu's "Create
  * organization") with the signed-in user as its owner, and make it the active
- * org. The new org has no workspace yet, so the workspace cookie is cleared;
- * the user lands in the new (empty) org and creates its first workspace via
- * "New workspace". Returns the new org so the client can reflect it before
- * router.refresh().
+ * org. The org comes with its default workspace (MOTIR-12789), exactly as
+ * signup's first org does, and the user lands inside it with a project to work
+ * in — never in an org where nothing can be created. Returns the new org so the
+ * client can reflect it before router.refresh().
  */
 export async function createOrganizationAction(name: string): Promise<CreateOrganizationResult> {
   const session = await getSession();
@@ -225,9 +235,9 @@ export async function createOrganizationAction(name: string): Promise<CreateOrga
   // quota. Escaping a Server Action it renders a 500, which says Motir broke
   // when in fact the quota held. Converted here exactly as `createWorkspaceAction`
   // converts the workspace cap (MOTIR-5130): only this call, only this class.
-  let organization;
+  let created;
   try {
-    organization = await organizationsService.createOrganization({
+    created = await organizationsService.createOrganization({
       name: trimmed,
       actorUserId: session.user.id,
       contentLanguage: contentLanguageFromAcceptLanguage((await headers()).get('accept-language')),
@@ -240,7 +250,7 @@ export async function createOrganizationAction(name: string): Promise<CreateOrga
   }
 
   const cookieStore = await cookies();
-  cookieStore.set(ORGANIZATION_COOKIE_NAME, organization.id, COOKIE_OPTIONS);
-  cookieStore.delete(WORKSPACE_COOKIE_NAME);
-  return { ok: true, organization };
+  cookieStore.set(ORGANIZATION_COOKIE_NAME, created.organization.id, COOKIE_OPTIONS);
+  await enterNewWorkspace(cookieStore, session.user.id, created.defaultWorkspace.id);
+  return { ok: true, organization: created.organization };
 }
