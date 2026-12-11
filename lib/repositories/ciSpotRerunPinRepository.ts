@@ -12,6 +12,7 @@ export type CiSpotRerunPinCloseReason =
   | 'picked_up'
   | 'rerun_refused'
   | 'rerun_expired'
+  | 'rerun_superseded'
   | 'aged_out';
 
 /** The runner target a repository owner's jobs run in, as the hold keys it:

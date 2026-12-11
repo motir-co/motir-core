@@ -249,6 +249,13 @@ beforeEach(async () => {
       return new Response(null, { status: 204 });
     }),
   );
+  // The latest-attempt resolution (MOTIR-12788) answers the taken job itself —
+  // the run has ended and no later attempt exists — unless a test says otherwise.
+  vi.spyOn(actionsRunsClient, 'resolveRerunJob').mockImplementation(async (_ref, job) => ({
+    kind: 'rerun',
+    jobId: job.jobId,
+    runAttempt: job.runAttempt,
+  }));
   rerunJob = vi.spyOn(actionsRunsClient, 'rerunJob').mockResolvedValue(true);
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -653,7 +660,13 @@ describe('a re-run GitHub refuses', () => {
     const settledAt = row.settledAt!;
 
     const tooSoon = await retryPendingSpotReruns(new Date(settledAt.getTime() + 60_000));
-    expect(tooSoon).toEqual({ requested: 0, refused: 0, expired: 0, pending: 0 });
+    expect(tooSoon).toEqual({
+      requested: 0,
+      refused: 0,
+      superseded: 0,
+      expired: 0,
+      pending: 0,
+    });
     expect(rerunJob).toHaveBeenCalledTimes(1);
 
     rerunJob.mockResolvedValueOnce({ refused: true, status: 403, mayClear: true });
@@ -742,6 +755,7 @@ describe('the retry pass throws nowhere', () => {
     expect(await retryPendingSpotReruns(new Date())).toEqual({
       requested: 0,
       refused: 0,
+      superseded: 0,
       expired: 0,
       pending: 0,
     });
@@ -882,6 +896,7 @@ describe('the re-run asks through the runner’s installation', () => {
       takenJobId: '2',
       takenJobName: 'test',
       takenJobSpotInterruptions: 1,
+      runnerName: null,
     });
 
     expect(answer).toBe('requested');
@@ -909,6 +924,7 @@ describe('the re-run asks through the runner’s installation', () => {
       takenJobId: null,
       takenJobName: null,
       takenJobSpotInterruptions: null,
+      runnerName: null,
     });
 
     expect(answer).toBe('refused');
@@ -1050,5 +1066,207 @@ describe('a reclaimed Spot runner whose VM powered itself off first', () => {
       rerunState: null,
     });
     expect(rerunJob).not.toHaveBeenCalled();
+  });
+});
+
+// ONE RECLAIM, TWO JOBS OF ONE RUN (MOTIR-12788). EC2 reclaims Spot capacity in
+// batches, so two shards of one run are cut off in the same second. GitHub
+// re-runs a job as a NEW attempt with new job ids and re-runs nothing in a run
+// that is still going: the first re-run is accepted, and the second can only be
+// asked for once that attempt has ended — by its copy's id in the new attempt.
+// Before the fix the second was asked by its old id and the job was never
+// re-run (codegraph run 48881033850, attempt 3 re-ran shard 2/4 and not 1/4).
+//
+// GitHub is modelled at `fetch` — the run, its attempts and their jobs — and
+// both clients are the REAL ones, so the assertions are on what GitHub was asked.
+describe('a reclaim that cuts off two jobs of one run re-runs both', () => {
+  const SHARD_1 = 'Tests (Postgres, shard 1/4)';
+  const SHARD_2 = 'Tests (Postgres, shard 2/4)';
+
+  interface FakeJob {
+    id: number;
+    name: string;
+    runner_name: string | null;
+    conclusion: string | null;
+  }
+
+  /** The run as GitHub holds it: its status and every attempt's jobs. */
+  let ghRun: { status: string; attempts: FakeJob[][] };
+  let nextGithubJobId: number;
+  let rerunPosts: string[];
+
+  /** GitHub's answer to the run, attempt-jobs and re-run calls; `undefined` for
+   *  any other URL, which the suite's own stub answers. */
+  function githubRun(href: string, method: string): Response | undefined {
+    const base = `/repos/${MOTIR_ORG}/${REPO_NAME}/actions`;
+    if (href.endsWith(`${base}/runs/${RUN_ID}`)) {
+      return json(200, { status: ghRun.status, run_attempt: ghRun.attempts.length });
+    }
+    const listed = href.match(new RegExp(`${base}/runs/${RUN_ID}/attempts/(\\d+)/jobs`));
+    if (listed) return json(200, { jobs: ghRun.attempts[Number(listed[1]) - 1] ?? [] });
+    const rerun = href.match(new RegExp(`${base}/jobs/(\\d+)/rerun$`));
+    if (rerun && method === 'POST') {
+      rerunPosts.push(rerun[1]!);
+      const latest = ghRun.attempts.at(-1)!;
+      // GitHub re-runs only a job of the latest attempt, of a run that has ended.
+      if (ghRun.status !== 'completed' || !latest.some((j) => String(j.id) === rerun[1])) {
+        return json(403, { message: 'cannot be re-run' });
+      }
+      // The new attempt: every job a new id; the re-run one starts afresh, the
+      // rest carried over as they were, on the runner that ran them.
+      ghRun.attempts.push(
+        latest.map((j) =>
+          String(j.id) === rerun[1]
+            ? { id: (nextGithubJobId += 1), name: j.name, runner_name: null, conclusion: null }
+            : { ...j, id: (nextGithubJobId += 1) },
+        ),
+      );
+      ghRun.status = 'in_progress';
+      return new Response(null, { status: 201 });
+    }
+    return undefined;
+  }
+
+  /** The latest attempt ends: every job it re-ran passes on a new runner. */
+  function latestAttemptEnds() {
+    for (const job of ghRun.attempts.at(-1)!) {
+      if (job.runner_name === null) {
+        job.runner_name = `motir-rerun-${job.id}`;
+        job.conclusion = 'success';
+      }
+    }
+    ghRun.status = 'completed';
+  }
+
+  /** Two shards of attempt 2, each taken by its own runner, both reclaimed. */
+  async function twoShardsReclaimed() {
+    await seedTenant();
+    const shards = [await queue(2, SHARD_1), await queue(2, SHARD_2)];
+    const sessions = [];
+    for (const shard of shards) {
+      const session = await boot(shard.intentId);
+      await takes(session, shard.job);
+      sessions.push(session);
+    }
+    const rows = await Promise.all(shards.map((s) => read(s.intentId)));
+    // Attempt 2 as GitHub shows it once the reclaim has cut both shards off.
+    ghRun = {
+      status: 'completed',
+      attempts: [
+        [],
+        rows.map((row) => ({
+          id: Number(row.takenJobId),
+          name: row.takenJobName!,
+          runner_name: row.runnerName,
+          conclusion: 'failure',
+        })),
+      ],
+    };
+    containerEnds({ reclaimed: true, started: true });
+    for (const session of sessions) await superviseToEnd(session);
+    return Promise.all(shards.map((s) => read(s.intentId)));
+  }
+
+  beforeEach(() => {
+    nextGithubJobId = 150_338_000_000;
+    rerunPosts = [];
+    rerunJob.mockRestore();
+    vi.mocked(actionsRunsClient.resolveRerunJob).mockRestore();
+    const suiteFetch = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const answer = githubRun(String(url), init?.method ?? 'GET');
+      return answer ?? suiteFetch(url as string, init);
+    });
+  });
+
+  it('re-runs the second job once the first re-run’s attempt has ended, by its copy in that attempt', async () => {
+    const [shard1, shard2] = await twoShardsReclaimed();
+
+    // The first settle's re-run started attempt 3; the second waits for it,
+    // asking GitHub nothing while the run is going.
+    expect([shard1!.rerunState, shard2!.rerunState]).toEqual(['requested', 'pending']);
+    expect(rerunPosts).toEqual([shard1!.takenJobId]);
+    expect(ghRun.attempts).toHaveLength(3);
+
+    const whileGoing = await retryPendingSpotReruns(
+      new Date(shard2!.settledAt!.getTime() + SPOT_RERUN_RETRY_GAP_MS + 1_000),
+    );
+    expect(whileGoing).toMatchObject({ pending: 1, requested: 0 });
+    expect(rerunPosts).toHaveLength(1);
+
+    // Attempt 3 ends: shard 1 passed on its new runner, shard 2 is still the
+    // copy carried from attempt 2 — and it is that copy that is re-run.
+    latestAttemptEnds();
+    const carried = ghRun.attempts[2]!.find((j) => j.name === SHARD_2)!;
+    expect(carried.runner_name).toBe(shard2!.runnerName);
+    const after = await retryPendingSpotReruns(
+      new Date(shard2!.settledAt!.getTime() + 2 * SPOT_RERUN_RETRY_GAP_MS + 2_000),
+    );
+
+    expect(after).toMatchObject({ requested: 1, pending: 0 });
+    expect(rerunPosts).toEqual([shard1!.takenJobId, String(carried.id)]);
+    expect((await read(shard2!.id)).rerunState).toBe('requested');
+    expect(ghRun.attempts).toHaveLength(4);
+    // Attempt 4 re-runs shard 2 and carries shard 1's pass: every job the
+    // reclaim cut off has run again.
+    expect(ghRun.attempts[3]!.find((j) => j.name === SHARD_2)!.runner_name).toBeNull();
+    expect(logged()).toContain('the run is still going');
+  });
+
+  it('is superseded — and asks nothing — when a person re-ran the job before it was its turn', async () => {
+    const [, shard2] = await twoShardsReclaimed();
+    latestAttemptEnds();
+    // A person re-runs the failed jobs: attempt 4 runs shard 2 again on a new runner.
+    const latest = ghRun.attempts.at(-1)!;
+    ghRun.attempts.push(
+      latest.map((j) =>
+        j.name === SHARD_2
+          ? {
+              id: (nextGithubJobId += 1),
+              name: j.name,
+              runner_name: 'motir-by-hand',
+              conclusion: 'success',
+            }
+          : { ...j, id: (nextGithubJobId += 1) },
+      ),
+    );
+
+    const outcome = await retryPendingSpotReruns(
+      new Date(shard2!.settledAt!.getTime() + SPOT_RERUN_RETRY_GAP_MS + 1_000),
+    );
+
+    expect(outcome).toMatchObject({ superseded: 1, requested: 0, pending: 0 });
+    expect(rerunPosts).toHaveLength(1);
+    expect((await read(shard2!.id)).rerunState).toBe('superseded');
+    expect(logged()).toContain('already ran the job again');
+  });
+
+  it('a run GitHub no longer has is refused, and its pin closed', async () => {
+    const [, shard2] = await twoShardsReclaimed();
+    vi.mocked(fetch).mockImplementation(async () => new Response(null, { status: 404 }));
+
+    const outcome = await retryPendingSpotReruns(
+      new Date(shard2!.settledAt!.getTime() + SPOT_RERUN_RETRY_GAP_MS + 1_000),
+    );
+
+    expect(outcome).toMatchObject({ refused: 1 });
+    expect((await read(shard2!.id)).rerunState).toBe('refused');
+  });
+
+  it('a run that cannot be read leaves the re-run pending, and logs no GitHub body', async () => {
+    const [, shard2] = await twoShardsReclaimed();
+    const MARKER = 'GITHUB-BODY-MARKER';
+    vi.mocked(fetch).mockImplementation(
+      async () => new Response(JSON.stringify({ message: MARKER }), { status: 502 }),
+    );
+
+    const outcome = await retryPendingSpotReruns(
+      new Date(shard2!.settledAt!.getTime() + SPOT_RERUN_RETRY_GAP_MS + 1_000),
+    );
+
+    expect(outcome).toMatchObject({ pending: 1 });
+    expect((await read(shard2!.id)).rerunState).toBe('pending');
+    expect(logged()).toContain('the run could not be read');
+    expect(logged()).not.toContain(MARKER);
   });
 });

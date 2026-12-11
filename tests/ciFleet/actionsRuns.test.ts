@@ -266,3 +266,234 @@ describe('actionsRunsClient.rerunJob', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+// THE RE-RUN RESOLVED IN THE RUN'S LATEST ATTEMPT (MOTIR-12788). A job re-run
+// starts a new attempt with new job ids, so a job a reclaim cut off is looked up
+// by name in the latest attempt: the copy carried over from its own attempt is
+// re-run, a job of that name that ran again is not.
+describe('actionsRunsClient.resolveRerunJob', () => {
+  const TARGET = { org: 'acme', installationId: '777', role: 'provisioning' as const };
+  const REF = { owner: 'acme', repo: 'web', target: TARGET };
+  const SHARD_1 = 'Tests (Postgres, shard 1/4)';
+  const SHARD_2 = 'Tests (Postgres, shard 2/4)';
+  const JOB = {
+    runId: '48881033850',
+    runAttempt: 2,
+    jobId: '150330708635',
+    jobName: SHARD_1,
+    runnerName: 'motir-runner-a',
+  };
+
+  function run(status: string, runAttempt: number): Response {
+    return new Response(JSON.stringify({ status, run_attempt: runAttempt }), { status: 200 });
+  }
+  function jobs(...list: Array<Record<string, unknown>>): Response {
+    return new Response(JSON.stringify({ total_count: list.length, jobs: list }), { status: 200 });
+  }
+
+  it('waits while the run is still going, reading only the run', async () => {
+    fetchMock.mockResolvedValueOnce(run('in_progress', 3));
+
+    expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toEqual({ kind: 'wait' });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      'https://api.github.com/repos/acme/web/actions/runs/48881033850',
+    ]);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.method).toBe('GET');
+    expect((init.headers as Record<string, string>)['authorization']).toBe('Bearer ghs_test');
+  });
+
+  it('re-runs the interrupted id itself while its attempt is still the latest', async () => {
+    fetchMock.mockResolvedValueOnce(run('completed', 2));
+
+    expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toEqual({
+      kind: 'rerun',
+      jobId: '150330708635',
+      runAttempt: 2,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks a nameless job by its own id, since no later attempt can be searched for it', async () => {
+    fetchMock.mockResolvedValueOnce(run('completed', 3));
+
+    expect(await actionsRunsClient.resolveRerunJob(REF, { ...JOB, jobName: null })).toEqual({
+      kind: 'rerun',
+      jobId: '150330708635',
+      runAttempt: 2,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-runs the latest attempt’s copy of the job — the one that still names the interrupted runner', async () => {
+    // codegraph run 48881033850: attempt 3 re-ran shard 2 only, and carried
+    // shard 1 over from attempt 2 under a new id, still on attempt 2's runner.
+    fetchMock
+      .mockResolvedValueOnce(run('completed', 3))
+      .mockResolvedValueOnce(
+        jobs(
+          { id: 150338209031, name: SHARD_2, runner_name: 'motir-runner-c', conclusion: 'success' },
+          { id: 150338306525, name: SHARD_1, runner_name: 'motir-runner-a', conclusion: 'failure' },
+        ),
+      );
+
+    expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toEqual({
+      kind: 'rerun',
+      jobId: '150338306525',
+      runAttempt: 3,
+    });
+    expect(String(fetchMock.mock.calls[1]![0])).toBe(
+      'https://api.github.com/repos/acme/web/actions/runs/48881033850/attempts/3/jobs?per_page=100&page=1',
+    );
+  });
+
+  it('is superseded when the latest attempt ran the job again on another runner', async () => {
+    fetchMock
+      .mockResolvedValueOnce(run('completed', 4))
+      .mockResolvedValueOnce(
+        jobs({ id: 9, name: SHARD_1, runner_name: 'motir-runner-d', conclusion: 'failure' }),
+      );
+
+    expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toEqual({
+      kind: 'superseded',
+      runAttempt: 4,
+    });
+  });
+
+  it('is superseded when the copy that names the runner has since passed', async () => {
+    fetchMock
+      .mockResolvedValueOnce(run('completed', 3))
+      .mockResolvedValueOnce(
+        jobs({ id: 9, name: SHARD_1, runner_name: 'motir-runner-a', conclusion: 'success' }),
+      );
+
+    expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toMatchObject({
+      kind: 'superseded',
+    });
+  });
+
+  it('with no runner name to compare, tells the copy by its cut-off conclusion', async () => {
+    const nameless = { ...JOB, runnerName: null };
+    fetchMock
+      .mockResolvedValueOnce(run('completed', 3))
+      .mockResolvedValueOnce(
+        jobs({ id: 11, name: SHARD_1, runner_name: 'motir-runner-x', conclusion: 'cancelled' }),
+      )
+      .mockResolvedValueOnce(run('completed', 3))
+      .mockResolvedValueOnce(
+        jobs({ id: 12, name: SHARD_1, runner_name: null, conclusion: 'success' }),
+      );
+
+    expect(await actionsRunsClient.resolveRerunJob(REF, nameless)).toEqual({
+      kind: 'rerun',
+      jobId: '11',
+      runAttempt: 3,
+    });
+    expect(await actionsRunsClient.resolveRerunJob(REF, nameless)).toMatchObject({
+      kind: 'superseded',
+    });
+  });
+
+  it('reads the latest attempt’s jobs page by page until a short page', async () => {
+    const fullPage = Array.from({ length: 100 }, (_, i) => ({
+      id: 1_000 + i,
+      name: `other ${i}`,
+      runner_name: null,
+      conclusion: 'success',
+    }));
+    fetchMock
+      .mockResolvedValueOnce(run('completed', 3))
+      .mockResolvedValueOnce(jobs(...fullPage))
+      .mockResolvedValueOnce(
+        jobs({ id: 77, name: SHARD_1, runner_name: 'motir-runner-a', conclusion: null }),
+      );
+
+    expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toEqual({
+      kind: 'rerun',
+      jobId: '77',
+      runAttempt: 3,
+    });
+    expect(String(fetchMock.mock.calls[2]![0])).toContain('&page=2');
+  });
+
+  it('stops after the last page it reads at most', async () => {
+    const fullPage = Array.from({ length: 100 }, (_, i) => ({
+      id: i,
+      name: 'other',
+      runner_name: null,
+      conclusion: 'success',
+    }));
+    fetchMock.mockResolvedValueOnce(run('completed', 3));
+    for (let page = 0; page < 10; page += 1) fetchMock.mockResolvedValueOnce(jobs(...fullPage));
+
+    expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toEqual({ kind: 'gone' });
+    expect(fetchMock).toHaveBeenCalledTimes(11);
+  });
+
+  it('is gone when the run is gone (404), or its latest attempt has no job of that name', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(run('completed', 3))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ total_count: 0 }), { status: 200 }));
+
+    expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toEqual({ kind: 'gone' });
+    expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toEqual({ kind: 'gone' });
+  });
+
+  it('skips listed jobs it cannot read', async () => {
+    fetchMock
+      .mockResolvedValueOnce(run('completed', 3))
+      .mockResolvedValueOnce(
+        jobs(
+          null as never,
+          { id: 'x', name: SHARD_1 },
+          { id: 1, name: SHARD_1, runner_name: 5, conclusion: 'failure' },
+          { id: 2, name: SHARD_1, runner_name: 'motir-runner-a', conclusion: 7 },
+        ),
+      );
+
+    expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toEqual({ kind: 'gone' });
+  });
+
+  it('throws the typed error on a refused read, and carries no raw body', async () => {
+    const MARKER = 'BODY-MARKER-never-surfaces';
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: MARKER }), { status: 502 }))
+      .mockResolvedValueOnce(run('completed', 3))
+      .mockResolvedValueOnce(new Response('<html>' + MARKER, { status: 500 }));
+
+    const runErr = await actionsRunsClient.resolveRerunJob(REF, JOB).catch((e: unknown) => e);
+    expect(runErr).toBeInstanceOf(ActionsRunsError);
+    expect((runErr as ActionsRunsError).status).toBe(502);
+
+    const jobsErr = await actionsRunsClient.resolveRerunJob(REF, JOB).catch((e: unknown) => e);
+    expect(jobsErr).toBeInstanceOf(ActionsRunsError);
+    expect((jobsErr as ActionsRunsError).status).toBe(500);
+    expect((jobsErr as ActionsRunsError).message).not.toContain('<html>');
+  });
+
+  it('throws the typed error on a run body it cannot read', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('not json', { status: 200 }))
+      .mockResolvedValueOnce(new Response('"a string"', { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ status: 'completed' }), { status: 200 }),
+      );
+
+    for (let i = 0; i < 3; i += 1) {
+      const err = await actionsRunsClient.resolveRerunJob(REF, JOB).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ActionsRunsError);
+      expect((err as ActionsRunsError).status).toBe(200);
+    }
+  });
+
+  it('throws the typed error, with no status, when the token cannot be minted', async () => {
+    vi.mocked(mintInstallationToken).mockRejectedValueOnce(new Error('mint failed'));
+
+    const err = await actionsRunsClient.resolveRerunJob(REF, JOB).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(ActionsRunsError);
+    expect((err as ActionsRunsError).status).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
