@@ -25,6 +25,7 @@ import type {
   TenantTargetHealth,
 } from './container/ecsClient';
 import { AwsTenantApiError, TenantRoleUnavailableError } from './errors';
+import { frontDoorDefinition } from './function';
 import type {
   TenantCloudWatch,
   TenantFunctionState,
@@ -81,6 +82,19 @@ export interface FakeTenantCloudFormation extends TenantCloudFormation {
   pollsToSettle: number;
 }
 
+/** Thrown by an `outputs` hook when the service a resource belongs to refuses
+ *  it: the stack write settles rolled back (`ROLLBACK_COMPLETE` on a create,
+ *  `UPDATE_ROLLBACK_COMPLETE` on an update) with this as its reason. */
+export class FakeStackResourceFailure extends Error {
+  constructor(
+    readonly resource: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'FakeStackResourceFailure';
+  }
+}
+
 export interface FakeTenantCloudFormationOptions {
   /** A stack's outputs from its name and parameters (default: every parameter
    *  echoed, plus `StackName`). */
@@ -88,6 +102,7 @@ export interface FakeTenantCloudFormationOptions {
     name: string,
     parameters: Readonly<Record<string, string>>,
     generation: number,
+    templateBody: string,
   ) => Record<string, string>;
   /** Told when a stack's delete completes. */
   readonly onDeleted?: (name: string) => void;
@@ -155,10 +170,23 @@ export function createFakeTenantCloudFormation(
     }
     const next = record.next;
     if (next && (record.status === 'CREATE_COMPLETE' || record.status === 'UPDATE_COMPLETE')) {
+      let outputs: Record<string, string>;
+      try {
+        outputs = outputsOf(name, next.parameters, generations.get(name) ?? 0, next.templateBody);
+      } catch (err) {
+        if (!(err instanceof FakeStackResourceFailure)) throw err;
+        // A resource the service refused: CloudFormation rolls the whole write
+        // back, and the stack keeps what it had.
+        record.status =
+          record.status === 'CREATE_COMPLETE' ? 'ROLLBACK_COMPLETE' : 'UPDATE_ROLLBACK_COMPLETE';
+        record.statusReason = `The following resource(s) failed: [${err.resource}]. ${err.message}`;
+        record.next = null;
+        return;
+      }
       record.templateBody = next.templateBody;
       record.parameters = { ...next.parameters };
       record.tags = { ...next.tags };
-      record.outputs = outputsOf(name, next.parameters, generations.get(name) ?? 0);
+      record.outputs = outputs;
     }
     record.next = null;
   }
@@ -548,6 +576,11 @@ export interface FakeFunction {
   readonly url: string;
   /** Its front door's public URL (MOTIR-10129), the one a forwarder reaches. */
   readonly frontDoorUrl: string;
+  /** The front door's published versions, each as the configuration it was
+   *  published from (MOTIR-12786). */
+  readonly frontDoorVersions: string[];
+  /** The `FrontDoorRevision` the stack's FrontDoorVersion was published for. */
+  frontDoorRevision: string | null;
   readonly arn: string;
 }
 
@@ -575,9 +608,40 @@ export interface FakeTenantLambda extends TenantLambda {
   applyReleaseStack(
     parameters: Readonly<Record<string, string>>,
     generation: number,
+    templateBody?: string,
   ): Record<string, string>;
   /** The release stack's delete removes the function and every version. */
   removeFunction(functionName: string): void;
+}
+
+/**
+ * The release stack's FrontDoorVersion, as Lambda publishes it: a new revision
+ * asks for a new version, and Lambda refuses one when the front door function
+ * is configured exactly as its latest version — its definition in the template
+ * as the parameters resolve it (MOTIR-12786). Checked before the stack changes
+ * anything, so a refusal rolls the whole write back.
+ */
+function publishFrontDoor(
+  fn: FakeFunction,
+  parameters: Readonly<Record<string, string>>,
+  templateBody: string,
+): void {
+  const revision = parameters['FrontDoorRevision'] ?? '';
+  if (revision === fn.frontDoorRevision) return;
+  const configuration = JSON.stringify([
+    frontDoorDefinition(templateBody).replaceAll('${FrontDoorRevision}', revision),
+    parameters['OriginSecret'] ?? '',
+    parameters['OriginAccess'] ?? '',
+  ]);
+  const latest = fn.frontDoorVersions.length;
+  if (latest > 0 && fn.frontDoorVersions[latest - 1] === configuration) {
+    throw new FakeStackResourceFailure(
+      'FrontDoorVersion',
+      `A version for this Lambda function exists ( ${latest} ). Modify the function to create a new version.`,
+    );
+  }
+  fn.frontDoorVersions.push(configuration);
+  fn.frontDoorRevision = revision;
 }
 
 export function createFakeTenantLambda(accountId: string, region: string): FakeTenantLambda {
@@ -612,7 +676,7 @@ export function createFakeTenantLambda(accountId: string, region: string): FakeT
     },
     failAt: (operation, n, when) => counter.failAt(operation, n, when),
 
-    applyReleaseStack(parameters, generation) {
+    applyReleaseStack(parameters, generation, templateBody) {
       const name = parameters['AppRef']!;
       let fn = functions.get(name);
       if (!fn) {
@@ -625,6 +689,8 @@ export function createFakeTenantLambda(accountId: string, region: string): FakeT
           alias: null,
           url: `https://${id}.lambda-url.${region}.on.aws/`,
           frontDoorUrl: `https://${idOf(`${name}:${generation}:front-door`)}.lambda-url.${region}.on.aws/`,
+          frontDoorVersions: [],
+          frontDoorRevision: null,
           arn: `arn:aws:lambda:${region}:${accountId}:function:${name}`,
         };
         functions.set(name, fn);
@@ -636,6 +702,7 @@ export function createFakeTenantLambda(accountId: string, region: string): FakeT
       };
       const hash = parameters['ConfigHash'] ?? '';
       if (!hash) return outputs;
+      if (templateBody !== undefined) publishFrontDoor(fn, parameters, templateBody);
       const description = `${parameters['ImageUri']} ${hash}`;
       if (description !== fn.stackDescription) {
         const version = String(fn.versions.size + 1);
@@ -1782,9 +1849,9 @@ export function createFakeTenantClients(
   const cloudformation = createFakeTenantCloudFormation({
     outputs:
       options.outputs ??
-      ((name, parameters, generation) => {
+      ((name, parameters, generation, templateBody) => {
         if (isFunctionRelease(name, parameters)) {
-          return lambda.applyReleaseStack(parameters, generation);
+          return lambda.applyReleaseStack(parameters, generation, templateBody);
         }
         if (isContainerRelease(name, parameters)) {
           const app = parameters['AppRef']!;

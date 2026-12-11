@@ -18,6 +18,7 @@ import {
   originAccessOf,
   previousReleaseNumber,
   releaseConfigHash,
+  ReleaseTemplateMarkerMissingError,
   type OriginAccess,
   type ReleaseVariableSplit,
 } from '../releaseTemplate';
@@ -126,12 +127,33 @@ export function functionReleaseNames(
   return { appRef, stackName: `motir-release-${appRef}` };
 }
 
+/** The line that opens the front door's resource in `function-release.yaml`. */
+const FRONT_DOOR_RESOURCE = '  FrontDoorFunction:';
+
+/**
+ * The `FrontDoorFunction` resource exactly as `template` declares it: its
+ * opening line and every line under it, up to the next line at resource level
+ * or above. The release's plain variables are written into the APP function's
+ * environment, never into this block (MOTIR-12786), so it reads the same in the
+ * template a deploy renders and in the body `getTemplateBody` returns.
+ */
+export function frontDoorDefinition(template: string): string {
+  const lines = template.split('\n');
+  const start = lines.indexOf(FRONT_DOOR_RESOURCE);
+  if (start < 0) throw new ReleaseTemplateMarkerMissingError(FRONT_DOOR_RESOURCE.trim());
+  let end = start + 1;
+  while (end < lines.length && !/^ {0,2}\S/.test(lines[end]!)) end += 1;
+  return lines.slice(start, end).join('\n');
+}
+
 /**
  * The front door's `FrontDoorRevision`: a hash of the origin secret, the origin
- * access and the rendered template, so a rotated key, a switch to or from
- * `open` (MOTIR-12128) or a changed handler publishes a new front door version
- * (a version reads the environment it was published with). The secret cannot
- * be read back from it.
+ * access and the front door's own definition in the template, so a rotated key,
+ * a switch to or from `open` (MOTIR-12128) or a changed handler publishes a new
+ * front door version (a version reads the environment it was published with).
+ * The app's release variables are not in it (MOTIR-12786): a change to them
+ * changes nothing the front door runs, and a version Lambda is asked to publish
+ * over an unchanged function is refused. The secret cannot be read back from it.
  */
 export function frontDoorRevision(
   originSecret: string,
@@ -139,7 +161,7 @@ export function frontDoorRevision(
   originAccess: OriginAccess,
 ): string {
   return createHash('sha256')
-    .update(JSON.stringify([originSecret, originAccess, template]))
+    .update(JSON.stringify([originSecret, originAccess, frontDoorDefinition(template)]))
     .digest('hex');
 }
 
