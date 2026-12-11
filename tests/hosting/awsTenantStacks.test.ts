@@ -576,6 +576,10 @@ describe('function-release.yaml', () => {
     expect(published('FrontDoorVersion')['Description']).toEqual({
       'Fn::Sub': 'front door ${FrontDoorRevision}',
     });
+    // The revision is on the function too, so a new version always has a
+    // changed function to publish: Lambda refuses one of an unchanged function
+    // (MOTIR-12786).
+    expect(fn['Description']).toEqual({ 'Fn::Sub': 'front door ${FrontDoorRevision}' });
     expect(published('FrontDoorAlias')).toMatchObject({
       Name: 'live',
       FunctionVersion: { 'Fn::GetAtt': ['FrontDoorVersion', 'Version'] },

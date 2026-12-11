@@ -20,6 +20,9 @@ import {
   deployFunctionRelease,
   deriveOriginSecret,
   describeFunctionRelease,
+  FakeStackResourceFailure,
+  createFakeTenantCloudFormation,
+  frontDoorDefinition,
   destroyFunctionRelease,
   frontDoorRevision,
   functionComputeUsage,
@@ -686,6 +689,182 @@ describe('the front door (MOTIR-10129, to the decision MOTIR-10128)', () => {
     expect(params['OriginSecret']).toBe(deriveOriginSecret('rotated-key', 'mh-cmrepo1'));
     expect(first).toMatch(/^[a-f0-9]{64}$/);
     expect(first).not.toContain(deriveOriginSecret(KEY, 'mh-cmrepo1'));
+  });
+});
+
+// MOTIR-12786: a release that changes only a plain variable re-rendered the
+// template, changed the revision and asked Lambda for a front door version of an
+// unchanged function — refused, and the whole release rolled back.
+describe('the front door revision', () => {
+  const withVariable = (value: string): ReleaseEnvVar[] => [
+    { name: 'NODE_ENV', value: 'production', secret: false },
+    { name: 'MOTIR_DEPLOY_CHECK_RELEASE', value, secret: false },
+  ];
+  const TEMPLATE = readTenantStackTemplate('function-release.yaml');
+  /** The template as it stood before MOTIR-12786: no revision on the function. */
+  const BEFORE = TEMPLATE.replace(
+    /^ {6}# The revision, on the function[^]*?Description: .*\n/m,
+    '',
+  );
+
+  it('a release that changes a plain variable publishes, and the front door keeps its version', async () => {
+    const a = account();
+    await deployFunctionRelease(input(a, { env: withVariable('1') }));
+    const first = a.cloudformation.stacks.get(STACK)!.parameters['FrontDoorRevision'];
+    const second = await deployFunctionRelease(
+      input(a, { imageUri: IMAGE_B, env: withVariable('2') }),
+    );
+
+    const stack = a.cloudformation.stacks.get(STACK)!;
+    expect(stack.status).toBe('UPDATE_COMPLETE');
+    expect(stack.templateBody).toMatch(/^ {10}MOTIR_DEPLOY_CHECK_RELEASE: "2"$/m);
+    expect(second).toMatchObject({ releaseId: '2', liveVersion: '2', previousVersion: '1' });
+    expect(stack.parameters['FrontDoorRevision']).toBe(first);
+    expect(a.lambda.functions.get('mh-cmrepo1')!.frontDoorVersions).toHaveLength(1);
+  });
+
+  it('the revision reads the front door alone: the same over any variables, new over a changed handler', () => {
+    const secret = deriveOriginSecret(KEY, 'mh-cmrepo1');
+    const one = renderFunctionTemplate(TEMPLATE, { A: '1' });
+    const two = renderFunctionTemplate(TEMPLATE, { A: '2', B: 'x' });
+    expect(frontDoorDefinition(one)).toBe(frontDoorDefinition(two));
+    expect(frontDoorRevision(secret, one, 'motir_edge')).toBe(
+      frontDoorRevision(secret, two, 'motir_edge'),
+    );
+    const handler = one.replace('return empty(403);', 'return empty(401);');
+    expect(handler).not.toBe(one);
+    expect(frontDoorRevision(secret, handler, 'motir_edge')).not.toBe(
+      frontDoorRevision(secret, one, 'motir_edge'),
+    );
+    expect(frontDoorRevision(secret, one, 'open')).not.toBe(
+      frontDoorRevision(secret, one, 'motir_edge'),
+    );
+  });
+
+  it('is the front door resource from its line to the next resource, the revision on it', () => {
+    const block = frontDoorDefinition(TEMPLATE);
+    expect(block.split('\n')[0]).toBe('  FrontDoorFunction:');
+    expect(block).toContain('Description: !Sub front door ${FrontDoorRevision}');
+    expect(block).toContain('exports.handler');
+    expect(block).not.toMatch(/^ {2}FrontDoorVersion:/m);
+    expect(block).not.toContain(RELEASE_VARIABLES_MARKER);
+    // The template's other resources follow it at resource level.
+    expect(TEMPLATE.slice(TEMPLATE.indexOf(block) + block.length)).toMatch(/^\n {2}\S/);
+    expect(() => frontDoorDefinition('Resources:\n  Function:\n    Type: x')).toThrow(
+      ReleaseTemplateMarkerMissingError,
+    );
+  });
+
+  it('publishes the first release over a stack whose front door was published before the fix', async () => {
+    const a = account();
+    await deployFunctionRelease(input(a, { env: withVariable('1') }));
+    const fn = a.lambda.functions.get('mh-cmrepo1')!;
+    // The stack as the earlier code left it: a revision over the whole template,
+    // and a front door version published from the template without the line.
+    const stack = a.cloudformation.stacks.get(STACK)!;
+    stack.parameters = { ...stack.parameters, FrontDoorRevision: 'a-whole-template-hash' };
+    fn.frontDoorRevision = 'a-whole-template-hash';
+    fn.frontDoorVersions.splice(
+      0,
+      1,
+      JSON.stringify([
+        frontDoorDefinition(BEFORE),
+        stack.parameters['OriginSecret'],
+        stack.parameters['OriginAccess'] ?? '',
+      ]),
+    );
+
+    await deployFunctionRelease(input(a, { imageUri: IMAGE_B, env: withVariable('2') }));
+    expect(a.cloudformation.stacks.get(STACK)!.status).toBe('UPDATE_COMPLETE');
+    expect(fn.frontDoorVersions).toHaveLength(2);
+  });
+
+  it('the fake refuses a front door version of an unchanged function, as Lambda does', () => {
+    const a = account();
+    const parameters = (revision: string) => ({
+      AppRef: 'mh-cmrepo1',
+      ImageUri: IMAGE_A,
+      ConfigHash: 'h1',
+      OriginSecret: 's',
+      OriginAccess: 'motir_edge',
+      FrontDoorRevision: revision,
+    });
+    a.lambda.applyReleaseStack(parameters('r1'), 1, BEFORE);
+    // The same revision again asks for nothing.
+    a.lambda.applyReleaseStack(parameters('r1'), 1, BEFORE);
+    expect(() => a.lambda.applyReleaseStack(parameters('r2'), 1, BEFORE)).toThrow(
+      'A version for this Lambda function exists ( 1 ). Modify the function to create a new version.',
+    );
+    // With the revision on the function, a new revision changes it.
+    a.lambda.applyReleaseStack(parameters('r2'), 1, TEMPLATE);
+    expect(a.lambda.functions.get('mh-cmrepo1')!.frontDoorVersions).toHaveLength(2);
+    // A stack with none of the front door's parameters still publishes one.
+    a.lambda.applyReleaseStack(
+      { AppRef: 'mh-bare', ImageUri: IMAGE_A, ConfigHash: 'h1' },
+      1,
+      TEMPLATE,
+    );
+    expect(a.lambda.functions.get('mh-bare')!).toMatchObject({ frontDoorRevision: '' });
+    expect(a.lambda.functions.get('mh-bare')!.frontDoorVersions).toHaveLength(1);
+    // A stack applied with no template (another hook) publishes no front door.
+    a.lambda.applyReleaseStack({ ...parameters('r3'), AppRef: 'mh-other' }, 1);
+    expect(a.lambda.functions.get('mh-other')!.frontDoorVersions).toEqual([]);
+  });
+
+  it('a refused resource rolls the stack write back and keeps what the stack had', async () => {
+    let refuse = false;
+    const cfn = createFakeTenantCloudFormation({
+      outputs: (name, parameters) => {
+        if (refuse) throw new FakeStackResourceFailure('FrontDoorVersion', 'refused');
+        return { StackName: name, ...parameters };
+      },
+    });
+    cfn.pollsToSettle = 0;
+    const write = (v: string) => ({
+      name: 's',
+      templateBody: `t${v}`,
+      parameters: { V: v },
+      tags: {},
+    });
+    await cfn.createStack(write('1'));
+    await cfn.describeStack('s');
+    refuse = true;
+    await cfn.updateStack(write('2'));
+    const updated = await cfn.describeStack('s');
+    expect(updated).toMatchObject({
+      status: 'UPDATE_ROLLBACK_COMPLETE',
+      parameters: { V: '1' },
+      statusReason: 'The following resource(s) failed: [FrontDoorVersion]. refused',
+    });
+    expect(cfn.stacks.get('s')!.templateBody).toBe('t1');
+
+    await cfn.createStack({ ...write('3'), name: 'c' });
+    expect(await cfn.describeStack('c')).toMatchObject({ status: 'ROLLBACK_COMPLETE' });
+
+    const broken = createFakeTenantCloudFormation({
+      outputs: () => {
+        throw new Error('a bug in the hook');
+      },
+    });
+    broken.pollsToSettle = 0;
+    await broken.createStack(write('1'));
+    await expect(broken.describeStack('s')).rejects.toThrow('a bug in the hook');
+  });
+
+  it('a release over a stack still publishing the old way fails with the seam’s error, not silently', async () => {
+    const a = account();
+    await deployFunctionRelease(input(a, { env: withVariable('1') }));
+    const fn = a.lambda.functions.get('mh-cmrepo1')!;
+    // A front door already published from exactly the configuration the next
+    // write asks for: the write rolls back, as it did live.
+    const stack = a.cloudformation.stacks.get(STACK)!;
+    fn.frontDoorRevision = 'something-else';
+    await expect(
+      deployFunctionRelease(input(a, { imageUri: IMAGE_B, env: withVariable('2') })),
+    ).rejects.toBeInstanceOf(StackFailedError);
+    expect(a.cloudformation.stacks.get(STACK)!.status).toBe('UPDATE_ROLLBACK_COMPLETE');
+    expect(a.cloudformation.stacks.get(STACK)!.parameters['ImageUri']).toBe(IMAGE_A);
+    expect(stack.status).toBe('UPDATE_ROLLBACK_COMPLETE');
   });
 });
 

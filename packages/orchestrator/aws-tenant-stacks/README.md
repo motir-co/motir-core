@@ -101,8 +101,11 @@ never reaches the app. So every forwarder presents the same credential to a
 function as to a container, and no credential for this account is ever held
 outside it. The function's own IAM-auth URL stays, for the forwarder principal
 alone. The front door publishes a version per `FrontDoorRevision` (a hash of the
-secret and the template) behind its own `live`, which carries provisioned
-concurrency when the app is always on.
+secret, the origin access and the front door's own definition in the template,
+never the app's variables) behind its own `live`, which carries provisioned
+concurrency when the app is always on. The revision is also the front door
+function's description, so a new revision always changes the function: Lambda
+refuses to publish a version of a function that has not changed (MOTIR-12786).
 
 ## Rollback
 

@@ -87,9 +87,11 @@ Parameters:
     Type: String
     Default: ''
     Description: >-
-      A hash of the origin secret, the origin access and this template, from
-      the caller; a change publishes a new front door version, so a rotated key
-      or a change of mode reaches `live`.
+      A hash of the origin secret, the origin access and the front door's own
+      definition here (not the app's variables), from the caller. It is the
+      front door function's description, so a change changes the function and
+      publishes a new front door version: a rotated key or a change of mode
+      reaches `live`.
   OriginAccess:
     Type: String
     Default: motir_edge
@@ -311,6 +313,10 @@ Resources:
     Condition: Published
     Properties:
       FunctionName: !Sub ${AppRef}-front-door
+      # The revision, on the function itself: Lambda publishes no version of an
+      # unchanged function, so a new FrontDoorVersion needs the function to
+      # change with it (MOTIR-12786).
+      Description: !Sub front door ${FrontDoorRevision}
       Runtime: nodejs22.x
       Handler: index.handler
       Architectures: [arm64]
