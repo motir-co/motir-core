@@ -513,6 +513,34 @@ describe('cross-workspace member roster (paginated)', () => {
 });
 
 describe('provisioning + the user-orgs surface', () => {
+  it('createOrganization retries a workspace-slug collision into ONE org with ONE default workspace (MOTIR-12789)', async () => {
+    const user = await createTestUser();
+    await workspacesService.createWorkspace({ name: 'Acme', ownerUserId: user.id });
+    // A workspace already holds the slug the new org would take. Org and
+    // workspace slugs are unique separately, so only the workspace insert
+    // collides — after the org row is written in the same transaction.
+    const squatter = await createTestUser();
+    await workspacesService.createWorkspace({ name: 'Elsewhere', ownerUserId: squatter.id });
+    await adminDb.workspace.updateMany({ where: { name: 'Elsewhere' }, data: { slug: 'taq' } });
+
+    const { organization, defaultWorkspace } = await organizationsService.createOrganization({
+      name: 'Taq',
+      actorUserId: user.id,
+    });
+
+    expect(organization.slug).toMatch(/^taq-/);
+    expect(defaultWorkspace.slug).toBe(organization.slug);
+    expect(await adminDb.organization.count({ where: { name: 'Taq' } })).toBe(1);
+    const workspaces = await adminDb.workspace.findMany({
+      where: { organizationId: organization.id },
+    });
+    expect(workspaces.map((w) => w.id)).toEqual([defaultWorkspace.id]);
+    const membership = await adminDb.workspaceMembership.findUniqueOrThrow({
+      where: { userId_workspaceId: { userId: user.id, workspaceId: defaultWorkspace.id } },
+    });
+    expect(membership.workspaceRole).toBe('manager');
+  });
+
   it('provisionForNewUser creates an org of one + a default workspace + owner memberships', async () => {
     const user = await createTestUser({ name: 'Dana' });
     const { workspace } = await workspacesService.provisionForNewUser({
