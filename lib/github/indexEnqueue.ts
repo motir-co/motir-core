@@ -27,6 +27,9 @@ import type { NormalizedRepo } from '@/lib/git/types';
 // no bind, no reconcile and no refresh ever gave it a first graph, and the
 // workspace was silently code-blind forever. Novelty and indexedness are different
 // facts; only the second one belongs in this gate.
+//
+// A repository motir-ai offboarded by hand keeps its succeeded run here, so the gate
+// skips it; its next default-branch push is what registers and indexes it again.
 
 /** A repo's canonical `owner/name` ref — the key the index ledger records as
  *  `output.repoRef` and the one the enqueue gate matches against. Kept here, next
