@@ -71,9 +71,11 @@ export class RegistryNotReadyError extends Error {
 }
 
 /** What the deploy role needs for CloudFormation to create, update and delete
- *  the registry stack's resources — read by the deploy-role permissions card.
+ *  the registry stack's resources — read by the deploy-role permissions card —
+ *  and for the deploy to resolve a release's tag to its digest (MOTIR-12784).
  *  No `ecr:GetAuthorizationToken`: only the push roles hold it. */
 export const AWS_REGISTRY_DEPLOY_ACTIONS: readonly string[] = [
+  'ecr:DescribeImages',
   'ecr:CreateRepository',
   'ecr:DeleteRepository',
   'ecr:DescribeRepositories',
@@ -161,7 +163,9 @@ export async function ensureRegistry(input: EnsureRegistryInput): Promise<Regist
   return { names, outputs };
 }
 
-/** The image Lambda or ECS pulls: by digest when there is one, else by tag. */
+/** The image Lambda or ECS pulls: by digest when there is one, else by tag. A
+ *  release is always deployed by digest (MOTIR-12784): the adapter resolves a
+ *  tag before it calls this. */
 export function registryImageReference(input: {
   readonly account: RegistryAccount;
   readonly repositoryName: string;

@@ -33,6 +33,7 @@ const SERVICES = [
   'elb',
   'ssm',
   'ec2',
+  'ecr',
 ] as const;
 
 /** Every adapter call, in order, as `service.operation`, and the one fault. */

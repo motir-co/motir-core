@@ -541,6 +541,12 @@
         {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
       ]
     },
+    "ecr:DescribeImages": {
+      "actionConditionKeys": [],
+      "resources": [
+        {"name":"repository","arnFormats":["arn:${Partition}:ecr:${Region}:${Account}:repository/${RepositoryName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]}
+      ]
+    },
     "ecr:DescribeRepositories": {
       "actionConditionKeys": [],
       "resources": [
@@ -998,6 +1004,7 @@
         {"name":"code signing config","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:code-signing-config:${CodeSigningConfigId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
         {"name":"eventSourceMapping","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:event-source-mapping:${UUID}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
         {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"layer","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:layer:${LayerName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
         {"name":"microvmImage","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:microvm-image:${MicrovmImageName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
         {"name":"networkConnector","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:network-connector:${NetworkConnectorId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
         {"name":"runtime","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:runtime/${RuntimeName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
@@ -1011,6 +1018,7 @@
         {"name":"code signing config","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:code-signing-config:${CodeSigningConfigId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
         {"name":"eventSourceMapping","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:event-source-mapping:${UUID}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
         {"name":"function","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:function:${FunctionName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
+        {"name":"layer","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:layer:${LayerName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
         {"name":"microvmImage","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:microvm-image:${MicrovmImageName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
         {"name":"networkConnector","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:network-connector:${NetworkConnectorId}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},
         {"name":"runtime","arnFormats":["arn:${Partition}:lambda:${Region}:${Account}:runtime/${RuntimeName}"],"conditionKeys":[],"resourceTypeKeys":["aws:ResourceTag/${TagKey}"]},

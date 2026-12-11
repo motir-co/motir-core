@@ -44,6 +44,21 @@ export class ReleaseArtifactUnsupportedError extends Error {
   }
 }
 
+/** A release asked for an image by tag, and the tag names no image in the
+ *  target's registry (MOTIR-12784). A target that deploys by digest resolves the
+ *  tag first, and refuses here rather than deploy whatever it last held. */
+export class ReleaseImageNotFoundError extends Error {
+  readonly code = 'HOSTING_RELEASE_IMAGE_NOT_FOUND' as const;
+  constructor(
+    readonly target: string,
+    readonly repository: string,
+    readonly tag: string,
+  ) {
+    super(`The ${target} registry repository ${repository} has no image tagged "${tag}".`);
+    this.name = 'ReleaseImageNotFoundError';
+  }
+}
+
 /** The release's runtime asks for something the target reserves — on Fly, the
  *  guard container's port. Refused by the field's name before any API call. */
 export class ReleaseRuntimeRefusedError extends Error {

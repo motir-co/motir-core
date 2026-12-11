@@ -16,12 +16,15 @@ import {
   createAwsManagementApi,
   createFakeTenantClients,
   createFakeTenantCloudFormation,
+  createFakeTenantEcr,
   createStackRunner,
   createTenantClients,
   createTenantSdkClient,
   createFakeTenantLogs,
   fakeFilterPatternMatches,
+  fakeImageDigest,
   sdkTenantCloudFormation,
+  sdkTenantEcr,
   sdkTenantEcs,
   sdkTenantLambda,
   sdkTenantLogs,
@@ -222,6 +225,107 @@ describe('the deploy-role client factory', () => {
       region: 'us-east-1',
     });
     expect(real.cloudformation.describeStack).toBeTypeOf('function');
+  });
+});
+
+// THE TAG-TO-DIGEST READ (MOTIR-12784): DescribeImages for the one tag, a tag or
+// repository with no image answered as null, and its fake.
+describe('the ECR client over the SDK', () => {
+  const DIGEST = `sha256:${'a'.repeat(64)}`;
+  function stub(handler: (command: { input: unknown }) => unknown) {
+    const sent: Array<{ name: string; input: unknown }> = [];
+    const client: AwsSdkClient = {
+      async send(command) {
+        const c = command as { constructor: { name: string }; input: unknown };
+        sent.push({ name: c.constructor.name, input: c.input });
+        return handler(c);
+      },
+    };
+    return { ecr: sdkTenantEcr(client), sent };
+  }
+  const awsError = (name: string, status: number) =>
+    Object.assign(new Error('x'), { name, $metadata: { httpStatusCode: status } });
+
+  it('asks DescribeImages for the one tag and answers its digest', async () => {
+    const { ecr, sent } = stub(() => ({
+      imageDetails: [{ imageDigest: DIGEST, imageTags: ['release-1', 'latest'] }],
+    }));
+    expect(await ecr.imageDigest('mh/cmrepo1/production', 'release-1')).toBe(DIGEST);
+    expect(sent).toEqual([
+      {
+        name: 'DescribeImagesCommand',
+        input: { repositoryName: 'mh/cmrepo1/production', imageIds: [{ imageTag: 'release-1' }] },
+      },
+    ]);
+  });
+
+  it('answers null for a tag or a repository with no image, and for an empty answer', async () => {
+    for (const name of ['ImageNotFoundException', 'RepositoryNotFoundException']) {
+      const { ecr } = stub(() => {
+        throw awsError(name, 400);
+      });
+      expect(await ecr.imageDigest('mh/cmrepo1/production', 'gone')).toBeNull();
+    }
+    expect(await stub(() => ({})).ecr.imageDigest('r', 't')).toBeNull();
+    expect(await stub(() => ({ imageDetails: [{}] })).ecr.imageDigest('r', 't')).toBeNull();
+  });
+
+  it("throws any other refusal as the seam's error, by AWS's code", async () => {
+    const { ecr } = stub(() => {
+      throw awsError('AccessDeniedException', 403);
+    });
+    await expect(ecr.imageDigest('r', 't')).rejects.toMatchObject({
+      service: 'ecr',
+      awsCode: 'AccessDeniedException',
+      status: 403,
+    });
+  });
+
+  it('is built as the real ECR client, on the deploy-role session', async () => {
+    const client = createTenantSdkClient('ecr', {
+      region: 'us-east-1',
+      credentials: async () => ({ accessKeyId: 'a', secretAccessKey: 'b', sessionToken: 'c' }),
+    });
+    expect(client.constructor.name).toBe('ECRClient');
+    const services: string[] = [];
+    const clients = createTenantClients({
+      management: { assumeTenantDeployRole: async () => ({ ...SESSION }) },
+      accountId: ACCOUNT,
+      region: 'us-east-1',
+      sdkClientFactory: (service) => {
+        services.push(service);
+        return { send: async () => ({ imageDetails: [{ imageDigest: DIGEST }] }) };
+      },
+    });
+    expect(services).toContain('ecr');
+    expect(await clients.ecr.imageDigest('r', 't')).toBe(DIGEST);
+  });
+
+  it('the fake: a tag reads as pushed once; a push replaces it, a removal empties it', async () => {
+    const ecr = createFakeTenantEcr();
+    const first = await ecr.imageDigest('r', 'v1');
+    expect(first).toBe(fakeImageDigest('r', 'v1'));
+    expect(first).toMatch(/^sha256:[a-f0-9]{64}$/);
+    // Two fakes of one account agree.
+    expect(await createFakeTenantEcr().imageDigest('r', 'v1')).toBe(first);
+
+    const pushed = ecr.push('r', 'v1');
+    expect(pushed).not.toBe(first);
+    expect(ecr.push('r', 'v1')).not.toBe(pushed);
+    expect(ecr.push('r', 'v1', DIGEST)).toBe(DIGEST);
+    expect(await ecr.imageDigest('r', 'v1')).toBe(DIGEST);
+
+    ecr.removeImage('r', 'v1');
+    expect(await ecr.imageDigest('r', 'v1')).toBeNull();
+    expect(ecr.calls).toEqual(['imageDigest:r:v1', 'imageDigest:r:v1', 'imageDigest:r:v1']);
+    expect(createFakeTenantClients().ecr.imageDigest).toBeTypeOf('function');
+  });
+
+  it('the fake fails the Nth read before it acts or after', async () => {
+    const ecr = createFakeTenantEcr();
+    ecr.failAt('imageDigest', 1, 'after');
+    await expect(ecr.imageDigest('r', 't')).rejects.toMatchObject({ awsCode: 'InjectedFault' });
+    expect(await ecr.imageDigest('r', 't')).toBe(fakeImageDigest('r', 't'));
   });
 });
 

@@ -295,6 +295,8 @@ export function handoverDeployPolicy(
           'ecr:GetRepositoryPolicy',
           'ecr:BatchGetImage',
           'ecr:GetDownloadUrlForLayer',
+          // A tag resolved to the digest a release runs (MOTIR-12784).
+          'ecr:DescribeImages',
           // The production push role's push, which its pre-transfer trust no
           // longer lets the moved repository's CI assume.
           'ecr:BatchCheckLayerAvailability',

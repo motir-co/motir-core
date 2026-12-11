@@ -25,6 +25,7 @@ import {
   EC2Client,
   type ManagedPrefixList,
 } from '@aws-sdk/client-ec2';
+import { DescribeImagesCommand, ECRClient, type ImageDetail } from '@aws-sdk/client-ecr';
 import {
   DeregisterTaskDefinitionCommand,
   DescribeServicesCommand,
@@ -95,6 +96,7 @@ import type { AwsSdkClient } from '../management';
 import type {
   TenantCloudFormation,
   TenantEc2,
+  TenantEcr,
   TenantIam,
   TenantIamPolicyRef,
   TenantIamRole,
@@ -170,6 +172,7 @@ export type TenantSdkService =
   | 'elasticloadbalancing'
   | 'ssm'
   | 'ec2'
+  | 'ecr'
   | 'iam'
   | 'logs';
 
@@ -209,6 +212,8 @@ export const createTenantSdkClient: TenantSdkClientFactory = (service, config) =
       return new SSMClient(config);
     case 'ec2':
       return new EC2Client(config);
+    case 'ecr':
+      return new ECRClient(config);
     case 'iam':
       return new IAMClient(config);
     case 'logs':
@@ -856,6 +861,28 @@ export function sdkTenantEc2(client: AwsSdkClient): TenantEc2 {
         }),
       );
       return PrefixLists.find((list) => list.PrefixListName === name)?.PrefixListId ?? null;
+    },
+  };
+}
+
+/** `TenantEcr` over an SDK client: DescribeImages for the one tag. A tag, or a
+ *  repository, with no image is answered as null rather than as a failure. */
+export function sdkTenantEcr(client: AwsSdkClient): TenantEcr {
+  return {
+    async imageDigest(repositoryName, tag) {
+      let answer: { imageDetails?: ImageDetail[] };
+      try {
+        answer = (await client.send(
+          new DescribeImagesCommand({ repositoryName, imageIds: [{ imageTag: tag }] }),
+        )) as typeof answer;
+      } catch (err) {
+        const name = shapeOf(err).name;
+        if (name === 'ImageNotFoundException' || name === 'RepositoryNotFoundException') {
+          return null;
+        }
+        throw tenantApiError('ecr', err);
+      }
+      return answer.imageDetails?.[0]?.imageDigest ?? null;
     },
   };
 }
