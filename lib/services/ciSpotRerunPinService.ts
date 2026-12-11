@@ -29,7 +29,7 @@ import { ciRunnerProvisioningIntentRepository as intents } from '@/lib/repositor
 // It closes when a runner takes the re-run (the `workflow_job` `in_progress`
 // delivery, in `ciRunnerProvisioningService.recordJobProgress`, and
 // `closeSettledPins` on the reconcile pass in case that delivery is lost), when
-// the re-run is refused or expires (`closePinForRerun`), or 24 hours after it
+// the re-run is refused, expires or is superseded (`closePinForRerun`), or 24 hours after it
 // opened — after which boots read the Spot setting again.
 
 export { CI_SPOT_RERUN_PIN_MAX_AGE_MS, pinTargetOrg };
@@ -90,7 +90,10 @@ export const ciSpotRerunPinService = {
    */
   async closePinForRerun(
     sourceIntentId: string,
-    reason: Extract<CiSpotRerunPinCloseReason, 'rerun_refused' | 'rerun_expired'>,
+    reason: Extract<
+      CiSpotRerunPinCloseReason,
+      'rerun_refused' | 'rerun_expired' | 'rerun_superseded'
+    >,
     now: Date,
   ): Promise<void> {
     try {

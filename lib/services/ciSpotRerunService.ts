@@ -4,7 +4,12 @@ import {
   ciRunnerProvisioningIntentRepository as intents,
   type CiRunnerSettleRecord,
 } from '@/lib/repositories/ciRunnerProvisioningIntentRepository';
-import { actionsRunsClient, ActionsRunsError } from '@/lib/github/actionsRuns';
+import {
+  actionsRunsClient,
+  ActionsRunsError,
+  type ActionsRerunRef,
+  type RerunResolution,
+} from '@/lib/github/actionsRuns';
 import { runnerJitConfigClient, RunnerJitApiError } from '@/lib/github/runnerJitConfig';
 import { fleetRunnerTargetFor } from '@/lib/ciFleet/runnerTarget';
 import { ciSpotRerunPinRepository as pins } from '@/lib/repositories/ciSpotRerunPinRepository';
@@ -76,10 +81,11 @@ type RerunIntent = Pick<
   | 'takenJobId'
   | 'takenJobName'
   | 'takenJobSpotInterruptions'
+  | 'runnerName'
 >;
 
 /** What one ask of GitHub came to. */
-export type SpotRerunAsk = 'requested' | 'refused' | 'pending';
+export type SpotRerunAsk = 'requested' | 'refused' | 'superseded' | 'pending';
 
 /**
  * The re-run bookkeeping a `spot_interrupted` settle writes, or `undefined` when
@@ -138,34 +144,35 @@ export async function planSpotRerun(
 
 /**
  * Ask GitHub to re-run the job a reclaimed runner took, ONCE, and record the
- * answer: `requested` on 201; `refused` for good; `pending` (to be retried by the
- * reconcile pass) on a refusal that may clear or on a call that failed. NEVER
- * THROWS.
+ * answer: `requested` on 201; `refused` for good; `superseded` when a later
+ * attempt of the run already ran the job again; `pending` (to be retried by the
+ * reconcile pass) while the run is still going, on a refusal that may clear or
+ * on a call that failed. NEVER THROWS.
+ *
+ * THE JOB IS RESOLVED IN THE RUN'S LATEST ATTEMPT FIRST (MOTIR-12788). A re-run
+ * starts a new attempt with new job ids, so when one reclaim cuts off several
+ * jobs of a run, every re-run after the first is asked for once the attempt the
+ * first one started has ended — against that attempt's copy of the job, never
+ * the id the runner took. Otherwise only the first job of the run is re-run.
  */
 export async function requestSpotRerun(
   intent: RerunIntent,
   now: Date = new Date(),
 ): Promise<SpotRerunAsk> {
-  if (!intent.takenJobId || !intent.takenRunId) return 'refused';
+  if (!intent.takenJobId || !intent.takenRunId || intent.takenRunAttempt === null) {
+    return 'refused';
+  }
+  const ref = rerunRefOf(intent);
+  const resolved = await resolveQuietly(intent, ref);
+  if (resolved.kind === 'wait') return 'pending';
+  if (resolved.kind === 'gone') return refuse(intent, 404, now);
+  if (resolved.kind === 'superseded') return supersede(intent, resolved.runAttempt, now);
   if (pinsTheRerun(intent) && (await pinAndWithdraw(intent, now)) === 'blocked') {
     return 'pending';
   }
   let answer: Awaited<ReturnType<typeof actionsRunsClient.rerunJob>>;
   try {
-    const taken = takenRepositoryOf(intent);
-    answer = await actionsRunsClient.rerunJob(
-      {
-        // The TAKEN job's repository (MOTIR-12266), never the one the runner was
-        // booted for: the run and job ids are the taken job's. The org — and so
-        // the installation and the target — is the same, since a fleet runner is
-        // org-level.
-        owner: taken.repoOwner,
-        repo: taken.repoName,
-        target: fleetRunnerTargetFor(intent),
-      },
-      intent.takenJobId,
-      intent.takenRunId,
-    );
+    answer = await actionsRunsClient.rerunJob(ref, resolved.jobId, intent.takenRunId);
   } catch (err) {
     console.warn('[ciSpotRerun] the re-run could not be asked for — left pending', {
       intentId: intent.id,
@@ -179,6 +186,8 @@ export async function requestSpotRerun(
     console.warn('[ciSpotRerun] a Spot-interrupted job was re-run', {
       intentId: intent.id,
       interruptions: intent.takenJobSpotInterruptions,
+      rerunJobId: resolved.jobId,
+      fromAttempt: resolved.runAttempt,
       ...jobLabel(intent),
     });
     return 'requested';
@@ -191,19 +200,79 @@ export async function requestSpotRerun(
     });
     return 'pending';
   }
+  return refuse(intent, answer.status, now);
+}
+
+/** Where the re-run is asked: the TAKEN job's repository (MOTIR-12266), never
+ *  the one the runner was booted for — the run and job ids are the taken job's.
+ *  The org, and so the installation and the target, is the same, since a fleet
+ *  runner is org-level. */
+function rerunRefOf(intent: RerunIntent): ActionsRerunRef {
+  const taken = takenRepositoryOf(intent);
+  return { owner: taken.repoOwner, repo: taken.repoName, target: fleetRunnerTargetFor(intent) };
+}
+
+/** {@link actionsRunsClient.resolveRerunJob}, with a read that failed answered
+ *  as `wait`: the re-run stays pending and is resolved again on the next pass. */
+async function resolveQuietly(intent: RerunIntent, ref: ActionsRerunRef): Promise<RerunResolution> {
+  try {
+    const resolved = await actionsRunsClient.resolveRerunJob(ref, {
+      runId: intent.takenRunId!,
+      runAttempt: intent.takenRunAttempt!,
+      jobId: intent.takenJobId!,
+      jobName: intent.takenJobName,
+      runnerName: intent.runnerName,
+    });
+    if (resolved.kind === 'wait') {
+      console.warn('[ciSpotRerun] the run is still going — the re-run waits for it to end', {
+        intentId: intent.id,
+        ...jobLabel(intent),
+      });
+    }
+    return resolved;
+  } catch (err) {
+    console.warn('[ciSpotRerun] the run could not be read — the re-run is left pending', {
+      intentId: intent.id,
+      status: err instanceof ActionsRunsError ? err.status : null,
+      ...jobLabel(intent),
+    });
+    return { kind: 'wait' };
+  }
+}
+
+/** A re-run GitHub will never take: recorded `refused`, its pin closed. */
+async function refuse(intent: RerunIntent, status: number, now: Date): Promise<'refused'> {
   await recordOutcome(intent.id, 'refused');
   await ciSpotRerunPinService.closePinForRerun(intent.id, 'rerun_refused', now);
   console.warn('[ciSpotRerun] GitHub refused the re-run — not retried', {
     intentId: intent.id,
-    status: answer.status,
+    status,
     ...jobLabel(intent),
   });
   return 'refused';
 }
 
+/** A job a later attempt already ran again: recorded `superseded`, its pin
+ *  closed, and nothing asked of GitHub. */
+async function supersede(
+  intent: RerunIntent,
+  runAttempt: number,
+  now: Date,
+): Promise<'superseded'> {
+  await recordOutcome(intent.id, 'superseded');
+  await ciSpotRerunPinService.closePinForRerun(intent.id, 'rerun_superseded', now);
+  console.warn('[ciSpotRerun] a later attempt already ran the job again — not re-run', {
+    intentId: intent.id,
+    latestAttempt: runAttempt,
+    ...jobLabel(intent),
+  });
+  return 'superseded';
+}
+
 export interface SpotRerunRetryOutcome {
   requested: number;
   refused: number;
+  superseded: number;
   expired: number;
   pending: number;
 }
@@ -215,7 +284,13 @@ export interface SpotRerunRetryOutcome {
  * ask for the same re-run at once. NEVER THROWS.
  */
 export async function retryPendingSpotReruns(now: Date): Promise<SpotRerunRetryOutcome> {
-  const outcome: SpotRerunRetryOutcome = { requested: 0, refused: 0, expired: 0, pending: 0 };
+  const outcome: SpotRerunRetryOutcome = {
+    requested: 0,
+    refused: 0,
+    superseded: 0,
+    expired: 0,
+    pending: 0,
+  };
   let due: CiRunnerProvisioningIntent[];
   try {
     due = await withSystemContext((tx) =>
@@ -390,7 +465,7 @@ async function pinAndWithdraw(intent: RerunIntent, now: Date): Promise<'clear' |
 
 async function recordOutcome(
   intentId: string,
-  state: 'requested' | 'refused' | 'expired',
+  state: 'requested' | 'refused' | 'superseded' | 'expired',
 ): Promise<boolean> {
   try {
     return await withSystemContext((tx) => intents.recordRerunOutcome(intentId, state, tx));

@@ -80,10 +80,18 @@ export interface CiRunnerSettleRecord {
  *   - `pending` — to request, or refused for a reason that may clear;
  *   - `requested` — GitHub accepted it (201);
  *   - `refused` — refused for good (403 on a finished run, 404, 422);
+ *   - `superseded` — a later attempt of the run already ran the job again
+ *     (MOTIR-12788), so it is not re-run a second time;
  *   - `expired` — still refused 24 hours after the interruption;
  *   - `capped` — a third interruption of the same job, never re-run.
  */
-export type CiRunnerRerunState = 'pending' | 'requested' | 'refused' | 'expired' | 'capped';
+export type CiRunnerRerunState =
+  | 'pending'
+  | 'requested'
+  | 'refused'
+  | 'superseded'
+  | 'expired'
+  | 'capped';
 
 /** The `workflow_job` conclusions that mean the job FINISHED ITS WORK
  *  (MOTIR-11728) — the only ones that spare a Spot-interrupted job its re-run.

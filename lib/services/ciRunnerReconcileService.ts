@@ -185,7 +185,10 @@ export const ciRunnerReconcileService = {
     // 24 hours pass (MOTIR-11728). It never throws, and it rides no outcome
     // field: the memoised step's shape stays as it is.
     const reruns = await retryPendingSpotReruns(now);
-    if (reruns.requested + reruns.refused + reruns.expired + reruns.pending > 0) {
+    if (
+      reruns.requested + reruns.refused + reruns.superseded + reruns.expired + reruns.pending >
+      0
+    ) {
       console.warn('[ciRunnerReconcile] retried pending Spot re-runs', reruns);
     }
     // An on-demand pin whose re-run a runner took, or which is 24 hours old,

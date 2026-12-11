@@ -12088,8 +12088,9 @@ model CiRunnerProvisioningIntent {
   takenJobSpotInterruptions Int?      @map("taken_job_spot_interruptions")
   /// The re-run of the taken job (MOTIR-11728): `pending` (to request, or
   /// refused for a reason that may clear), `requested` (GitHub returned 201),
-  /// `refused` (403/404, or GitHub's re-run limits), `expired` (24 hours passed),
-  /// or `capped` (a third interruption — never re-run). NULL = no re-run.
+  /// `refused` (403/404, or GitHub's re-run limits), `superseded` (a later
+  /// attempt already ran the job again, MOTIR-12788), `expired` (24 hours
+  /// passed), or `capped` (a third interruption — never re-run). NULL = no re-run.
   rerunState                String?   @map("rerun_state")
   /// When the re-run was last asked for (MOTIR-11728). NULL = never asked.
   rerunAttemptedAt          DateTime? @map("rerun_attempted_at")

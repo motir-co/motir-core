@@ -91,6 +91,56 @@ export interface ActiveWorkflowRun {
   status: string;
 }
 
+/** The job a Spot-reclaimed runner was working, as {@link actionsRunsClient.resolveRerunJob}
+ *  looks it up in the run's latest attempt (MOTIR-12788). */
+export interface InterruptedJob {
+  runId: string;
+  /** The attempt the runner took the job in. */
+  runAttempt: number;
+  /** The job's id in that attempt. */
+  jobId: string;
+  /** The job's name — what stays the same across attempts. `null` when the
+   *  delivery carried none. */
+  jobName: string | null;
+  /** The name the interrupted runner registered with. `null` on a row written
+   *  before it was recorded. */
+  runnerName: string | null;
+}
+
+/**
+ * Where an interrupted job's re-run stands against the run AS IT IS NOW
+ * (MOTIR-12788):
+ *   - `rerun` — ask GitHub to re-run `jobId`, the job's id in the run's LATEST
+ *     attempt (`runAttempt`). It is the interrupted id itself while no later
+ *     attempt exists, and otherwise the later attempt's copy of the job.
+ *   - `wait` — the run has not finished: GitHub re-runs nothing in a run that is
+ *     still going, so the re-run is asked for once it has.
+ *   - `superseded` — a later attempt already ran the job again (a person's
+ *     re-run, or another one's): re-running it once more would be a second
+ *     re-run of a job that already had one.
+ *   - `gone` — the run is gone, or its latest attempt has no job of that name.
+ */
+export type RerunResolution =
+  | { readonly kind: 'rerun'; readonly jobId: string; readonly runAttempt: number }
+  | { readonly kind: 'wait' }
+  | { readonly kind: 'superseded'; readonly runAttempt: number }
+  | { readonly kind: 'gone' };
+
+/** The pages of one attempt's jobs read at most — 1,000 jobs, past any matrix
+ *  GitHub allows (256 jobs per matrix). */
+const ATTEMPT_JOB_PAGES = 10;
+
+/** The conclusions a job carried into a later attempt keeps when the reclaim
+ *  cut it off — the ones a re-run still owes. `null` is a job never concluded. */
+const CUT_OFF_CONCLUSIONS: ReadonlySet<string | null> = new Set(['failure', 'cancelled', null]);
+
+interface AttemptJob {
+  id: number;
+  name: string;
+  runner_name: string | null;
+  conclusion: string | null;
+}
+
 export const actionsRunsClient = {
   /**
    * Every run on one repository that is `in_progress` or `queued`.
@@ -160,7 +210,115 @@ export const actionsRunsClient = {
     }
     throw new ActionsRunsError(res.status, await errorDetail(res));
   },
+
+  /**
+   * Find what to re-run for a job a Spot reclaim cut off, in the run as it is
+   * NOW (MOTIR-12788) — see {@link RerunResolution}.
+   *
+   * A job re-run on GitHub starts a NEW attempt of the whole run, with new job
+   * ids, and GitHub re-runs nothing while a run is going. So when a reclaim cuts
+   * off two jobs of one run, the first re-run starts attempt N+1 and the second
+   * is refused while it runs; by the time that attempt ends the second job's id
+   * belongs to an attempt that is no longer the latest. The job is therefore
+   * looked up BY NAME in the latest attempt: the copy GitHub carried over from
+   * the interrupted attempt still names the interrupted runner and is the one to
+   * re-run; a job of that name that ran on another runner has been re-run
+   * already. Without a runner name, a copy is told by its conclusion. A job with
+   * no name cannot be found in a later attempt and is asked for by its own id.
+   *
+   * Throws {@link ActionsRunsError} when GitHub cannot be reached or answers
+   * anything but 200 / 404 — a read that may clear.
+   */
+  async resolveRerunJob(ref: ActionsRerunRef, job: InterruptedJob): Promise<RerunResolution> {
+    const token = await rerunToken(ref.target);
+    const run = await readRun(ref, job.runId, token);
+    if (run === null) return { kind: 'gone' };
+    if (run.status !== 'completed') return { kind: 'wait' };
+    if (run.runAttempt <= job.runAttempt || job.jobName === null) {
+      return { kind: 'rerun', jobId: job.jobId, runAttempt: job.runAttempt };
+    }
+    const named = (await readAttemptJobs(ref, job.runId, run.runAttempt, token)).filter(
+      (candidate) => candidate.name === job.jobName,
+    );
+    if (named.length === 0) return { kind: 'gone' };
+    const carried = named.find((candidate) => isCarriedCopy(candidate, job.runnerName));
+    if (!carried) return { kind: 'superseded', runAttempt: run.runAttempt };
+    return { kind: 'rerun', jobId: String(carried.id), runAttempt: run.runAttempt };
+  },
 };
+
+/** Whether `candidate`, a job of a later attempt, is the copy GitHub carried
+ *  over of the interrupted job rather than a job that ran again: it names the
+ *  interrupted runner, or — with no runner name to compare — it still holds a
+ *  cut-off conclusion. */
+function isCarriedCopy(candidate: AttemptJob, runnerName: string | null): boolean {
+  if (!CUT_OFF_CONCLUSIONS.has(candidate.conclusion)) return false;
+  return runnerName === null || candidate.runner_name === runnerName;
+}
+
+/** One run's status and latest attempt, or `null` when GitHub no longer has it. */
+async function readRun(
+  ref: Pick<ActionsRerunRef, 'owner' | 'repo'>,
+  runId: string,
+  token: string,
+): Promise<{ status: string; runAttempt: number } | null> {
+  const res = await call(`${repoUrl(ref)}/actions/runs/${encodeURIComponent(runId)}`, 'GET', token);
+  if (res.status === 404) return null;
+  if (res.status !== 200) throw new ActionsRunsError(res.status, await errorDetail(res));
+  const body = await readJson(res);
+  const status = body['status'];
+  const runAttempt = body['run_attempt'];
+  if (typeof status !== 'string' || typeof runAttempt !== 'number') {
+    throw new ActionsRunsError(res.status, 'the run carried no status or attempt');
+  }
+  return { status, runAttempt };
+}
+
+/** Every job of one attempt, page by page up to {@link ATTEMPT_JOB_PAGES}. */
+async function readAttemptJobs(
+  ref: Pick<ActionsRerunRef, 'owner' | 'repo'>,
+  runId: string,
+  attempt: number,
+  token: string,
+): Promise<AttemptJob[]> {
+  const jobs: AttemptJob[] = [];
+  for (let page = 1; page <= ATTEMPT_JOB_PAGES; page += 1) {
+    const res = await call(
+      `${repoUrl(ref)}/actions/runs/${encodeURIComponent(runId)}/attempts/${attempt}/jobs` +
+        `?per_page=${RUNS_PER_PAGE}&page=${page}`,
+      'GET',
+      token,
+    );
+    if (res.status !== 200) throw new ActionsRunsError(res.status, await errorDetail(res));
+    const listed = (await readJson(res))['jobs'];
+    const pageJobs = Array.isArray(listed) ? listed.filter(isAttemptJob) : [];
+    jobs.push(...pageJobs);
+    if (!Array.isArray(listed) || listed.length < RUNS_PER_PAGE) break;
+  }
+  return jobs;
+}
+
+function isAttemptJob(value: unknown): value is AttemptJob {
+  if (typeof value !== 'object' || value === null) return false;
+  const job = value as Record<string, unknown>;
+  return (
+    typeof job['id'] === 'number' &&
+    typeof job['name'] === 'string' &&
+    (job['runner_name'] === null || typeof job['runner_name'] === 'string') &&
+    (job['conclusion'] === null || typeof job['conclusion'] === 'string')
+  );
+}
+
+/** A 200 body as an object; anything unreadable is the typed error. */
+async function readJson(res: Response): Promise<Record<string, unknown>> {
+  try {
+    const body: unknown = await res.json();
+    if (typeof body === 'object' && body !== null) return body as Record<string, unknown>;
+  } catch {
+    // falls through to the typed error below
+  }
+  throw new ActionsRunsError(res.status, 'the body was not a JSON object');
+}
 
 /** Whether a run has NOT finished (any status but `completed`). A run that
  *  cannot be read answers `false`: a 403 is then taken at its word. */

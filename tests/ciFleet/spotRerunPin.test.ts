@@ -333,6 +333,13 @@ beforeEach(async () => {
     ...(await provision(spec)),
     capacity: spec.capacity === 'spot' ? 'spot' : 'on_demand',
   }));
+  // The latest-attempt resolution (MOTIR-12788) answers the taken job itself —
+  // the run has ended and no later attempt exists — unless a test says otherwise.
+  vi.spyOn(actionsRunsClient, 'resolveRerunJob').mockImplementation(async (_ref, job) => ({
+    kind: 'rerun',
+    jobId: job.jobId,
+    runAttempt: job.runAttempt,
+  }));
   rerunJob = vi.spyOn(actionsRunsClient, 'rerunJob').mockImplementation(async () => {
     order.push('rerun');
     return true;
@@ -1055,6 +1062,7 @@ describe('the pure parts', () => {
       takenJobId: '2',
       takenJobName: null,
       takenJobSpotInterruptions: 2,
+      runnerName: null,
     });
     expect(answer).toBe('requested');
     expect(order).toEqual(['rerun']);
