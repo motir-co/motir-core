@@ -86,6 +86,16 @@ export interface TenantEc2 {
   managedPrefixListId(name: string): Promise<string | null>;
 }
 
+/** The ECR read the deploy makes (MOTIR-12784): a tag resolved to the digest
+ *  it names now, so a release is deployed by digest and a re-pushed tag makes a
+ *  new release. No push, tag or delete: the repositories are the registry
+ *  stack's, and only the push roles push. */
+export interface TenantEcr {
+  /** The digest (`sha256:…`) of the image the tag names in the repository, or
+   *  null when the tag, or the repository, holds no image. */
+  imageDigest(repositoryName: string, tag: string): Promise<string | null>;
+}
+
 /** An IAM policy document, as IAM stores it once decoded. */
 export interface TenantPolicyDocument {
   readonly Version: string;
@@ -168,6 +178,8 @@ export interface TenantClients {
   readonly ssm: TenantSsm;
   /** The network's (MOTIR-11846). */
   readonly ec2: TenantEc2;
+  /** The deploy's tag-to-digest read (MOTIR-12784). */
+  readonly ecr: TenantEcr;
   /** The handover's (MOTIR-12130). */
   readonly iam: TenantIam;
   /** Both shapes' log reads (MOTIR-12104). */

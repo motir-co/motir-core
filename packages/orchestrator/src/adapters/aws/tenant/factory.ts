@@ -5,6 +5,7 @@ import {
   sdkTenantCloudFormation,
   sdkTenantCloudWatch,
   sdkTenantEc2,
+  sdkTenantEcr,
   sdkTenantEcs,
   sdkTenantElb,
   sdkTenantIam,
@@ -56,6 +57,7 @@ export function createTenantClients(options: TenantClientsOptions): TenantClient
     elb: sdkTenantElb(factory('elasticloadbalancing', config)),
     ssm: sdkTenantSsm(factory('ssm', config)),
     ec2: sdkTenantEc2(factory('ec2', config)),
+    ecr: sdkTenantEcr(factory('ecr', config)),
     // IAM is global: its endpoint answers whatever the region.
     iam: sdkTenantIam(factory('iam', config)),
     logs: sdkTenantLogs(factory('logs', config)),

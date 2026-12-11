@@ -4,6 +4,7 @@ import type {
   TenantClients,
   TenantCloudFormation,
   TenantEc2,
+  TenantEcr,
   TenantIam,
   TenantIamRole,
   TenantPolicyDocument,
@@ -1144,6 +1145,60 @@ export function createFakeTenantEc2(): FakeTenantEc2 {
   };
 }
 
+// ── ECR: a tag's current digest (MOTIR-12784) ──────────────────────────────
+
+/** The digest the fake registry gives `repository:tag` at its `push`th push —
+ *  deterministic, so two fakes of one account agree. Push 0 is the image every
+ *  tag holds before a test pushes it. */
+export function fakeImageDigest(repositoryName: string, tag: string, push = 0): string {
+  const seed = push === 0 ? `${repositoryName}:${tag}` : `${repositoryName}:${tag}:${push}`;
+  return `sha256:${createHash('sha256').update(seed).digest('hex')}`;
+}
+
+export interface FakeTenantEcr extends TenantEcr {
+  readonly calls: string[];
+  /** Push an image to the tag, replacing the one it named: `digest`, else the
+   *  tag's next {@link fakeImageDigest}. Answers the digest the tag now names. */
+  push(repositoryName: string, tag: string, digest?: string): string;
+  /** Untag the image, so the tag names nothing. */
+  removeImage(repositoryName: string, tag: string): void;
+  failAt(operation: keyof TenantEcr, n: number, when?: 'before' | 'after'): void;
+}
+
+/** The tenant registry's images. A tag no test has pushed or removed reads as
+ *  pushed once — the image a repository's CI put there before the deploy — so a
+ *  deploy by tag resolves as it does in a real account. */
+export function createFakeTenantEcr(): FakeTenantEcr {
+  const tags = new Map<string, string | null>();
+  const pushes = new Map<string, number>();
+  const calls: string[] = [];
+  const counter = faultCounter('ecr');
+  const key = (repositoryName: string, tag: string) => `${repositoryName}:${tag}`;
+  return {
+    calls,
+    failAt: (operation, n, when) => counter.failAt(operation, n, when),
+    push(repositoryName, tag, digest) {
+      const k = key(repositoryName, tag);
+      const count = (pushes.get(k) ?? 0) + 1;
+      pushes.set(k, count);
+      const pushed = digest ?? fakeImageDigest(repositoryName, tag, count);
+      tags.set(k, pushed);
+      return pushed;
+    },
+    removeImage(repositoryName, tag) {
+      tags.set(key(repositoryName, tag), null);
+    },
+    imageDigest: async (repositoryName, tag) => {
+      calls.push(`imageDigest:${repositoryName}:${tag}`);
+      const lost = counter.enter('imageDigest');
+      const k = key(repositoryName, tag);
+      const answer = tags.has(k) ? tags.get(k)! : fakeImageDigest(repositoryName, tag);
+      if (lost) throw counter.injected();
+      return answer;
+    },
+  };
+}
+
 // ── The request path (MOTIR-12128) ──────────────────────────────────────────
 
 /** What a request to a fake account's address reached: the app that answered,
@@ -1709,6 +1764,7 @@ export function createFakeTenantClients(
   readonly elb: FakeTenantElb;
   readonly ssm: FakeTenantSsm;
   readonly ec2: FakeTenantEc2;
+  readonly ecr: FakeTenantEcr;
   readonly edge: FakeTenantEdge;
   /** The account's IAM; `iam` is its `motir-tenant-deploy` session. */
   readonly iamAccount: FakeTenantIamAccount;
@@ -1768,6 +1824,7 @@ export function createFakeTenantClients(
     elb,
     ssm: createFakeTenantSsm(),
     ec2: createFakeTenantEc2(),
+    ecr: createFakeTenantEcr(),
     edge: createFakeTenantEdge(cloudformation),
     iam: iamAccount.session(DEPLOY_ROLE),
     iamAccount,

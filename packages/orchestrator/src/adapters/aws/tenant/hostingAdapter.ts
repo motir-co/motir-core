@@ -6,6 +6,7 @@ import {
   ReleaseArtifactUnsupportedError,
   LogsUnavailableError,
   ReleaseCommandUnsupportedError,
+  ReleaseImageNotFoundError,
   ReleaseNotFoundError,
   RuntimeHealthUnavailableError,
 } from '../../../hosting/errors';
@@ -46,6 +47,7 @@ import {
   ensureEnvironmentDatabase,
   type EnvironmentDatabaseReference,
 } from './database';
+import type { TenantEcr } from './clients';
 import type { TenantClientsFactory } from './factory';
 import {
   LIVE_ALIAS,
@@ -207,10 +209,30 @@ const registryEnvironment = (environment: HostingEnvironment): RegistryEnvironme
 
 /** The tag or digest an image artifact is pulled by, from its own registry
  *  repository. A bundle is not something either shape runs. */
-function imageOf(artifact: ReleaseArtifact): { digest?: string; tag?: string } {
+function imageOf(artifact: ReleaseArtifact): { digest: string } | { tag: string } {
   if (artifact.kind !== 'image') throw new ReleaseArtifactUnsupportedError('aws', artifact.kind);
   if (artifact.digest) return { digest: artifact.digest };
   return { tag: artifact.ref.slice(artifact.ref.lastIndexOf(':') + 1) };
+}
+
+/**
+ * The digest a release runs (MOTIR-12784): the artifact's own, else the one its
+ * tag names in the registry NOW. Both release templates take `ImageUri` by
+ * digest, never by tag: a tag string that did not change is no parameter change,
+ * so a re-pushed tag would publish no Lambda version and register no task
+ * definition, and the old image would keep serving under a healthy deploy.
+ * Resolving it here makes a re-pushed tag a new release, and every release names
+ * the exact image it runs. A tag that names nothing is refused, never deployed.
+ */
+async function releaseDigest(
+  ecr: TenantEcr,
+  repositoryName: string,
+  image: { digest: string } | { tag: string },
+): Promise<string> {
+  if ('digest' in image) return image.digest;
+  const digest = await ecr.imageDigest(repositoryName, image.tag);
+  if (!digest) throw new ReleaseImageNotFoundError('aws', repositoryName, image.tag);
+  return digest;
 }
 
 /** The clock, the waits and the log line every release operation in one
@@ -523,11 +545,13 @@ export function createAwsHostingDeployPort(deps: AwsHostingDeps): AwsHostingDepl
         lookup: deps.githubIdsOf,
       });
       log('registry ensured', appRef);
+      const repositoryName = registry.names.repositories[registryEnvironment(environment)];
       const imageUri = registryImageReference({
         account: { accountId: account.clients.accountId, region: account.clients.region },
-        repositoryName: registry.names.repositories[registryEnvironment(environment)],
-        ...image,
+        repositoryName,
+        digest: await releaseDigest(account.clients.ecr, repositoryName, image),
       });
+      log('image resolved', appRef);
       let database: EnvironmentDatabaseReference | null = null;
       if (input.runtime.database.kind === 'postgres') {
         database = await ensureEnvironmentDatabase(account, { repositoryId, environment }, waits);

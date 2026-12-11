@@ -261,6 +261,17 @@ verifies as `verify-full`, so the image trusts Amazon's RDS CA bundle
 (fetched at build, `NODE_EXTRA_CA_CERTS`). An image built before this change has
 neither: rebuild both releases.
 
+A rebuilt image is taken by the next `deploy` (MOTIR-12784). The adapter deploys
+by digest, never by tag: when the artifact names a tag, it reads the digest that
+tag names in the tenant registry at that moment (`ecr:DescribeImages`) and hands
+the release templates `repository@sha256:…`. So pushing a rebuilt image to the
+same `release-<n>` tag and running `deploy` again publishes a new function
+version (or registers a new task definition) and prints the next release, and
+the release names the exact image it runs. A tag that names no image is refused
+with `error: HOSTING_RELEASE_IMAGE_NOT_FOUND` and nothing is deployed. `--image
+<ref>@<digest>` still pins one image and skips the read. A tenant account whose
+deploy role predates the grant takes it at the next `converge`.
+
 ### 6. `deploy`, `page`, `release2`, `rollback` — in the task
 
 ```sh

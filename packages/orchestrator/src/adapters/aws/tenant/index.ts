@@ -11,6 +11,7 @@ export {
   sdkTenantCloudFormation,
   sdkTenantCloudWatch,
   sdkTenantEc2,
+  sdkTenantEcr,
   sdkTenantEcs,
   sdkTenantElb,
   sdkTenantLambda,

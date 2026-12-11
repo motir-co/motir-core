@@ -596,6 +596,8 @@ function ecrStatements(): Statement[] {
         'ecr:GetLifecyclePolicy',
         'ecr:BatchGetImage',
         'ecr:GetDownloadUrlForLayer',
+        // The deploy resolves a release's tag to the digest it runs (MOTIR-12784).
+        'ecr:DescribeImages',
       ],
       repositories,
     ),

@@ -12,6 +12,7 @@ import {
   OrchestratorApiError,
   RegistryNotReadyError,
   ReleaseArtifactUnsupportedError,
+  ReleaseImageNotFoundError,
   ReleaseNotFoundError,
   ReleaseShapeRequiredError,
   RuntimeHealthUnavailableError,
@@ -23,6 +24,7 @@ import {
   createFakeTenantClients,
   deriveOriginSecret,
   fakeGeneratedPassword,
+  fakeImageDigest,
   hostingAppNames,
   originCredentialOf,
   parseAwsAppRef,
@@ -322,6 +324,89 @@ describe.each<ReleaseShape>(['function', 'container'])('the %s shape', (shape) =
   });
 });
 
+// A RELEASE BY TAG IS DEPLOYED BY THE DIGEST THE TAG NAMES NOW (MOTIR-12784). A
+// tag string is the same parameter however often it is re-pushed, so deployed by
+// tag a rebuilt image published no version and registered no task definition,
+// and the old image kept serving under a healthy deploy.
+const byTag = (shape: ReleaseShape, tag: string, overrides: Partial<DeployReleaseInput> = {}) =>
+  release(shape, {
+    artifact: { kind: 'image', ref: `mh/cmrepo1/production:${tag}` },
+    ...overrides,
+  });
+
+describe.each<ReleaseShape>(['function', 'container'])('a %s release by tag', (shape) => {
+  it('runs the digest the tag names, and a re-pushed tag is a new release', async () => {
+    const h = harness();
+    const repository = 'mh/cmrepo1/production';
+    const firstDigest = h.clients.ecr.push(repository, 'release-1');
+    const first = await h.port.deploy(byTag(shape, 'release-1'));
+    const imageUri = () =>
+      h.clients.cloudformation.stacks.get(releaseStack())!.parameters['ImageUri'];
+    expect(imageUri()).toBe(
+      `${ACCOUNT}.dkr.ecr.${REGION}.amazonaws.com/${repository}@${firstDigest}`,
+    );
+    expect(h.clients.ecr.calls).toEqual([`imageDigest:${repository}:release-1`]);
+
+    // The same tag, unchanged, is the same release.
+    expect((await h.port.deploy(byTag(shape, 'release-1'))).releaseId).toBe(first.releaseId);
+
+    // Rebuilt and pushed to the same tag: the next deploy takes it.
+    const rebuilt = h.clients.ecr.push(repository, 'release-1');
+    expect(rebuilt).not.toBe(firstDigest);
+    const second = await h.port.deploy(byTag(shape, 'release-1'));
+    expect(second.releaseId).toBe(awsReleaseId(APP, 2));
+    expect(imageUri()).toBe(`${ACCOUNT}.dkr.ecr.${REGION}.amazonaws.com/${repository}@${rebuilt}`);
+    expect(await h.port.describe(second)).toMatchObject({
+      state: 'healthy',
+      releaseId: second.releaseId,
+      previousReleaseId: first.releaseId,
+    });
+  });
+
+  it('refuses a tag that names no image, before any release stack, naming the tag', async () => {
+    const h = harness();
+    h.clients.ecr.removeImage('mh/cmrepo1/production', 'release-9');
+    const refusal = await h.port.deploy(byTag(shape, 'release-9')).catch((e: unknown) => e);
+
+    expect(refusal).toBeInstanceOf(ReleaseImageNotFoundError);
+    expect(refusal).toMatchObject({
+      code: 'HOSTING_RELEASE_IMAGE_NOT_FOUND',
+      target: 'aws',
+      repository: 'mh/cmrepo1/production',
+      tag: 'release-9',
+    });
+    expect(h.clients.cloudformation.stacks.has(releaseStack())).toBe(false);
+    expect(h.clients.cloudformation.stacks.has('motir-database-cmrepo1')).toBe(false);
+  });
+
+  it("reads a preview's tag from the preview repository", async () => {
+    const h = harness();
+    const digest = h.clients.ecr.push('mh/cmrepo1/preview', 'pr-4');
+    await h.port.deploy(byTag(shape, 'pr-4', { appRef: PREVIEW_APP, environment: PREVIEW }));
+    expect(
+      h.clients.cloudformation.stacks.get(releaseStack(PREVIEW_APP))!.parameters['ImageUri'],
+    ).toBe(`${ACCOUNT}.dkr.ecr.${REGION}.amazonaws.com/mh/cmrepo1/preview@${digest}`);
+    expect(h.clients.ecr.calls).toEqual(['imageDigest:mh/cmrepo1/preview:pr-4']);
+  });
+});
+
+describe('a release by digest', () => {
+  it('runs the digest it names without reading the registry', async () => {
+    const h = harness();
+    await h.port.deploy(release('function'));
+    expect(h.clients.ecr.calls).toEqual([]);
+  });
+
+  it('passes a registry read that fails through, deploying nothing', async () => {
+    const h = harness();
+    h.clients.ecr.failAt('imageDigest', 1);
+    await expect(h.port.deploy(byTag('function', 'release-1'))).rejects.toMatchObject({
+      awsCode: 'InjectedFault',
+    });
+    expect(h.clients.cloudformation.stacks.has(releaseStack())).toBe(false);
+  });
+});
+
 describe('refusals before any work', () => {
   it('refuses a release with no shape before the account is asked for', async () => {
     const h = harness();
@@ -486,7 +571,7 @@ describe('rollback', () => {
 });
 
 describe('the edges of routing', () => {
-  it('pulls a tag when the artifact has no digest, and skips the database when none is declared', async () => {
+  it('pulls a tag by the digest it names when the artifact has none, and skips the database when none is declared', async () => {
     const h = harness();
     await h.port.deploy(
       release('function', {
@@ -496,7 +581,7 @@ describe('the edges of routing', () => {
     );
     const parameters = h.clients.cloudformation.stacks.get(releaseStack())!.parameters;
     expect(parameters['ImageUri']).toBe(
-      `${ACCOUNT}.dkr.ecr.${REGION}.amazonaws.com/mh/cmrepo1/production:v7`,
+      `${ACCOUNT}.dkr.ecr.${REGION}.amazonaws.com/mh/cmrepo1/production@${fakeImageDigest('mh/cmrepo1/production', 'v7')}`,
     );
     expect(parameters['DatabaseSecretArn']).toBe('');
     expect(h.clients.cloudformation.stacks.has('motir-database-cmrepo1')).toBe(false);
