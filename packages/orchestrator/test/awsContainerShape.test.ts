@@ -481,6 +481,93 @@ describe('rollbackContainerRelease', () => {
   });
 });
 
+// MOTIR-12790: CloudFormation's rollback of a FAILED update retains the revision
+// that update registered; left ACTIVE, the next deploy lands above it and a
+// rollback took it — a revision no release ever completed with.
+describe('a revision a failed release left behind', () => {
+  /** A revision registered by a stack update that then rolled back. */
+  const leftover = (a: Account) => {
+    const n = [...a.ecs.taskDefinitions.values()].filter((d) => d.family === APP).length + 1;
+    a.ecs.taskDefinitions.set(revision(n), {
+      family: APP,
+      revision: n,
+      active: true,
+      cpu: 512,
+      memory: 1024,
+    });
+    return revision(n);
+  };
+  const active = (a: Account) => a.ecs.listTaskDefinitions(APP);
+
+  it('is deregistered before the next publish, and a rollback returns to the release before', async () => {
+    const a = await account();
+    await deployContainerRelease(input(a));
+    expect(leftover(a)).toBe(revision(2));
+    const second = await deployContainerRelease(input(a, { imageUri: IMAGE_B }));
+    expect(second).toMatchObject({
+      liveTaskDefinition: revision(3),
+      previousTaskDefinition: revision(1),
+    });
+    expect(await active(a)).toEqual([revision(1), revision(3)]);
+    const rolled = await rollbackContainerRelease(target(a));
+    expect(rolled.releaseId).toBe(revision(1));
+  });
+
+  it('is deregistered by a rollback, which never takes it', async () => {
+    const a = await account();
+    await deployContainerRelease(input(a));
+    await deployContainerRelease(input(a, { imageUri: IMAGE_B }));
+    leftover(a);
+    const rolled = await rollbackContainerRelease(target(a));
+    expect(rolled.releaseId).toBe(revision(1));
+    expect(await active(a)).toEqual([revision(1), revision(2)]);
+  });
+
+  it('is deregistered when the publish fails, and the failure is what the caller hears', async () => {
+    const a = await account();
+    await deployContainerRelease(input(a));
+    const apply = a.context.runner.applyStack.bind(a.context.runner);
+    a.context.runner.applyStack = async (write) => {
+      if (!write.parameters['ConfigHash']) return apply(write);
+      leftover(a);
+      throw new StackFailedError(STACK, 'UPDATE_ROLLBACK_COMPLETE');
+    };
+    await expect(deployContainerRelease(input(a, { imageUri: IMAGE_B }))).rejects.toBeInstanceOf(
+      StackFailedError,
+    );
+    expect(await active(a)).toEqual([revision(1)]);
+
+    // A cleanup that fails too leaves the publish's own error.
+    a.ecs.failAt('deregisterTaskDefinition', 1);
+    await expect(deployContainerRelease(input(a, { imageUri: IMAGE_B }))).rejects.toBeInstanceOf(
+      StackFailedError,
+    );
+    expect(await active(a)).toEqual([revision(1), revision(3)]);
+    a.context.runner.applyStack = apply;
+    const next = await deployContainerRelease(input(a, { imageUri: IMAGE_B }));
+    expect(next).toMatchObject({
+      liveTaskDefinition: revision(4),
+      previousTaskDefinition: revision(1),
+    });
+  });
+
+  it('is left while the stack is in progress, and never the revision the service runs', async () => {
+    const a = await account();
+    await deployContainerRelease(input(a));
+    await deployContainerRelease(input(a, { imageUri: IMAGE_B }));
+    const left = leftover(a);
+    a.cloudformation.setStatus(STACK, 'UPDATE_IN_PROGRESS', 99);
+    await rollbackContainerRelease(target(a));
+    expect(await active(a)).toContain(left);
+
+    a.cloudformation.setStatus(STACK, 'UPDATE_COMPLETE');
+    // The service on the leftover (a person moved it): it stays registered.
+    await a.ecs.updateService(APP, APP, left);
+    await rollbackContainerRelease(target(a)).catch(() => undefined);
+    expect(await active(a)).toContain(left);
+  });
+});
+
 describe('describeContainerRelease', () => {
   it('reports origin_secret and the port’s states only', async () => {
     const a = await account();

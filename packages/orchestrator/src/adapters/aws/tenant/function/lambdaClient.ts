@@ -14,6 +14,9 @@ export interface TenantLambda {
   updateAlias(functionName: string, alias: string, version: string): Promise<void>;
   /** The function's published versions (never `$LATEST`), as Lambda numbers them. */
   listVersions(functionName: string): Promise<string[]>;
+  /** Delete one published version; nothing to do when it is already gone. Lambda
+   *  refuses a version an alias points at. */
+  deleteVersion(functionName: string, version: string): Promise<void>;
   /** One version's state, or null when the function or version does not exist. */
   getFunctionState(functionName: string, version: string): Promise<TenantFunctionState | null>;
   /** One version's state with when it last changed and how its last update

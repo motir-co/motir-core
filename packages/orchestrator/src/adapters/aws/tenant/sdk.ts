@@ -71,6 +71,7 @@ import {
   type Role,
 } from '@aws-sdk/client-iam';
 import {
+  DeleteFunctionCommand,
   GetAliasCommand,
   GetFunctionConfigurationCommand,
   GetProvisionedConcurrencyConfigCommand,
@@ -491,6 +492,17 @@ export function sdkTenantLambda(client: AwsSdkClient): TenantLambda {
         marker = page.NextMarker;
       } while (marker);
       return versions;
+    },
+
+    async deleteVersion(functionName, version) {
+      try {
+        await client.send(
+          new DeleteFunctionCommand({ FunctionName: functionName, Qualifier: version }),
+        );
+      } catch (err) {
+        if (notFound(err)) return;
+        throw tenantApiError('lambda', err);
+      }
     },
 
     async getFunctionVersion(functionName, version) {
