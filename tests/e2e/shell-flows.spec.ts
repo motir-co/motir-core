@@ -422,14 +422,18 @@ test.describe('@smoke shell journeys', () => {
     // is a real choice, not the only option) — server-side, since a single-org
     // account can't create org #2 in the UI.
     const user = await db.user.findFirstOrThrow({ where: { email } });
-    const beacon = await organizationsService.createOrganization({
-      name: 'Beacon',
+    const { organization: beacon, defaultWorkspace: beaconDefault } =
+      await organizationsService.createOrganization({
+        name: 'Beacon',
+        actorUserId: user.id,
+      });
+    // The org comes with its default workspace (MOTIR-12789); it is this spec's
+    // 'Crew', renamed through the real service, so the org holds the same
+    // workspaces it did when the spec created that one itself.
+    const crew = await workspacesService.renameWorkspace({
+      workspaceId: beaconDefault.id,
       actorUserId: user.id,
-    });
-    const { workspace: crew } = await workspacesService.createWorkspace({
       name: 'Crew',
-      ownerUserId: user.id,
-      organizationId: beacon.id,
     });
     await workspacesService.createWorkspace({
       name: 'Depot',
@@ -528,14 +532,17 @@ test.describe('@smoke shell journeys', () => {
     await page.goto('/dashboard');
 
     const user = await db.user.findFirstOrThrow({ where: { email } });
-    const lighthouse = await organizationsService.createOrganization({
+    const { defaultWorkspace: lighthouseDefault } = await organizationsService.createOrganization({
       name: 'Lighthouse',
       actorUserId: user.id,
     });
-    const { workspace: vanguard } = await workspacesService.createWorkspace({
+    // The org comes with its default workspace (MOTIR-12789); it is this spec's
+    // 'Vanguard', renamed through the real service, so the org holds the same
+    // workspaces it did when the spec created that one itself.
+    const vanguard = await workspacesService.renameWorkspace({
+      workspaceId: lighthouseDefault.id,
+      actorUserId: user.id,
       name: 'Vanguard',
-      ownerUserId: user.id,
-      organizationId: lighthouse.id,
     });
     // Two projects so that, once the last-active one is archived, a live sibling
     // remains for getActiveProject to recover to.
@@ -614,14 +621,17 @@ test.describe('@smoke shell journeys', () => {
     // single-org account has no UI path to org #2). Two orgs → the org switcher
     // reveals.
     const user = await db.user.findFirstOrThrow({ where: { email } });
-    const beacon = await organizationsService.createOrganization({
+    const { defaultWorkspace: beaconDefault } = await organizationsService.createOrganization({
       name: 'Beacon',
       actorUserId: user.id,
     });
-    const { workspace: crew } = await workspacesService.createWorkspace({
+    // The org comes with its default workspace (MOTIR-12789); it is this spec's
+    // 'Crew', renamed through the real service, so the org holds the same
+    // workspaces it did when the spec created that one itself.
+    const crew = await workspacesService.renameWorkspace({
+      workspaceId: beaconDefault.id,
+      actorUserId: user.id,
       name: 'Crew',
-      ownerUserId: user.id,
-      organizationId: beacon.id,
     });
     await projectsService.createProject({
       workspaceId: crew.id,

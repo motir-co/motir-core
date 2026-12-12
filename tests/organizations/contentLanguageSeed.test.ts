@@ -120,7 +120,7 @@ describe('the self-heal default workspace', () => {
 describe('Create organization', () => {
   it('stores the language it is given', async () => {
     const user = await makeUser('create@example.com');
-    const dto = await organizationsService.createOrganization({
+    const { organization: dto } = await organizationsService.createOrganization({
       name: 'Acme',
       actorUserId: user.id,
       contentLanguage: 'zh',

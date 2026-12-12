@@ -71,7 +71,7 @@ async function twoOrgsWithStaleOrgCookie() {
     name: 'Moooon',
     ownerUserId: user.id,
   });
-  const second = await organizationsService.createOrganization({
+  const { organization: second } = await organizationsService.createOrganization({
     name: 'Nifer',
     actorUserId: user.id,
   });

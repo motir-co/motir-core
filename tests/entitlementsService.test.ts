@@ -641,7 +641,7 @@ describe('entitlementsService — can this account create an org? (§4.5 read, M
     expect(await entitlementsService.canCreateOrganization(memberId)).toBe(true);
     await expect(
       organizationsService.createOrganization({ name: 'Another', actorUserId: memberId }),
-    ).resolves.toMatchObject({ name: 'Another' });
+    ).resolves.toMatchObject({ organization: { name: 'Another' } });
   });
 
   it('is always true off-cloud', async () => {

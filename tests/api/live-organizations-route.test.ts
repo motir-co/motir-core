@@ -70,10 +70,18 @@ function request(body: unknown, token: string | null = SERVICE_TOKEN): Request {
   });
 }
 
-/** An organisation with NOTHING under it — no workspace, no project. */
+/**
+ * An organisation with NOTHING under it — no workspace, no project. A created
+ * org comes with its default workspace (MOTIR-12789), so it is removed: an org
+ * whose last workspace was removed is the state this route must still call live.
+ */
 async function makeEmptyOrg(email: string, name: string) {
   const owner = await usersService.createUser({ email, password: PASSWORD, name: 'Owner' });
-  const org = await organizationsService.createOrganization({ name, actorUserId: owner.id });
+  const { organization: org, defaultWorkspace } = await organizationsService.createOrganization({
+    name,
+    actorUserId: owner.id,
+  });
+  await adminDb.workspace.delete({ where: { id: defaultWorkspace.id } });
   return { owner, org };
 }
 
@@ -114,8 +122,8 @@ describe('the per-organisation verdict', () => {
   it('⚠️ reports an organisation with ZERO workspaces and ZERO projects as LIVE', async () => {
     // THE assertion of this card, and the one the project-shaped route gets
     // wrong by construction. An organisation is live because its own row is
-    // there — a fresh org that nobody has put a workspace in yet is a customer
-    // who signed up this morning, not a tenant to garbage-collect. Any parent /
+    // there — an org whose workspaces are all gone is still a customer, not a
+    // tenant to garbage-collect. Any parent /
     // child hop copied over from `findLivePairs` fails exactly here.
     const { org } = await makeEmptyOrg('empty@example.com', 'Empty Co');
 

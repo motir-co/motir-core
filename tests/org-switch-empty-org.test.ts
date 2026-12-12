@@ -13,8 +13,10 @@ import { truncateAuthTables } from './helpers/db';
 // workspace. The switch set the org cookie but left the workspace cookie on the
 // previous org's workspace, and the shell lets the active workspace's org
 // outrank the org cookie, so it kept naming the old org. A freshly created org
-// was never entered either: its action clears the workspace cookie, and the
+// was never entered either: its action cleared the workspace cookie, and the
 // resolver then self-healed into the account's first workspace — another org's.
+// (Since MOTIR-12789 a created org comes with a default workspace the action
+// pins; an org with none is now one whose last workspace was removed.)
 //
 // Driven through the REAL server actions and the REAL `getWorkspaceContext` /
 // shell resolver against real Postgres. Only the request-scoped edges are
@@ -43,6 +45,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 const { switchOrganizationAction, createOrganizationAction } =
   await import('@/app/(authed)/_actions');
+const { createProjectAction } = await import('@/app/(authed)/_project-actions');
 const { getWorkspaceContext } = await import('@/lib/workspaces');
 const { resolveActiveOrganizationAsShell } = await import('@/lib/workspaces/tierDisclosure.server');
 
@@ -53,17 +56,20 @@ function actAs(user: User) {
 }
 
 // An account in a workspace of org A (pinned, as the shell leaves it), which
-// also owns org B — created the way the org menu creates one, so it has none.
+// also owns org B with NO workspace. A created org comes with its default
+// workspace (MOTIR-12789), so B is emptied the way an org still can be: its
+// last workspace removed.
 async function ownerOfAnEmptyOrg() {
   const user = await createTestUser();
   const { workspace: wsA } = await workspacesService.createWorkspace({
     name: 'Alpha',
     ownerUserId: user.id,
   });
-  const orgB = await organizationsService.createOrganization({
+  const { organization: orgB, defaultWorkspace } = await organizationsService.createOrganization({
     name: 'Nifer',
     actorUserId: user.id,
   });
+  await adminDb.workspace.delete({ where: { id: defaultWorkspace.id } });
   actAs(user);
   cookieJar.set(WORKSPACE_COOKIE_NAME, wsA.id);
   cookieJar.set(ORGANIZATION_COOKIE_NAME, wsA.organizationId);
@@ -117,13 +123,22 @@ describe('MOTIR-8777 — switching to an organization with no workspace', () => 
     expect(currentOrg?.organization.id).toBe(orgA);
   });
 
-  it('a freshly created org is entered, not replaced by the account’s first workspace', async () => {
+  it('a freshly created org is entered through its default workspace, not the account’s first one', async () => {
     const { user, orgA } = await ownerOfAnEmptyOrg();
 
     const created = await createOrganizationAction('Brand new');
     if (!created.ok) throw new Error(`create refused: ${created.entitlement}`);
 
-    expect(await getWorkspaceContext()).toBeNull();
+    // MOTIR-12789 — the org comes with its default workspace, and the action
+    // pins it, so the creator lands somewhere a project can be created.
+    const [defaultWorkspace] = await adminDb.workspace.findMany({
+      where: { organizationId: created.organization.id },
+    });
+    expect(cookieJar.get(WORKSPACE_COOKIE_NAME)).toBe(defaultWorkspace!.id);
+    expect(await getWorkspaceContext()).toEqual({
+      userId: user.id,
+      workspaceId: defaultWorkspace!.id,
+    });
     const { currentOrg } = await resolveActiveOrganizationAsShell(user.id);
     expect(currentOrg?.organization.id).toBe(created.organization.id);
     expect(currentOrg?.organization.id).not.toBe(orgA);
@@ -149,7 +164,7 @@ describe('MOTIR-8777 — the org cookie changes nothing else', () => {
   it('an org cookie naming an org the user is NOT in keeps the default fallback', async () => {
     const { user, wsA } = await ownerOfAnEmptyOrg();
     const stranger = await createTestUser();
-    const foreign = await organizationsService.createOrganization({
+    const { organization: foreign } = await organizationsService.createOrganization({
       name: 'Elsewhere',
       actorUserId: stranger.id,
     });
@@ -173,5 +188,28 @@ describe('MOTIR-8777 — the org cookie changes nothing else', () => {
 
     expect(await workspacesService.isEmptyOrganizationOfMember(user.id, orgB.id)).toBe(false);
     expect(await workspacesService.isEmptyOrganizationOfMember(colleague.id, orgB.id)).toBe(false);
+  });
+});
+
+describe('MOTIR-12789 — a created organization is ready to use', () => {
+  it('seeds the default project and accepts a new project straight away', async () => {
+    const user = await createTestUser();
+    await workspacesService.createWorkspace({ name: 'Alpha', ownerUserId: user.id });
+    actAs(user);
+
+    const created = await createOrganizationAction('Taq');
+    if (!created.ok) throw new Error(`create refused: ${created.entitlement}`);
+    const workspaceId = cookieJar.get(WORKSPACE_COOKIE_NAME)!;
+
+    // The default project the action seeds, as `createWorkspaceAction` does.
+    expect(await adminDb.project.count({ where: { workspaceId } })).toBe(1);
+
+    // What failed in production with NO_WORKSPACE.
+    const project = await createProjectAction({ name: 'First real project' });
+    const stored = await adminDb.project.findUniqueOrThrow({ where: { id: project.id } });
+    expect(stored.workspaceId).toBe(workspaceId);
+    expect(
+      (await adminDb.workspace.findUniqueOrThrow({ where: { id: workspaceId } })).organizationId,
+    ).toBe(created.organization.id);
   });
 });

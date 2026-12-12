@@ -98,12 +98,12 @@ describe('registration picks the content language from the browser', () => {
 
   it('Create organization takes the request language, else en', async () => {
     const user = await createTestUser();
-    const zh = await organizationsService.createOrganization({
+    const { organization: zh } = await organizationsService.createOrganization({
       name: 'Zh Org',
       actorUserId: user.id,
       contentLanguage: 'zh',
     });
-    const plain = await organizationsService.createOrganization({
+    const { organization: plain } = await organizationsService.createOrganization({
       name: 'Plain Org',
       actorUserId: user.id,
     });

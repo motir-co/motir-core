@@ -17,7 +17,6 @@ import { expect, test, type Locator } from '@playwright/test';
 import { resetDatabase, db } from './_helpers/db-reset';
 import { createFirstProject, signUp } from './_helpers/shell-session';
 import { organizationsService } from '@/lib/services/organizationsService';
-import { workspacesService } from '@/lib/services/workspacesService';
 import { GRANTABLE_PERMISSIONS } from '@/lib/tokens/grant';
 
 test.describe.configure({ timeout: 120_000 });
@@ -348,18 +347,13 @@ test('the Create button stays reachable on a multi-org account in a short viewpo
   await createFirstProject(page, 'Tall Modal E2E');
 
   // A second org, server-side — a single-org account has no UI path to org #2.
-  // It needs a workspace of its own: the binding picker reads ORGS THAT HAVE a
-  // workspace the user belongs to, so a bare org never reaches `scopeOrgs` and
-  // the Organization row stays hidden.
+  // The binding picker reads ORGS THAT HAVE a workspace the user belongs to, so
+  // a bare org would never reach `scopeOrgs`; a created org comes with its
+  // default workspace (MOTIR-12789), which is what puts it there.
   const user = await db.user.findFirstOrThrow({ where: { email } });
-  const beacon = await organizationsService.createOrganization({
+  await organizationsService.createOrganization({
     name: 'Beacon',
     actorUserId: user.id,
-  });
-  await workspacesService.createWorkspace({
-    name: 'Crew',
-    ownerUserId: user.id,
-    organizationId: beacon.id,
   });
 
   // Shorter than the 720 default and than any laptop the suite has run on.
