@@ -11,6 +11,33 @@ export class NoPreviousFunctionVersionError extends Error {
   }
 }
 
+/** `live` did not settle on its version within its bound (MOTIR-12793): Lambda
+ *  was still routing to the version it was moved off, or still allocating the
+ *  provisioned concurrency on the new one. */
+export class FunctionAliasSettleTimeoutError extends Error {
+  readonly code = 'AWS_FUNCTION_ALIAS_SETTLE_TIMEOUT' as const;
+  constructor(
+    readonly operation: string,
+    readonly functionName: string,
+  ) {
+    super(`The ${operation} of function ${functionName} did not settle on its version in time.`);
+    this.name = 'FunctionAliasSettleTimeoutError';
+  }
+}
+
+/** Lambda gave up allocating the provisioned concurrency on the version `live`
+ *  was moved to, so the alias will keep routing to the version it left. */
+export class FunctionAliasSettleFailedError extends Error {
+  readonly code = 'AWS_FUNCTION_ALIAS_SETTLE_FAILED' as const;
+  constructor(
+    readonly operation: string,
+    readonly functionName: string,
+  ) {
+    super(`The provisioned concurrency of function ${functionName} failed on ${operation}.`);
+    this.name = 'FunctionAliasSettleFailedError';
+  }
+}
+
 /** CloudWatch did not answer a release's usage; nothing was destroyed. */
 export class FunctionUsageReadError extends Error {
   readonly code = 'AWS_FUNCTION_USAGE_UNREADABLE' as const;

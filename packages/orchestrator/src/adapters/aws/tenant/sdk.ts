@@ -466,6 +466,25 @@ export function sdkTenantLambda(client: AwsSdkClient): TenantLambda {
       }
     },
 
+    async getAliasRouting(functionName, alias) {
+      try {
+        const { FunctionVersion, RoutingConfig } = (await client.send(
+          new GetAliasCommand({ FunctionName: functionName, Name: alias }),
+        )) as {
+          FunctionVersion?: string;
+          RoutingConfig?: { AdditionalVersionWeights?: Record<string, number> };
+        };
+        if (!FunctionVersion) return null;
+        return {
+          version: FunctionVersion,
+          additionalVersionWeights: { ...(RoutingConfig?.AdditionalVersionWeights ?? {}) },
+        };
+      } catch (err) {
+        if (notFound(err)) return null;
+        throw tenantApiError('lambda', err);
+      }
+    },
+
     async updateAlias(functionName, alias, version) {
       await send(
         new UpdateAliasCommand({

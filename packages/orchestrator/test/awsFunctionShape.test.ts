@@ -21,6 +21,8 @@ import {
   deriveOriginSecret,
   describeFunctionRelease,
   FakeStackResourceFailure,
+  FunctionAliasSettleFailedError,
+  FunctionAliasSettleTimeoutError,
   createFakeTenantCloudFormation,
   frontDoorDefinition,
   destroyFunctionRelease,
@@ -1311,6 +1313,9 @@ describe('the function shape’s clients', () => {
       GetAliasCommand: (i) => {
         if (i['Name'] === 'gone') throw sdkError('ResourceNotFoundException', 404);
         if (i['Name'] === 'denied') throw sdkError('AccessDeniedException', 403);
+        if (i['Name'] === 'weighted') {
+          return { FunctionVersion: '5', RoutingConfig: { AdditionalVersionWeights: { '6': 1 } } };
+        }
         return i['Name'] === 'empty' ? {} : { FunctionVersion: '3' };
       },
       UpdateAliasCommand: () => ({}),
@@ -1326,6 +1331,19 @@ describe('the function shape’s clients', () => {
     });
     const lambda = sdkTenantLambda(client);
     expect(await lambda.getAlias('f', 'live')).toBe('3');
+    expect(await lambda.getAliasRouting('f', 'live')).toEqual({
+      version: '3',
+      additionalVersionWeights: {},
+    });
+    expect(await lambda.getAliasRouting('f', 'weighted')).toEqual({
+      version: '5',
+      additionalVersionWeights: { '6': 1 },
+    });
+    expect(await lambda.getAliasRouting('f', 'gone')).toBeNull();
+    expect(await lambda.getAliasRouting('f', 'empty')).toBeNull();
+    await expect(lambda.getAliasRouting('f', 'denied')).rejects.toMatchObject({
+      awsCode: 'AccessDeniedException',
+    });
     expect(await lambda.getAlias('f', 'gone')).toBeNull();
     expect(await lambda.getAlias('f', 'empty')).toBeNull();
     const denied = await lambda.getAlias('f', 'denied').catch((e: unknown) => e);
@@ -1481,6 +1499,8 @@ describe('the function shape’s clients', () => {
   it('the actions list covers every call the module makes', async () => {
     const CALLS: Record<string, string> = {
       getAlias: 'lambda:GetAlias',
+      getAliasRouting: 'lambda:GetAlias',
+      getProvisionedConcurrency: 'lambda:GetProvisionedConcurrencyConfig',
       updateAlias: 'lambda:UpdateAlias',
       listVersions: 'lambda:ListVersionsByFunction',
       getFunctionState: 'lambda:GetFunctionConfiguration',
@@ -1532,5 +1552,144 @@ describe('the function shape’s clients', () => {
     for (const file of files) {
       expect(readFileSync(join(dir, file), 'utf8'), file).not.toMatch(/@aws-sdk\//);
     }
+  });
+});
+
+// MOTIR-12793: an alias that carries provisioned concurrency, moved to another
+// version, keeps routing ALL of its traffic to the version it left until the
+// concurrency on the new one is READY. A rollback (and a deploy's alias move)
+// is not done until `live` serves its version alone.
+describe('an always-on alias settles before a move is done', () => {
+  const fnName = 'mh-cmrepo1';
+
+  async function twoReleases() {
+    const a = account();
+    a.lambda.setProvisioned(fnName, 'live', 'READY');
+    await deployFunctionRelease(input(a));
+    await deployFunctionRelease(input(a, { imageUri: IMAGE_B }));
+    return a;
+  }
+
+  /** A clock whose sleeps run `onSleep` and advance time by the slept ms. */
+  function clock(onSleep: (n: number) => void = () => undefined) {
+    const t = { ms: 0, sleeps: [] as number[] };
+    return {
+      t,
+      sleep: async (ms: number) => {
+        t.sleeps.push(ms);
+        t.ms += ms;
+        onSleep(t.sleeps.length);
+      },
+      now: () => new Date(t.ms),
+    };
+  }
+
+  it('the fake keeps routing to the old version until the concurrency is READY', async () => {
+    const a = await twoReleases();
+    await a.lambda.updateAlias(fnName, 'live', '1');
+    expect(await a.lambda.getAliasRouting(fnName, 'live')).toEqual({
+      version: '1',
+      additionalVersionWeights: { '2': 1 },
+    });
+    expect(await a.lambda.getProvisionedConcurrency(fnName, 'live')).toBe('IN_PROGRESS');
+    a.lambda.setProvisioned(fnName, 'live', 'READY');
+    expect(await a.lambda.getAliasRouting(fnName, 'live')).toEqual({
+      version: '1',
+      additionalVersionWeights: {},
+    });
+  });
+
+  it('a rollback waits until the concurrency is READY, then answers the release', async () => {
+    const a = await twoReleases();
+    const c = clock((n) => {
+      if (n === 3) a.lambda.setProvisioned(fnName, 'live', 'READY');
+    });
+    const rolled = await rollbackFunctionRelease({
+      ...target(a),
+      sleep: c.sleep,
+      now: c.now,
+      pollMs: 10_000,
+    });
+    expect(c.t.sleeps).toEqual([10_000, 10_000, 10_000]);
+    expect(rolled.releaseId).toBe('1');
+    expect(await a.lambda.getAliasRouting(fnName, 'live')).toEqual({
+      version: '1',
+      additionalVersionWeights: {},
+    });
+    // The page a rollback is read through answers the rolled-back release.
+    expect(await describeFunctionRelease(target(a))).toMatchObject({
+      state: 'healthy',
+      releaseId: '1',
+    });
+  });
+
+  it('describe answers deploying while the alias still routes to the old version', async () => {
+    const a = await twoReleases();
+    await a.lambda.updateAlias(fnName, 'live', '1');
+    expect(await describeFunctionRelease(target(a))).toMatchObject({
+      state: 'deploying',
+      releaseId: '1',
+    });
+    a.lambda.setProvisioned(fnName, 'live', 'READY');
+    expect(await describeFunctionRelease(target(a))).toMatchObject({ state: 'healthy' });
+  });
+
+  it('a rollback that never settles fails with a typed timeout', async () => {
+    const a = await twoReleases();
+    const c = clock();
+    const err = await rollbackFunctionRelease({
+      ...target(a),
+      sleep: c.sleep,
+      now: c.now,
+      timeoutMs: 60_000,
+      pollMs: 20_000,
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(FunctionAliasSettleTimeoutError);
+    expect(err).toMatchObject({
+      code: 'AWS_FUNCTION_ALIAS_SETTLE_TIMEOUT',
+      operation: 'rollback',
+      functionName: fnName,
+    });
+  });
+
+  it('a failed concurrency allocation fails the rollback at once', async () => {
+    const a = await twoReleases();
+    const c = clock();
+    const failing = rollbackFunctionRelease({ ...target(a), sleep: c.sleep, now: c.now });
+    // The move happens inside the call; fail the allocation on its first poll.
+    const real = a.lambda.getProvisionedConcurrency.bind(a.lambda);
+    a.lambda.getProvisionedConcurrency = async (n, al) => {
+      const status = await real(n, al);
+      return status === 'IN_PROGRESS' ? 'FAILED' : status;
+    };
+    const err = await failing.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(FunctionAliasSettleFailedError);
+    expect(c.t.sleeps).toEqual([]);
+  });
+
+  it('an app with no provisioned concurrency settles at once', async () => {
+    const a = account();
+    await deployFunctionRelease(input(a));
+    await deployFunctionRelease(input(a, { imageUri: IMAGE_B }));
+    const c = clock();
+    await rollbackFunctionRelease({ ...target(a), sleep: c.sleep, now: c.now });
+    expect(c.t.sleeps).toEqual([]);
+  });
+
+  it("a deploy after a rollback waits for the stack's version to be the only one live", async () => {
+    const a = await twoReleases();
+    a.lambda.setProvisioned(fnName, 'live', null);
+    await rollbackFunctionRelease(target(a));
+    a.lambda.setProvisioned(fnName, 'live', 'READY');
+    const c = clock((n) => {
+      if (n === 2) a.lambda.setProvisioned(fnName, 'live', 'READY');
+    });
+    // The stack's alias update has nothing to do (same release); step 4 moves
+    // `live` back onto version 2, and the deploy waits for that to settle.
+    const released = await deployFunctionRelease(
+      input(a, { imageUri: IMAGE_B, sleep: c.sleep, now: c.now }),
+    );
+    expect(released.liveVersion).toBe('2');
+    expect(c.t.sleeps).toEqual([10_000, 10_000]);
   });
 });

@@ -10,6 +10,12 @@ export type TenantFunctionState = 'pending' | 'active' | 'inactive' | 'failed';
 export interface TenantLambda {
   /** The version the alias points at, or null when there is no such alias. */
   getAlias(functionName: string, alias: string): Promise<string | null>;
+  /** Where the alias routes (MOTIR-12793): the version it points at, and the
+   *  extra versions Lambda sends a share of its traffic to. Moving an alias that
+   *  carries provisioned concurrency routes ALL of it to the version it is
+   *  leaving, as a weight of 1 on that version, until the concurrency on the new
+   *  one is ready. Null when there is no such alias. */
+  getAliasRouting(functionName: string, alias: string): Promise<TenantAliasRouting | null>;
   /** Point the alias at a version. */
   updateAlias(functionName: string, alias: string, version: string): Promise<void>;
   /** The function's published versions (never `$LATEST`), as Lambda numbers them. */
@@ -25,6 +31,13 @@ export interface TenantLambda {
   /** The provisioned-concurrency status on the alias (`IN_PROGRESS`, `READY`,
    *  `FAILED`), or null when it has none (MOTIR-12104). */
   getProvisionedConcurrency(functionName: string, alias: string): Promise<string | null>;
+}
+
+export interface TenantAliasRouting {
+  readonly version: string;
+  /** Version → share of the alias's traffic it is sent, as Lambda reports it
+   *  (`RoutingConfig.AdditionalVersionWeights`); empty when nothing is. */
+  readonly additionalVersionWeights: Readonly<Record<string, number>>;
 }
 
 export interface TenantFunctionVersion {

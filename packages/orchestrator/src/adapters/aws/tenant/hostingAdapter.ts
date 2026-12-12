@@ -571,6 +571,7 @@ export function createAwsHostingDeployPort(deps: AwsHostingDeps): AwsHostingDepl
           ? (
               await deployFunctionRelease({
                 ...common,
+                ...rollout,
                 network,
                 invokePrincipalArn: deps.forwarderPrincipalArn,
                 originSecretKey: deps.originSecretKey,
@@ -615,7 +616,7 @@ export function createAwsHostingDeployPort(deps: AwsHostingDeps): AwsHostingDepl
       try {
         providerRelease =
           shape === 'function'
-            ? (await rollbackFunctionRelease(target(account, parsed))).releaseId
+            ? (await rollbackFunctionRelease({ ...target(account, parsed), ...rollout })).releaseId
             : (await rollbackContainerRelease({ ...target(account, parsed), ...rollout }))
                 .releaseId;
       } catch (err) {
