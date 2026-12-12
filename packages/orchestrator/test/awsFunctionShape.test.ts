@@ -31,6 +31,7 @@ import {
   functionUsageSince,
   ORIGIN_SECRET_HEADER,
   previousFunctionVersion,
+  releasedFunctionVersions,
   readTenantStackTemplate,
   releaseConfigHash,
   renderFunctionTemplate,
@@ -868,6 +869,104 @@ describe('the front door revision', () => {
   });
 });
 
+// MOTIR-12790: CloudFormation's rollback of a FAILED update retains the version
+// that update published, and a rollback used to take the highest version below
+// `live` — that leftover, not the release before.
+describe('a version a failed release left behind', () => {
+  /** A version published by a stack update that then rolled back: Lambda has
+   *  it, the stack's LiveVersion and `live` do not. */
+  const leftover = (a: Account) => {
+    const fn = a.lambda.functions.get('mh-cmrepo1')!;
+    fn.lastVersion += 1;
+    const version = String(fn.lastVersion);
+    fn.versions.set(version, 'a failed update');
+    return version;
+  };
+
+  it('is deleted before the next publish, and a rollback returns to the release before', async () => {
+    const a = account();
+    await deployFunctionRelease(input(a));
+    expect(leftover(a)).toBe('2');
+    const second = await deployFunctionRelease(input(a, { imageUri: IMAGE_B }));
+    expect(second).toMatchObject({ releaseId: '3', previousVersion: '1' });
+    expect(await a.lambda.listVersions('mh-cmrepo1')).toEqual(['1', '3']);
+    expect(a.lambda.calls).toContain('deleteVersion:mh-cmrepo1');
+
+    const rolled = await rollbackFunctionRelease(target(a));
+    expect(rolled).toMatchObject({ releaseId: '1', previousVersion: '3' });
+  });
+
+  it('is never a rollback target or the previous release, before anything deletes it', async () => {
+    const a = account();
+    await deployFunctionRelease(input(a));
+    await deployFunctionRelease(input(a, { imageUri: IMAGE_B }));
+    leftover(a);
+    expect(await describeFunctionRelease(target(a))).toMatchObject({
+      releaseId: '2',
+      previousReleaseId: '1',
+    });
+    const rolled = await rollbackFunctionRelease(target(a));
+    expect(rolled).toMatchObject({ releaseId: '1', previousVersion: '2' });
+    expect(await a.lambda.listVersions('mh-cmrepo1')).toEqual(['1', '2']);
+  });
+
+  it('is deleted when the publish fails, and the failure is what the caller hears', async () => {
+    const a = account();
+    await deployFunctionRelease(input(a));
+    const apply = a.context.runner.applyStack.bind(a.context.runner);
+    a.context.runner.applyStack = async (write) => {
+      if (!write.parameters['ConfigHash']) return apply(write);
+      leftover(a);
+      throw new StackFailedError(STACK, 'UPDATE_ROLLBACK_COMPLETE');
+    };
+    await expect(deployFunctionRelease(input(a, { imageUri: IMAGE_B }))).rejects.toBeInstanceOf(
+      StackFailedError,
+    );
+    expect(await a.lambda.listVersions('mh-cmrepo1')).toEqual(['1']);
+    expect(await a.lambda.getAlias('mh-cmrepo1', LIVE_ALIAS)).toBe('1');
+
+    // A cleanup that fails too leaves the publish's own error, and the next
+    // publish deletes the leftover first.
+    a.lambda.failAt('deleteVersion', 1);
+    await expect(deployFunctionRelease(input(a, { imageUri: IMAGE_B }))).rejects.toBeInstanceOf(
+      StackFailedError,
+    );
+    expect(await a.lambda.listVersions('mh-cmrepo1')).toEqual(['1', '3']);
+    a.context.runner.applyStack = apply;
+    const next = await deployFunctionRelease(input(a, { imageUri: IMAGE_B }));
+    expect(next).toMatchObject({ releaseId: '4', previousVersion: '1' });
+    expect(await a.lambda.listVersions('mh-cmrepo1')).toEqual(['1', '4']);
+  });
+
+  it('is left while the stack is still in progress, and still never chosen', async () => {
+    const a = account();
+    await deployFunctionRelease(input(a));
+    await deployFunctionRelease(input(a, { imageUri: IMAGE_B }));
+    leftover(a);
+    a.cloudformation.setStatus(STACK, 'UPDATE_IN_PROGRESS', 99);
+    const rolled = await rollbackFunctionRelease(target(a));
+    expect(rolled.releaseId).toBe('1');
+    expect(await a.lambda.listVersions('mh-cmrepo1')).toEqual(['1', '2', '3']);
+  });
+
+  it('keeps what live points at, and every version of a stack with no LiveVersion', () => {
+    expect(releasedFunctionVersions(['1', '2', '3', '4'], '2', '4')).toEqual(['1', '2', '4']);
+    expect(releasedFunctionVersions(['1', '2', '3'], '3', '3')).toEqual(['1', '2', '3']);
+    expect(releasedFunctionVersions(['1', '2'], undefined, null)).toEqual(['1', '2']);
+  });
+
+  it('the fake deletes a version as Lambda does: never one an alias points at, and none twice', async () => {
+    const a = account();
+    await deployFunctionRelease(input(a));
+    await expect(a.lambda.deleteVersion('mh-cmrepo1', '1')).rejects.toMatchObject({
+      awsCode: 'ResourceConflictException',
+    });
+    await a.lambda.deleteVersion('mh-cmrepo1', '9');
+    await a.lambda.deleteVersion('mh-nothing', '1');
+    expect(await a.lambda.listVersions('mh-cmrepo1')).toEqual(['1']);
+  });
+});
+
 describe('the idle policy', () => {
   it('suspend configures no provisioned concurrency; always_on sets 1 on live', async () => {
     const template = readTenantStackTemplate('function-release.yaml');
@@ -1252,6 +1351,27 @@ describe('the function shape’s clients', () => {
 
     const failing = sdkTenantLambda(stub({}).client);
     await expect(failing.updateAlias('f', 'live', '1')).rejects.toBeInstanceOf(AwsTenantApiError);
+
+    // A version a failed update left (MOTIR-12790): deleted by qualifier, and
+    // one already gone is nothing to do.
+    const deleting = stub({
+      DeleteFunctionCommand: (i) => {
+        if (i['Qualifier'] === '9') throw sdkError('ResourceNotFoundException', 404);
+        if (i['Qualifier'] === '8') throw sdkError('ResourceConflictException', 409);
+        return {};
+      },
+    });
+    const deleter = sdkTenantLambda(deleting.client);
+    await deleter.deleteVersion('f', '3');
+    await deleter.deleteVersion('f', '9');
+    expect(deleting.sent.map((s) => s.input)).toEqual([
+      { FunctionName: 'f', Qualifier: '3' },
+      { FunctionName: 'f', Qualifier: '9' },
+    ]);
+    await expect(deleter.deleteVersion('f', '8')).rejects.toMatchObject({
+      service: 'lambda',
+      awsCode: 'ResourceConflictException',
+    });
   });
 
   it('the CloudWatch client sums every page over one hour-multiple period', async () => {

@@ -114,6 +114,15 @@ replaces, so a rollback points the `live` alias back at it. A container release
 RETAINS the task-definition revision it replaces, so a rollback moves the
 service back to it.
 
+The same retention keeps what a FAILED update made: CloudFormation's rollback of
+that update moves the stack back but skips deleting the version or revision it
+published (MOTIR-12790). Every completed release is at or below the stack's own
+`LiveVersion` / `TaskDefinitionArn`, so the adapter deletes a version, or
+deregisters a revision, above it — after a publish fails, and before every
+publish and rollback — and never takes one as a rollback target. What `live` or
+the service runs is never removed, and nothing is removed while the stack is in
+progress.
+
 ## The container's front door
 
 A container release is reached through the network's FRONT DOOR (MOTIR-11846):

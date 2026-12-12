@@ -188,6 +188,47 @@ export function previousFunctionVersion(
   return previous === null ? null : String(previous);
 }
 
+/**
+ * The versions that are releases (MOTIR-12790). The template RETAINS a replaced
+ * version so a rollback has one to return to, and CloudFormation's rollback of a
+ * FAILED update retains the version that update published too — a version no
+ * release ever completed with. Every completed release is at or below the
+ * stack's own `LiveVersion`, so a version above it that `live` does not point at
+ * is such a leftover, and is never a rollback target.
+ */
+export function releasedFunctionVersions(
+  versions: readonly string[],
+  stackVersion: string | undefined,
+  live: string | null,
+): string[] {
+  if (!stackVersion) return [...versions];
+  const top = Number(stackVersion);
+  return versions.filter((v) => Number(v) <= top || v === live);
+}
+
+/**
+ * Delete the versions a failed update left above the stack's `LiveVersion`, so
+ * the function's versions are its release history again (MOTIR-12790). Run
+ * before every publish and rollback, and after a publish fails; a stack still
+ * in progress is left alone, and so is whatever `live` points at.
+ */
+async function dropUnreleasedVersions(
+  account: TenantAccountContext,
+  appRef: string,
+  stackName: string,
+): Promise<void> {
+  const stack = await account.runner.describeStack(stackName);
+  const stackVersion = stack?.outputs['LiveVersion'];
+  if (!stack || !stackVersion || stack.status.endsWith('_IN_PROGRESS')) return;
+  const { lambda } = account.clients;
+  const live = await lambda.getAlias(appRef, LIVE_ALIAS);
+  const versions = await lambda.listVersions(appRef);
+  const released = new Set(releasedFunctionVersions(versions, stackVersion, live));
+  for (const version of versions) {
+    if (!released.has(version)) await lambda.deleteVersion(appRef, version);
+  }
+}
+
 function releaseTags(account: TenantAccountContext, repositoryId: string) {
   return { [TAG_ORGANIZATION]: account.organizationId, [TAG_REPOSITORY]: repositoryId };
 }
@@ -255,8 +296,18 @@ export async function deployFunctionRelease(
     configHash,
   );
 
-  // 3. Publish.
-  const published = (await apply(configHash)).outputs;
+  // 3. Publish, over a version list that is the release history: a leftover of
+  // an earlier failed update goes first, and this one's if it fails.
+  await dropUnreleasedVersions(account, appRef, stackName);
+  let published: Record<string, string>;
+  try {
+    published = (await apply(configHash)).outputs;
+  } catch (err) {
+    // The failure is what the caller hears; a cleanup that fails as well is
+    // retried before the next publish or rollback.
+    await dropUnreleasedVersions(account, appRef, stackName).catch(() => undefined);
+    throw err;
+  }
   const liveVersion = stackOutput(stackName, published, 'LiveVersion');
   const upstreamAddress = stackOutput(stackName, published, 'FrontDoorUrl');
 
@@ -265,7 +316,11 @@ export async function deployFunctionRelease(
   if ((await lambda.getAlias(appRef, LIVE_ALIAS)) !== liveVersion) {
     await lambda.updateAlias(appRef, LIVE_ALIAS, liveVersion);
   }
-  const versions = await lambda.listVersions(appRef);
+  const versions = releasedFunctionVersions(
+    await lambda.listVersions(appRef),
+    liveVersion,
+    liveVersion,
+  );
   return {
     appRef,
     stackName,
@@ -303,7 +358,11 @@ export async function describeFunctionRelease(
   }
   const { lambda } = target.account.clients;
   const live = (await lambda.getAlias(appRef, LIVE_ALIAS)) ?? stack.outputs['LiveVersion'];
-  const versions = await lambda.listVersions(appRef);
+  const versions = releasedFunctionVersions(
+    await lambda.listVersions(appRef),
+    stack.outputs['LiveVersion'],
+    live,
+  );
   let state: FunctionReleaseDescription['state'];
   if (stack.status.endsWith('_IN_PROGRESS')) {
     state = 'deploying';
@@ -332,9 +391,14 @@ export async function rollbackFunctionRelease(
   const stack = await target.account.runner.describeStack(stackName);
   const upstreamAddress = stack ? functionUpstream(stack.outputs).upstreamAddress : null;
   if (!upstreamAddress) throw new NoPreviousFunctionVersionError(appRef);
+  await dropUnreleasedVersions(target.account, appRef, stackName);
   const { lambda } = target.account.clients;
   const live = await lambda.getAlias(appRef, LIVE_ALIAS);
-  const versions = await lambda.listVersions(appRef);
+  const versions = releasedFunctionVersions(
+    await lambda.listVersions(appRef),
+    stack?.outputs['LiveVersion'],
+    live,
+  );
   const previous = previousFunctionVersion(versions, live);
   if (previous === null) throw new NoPreviousFunctionVersionError(appRef);
   await lambda.updateAlias(appRef, LIVE_ALIAS, previous);
@@ -420,6 +484,8 @@ export const AWS_FUNCTION_DEPLOY_ACTIONS: readonly string[] = [
   'lambda:GetAlias',
   'lambda:UpdateAlias',
   'lambda:ListVersionsByFunction',
+  // A version a failed update left behind (MOTIR-12790).
+  'lambda:DeleteFunction',
   'lambda:GetFunctionConfiguration',
   'cloudwatch:GetMetricData',
   'secretsmanager:PutSecretValue',
@@ -427,7 +493,6 @@ export const AWS_FUNCTION_DEPLOY_ACTIONS: readonly string[] = [
   'logs:FilterLogEvents',
   // The release stack's resources, through CloudFormation.
   'lambda:CreateFunction',
-  'lambda:DeleteFunction',
   'lambda:GetFunction',
   'lambda:UpdateFunctionCode',
   'lambda:UpdateFunctionConfiguration',

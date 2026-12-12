@@ -567,6 +567,9 @@ export function fakeTenantStackOutputs(
 export interface FakeFunction {
   /** Published versions and the description each was published with. */
   readonly versions: Map<string, string>;
+  /** The last version number published; Lambda never reuses one, even after
+   *  the version is deleted. */
+  lastVersion: number;
   /** The version the stack's own Version resource holds. */
   stackVersion: string | null;
   stackDescription: string | null;
@@ -684,6 +687,7 @@ export function createFakeTenantLambda(accountId: string, region: string): FakeT
         const id = idOf(`${name}:${generation}`);
         fn = {
           versions: new Map(),
+          lastVersion: 0,
           stackVersion: null,
           stackDescription: null,
           alias: null,
@@ -705,7 +709,8 @@ export function createFakeTenantLambda(accountId: string, region: string): FakeT
       if (templateBody !== undefined) publishFrontDoor(fn, parameters, templateBody);
       const description = `${parameters['ImageUri']} ${hash}`;
       if (description !== fn.stackDescription) {
-        const version = String(fn.versions.size + 1);
+        fn.lastVersion += 1;
+        const version = String(fn.lastVersion);
         fn.versions.set(version, description);
         fn.stackVersion = version;
         fn.stackDescription = description;
@@ -729,6 +734,15 @@ export function createFakeTenantLambda(accountId: string, region: string): FakeT
         const fn = functions.get(functionName);
         if (!fn || !fn.versions.has(version)) throw missing();
         fn.alias = version;
+      }),
+    deleteVersion: (functionName, version) =>
+      call('deleteVersion', functionName, () => {
+        const fn = functions.get(functionName);
+        if (!fn?.versions.has(version)) return;
+        if (fn.alias === version) {
+          throw new AwsTenantApiError('lambda', 'ResourceConflictException', 409);
+        }
+        fn.versions.delete(version);
       }),
     listVersions: (functionName) =>
       call('listVersions', functionName, () => {

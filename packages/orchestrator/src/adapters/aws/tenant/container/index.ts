@@ -247,6 +247,33 @@ function rollbackTarget(revisions: readonly string[], stackRevision: string): st
   return below.length > 0 ? below[below.length - 1]! : null;
 }
 
+/**
+ * Deregister the revisions a failed update left above the stack's own
+ * (MOTIR-12790). The template RETAINS a replaced revision so a rollback has one
+ * to return to, and CloudFormation's rollback of a FAILED update retains the
+ * revision that update registered too. Left ACTIVE, the next deploy's revision
+ * lands above it and `rollbackTarget` would take it — a revision no release
+ * ever completed with. Run before every publish and rollback, and after a
+ * publish fails; a stack still in progress is left alone, and so is the
+ * revision the service runs.
+ */
+async function deregisterUnreleasedRevisions(
+  target: ContainerReleaseTarget,
+  names: ContainerReleaseNames,
+): Promise<void> {
+  const stack = await target.account.runner.describeStack(names.stackName);
+  const stackRevision = stack?.outputs['TaskDefinitionArn'];
+  if (!stack || !stackRevision || stack.status.endsWith('_IN_PROGRESS')) return;
+  const { ecs } = target.account.clients;
+  const running = (await ecs.describeService(names.cluster, names.service))?.taskDefinition;
+  const top = taskDefinitionRevision(stackRevision);
+  for (const arn of await ecs.listTaskDefinitions(names.family)) {
+    if (taskDefinitionRevision(arn) > top && arn !== running) {
+      await ecs.deregisterTaskDefinition(arn);
+    }
+  }
+}
+
 /** The revision a rollback would restore from `live`: below the stack's while
  *  the stack's is live, the stack's own after a rollback. */
 function previousOf(revisions: readonly string[], live: string, stackRevision: string) {
@@ -373,7 +400,18 @@ export async function deployContainerRelease(
   );
 
   await sweep(input, names);
-  const published = (await apply(configHash)).outputs;
+  // Publish over revisions that are the release history: a leftover of an
+  // earlier failed update goes first, and this one's if it fails (MOTIR-12790).
+  await deregisterUnreleasedRevisions(input, names);
+  let published: Record<string, string>;
+  try {
+    published = (await apply(configHash)).outputs;
+  } catch (err) {
+    // The failure is what the caller hears; a cleanup that fails as well is
+    // retried before the next publish or rollback.
+    await deregisterUnreleasedRevisions(input, names).catch(() => undefined);
+    throw err;
+  }
   const live = stackOutput(stackName, published, 'TaskDefinitionArn');
   const targetGroupArn = stackOutput(stackName, published, 'TargetGroupArn');
 
@@ -483,6 +521,7 @@ export async function rollbackContainerRelease(
   const stack = await runner.describeStack(names.stackName);
   const stackRevision = stack?.outputs['TaskDefinitionArn'];
   if (!stack || !stackRevision) throw new NoPreviousTaskDefinitionError(names.service);
+  await deregisterUnreleasedRevisions(target, names);
   const revisions = await clients.ecs.listTaskDefinitions(names.family);
   const previous = rollbackTarget(revisions, stackRevision);
   if (!previous) throw new NoPreviousTaskDefinitionError(names.service);
