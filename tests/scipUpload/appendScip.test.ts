@@ -3,7 +3,6 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error — a plain .mjs script with no declaration file
 import {
   documentPath,
   documentsToAppend,
@@ -41,7 +40,7 @@ describe('append-scip', () => {
   });
 
   it('reads a document path', () => {
-    const body = fields(doc('tests/a.ts'))[0].body;
+    const body = fields(doc('tests/a.ts'))[0]!.body!;
     expect(documentPath(body)).toBe('tests/a.ts');
   });
 

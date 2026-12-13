@@ -95,7 +95,13 @@ export function documentsToAppend(base, extra) {
   return { bytes: Buffer.concat(chunks), count: chunks.length, skipped };
 }
 
-/** The command: returns the exit code, printing what it did. */
+/**
+ * The command: returns the exit code, printing what it did.
+ *
+ * @param {string[]} args
+ * @param {{ log: (m: string) => void, error: (m: string) => void }} [log]
+ * @returns {number}
+ */
 export function run(args, log = console) {
   if (args.length !== 2 || !args[0] || !args[1]) {
     log.error('usage: append-scip.mjs <base.scip> <extra.scip>');
