@@ -172,6 +172,8 @@ export class FakeOrganization implements AwsManagementApi {
   readonly appliedQuotas = new Map<string, number>();
   /** Per `<account>:<quotaCode>`: the open raise's desired value. */
   readonly openQuotaRaises = new Map<string, number>();
+  /** Raises AWS already decided (closed, denied), by `account:quotaCode`, to the value asked. */
+  readonly decidedQuotaRaises = new Map<string, number>();
   private seq = 0;
   private requestSeq = 0;
   private ouSeq = 0;
@@ -430,12 +432,15 @@ export class FakeOrganization implements AwsManagementApi {
     this.calls.push(`ensureQuotaRaise:${accountId}:${target.quotaCode}`);
     const key = `${accountId}:${target.quotaCode}`;
     if ((this.appliedQuotas.get(key) ?? 0) >= target.desiredValue) {
-      return { filed: false, pending: false };
+      return { filed: false, pending: false, decided: false };
     }
-    if (this.openQuotaRaises.has(key)) return { filed: false, pending: true };
+    if (this.openQuotaRaises.has(key)) return { filed: false, pending: true, decided: false };
+    if ((this.decidedQuotaRaises.get(key) ?? 0) >= target.desiredValue) {
+      return { filed: false, pending: false, decided: true };
+    }
     this.openQuotaRaises.set(key, target.desiredValue);
     this.failOnceAfter('quotaRaiseFiled');
-    return { filed: true, pending: true };
+    return { filed: true, pending: true, decided: false };
   }
 
   /** A quota never set reads as no applied value (null), as AWS answers it. */

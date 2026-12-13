@@ -87,6 +87,9 @@ export interface TenantQuotaRaises {
   quotaRaisesFiled: number;
   /** Quotas still below target with a raise open (filed now or earlier). */
   quotaRaisesPending: number;
+  /** Quotas still below target whose raise AWS already decided at or above the
+   *  target, so nothing was filed (MOTIR-12799). An operator chooses to ask again. */
+  quotaRaisesDecided: number;
 }
 
 /** Each `TENANT_QUOTA_TARGETS` quota at target, or a raise filed or open. */
@@ -96,12 +99,14 @@ async function ensureQuotaTargets(
 ): Promise<TenantQuotaRaises> {
   let quotaRaisesFiled = 0;
   let quotaRaisesPending = 0;
+  let quotaRaisesDecided = 0;
   for (const target of TENANT_QUOTA_TARGETS) {
     const raise = await management.ensureQuotaRaise(credentials, TENANT_ACCOUNT_REGION, target);
     if (raise.filed) quotaRaisesFiled += 1;
     if (raise.pending) quotaRaisesPending += 1;
+    if (raise.decided) quotaRaisesDecided += 1;
   }
-  return { quotaRaisesFiled, quotaRaisesPending };
+  return { quotaRaisesFiled, quotaRaisesPending, quotaRaisesDecided };
 }
 
 /**
@@ -110,7 +115,7 @@ async function ensureQuotaTargets(
  * bootstrap skipped — a quota read as at target that the account did not have —
  * is filed only through this: assume the member role and make the same
  * `ensureQuotaRaise` calls, which file nothing for a quota at target or one with
- * a raise open. Touches neither the deploy role nor the tag, and writes no
+ * a raise open or one AWS already decided. Touches neither the deploy role nor the tag, and writes no
  * record state.
  */
 export async function ensureTenantQuotaRaises(

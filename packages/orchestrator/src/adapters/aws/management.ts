@@ -420,12 +420,15 @@ export interface AwsManagementApi {
   /** A quota at `target.desiredValue` or above: nothing filed when its APPLIED
    *  value already is, or when a raise of it is open (`pending`); else a raise is
    *  filed. A quota with no applied value is not at target, whatever the AWS
-   *  default says (MOTIR-12011). */
+   *  default says (MOTIR-12011). A raise AWS already DECIDED for at least the
+   *  target (closed, denied, not approved or approved) files nothing and answers
+   *  `decided`: a partial grant or a refusal is not a raise never asked for, and
+   *  asking again is an operator's call (MOTIR-12799). */
   ensureQuotaRaise(
     credentials: AwsSessionCredentials,
     regionId: string,
     target: AwsQuotaTarget,
-  ): Promise<{ filed: boolean; pending: boolean }>;
+  ): Promise<{ filed: boolean; pending: boolean; decided: boolean }>;
   /** A quota's APPLIED value in the account and its newest open raise, read only
    *  (MOTIR-12014). `applied` is null when AWS has no applied value for the
    *  account (`NoSuchResourceException`) — never the AWS default, which is not
@@ -615,6 +618,14 @@ function primaryEmailStatusOf(status: string | undefined): AwsPrimaryEmailUpdate
 
 /** The two `RequestStatus` values a request is still open in. */
 const OPEN_QUOTA_REQUEST_STATUSES = ['PENDING', 'CASE_OPENED'] as const;
+
+/** The `RequestStatus` values AWS has decided a request in (MOTIR-12799). */
+const DECIDED_QUOTA_REQUEST_STATUSES = [
+  'APPROVED',
+  'CASE_CLOSED',
+  'DENIED',
+  'NOT_APPROVED',
+] as const;
 
 interface RequestedQuotaShape {
   Id?: string;
@@ -1276,6 +1287,40 @@ export function createAwsManagementApi(
     return null;
   }
 
+  /** Whether AWS already decided a raise of the quota to `desiredValue` or more.
+   *  A request with no recorded value is not evidence of one. */
+  async function decidedQuotaRaise(
+    quotas: AwsSdkClient,
+    serviceCode: string,
+    quotaCode: string,
+    desiredValue: number,
+  ): Promise<boolean> {
+    for (const status of DECIDED_QUOTA_REQUEST_STATUSES) {
+      let nextToken: string | undefined;
+      do {
+        const answer = await call<{ RequestedQuotas?: RequestedQuotaShape[]; NextToken?: string }>(
+          'service-quotas',
+          quotas,
+          new ListRequestedServiceQuotaChangeHistoryByQuotaCommand({
+            ServiceCode: serviceCode,
+            QuotaCode: quotaCode,
+            Status: status,
+            ...(nextToken ? { NextToken: nextToken } : {}),
+          }),
+        );
+        if (
+          (answer.RequestedQuotas ?? []).some(
+            (r) => typeof r.DesiredValue === 'number' && r.DesiredValue >= desiredValue,
+          )
+        ) {
+          return true;
+        }
+        nextToken = answer.NextToken ?? undefined;
+      } while (nextToken);
+    }
+    return false;
+  }
+
   return {
     async findOrganizationAccount(name) {
       const orgs = await organizations();
@@ -1628,10 +1673,13 @@ export function createAwsManagementApi(
       // the raise is filed (MOTIR-12011).
       const applied = await appliedQuotaValue(quotas, serviceCode, quotaCode);
       if (applied !== null && applied >= desiredValue) {
-        return { filed: false, pending: false };
+        return { filed: false, pending: false, decided: false };
       }
       if (await openQuotaRequest(quotas, serviceCode, quotaCode)) {
-        return { filed: false, pending: true };
+        return { filed: false, pending: true, decided: false };
+      }
+      if (await decidedQuotaRaise(quotas, serviceCode, quotaCode, desiredValue)) {
+        return { filed: false, pending: false, decided: true };
       }
       try {
         await call(
@@ -1651,9 +1699,9 @@ export function createAwsManagementApi(
         ) {
           throw err;
         }
-        return { filed: false, pending: true };
+        return { filed: false, pending: true, decided: false };
       }
-      return { filed: true, pending: true };
+      return { filed: true, pending: true, decided: false };
     },
 
     async readQuotaStatus(credentials, regionId, quota) {
