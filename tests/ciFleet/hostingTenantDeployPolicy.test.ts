@@ -395,6 +395,26 @@ describe('the tenant deploy policy — the load balancer (MOTIR-11878)', () => {
     }
   });
 
+  it('tags a listener rule on create and re-tags it, each under its tag condition (MOTIR-12798)', () => {
+    const rule = elb('listener-rule/app/motir-*/*');
+    const create = ALLOWS.find((s) => s.Sid === 'LoadBalancingRuleTagCreate')!;
+    expect(list(create.Action)).toEqual(['elasticloadbalancing:AddTags']);
+    expect(list(create.Resource)).toEqual([rule]);
+    expect(tagKeys(create)).toEqual([REQUEST_TAG]);
+    const change = ALLOWS.find((s) => s.Sid === 'LoadBalancingRuleTagChange')!;
+    expect(list(change.Action)).toEqual([
+      'elasticloadbalancing:AddTags',
+      'elasticloadbalancing:RemoveTags',
+    ]);
+    expect(list(change.Resource)).toEqual([rule]);
+    expect(tagKeys(change)).toEqual([RESOURCE_TAG]);
+    const arnOfRule = `arn:aws:elasticloadbalancing:${TENANT_ACCOUNT_REGION}:111122223333:listener-rule/app/motir-net/abc/def`;
+    expect(grantedOn('elasticloadbalancing:AddTags', arnOfRule)).toBe(true);
+    expect(grantedOn('elasticloadbalancing:AddTags', arnOfRule.replace('motir-net', 'other'))).toBe(
+      false,
+    );
+  });
+
   it('names the load balancer, listener, rule and target group ARNs one by one', () => {
     for (const sid of ['LoadBalancingCreate', 'LoadBalancingChange']) {
       expect(list(ALLOWS.find((s) => s.Sid === sid)!.Resource), sid).toEqual([
