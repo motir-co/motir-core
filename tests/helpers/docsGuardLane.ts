@@ -149,6 +149,12 @@ export const DOCS_GUARD_SPECS = [
   // than §4b. Merged at 10:10 on the day the card was filed (MOTIR-4253,
   // #2606), so it was not in the tree the card measured.
   'tests/theme/immersiveShellChrome.test.ts',
+  // ── tests/hosting/ — the AWS deploy check's ECS Exec wrapper (MOTIR-12800) ─
+  // Reads `docs/hosting/aws-deploy-check.md` and fails when its `check()`
+  // wrapper stops keeping the session alive. A function destroy runs past
+  // Session Manager's 20-minute idle timeout, so without the keepalive the step
+  // dies part-way. Imports nothing from `lib/`.
+  'tests/hosting/awsDeployCheckDoc.test.ts',
 ] as const;
 
 /**
