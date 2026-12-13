@@ -143,11 +143,24 @@ export PROJECT="<project key>"
 check() {
   aws ecs execute-command --region us-east-1 --cluster motir-core --task "$TASK" \
     --container worker --interactive \
-    --command "sh -c '$HOSTING node /app/hosting/deploy-check.mjs $* $CHECK'"
+    --command "sh -c '$HOSTING node /app/hosting/deploy-check.mjs $* $CHECK'" \
+    < <(while sleep 60; do printf '\n'; done)
 }
 ```
 
 `CHECK` is set per shape, by step 1, from the id `repository` prints.
+
+**The last line of `check()` keeps the session alive, and a long step needs it.**
+Session Manager ends an ECS Exec session after **20 minutes without client
+input**. What the step prints does not count, and the step's process dies with
+the session. A function `destroy` waits out the release stack's delete (Lambda
+releases its VPC network interfaces slowly) and then the Aurora delete (about 20
+minutes on its own). Without input it is cut off part-way: the release is gone,
+the database is left behind, and the usage is never printed (MOTIR-12800). The
+loop sends a newline every minute, which the step ignores. It is a process
+substitution, not a pipe, so `check` returns as soon as the step ends. The loop
+itself lingers until its next write, at most a minute, so a `check … | tee`
+waits that long before it closes. Leave it in place for every step.
 
 `check <step> [flags]` runs one step in the task. ECS Exec does not return the
 remote exit code, so **read the last line**: `deploy-check exit 0` is success,
@@ -314,7 +327,12 @@ check destroy --shape function
 Prints the usage, its `compute` (`lambda` GB-seconds or `fargate` vCPU- and
 GB-seconds), then no releases, then `repository … outcome: removed` — the
 check's repository and its GitHub repository are gone. Needs the database, the
-management role and GitHub.
+management role and GitHub. It prints nothing until the release stack is
+deleted, and on the function shape that alone took more than 20 minutes on
+staging, before the 20-minute Aurora delete. That is why `check()` keeps its
+session alive (above). If a `destroy` is cut off anyway, run it again: it
+finishes what is left, but it can no longer print the usage of a release that is
+already gone.
 
 Repeat from step 1 with `--shape container`. State lives in the account, not in
 the task, so any running worker task can take any step.
