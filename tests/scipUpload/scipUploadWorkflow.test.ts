@@ -35,7 +35,13 @@ const workflow = parse(source) as {
   permissions: Record<string, string>;
   jobs: Record<
     string,
-    { 'runs-on': string; 'timeout-minutes': number; if?: string; steps: Step[] }
+    {
+      'runs-on': string;
+      'timeout-minutes': number;
+      if?: string;
+      concurrency?: { group: string; 'cancel-in-progress': boolean };
+      steps: Step[];
+    }
   >;
 };
 const call = workflow.on['workflow_call']!;
@@ -150,5 +156,13 @@ describe('the reusable SCIP upload workflow', () => {
   it('runs on the runner seam with a bounded job', () => {
     expect(job['runs-on']).toBe("${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}");
     expect(job['timeout-minutes']).toBeGreaterThan(1800 / 60);
+  });
+
+  it('serialises uploads per caller repository, ref and root, never cancelling a running one (MOTIR-12839)', () => {
+    expect(job.concurrency).toEqual({
+      group: 'scip-upload-${{ github.repository }}-${{ github.ref }}-${{ inputs.root }}',
+      'cancel-in-progress': false,
+    });
+    expect(source).toContain('never finish on a busy branch');
   });
 });
