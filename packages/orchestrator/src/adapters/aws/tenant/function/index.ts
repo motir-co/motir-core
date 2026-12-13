@@ -23,7 +23,12 @@ import {
   type ReleaseVariableSplit,
 } from '../releaseTemplate';
 import { renderFunctionTemplate, splitReleaseVariables } from './environment';
-import { FunctionUsageReadError, NoPreviousFunctionVersionError } from './errors';
+import {
+  FunctionAliasSettleFailedError,
+  FunctionAliasSettleTimeoutError,
+  FunctionUsageReadError,
+  NoPreviousFunctionVersionError,
+} from './errors';
 import { FUNCTION_DURATION_METRIC, functionComputeUsage } from './usage';
 
 // THE FUNCTION SHAPE (MOTIR-10008, to MOTIR-5769 §4 "AWS functions"): a release
@@ -56,7 +61,11 @@ import { FUNCTION_DURATION_METRIC, functionComputeUsage } from './usage';
 //   3. the stack is applied with that hash, which publishes a version when the
 //      image or any variable changed and moves `live` to it;
 //   4. `live` is put on the stack's version even when the apply changed nothing,
-//      so a deploy after a rollback makes the stack's release live again.
+//      so a deploy after a rollback makes the stack's release live again;
+//   5. the alias is waited on until it has SETTLED (MOTIR-12793): an alias that
+//      carries provisioned concurrency, moved to another version, keeps sending
+//      all of its traffic to the version it left until the concurrency on the new
+//      one is ready, which takes minutes. A rollback waits on it the same way.
 //
 // The PREVIOUS version needs no state of its own (`previousReleaseNumber`).
 
@@ -69,11 +78,19 @@ export * from './health';
 /** The alias the function URL and provisioned concurrency hang off. */
 export const LIVE_ALIAS = 'live';
 
-/** What a release's identity is built from. */
+const SETTLE_TIMEOUT_MS = 30 * 60_000;
+const SETTLE_POLL_MS = 10_000;
+
+/** What a release's identity is built from, and the clock the wait on `live`
+ *  to settle runs on (real time when absent). */
 export interface FunctionReleaseTarget {
   readonly account: TenantAccountContext;
   readonly repositoryId: string;
   readonly environment: HostingEnvironment;
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly now?: () => Date;
+  readonly timeoutMs?: number;
+  readonly pollMs?: number;
 }
 
 export interface DeployFunctionReleaseInput extends FunctionReleaseTarget {
@@ -229,6 +246,53 @@ async function dropUnreleasedVersions(
   }
 }
 
+type AliasSettling = 'settled' | 'settling' | 'failed';
+
+/**
+ * Whether `live` serves `version` and nothing else (MOTIR-12793): it points at
+ * `version`, no other version is sent a share of its traffic, and the
+ * provisioned concurrency on it — when the app has any — is READY. An alias
+ * moved while it carries provisioned concurrency routes everything to the
+ * version it left until the allocation finishes, so a move that has returned is
+ * not yet a release that is live.
+ */
+async function aliasSettling(
+  account: TenantAccountContext,
+  appRef: string,
+  version: string,
+): Promise<AliasSettling> {
+  const { lambda } = account.clients;
+  const provisioned = await lambda.getProvisionedConcurrency(appRef, LIVE_ALIAS);
+  if (provisioned === 'FAILED') return 'failed';
+  const routing = await lambda.getAliasRouting(appRef, LIVE_ALIAS);
+  const routed =
+    routing !== null &&
+    routing.version === version &&
+    Object.keys(routing.additionalVersionWeights).length === 0;
+  return routed && (provisioned === null || provisioned === 'READY') ? 'settled' : 'settling';
+}
+
+/** Wait until `live` serves `version` alone, or fail with a typed error. */
+async function waitForAliasToSettle(
+  target: FunctionReleaseTarget,
+  appRef: string,
+  version: string,
+  operation: string,
+): Promise<void> {
+  const now = target.now ?? (() => new Date());
+  const sleep = target.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const deadline = now().getTime() + (target.timeoutMs ?? SETTLE_TIMEOUT_MS);
+  for (;;) {
+    const settling = await aliasSettling(target.account, appRef, version);
+    if (settling === 'settled') return;
+    if (settling === 'failed') throw new FunctionAliasSettleFailedError(operation, appRef);
+    if (now().getTime() >= deadline) {
+      throw new FunctionAliasSettleTimeoutError(operation, appRef);
+    }
+    await sleep(target.pollMs ?? SETTLE_POLL_MS);
+  }
+}
+
 function releaseTags(account: TenantAccountContext, repositoryId: string) {
   return { [TAG_ORGANIZATION]: account.organizationId, [TAG_REPOSITORY]: repositoryId };
 }
@@ -316,6 +380,8 @@ export async function deployFunctionRelease(
   if ((await lambda.getAlias(appRef, LIVE_ALIAS)) !== liveVersion) {
     await lambda.updateAlias(appRef, LIVE_ALIAS, liveVersion);
   }
+  // 5. Not done while Lambda still routes to the release this one replaced.
+  await waitForAliasToSettle(input, appRef, liveVersion, 'deploy');
   const versions = releasedFunctionVersions(
     await lambda.listVersions(appRef),
     liveVersion,
@@ -374,6 +440,11 @@ export async function describeFunctionRelease(
         : version === 'pending'
           ? 'deploying'
           : 'unhealthy';
+    // A version that is healthy but is not yet the only one `live` serves is
+    // still being deployed to (MOTIR-12793).
+    if (state === 'healthy' && (await aliasSettling(target.account, appRef, live)) === 'settling') {
+      state = 'deploying';
+    }
   }
   return {
     state,
@@ -383,7 +454,8 @@ export async function describeFunctionRelease(
   };
 }
 
-/** Point `live` back at the previous version: no image, no stack apply. */
+/** Point `live` back at the previous version: no image, no stack apply. Returns
+ *  once `live` serves it alone (MOTIR-12793). */
 export async function rollbackFunctionRelease(
   target: FunctionReleaseTarget,
 ): Promise<FunctionRelease> {
@@ -402,6 +474,7 @@ export async function rollbackFunctionRelease(
   const previous = previousFunctionVersion(versions, live);
   if (previous === null) throw new NoPreviousFunctionVersionError(appRef);
   await lambda.updateAlias(appRef, LIVE_ALIAS, previous);
+  await waitForAliasToSettle(target, appRef, previous, 'rollback');
   return {
     appRef,
     stackName,

@@ -575,6 +575,9 @@ export interface FakeFunction {
   stackDescription: string | null;
   /** Where `live` points, which a rollback moves outside the stack. */
   alias: string | null;
+  /** The versions `live` still routes to while the concurrency on a version it
+   *  was just moved to is not ready (MOTIR-12793). */
+  aliasWeights: Record<string, number>;
   /** The function's own IAM-auth URL. */
   readonly url: string;
   /** Its front door's public URL (MOTIR-10129), the one a forwarder reaches. */
@@ -602,7 +605,9 @@ export interface FakeTenantLambda extends TenantLambda {
     version: string,
     facts: Partial<Omit<TenantFunctionVersion, 'state'>>,
   ): void;
-  /** The provisioned-concurrency status on an alias; none unless set. */
+  /** The provisioned-concurrency status on an alias; none unless set. Setting
+   *  `READY` also ends the routing to the version the alias was moved off
+   *  (MOTIR-12793). */
   setProvisioned(functionName: string, alias: string, status: string | null): void;
   failAt(operation: FakeLambdaOperation, n: number, when?: 'before' | 'after'): void;
   /** What the release stack does to the function when it settles: create it,
@@ -676,6 +681,8 @@ export function createFakeTenantLambda(accountId: string, region: string): FakeT
     setProvisioned(functionName, alias, status) {
       if (status === null) provisioned.delete(`${functionName}:${alias}`);
       else provisioned.set(`${functionName}:${alias}`, status);
+      const fn = functions.get(functionName);
+      if (fn && status !== 'IN_PROGRESS') fn.aliasWeights = {};
     },
     failAt: (operation, n, when) => counter.failAt(operation, n, when),
 
@@ -691,6 +698,7 @@ export function createFakeTenantLambda(accountId: string, region: string): FakeT
           stackVersion: null,
           stackDescription: null,
           alias: null,
+          aliasWeights: {},
           url: `https://${id}.lambda-url.${region}.on.aws/`,
           frontDoorUrl: `https://${idOf(`${name}:${generation}:front-door`)}.lambda-url.${region}.on.aws/`,
           frontDoorVersions: [],
@@ -715,7 +723,10 @@ export function createFakeTenantLambda(accountId: string, region: string): FakeT
         fn.stackVersion = version;
         fn.stackDescription = description;
       }
+      // The stack's alias update waits for the concurrency to be ready.
       fn.alias = fn.stackVersion;
+      fn.aliasWeights = {};
+      if (provisioned.has(`${name}:live`)) provisioned.set(`${name}:live`, 'READY');
       return {
         ...outputs,
         FunctionUrl: fn.url,
@@ -729,11 +740,25 @@ export function createFakeTenantLambda(accountId: string, region: string): FakeT
 
     getAlias: (functionName) =>
       call('getAlias', functionName, () => functions.get(functionName)?.alias ?? null),
-    updateAlias: (functionName, _alias, version) =>
+    updateAlias: (functionName, alias, version) =>
       call('updateAlias', functionName, () => {
         const fn = functions.get(functionName);
         if (!fn || !fn.versions.has(version)) throw missing();
+        // An alias that carries provisioned concurrency keeps sending all of its
+        // traffic to the version it leaves until the concurrency on the new one
+        // is READY (MOTIR-12793) — which `setProvisioned(…, 'READY')` stands for.
+        const key = `${functionName}:${alias}`;
+        if (provisioned.has(key) && fn.alias !== null && fn.alias !== version) {
+          fn.aliasWeights = { [fn.alias]: 1 };
+          provisioned.set(key, 'IN_PROGRESS');
+        }
         fn.alias = version;
+      }),
+    getAliasRouting: (functionName) =>
+      call('getAliasRouting', functionName, () => {
+        const fn = functions.get(functionName);
+        if (!fn?.alias) return null;
+        return { version: fn.alias, additionalVersionWeights: { ...fn.aliasWeights } };
       }),
     deleteVersion: (functionName, version) =>
       call('deleteVersion', functionName, () => {
