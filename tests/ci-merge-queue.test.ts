@@ -318,6 +318,11 @@ const PUSH_LANE = [
   // list also measures is not materially widened — `build` remains the pole.
   'docs-guards',
   'build',
+  // The precise-index upload (MOTIR-12841). It runs ONLY on a push (its `if:` says
+  // so), because the code graph ingests the index of a merged commit; it is not a
+  // verification of the change, and being a `uses:` job it holds no job of this
+  // lane back: `ci-complete` waits for it, nothing waits on it.
+  'scip',
 ];
 /**
  * …and the subset that verifies a BYPASSED merge — the three jobs the retired

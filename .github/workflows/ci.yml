@@ -2117,6 +2117,78 @@ jobs:
     with:
       publish: false
 
+  # ── The precise index, built and uploaded from here (MOTIR-12841) ─────────
+  # The code graph ingests this repository's SCIP index from THIS job instead of
+  # building it on its own precise worker: the build (about 20 minutes for the
+  # pnpm workspace, on every merge) no longer shares the code graph database's
+  # disk budget, and an upload wins over the worker's run of the same commit and
+  # root — the worker holds a CI-delivered target up to 30 minutes and skips it
+  # once the upload is in (MOTIR-12376).
+  #
+  # A thin caller of the shared `scip-upload.yml` (the one the starters call as
+  # `@main`; here by path, so a commit uploads with the very script it carries, and
+  # the one-upload-at-a-time `concurrency` group of MOTIR-12839 holds), once per root the code graph plans for this repository. Every decision —
+  # default branch or not, is the repository set up, what an answer means — is
+  # that workflow's script's. Until the repository's credential and settings are
+  # installed (`MOTIR_SCIP_UPLOAD_TOKEN` secret, `MOTIR_CODEGRAPH_REPOSITORY_ID`
+  # and `MOTIR_CODEGRAPH_UPLOAD_URL` variables) each leg ends green with
+  # `skipped: not configured for SCIP upload`.
+  #
+  # ONLY on a push to `main`: a pull request or a merge-queue entry never reaches
+  # this job (the `if:` below), so no runner is taken and pull-request CI is not
+  # slowed. `ci-complete` still lists it: a skipped need is satisfied, a failed
+  # upload on `main` is not.
+  #
+  # `uses:` jobs take no `timeout-minutes`: the called workflow's job carries the
+  # 60-minute ceiling (indexing plus its 30-minute ingest wait).
+  scip:
+    name: SCIP index (${{ matrix.root }})
+    if: ${{ github.event_name == 'push' }}
+    permissions:
+      contents: read
+    strategy:
+      # One root's failure must not hide another's upload.
+      fail-fast: false
+      matrix:
+        include:
+          # The pnpm workspace root — the long one. `--pnpm-workspaces` indexes every
+          # workspace package, as the code graph's own emit step does at this root; the
+          # heap cap keeps the indexer inside a runner's memory. The install is the
+          # jobs' own (corepack from `packageManager`, the frozen lockfile, the
+          # generated Prisma client, so its types resolve).
+          - root: .
+            index-command: |
+              set -euo pipefail
+              export HUSKY=0 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+              corepack enable
+              pnpm install --frozen-lockfile
+              pnpm prisma generate
+              NODE_OPTIONS=--max-old-space-size=8192 \
+                npx --yes @sourcegraph/scip-typescript@0.6.2 index --pnpm-workspaces --infer-tsconfig --output index.scip
+          # The host agent: no lockfile, no dependency (Node built-ins only), a
+          # tsconfig of its own.
+          - root: infra/hoster-host-agent
+            index-command: |
+              set -euo pipefail
+              npm install --no-audit --no-fund
+              npx --yes @sourcegraph/scip-typescript@0.6.2 index --infer-tsconfig --output index.scip
+          # The AWS fixture app: plain JavaScript (.mjs) with two dependencies and no
+          # tsconfig, so the indexer is given one that allows JavaScript and leaves
+          # installed packages out.
+          - root: tests/fixtures/hosting/aws-fixture-app
+            index-command: |
+              set -euo pipefail
+              npm install --no-audit --no-fund
+              printf '%s\n' '{"compilerOptions":{"allowJs":true},"exclude":["node_modules"]}' > tsconfig.json
+              npx --yes @sourcegraph/scip-typescript@0.6.2 index --output index.scip
+    uses: ./.github/workflows/scip-upload.yml
+    with:
+      indexer: scip-typescript
+      root: ${{ matrix.root }}
+      node-version: '22'
+      index-command: ${{ matrix.index-command }}
+    secrets: inherit
+
   # ── The one required status check on `main` (MOTIR-2008) ──────────────────
   # `protect-main` (ruleset 17227448) requires exactly ONE context: `CI complete`.
   # Everything above is gated THROUGH this job rather than by name, because
@@ -3623,6 +3695,7 @@ jobs:
         e2e-at-scale,
         sandbox,
         runner-image,
+        scip,
       ]
     runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
     # Observed <0.1 min → 10 (the short-job floor). It reads the `needs`
