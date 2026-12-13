@@ -21,7 +21,7 @@ const doc = readFileSync(join(ROOT, DOC), 'utf8');
 /** The body of the `check() { … }` shell function in the doc's fenced blocks. */
 function checkFunction(markdown: string): string | null {
   const match = /^check\(\) \{\n([\s\S]*?)^\}$/m.exec(markdown);
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 }
 
 /** Session Manager's default idle timeout, in seconds. */
