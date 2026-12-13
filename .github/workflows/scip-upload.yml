@@ -45,6 +45,15 @@
 # So the secret is not `required`: its absence is a state the script reads. The
 # repository id WITHOUT the secret still fails the job, naming the missing secret.
 #
+# One upload at a time per repository, branch and root (MOTIR-12839): the job's
+# `concurrency` group is built from the CALLER's repository and ref (in a called
+# workflow the `github` context is the caller's) plus the `root` input, so a merge
+# that lands while an earlier one is still indexing waits for it, and a third queued
+# meanwhile replaces the waiting one — the newest wins, the rule the code graph applies
+# to its own precise runs (`enqueueScipRun`). Different roots or repositories never
+# share a group. `cancel-in-progress` is false on purpose: an upload cancelled on every
+# merge would never finish on a busy branch, so a running upload always runs to its end.
+#
 # Every request goes to the code graph host and nowhere else: the file never passes
 # through Motir.
 
@@ -107,6 +116,9 @@ permissions:
 jobs:
   upload:
     name: Upload the SCIP index
+    concurrency:
+      group: scip-upload-${{ github.repository }}-${{ github.ref }}-${{ inputs.root }}
+      cancel-in-progress: false
     runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
     # Indexing plus `wait-seconds` (30 min by default) for the ingest. No healthy run
     # is on record yet: 60 minutes is the stated floor — the default wait with as
