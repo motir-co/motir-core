@@ -5,19 +5,20 @@ Design reference for the `auth` area: the signed-out surfaces served from
 (`/device`, `/unsubscribe/filter-subscription`) that joined the group after this
 asset was drawn.
 
-| Surface                               | Asset                                                            | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Auth 2.0**                          | **`auth-screens.pen`** (Pencil source)                           | Twelve artboards — five desktop screens, three desktop states, four mobile. Exported as `01-signin-desktop.png` … `12-reset-request-mobile.png`, one PNG per artboard. **Gates Story 1.1** (auth).                                                                                                                                                                                                                                                         |
-| **2FA challenge**                     | **`two-factor-challenge.mock.html`** (HTML mock)                 | The second-factor step between the password and the session (Story 8.11 · MOTIR-1216): the six-digit field, the two fallbacks, remember-this-device, and the three refusals. The area's FIRST HTML mock — built from shipped code, not from the artboards. **Gates MOTIR-1221.**                                                                                                                                                                           |
-| **Passkey sign-in**                   | **`passkey-sign-in.mock.html`** (HTML mock)                      | The one control Story 8.12 (MOTIR-1214 · MOTIR-3609) adds to the signed-out card: **Sign in with a passkey**, on the EMAIL step, beside the Google button and before the password. A passkey sign-in mints a session directly, so it never reaches the password step and never reaches `TwoFactorChallenge`. **Gates MOTIR-3613**; the account-side half is `../settings/passkeys.mock.html`.                                                              |
-| **2FA required**                      | **`two-factor-required.mock.html`** (HTML mock)                  | The screen a member without a second factor meets once their organization or workspace starts REQUIRING one (Story 8.13 · MOTIR-3643): who is asking, the three ways to satisfy it, the mounted enrolment surface, the return to where they were going, and the way out. Signed IN but held — it wears the `(auth)` frame precisely so nothing else is reachable. **Gates MOTIR-3648**; the admin-facing half is `../org-admin/security-policy.mock.html`. |
-| **Legal agreement**                   | **`legal-agreement.mock.html`** (HTML mock)                      | Two surfaces, one agreement (Story 8.4 · MOTIR-3679): the notice at the sign-up card's FOOT — on BOTH steps, because `Continue with Google` creates an account from step 1 and never saw the old one — and the re-consent interstitial a material change holds a signed-in reader on. **Gates MOTIR-1135**; for the agreement element it SUPERSEDES `03-signup-desktop.png`, and for everything else on that screen it does not.                           |
-| **OAuth consent**                     | **`oauth-consent.mock.html`** (HTML mock)                        | The page an MCP client’s browser redirect lands on (Story MOTIR-6973 · MOTIR-6980): the app asking and where it returns, one workspace, all projects or one, the grant in the token picker’s columns, Approve / Deny, and the signed-out, no-workspace, invalid-request, approved and denied states. **Gates MOTIR-6985.** See § OAuth consent.                                                                                                            |
-| **OAuth consent — pinned action bar** | **`oauth-consent--sticky-actions.mock.html`** (HTML mock, delta) | MOTIR-7379: the consent card widens to 64rem in two panes, and the summary + Deny + Approve and connect move into a bar pinned to the bottom of the viewport. Amends § OAuth consent. **Gates MOTIR-7380.** See § OAuth consent — the pinned action bar.                                                                                                                                                                                                   |
-| **Language control**                  | **`auth-frame--language-control.mock.html`** (HTML mock, delta)  | MOTIR-7746: one language `Combobox` in the `(auth)` frame's top-right corner, on the wash and outside the card, so every signed-out route inherits it at zero card height — rest, open (the eleven endonyms), switched, pending, failed, sign-up, invite arrival, `/device` signed out and wide confirm, mobile, dark. Amends § The frame every screen inherits. **Gates the build card.** See § The language control on the signed-out frame.             |
-| **Gateway arrival**                   | **`sign-in--gateway-arrival.mock.html`** (HTML mock, delta)      | Sign-in and sign-up for a person who pressed "Continue with Motir" on the gateway's website: the destination, the gateway heading and line, the link between the pages in that line, the way back on every step and two-factor view, the logo without its link, phone width, the way in and the two ways out. Amends §§ 01, 02, 03 and The frame every screen inherits. See § Sign-in and sign-up for a person arriving from Motir Gateway.                |
-| CLI hand-off                          | `../cli-connect/cli-connect.mock.html`                           | `/device` and the banner it adds to the sign-in card. Drawn later, in its own area — this file does not re-specify it.                                                                                                                                                                                                                                                                                                                                     |
-| Brand lockup                          | `../brand/brand-mark.mock.html` §7b                              | The `BrandMark` the `(auth)` card renders top-left. Supersedes this asset's "P" tile (see the ledger below).                                                                                                                                                                                                                                                                                                                                               |
+| Surface                               | Asset                                                            | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Auth 2.0**                          | **`auth-screens.pen`** (Pencil source)                           | Twelve artboards — five desktop screens, three desktop states, four mobile. Exported as `01-signin-desktop.png` … `12-reset-request-mobile.png`, one PNG per artboard. **Gates Story 1.1** (auth).                                                                                                                                                                                                                                                                                             |
+| **2FA challenge**                     | **`two-factor-challenge.mock.html`** (HTML mock)                 | The second-factor step between the password and the session (Story 8.11 · MOTIR-1216): the six-digit field, the two fallbacks, remember-this-device, and the three refusals. The area's FIRST HTML mock — built from shipped code, not from the artboards. **Gates MOTIR-1221.**                                                                                                                                                                                                               |
+| **Passkey sign-in**                   | **`passkey-sign-in.mock.html`** (HTML mock)                      | The one control Story 8.12 (MOTIR-1214 · MOTIR-3609) adds to the signed-out card: **Sign in with a passkey**, on the EMAIL step, beside the Google button and before the password. A passkey sign-in mints a session directly, so it never reaches the password step and never reaches `TwoFactorChallenge`. **Gates MOTIR-3613**; the account-side half is `../settings/passkeys.mock.html`.                                                                                                  |
+| **2FA required**                      | **`two-factor-required.mock.html`** (HTML mock)                  | The screen a member without a second factor meets once their organization or workspace starts REQUIRING one (Story 8.13 · MOTIR-3643): who is asking, the three ways to satisfy it, the mounted enrolment surface, the return to where they were going, and the way out. Signed IN but held — it wears the `(auth)` frame precisely so nothing else is reachable. **Gates MOTIR-3648**; the admin-facing half is `../org-admin/security-policy.mock.html`.                                     |
+| **Legal agreement**                   | **`legal-agreement.mock.html`** (HTML mock)                      | Two surfaces, one agreement (Story 8.4 · MOTIR-3679): the notice at the sign-up card's FOOT — on BOTH steps, because `Continue with Google` creates an account from step 1 and never saw the old one — and the re-consent interstitial a material change holds a signed-in reader on. **Gates MOTIR-1135**; for the agreement element it SUPERSEDES `03-signup-desktop.png`, and for everything else on that screen it does not.                                                               |
+| **OAuth consent**                     | **`oauth-consent.mock.html`** (HTML mock)                        | The page an MCP client’s browser redirect lands on (Story MOTIR-6973 · MOTIR-6980): the app asking and where it returns, one workspace, all projects or one, the grant in the token picker’s columns, Approve / Deny, and the signed-out, no-workspace, invalid-request, approved and denied states. **Gates MOTIR-6985.** See § OAuth consent.                                                                                                                                                |
+| **OAuth consent — pinned action bar** | **`oauth-consent--sticky-actions.mock.html`** (HTML mock, delta) | MOTIR-7379: the consent card widens to 64rem in two panes, and the summary + Deny + Approve and connect move into a bar pinned to the bottom of the viewport. Amends § OAuth consent. **Gates MOTIR-7380.** See § OAuth consent — the pinned action bar.                                                                                                                                                                                                                                       |
+| **Language control**                  | **`auth-frame--language-control.mock.html`** (HTML mock, delta)  | MOTIR-7746: one language `Combobox` in the `(auth)` frame's top-right corner, on the wash and outside the card, so every signed-out route inherits it at zero card height — rest, open (the eleven endonyms), switched, pending, failed, sign-up, invite arrival, `/device` signed out and wide confirm, mobile, dark. Amends § The frame every screen inherits. **Gates the build card.** See § The language control on the signed-out frame.                                                 |
+| **Gateway arrival**                   | **`sign-in--gateway-arrival.mock.html`** (HTML mock, delta)      | Sign-in and sign-up for a person who pressed "Continue with Motir" on the gateway's website: the destination, the gateway heading and line, the link between the pages in that line, the way back on every step and two-factor view, the logo without its link, phone width, the way in and the two ways out. Amends §§ 01, 02, 03 and The frame every screen inherits. See § Sign-in and sign-up for a person arriving from Motir Gateway.                                                    |
+| **Filing line**                       | **`auth-frame--filing-line.mock.html`** (HTML mock, delta)       | The filing line: one row under the card at the page's foot that shows the mainland copy's ICP number and, once approved, its public security (MPS) number, each linked to its registry; nothing at all when neither is set. Sign-in, sign-up, `/device` (signed out and the wide confirm step), the OAuth consent screen, phone, dark, the four states, the link states, and the placement that lost. Amends § The frame every screen inherits. See § The filing line on the signed-out frame. |
+| CLI hand-off                          | `../cli-connect/cli-connect.mock.html`                           | `/device` and the banner it adds to the sign-in card. Drawn later, in its own area — this file does not re-specify it.                                                                                                                                                                                                                                                                                                                                                                         |
+| Brand lockup                          | `../brand/brand-mark.mock.html` §7b                              | The `BrandMark` the `(auth)` card renders top-left. Supersedes this asset's "P" tile (see the ledger below).                                                                                                                                                                                                                                                                                                                                                                                   |
 
 `auth-screens.pen` is a **legacy Pencil source** — one of the fourteen `.pen`
 files still in the tree, and this area holds no HTML mock beside it. New assets
@@ -2292,3 +2293,209 @@ Building the pages, translating the words, carrying the sign-in request between 
 what the way back sends to the gateway. The password reset pages and the two-factor set-up screen
 keep their shipped look. A person already signed in to Motir, and a suspended person, see no new
 Motir page.
+
+---
+
+## The filing line on the signed-out frame
+
+**Asset:** `auth-frame--filing-line.mock.html` (HTML mock, a DELTA, 16 panels). **Amends** § _The
+frame every screen inherits_ and builds on § _The language control on the signed-out frame_: the
+`(auth)` frame in `app/(auth)/layout.tsx` gains ONE element, **the filing line**, so every route in
+the group inherits it the way it inherits the lockup and the language control. Neither that
+section, its mock, nor any other asset in this area is edited. The card, the lockup, the language
+control and the HeroWaves lines are not redrawn.
+
+**What it is.** A site served from mainland China must show its ICP filing number at the foot of
+its homepage, linked to the MIIT registry, and, once the public security filing is approved, its
+MPS number at the foot too, with the MPS emblem, linked to the MPS registry. The mainland copy's
+front page is the signed-out frame (the signed-out root redirects to `/sign-in`), so the line lives
+in the frame. The global copy has no filing and the line draws nothing there. The numbers in every
+panel are **placeholders in the official forms** (`浙ICP备12345678号-1`,
+`浙公网安备33010602000001号`); the real ones are configuration, never design.
+
+### The elements, each named once
+
+| Name                  | What it is                                                                                          |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| **the filing line**   | `<footer data-filing-line>`, the page's `contentinfo` landmark, one row of the frame                |
+| **the ICP link**      | the ICP number as text, an external-link glyph, opening `https://beian.miit.gov.cn/` in a new tab   |
+| **the MPS link**      | the MPS emblem, the MPS number as text, an external-link glyph, opening `https://beian.mps.gov.cn/` |
+| **the MPS emblem**    | the filing badge image, decorative, 20 × 20 px, before the number                                   |
+| **the external mark** | the 12px lucide `external` glyph after each number, `aria-hidden`                                   |
+
+### Where it sits — the decision, and the numbers that made it
+
+**Chosen: an in-flow row of the frame, under the card, at the foot of the page.** The frame's outer
+`div` keeps everything it has and becomes a two-row grid for the line's sake
+(`grid grid-rows-[1fr_auto] justify-items-center`); `<main>` is `self-center` in row 1, and the
+filing line is row 2, last in the DOM. The page's own padding (`py-12`, `py-8` at `lg` on the wide
+screens) is unchanged, so the line has the page's bottom padding under it. With no line there is no
+row 2, so the frame is the frame that ships today.
+
+- **Against the card.** The row starts 16px under the card (`pt-4`); where the page is taller than
+  the card needs (sign-in at 1280 × 900) row 1 absorbs the slack and the line rests at the viewport's
+  foot, 37px under the card.
+- **Against the HeroWaves lines.** The Wave is a `canvas` at `-z-10` behind everything (`Background`),
+  decorative, gathering its lines around `#auth-card` and thinning toward the page edges. The line
+  is in front of it and takes no part in it. The ink is chosen to hold on the wash alone, so the
+  lines add nothing it has to survive.
+- **Against the page edge.** The line's links end 48px above the bottom of the page on the
+  `py-12` screens and 32px above it on `/device`'s and the consent screen's wide layout at `lg`.
+- **Against the language control.** It is at the other end of the page: the line starts at least
+  **657px** below the control's bottom edge in every desktop panel and at least 751px on the phone.
+  The control still never touches the card (clearance in the tables below).
+
+**What it costs.** Nothing above the line moves except one thing: on a page that does not scroll,
+the card is centred in the space above the line, so it sits **20px higher** than today (sign-in
+1280 × 900: card top 69 against 89). On a page that scrolls — `/device`'s wide confirm step, the
+consent screen, a phone — nothing above the line moves at all; the page grows by the row's height
+(40px for one row, 64px when the line wraps to two) **below the card**.
+
+### Measured
+
+Chromium (Playwright, headless, the sandbox's preinstalled build) against this mock: every frame is
+drawn at its real size, measured, the filing line's element is removed and the grid undone, and it
+is measured again. The harness lived in the run's scratchpad and is not part of the asset. Every
+figure is CSS px. **Δ is with the line minus without it.**
+
+| Screen (panel)                  | Viewport | What is measured                       | With the line | Without     | Δ       |
+| ------------------------------- | -------- | -------------------------------------- | ------------- | ----------- | ------- |
+| **/device wide confirm** (8, 9) | 1366×648 | Approve / Deny end at                  | **665.4**     | 665.4       | **0**   |
+|                                 |          | card top · card bottom                 | 32 · 685.4    | same        | 0       |
+|                                 |          | page height                            | 757.4         | 717.4       | +40     |
+| **OAuth consent** (10, 11)      | 1366×648 | action bar top, first paint            | **567**       | 567         | **0**   |
+|                                 |          | action bar top, at the end of the page | 637.9         | 637.9       | 0       |
+|                                 |          | Approve / Deny end, first paint · end  | 628 · 698.9   | same        | 0       |
+|                                 |          | page height                            | 790.9         | 750.9       | +40     |
+| /sign-in step 1 (1, 2)          | 1280×900 | page height                            | 900           | 900         | 0       |
+|                                 |          | card top                               | 69            | 89          | −20     |
+| /sign-up step 1, Deutsch (3, 4) | 1280×900 | page height · card top                 | 900 · 62.3    | 900 · 82.3  | 0 · −20 |
+| /device signed out (6, 7)       | 1280×900 | page height · card top                 | 900 · 168.3   | 900 · 188.3 | 0 · −20 |
+| /sign-in after 日本語 (5)       | 1280×900 | page height (a scrolling page)         | 948           | 908         | +40     |
+| /sign-in, phone (12)            | 375×812  | page height, ICP only                  | 867           | 827         | +40     |
+|                                 |          | page height, ICP + MPS (two rows)      | 891           | 827         | +64     |
+| /sign-in, dark (13)             | 1280×900 | page height · card top                 | 900 · 69      | 900 · 89    | 0 · −20 |
+
+The claim is the first two rows: **on `/device`'s wide confirm step the Approve / Deny buttons end
+at 665.4px with and without the line, and on the consent screen the pinned action bar sits at the
+same place at first paint and at the end, a difference of 0 for both.** Both pages are taller than
+a 648px viewport already (717.4px and 750.9px; the buttons end below the fold either way, which
+this design neither causes nor fixes), so the line is the last row of a page that scrolls, below
+the fold, and the page grows by the row. The line is **not on screen at first paint** on those two
+screens, and the design does not need it to be.
+
+**Clearance.** At 375 the line is 16px under the card (card bottom 779, links from 795) and the
+control ends at 44px with the card starting at 48 (4px, unchanged). At desktop the line is 16px
+under the card at its closest (the scrolling screens) and 37px at sign-in; the language control
+clears the card by 25px (sign-in, vertically), 221px (`/device` wide, horizontally) and 29px
+(consent, horizontally), all unchanged by the line.
+
+### The placement that lost — out of flow at the page foot
+
+The footer form § _The language control on the signed-out frame_ measured and rejected FOR A
+CONTROL was re-measured for a line, because a line needs neither first paint nor an early tab stop
+(panel 16). Taken out of flow, `absolute bottom-3` under the card, it needs no row and adds no page
+height. It loses on the same two screens, and for the same reason:
+
+| Screen               | Viewport | Page  | Line spans  | Card ends | Result                                                         |
+| -------------------- | -------- | ----- | ----------- | --------- | -------------------------------------------------------------- |
+| /sign-in, phone      | 375×812  | 827   | 767–815     | 779       | **overlaps the card's last 12px** (the line wraps to two rows) |
+| /device wide confirm | 1366×648 | 717.4 | 681.4–705.4 | 685.4     | **overlaps the card by 4px**, and starts below the fold        |
+
+The page's bottom padding (48px on the phone, 32px on `/device`) is smaller than the line (48px on
+a phone, 24px plus any gap on `/device`), so the only fix is to add space for it, which is the row.
+An in-flow row also cannot overlap anything by construction, at any locale or zoom. The card's
+`:has()` rules and the `data-auth-wide` widening need no change.
+
+### Content
+
+- **The ICP link** is first, **the MPS link** second: the order the filings are obtained in, so the
+  line grows to the right and the ICP link is never displaced. Each stands alone: **MPS only** draws
+  the MPS link alone and **neither** draws nothing.
+- **No separator glyph and no visible label.** The links are separated by 8px of gap plus their own
+  4px padding on each side; a glyph would be read aloud and would hang on a wrapped row. A visible
+  label ("ICP no.") would be words the regulator does not ask for, and the line is identical in
+  every locale. At 375 the two links do not fit one 327px row (146px + 220px), so they wrap to
+  **two centred rows, ICP above MPS**, with no row gap.
+- **The numbers are shown exactly as issued**, in Chinese characters, in every locale, on a span
+  with `lang="zh-Hans"`. They are data and never go through translation.
+- **The MPS emblem** is the badge image the public security filing issues with the number, drawn
+  here at **20 × 20px** before the number, as `alt=""`: decorative, so the link takes its name from
+  the number. The panels draw a placeholder glyph of that size, in `--el-text-secondary`, because
+  the real image is the registry's own artwork, supplied with the filing.
+- **Type and colour, all design-system tokens:** `text-xs` (12px / 16px), `--font-sans`; ink
+  **`--el-text-secondary`** (5.64:1 on the light wash, 5.61:1 on the dark wash, so the text clears
+  AA on the surface it sits on, and `--el-text-muted` and `--el-text-faint` are used nowhere);
+  underline 1px in the text's colour; the external mark in `--el-icon-muted` (3.76:1 light, 5.61:1
+  dark: a graphic, 3:1 is the floor). Each link is a 24px-tall box (`--radius-control`).
+
+### The links
+
+| State         | Text                  | Underline | Other                                               |
+| ------------- | --------------------- | --------- | --------------------------------------------------- |
+| Rest          | `--el-text-secondary` | 1px       | —                                                   |
+| Hover         | `--el-text`           | 2px       | —                                                   |
+| Focus-visible | `--el-text`           | 2px       | 2px `--focus-ring-color` ring on the link's own box |
+
+Each link opens its registry in a **new tab** (`target="_blank"`, `rel="noopener noreferrer"`), which
+is why the external mark is there and why the name says so. The **accessible name** is the number
+followed by the translated suffix, so the MPS link reads _"浙公网安备33010602000001号 (opens in a new
+tab)"_; the emblem and the mark are `aria-hidden`, and the suffix is visually hidden. The footer is
+the page's `contentinfo` landmark with its own name. When neither number is set there is no
+footer, so **no landmark**, no gap and no row: the frame is the frame it is today.
+
+### Copy — the new `auth.filing.*` keys
+
+| Key                         | en                       | zh                     | ja                         | de                                  |
+| --------------------------- | ------------------------ | ---------------------- | -------------------------- | ----------------------------------- |
+| `auth.filing.label`         | `Website filing numbers` | `网站备案信息`         | `サイトの届出番号`         | `Registrierungsnummern der Website` |
+| `auth.filing.opensInNewTab` | `(opens in a new tab)`   | `（在新标签页中打开）` | `（新しいタブで開きます）` | `(öffnet in einem neuen Tab)`       |
+
+Both are owed in all eleven locales. The ja and de strings are illustrations drawn on the board (a
+mock cannot decide a translation); zh follows the catalogue's register. The numbers are not keys.
+
+### Every other route
+
+Every `(auth)` route inherits the line from the one mount in the layout: `/reset-password`,
+`/reset-password/[token]`, `/re-consent`, `/two-factor-required`, `/p/[identifier]/consent`,
+`/unsubscribe/filter-subscription`, `/organization-suspended`, `/preview-access`, and the gateway
+arrival pages. None is redrawn here. Signed-in pages are not drawn: the rule is about the homepage,
+and the signed-out frame is the mainland copy's.
+
+### Panels
+
+| #   | Frame           | What it shows                                                                  |
+| --- | --------------- | ------------------------------------------------------------------------------ |
+| 1–2 | 1280×900        | /sign-in step 1, ICP only, then ICP + MPS                                      |
+| 3–4 | 1280×900        | /sign-up step 1 in Deutsch, ICP only, then ICP + MPS                           |
+| 5   | 1280×900        | /sign-in in 日本語, ICP + MPS (a scrolling page, drawn whole, the fold marked) |
+| 6–7 | 1280×900        | /device signed out, ICP only, then ICP + MPS                                   |
+| 8   | 1366×648        | /device wide confirm, first paint                                              |
+| 9   | 1366 × the page | /device wide confirm, whole page, ICP only and ICP + MPS                       |
+| 10  | 1366×648        | OAuth consent, first paint, the bar pinned                                     |
+| 11  | 1366 × the page | OAuth consent, whole page, ICP only and ICP + MPS                              |
+| 12  | 375 × the page  | Phone sign-in, ICP only and ICP + MPS (two rows)                               |
+| 13  | 1280×900        | Dark, sign-in, ICP + MPS                                                       |
+| 14  | cropped         | The four states: neither, ICP only, both, MPS only                             |
+| 15  | cropped         | Link states: rest, hover, focus-visible, light and dark                        |
+| 16  | 375 · 1366×648  | The placement that lost, with its overlap                                      |
+
+### Per element — primitive, colour, shape
+
+| Element           | Markup                                                               | Colour (`--el-*`)                               | Shape / size                            |
+| ----------------- | -------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------- |
+| the filing line   | `<footer data-filing-line>`, `flex flex-wrap justify-center`, `pt-4` | on `--el-auth-wash`                             | layout only; `gap-x-2`                  |
+| the ICP link      | `<a target="_blank" rel="noopener noreferrer">`                      | `--el-text-secondary` · hover/focus `--el-text` | `h-6 px-1` · `--radius-control` · 12/16 |
+| the MPS link      | the same, emblem first                                               | the same                                        | the same                                |
+| the MPS emblem    | `<img alt="">` (badge)                                               | its own artwork                                 | 20 × 20                                 |
+| the external mark | lucide `ExternalLink`, `aria-hidden`                                 | `--el-icon-muted`                               | 12px                                    |
+| focus ring        | the link's own box                                                   | `--focus-ring-color`                            | 2px                                     |
+
+### Open points
+
+1. **The badge image.** The panels draw a glyph, not the registry's artwork; the build needs the real
+   image from the filing's own materials.
+2. **`/device` and the consent screen already scroll** at 1366×648 (717.4px and 750.9px pages), with or
+   without this line. That is a pre-existing fact this design only re-measures.
+3. **The 20px lift** of a centred card on a non-scrolling page is the one visible effect of the line;
+   it applies only where a number is set.
