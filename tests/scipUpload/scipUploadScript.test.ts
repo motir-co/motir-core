@@ -76,6 +76,8 @@ let seen: Seen[];
 let uploads: Answer[];
 /** Answers for the indexer read, in order; the last one repeats. */
 let indexers: Answer[];
+/** Answers for the needed read (MOTIR-12858), in order; the last one repeats. */
+let needed: Answer[];
 let docker: string;
 let dockerLog: string;
 
@@ -103,7 +105,9 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
         ? next(uploads)
         : url.pathname.includes('/scip-uploads/indexers/')
           ? next(indexers)
-          : { status: 500 };
+          : url.pathname.endsWith('/scip-uploads/needed')
+            ? next(needed)
+            : { status: 500 };
     if (answer === 'drop') {
       req.socket.destroy();
       return;
@@ -112,6 +116,15 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
     res.end(answer.body === undefined ? '' : JSON.stringify(answer.body));
   });
 }
+
+const neededAnswer = (over: Record<string, unknown> = {}): Answer => ({
+  status: 200,
+  body: { state: 'needed', reason: 'inputs_changed', reusedRun: null, ...over },
+});
+const unchanged: Answer = {
+  status: 200,
+  body: { state: 'unchanged', reason: null, reusedRun: { runId: 'run-77' } },
+};
 
 const accepted: Answer = { status: 202, body: { uploadId: UPLOAD, state: 'accepted' } };
 
@@ -179,8 +192,14 @@ const steps = (): string[] => {
 const realpathOf = (p: string) => realpathSync(p);
 const indexerReads = () => seen.filter((s) => s.path.includes('/scip-uploads/indexers/'));
 /** Every read of an upload's state — the poll MOTIR-12856 removed. */
+const neededReads = () => seen.filter((s) => s.path.endsWith('/scip-uploads/needed'));
 const stateReads = () =>
-  seen.filter((s) => s.method === 'GET' && !s.path.includes('/scip-uploads/indexers/'));
+  seen.filter(
+    (s) =>
+      s.method === 'GET' &&
+      !s.path.includes('/scip-uploads/indexers/') &&
+      !s.path.endsWith('/scip-uploads/needed'),
+  );
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'scip-upload-'));
@@ -191,6 +210,7 @@ beforeEach(async () => {
   seen = [];
   uploads = [accepted];
   indexers = [described()];
+  needed = [neededAnswer()];
   server = createServer(serve);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   host = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -223,6 +243,7 @@ describe('a default-branch run', () => {
     const gets = seen.filter((s) => s.method === 'GET');
     expect(gets.map((g) => g.path)).toEqual([
       `/v1/repositories/${REPO}/scip-uploads/indexers/scip-typescript`,
+      `/v1/repositories/${REPO}/scip-uploads/needed`,
     ]);
     expect(stateReads()).toEqual([]);
     for (const s of seen) expect(s.authorization).toBe(`Bearer ${TOKEN}`);
@@ -433,8 +454,8 @@ describe('a refused request', () => {
     const r = await run();
     expect(r.code).toBe(1);
     expect(lines(r).at(-1)).toBe(`refused: the upload answered HTTP ${status} ${code}: no`);
-    // One upload and no retry; the indexer read before it is the only other call.
-    expect(seen.map((s) => s.method)).toEqual(['GET', 'POST']);
+    // One upload and no retry; the indexer and needed reads before it are the only other call.
+    expect(seen.map((s) => s.method)).toEqual(['GET', 'GET', 'POST']);
   });
 
   it('an upload answered with an earlier upload of the same file, already refused, exits 1 with no state read', async () => {
@@ -723,5 +744,80 @@ describe('configuration errors — exit 2 before any request', () => {
     });
     expect(r.code).toBe(2);
     expect(readFileSync(SCRIPT, 'utf8')).toContain('host="${host:-https://codegraph.motir.co}"');
+  });
+});
+
+describe('the needed check (MOTIR-12858)', () => {
+  it('asks for the commit, indexer, root and the indexer read’s version, after the indexer read', async () => {
+    const r = await run();
+    expect(r.code).toBe(0);
+    const reads = neededReads();
+    expect(reads).toHaveLength(1);
+    expect(Object.fromEntries(reads[0]!.query)).toEqual({
+      commit: COMMIT,
+      indexer: 'scip-typescript',
+      root: dir,
+      version: '0.6.2',
+    });
+    expect(reads[0]!.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(seen.indexOf(reads[0]!)).toBeGreaterThan(seen.indexOf(indexerReads()[0]!));
+    expect(r.out).toContain('build needed: inputs_changed');
+  });
+
+  it('unchanged: prints the skip, exits 0, and runs no docker and no upload', async () => {
+    needed = [unchanged];
+    const r = await run();
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('skipped: inputs unchanged since run-77');
+    expect(dockerCalls()).toEqual([]);
+    expect(steps()).toEqual([]);
+    expect(seen.filter((s) => s.method === 'POST')).toEqual([]);
+  });
+
+  it('needed: indexes and uploads as before', async () => {
+    const r = await run();
+    expect(r.code).toBe(0);
+    expect(steps()).toEqual(['npm-install', 'emit']);
+    expect(seen.filter((s) => s.method === 'POST')).toHaveLength(1);
+  });
+
+  it.each([404, 400, 403, 500])(
+    'a refused needed read (HTTP %i) builds and uploads anyway, saying why',
+    async (status) => {
+      needed = [{ status, body: { error: { code: 'whatever' } } }];
+      const r = await run();
+      expect(r.code).toBe(0);
+      expect(r.out).toContain(
+        `the needed check answered HTTP ${status} whatever — building anyway`,
+      );
+      expect(steps()).toEqual(['npm-install', 'emit']);
+      expect(seen.filter((s) => s.method === 'POST')).toHaveLength(1);
+    },
+  );
+
+  it('an unreachable needed read, after retries, builds and uploads anyway', async () => {
+    needed = ['drop'];
+    const r = await run();
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('the needed check could not be reached');
+    expect(neededReads()).toHaveLength(3);
+    expect(seen.filter((s) => s.method === 'POST')).toHaveLength(1);
+  });
+
+  it('a 503 is retried, then an unchanged answer skips', async () => {
+    needed = [{ status: 503 }, unchanged];
+    const r = await run();
+    expect(r.code).toBe(0);
+    expect(neededReads()).toHaveLength(2);
+    expect(r.out).toContain('skipped: inputs unchanged');
+    expect(dockerCalls()).toEqual([]);
+  });
+
+  it('an answer with no state builds', async () => {
+    needed = [{ status: 200, body: {} }];
+    const r = await run();
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('answered no state — building');
+    expect(steps()).toEqual(['npm-install', 'emit']);
   });
 });

@@ -35,7 +35,9 @@
 #      credential that drifted (its secret deleted), which Motir's maintenance pass
 #      repairs, so it fails red as a missing setting, below.
 #   3. Checks every setting, asks the upload host for the indexer's image and
-#      commands, and runs them on the checkout in that image (the token never
+#      commands, asks whether a build is needed at all (`unchanged` since the latest
+#      finished run prints `skipped: inputs unchanged since <run>` and exits 0 before
+#      the pull; a refused or unreachable check builds anyway, MOTIR-12858), and runs them on the checkout in that image (the token never
 #      enters the container). A missing setting, or a failing install, build or
 #      emit, exits 2 before the upload.
 #   4. Uploads the file ONCE, streamed from disk, to
@@ -59,7 +61,8 @@
 # Exit codes:
 #   0  accepted (the upload id and its state printed: accepted, or the state of an
 #      earlier upload of the same file it was answered with), or skipped (not a
-#      default-branch run, or a repository not configured for upload)
+#      default-branch run, a repository not configured for upload, or inputs
+#      unchanged since the latest finished run)
 #   1  refused — by the upload route (HTTP status and error code printed), or
 #      answered with an earlier upload of the same file that the code graph refused
 #   1  also: the upload host serves no such indexer (indexer_not_found)
@@ -205,6 +208,39 @@ image="$(jq -r '.image // empty' "$described")"
 build_command="$(jq -r '.buildCommand // empty' "$described")"
 emit_command="$(jq -r '.emitCommand // empty' "$described")"
 [ -n "$emit_command" ] || { say "refused: the indexer read named no emit command"; exit 1; }
+
+# ── 3c. Is a build needed? (MOTIR-12858) ───────────────────────────────────────
+#
+# Ask the code graph whether this commit's inputs to the indexer at this root equal
+# those of its latest finished run (GET …/scip-uploads/needed, MOTIR-12377, the
+# planner's own rule). `unchanged` ends the job here, before the pull, the install,
+# the build and the upload: the build would emit what the code graph already holds.
+# Any other answer builds as before — `needed`, a refused read (a code graph without
+# the route answers 404), an unreachable one, or an answer this script cannot read —
+# so a broken check never costs an index.
+indexer_version="$(jq -r '.version // empty' "$described")"
+needed_query="commit=${commit}&indexer=$(jq -rn --arg v "$indexer" '$v|@uri')&root=$(jq -rn --arg v "$root" '$v|@uri')"
+if [ -n "$indexer_version" ]; then
+  needed_query="${needed_query}&version=$(jq -rn --arg v "$indexer_version" '$v|@uri')"
+fi
+if request "${upload_url}/needed?${needed_query}"; then
+  if [ "$status" = "200" ]; then
+    needed_state="$(field state)"
+    case "$needed_state" in
+      unchanged)
+        say "skipped: inputs unchanged since $(jq -r '.reusedRun.runId // "the latest finished run"' "$body" 2> /dev/null) — ${indexer} in ${root} would build the index the code graph already holds, so nothing was indexed or uploaded"
+        exit 0
+        ;;
+      needed) say "build needed: $(field reason)" ;;
+      *) say "warning: the needed check answered no state — building" ;;
+    esac
+  else
+    code="$(jq -r '.error.code // .code // "unknown"' "$body" 2> /dev/null || echo unknown)"
+    say "warning: the needed check answered HTTP ${status} ${code:-unknown} — building anyway"
+  fi
+else
+  say "warning: the needed check could not be reached (last answer: ${status/#000/no connection}) — building anyway"
+fi
 
 if [ -n "$install_command" ]; then
   install_source="MOTIR_SCIP_INSTALL_COMMAND"
