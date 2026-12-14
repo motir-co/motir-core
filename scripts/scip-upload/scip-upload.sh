@@ -4,11 +4,24 @@
 #
 #   MOTIR_SCIP_UPLOAD_TOKEN=… MOTIR_CODEGRAPH_REPOSITORY_ID=… \
 #   MOTIR_SCIP_COMMIT=<40 hex> MOTIR_SCIP_BRANCH=main MOTIR_SCIP_DEFAULT_BRANCH=main \
-#   MOTIR_SCIP_INDEXER=scip-typescript MOTIR_SCIP_INDEX_COMMAND='npx @sourcegraph/scip-typescript index' \
+#   MOTIR_SCIP_INDEXER=scip-typescript MOTIR_SCIP_ROOT=. \
 #   bash scip-upload.sh
 #
 # The reusable workflow `.github/workflows/scip-upload.yml` runs this same file, so
-# the two forms cannot drift. It needs bash, curl and jq.
+# the two forms cannot drift. It needs bash, curl, jq and docker (an x86-64 host:
+# the code graph's indexer images are linux/amd64).
+#
+# The index is the code graph's OWN (MOTIR-12850): the script asks the upload host
+# which image the worker runs the indexer in and the commands it runs there
+# (GET …/scip-uploads/indexers/<indexer>, MOTIR-12852), and runs them in that
+# image, named by digest, as the worker's sandbox does — the install recipe the
+# worker would pick for the root (the eligible one with the most `needs` files,
+# ties to declaration order), the build when the indexer has one, then the emit,
+# which writes index.scip at the root. So a CI upload holds what the worker's run
+# of the same commit would. A repository whose install the worker cannot run sets
+# MOTIR_SCIP_INSTALL_COMMAND, run in the image in the recipe's place.
+# MOTIR_SCIP_INDEX_COMMAND and MOTIR_SCIP_FILE, a free-form command and the file it
+# wrote, are no longer read: setting one prints a warning.
 #
 # What it does, in order:
 #   1. Decides whether this is a default-branch run. A `pull_request` event, or a
@@ -21,9 +34,10 @@
 #      request (MOTIR-12378). The repository id WITHOUT the token is not that: it is a
 #      credential that drifted (its secret deleted), which Motir's maintenance pass
 #      repairs, so it fails red as a missing setting, below.
-#   3. Checks every setting, and runs the index command in the root (without the
-#      token in its environment). Anything missing or failing exits 2 before any
-#      request is made.
+#   3. Checks every setting, asks the upload host for the indexer's image and
+#      commands, and runs them on the checkout in that image (the token never
+#      enters the container). A missing setting, or a failing install, build or
+#      emit, exits 2 before the upload.
 #   4. Uploads the file ONCE, streamed from disk, to
 #      <host>/v1/repositories/<repository id>/scip-uploads for the run's commit,
 #      then polls that upload's state until it is ingested or refused.
@@ -37,7 +51,8 @@
 #      default-branch run, or a repository not configured for upload)
 #   1  refused — by the upload route (HTTP status and error code printed) or by the
 #      ingest (the upload's reason printed, such as not_default_branch)
-#   2  a configuration or indexing error, before any request
+#   1  also: the upload host serves no such indexer (indexer_not_found)
+#   2  a configuration or indexing error, before the upload
 #   3  still accepted or ingesting at MOTIR_SCIP_WAIT_SECONDS
 #   4  the code graph unreachable (a connection failure, 429 or 503) after retries
 set -uo pipefail
@@ -51,11 +66,14 @@ branch="${MOTIR_SCIP_BRANCH:-}"
 default_branch="${MOTIR_SCIP_DEFAULT_BRANCH:-}"
 event="${MOTIR_SCIP_EVENT:-}"
 indexer="${MOTIR_SCIP_INDEXER:-}"
-index_command="${MOTIR_SCIP_INDEX_COMMAND:-}"
+install_command="${MOTIR_SCIP_INSTALL_COMMAND:-}"
+workspace="${MOTIR_SCIP_WORKSPACE:-}"
+workspace="${workspace:-$PWD}"
+docker="${MOTIR_SCIP_DOCKER:-}"
+docker="${docker:-docker}"
 root="${MOTIR_SCIP_ROOT:-}"
 root="${root:-.}"
-file="${MOTIR_SCIP_FILE:-}"
-file="${file:-index.scip}"
+file=index.scip
 wait_seconds="${MOTIR_SCIP_WAIT_SECONDS:-1800}"
 poll_seconds="${MOTIR_SCIP_POLL_SECONDS:-10}"
 retries="${MOTIR_SCIP_RETRIES:-4}"
@@ -106,17 +124,20 @@ for n in "$wait_seconds" "$poll_seconds" "$retries" "$retry_seconds"; do
 done
 [ -d "$root" ] || config_error "the root '${root}' is not a directory"
 
-if [ -n "$index_command" ]; then
-  say "indexing: ${indexer} in ${root}"
-  if ! (cd "$root" && env -u MOTIR_SCIP_UPLOAD_TOKEN bash -c "$index_command"); then
-    config_error "the index command failed — nothing was uploaded"
-  fi
+command -v "$docker" > /dev/null 2>&1 || config_error "docker is not installed — the index is built in the code graph's indexer image"
+workspace_real="$(cd "$workspace" 2> /dev/null && pwd -P)" || config_error "the workspace '${workspace}' is not a directory"
+root_real="$(cd "$root" && pwd -P)"
+case "$root_real/" in
+  "$workspace_real"/*) root_in="${root_real#"$workspace_real"}" ;;
+  *) config_error "the root '${root}' is not inside the checkout '${workspace}'" ;;
+esac
+root_in="${root_in#/}"
+if [ -n "${MOTIR_SCIP_INDEX_COMMAND:-}" ]; then
+  say "warning: MOTIR_SCIP_INDEX_COMMAND (the workflow's index-command) is no longer read — the code graph's own install, build and emit build the index (MOTIR-12850); remove it"
 fi
-path="${root%/}/${file}"
-[ -f "$path" ] || config_error "the SCIP file '${path}' does not exist"
-[ -s "$path" ] || config_error "the SCIP file '${path}' is empty"
-
-# ── 4. The upload and the poll ─────────────────────────────────────────────────
+if [ -n "${MOTIR_SCIP_FILE:-}" ] && [ "${MOTIR_SCIP_FILE}" != "index.scip" ]; then
+  say "warning: MOTIR_SCIP_FILE (the workflow's file) is no longer read — the code graph's emit writes index.scip at the root; remove it"
+fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -162,6 +183,82 @@ refused_request() {
 field() { jq -r --arg f "$1" '.[$f] // empty | tostring' "$body" 2> /dev/null; }
 
 upload_url="${host}/v1/repositories/${repository_id}/scip-uploads"
+
+# ── 3b. The code graph's own index ─────────────────────────────────────────────
+
+request "${upload_url}/indexers/$(jq -rn --arg v "$indexer" '$v|@uri')" || unreachable
+[ "$status" = "200" ] || refused_request "the indexer read"
+described="$work/indexer.json"
+cp "$body" "$described"
+image="$(jq -r '.image // empty' "$described")"
+[[ "$image" =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]] \
+  || { say "refused: the indexer read named no image by digest"; exit 1; }
+build_command="$(jq -r '.buildCommand // empty' "$described")"
+emit_command="$(jq -r '.emitCommand // empty' "$described")"
+[ -n "$emit_command" ] || { say "refused: the indexer read named no emit command"; exit 1; }
+
+if [ -n "$install_command" ]; then
+  install_source="MOTIR_SCIP_INSTALL_COMMAND"
+else
+  # The recipe the worker picks for this root: every `needs` file present, the
+  # most `needs`, ties to declaration order (motir-codegraph's pickRecipe).
+  best=-1 best_needs=-1
+  recipes="$(jq '.recipes | length' "$described")"
+  for ((i = 0; i < recipes; i++)); do
+    eligible=1 needs=0
+    while IFS= read -r need; do
+      needs=$((needs + 1))
+      [ -f "${root%/}/${need}" ] || eligible=0
+    done < <(jq -r --argjson i "$i" '.recipes[$i].needs[]' "$described")
+    if [ "$eligible" = 1 ] && [ "$needs" -gt "$best_needs" ]; then
+      best="$i" best_needs="$needs"
+    fi
+  done
+  [ "$best" -ge 0 ] || { say "refused: the indexer read named no install the root can run"; exit 1; }
+  install_command="$(jq -r --argjson i "$best" '.recipes[$i].command' "$described")"
+  install_source="recipe $(jq -r --argjson i "$best" '.recipes[$i].id' "$described")"
+fi
+
+say "indexing: ${indexer} in ${root} with ${image} (${install_source})"
+"$docker" pull --quiet --platform linux/amd64 "$image" > /dev/null \
+  || config_error "the indexer image ${image} could not be pulled — nothing was uploaded"
+rm -f "${root%/}/${file}"
+# The image's user writes the checkout, as the worker's sandbox user writes its
+# copy of the source; the files go back to this user afterwards.
+chmod -R a+rwX "$workspace_real" || config_error "the checkout could not be opened to the indexer image's user"
+# Each step is its own `sh -c`, run at the root with the image's PATH, the
+# sandbox user's HOME and LANG, as the worker runs it. Only the steps' own
+# commands are passed in; the token is never.
+MOTIR_SCIP_STEP_INSTALL="$install_command" MOTIR_SCIP_STEP_BUILD="$build_command" \
+  MOTIR_SCIP_STEP_EMIT="$emit_command" \
+  "$docker" run --rm --platform linux/amd64 --user 10001:10001 \
+  --env HOME=/home/sandbox --env LANG=C.UTF-8 \
+  --env MOTIR_SCIP_STEP_INSTALL --env MOTIR_SCIP_STEP_BUILD --env MOTIR_SCIP_STEP_EMIT \
+  --volume "${workspace_real}:/src" --workdir "/src${root_in:+/${root_in}}" \
+  --entrypoint sh "$image" -c '
+    install="$MOTIR_SCIP_STEP_INSTALL" build="$MOTIR_SCIP_STEP_BUILD" emit="$MOTIR_SCIP_STEP_EMIT"
+    unset MOTIR_SCIP_STEP_INSTALL MOTIR_SCIP_STEP_BUILD MOTIR_SCIP_STEP_EMIT
+    sh -c "$install" || exit 101
+    if [ -n "$build" ]; then sh -c "$build" || exit 102; fi
+    sh -c "$emit" || exit 103
+  '
+step_code=$?
+"$docker" run --rm --platform linux/amd64 --user 0:0 --volume "${workspace_real}:/src" \
+  --entrypoint chown "$image" -R "$(id -u):$(id -g)" /src > /dev/null 2>&1 \
+  || say "warning: the checkout's files could not be handed back to this user"
+case "$step_code" in
+  0) ;;
+  101) config_error "the install failed (${install_source}) — nothing was uploaded" ;;
+  102) config_error "the build failed — nothing was uploaded" ;;
+  103) config_error "the emit failed — nothing was uploaded" ;;
+  *) config_error "the indexer image did not run (exit ${step_code}) — nothing was uploaded" ;;
+esac
+path="${root%/}/${file}"
+[ -f "$path" ] || config_error "the emit wrote no SCIP file at '${path}'"
+[ -s "$path" ] || config_error "the SCIP file '${path}' is empty"
+
+# ── 4. The upload and the poll ─────────────────────────────────────────────────
+
 query="commit=${commit}&indexer=$(jq -rn --arg v "$indexer" '$v|@uri')&root=$(jq -rn --arg v "$root" '$v|@uri')"
 
 say "uploading: $(wc -c < "$path" | tr -d ' ') bytes for ${commit} (${indexer}, root ${root})"

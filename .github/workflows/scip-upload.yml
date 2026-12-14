@@ -7,8 +7,7 @@
 #       uses: motir-co/motir-core/.github/workflows/scip-upload.yml@main
 #       with:
 #         indexer: scip-typescript
-#         index-command: npx --yes @sourcegraph/scip-typescript index
-#         node-version: '22'
+#         root: .                 # the project root, as the code graph plans it
 #       secrets: inherit          # a Motir-hosted repository: Motir installed the
 #                                 # secret and both variables when it minted
 #
@@ -16,26 +15,34 @@
 #
 #       with:
 #         indexer: scip-go
-#         index-command: scip-go
-#         go-version: '1.24'
 #         repository-id: ${{ vars.MOTIR_CODEGRAPH_REPOSITORY_ID }}
 #       secrets:
 #         MOTIR_SCIP_UPLOAD_TOKEN: ${{ secrets.MOTIR_SCIP_UPLOAD_TOKEN }}
 #
+# The index is the code graph's OWN (MOTIR-12850). The script asks the upload host
+# which image the code graph's worker runs the indexer in — its public copy, by
+# digest — and the commands it runs there, and runs them on the checkout in that
+# image: the install recipe the worker picks for the root, the build, the emit. So
+# a CI upload holds the same documents as the worker's run of the same commit
+# (tests/ and scripts/ included), at the plug-in's pinned version and toolchain,
+# and no caller writes an index command. A caller whose install the worker cannot
+# run gives `install-command`, run in the image in the recipe's place.
+#
+# `index-command`, `file`, `node-version`, `go-version` and `java-version` are
+# still accepted, so a caller written before MOTIR-12850 keeps running, and are
+# ignored (the script prints a warning for the first two): the image carries the
+# toolchain. Remove them from a caller.
+#
+# The job needs docker on an x86-64 runner (the images are linux/amd64): GitHub's
+# ubuntu runners and the `motir-runner` fleet both are.
+#
 # The workflow is a THIN CALLER: every decision — is this a default-branch run, is
-# every setting there, what an answer means, which exit code — is
+# every setting there, which install, what an answer means, which exit code — is
 # `scripts/scip-upload/scip-upload.sh`'s, the plain shell form a non-GitHub CI runs,
 # and is tested there (`tests/scipUpload/scipUploadScript.test.ts`). The script is
 # checked out from motir-core at THIS workflow file's own commit (`job.workflow_sha`,
 # which in a called workflow names the called file, unlike `github.workflow_sha`), so
 # a caller pinned to a ref gets the script of that same ref.
-#
-# A Java repository sets up a JDK the same way (`java-version`, Temurin):
-#
-#       with:
-#         indexer: scip-java
-#         index-command: …        # install scip-java, then `scip-java index` (spring-api-foundation's ci.yml)
-#         java-version: '17'
 #
 # The job runs on every call, including a pull request's: the script prints why it
 # skipped and exits 0, which a job-level `if` would hide. A repository that is not
@@ -66,28 +73,34 @@ on:
         description: The indexer that writes the file, a name the code graph registers (scip-typescript, scip-go, …).
         type: string
         required: true
-      index-command:
-        description: The command that writes the SCIP file, run in `root`.
+      install-command:
+        description: >-
+          An install to run in the indexer image instead of the recipe the code
+          graph's worker picks for the root; empty uses the worker's.
         type: string
-        required: true
+        default: ''
+      index-command:
+        description: No longer read (MOTIR-12850) — the code graph's own emit builds the index. Remove it.
+        type: string
+        default: ''
       root:
         description: The project root to index, relative to the repository.
         type: string
         default: .
       file:
-        description: The SCIP file the command writes, relative to `root`.
+        description: No longer read (MOTIR-12850) — the code graph's emit writes index.scip at the root. Remove it.
         type: string
-        default: index.scip
+        default: ''
       node-version:
-        description: A Node.js version to set up before indexing (none when empty).
+        description: No longer read (MOTIR-12850) — the indexer image carries the toolchain and writes index.scip. Remove it.
         type: string
         default: ''
       go-version:
-        description: A Go version to set up before indexing (none when empty).
+        description: No longer read (MOTIR-12850) — the indexer image carries the toolchain and writes index.scip. Remove it.
         type: string
         default: ''
       java-version:
-        description: A Java (Temurin JDK) version to set up before indexing (none when empty).
+        description: No longer read (MOTIR-12850) — the indexer image carries the toolchain and writes index.scip. Remove it.
         type: string
         default: ''
       wait-seconds:
@@ -141,25 +154,6 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
-      - name: Set up Node.js
-        if: ${{ inputs.node-version != '' }}
-        uses: actions/setup-node@v6
-        with:
-          node-version: ${{ inputs.node-version }}
-
-      - name: Set up Go
-        if: ${{ inputs.go-version != '' }}
-        uses: actions/setup-go@v6
-        with:
-          go-version: ${{ inputs.go-version }}
-
-      - name: Set up Java
-        if: ${{ inputs.java-version != '' }}
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: ${{ inputs.java-version }}
-
       - name: Index, upload and wait for the ingest
         env:
           MOTIR_SCIP_UPLOAD_TOKEN: ${{ secrets.MOTIR_SCIP_UPLOAD_TOKEN }}
@@ -171,6 +165,7 @@ jobs:
           MOTIR_SCIP_EVENT: ${{ github.event_name }}
           MOTIR_SCIP_INDEXER: ${{ inputs.indexer }}
           MOTIR_SCIP_INDEX_COMMAND: ${{ inputs.index-command }}
+          MOTIR_SCIP_INSTALL_COMMAND: ${{ inputs.install-command }}
           MOTIR_SCIP_ROOT: ${{ inputs.root }}
           MOTIR_SCIP_FILE: ${{ inputs.file }}
           MOTIR_SCIP_WAIT_SECONDS: ${{ inputs.wait-seconds }}

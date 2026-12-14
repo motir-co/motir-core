@@ -1,7 +1,15 @@
 import { spawn } from 'node:child_process';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -10,6 +18,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // with bash against a stub code-graph host served from this test. The script is run
 // by an awaited async `spawn`, never `execFileSync`: a synchronous child would block
 // this process's event loop, and with it the stub host the script is talking to.
+//
+// The index is built in the code graph's own image (MOTIR-12850): the script reads
+// the indexer's image and commands from the stub host and runs them through
+// `docker`. The docker here is a stand-in on MOTIR_SCIP_DOCKER that records each
+// call and, for `run`, runs the container's command locally — at the mapped
+// working directory, with ONLY the environment the call passed (`--env`), as a
+// container would — so the steps' real effects and refusals are what the script
+// sees.
 
 const SCRIPT = join(process.cwd(), 'scripts/scip-upload/scip-upload.sh');
 const TOKEN = 'cgk_upload_secret_token_9f8e7d6c5b4a';
@@ -17,6 +33,68 @@ const COMMIT = 'c'.repeat(40);
 const REPO = '7f3c2a10-0000-4000-8000-000000000001';
 const UPLOAD = '9b1d0c22-0000-4000-8000-000000000002';
 const BYTES = Buffer.from([0x0a, 0x05, 0x01, 0x02, 0x03, 0xff, 0x00, 0x7f]);
+const IMAGE = `ghcr.io/motir-co/motir-codegraph-indexers@sha256:${'a'.repeat(64)}`;
+
+/** The stand-in docker: logs each call, runs `run`'s command as a container would. */
+const FAKE_DOCKER = [
+  '#!/usr/bin/env bash',
+  'line="$(IFS=$\'\\t\'; printf \'%s\' "$*")"',
+  'printf \'%s\\n\' "${line//$\'\\n\'/\\\\n}" >> "$FAKE_DOCKER_LOG"',
+  'case "$1" in',
+  '  pull) exit "${FAKE_DOCKER_PULL_EXIT:-0}" ;;',
+  '  run) shift ;;',
+  '  *) exit 0 ;;',
+  'esac',
+  'envs=("PATH=$PATH") workdir=/src volume= entry=',
+  'while [ $# -gt 0 ]; do',
+  '  case "$1" in',
+  '    --rm) shift ;;',
+  '    --platform | --user) shift 2 ;;',
+  '    --env) if [[ "$2" == *=* ]]; then envs+=("$2"); else envs+=("$2=${!2-}"); fi; shift 2 ;;',
+  '    --volume) volume="$2"; shift 2 ;;',
+  '    --workdir) workdir="$2"; shift 2 ;;',
+  '    --entrypoint) entry="$2"; shift 2 ;;',
+  '    *) break ;;',
+  '  esac',
+  'done',
+  'shift',
+  '[ "$entry" = chown ] && exit "${FAKE_DOCKER_CHOWN_EXIT:-0}"',
+  '[ -n "${FAKE_DOCKER_RUN_EXIT:-}" ] && exit "$FAKE_DOCKER_RUN_EXIT"',
+  'cd "${volume%:/src}${workdir#/src}" || exit 125',
+  'exec env -i "${envs[@]}" "$entry" "$@"',
+  '',
+].join('\n');
+
+interface Recipe {
+  id: string;
+  needs: string[];
+  command: string;
+}
+/** What the stub host answers for the indexer read. */
+const described = (over: Record<string, unknown> = {}): Answer => ({
+  status: 200,
+  body: {
+    repositoryId: REPO,
+    indexer: 'scip-typescript',
+    version: '0.6.2',
+    imageRevision: 4,
+    tag: 'scip-typescript-0.6.2-r4',
+    image: IMAGE,
+    recipes: [
+      { id: 'pnpm-install', needs: ['pnpm-lock.yaml'], command: 'echo pnpm-install >> steps' },
+      {
+        id: 'pnpm-workspace',
+        needs: ['pnpm-lock.yaml', 'pnpm-workspace.yaml'],
+        command: 'echo pnpm-workspace >> steps',
+      },
+      { id: 'npm-ci', needs: ['package-lock.json'], command: 'echo npm-ci >> steps' },
+      { id: 'npm-install', needs: [], command: 'echo npm-install >> steps' },
+    ] satisfies Recipe[],
+    buildCommand: null,
+    emitCommand: 'echo emit >> steps; cp seed.scip index.scip',
+    ...over,
+  },
+});
 
 interface Seen {
   method: string;
@@ -36,6 +114,10 @@ let seen: Seen[];
 let uploads: Answer[];
 /** Answers for the state GET, in order; the last one repeats. */
 let states: Answer[];
+/** Answers for the indexer read, in order; the last one repeats. */
+let indexers: Answer[];
+let docker: string;
+let dockerLog: string;
 
 function next(queue: Answer[]): Answer {
   return queue.length > 1 ? queue.shift()! : queue[0]!;
@@ -54,7 +136,12 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
       contentType: req.headers['content-type'],
       body: Buffer.concat(chunks),
     });
-    const answer = req.method === 'POST' ? next(uploads) : next(states);
+    const answer =
+      req.method === 'POST'
+        ? next(uploads)
+        : url.pathname.includes('/scip-uploads/indexers/')
+          ? next(indexers)
+          : next(states);
     if (answer === 'drop') {
       req.socket.destroy();
       return;
@@ -92,6 +179,9 @@ async function run(env: Record<string, string | undefined> = {}): Promise<Run> {
     MOTIR_SCIP_POLL_SECONDS: '0',
     MOTIR_SCIP_RETRY_SECONDS: '0',
     MOTIR_SCIP_RETRIES: '2',
+    MOTIR_SCIP_WORKSPACE: dir,
+    MOTIR_SCIP_DOCKER: docker,
+    FAKE_DOCKER_LOG: dockerLog,
   };
   for (const [k, v] of Object.entries(env)) {
     if (v === undefined) delete merged[k];
@@ -109,13 +199,41 @@ async function run(env: Record<string, string | undefined> = {}): Promise<Run> {
 
 /** The lines the script itself printed (its index command's output aside). */
 const lines = (r: Run) => r.out.trim().split('\n');
+/** Every docker call, as its argument list. */
+const dockerCalls = (): string[][] => {
+  try {
+    return readFileSync(dockerLog, 'utf8')
+      .trimEnd()
+      .split('\n')
+      .filter((l) => l !== '')
+      .map((l) => l.split('\t'));
+  } catch {
+    return [];
+  }
+};
+/** The steps the container ran, in order. */
+const steps = (): string[] => {
+  try {
+    return readFileSync(join(dir, 'steps'), 'utf8').trim().split('\n');
+  } catch {
+    return [];
+  }
+};
+const realpathOf = (p: string) => realpathSync(p);
+const indexerReads = () => seen.filter((s) => s.path.includes('/scip-uploads/indexers/'));
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'scip-upload-'));
-  writeFileSync(join(dir, 'index.scip'), BYTES);
+  writeFileSync(join(dir, 'seed.scip'), BYTES);
+  const bin = mkdtempSync(join(tmpdir(), 'scip-upload-bin-'));
+  docker = join(bin, 'docker');
+  dockerLog = join(bin, 'calls.log');
+  writeFileSync(docker, FAKE_DOCKER);
+  chmodSync(docker, 0o755);
   seen = [];
   uploads = [accepted];
   states = [state('ingested')];
+  indexers = [described()];
   server = createServer(serve);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   host = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -124,6 +242,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await new Promise<void>((r) => server.close(() => r()));
   rmSync(dir, { recursive: true, force: true });
+  rmSync(join(docker, '..'), { recursive: true, force: true });
 });
 
 describe('a default-branch run', () => {
@@ -144,31 +263,164 @@ describe('a default-branch run', () => {
       root: dir,
     });
     const gets = seen.filter((s) => s.method === 'GET');
-    expect(gets.map((g) => g.path)).toEqual(
-      Array(3).fill(`/v1/repositories/${REPO}/scip-uploads/${UPLOAD}`),
-    );
+    expect(gets.map((g) => g.path)).toEqual([
+      `/v1/repositories/${REPO}/scip-uploads/indexers/scip-typescript`,
+      ...Array(3).fill(`/v1/repositories/${REPO}/scip-uploads/${UPLOAD}`),
+    ]);
     for (const s of seen) expect(s.authorization).toBe(`Bearer ${TOKEN}`);
     expect(r.out).not.toContain(TOKEN);
   });
 
-  it('runs the index command in the root without the token, then uploads what it wrote', async () => {
-    rmSync(join(dir, 'index.scip'));
-    const r = await run({
-      MOTIR_SCIP_INDEX_COMMAND:
-        'printf "%s" "${MOTIR_SCIP_UPLOAD_TOKEN:-no-token}" > seen-token; printf "built" > out.scip',
-      MOTIR_SCIP_FILE: 'out.scip',
-      MOTIR_SCIP_ROOT: dir,
-    });
+  it('builds the index in the code graph’s image: pulls it by digest, runs install then emit as the sandbox user, hands the files back', async () => {
+    const r = await run();
     expect(r.code).toBe(0);
-    expect(seen.find((s) => s.method === 'POST')!.body.toString()).toBe('built');
+    expect(r.out).toContain(
+      `indexing: scip-typescript in ${dir} with ${IMAGE} (recipe npm-install)`,
+    );
+    expect(steps()).toEqual(['npm-install', 'emit']);
+    const calls = dockerCalls();
+    expect(calls.map((c) => c[0])).toEqual(['pull', 'run', 'run']);
+    expect(calls[0]).toEqual(['pull', '--quiet', '--platform', 'linux/amd64', IMAGE]);
+    const step = calls[1]!;
+    expect(step.slice(0, 7)).toEqual([
+      'run',
+      '--rm',
+      '--platform',
+      'linux/amd64',
+      '--user',
+      '10001:10001',
+      '--env',
+    ]);
+    expect(step).toContain('HOME=/home/sandbox');
+    expect(step).toContain('LANG=C.UTF-8');
+    expect(step.join(' ')).toContain(
+      `--volume ${realpathOf(dir)}:/src --workdir /src --entrypoint sh ${IMAGE} -c`,
+    );
+    // The files go back to this user, as root, in the same image.
+    expect(calls[2]!.slice(0, 7)).toEqual([
+      'run',
+      '--rm',
+      '--platform',
+      'linux/amd64',
+      '--user',
+      '0:0',
+      '--volume',
+    ]);
+    expect(calls[2]).toContain('chown');
+  });
+
+  it('never lets the token into the container', async () => {
+    indexers = [
+      described({
+        emitCommand:
+          'printf "%s" "${MOTIR_SCIP_UPLOAD_TOKEN:-no-token}" > seen-token; cp seed.scip index.scip',
+      }),
+    ];
+    const r = await run();
+    expect(r.code).toBe(0);
     expect(readFileSync(join(dir, 'seen-token'), 'utf8')).toBe('no-token');
+    expect(readFileSync(dockerLog, 'utf8')).not.toContain(TOKEN);
+  });
+
+  it.each([
+    [['package-lock.json'], 'npm-ci'],
+    [['pnpm-lock.yaml'], 'pnpm-install'],
+    // The most needs wins, whatever the declaration order.
+    [['pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package-lock.json'], 'pnpm-workspace'],
+    [[], 'npm-install'],
+  ])('picks the recipe the worker would for a root holding %j: %s', async (files, recipe) => {
+    for (const f of files) writeFileSync(join(dir, f), '');
+    const r = await run();
+    expect(r.code).toBe(0);
+    expect(steps()[0]).toBe(recipe);
+    expect(r.out).toContain(`(recipe ${recipe})`);
+  });
+
+  it('a `needs` name that is a directory, not a file, does not make a recipe eligible', async () => {
+    mkdirSync(join(dir, 'package-lock.json'));
+    const r = await run();
+    expect(steps()[0]).toBe('npm-install');
+    expect(r.code).toBe(0);
+  });
+
+  it('ties go to the recipe declared first', async () => {
+    indexers = [
+      described({
+        recipes: [
+          { id: 'first', needs: [], command: 'echo first >> steps' },
+          { id: 'second', needs: [], command: 'echo second >> steps' },
+        ],
+      }),
+    ];
+    const r = await run();
+    expect(r.code).toBe(0);
+    expect(steps()[0]).toBe('first');
+  });
+
+  it('runs MOTIR_SCIP_INSTALL_COMMAND in the recipe’s place', async () => {
+    const r = await run({ MOTIR_SCIP_INSTALL_COMMAND: 'echo own-install >> steps' });
+    expect(r.code).toBe(0);
+    expect(steps()).toEqual(['own-install', 'emit']);
+    expect(r.out).toContain('(MOTIR_SCIP_INSTALL_COMMAND)');
+  });
+
+  it('runs the build between the install and the emit when the indexer has one', async () => {
+    indexers = [described({ buildCommand: 'echo build >> steps' })];
+    const r = await run();
+    expect(r.code).toBe(0);
+    expect(steps()).toEqual(['npm-install', 'build', 'emit']);
+  });
+
+  it('runs the steps in a sub-root as the working directory, the whole checkout mounted', async () => {
+    mkdirSync(join(dir, 'web', 'app'), { recursive: true });
+    writeFileSync(join(dir, 'web', 'app', 'seed.scip'), BYTES);
+    const r = await run({ MOTIR_SCIP_ROOT: join(dir, 'web', 'app') });
+    expect(r.code).toBe(0);
+    expect(readFileSync(join(dir, 'web', 'app', 'steps'), 'utf8').trim()).toBe('npm-install\nemit');
+    expect(dockerCalls()[1]!.join(' ')).toContain(
+      `--volume ${realpathOf(dir)}:/src --workdir /src/web/app`,
+    );
+  });
+
+  it('replaces a stale index.scip, so a failed emit never uploads an old file', async () => {
+    writeFileSync(join(dir, 'index.scip'), 'stale');
+    indexers = [described({ emitCommand: 'true' })];
+    const r = await run();
+    expect(r.code).toBe(2);
+    expect(lines(r).at(-1)).toContain('the emit wrote no SCIP file');
+    expect(seen.filter((s) => s.method === 'POST')).toEqual([]);
+  });
+
+  it('warns that index-command and file are no longer read, and builds the code graph’s index', async () => {
+    const r = await run({ MOTIR_SCIP_INDEX_COMMAND: 'exit 9', MOTIR_SCIP_FILE: 'out.scip' });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(
+      'warning: MOTIR_SCIP_INDEX_COMMAND (the workflow’s index-command) is no longer read'.replace(
+        '’',
+        "'",
+      ),
+    );
+    expect(r.out).toContain("warning: MOTIR_SCIP_FILE (the workflow's file) is no longer read");
+    expect(seen.find((s) => s.method === 'POST')!.body.equals(BYTES)).toBe(true);
+  });
+
+  it('a file setting of index.scip, the old default, draws no warning', async () => {
+    const r = await run({ MOTIR_SCIP_FILE: 'index.scip' });
+    expect(r.code).toBe(0);
+    expect(r.out).not.toContain('warning:');
+  });
+
+  it('still uploads when the files cannot be handed back, saying so', async () => {
+    const r = await run({ FAKE_DOCKER_CHOWN_EXIT: '1' });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("warning: the checkout's files could not be handed back to this user");
   });
 
   it('an upload answered already ingested exits 0 with no poll', async () => {
     uploads = [{ status: 202, body: { uploadId: UPLOAD, state: 'ingested' } }];
     const r = await run();
     expect(r.code).toBe(0);
-    expect(seen.filter((s) => s.method === 'GET')).toEqual([]);
+    expect(seen.filter((s) => s.method === 'GET' && !s.path.includes('/indexers/'))).toEqual([]);
   });
 
   it('superseded exits 0 and says so', async () => {
@@ -228,7 +480,8 @@ describe('a refused request', () => {
     const r = await run();
     expect(r.code).toBe(1);
     expect(lines(r).at(-1)).toBe(`refused: the upload answered HTTP ${status} ${code}: no`);
-    expect(seen).toHaveLength(1);
+    // One upload and no retry; the indexer read before it is the only other call.
+    expect(seen.map((s) => s.method)).toEqual(['GET', 'POST']);
   });
 
   it('a state read answered 404 exits 1', async () => {
@@ -253,6 +506,108 @@ describe('a refused request', () => {
     expect(r.code).toBe(1);
     expect(lines(r).at(-1)).toBe('refused: the upload answered 202 with no upload id');
   });
+});
+
+describe('the code graph’s own index, refused or failing (MOTIR-12850)', () => {
+  it('an indexer the code graph does not serve exits 1, naming the code, with nothing run or uploaded', async () => {
+    indexers = [
+      {
+        status: 404,
+        body: { error: { code: 'indexer_not_found', message: 'No indexer scip-typescript.' } },
+      },
+    ];
+    const r = await run();
+    expect(r.code).toBe(1);
+    expect(lines(r).at(-1)).toBe(
+      'refused: the indexer read answered HTTP 404 indexer_not_found: No indexer scip-typescript.',
+    );
+    expect(dockerCalls()).toEqual([]);
+    expect(seen.filter((s) => s.method === 'POST')).toEqual([]);
+  });
+
+  it('asks for the indexer by name, with the credential, under the repository', async () => {
+    const r = await run({ MOTIR_SCIP_INDEXER: 'scip-go' });
+    expect(r.code).toBe(0);
+    expect(indexerReads().map((s) => [s.path, s.authorization])).toEqual([
+      [`/v1/repositories/${REPO}/scip-uploads/indexers/scip-go`, `Bearer ${TOKEN}`],
+    ]);
+  });
+
+  it('a registry the host cannot read (503) is retried, then exits 4 with nothing run', async () => {
+    indexers = [{ status: 503 }];
+    const r = await run();
+    expect(r.code).toBe(4);
+    expect(indexerReads()).toHaveLength(3);
+    expect(dockerCalls()).toEqual([]);
+  });
+
+  it.each([
+    [
+      { image: 'ghcr.io/motir-co/motir-codegraph-indexers:scip-typescript-0.6.2-r4' },
+      'named no image by digest',
+    ],
+    [{ image: null }, 'named no image by digest'],
+    [{ emitCommand: null }, 'named no emit command'],
+    [
+      { recipes: [{ id: 'npm-ci', needs: ['package-lock.json'], command: 'true' }] },
+      'named no install the root can run',
+    ],
+  ])('an answer %j exits 1: %s', async (over, message) => {
+    indexers = [described(over)];
+    const r = await run();
+    expect(r.code).toBe(1);
+    expect(lines(r).at(-1)).toBe(`refused: the indexer read ${message}`);
+    expect(dockerCalls()).toEqual([]);
+  });
+
+  it.each([
+    [{ FAKE_DOCKER_PULL_EXIT: '1' }, `the indexer image ${IMAGE} could not be pulled`],
+    [{ MOTIR_SCIP_INSTALL_COMMAND: 'exit 4' }, 'the install failed (MOTIR_SCIP_INSTALL_COMMAND)'],
+    [{ FAKE_DOCKER_RUN_EXIT: '125' }, 'the indexer image did not run (exit 125)'],
+  ] as Array<[Record<string, string>, string]>)('%j exits 2: %s', async (env, message) => {
+    const r = await run(env);
+    expect(r.code).toBe(2);
+    expect(lines(r).at(-1)).toBe(`error: ${message} — nothing was uploaded`);
+    expect(seen.filter((s) => s.method === 'POST')).toEqual([]);
+  });
+
+  it.each([
+    [
+      { recipes: [{ id: 'npm-install', needs: [], command: 'exit 1' }] },
+      'the install failed (recipe npm-install)',
+      [],
+    ],
+    [{ buildCommand: 'exit 1' }, 'the build failed', ['npm-install']],
+    [{ emitCommand: 'echo emit >> steps; exit 1' }, 'the emit failed', ['npm-install', 'emit']],
+  ] as Array<[Record<string, unknown>, string, string[]]>)(
+    'a failing step stops the rest and exits 2: %s',
+    async (over, message, ran) => {
+      indexers = [described(over)];
+      const r = await run();
+      expect(r.code).toBe(2);
+      expect(lines(r).at(-1)).toBe(`error: ${message} — nothing was uploaded`);
+      expect(steps()).toEqual(ran);
+      // The files are handed back even when a step failed.
+      expect(dockerCalls().at(-1)).toContain('chown');
+    },
+  );
+
+  it.each([
+    [{ MOTIR_SCIP_DOCKER: 'no-such-docker-12850' }, 'docker is not installed'],
+    [
+      { MOTIR_SCIP_WORKSPACE: '/no/such/checkout' },
+      "the workspace '/no/such/checkout' is not a directory",
+    ],
+    [{ MOTIR_SCIP_ROOT: '/' }, "the root '/' is not inside the checkout"],
+  ] as Array<[Record<string, string>, string]>)(
+    '%j exits 2 before any request: %s',
+    async (env, message) => {
+      const r = await run(env);
+      expect(r.code).toBe(2);
+      expect(lines(r).at(-1)).toContain(message);
+      expect(seen).toEqual([]);
+    },
+  );
 });
 
 describe('an unreachable code graph', () => {
@@ -383,8 +738,6 @@ describe('configuration errors — exit 2 before any request', () => {
     [{ MOTIR_CODEGRAPH_UPLOAD_URL: 'https://cg.example/v1' }, 'must be an https:// host'],
     [{ MOTIR_SCIP_WAIT_SECONDS: 'soon' }, 'must be whole seconds'],
     [{ MOTIR_SCIP_ROOT: '/no/such/root' }, "the root '/no/such/root' is not a directory"],
-    [{ MOTIR_SCIP_FILE: 'missing.scip' }, 'does not exist'],
-    [{ MOTIR_SCIP_INDEX_COMMAND: 'exit 3' }, 'the index command failed'],
   ] as Array<[Record<string, string | undefined>, string]>)(
     '%j names what is wrong',
     async (env, message) => {
@@ -397,12 +750,12 @@ describe('configuration errors — exit 2 before any request', () => {
     },
   );
 
-  it('an empty file', async () => {
-    writeFileSync(join(dir, 'index.scip'), '');
+  it('an empty file the emit wrote is never uploaded', async () => {
+    indexers = [described({ emitCommand: ': > index.scip' })];
     const r = await run();
     expect(r.code).toBe(2);
     expect(lines(r).at(-1)).toContain('is empty');
-    expect(seen).toEqual([]);
+    expect(seen.filter((s) => s.method === 'POST')).toEqual([]);
   });
 
   it('defaults the host to the public code graph, which this test never reaches', async () => {
