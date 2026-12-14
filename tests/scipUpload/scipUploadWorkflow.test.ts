@@ -28,7 +28,10 @@ const workflow = parse(source) as {
   on: Record<
     string,
     {
-      inputs: Record<string, { required?: boolean; default?: unknown; type: string }>;
+      inputs: Record<
+        string,
+        { required?: boolean; default?: unknown; type: string; description?: string }
+      >;
       secrets: Record<string, { required: boolean }>;
     }
   >;
@@ -63,10 +66,11 @@ describe('the reusable SCIP upload workflow', () => {
     });
   });
 
-  it('takes exactly the inputs the recipe documents, two of them required', () => {
+  it('takes exactly the inputs the recipe documents, only the indexer required', () => {
     expect(Object.keys(call.inputs).sort()).toEqual(
       [
         'indexer',
+        'install-command',
         'index-command',
         'root',
         'file',
@@ -79,9 +83,9 @@ describe('the reusable SCIP upload workflow', () => {
       ].sort(),
     );
     expect(call.inputs['indexer']!.required).toBe(true);
-    expect(call.inputs['index-command']!.required).toBe(true);
     expect(call.inputs['root']!.default).toBe('.');
-    expect(call.inputs['file']!.default).toBe('index.scip');
+    expect(call.inputs['install-command']).toMatchObject({ type: 'string', default: '' });
+    expect(runStep.env!['MOTIR_SCIP_INSTALL_COMMAND']).toBe('${{ inputs.install-command }}');
     expect(call.inputs['wait-seconds']).toMatchObject({ type: 'number', default: 1800 });
   });
 
@@ -125,24 +129,18 @@ describe('the reusable SCIP upload workflow', () => {
     expect(job.if).toBeUndefined();
   });
 
-  it('sets up a toolchain only when asked', () => {
-    expect(steps.find((s) => s.uses?.startsWith('actions/setup-node@'))!.if).toBe(
-      "${{ inputs.node-version != '' }}",
-    );
-    expect(steps.find((s) => s.uses?.startsWith('actions/setup-go@'))!.if).toBe(
-      "${{ inputs.go-version != '' }}",
-    );
-  });
-
-  it('sets up a Temurin JDK of the asked java-version before indexing (MOTIR-12378)', () => {
-    expect(call.inputs['java-version']).toMatchObject({ type: 'string', default: '' });
-    const java = steps.find((s) => s.uses?.startsWith('actions/setup-java@'))!;
-    expect(java.if).toBe("${{ inputs.java-version != '' }}");
-    expect(java.with).toEqual({
-      distribution: 'temurin',
-      'java-version': '${{ inputs.java-version }}',
-    });
-    expect(steps.indexOf(java)).toBeLessThan(steps.indexOf(runStep));
+  // MOTIR-12850: the index is built in the code graph's own image, which carries
+  // the toolchain. The inputs a caller written before it passes stay declared,
+  // optional and empty by default, so its call still parses, and nothing reads
+  // them but the script's warning.
+  it('keeps the inputs of a caller written before MOTIR-12850, optional, and sets up no toolchain', () => {
+    for (const name of ['index-command', 'file', 'node-version', 'go-version', 'java-version']) {
+      expect(call.inputs[name], name).toMatchObject({ type: 'string', default: '' });
+      expect(call.inputs[name]!.required, name).toBeUndefined();
+      expect(call.inputs[name]!.description, name).toContain('No longer read (MOTIR-12850)');
+    }
+    expect(steps.some((s) => /^actions\/setup-(node|go|java)@/.test(s.uses ?? ''))).toBe(false);
+    expect(runStep.env!['MOTIR_SCIP_INDEX_COMMAND']).toBe('${{ inputs.index-command }}');
   });
 
   it('never echoes the secret, and passes it only to the script step', () => {

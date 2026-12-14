@@ -21,7 +21,7 @@ const ci = parse(readFileSync(join(process.cwd(), '.github/workflows/ci.yml'), '
       secrets?: string;
       strategy?: {
         'fail-fast'?: boolean;
-        matrix: { include: { root: string; 'index-command': string }[] };
+        matrix: { root: string[] };
       };
       with?: Record<string, string>;
     }
@@ -29,7 +29,7 @@ const ci = parse(readFileSync(join(process.cwd(), '.github/workflows/ci.yml'), '
 };
 
 const scip = ci.jobs['scip']!;
-const legs = scip.strategy!.matrix.include;
+const roots = scip.strategy!.matrix.root;
 
 describe('the SCIP upload caller job in ci.yml', () => {
   it('calls the shared upload workflow of this commit, inheriting the credential', () => {
@@ -46,7 +46,7 @@ describe('the SCIP upload caller job in ci.yml', () => {
   });
 
   it('uploads one SCIP file per root the code graph plans, each leg independent', () => {
-    expect(legs.map((l) => l.root).sort()).toEqual([
+    expect([...roots].sort()).toEqual([
       '.',
       'infra/hoster-host-agent',
       'tests/fixtures/hosting/aws-fixture-app',
@@ -55,41 +55,13 @@ describe('the SCIP upload caller job in ci.yml', () => {
     expect(scip.with).toMatchObject({
       indexer: 'scip-typescript',
       root: '${{ matrix.root }}',
-      'node-version': '22',
-      'index-command': '${{ matrix.index-command }}',
     });
     expect(scip.name).toContain('${{ matrix.root }}');
   });
 
-  it('writes index.scip with the indexer version the code graph pins, at every root', () => {
-    for (const leg of legs) {
-      expect(leg['index-command']).toContain('set -euo pipefail');
-      expect(leg['index-command']).toContain('@sourcegraph/scip-typescript@0.6.2');
-      expect(leg['index-command']).toMatch(/index\b.*--output index\.scip/);
-    }
-  });
-
-  it('indexes the pnpm workspace root with the frozen lockfile and the generated Prisma client', () => {
-    const root = legs.find((l) => l.root === '.')!['index-command'];
-    expect(root).toContain('pnpm install --frozen-lockfile');
-    expect(root).toContain('pnpm prisma generate');
-    expect(root).toContain('--pnpm-workspaces');
-  });
-
-  it('indexes tests/ and scripts/ in a second program and joins it, so a CI upload drops nothing the worker indexes', () => {
-    const root = legs.find((l) => l.root === '.')!['index-command'];
-    expect(root).toContain('index scip-extra --output extra.scip');
-    for (const glob of ['../tests/**/*.ts', '../scripts/**/*.ts', '../scripts/**/*.mjs']) {
-      expect(root).toContain(`"${glob}"`);
-    }
-    expect(root.indexOf('--output index.scip')).toBeLessThan(root.indexOf('extra.scip'));
-    expect(root).toContain('node scripts/scip-upload/append-scip.mjs index.scip extra.scip');
-  });
-
-  it('gives the plain JavaScript fixture a tsconfig that allows JavaScript', () => {
-    const fixture = legs.find((l) => l.root === 'tests/fixtures/hosting/aws-fixture-app')!;
-    expect(fixture['index-command']).toContain('"allowJs":true');
-    expect(fixture['index-command']).toContain('npm install');
+  it('passes only the indexer and the root: the code graph’s own install, build and emit build every index (MOTIR-12850)', () => {
+    expect(Object.keys(scip.with!).sort()).toEqual(['indexer', 'root']);
+    expect(Object.keys(scip.strategy!.matrix)).toEqual(['root']);
   });
 
   it('is waited for by the CI complete gate', () => {

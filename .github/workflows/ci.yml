@@ -2150,57 +2150,19 @@ jobs:
       # One root's failure must not hide another's upload.
       fail-fast: false
       matrix:
-        include:
-          # The pnpm workspace root — the long one. `--pnpm-workspaces` indexes every
-          # workspace package, as the code graph's own emit step does at this root; the
-          # heap cap keeps the indexer inside a runner's memory. The install is the
-          # jobs' own (corepack from `packageManager`, the frozen lockfile, the
-          # generated Prisma client, so its types resolve).
-          #
-          # Two programs, joined: the root tsconfig.json is the PRODUCT program and
-          # leaves tests/ and scripts/ out, and the code graph's own emit step indexes
-          # them in a second pass — a CI upload wins over the worker's run, so without
-          # one they would drop out of the graph. One program of the whole repository
-          # runs the indexer out of its heap (the worker's pass is chunked for that),
-          # so the second program is a generated config of tests/ and scripts/, and
-          # `scripts/scip-upload/append-scip.mjs` appends its documents to the first
-          # file (never its metadata, never a path already there).
-          - root: .
-            index-command: |
-              set -euo pipefail
-              export HUSKY=0 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-              corepack enable
-              pnpm install --frozen-lockfile
-              pnpm prisma generate
-              export NODE_OPTIONS=--max-old-space-size=8192
-              SCIP='npx --yes @sourcegraph/scip-typescript@0.6.2'
-              $SCIP index --pnpm-workspaces --infer-tsconfig --output index.scip
-              mkdir scip-extra
-              printf '%s\n' '{"extends":"../tsconfig.base.json","compilerOptions":{"noEmit":true,"incremental":false,"allowJs":true},"include":["../tests/**/*.ts","../tests/**/*.tsx","../tests/**/*.mts","../scripts/**/*.ts","../scripts/**/*.tsx","../scripts/**/*.mts","../scripts/**/*.mjs","../scripts/**/*.js","../vitest*.config.ts","../playwright*.config.ts","../prisma.config.ts"],"exclude":["../node_modules","../packages","../.tsout","../scripts/ci/typecheck-baseline/**"]}' > scip-extra/tsconfig.json
-              $SCIP index scip-extra --output extra.scip
-              node scripts/scip-upload/append-scip.mjs index.scip extra.scip
-          # The host agent: no lockfile, no dependency (Node built-ins only), a
-          # tsconfig of its own.
-          - root: infra/hoster-host-agent
-            index-command: |
-              set -euo pipefail
-              npm install --no-audit --no-fund
-              npx --yes @sourcegraph/scip-typescript@0.6.2 index --infer-tsconfig --output index.scip
-          # The AWS fixture app: plain JavaScript (.mjs) with two dependencies and no
-          # tsconfig, so the indexer is given one that allows JavaScript and leaves
-          # installed packages out.
-          - root: tests/fixtures/hosting/aws-fixture-app
-            index-command: |
-              set -euo pipefail
-              npm install --no-audit --no-fund
-              printf '%s\n' '{"compilerOptions":{"allowJs":true},"exclude":["node_modules"]}' > tsconfig.json
-              npx --yes @sourcegraph/scip-typescript@0.6.2 index --output index.scip
+        # The roots the code graph plans for this repository. The install, build
+        # and emit are the code graph's own, run in its indexer image (MOTIR-12850):
+        # at the pnpm workspace root that includes the second pass over tests/ and
+        # scripts/, chunked as the worker runs it, so a CI upload drops nothing
+        # the worker's run would hold.
+        root:
+          - .
+          - infra/hoster-host-agent
+          - tests/fixtures/hosting/aws-fixture-app
     uses: ./.github/workflows/scip-upload.yml
     with:
       indexer: scip-typescript
       root: ${{ matrix.root }}
-      node-version: '22'
-      index-command: ${{ matrix.index-command }}
     secrets: inherit
 
   # ── The one required status check on `main` (MOTIR-2008) ──────────────────
