@@ -1091,7 +1091,7 @@ describe('a reclaim that cuts off two jobs of one run re-runs both', () => {
   }
 
   /** The run as GitHub holds it: its status and every attempt's jobs. */
-  let ghRun: { status: string; attempts: FakeJob[][] };
+  let ghRun: { status: string; attempts: FakeJob[][]; stale?: boolean };
   let nextGithubJobId: number;
   let rerunPosts: string[];
 
@@ -1100,7 +1100,23 @@ describe('a reclaim that cuts off two jobs of one run re-runs both', () => {
   function githubRun(href: string, method: string): Response | undefined {
     const base = `/repos/${MOTIR_ORG}/${REPO_NAME}/actions`;
     if (href.endsWith(`${base}/runs/${RUN_ID}`)) {
-      return json(200, { status: ghRun.status, run_attempt: ghRun.attempts.length });
+      // A `stale` run is of a commit the branch has moved past (MOTIR-12861).
+      return json(
+        200,
+        ghRun.stale
+          ? {
+              status: ghRun.status,
+              run_attempt: ghRun.attempts.length,
+              head_sha: 'old-sha',
+              head_branch: 'feature',
+              event: 'push',
+              pull_requests: [],
+            }
+          : { status: ghRun.status, run_attempt: ghRun.attempts.length },
+      );
+    }
+    if (ghRun?.stale && href.endsWith('/git/ref/heads/feature')) {
+      return json(200, { object: { sha: 'new-sha' } });
     }
     const listed = href.match(new RegExp(`${base}/runs/${RUN_ID}/attempts/(\\d+)/jobs`));
     if (listed) return json(200, { jobs: ghRun.attempts[Number(listed[1]) - 1] ?? [] });
@@ -1239,6 +1255,21 @@ describe('a reclaim that cuts off two jobs of one run re-runs both', () => {
     expect(rerunPosts).toHaveLength(1);
     expect((await read(shard2!.id)).rerunState).toBe('superseded');
     expect(logged()).toContain('already ran the job again');
+  });
+
+  it('is superseded — and asks nothing — when the run is of a commit that is no longer the head', async () => {
+    const [, shard2] = await twoShardsReclaimed();
+    latestAttemptEnds();
+    ghRun.stale = true;
+
+    const outcome = await retryPendingSpotReruns(
+      new Date(shard2!.settledAt!.getTime() + SPOT_RERUN_RETRY_GAP_MS + 1_000),
+    );
+
+    expect(outcome).toMatchObject({ superseded: 1, requested: 0, pending: 0 });
+    expect(rerunPosts).toHaveLength(1);
+    expect((await read(shard2!.id)).rerunState).toBe('superseded');
+    expect(logged()).toContain('no longer the head');
   });
 
   it('a run GitHub no longer has is refused, and its pin closed', async () => {
