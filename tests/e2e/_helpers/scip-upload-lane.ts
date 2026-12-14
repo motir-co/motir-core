@@ -254,7 +254,6 @@ export async function runShellUpload(settings: {
     MOTIR_SCIP_INDEXER: 'scip-typescript',
     MOTIR_SCIP_INDEX_COMMAND: INDEX_COMMAND,
     MOTIR_SCIP_ROOT: dir,
-    MOTIR_SCIP_POLL_SECONDS: '0',
     MOTIR_SCIP_RETRY_SECONDS: '0',
   };
   try {

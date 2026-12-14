@@ -361,13 +361,15 @@ test('Motir keeps a hosted repository’s upload credential out of sight; a pers
   );
 
   await chapter(
-    'The shell form uploads with what Motir installed, and the code graph ingests it',
+    'The shell form uploads with what Motir installed, and the code graph accepts it',
     async () => {
       const installed = lane.installed(seed.hosted.repoRef);
       const run = await runShellUpload(installed);
       expect(run.code).toBe(0);
       expect(run.last).toMatch(
-        new RegExp(`^ingested: upload \\S+ is ingested for ${SCIP_COMMIT}$`),
+        new RegExp(
+          `^accepted: upload \\S+ is accepted for ${SCIP_COMMIT} — the code graph ingests it from here$`,
+        ),
       );
       expect(run.out).not.toContain(installed.token!);
       await beat();
@@ -392,7 +394,7 @@ test('Motir keeps a hosted repository’s upload credential out of sight; a pers
   );
 
   await chapter(
-    'A deleted secret is rotated: the old token is refused 401, the new one is ingested',
+    'A deleted secret is rotated: the old token is refused 401, the new one is accepted',
     async () => {
       const old = lane.installed(seed.hosted.repoRef);
       lane.repoActions.secrets(seed.hosted.repoRef).delete(SCIP_UPLOAD_TOKEN_SECRET);
@@ -413,7 +415,7 @@ test('Motir keeps a hosted repository’s upload credential out of sight; a pers
       expect(stale.last).toBe(SHELL_REFUSED_401);
       const ok = await runShellUpload(fresh);
       expect(ok.code).toBe(0);
-      expect(ok.last).toMatch(/^ingested: /);
+      expect(ok.last).toMatch(/^accepted: /);
       await beat();
     },
   );
@@ -437,7 +439,7 @@ test('Motir keeps a hosted repository’s upload credential out of sight; a pers
       expect(await lane.maintainRow(seed.hosted.rowId)).toMatchObject({ outcome: 'installed' });
       expect((await managedState(seed.hosted.rowId)).scipUploadManagedState).toBe('installed');
       const repaired = await runShellUpload(lane.installed(seed.hosted.repoRef));
-      expect(repaired.last).toMatch(/^ingested: /);
+      expect(repaired.last).toMatch(/^accepted: /);
       expect(lane.unexpected).toEqual([]);
       await beat();
     },
@@ -485,10 +487,10 @@ test('Motir keeps a hosted repository’s upload credential out of sight; a pers
     },
   );
 
-  await chapter('The shell form uploads with the copied token, and it is ingested', async () => {
+  await chapter('The shell form uploads with the copied token, and it is accepted', async () => {
     const run = await runShellUpload(minted);
     expect(run.code).toBe(0);
-    expect(run.last).toMatch(/^ingested: /);
+    expect(run.last).toMatch(/^accepted: /);
   });
 
   await chapter('Revoked in the room, the same token is refused 401', async () => {

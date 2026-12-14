@@ -112,8 +112,6 @@ let host: string;
 let seen: Seen[];
 /** Answers for the upload POST, in order; the last one repeats. */
 let uploads: Answer[];
-/** Answers for the state GET, in order; the last one repeats. */
-let states: Answer[];
 /** Answers for the indexer read, in order; the last one repeats. */
 let indexers: Answer[];
 let docker: string;
@@ -136,12 +134,14 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
       contentType: req.headers['content-type'],
       body: Buffer.concat(chunks),
     });
-    const answer =
+    // Any other read — an upload's state — is one the script must never make
+    // (MOTIR-12856): it is answered 500, and `stateReads()` must stay empty.
+    const answer: Answer =
       req.method === 'POST'
         ? next(uploads)
         : url.pathname.includes('/scip-uploads/indexers/')
           ? next(indexers)
-          : next(states);
+          : { status: 500 };
     if (answer === 'drop') {
       req.socket.destroy();
       return;
@@ -151,10 +151,6 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   });
 }
 
-const state = (s: string, reason: string | null = null): Answer => ({
-  status: 200,
-  body: { uploadId: UPLOAD, repositoryId: REPO, commit: COMMIT, state: s, reason },
-});
 const accepted: Answer = { status: 202, body: { uploadId: UPLOAD, state: 'accepted' } };
 
 interface Run {
@@ -176,7 +172,6 @@ async function run(env: Record<string, string | undefined> = {}): Promise<Run> {
     MOTIR_SCIP_EVENT: 'push',
     MOTIR_SCIP_INDEXER: 'scip-typescript',
     MOTIR_SCIP_ROOT: dir,
-    MOTIR_SCIP_POLL_SECONDS: '0',
     MOTIR_SCIP_RETRY_SECONDS: '0',
     MOTIR_SCIP_RETRIES: '2',
     MOTIR_SCIP_WORKSPACE: dir,
@@ -221,6 +216,9 @@ const steps = (): string[] => {
 };
 const realpathOf = (p: string) => realpathSync(p);
 const indexerReads = () => seen.filter((s) => s.path.includes('/scip-uploads/indexers/'));
+/** Every read of an upload's state — the poll MOTIR-12856 removed. */
+const stateReads = () =>
+  seen.filter((s) => s.method === 'GET' && !s.path.includes('/scip-uploads/indexers/'));
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'scip-upload-'));
@@ -232,7 +230,6 @@ beforeEach(async () => {
   chmodSync(docker, 0o755);
   seen = [];
   uploads = [accepted];
-  states = [state('ingested')];
   indexers = [described()];
   server = createServer(serve);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -246,11 +243,12 @@ afterEach(async () => {
 });
 
 describe('a default-branch run', () => {
-  it('uploads the file once with the commit, indexer and root, polls to ingested and exits 0', async () => {
-    states = [state('accepted'), state('ingesting'), state('ingested')];
+  it('uploads the file once with the commit, indexer and root, and exits 0 once it is accepted, without polling', async () => {
     const r = await run();
     expect(r.code).toBe(0);
-    expect(lines(r).at(-1)).toBe(`ingested: upload ${UPLOAD} is ingested for ${COMMIT}`);
+    expect(lines(r).at(-1)).toBe(
+      `accepted: upload ${UPLOAD} is accepted for ${COMMIT} — the code graph ingests it from here`,
+    );
 
     const posts = seen.filter((s) => s.method === 'POST');
     expect(posts).toHaveLength(1);
@@ -265,8 +263,8 @@ describe('a default-branch run', () => {
     const gets = seen.filter((s) => s.method === 'GET');
     expect(gets.map((g) => g.path)).toEqual([
       `/v1/repositories/${REPO}/scip-uploads/indexers/scip-typescript`,
-      ...Array(3).fill(`/v1/repositories/${REPO}/scip-uploads/${UPLOAD}`),
     ]);
+    expect(stateReads()).toEqual([]);
     for (const s of seen) expect(s.authorization).toBe(`Bearer ${TOKEN}`);
     expect(r.out).not.toContain(TOKEN);
   });
@@ -416,42 +414,37 @@ describe('a default-branch run', () => {
     expect(r.out).toContain("warning: the checkout's files could not be handed back to this user");
   });
 
-  it('an upload answered already ingested exits 0 with no poll', async () => {
-    uploads = [{ status: 202, body: { uploadId: UPLOAD, state: 'ingested' } }];
-    const r = await run();
-    expect(r.code).toBe(0);
-    expect(seen.filter((s) => s.method === 'GET' && !s.path.includes('/indexers/'))).toEqual([]);
-  });
-
-  it('superseded exits 0 and says so', async () => {
-    states = [state('superseded')];
-    const r = await run();
-    expect(r.code).toBe(0);
-    expect(lines(r).at(-1)).toMatch(new RegExp(`^superseded: upload ${UPLOAD} was replaced`));
-  });
-
-  it.each(['not_default_branch', 'commit_not_indexed', 'scip_indexer_mismatch'])(
-    'an ingest refused with %s exits 1, printing the upload id and the reason',
-    async (reason) => {
-      states = [state('ingesting'), state('refused', reason)];
+  // MOTIR-12856: the code graph's queue being busy is not the caller's failure.
+  // The same file uploaded again is answered with the earlier upload in its own
+  // state; any live state is a hand-over done, printed as it came.
+  it.each(['accepted', 'ingesting', 'ingested'])(
+    'an upload answered %s exits 0, printing the upload id and that state, with no state read',
+    async (accepted) => {
+      uploads = [{ status: 202, body: { uploadId: UPLOAD, state: accepted } }];
       const r = await run();
-      expect(r.code).toBe(1);
-      expect(lines(r).at(-1)).toBe(`refused: upload ${UPLOAD} was refused: ${reason}`);
+      expect(r.code).toBe(0);
+      expect(lines(r).at(-1)).toBe(
+        `accepted: upload ${UPLOAD} is ${accepted} for ${COMMIT} — the code graph ingests it from here`,
+      );
+      expect(stateReads()).toEqual([]);
     },
   );
 
-  it('still ingesting at the deadline exits 3 with the upload id and its last state', async () => {
-    states = [state('ingesting')];
-    const r = await run({ MOTIR_SCIP_WAIT_SECONDS: '0' });
-    expect(r.code).toBe(3);
-    expect(lines(r).at(-1)).toBe(
-      `timeout: upload ${UPLOAD} is still accepted after 0s — its ingest may still finish`,
-    );
-    const later = await run({ MOTIR_SCIP_WAIT_SECONDS: '1', MOTIR_SCIP_POLL_SECONDS: '1' });
-    expect(later.code).toBe(3);
-    expect(lines(later).at(-1)).toMatch(
-      new RegExp(`^timeout: upload ${UPLOAD} is still ingesting`),
-    );
+  it('a 202 with no state is read as accepted', async () => {
+    uploads = [{ status: 202, body: { uploadId: UPLOAD } }];
+    const r = await run();
+    expect(r.code).toBe(0);
+    expect(lines(r).at(-1)).toMatch(new RegExp(`^accepted: upload ${UPLOAD} is accepted for `));
+  });
+
+  it('the wait and poll settings it no longer has change nothing, and no exit 3 is left', async () => {
+    const r = await run({ MOTIR_SCIP_WAIT_SECONDS: 'soon', MOTIR_SCIP_POLL_SECONDS: '0' });
+    expect(r.code).toBe(0);
+    expect(stateReads()).toEqual([]);
+    const source = readFileSync(SCRIPT, 'utf8');
+    expect(source).not.toMatch(/MOTIR_SCIP_(WAIT|POLL)_SECONDS/);
+    expect(source).not.toMatch(/\bexit 3\b/);
+    expect(source).not.toMatch(/^#\s+3\s/m);
   });
 });
 
@@ -484,13 +477,14 @@ describe('a refused request', () => {
     expect(seen.map((s) => s.method)).toEqual(['GET', 'POST']);
   });
 
-  it('a state read answered 404 exits 1', async () => {
-    states = [{ status: 404, body: { error: { code: 'upload_not_found', message: 'gone' } } }];
+  it('an upload answered with an earlier upload of the same file, already refused, exits 1 with no state read', async () => {
+    uploads = [{ status: 202, body: { uploadId: UPLOAD, state: 'refused' } }];
     const r = await run();
     expect(r.code).toBe(1);
     expect(lines(r).at(-1)).toBe(
-      'refused: the state read answered HTTP 404 upload_not_found: gone',
+      `refused: upload ${UPLOAD} is an earlier upload of the same file, which the code graph refused — read its reason at ${host}/v1/repositories/${REPO}/scip-uploads/${UPLOAD}`,
     );
+    expect(stateReads()).toEqual([]);
   });
 
   it('a refusal with an unreadable body still names its status', async () => {
@@ -629,10 +623,11 @@ describe('an unreachable code graph', () => {
     );
   });
 
-  it('a dropped connection on the state read is retried and, still failing, exits 4', async () => {
-    states = ['drop'];
+  it('a dropped connection on the upload is retried and, still failing, exits 4', async () => {
+    uploads = ['drop'];
     const r = await run();
     expect(r.code).toBe(4);
+    expect(seen.filter((s) => s.method === 'POST')).toHaveLength(3);
     expect(lines(r).at(-1)).toMatch(/\(last answer: no connection\) — re-run the job$/);
   });
 
@@ -736,7 +731,8 @@ describe('configuration errors — exit 2 before any request', () => {
     [{ MOTIR_SCIP_INDEXER: 'Bad Name' }, 'is not an indexer name'],
     [{ MOTIR_CODEGRAPH_UPLOAD_URL: 'http://evil.example' }, 'must be an https:// host'],
     [{ MOTIR_CODEGRAPH_UPLOAD_URL: 'https://cg.example/v1' }, 'must be an https:// host'],
-    [{ MOTIR_SCIP_WAIT_SECONDS: 'soon' }, 'must be whole seconds'],
+    [{ MOTIR_SCIP_RETRIES: 'soon' }, 'the retry settings must be whole numbers'],
+    [{ MOTIR_SCIP_RETRY_SECONDS: '1.5' }, 'the retry settings must be whole numbers'],
     [{ MOTIR_SCIP_ROOT: '/no/such/root' }, "the root '/no/such/root' is not a directory"],
   ] as Array<[Record<string, string | undefined>, string]>)(
     '%j names what is wrong',
