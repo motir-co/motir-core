@@ -787,7 +787,9 @@ describe('the needed check (MOTIR-12858)', () => {
       needed = [{ status, body: { error: { code: 'whatever' } } }];
       const r = await run();
       expect(r.code).toBe(0);
-      expect(r.out).toContain(`the needed check answered HTTP ${status} whatever — building anyway`);
+      expect(r.out).toContain(
+        `the needed check answered HTTP ${status} whatever — building anyway`,
+      );
       expect(steps()).toEqual(['npm-install', 'emit']);
       expect(seen.filter((s) => s.method === 'POST')).toHaveLength(1);
     },
