@@ -1944,6 +1944,29 @@ export function managedPolicySetProblems(policies: readonly AwsManagedPolicy[]):
  * it exists to find. The account is Motir's own and holds nothing but index VMs,
  * which is what makes that safe; a CI-runner account keeps the tag-scoped
  * terminate only.
+ *
+ * A SPOT CI RUNNER'S INSTANT FLEET (MOTIR-12868) needs four more grants, per the
+ * EC2 service-authorization reference (read 2026-12-14):
+ *
+ *   - `ec2:CreateFleet` — its required `fleet` resource takes `aws:RequestTag`,
+ *     so the fleet must carry the shard tag (`FleetTagged`); the other resource
+ *     types it lists — `instance`, `volume`, `image`, `subnet`, `launch-template`
+ *     — take none here (`FleetFrom`). "Resource-level permissions for this action
+ *     do not include the resources specified in a launch template … you must
+ *     include the resources in the RunInstances action statement": the fleet
+ *     launches through RunInstances, whose `LaunchTagged` still requires the
+ *     shard tag on each instance and volume, and whose `LaunchFrom` gains
+ *     `launch-template`.
+ *   - `ec2:CreateLaunchTemplate` — `launch-template` with `aws:RequestTag`: the
+ *     template is created shard-tagged (`TemplateTagged`).
+ *   - `ec2:DeleteLaunchTemplate` — `launch-template` with `aws:ResourceTag`: only
+ *     a shard-tagged template is deleted (`DeleteOwnTemplate`).
+ *   - `ec2:CreateTags` at creation — the tags on an instance, its volume, the
+ *     fleet and the template are written under the CREATE action EC2 reports,
+ *     `RunInstances`, `CreateFleet` or `CreateLaunchTemplate` (`TagAtLaunch`).
+ *
+ * Until a role carries them the adapter's CreateLaunchTemplate is refused
+ * `UnauthorizedOperation` and the launch walks the Spot types as before.
  * https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonec2.html
  */
 export function awsRunnerPolicyDocument(input: {
@@ -1990,15 +2013,62 @@ export function awsRunnerPolicyDocument(input: {
           arn('subnet/*'),
           arn('security-group/*'),
           arn('network-interface/*'),
+          arn('launch-template/*'),
         ],
+      },
+      {
+        Sid: 'FleetTagged',
+        Effect: 'Allow',
+        Action: 'ec2:CreateFleet',
+        Resource: arn('fleet/*'),
+        Condition: { StringEquals: tagged },
+      },
+      {
+        Sid: 'FleetFrom',
+        Effect: 'Allow',
+        Action: 'ec2:CreateFleet',
+        Resource: [
+          arn('instance/*'),
+          arn('volume/*'),
+          arn('image/*', ''),
+          arn('subnet/*'),
+          arn('launch-template/*'),
+        ],
+      },
+      {
+        Sid: 'TemplateTagged',
+        Effect: 'Allow',
+        Action: 'ec2:CreateLaunchTemplate',
+        Resource: arn('launch-template/*'),
+        Condition: { StringEquals: tagged },
+      },
+      {
+        Sid: 'DeleteOwnTemplate',
+        Effect: 'Allow',
+        Action: 'ec2:DeleteLaunchTemplate',
+        Resource: arn('launch-template/*'),
+        Condition: {
+          StringEquals: { [`aws:ResourceTag/${AWS_SHARD_TAG_KEY}`]: input.shardTag },
+        },
       },
       {
         Sid: 'TagAtLaunch',
         Effect: 'Allow',
         Action: 'ec2:CreateTags',
-        // An index VM tags its network interface too (MOTIR-9450).
-        Resource: [arn('instance/*'), arn('volume/*'), arn('network-interface/*')],
-        Condition: { StringEquals: { 'ec2:CreateAction': 'RunInstances' } },
+        // An index VM tags its network interface too (MOTIR-9450); a Spot
+        // runner's fleet tags the fleet and its launch template (MOTIR-12868).
+        Resource: [
+          arn('instance/*'),
+          arn('volume/*'),
+          arn('network-interface/*'),
+          arn('fleet/*'),
+          arn('launch-template/*'),
+        ],
+        Condition: {
+          StringEquals: {
+            'ec2:CreateAction': ['RunInstances', 'CreateFleet', 'CreateLaunchTemplate'],
+          },
+        },
       },
       {
         // An index VM's pull failure is read from its console (MOTIR-9446).

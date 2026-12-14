@@ -20,6 +20,7 @@ import {
   awsManagementRequiredEnv,
   awsAgentHosterPolicyDocument,
   awsRunnerPolicyDocument,
+  managedPolicySetProblems,
   awsRunnerTrustPolicy,
   createAwsManagementApi,
   createAwsManagementSdkClient,
@@ -702,6 +703,9 @@ describe('awsRunnerPolicyDocument', () => {
         'ec2:CreateTags',
         'ec2:TerminateInstances',
         'ec2:GetConsoleOutput',
+        'ec2:CreateFleet',
+        'ec2:CreateLaunchTemplate',
+        'ec2:DeleteLaunchTemplate',
       ]),
     );
     // No IAM action at all: the index role's pass left with the index role (MOTIR-12320).
@@ -727,6 +731,104 @@ describe('awsRunnerPolicyDocument', () => {
     const tagAtLaunch = doc.Statement.find((s) => s['Sid'] === 'TagAtLaunch')!;
     expect(tagAtLaunch['Resource']).toContain('arn:aws:ec2:us-east-1:*:network-interface/*');
   });
+
+  // MOTIR-12868: the EXACT text the motir-infra runner role copies byte for byte.
+  it('carries the Spot fleet statements, exactly', () => {
+    const doc = awsRunnerPolicyDocument({ shardTag: 's1', regionId: 'us-east-1' });
+    const bySid = (sid: string) => doc.Statement.find((s) => s['Sid'] === sid);
+    expect(bySid('LaunchFrom')).toEqual({
+      Sid: 'LaunchFrom',
+      Effect: 'Allow',
+      Action: 'ec2:RunInstances',
+      Resource: [
+        'arn:aws:ec2:us-east-1::image/*',
+        'arn:aws:ec2:us-east-1:*:subnet/*',
+        'arn:aws:ec2:us-east-1:*:security-group/*',
+        'arn:aws:ec2:us-east-1:*:network-interface/*',
+        'arn:aws:ec2:us-east-1:*:launch-template/*',
+      ],
+    });
+    expect(bySid('FleetTagged')).toEqual({
+      Sid: 'FleetTagged',
+      Effect: 'Allow',
+      Action: 'ec2:CreateFleet',
+      Resource: 'arn:aws:ec2:us-east-1:*:fleet/*',
+      Condition: { StringEquals: { 'aws:RequestTag/motir-shard': 's1' } },
+    });
+    expect(bySid('FleetFrom')).toEqual({
+      Sid: 'FleetFrom',
+      Effect: 'Allow',
+      Action: 'ec2:CreateFleet',
+      Resource: [
+        'arn:aws:ec2:us-east-1:*:instance/*',
+        'arn:aws:ec2:us-east-1:*:volume/*',
+        'arn:aws:ec2:us-east-1::image/*',
+        'arn:aws:ec2:us-east-1:*:subnet/*',
+        'arn:aws:ec2:us-east-1:*:launch-template/*',
+      ],
+    });
+    expect(bySid('TemplateTagged')).toEqual({
+      Sid: 'TemplateTagged',
+      Effect: 'Allow',
+      Action: 'ec2:CreateLaunchTemplate',
+      Resource: 'arn:aws:ec2:us-east-1:*:launch-template/*',
+      Condition: { StringEquals: { 'aws:RequestTag/motir-shard': 's1' } },
+    });
+    expect(bySid('DeleteOwnTemplate')).toEqual({
+      Sid: 'DeleteOwnTemplate',
+      Effect: 'Allow',
+      Action: 'ec2:DeleteLaunchTemplate',
+      Resource: 'arn:aws:ec2:us-east-1:*:launch-template/*',
+      Condition: { StringEquals: { 'aws:ResourceTag/motir-shard': 's1' } },
+    });
+    expect(bySid('TagAtLaunch')).toEqual({
+      Sid: 'TagAtLaunch',
+      Effect: 'Allow',
+      Action: 'ec2:CreateTags',
+      Resource: [
+        'arn:aws:ec2:us-east-1:*:instance/*',
+        'arn:aws:ec2:us-east-1:*:volume/*',
+        'arn:aws:ec2:us-east-1:*:network-interface/*',
+        'arn:aws:ec2:us-east-1:*:fleet/*',
+        'arn:aws:ec2:us-east-1:*:launch-template/*',
+      ],
+      Condition: {
+        StringEquals: {
+          'ec2:CreateAction': ['RunInstances', 'CreateFleet', 'CreateLaunchTemplate'],
+        },
+      },
+    });
+    expect(doc.Statement.map((s) => s['Sid'])).toEqual([
+      'Describe',
+      'LaunchTagged',
+      'LaunchFrom',
+      'FleetTagged',
+      'FleetFrom',
+      'TemplateTagged',
+      'DeleteOwnTemplate',
+      'TagAtLaunch',
+      'ConsoleOfOwn',
+      'TerminateOwn',
+    ]);
+  });
+
+  it.each([false, true])(
+    'the enlarged runner and hoster documents still fit a managed policy (reapUntagged %s)',
+    (reapUntagged) => {
+      // A long shard tag and region, so the measure is not flattered.
+      const input = {
+        shardTag: 'hosting-tenant-use1-0001-0123456789abcdef',
+        regionId: 'ap-southeast-2',
+        reapUntagged,
+      };
+      expect(
+        managedPolicySetProblems([
+          { name: 'runner', description: 'r', document: awsRunnerPolicyDocument(input) },
+          { name: 'hoster', description: 'h', document: awsAgentHosterPolicyDocument(input) },
+        ]),
+      ).toEqual([]);
+    },
+  );
 
   it('an indexer account may also terminate an untagged instance (MOTIR-9450)', () => {
     const doc = awsRunnerPolicyDocument({

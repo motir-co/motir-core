@@ -2,7 +2,9 @@ import {
   AssociateRouteTableCommand,
   AttachInternetGatewayCommand,
   AuthorizeSecurityGroupIngressCommand,
+  CreateFleetCommand,
   CreateInternetGatewayCommand,
+  CreateLaunchTemplateCommand,
   CreateRouteCommand,
   CreateRouteTableCommand,
   CreateSecurityGroupCommand,
@@ -17,6 +19,7 @@ import {
   DescribeRouteTablesCommand,
   DescribeSecurityGroupsCommand,
   DescribeSpotInstanceRequestsCommand,
+  DeleteLaunchTemplateCommand,
   DeleteVolumeCommand,
   DescribeSubnetsCommand,
   DescribeVolumesCommand,
@@ -290,6 +293,76 @@ export interface Ec2RunInstanceInput {
   readonly market?: 'spot';
 }
 
+/**
+ * A `CreateLaunchTemplate` request (MOTIR-12868): the launch a Spot CI runner's
+ * instant fleet makes, in the same plain shapes as {@link Ec2RunInstanceInput} —
+ * everything but the instance type and the subnet, which the fleet's overrides
+ * name. `instanceTags` go on every instance it launches and on its volumes;
+ * `tags` on the template itself, at creation.
+ * https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateLaunchTemplate.html
+ */
+export interface Ec2LaunchTemplateInput {
+  /** Idempotency key: a resend with the same token creates no second template. */
+  readonly clientToken: string;
+  /** Unique in the account and region; 3–128 of `[a-zA-Z0-9().-/_]`. */
+  readonly name: string;
+  readonly imageId: string;
+  readonly securityGroupIds: readonly string[];
+  /** Already base64, as `RequestLaunchTemplateData.UserData` takes it. */
+  readonly userData: string;
+  readonly metadataOptions: Ec2RunInstanceInput['metadataOptions'];
+  readonly instanceInitiatedShutdownBehavior: 'terminate' | 'stop';
+  readonly blockDeviceMappings: readonly Ec2BlockDeviceMapping[];
+  /** Written on each instance the template launches AND its volumes. */
+  readonly instanceTags: readonly Ec2Tag[];
+  /** Written on the launch template itself. */
+  readonly tags: readonly Ec2Tag[];
+}
+
+/** One launch-template override of a fleet: a Spot pool, (type, subnet). */
+export interface Ec2FleetOverride {
+  readonly instanceType: string;
+  readonly subnetId: string;
+}
+
+/**
+ * A `CreateFleet` request (MOTIR-12868) for ONE instance. Only the shape the CI
+ * runner's Spot launch sends can be expressed: an `instant` fleet (one
+ * synchronous attempt, never a standing request) of total target capacity 1,
+ * every unit Spot, placed by `price-capacity-optimized`, interrupted by
+ * termination. Each fixed value is still a field, so a fake records and a test
+ * reads exactly what was asked.
+ * https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateFleet.html
+ */
+export interface Ec2CreateFleetInput {
+  /** Idempotency key: a resend with the same token answers the same fleet. */
+  readonly clientToken: string;
+  readonly type: 'instant';
+  readonly totalTargetCapacity: 1;
+  readonly defaultTargetCapacityType: 'spot';
+  readonly spotAllocationStrategy: 'price-capacity-optimized';
+  readonly launchTemplateId: string;
+  readonly overrides: readonly Ec2FleetOverride[];
+  /** Written on the fleet resource itself. */
+  readonly tags: readonly Ec2Tag[];
+}
+
+/** One pool's refusal in an instant fleet's answer: the AWS error CODE, never
+ *  its message, and the pool it was said of when the answer names one. */
+export interface Ec2FleetError {
+  readonly code: string;
+  readonly instanceType: string | null;
+  readonly subnetId: string | null;
+}
+
+/** An instant fleet's answer: the instances it launched — by id; EC2 answers no
+ *  more — and every pool's refusal. Instances AND errors can both be present. */
+export interface Ec2CreateFleetResult {
+  readonly fleetId: string | null;
+  readonly instanceIds: readonly string[];
+  readonly errors: readonly Ec2FleetError[];
+}
+
 export interface Ec2DescribeInstancesInput {
   readonly filters?: readonly Ec2Filter[];
   readonly instanceIds?: readonly string[];
@@ -360,9 +433,29 @@ export interface Ec2Api {
     input: Ec2DescribeInstancesInput,
   ): Promise<{ instances: Ec2Instance[]; nextToken: string | null }>;
   /** https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeSpotInstanceRequests.html —
-   *  the named Spot requests (MOTIR-12751). An unknown id is
-   *  `InvalidSpotInstanceRequestID.NotFound`, thrown. */
-  describeSpotInstanceRequests(requestIds: readonly string[]): Promise<Ec2SpotInstanceRequest[]>;
+   *  the named Spot requests (MOTIR-12751), or — given `{ instanceId }` — those the
+   *  `instance-id` filter finds for that instance (MOTIR-12868), none being an
+   *  empty answer. An unknown NAMED id is `InvalidSpotInstanceRequestID.NotFound`,
+   *  thrown. */
+  describeSpotInstanceRequests(
+    query: readonly string[] | { readonly instanceId: string },
+  ): Promise<Ec2SpotInstanceRequest[]>;
+  /** https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateLaunchTemplate.html —
+   *  the template's id (MOTIR-12868). */
+  createLaunchTemplate(input: Ec2LaunchTemplateInput): Promise<{ launchTemplateId: string }>;
+  /** https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DeleteLaunchTemplate.html —
+   *  the template and every version of it (MOTIR-12868), by id — or by name, when
+   *  the create's outcome was never answered. A template that does not exist is
+   *  `InvalidLaunchTemplateId.NotFound` / `InvalidLaunchTemplateName.NotFoundException`,
+   *  thrown. */
+  deleteLaunchTemplate(
+    ref: { readonly launchTemplateId: string } | { readonly launchTemplateName: string },
+  ): Promise<void>;
+  /** https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateFleet.html —
+   *  an instant fleet's instances and per-pool errors (MOTIR-12868). An answer
+   *  that carries errors is RETURNED, never thrown: only a refusal of the call
+   *  itself throws. */
+  createFleet(input: Ec2CreateFleetInput): Promise<Ec2CreateFleetResult>;
   /** https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_TerminateInstances.html */
   terminateInstances(instanceIds: readonly string[]): Promise<void>;
   /** https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_StopInstances.html —
@@ -516,6 +609,9 @@ type InstanceMethod =
   | 'runInstances'
   | 'describeInstances'
   | 'describeSpotInstanceRequests'
+  | 'createLaunchTemplate'
+  | 'deleteLaunchTemplate'
+  | 'createFleet'
   | 'terminateInstances'
   | 'stopInstances'
   | 'startInstances'
@@ -648,9 +744,13 @@ function instanceCalls(send: Send): InstanceCalls {
         nextToken: out.NextToken || null,
       };
     },
-    async describeSpotInstanceRequests(requestIds) {
+    async describeSpotInstanceRequests(query) {
       const out = await send<{ SpotInstanceRequests?: SpotInstanceRequest[] }>(
-        new DescribeSpotInstanceRequestsCommand({ SpotInstanceRequestIds: [...requestIds] }),
+        new DescribeSpotInstanceRequestsCommand(
+          'instanceId' in query
+            ? { Filters: [{ Name: 'instance-id', Values: [query.instanceId] }] }
+            : { SpotInstanceRequestIds: [...query] },
+        ),
       );
       return (out.SpotInstanceRequests ?? []).map((r) => ({
         spotInstanceRequestId: required(r.SpotInstanceRequestId, 'SpotInstanceRequestId'),
@@ -658,6 +758,107 @@ function instanceCalls(send: Send): InstanceCalls {
         statusCode: r.Status?.Code || null,
         instanceId: r.InstanceId || null,
       }));
+    },
+    async createLaunchTemplate(input) {
+      // `RequestLaunchTemplateData` mirrors RunInstances' request field for field;
+      // its TagSpecifications tag what the template LAUNCHES, the outer ones the
+      // template itself.
+      const out = await send<{ LaunchTemplate?: { LaunchTemplateId?: string } }>(
+        new CreateLaunchTemplateCommand({
+          ClientToken: input.clientToken,
+          LaunchTemplateName: input.name,
+          LaunchTemplateData: {
+            ImageId: input.imageId,
+            SecurityGroupIds: [...input.securityGroupIds],
+            UserData: input.userData,
+            MetadataOptions: {
+              HttpTokens: input.metadataOptions.httpTokens,
+              HttpPutResponseHopLimit: input.metadataOptions.httpPutResponseHopLimit,
+              HttpEndpoint: input.metadataOptions.httpEndpoint,
+            },
+            InstanceInitiatedShutdownBehavior: input.instanceInitiatedShutdownBehavior,
+            ...(input.blockDeviceMappings.length > 0
+              ? {
+                  BlockDeviceMappings: input.blockDeviceMappings.map((m) => ({
+                    DeviceName: m.deviceName,
+                    Ebs: {
+                      VolumeSize: m.volumeSizeGb,
+                      VolumeType: m.volumeType,
+                      DeleteOnTermination: m.deleteOnTermination,
+                    },
+                  })),
+                }
+              : {}),
+            TagSpecifications: [
+              ...sdkTagSpecs('instance', input.instanceTags),
+              ...sdkTagSpecs('volume', input.instanceTags),
+            ],
+          },
+          TagSpecifications: sdkTagSpecs('launch-template', input.tags),
+        }),
+      );
+      return {
+        launchTemplateId: required(out.LaunchTemplate?.LaunchTemplateId, 'LaunchTemplateId'),
+      };
+    },
+    async deleteLaunchTemplate(ref) {
+      await send(
+        new DeleteLaunchTemplateCommand(
+          'launchTemplateId' in ref
+            ? { LaunchTemplateId: ref.launchTemplateId }
+            : { LaunchTemplateName: ref.launchTemplateName },
+        ),
+      );
+    },
+    async createFleet(input) {
+      const out = await send<{
+        FleetId?: string;
+        Instances?: Array<{ InstanceIds?: string[] }>;
+        Errors?: Array<{
+          ErrorCode?: string;
+          LaunchTemplateAndOverrides?: {
+            Overrides?: { InstanceType?: string; SubnetId?: string };
+          };
+        }>;
+      }>(
+        new CreateFleetCommand({
+          ClientToken: input.clientToken,
+          Type: input.type,
+          TargetCapacitySpecification: {
+            TotalTargetCapacity: input.totalTargetCapacity,
+            DefaultTargetCapacityType: input.defaultTargetCapacityType,
+          },
+          // No MaxTotalPrice and no per-override MaxPrice: the Spot price is
+          // capped at the On-Demand price, as the RunInstances Spot launch is.
+          SpotOptions: {
+            AllocationStrategy: input.spotAllocationStrategy,
+            InstanceInterruptionBehavior: 'terminate',
+          },
+          LaunchTemplateConfigs: [
+            {
+              LaunchTemplateSpecification: {
+                LaunchTemplateId: input.launchTemplateId,
+                Version: '$Latest',
+              },
+              Overrides: input.overrides.map((o) => ({
+                InstanceType: o.instanceType as never,
+                SubnetId: o.subnetId,
+              })),
+            },
+          ],
+          TagSpecifications: sdkTagSpecs('fleet', input.tags),
+        }),
+      );
+      return {
+        fleetId: out.FleetId || null,
+        instanceIds: (out.Instances ?? []).flatMap((i) => i.InstanceIds ?? []),
+        // The CODE only: `ErrorMessage` is dropped here, so it can reach no log.
+        errors: (out.Errors ?? []).map((e) => ({
+          code: e.ErrorCode || 'UnknownError',
+          instanceType: e.LaunchTemplateAndOverrides?.Overrides?.InstanceType ?? null,
+          subnetId: e.LaunchTemplateAndOverrides?.Overrides?.SubnetId ?? null,
+        })),
+      };
     },
     async terminateInstances(instanceIds) {
       await send(new TerminateInstancesCommand({ InstanceIds: [...instanceIds] }));

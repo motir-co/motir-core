@@ -170,11 +170,12 @@ describe('every x86 launch is unchanged with an arm64 AMI configured', () => {
     },
   );
 
-  it('an x86 CI runner asking for Spot still walks the Spot list', async () => {
+  it('an x86 CI runner asking for Spot still launches Spot from the x86 AMI (MOTIR-12868)', async () => {
     const handle = await adapter().provision({ ...AWS_SPEC, capacity: 'spot' });
 
-    expect(ec2.launchAttempts()[0]).toMatchObject({ instanceType: 'm6i.large', market: 'spot' });
-    expect(ec2.requestOf(handle.id).imageId).toBe(AWS_AMI_ID);
+    expect(handle.capacity).toBe('spot');
+    expect(ec2.fleetRequests()[0]!.overrides[0]).toMatchObject({ instanceType: 'm6i.large' });
+    expect(ec2.requestOf(handle.id)).toMatchObject({ imageId: AWS_AMI_ID, market: 'spot' });
   });
 
   it('a hosted agent boots the x86 type from the runner AMI', async () => {

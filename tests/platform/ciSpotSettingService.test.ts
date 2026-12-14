@@ -28,7 +28,22 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
 
 const { ciSpotSettingService: service } = await import('@/lib/services/ciSpotSettingService');
 
-const DEFAULTS = ['m6i.large', 'm7i.large', 'm5.large', 'm6a.large'];
+const DEFAULTS = [
+  'm6i.large',
+  'm7i.large',
+  'm5.large',
+  'm6a.large',
+  'm7a.large',
+  'm5a.large',
+  'm7i-flex.large',
+  'm6id.large',
+  'm6in.large',
+  'm6idn.large',
+  'm5d.large',
+  'm5n.large',
+  'm5dn.large',
+  'm5ad.large',
+];
 
 let superadmin: PlatformPrincipal;
 
@@ -68,8 +83,11 @@ afterAll(async () => {
 });
 
 describe('the instance types', () => {
-  it('the four defaults, in launch order, are all on the allowlist', () => {
+  it('the defaults are the whole allowlist, in fallback-walk order (MOTIR-12868)', () => {
     expect(CI_SPOT_DEFAULT_INSTANCE_TYPES).toEqual(DEFAULTS);
+    expect(new Set(CI_SPOT_DEFAULT_INSTANCE_TYPES)).toEqual(
+      new Set(CI_SPOT_ALLOWED_INSTANCE_TYPES),
+    );
     for (const type of CI_SPOT_DEFAULT_INSTANCE_TYPES)
       expect(isCiSpotInstanceType(type)).toBe(true);
   });
@@ -78,7 +96,26 @@ describe('the instance types', () => {
     expect(new Set(CI_SPOT_ALLOWED_INSTANCE_TYPES).size).toBe(
       CI_SPOT_ALLOWED_INSTANCE_TYPES.length,
     );
-    for (const type of CI_SPOT_ALLOWED_INSTANCE_TYPES) expect(type).toMatch(/^m[5-7][ai]?\.large$/);
+    // The fourteen checked 2 vCPU / 8 GiB x86_64 types (MOTIR-12868) — named, not
+    // matched: `m5dn.large` and `m7i-flex.large` fit no simple pattern.
+    expect([...CI_SPOT_ALLOWED_INSTANCE_TYPES].sort()).toEqual(
+      [
+        'm5.large',
+        'm5a.large',
+        'm5ad.large',
+        'm5d.large',
+        'm5dn.large',
+        'm5n.large',
+        'm6a.large',
+        'm6i.large',
+        'm6id.large',
+        'm6idn.large',
+        'm6in.large',
+        'm7a.large',
+        'm7i-flex.large',
+        'm7i.large',
+      ].sort(),
+    );
     expect(isCiSpotInstanceType('m6g.large')).toBe(false);
     expect(isCiSpotInstanceType('m6i.xlarge')).toBe(false);
   });

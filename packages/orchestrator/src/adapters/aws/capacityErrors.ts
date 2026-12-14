@@ -123,3 +123,41 @@ export function awsSpotRefusal(code: string): AwsSpotRefusal {
 export function isAwsCapacityCode(code: string): boolean {
   return REASON_BY_CODE.has(code) || awsSpotRefusal(code) !== 'not_capacity';
 }
+
+// ── THE SPOT FLEET (MOTIR-12868) ─────────────────────────────────────────────
+//
+// A Spot CI runner launches through ONE instant EC2 Fleet across every allowed
+// (type, subnet) pool. Its refusals — the template's or the fleet call's, or the
+// per-pool error list of a fleet that launched nothing — are read against the
+// Spot table above, plus one code of its own:
+//
+//   - `UnauthorizedOperation` — "You are not authorized to perform this
+//     operation." The runner role does not hold the fleet's statements yet (an
+//     instant fleet reports a missing RunInstances-on-template grant per pool,
+//     not as a throw). The adapter then runs the per-type RunInstances walk, the
+//     launch that role does allow, so the fleet path is inert until the role
+//     carries the new statements.
+//     https://docs.aws.amazon.com/AWSEC2/latest/APIReference/errors-overview.html
+
+/** The refusal that means the role lacks the fleet's grants: the walk runs. */
+export const AWS_PERMISSION_REFUSAL_CODE = 'UnauthorizedOperation';
+
+/**
+ * What a Spot fleet that launched NOTHING does next, from every code it was
+ * refused with, in this order:
+ *
+ *   - `walk` — some code is {@link AWS_PERMISSION_REFUSAL_CODE}: run the per-type
+ *     RunInstances Spot walk;
+ *   - `throttled` — some code is a throttle: the account's `throttled` capacity
+ *     error, and no on-demand call;
+ *   - `on_demand` — anything else (capacity, the Spot limit, an unknown code, or
+ *     no code at all): launch on-demand at once.
+ */
+export type AwsSpotFleetMove = 'walk' | 'throttled' | 'on_demand';
+
+/** The move for a Spot fleet that launched nothing, from its EXACT AWS codes. */
+export function awsSpotFleetMove(codes: readonly string[]): AwsSpotFleetMove {
+  if (codes.includes(AWS_PERMISSION_REFUSAL_CODE)) return 'walk';
+  if (codes.some((code) => awsSpotRefusal(code) === 'throttled')) return 'throttled';
+  return 'on_demand';
+}

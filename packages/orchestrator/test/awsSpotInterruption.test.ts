@@ -205,7 +205,7 @@ describe('a Spot request that cannot be read is not a reclaim, and not a failed 
     expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).toContain('unknown');
   });
 
-  it('an ended Spot instance that names no request answers not reclaimed, with no read', async () => {
+  it('an ended Spot instance that names no request and has none answers not reclaimed, looked up by instance id (MOTIR-12868)', async () => {
     const orchestrator = adapter();
     const id = ec2.plantInstance({
       tags: [],
@@ -222,7 +222,9 @@ describe('a Spot request that cannot be read is not a reclaim, and not a failed 
     });
 
     expect(status).not.toHaveProperty('reclaimed');
-    expect(ec2.calls.some((c) => c.method === 'describeSpotInstanceRequests')).toBe(false);
+    expect(ec2.calls.filter((c) => c.method === 'describeSpotInstanceRequests')).toEqual([
+      { method: 'describeSpotInstanceRequests', input: { instanceId: id } },
+    ]);
   });
 
   it('an ended Spot instance with no state reason and a request EC2 forgot answers not reclaimed', async () => {
