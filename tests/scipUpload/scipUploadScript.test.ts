@@ -1,18 +1,11 @@
 import { spawn } from 'node:child_process';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { writeFakeDocker } from '../helpers/scipUploadFakeDocker';
 
 // The SCIP upload script (Story MOTIR-12262 · MOTIR-12341), driven as the REAL script
 // with bash against a stub code-graph host served from this test. The script is run
@@ -21,11 +14,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 //
 // The index is built in the code graph's own image (MOTIR-12850): the script reads
 // the indexer's image and commands from the stub host and runs them through
-// `docker`. The docker here is a stand-in on MOTIR_SCIP_DOCKER that records each
-// call and, for `run`, runs the container's command locally — at the mapped
-// working directory, with ONLY the environment the call passed (`--env`), as a
-// container would — so the steps' real effects and refusals are what the script
-// sees.
+// `docker`. The docker here is the stand-in on MOTIR_SCIP_DOCKER
+// (`tests/helpers/scipUploadFakeDocker.ts`) that records each call and, for `run`,
+// runs the container's command locally, so the steps' real effects and refusals are
+// what the script sees.
 
 const SCRIPT = join(process.cwd(), 'scripts/scip-upload/scip-upload.sh');
 const TOKEN = 'cgk_upload_secret_token_9f8e7d6c5b4a';
@@ -34,36 +26,6 @@ const REPO = '7f3c2a10-0000-4000-8000-000000000001';
 const UPLOAD = '9b1d0c22-0000-4000-8000-000000000002';
 const BYTES = Buffer.from([0x0a, 0x05, 0x01, 0x02, 0x03, 0xff, 0x00, 0x7f]);
 const IMAGE = `ghcr.io/motir-co/motir-codegraph-indexers@sha256:${'a'.repeat(64)}`;
-
-/** The stand-in docker: logs each call, runs `run`'s command as a container would. */
-const FAKE_DOCKER = [
-  '#!/usr/bin/env bash',
-  'line="$(IFS=$\'\\t\'; printf \'%s\' "$*")"',
-  'printf \'%s\\n\' "${line//$\'\\n\'/\\\\n}" >> "$FAKE_DOCKER_LOG"',
-  'case "$1" in',
-  '  pull) exit "${FAKE_DOCKER_PULL_EXIT:-0}" ;;',
-  '  run) shift ;;',
-  '  *) exit 0 ;;',
-  'esac',
-  'envs=("PATH=$PATH") workdir=/src volume= entry=',
-  'while [ $# -gt 0 ]; do',
-  '  case "$1" in',
-  '    --rm) shift ;;',
-  '    --platform | --user) shift 2 ;;',
-  '    --env) if [[ "$2" == *=* ]]; then envs+=("$2"); else envs+=("$2=${!2-}"); fi; shift 2 ;;',
-  '    --volume) volume="$2"; shift 2 ;;',
-  '    --workdir) workdir="$2"; shift 2 ;;',
-  '    --entrypoint) entry="$2"; shift 2 ;;',
-  '    *) break ;;',
-  '  esac',
-  'done',
-  'shift',
-  '[ "$entry" = chown ] && exit "${FAKE_DOCKER_CHOWN_EXIT:-0}"',
-  '[ -n "${FAKE_DOCKER_RUN_EXIT:-}" ] && exit "$FAKE_DOCKER_RUN_EXIT"',
-  'cd "${volume%:/src}${workdir#/src}" || exit 125',
-  'exec env -i "${envs[@]}" "$entry" "$@"',
-  '',
-].join('\n');
 
 interface Recipe {
   id: string;
@@ -224,10 +186,8 @@ beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'scip-upload-'));
   writeFileSync(join(dir, 'seed.scip'), BYTES);
   const bin = mkdtempSync(join(tmpdir(), 'scip-upload-bin-'));
-  docker = join(bin, 'docker');
+  docker = writeFakeDocker(bin);
   dockerLog = join(bin, 'calls.log');
-  writeFileSync(docker, FAKE_DOCKER);
-  chmodSync(docker, 0o755);
   seen = [];
   uploads = [accepted];
   indexers = [described()];

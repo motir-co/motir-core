@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +19,7 @@ import {
   startScipUploadGate,
   type ScipUploadGate,
 } from '../helpers/scipUploadGateHarness';
+import { writeFakeDocker } from '../helpers/scipUploadFakeDocker';
 
 // STORY MOTIR-12262's INTEGRATION GATE, the SEAM (MOTIR-12344): the SHIPPED shell form
 // (`scripts/scip-upload/scip-upload.sh`, the script the reusable workflow runs) uploading
@@ -26,6 +27,11 @@ import {
 // hosted repository's Actions, or the one a person minted through core's route — to the
 // code graph stand-in, which accepts only a token the motir-ai replay holds live. So a
 // token a rotation or a revoke retired is refused 401 by the same store that issued it.
+//
+// The index is the code graph's own (MOTIR-12850): the stand-in answers the indexer
+// read with an emit that writes a small fixture `index.scip`, and the script runs it
+// through a stand-in docker (`tests/helpers/scipUploadFakeDocker.ts`), so no daemon or
+// image is needed. The script ends once the upload is accepted (MOTIR-12856).
 //
 // The script runs as an awaited async child process, never `execFileSync`: a blocking
 // child would stall this process's event loop and with it the stand-in it talks to.
@@ -43,12 +49,14 @@ const revokeRoute =
 
 const SCRIPT = join(process.cwd(), 'scripts/scip-upload/scip-upload.sh');
 const COMMIT = 'a1b2c3d4'.repeat(5);
-/** The fixture SCIP file the index command writes: protobuf-shaped bytes. */
-const INDEX_COMMAND = "printf '\\012\\005\\001\\002\\003' > index.scip";
+const ACCEPTED = new RegExp(
+  `^accepted: upload \\S+ is accepted for ${COMMIT} — the code graph ingests it from here$`,
+);
 
 let fx: WorkItemFixture;
 let gate: ScipUploadGate;
 let dir: string;
+let docker: string;
 
 interface Run {
   code: number;
@@ -73,9 +81,9 @@ async function upload(settings: {
     MOTIR_SCIP_DEFAULT_BRANCH: 'main',
     MOTIR_SCIP_EVENT: 'push',
     MOTIR_SCIP_INDEXER: 'scip-typescript',
-    MOTIR_SCIP_INDEX_COMMAND: INDEX_COMMAND,
     MOTIR_SCIP_ROOT: dir,
-    MOTIR_SCIP_POLL_SECONDS: '0',
+    MOTIR_SCIP_WORKSPACE: dir,
+    MOTIR_SCIP_DOCKER: docker,
     MOTIR_SCIP_RETRY_SECONDS: '0',
   };
   return new Promise((resolve, reject) => {
@@ -100,7 +108,7 @@ function installed(repoRef: string) {
 
 const lastLine = (r: Run) => r.out.trim().split('\n').at(-1);
 const REFUSED_401 =
-  'refused: the upload answered HTTP 401 unauthenticated: the credential is not valid';
+  'refused: the indexer read answered HTTP 401 unauthenticated: the credential is not valid';
 
 beforeEach(async () => {
   await truncateAuthTables();
@@ -108,6 +116,8 @@ beforeEach(async () => {
   requireCompliantWorkspaceContext.mockResolvedValue({ ok: true, ctx: fx.ctx });
   gate = await startScipUploadGate();
   dir = mkdtempSync(join(tmpdir(), 'scip-gate-'));
+  mkdirSync(join(dir, '.bin'));
+  docker = writeFakeDocker(join(dir, '.bin'));
 });
 
 afterEach(async () => {
@@ -124,7 +134,7 @@ afterAll(async () => {
 });
 
 describe('a hosted repository: the shell form uploads with what Motir installed', () => {
-  it('is ingested with the installed token, and after a rotation the old token is refused 401 and the new one ingested', async () => {
+  it('is accepted with the installed token, and after a rotation the old token is refused 401 and the new one accepted', async () => {
     const { rowId, repoRef } = await hostedRow(fx, 'acme-web');
     gate.replay.registered.add(repoRef);
     expect(await maintenance.maintainRow(rowId)).toMatchObject({ outcome: 'installed' });
@@ -132,7 +142,7 @@ describe('a hosted repository: the shell form uploads with what Motir installed'
     const first = installed(repoRef);
     const ran = await upload(first);
     expect(ran.code).toBe(0);
-    expect(lastLine(ran)).toMatch(new RegExp(`^ingested: upload \\S+ is ingested for ${COMMIT}$`));
+    expect(lastLine(ran)).toMatch(ACCEPTED);
     expect(ran.out).not.toContain(first.token);
     const uploads = gate.replay.calls.filter((c) => c.method === 'POST' && c.authorization);
     expect(uploads).toEqual([
@@ -156,12 +166,12 @@ describe('a hosted repository: the shell form uploads with what Motir installed'
 
     const fresh = await upload(second);
     expect(fresh.code).toBe(0);
-    expect(lastLine(fresh)).toMatch(/^ingested: /);
+    expect(lastLine(fresh)).toMatch(ACCEPTED);
   });
 });
 
 describe('an imported repository: the shell form uploads with what a person minted', () => {
-  it('is ingested with the minted token, and refused 401 after the revoke through core', async () => {
+  it('is accepted with the minted token, and refused 401 after the revoke through core', async () => {
     const { rowId, repoRef } = await importedRow(fx, 'billing');
     gate.replay.registered.add(repoRef);
     const params = { params: Promise.resolve({ key: 'PROD', rowId }) };
@@ -180,7 +190,7 @@ describe('an imported repository: the shell form uploads with what a person mint
 
     const ran = await upload(minted);
     expect(ran.code).toBe(0);
-    expect(lastLine(ran)).toMatch(/^ingested: /);
+    expect(lastLine(ran)).toMatch(ACCEPTED);
 
     const revoked = await revokeRoute.POST(new Request('http://localhost/x', { method: 'POST' }), {
       params: Promise.resolve({ key: 'PROD', rowId, credentialId: minted.credentialId }),

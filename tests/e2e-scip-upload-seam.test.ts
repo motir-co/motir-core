@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   answerScipCredentialRoute,
   answerScipUploadRoute,
+  scipUploadMockIndexer,
   emptyScipUploadMockState,
   installScipUploadMock,
   liveScipUploadCredentials,
@@ -189,6 +190,23 @@ describe('the code graph’s upload routes', () => {
         `Bearer ${token}`,
       ),
     ).toMatchObject({ status: 404 });
+  });
+
+  it('answers the indexer read for a live token with the image and steps the shell form runs (MOTIR-12850)', () => {
+    const { token, repositoryId } = mint().body as Record<string, string>;
+    const path = `/v1/repositories/${repositoryId}/scip-uploads/indexers/scip-go`;
+    expect(answerScipUploadRoute('GET', path, `Bearer ${token}`)).toEqual({
+      status: 200,
+      body: scipUploadMockIndexer(repositoryId!, 'scip-go'),
+    });
+    expect(scipUploadMockIndexer(repositoryId!, 'scip-go')).toMatchObject({
+      indexer: 'scip-go',
+      image: expect.stringMatching(/@sha256:[0-9a-f]{64}$/),
+      recipes: [{ id: 'npm-install', needs: [], command: 'true' }],
+      emitCommand: expect.stringContaining('> index.scip'),
+    });
+    expect(answerScipUploadRoute('POST', path, `Bearer ${token}`)).toMatchObject({ status: 404 });
+    expect(answerScipUploadRoute('GET', path, 'Bearer cgk_nobody')).toMatchObject({ status: 401 });
   });
 
   it('refuses 401 a revoked token, an unknown one, and one from another repository', () => {
