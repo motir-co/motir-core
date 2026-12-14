@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,8 +43,33 @@ const revokeRoute =
 
 const SCRIPT = join(process.cwd(), 'scripts/scip-upload/scip-upload.sh');
 const COMMIT = 'a1b2c3d4'.repeat(5);
-/** The fixture SCIP file the index command writes: protobuf-shaped bytes. */
-const INDEX_COMMAND = "printf '\\012\\005\\001\\002\\003' > index.scip";
+/**
+ * The index is built in the code graph's own image (MOTIR-12850): the script reads the
+ * indexer from the stand-in host and runs its steps through `docker`. The docker here
+ * is a stand-in on MOTIR_SCIP_DOCKER that answers `pull` and `chown`, and runs a `run`
+ * step's command locally at the mapped working directory, as a container would.
+ */
+const FAKE_DOCKER = [
+  '#!/usr/bin/env bash',
+  'case "$1" in run) shift ;; *) exit 0 ;; esac',
+  'envs=("PATH=$PATH") workdir=/src volume= entry=',
+  'while [ $# -gt 0 ]; do',
+  '  case "$1" in',
+  '    --rm) shift ;;',
+  '    --platform | --user) shift 2 ;;',
+  '    --env) if [[ "$2" == *=* ]]; then envs+=("$2"); else envs+=("$2=${!2-}"); fi; shift 2 ;;',
+  '    --volume) volume="$2"; shift 2 ;;',
+  '    --workdir) workdir="$2"; shift 2 ;;',
+  '    --entrypoint) entry="$2"; shift 2 ;;',
+  '    *) break ;;',
+  '  esac',
+  'done',
+  'shift',
+  '[ "$entry" = chown ] && exit 0',
+  'cd "${volume%:/src}${workdir#/src}" || exit 125',
+  'exec env -i "${envs[@]}" "$entry" "$@"',
+  '',
+].join('\n');
 
 let fx: WorkItemFixture;
 let gate: ScipUploadGate;
@@ -73,7 +98,8 @@ async function upload(settings: {
     MOTIR_SCIP_DEFAULT_BRANCH: 'main',
     MOTIR_SCIP_EVENT: 'push',
     MOTIR_SCIP_INDEXER: 'scip-typescript',
-    MOTIR_SCIP_INDEX_COMMAND: INDEX_COMMAND,
+    MOTIR_SCIP_DOCKER: join(dir, 'docker'),
+    MOTIR_SCIP_WORKSPACE: dir,
     MOTIR_SCIP_ROOT: dir,
     MOTIR_SCIP_POLL_SECONDS: '0',
     MOTIR_SCIP_RETRY_SECONDS: '0',
@@ -100,7 +126,7 @@ function installed(repoRef: string) {
 
 const lastLine = (r: Run) => r.out.trim().split('\n').at(-1);
 const REFUSED_401 =
-  'refused: the upload answered HTTP 401 unauthenticated: the credential is not valid';
+  'refused: the indexer read answered HTTP 401 unauthenticated: the credential is not valid';
 
 beforeEach(async () => {
   await truncateAuthTables();
@@ -108,6 +134,8 @@ beforeEach(async () => {
   requireCompliantWorkspaceContext.mockResolvedValue({ ok: true, ctx: fx.ctx });
   gate = await startScipUploadGate();
   dir = mkdtempSync(join(tmpdir(), 'scip-gate-'));
+  writeFileSync(join(dir, 'docker'), FAKE_DOCKER);
+  chmodSync(join(dir, 'docker'), 0o755);
 });
 
 afterEach(async () => {

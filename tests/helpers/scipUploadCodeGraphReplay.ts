@@ -55,7 +55,12 @@ export interface CodeGraphReplay {
 }
 
 const CREDENTIALS = '/v1/code-graph/upload-credentials';
-const UPLOAD = /^\/v1\/repositories\/([^/]+)\/scip-uploads(?:\/([^/]+))?$/;
+const UPLOAD = /^\/v1\/repositories\/([^/]+)\/scip-uploads(?:\/([^/]+)(?:\/([^/]+))?)?$/;
+
+/** The indexer image the stand-in names (MOTIR-12852), by digest as the script requires. */
+export const REPLAY_INDEXER_IMAGE = `ghcr.io/motir-co/motir-codegraph-indexers@sha256:${'a'.repeat(64)}`;
+/** What the stand-in's emit step writes: protobuf-shaped bytes at the root. */
+const REPLAY_EMIT_COMMAND = "printf '\\012\\005\\001\\002\\003' > index.scip";
 const REVOKE = /^\/v1\/code-graph\/upload-credentials\/([^/]+)\/revoke$/;
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -168,6 +173,16 @@ export async function startCodeGraphReplay(): Promise<CodeGraphReplay> {
     if (!credential || repositoryIdOf(credential.repoRef) !== repositoryId) {
       return send(res, 401, {
         error: { code: 'unauthenticated', message: 'the credential is not valid' },
+      });
+    }
+    if (method === 'GET' && match[2] === 'indexers' && match[3]) {
+      return send(res, 200, {
+        repositoryId,
+        indexer: decodeURIComponent(match[3]),
+        image: REPLAY_INDEXER_IMAGE,
+        recipes: [{ id: 'npm-install', needs: [], command: 'true' }],
+        buildCommand: null,
+        emitCommand: REPLAY_EMIT_COMMAND,
       });
     }
     if (method === 'POST' && !match[2]) {
