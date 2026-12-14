@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { scipUploadMockIndexer } from '@/lib/test-scip-upload-mock';
 
 // THE CODE-GRAPH SEAM for Story MOTIR-12262's integration gate (MOTIR-12344). motir-core's
 // CI can start neither a running motir-ai nor a running motir-codegraph (codegraph's image
@@ -10,8 +11,10 @@ import type { AddressInfo } from 'node:net';
 //   - a REPLAY of motir-ai's three upload-credential routes, which core's motir-ai client
 //     is pointed at through `MOTIR_AI_URL` — the same paths, bodies, problem documents and
 //     validation the client reads;
-//   - a STAND-IN for the code graph's upload and upload-state routes, which the shipped
-//     shell form (`scripts/scip-upload/scip-upload.sh`) reaches as a child process.
+//   - a STAND-IN for the code graph's indexer read, upload and upload-state routes,
+//     which the shipped shell form (`scripts/scip-upload/scip-upload.sh`) reaches as a
+//     child process; the indexer read answers the acceptance lane's description
+//     (`scipUploadMockIndexer`), run through a stand-in docker.
 //
 // The two share ONE store of credentials, so the stand-in accepts an upload only with a
 // token the replay issued and has not revoked: a token Motir never installed, or one a
@@ -56,7 +59,15 @@ export interface CodeGraphReplay {
 
 const CREDENTIALS = '/v1/code-graph/upload-credentials';
 const UPLOAD = /^\/v1\/repositories\/([^/]+)\/scip-uploads(?:\/([^/]+))?$/;
+const INDEXER = /^\/v1\/repositories\/([^/]+)\/scip-uploads\/indexers\/([^/]+)$/;
 const REVOKE = /^\/v1\/code-graph\/upload-credentials\/([^/]+)\/revoke$/;
+
+/** A code-graph route the stand-in answers: an indexer read, the upload, or a state read. */
+interface StandInRoute {
+  repositoryId: string;
+  uploadId?: string;
+  indexer?: string;
+}
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'content-type': 'application/json' });
@@ -160,9 +171,9 @@ export async function startCodeGraphReplay(): Promise<CodeGraphReplay> {
   }
 
   /** The code graph: a token is good for its OWN repository while it is live. */
-  function standIn(req: IncomingMessage, res: ServerResponse, match: RegExpExecArray, q: URL) {
+  function standIn(req: IncomingMessage, res: ServerResponse, route: StandInRoute, q: URL) {
     const method = req.method ?? 'GET';
-    const repositoryId = decodeURIComponent(match[1]!);
+    const { repositoryId } = route;
     const bearer = /^Bearer (.+)$/.exec(req.headers['authorization'] ?? '')?.[1];
     const credential = credentials.find((c) => c.token === bearer && c.revokedAt === null);
     if (!credential || repositoryIdOf(credential.repoRef) !== repositoryId) {
@@ -170,15 +181,20 @@ export async function startCodeGraphReplay(): Promise<CodeGraphReplay> {
         error: { code: 'unauthenticated', message: 'the credential is not valid' },
       });
     }
-    if (method === 'POST' && !match[2]) {
+    if (route.indexer !== undefined) {
+      return method === 'GET'
+        ? send(res, 200, scipUploadMockIndexer(repositoryId, route.indexer))
+        : send(res, 404, { error: { code: 'not_found', message: 'no such route' } });
+    }
+    if (method === 'POST' && route.uploadId === undefined) {
       const uploadId = `9b1d0c22-0000-4000-8000-${String(uploads.size + 1).padStart(12, '0')}`;
       uploads.set(uploadId, { repositoryId, commit: q.searchParams.get('commit') ?? '' });
       return send(res, 202, { uploadId, state: 'accepted' });
     }
-    const upload = match[2] ? uploads.get(decodeURIComponent(match[2])) : undefined;
+    const upload = route.uploadId !== undefined ? uploads.get(route.uploadId) : undefined;
     if (method === 'GET' && upload && upload.repositoryId === repositoryId) {
       return send(res, 200, {
-        uploadId: decodeURIComponent(match[2]!),
+        uploadId: route.uploadId,
         repositoryId,
         commit: upload.commit,
         state: 'ingested',
@@ -193,13 +209,25 @@ export async function startCodeGraphReplay(): Promise<CodeGraphReplay> {
     req.on('data', (c: Buffer) => chunks.push(c));
     req.on('end', () => {
       const path = new URL(req.url ?? '/', 'http://replay');
+      const indexer = INDEXER.exec(path.pathname);
       const upload = UPLOAD.exec(path.pathname);
+      const route: StandInRoute | null = indexer
+        ? {
+            repositoryId: decodeURIComponent(indexer[1]!),
+            indexer: decodeURIComponent(indexer[2]!),
+          }
+        : upload
+          ? {
+              repositoryId: decodeURIComponent(upload[1]!),
+              ...(upload[2] !== undefined && { uploadId: decodeURIComponent(upload[2]) }),
+            }
+          : null;
       calls.push({
         method: req.method ?? '',
         path: path.pathname,
-        ...(upload && { authorization: req.headers['authorization'] }),
+        ...(route && { authorization: req.headers['authorization'] }),
       });
-      if (upload) return standIn(req, res, upload, path);
+      if (route) return standIn(req, res, route, path);
       return replay(req, res, path, Buffer.concat(chunks).toString('utf8'));
     });
   });

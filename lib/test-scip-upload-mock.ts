@@ -72,6 +72,30 @@ export const SCIP_UPLOAD_MOCK_LIVE_LIMIT = 5;
 const CREDENTIALS = '/v1/code-graph/upload-credentials';
 const REVOKE = /^\/v1\/code-graph\/upload-credentials\/([^/]+)\/revoke$/;
 const UPLOAD = /^\/v1\/repositories\/([^/]+)\/scip-uploads(?:\/([^/]+))?$/;
+const INDEXER = /^\/v1\/repositories\/([^/]+)\/scip-uploads\/indexers\/([^/]+)$/;
+
+/** The image the stand-ins name for every indexer: a digest no registry serves. */
+export const SCIP_UPLOAD_MOCK_IMAGE = `ghcr.io/motir-co/motir-codegraph-indexers@sha256:${'0'.repeat(64)}`;
+
+/**
+ * The code graph's indexer read (`GET …/scip-uploads/indexers/<indexer>`, MOTIR-12852)
+ * as both stand-ins answer it: one install recipe every root can run and an emit that
+ * writes a small protobuf-shaped `index.scip`. The shell form runs them through a
+ * stand-in docker (`tests/helpers/scipUploadFakeDocker.ts`), never a real image.
+ */
+export function scipUploadMockIndexer(repositoryId: string, indexer: string): unknown {
+  return {
+    repositoryId,
+    indexer,
+    version: '0.0.0',
+    imageRevision: 1,
+    tag: `${indexer}-0.0.0-r1`,
+    image: SCIP_UPLOAD_MOCK_IMAGE,
+    recipes: [{ id: 'npm-install', needs: [], command: 'true' }],
+    buildCommand: null,
+    emitCommand: "printf '\\012\\005\\001\\002\\003' > index.scip",
+  };
+}
 
 function statePath(): string {
   const path = process.env['MOTIR_SCIP_UPLOAD_STATE_PATH'];
@@ -238,7 +262,8 @@ export function answerScipUploadRoute(
   authorization: string | undefined,
 ): ScipUploadMockAnswer | null {
   const url = new URL(path, 'http://codegraph.local');
-  const match = UPLOAD.exec(url.pathname);
+  const indexer = INDEXER.exec(url.pathname);
+  const match = indexer ?? UPLOAD.exec(url.pathname);
   if (!match) return null;
   return updateScipUploadMockState((state) => {
     state.journal.push({ method, path: url.pathname });
@@ -250,6 +275,14 @@ export function answerScipUploadRoute(
         status: 401,
         body: { error: { code: 'unauthenticated', message: 'the credential is not valid' } },
       };
+    }
+    if (indexer) {
+      return method === 'GET'
+        ? {
+            status: 200,
+            body: scipUploadMockIndexer(repositoryId, decodeURIComponent(indexer[2]!)),
+          }
+        : { status: 404, body: { error: { code: 'not_found', message: 'no such route' } } };
     }
     if (method === 'POST' && !match[2]) {
       const n = Object.keys(state.uploads).length + 1;
