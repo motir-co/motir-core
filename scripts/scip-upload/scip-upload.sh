@@ -40,20 +40,31 @@
 #      emit, exits 2 before the upload.
 #   4. Uploads the file ONCE, streamed from disk, to
 #      <host>/v1/repositories/<repository id>/scip-uploads for the run's commit,
-#      then polls that upload's state until it is ingested or refused.
+#      prints the upload id and the state the code graph accepted it in, and exits.
+#
+# It does not wait for the ingest (MOTIR-12856). Once the code graph has accepted
+# the upload, the hand-over is done and the rest is the code graph's: a failed
+# ingest is retried through its job queue, the code graph's own index run for the
+# commit is held while a CI upload is expected and runs once that hold lapses
+# without an ingested upload, and a CI index that lands late still wins at publish.
+# A busy code graph is therefore never a failure of the repository's CI. What
+# still fails it is a CI that cannot hand an index over at all — a setting, an
+# install, build or emit, or the upload request refused — because then every push
+# falls back to the code graph's own indexing.
 #
 # Every request goes to MOTIR_CODEGRAPH_UPLOAD_URL (default https://codegraph.motir.co)
 # and nowhere else, so the file never passes through Motir. The token reaches curl on
 # its standard input, never on its command line, and is never printed.
 #
 # Exit codes:
-#   0  ingested, superseded by a newer upload of the same commit, or skipped (not a
+#   0  accepted (the upload id and its state printed: accepted, or the state of an
+#      earlier upload of the same file it was answered with), or skipped (not a
 #      default-branch run, or a repository not configured for upload)
-#   1  refused — by the upload route (HTTP status and error code printed) or by the
-#      ingest (the upload's reason printed, such as not_default_branch)
+#   1  refused — by the upload route (HTTP status and error code printed), or
+#      answered with an earlier upload of the same file that the code graph refused
 #   1  also: the upload host serves no such indexer (indexer_not_found)
-#   2  a configuration or indexing error, before the upload
-#   3  still accepted or ingesting at MOTIR_SCIP_WAIT_SECONDS
+#   2  a configuration or indexing error, before the upload — a missing or bad
+#      setting, or the install, build or emit failing (the step named)
 #   4  the code graph unreachable (a connection failure, 429 or 503) after retries
 set -uo pipefail
 
@@ -74,8 +85,6 @@ docker="${docker:-docker}"
 root="${MOTIR_SCIP_ROOT:-}"
 root="${root:-.}"
 file=index.scip
-wait_seconds="${MOTIR_SCIP_WAIT_SECONDS:-1800}"
-poll_seconds="${MOTIR_SCIP_POLL_SECONDS:-10}"
 retries="${MOTIR_SCIP_RETRIES:-4}"
 retry_seconds="${MOTIR_SCIP_RETRY_SECONDS:-5}"
 
@@ -119,8 +128,8 @@ host="${host%/}"
 # https only; plain http only to this machine, for a local code graph.
 [[ "$host" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ || "$host" =~ ^http://(127\.0\.0\.1|localhost)(:[0-9]+)?$ ]] \
   || config_error "MOTIR_CODEGRAPH_UPLOAD_URL '${host}' must be an https:// host with no path"
-for n in "$wait_seconds" "$poll_seconds" "$retries" "$retry_seconds"; do
-  [[ "$n" =~ ^[0-9]+$ ]] || config_error "the wait, poll and retry settings must be whole seconds"
+for n in "$retries" "$retry_seconds"; do
+  [[ "$n" =~ ^[0-9]+$ ]] || config_error "the retry settings must be whole numbers"
 done
 [ -d "$root" ] || config_error "the root '${root}' is not a directory"
 
@@ -257,7 +266,7 @@ path="${root%/}/${file}"
 [ -f "$path" ] || config_error "the emit wrote no SCIP file at '${path}'"
 [ -s "$path" ] || config_error "the SCIP file '${path}' is empty"
 
-# ── 4. The upload and the poll ─────────────────────────────────────────────────
+# ── 4. The upload ──────────────────────────────────────────────────────────────
 
 query="commit=${commit}&indexer=$(jq -rn --arg v "$indexer" '$v|@uri')&root=$(jq -rn --arg v "$root" '$v|@uri')"
 
@@ -267,31 +276,13 @@ request -X POST -H 'Content-Type: application/octet-stream' --upload-file "$path
 [ "$status" = "202" ] || refused_request "the upload"
 upload_id="$(field uploadId)"
 state="$(field state)"
+state="${state:-accepted}"
 [ -n "$upload_id" ] || { say "refused: the upload answered 202 with no upload id"; exit 1; }
-say "uploaded: upload ${upload_id} is ${state:-accepted}"
-
-deadline=$((SECONDS + wait_seconds))
-while :; do
-  case "$state" in
-    ingested)
-      say "ingested: upload ${upload_id} is ingested for ${commit}"
-      exit 0
-      ;;
-    superseded)
-      say "superseded: upload ${upload_id} was replaced by a newer upload of the same commit, indexer and root — that one counts"
-      exit 0
-      ;;
-    refused)
-      say "refused: upload ${upload_id} was refused: $(field reason)"
-      exit 1
-      ;;
-  esac
-  if [ "$SECONDS" -ge "$deadline" ]; then
-    say "timeout: upload ${upload_id} is still ${state:-accepted} after ${wait_seconds}s — its ingest may still finish"
-    exit 3
-  fi
-  sleep "$poll_seconds"
-  request "${upload_url}/${upload_id}" || unreachable
-  [ "$status" = "200" ] || refused_request "the state read"
-  state="$(field state)"
-done
+# The same file uploaded again is answered with the earlier upload, in its state —
+# one the code graph already refused stays refused, so this run hands nothing over.
+if [ "$state" = "refused" ]; then
+  say "refused: upload ${upload_id} is an earlier upload of the same file, which the code graph refused — read its reason at ${upload_url}/${upload_id}"
+  exit 1
+fi
+say "accepted: upload ${upload_id} is ${state} for ${commit} — the code graph ingests it from here"
+exit 0

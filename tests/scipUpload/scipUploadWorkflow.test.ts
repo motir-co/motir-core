@@ -86,7 +86,6 @@ describe('the reusable SCIP upload workflow', () => {
     expect(call.inputs['root']!.default).toBe('.');
     expect(call.inputs['install-command']).toMatchObject({ type: 'string', default: '' });
     expect(runStep.env!['MOTIR_SCIP_INSTALL_COMMAND']).toBe('${{ inputs.install-command }}');
-    expect(call.inputs['wait-seconds']).toMatchObject({ type: 'number', default: 1800 });
   });
 
   it('reads the repository id and host from the variables unless an input overrides them', () => {
@@ -122,7 +121,6 @@ describe('the reusable SCIP upload workflow', () => {
       MOTIR_SCIP_INDEX_COMMAND: '${{ inputs.index-command }}',
       MOTIR_SCIP_ROOT: '${{ inputs.root }}',
       MOTIR_SCIP_FILE: '${{ inputs.file }}',
-      MOTIR_SCIP_WAIT_SECONDS: '${{ inputs.wait-seconds }}',
     });
     expect(runStep.env!['MOTIR_SCIP_BRANCH']).toContain('github.ref_name');
     // No job-level `if`: a skipped run still prints why.
@@ -143,6 +141,20 @@ describe('the reusable SCIP upload workflow', () => {
     expect(runStep.env!['MOTIR_SCIP_INDEX_COMMAND']).toBe('${{ inputs.index-command }}');
   });
 
+  // MOTIR-12856: the job ends once the code graph accepts the upload, so nothing
+  // waits on the ingest. `wait-seconds` stays declared and optional so a caller
+  // written before it still parses, and nothing passes it on.
+  it('waits on no ingest: keeps `wait-seconds` for old callers and passes no wait to the script', () => {
+    expect(call.inputs['wait-seconds']).toMatchObject({ type: 'number', default: 0 });
+    expect(call.inputs['wait-seconds']!.required).toBeUndefined();
+    expect(call.inputs['wait-seconds']!.description).toContain('No longer read (MOTIR-12856)');
+    expect(Object.keys(runStep.env!).filter((k) => /WAIT|POLL/.test(k))).toEqual([]);
+    expect(JSON.stringify(job)).not.toContain('inputs.wait-seconds');
+    expect(runStep.name).toBe('Index and upload');
+    expect(source).not.toMatch(/MOTIR_SCIP_(WAIT|POLL)_SECONDS/);
+    expect(source).not.toMatch(/exit(s)? 3\b/);
+  });
+
   it('never echoes the secret, and passes it only to the script step', () => {
     for (const step of steps) {
       expect(step.run ?? '').not.toContain('secrets.');
@@ -153,7 +165,7 @@ describe('the reusable SCIP upload workflow', () => {
 
   it('runs on the runner seam with a bounded job', () => {
     expect(job['runs-on']).toBe("${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}");
-    expect(job['timeout-minutes']).toBeGreaterThan(1800 / 60);
+    expect(job['timeout-minutes']).toBe(60);
   });
 
   it('serialises uploads per caller repository, ref and root, never cancelling a running one (MOTIR-12839)', () => {

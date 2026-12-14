@@ -29,6 +29,7 @@ import {
   createRepositoryActionsConfigFake,
   type RepositoryActionsConfigFake,
 } from '../../helpers/repositoryActionsConfigFake';
+import { writeFakeDocker } from '../../helpers/scipUploadFakeDocker';
 import {
   E2E_GITHUB_TOKEN_ENCRYPTION_KEY,
   E2E_PROVISIONING_ORG,
@@ -48,8 +49,8 @@ import {
 //      gives a person), and GitHub's repository Actions is the shared libsodium fake
 //      (`tests/helpers/repositoryActionsConfigFake.ts`), so every sealed secret the
 //      tick writes is opened and read back.
-//   2. THE CODE GRAPH STAND-IN: a loopback HTTP server answering the upload and
-//      upload-state routes from the same state file. Its origin is the `uploadUrl`
+//   2. THE CODE GRAPH STAND-IN: a loopback HTTP server answering the indexer read,
+//      upload and upload-state routes from the same state file. Its origin is the `uploadUrl`
 //      a mint answers, so what a person copies points at it.
 //   3. THE SHELL FORM, run as a child process (`scripts/scip-upload/scip-upload.sh`,
 //      the script the reusable workflow runs) — never `execFileSync`, which would
@@ -58,8 +59,6 @@ import {
 const SCRIPT = join(process.cwd(), 'scripts/scip-upload/scip-upload.sh');
 /** The commit the shell form uploads for. */
 export const SCIP_COMMIT = 'a1b2c3d4'.repeat(5);
-/** The fixture SCIP file the index command writes: protobuf-shaped bytes. */
-const INDEX_COMMAND = "printf '\\012\\005\\001\\002\\003' > index.scip";
 
 export interface GithubCall {
   method: string;
@@ -240,6 +239,9 @@ export async function runShellUpload(settings: {
   uploadUrl?: string;
 }): Promise<ShellRun> {
   const dir = mkdtempSync(join(tmpdir(), 'scip-acceptance-'));
+  // The index is the code graph's own (MOTIR-12850): the stand-in's indexer read names
+  // an emit that writes a fixture `index.scip`, run through a stand-in docker.
+  const bin = mkdtempSync(join(tmpdir(), 'scip-acceptance-bin-'));
   const env: NodeJS.ProcessEnv = {
     NODE_ENV: 'test',
     PATH: process.env['PATH'] ?? '',
@@ -252,9 +254,9 @@ export async function runShellUpload(settings: {
     MOTIR_SCIP_DEFAULT_BRANCH: 'main',
     MOTIR_SCIP_EVENT: 'push',
     MOTIR_SCIP_INDEXER: 'scip-typescript',
-    MOTIR_SCIP_INDEX_COMMAND: INDEX_COMMAND,
     MOTIR_SCIP_ROOT: dir,
-    MOTIR_SCIP_POLL_SECONDS: '0',
+    MOTIR_SCIP_WORKSPACE: dir,
+    MOTIR_SCIP_DOCKER: writeFakeDocker(bin),
     MOTIR_SCIP_RETRY_SECONDS: '0',
   };
   try {
@@ -270,9 +272,10 @@ export async function runShellUpload(settings: {
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
   }
 }
 
 /** The script's verdict on a token the code graph does not hold live. */
 export const SHELL_REFUSED_401 =
-  'refused: the upload answered HTTP 401 unauthenticated: the credential is not valid';
+  'refused: the indexer read answered HTTP 401 unauthenticated: the credential is not valid';
