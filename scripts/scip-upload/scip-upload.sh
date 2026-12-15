@@ -37,7 +37,7 @@
 #   3. Checks every setting, asks the upload host for the indexer's image and
 #      commands, asks whether a build is needed at all (`unchanged` since the latest
 #      finished run prints `skipped: inputs unchanged since <run>` and exits 0 before
-#      the pull; a refused or unreachable check builds anyway, MOTIR-12858), and runs them on the checkout in that image (the token never
+#      the pull; `deferred`, the target being inside its build gap, prints `skipped: deferred until <gap end>` and exits 0 the same way, MOTIR-12860; a refused or unreachable check, or a state this script does not know, builds anyway, MOTIR-12858), and runs them on the checkout in that image (the token never
 #      enters the container). A missing setting, or a failing install, build or
 #      emit, exits 2 before the upload.
 #   4. Uploads the file ONCE, streamed from disk, to
@@ -61,8 +61,9 @@
 # Exit codes:
 #   0  accepted (the upload id and its state printed: accepted, or the state of an
 #      earlier upload of the same file it was answered with), or skipped (not a
-#      default-branch run, a repository not configured for upload, or inputs
-#      unchanged since the latest finished run)
+#      default-branch run, a repository not configured for upload, inputs
+#      unchanged since the latest finished run, or the target deferred by the code
+#      graph until its build gap ends)
 #   1  refused — by the upload route (HTTP status and error code printed), or
 #      answered with an earlier upload of the same file that the code graph refused
 #   1  also: the upload host serves no such indexer (indexer_not_found)
@@ -215,7 +216,10 @@ emit_command="$(jq -r '.emitCommand // empty' "$described")"
 # those of its latest finished run (GET …/scip-uploads/needed, MOTIR-12377, the
 # planner's own rule). `unchanged` ends the job here, before the pull, the install,
 # the build and the upload: the build would emit what the code graph already holds.
-# Any other answer builds as before — `needed`, a refused read (a code graph without
+# `deferred` (MOTIR-12859, MOTIR-12860) ends it the same way: the target is inside its
+# build gap and the code graph builds the newest commit itself when the gap ends
+# (`deferredUntil`). Any other answer builds as before — `needed`, a state a newer
+# code graph adds that this script does not know (named in the log), a refused read (a code graph without
 # the route answers 404), an unreachable one, or an answer this script cannot read —
 # so a broken check never costs an index.
 indexer_version="$(jq -r '.version // empty' "$described")"
@@ -232,7 +236,12 @@ if request "${upload_url}/needed?${needed_query}"; then
         exit 0
         ;;
       needed) say "build needed: $(field reason)" ;;
-      *) say "warning: the needed check answered no state — building" ;;
+      deferred)
+        say "skipped: deferred until $(jq -r '.deferredUntil // "its build gap ends"' "$body" 2> /dev/null) — the code graph builds the newest commit when the gap ends, so nothing was indexed or uploaded"
+        exit 0
+        ;;
+      '') say "warning: the needed check answered no state — building" ;;
+      *) say "warning: the needed check answered the state '${needed_state}', which this script does not know — building as if a build were needed" ;;
     esac
   else
     code="$(jq -r '.error.code // .code // "unknown"' "$body" 2> /dev/null || echo unknown)"

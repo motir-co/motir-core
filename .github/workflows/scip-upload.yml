@@ -52,6 +52,12 @@
 # So the secret is not `required`: its absence is a state the script reads. The
 # repository id WITHOUT the secret still fails the job, naming the missing secret.
 #
+# The script also asks the code graph whether a build is needed before it pulls the
+# indexer image. `unchanged` (MOTIR-12858) and `deferred` (MOTIR-12859, MOTIR-12860:
+# the target is inside its build gap and the code graph builds the newest commit
+# itself when the gap ends) each end the job green with a `skipped:` line, before the
+# pull, the build and the upload. A state this script does not know builds as `needed`.
+#
 # One upload at a time per repository, branch and root (MOTIR-12839): the job's
 # `concurrency` group is built from the CALLER's repository and ref (in a called
 # workflow the `github` context is the caller's) plus the `root` input, so a merge

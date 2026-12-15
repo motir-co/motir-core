@@ -813,6 +813,39 @@ describe('the needed check (MOTIR-12858)', () => {
     expect(dockerCalls()).toEqual([]);
   });
 
+  it('deferred: prints the skip with the gap end, exits 0, and runs no pull, no run and no upload', async () => {
+    needed = [
+      {
+        status: 200,
+        body: {
+          state: 'deferred',
+          reason: null,
+          reusedRun: null,
+          deferredUntil: '2026-12-16T04:00:00.000Z',
+        },
+      },
+    ];
+    const r = await run();
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(
+      'skipped: deferred until 2026-12-16T04:00:00.000Z — the code graph builds the newest commit when the gap ends',
+    );
+    expect(dockerCalls()).toEqual([]);
+    expect(steps()).toEqual([]);
+    expect(seen.filter((s) => s.method === 'POST')).toEqual([]);
+  });
+
+  it('an unknown state builds and uploads, naming the state', async () => {
+    needed = [{ status: 200, body: { state: 'someday', reason: null } }];
+    const r = await run();
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(
+      "answered the state 'someday', which this script does not know — building",
+    );
+    expect(steps()).toEqual(['npm-install', 'emit']);
+    expect(seen.filter((s) => s.method === 'POST')).toHaveLength(1);
+  });
+
   it('an answer with no state builds', async () => {
     needed = [{ status: 200, body: {} }];
     const r = await run();
