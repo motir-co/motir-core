@@ -393,7 +393,21 @@ function loadBalancingStatements(): Statement[] {
       own,
       RESOURCE_TAG,
     ),
-    // A listener rule is a child of the shared listener and takes no tag of its own.
+    // A listener rule is a child of the shared listener, yet it carries tags of its
+    // own: CloudFormation propagates the stack tags to it (MOTIR-12798), so it is
+    // tagged on create under the request tag and re-tagged under its own tag.
+    allow(
+      'LoadBalancingRuleTagCreate',
+      ['elasticloadbalancing:AddTags'],
+      elb('listener-rule/app/motir-*/*'),
+      REQUEST_TAG,
+    ),
+    allow(
+      'LoadBalancingRuleTagChange',
+      ['elasticloadbalancing:AddTags', 'elasticloadbalancing:RemoveTags'],
+      elb('listener-rule/app/motir-*/*'),
+      RESOURCE_TAG,
+    ),
     allow(
       'LoadBalancingChild',
       [
