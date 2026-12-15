@@ -107,6 +107,10 @@ export type TenantQuotaCheckOutcome =
   | 'raise_filed'
   /** Nothing was filed, and at least one quota waits on a raise already open. */
   | 'raise_pending'
+  /** Nothing was filed or open, and at least one quota is below target because AWS
+   *  already decided a raise to it (a partial grant or a refusal); an operator
+   *  chooses to ask again (MOTIR-12799). */
+  | 'decided_below_target'
   /** A step failed; the check is due again next pass. */
   | 'failed';
 
@@ -277,6 +281,7 @@ function resolveDeps(deps: TenantReconcileDeps): Required<TenantReconcileDeps> {
 function quotaCheckOutcomeOf(raises: TenantQuotaRaises): TenantQuotaCheckOutcome {
   if (raises.quotaRaisesFiled > 0) return 'raise_filed';
   if (raises.quotaRaisesPending > 0) return 'raise_pending';
+  if (raises.quotaRaisesDecided > 0) return 'decided_below_target';
   return 'at_target';
 }
 

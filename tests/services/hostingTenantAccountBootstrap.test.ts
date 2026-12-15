@@ -104,6 +104,7 @@ describe('bootstrapTenantAccount', () => {
       tagged: true,
       quotaRaisesFiled: TENANT_QUOTA_TARGETS.length,
       quotaRaisesPending: TENANT_QUOTA_TARGETS.length,
+      quotaRaisesDecided: 0,
     });
     expect(organization.tenantRoles.get(ACCOUNT_ID)).toBe(JSON.stringify(tenantDeployPolicies()));
     expect(organization.accountTags.get(ACCOUNT_ID)?.get(TENANT_ORGANIZATION_TAG_KEY)).toBe(org.id);
@@ -116,6 +117,7 @@ describe('bootstrapTenantAccount', () => {
       tagged: false,
       quotaRaisesFiled: 0,
       quotaRaisesPending: TENANT_QUOTA_TARGETS.length,
+      quotaRaisesDecided: 0,
     });
 
     expect(await recordOf(org.id)).toEqual(recordBefore);
@@ -152,7 +154,11 @@ describe('bootstrapTenantAccount', () => {
     organization.appliedQuotas.set(`${ACCOUNT_ID}:${atTarget!.quotaCode}`, atTarget!.desiredValue);
     organization.openQuotaRaises.set(`${ACCOUNT_ID}:${open!.quotaCode}`, open!.desiredValue);
 
-    expect(await run(org.id)).toMatchObject({ quotaRaisesFiled: 0, quotaRaisesPending: 1 });
+    expect(await run(org.id)).toMatchObject({
+      quotaRaisesFiled: 0,
+      quotaRaisesPending: 1,
+      quotaRaisesDecided: 0,
+    });
   });
 
   // MOTIR-12011: the reconcile's re-check of a ready account — the quota raises
@@ -163,11 +169,19 @@ describe('bootstrapTenantAccount', () => {
     organization.openQuotaRaises.set(`${ACCOUNT_ID}:${filed!.quotaCode}`, filed!.desiredValue);
 
     const check = (id: string) => ensureTenantQuotaRaises(id, { management: organization });
-    expect(await check(org.id)).toEqual({ quotaRaisesFiled: 1, quotaRaisesPending: 2 });
+    expect(await check(org.id)).toEqual({
+      quotaRaisesFiled: 1,
+      quotaRaisesPending: 2,
+      quotaRaisesDecided: 0,
+    });
     expect(organization.openQuotaRaises.get(`${ACCOUNT_ID}:${missing!.quotaCode}`)).toBe(
       missing!.desiredValue,
     );
-    expect(await check(org.id)).toEqual({ quotaRaisesFiled: 0, quotaRaisesPending: 2 });
+    expect(await check(org.id)).toEqual({
+      quotaRaisesFiled: 0,
+      quotaRaisesPending: 2,
+      quotaRaisesDecided: 0,
+    });
     expect(organization.calls).toEqual([
       `assumeMemberRole:${ACCOUNT_ID}`,
       `ensureQuotaRaise:${ACCOUNT_ID}:${filed!.quotaCode}`,
@@ -179,6 +193,24 @@ describe('bootstrapTenantAccount', () => {
 
     const unrecorded = await seedRecordedOrg(null);
     await expect(check(unrecorded.id)).rejects.toBeInstanceOf(FleetShardProvisioningRefusedError);
+  });
+
+  // MOTIR-12799: a raise AWS decided below the applied value is not asked again.
+  it('files nothing and reports decided for a quota whose raise AWS already decided', async () => {
+    const org = await seedRecordedOrg();
+    const [decided, open] = TENANT_QUOTA_TARGETS;
+    organization.decidedQuotaRaises.set(
+      `${ACCOUNT_ID}:${decided!.quotaCode}`,
+      decided!.desiredValue,
+    );
+    organization.openQuotaRaises.set(`${ACCOUNT_ID}:${open!.quotaCode}`, open!.desiredValue);
+
+    expect(await ensureTenantQuotaRaises(org.id, { management: organization })).toEqual({
+      quotaRaisesFiled: 0,
+      quotaRaisesPending: TENANT_QUOTA_TARGETS.length - 1,
+      quotaRaisesDecided: 1,
+    });
+    expect(organization.openQuotaRaises.has(`${ACCOUNT_ID}:${decided!.quotaCode}`)).toBe(false);
   });
 
   it('refuses a record with no account id before any AWS call', async () => {
@@ -205,6 +237,7 @@ describe('bootstrapTenantAccount', () => {
       `assumeMemberRole:${ACCOUNT_ID}`,
     ]);
     expect(Object.keys(result).sort()).toEqual([
+      'quotaRaisesDecided',
       'quotaRaisesFiled',
       'quotaRaisesPending',
       'roleCreated',

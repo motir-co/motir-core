@@ -1007,6 +1007,7 @@ describe('the tenant account bootstrap calls (MOTIR-9941)', () => {
     expect(await api.ensureQuotaRaise(MEMBER, 'us-east-1', FARGATE)).toEqual({
       filed: true,
       pending: true,
+      decided: false,
     });
     const request = calls.find((c) => c.command === 'RequestServiceQuotaIncreaseCommand')!;
     expect(request).toMatchObject({ region: 'us-east-1', accessKeyId: MEMBER.accessKeyId });
@@ -1017,6 +1018,68 @@ describe('the tenant account bootstrap calls (MOTIR-9941)', () => {
     });
   });
 
+  // MOTIR-12799: AWS closed a raise to 64 but applied only 30. The next check saw
+  // a quota below target with nothing open and filed the same raise again.
+  it('files nothing and reports decided when AWS closed a raise to the target', async () => {
+    const { api, calls } = harness({
+      GetServiceQuotaCommand: () => ({ Quota: { Value: 30 } }),
+      ListRequestedServiceQuotaChangeHistoryByQuotaCommand: (input) =>
+        input['Status'] === 'CASE_CLOSED'
+          ? { RequestedQuotas: [{ Id: 'q-9', Status: 'CASE_CLOSED', DesiredValue: 64 }] }
+          : { RequestedQuotas: [] },
+    });
+
+    expect(await api.ensureQuotaRaise(MEMBER, 'us-east-1', FARGATE)).toEqual({
+      filed: false,
+      pending: false,
+      decided: true,
+    });
+    expect(calls.map((c) => c.command)).not.toContain('RequestServiceQuotaIncreaseCommand');
+  });
+
+  it('pages the decided history and treats a denial as decided', async () => {
+    const { api } = harness({
+      GetServiceQuotaCommand: () => ({ Quota: { Value: 30 } }),
+      ListRequestedServiceQuotaChangeHistoryByQuotaCommand: (input) => {
+        if (input['Status'] !== 'DENIED') return { RequestedQuotas: [] };
+        return input['NextToken']
+          ? { RequestedQuotas: [{ Id: 'q-8', Status: 'DENIED', DesiredValue: 100 }] }
+          : {
+              RequestedQuotas: [{ Id: 'q-7', Status: 'DENIED', DesiredValue: 40 }],
+              NextToken: 'p2',
+            };
+      },
+    });
+    expect(await api.ensureQuotaRaise(MEMBER, 'us-east-1', FARGATE)).toMatchObject({
+      filed: false,
+      decided: true,
+    });
+  });
+
+  it('files again when the decided raises asked for less than the target', async () => {
+    const { api, calls } = harness({
+      GetServiceQuotaCommand: () => ({ Quota: { Value: 6 } }),
+      ListRequestedServiceQuotaChangeHistoryByQuotaCommand: (input) =>
+        input['Status'] === 'CASE_CLOSED'
+          ? {
+              RequestedQuotas: [
+                { Id: 'q-5', Status: 'CASE_CLOSED', DesiredValue: 32 },
+                { Id: 'q-4', Status: 'CASE_CLOSED' },
+              ],
+            }
+          : { RequestedQuotas: [] },
+      RequestServiceQuotaIncreaseCommand: () => ({
+        RequestedQuota: { Id: 'q-6', Status: 'PENDING', DesiredValue: 64 },
+      }),
+    });
+    expect(await api.ensureQuotaRaise(MEMBER, 'us-east-1', FARGATE)).toEqual({
+      filed: true,
+      pending: true,
+      decided: false,
+    });
+    expect(calls.map((c) => c.command)).toContain('RequestServiceQuotaIncreaseCommand');
+  });
+
   it('files nothing for a quota whose applied value is at target', async () => {
     const { api, calls } = harness({
       GetServiceQuotaCommand: () => ({ Quota: { Value: 64 } }),
@@ -1025,6 +1088,7 @@ describe('the tenant account bootstrap calls (MOTIR-9941)', () => {
     expect(await api.ensureQuotaRaise(MEMBER, 'us-east-1', FARGATE)).toEqual({
       filed: false,
       pending: false,
+      decided: false,
     });
     expect(calls.map((c) => c.command)).toEqual(['GetServiceQuotaCommand']);
   });
@@ -1048,6 +1112,7 @@ describe('the tenant account bootstrap calls (MOTIR-9941)', () => {
     expect(await api.ensureQuotaRaise(MEMBER, 'us-east-1', LAMBDA)).toEqual({
       filed: true,
       pending: true,
+      decided: false,
     });
     expect(calls.map((c) => c.command)).not.toContain('GetAWSDefaultServiceQuotaCommand');
     expect(calls.find((c) => c.command === 'RequestServiceQuotaIncreaseCommand')!.input).toEqual({
@@ -1070,6 +1135,7 @@ describe('the tenant account bootstrap calls (MOTIR-9941)', () => {
     expect(await api.ensureQuotaRaise(MEMBER, 'us-east-1', FARGATE)).toEqual({
       filed: false,
       pending: true,
+      decided: false,
     });
     expect(calls.map((c) => c.command)).not.toContain('RequestServiceQuotaIncreaseCommand');
   });
@@ -1100,6 +1166,7 @@ describe('the tenant account bootstrap calls (MOTIR-9941)', () => {
     expect(await api.ensureQuotaRaise(MEMBER, 'us-east-1', FARGATE)).toEqual({
       filed: false,
       pending: true,
+      decided: false,
     });
     expect(calls.map((c) => c.command)).not.toContain('RequestServiceQuotaIncreaseCommand');
   });
@@ -1115,6 +1182,7 @@ describe('the tenant account bootstrap calls (MOTIR-9941)', () => {
     expect(await raced.api.ensureQuotaRaise(MEMBER, 'us-east-1', FARGATE)).toEqual({
       filed: false,
       pending: true,
+      decided: false,
     });
 
     const denied = harness({

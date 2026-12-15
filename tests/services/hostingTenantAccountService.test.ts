@@ -91,7 +91,13 @@ function deps(at: Date = T0): TenantReconcileDeps {
         quotaFailure = null;
         throw failure;
       }
-      return quotaAnswers.get(organizationId) ?? { quotaRaisesFiled: 0, quotaRaisesPending: 0 };
+      return (
+        quotaAnswers.get(organizationId) ?? {
+          quotaRaisesFiled: 0,
+          quotaRaisesPending: 0,
+          quotaRaisesDecided: 0,
+        }
+      );
     },
   };
 }
@@ -361,7 +367,7 @@ describe('the ready-account quota re-check', () => {
 
   it('checks a ready row never checked on the next pass, and records when', async () => {
     const org = await seedReady();
-    quotaAnswers.set(org.id, { quotaRaisesFiled: 1, quotaRaisesPending: 2 });
+    quotaAnswers.set(org.id, { quotaRaisesFiled: 1, quotaRaisesPending: 2, quotaRaisesDecided: 0 });
 
     expect(await service.runReconcile(deps())).toEqual({
       ran: true,
@@ -397,10 +403,28 @@ describe('the ready-account quota re-check', () => {
     expect((await rowOf(org.id))!.quotasCheckedAt).toEqual(due);
   });
 
-  it('answers each outcome: at target, a raise filed, a raise already open', async () => {
-    const [atTarget, filed, pending] = [await seedReady(), await seedReady(), await seedReady()];
-    quotaAnswers.set(filed.id, { quotaRaisesFiled: 1, quotaRaisesPending: 1 });
-    quotaAnswers.set(pending.id, { quotaRaisesFiled: 0, quotaRaisesPending: 1 });
+  it('answers each outcome: at target, a raise filed, a raise already open, a raise decided below target', async () => {
+    const [atTarget, filed, pending, decided] = [
+      await seedReady(),
+      await seedReady(),
+      await seedReady(),
+      await seedReady(),
+    ];
+    quotaAnswers.set(decided.id, {
+      quotaRaisesFiled: 0,
+      quotaRaisesPending: 0,
+      quotaRaisesDecided: 1,
+    });
+    quotaAnswers.set(filed.id, {
+      quotaRaisesFiled: 1,
+      quotaRaisesPending: 1,
+      quotaRaisesDecided: 0,
+    });
+    quotaAnswers.set(pending.id, {
+      quotaRaisesFiled: 0,
+      quotaRaisesPending: 1,
+      quotaRaisesDecided: 0,
+    });
 
     const summary = await service.runReconcile(deps());
     expect(new Map(summary.quotaChecks.map((c) => [c.organizationId, c.outcome]))).toEqual(
@@ -408,6 +432,7 @@ describe('the ready-account quota re-check', () => {
         [atTarget.id, 'at_target'],
         [filed.id, 'raise_filed'],
         [pending.id, 'raise_pending'],
+        [decided.id, 'decided_below_target'],
       ]),
     );
     expect(summary.failures).toBe(0);
@@ -450,7 +475,7 @@ describe('the ready-account quota re-check', () => {
     d.checkQuotas = async (organizationId) => {
       quotaChecks.push(organizationId);
       if (organizationId === failing.id) throw new TypeError('broken');
-      return { quotaRaisesFiled: 0, quotaRaisesPending: 0 };
+      return { quotaRaisesFiled: 0, quotaRaisesPending: 0, quotaRaisesDecided: 0 };
     };
 
     const summary = await service.runReconcile(d);

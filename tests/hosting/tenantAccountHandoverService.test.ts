@@ -836,7 +836,11 @@ describe('no AWS call for an account in a handover state', () => {
       const aws = {
         create: vi.fn(async () => ({ accountId: ACCOUNT })),
         bootstrap: vi.fn(async () => undefined),
-        checkQuotas: vi.fn(async () => ({ quotaRaisesFiled: 0, quotaRaisesPending: 0 })),
+        checkQuotas: vi.fn(async () => ({
+          quotaRaisesFiled: 0,
+          quotaRaisesPending: 0,
+          quotaRaisesDecided: 0,
+        })),
       };
       const summary = await hostingTenantAccountService.runReconcile(
         aws as unknown as Parameters<typeof hostingTenantAccountService.runReconcile>[0],
