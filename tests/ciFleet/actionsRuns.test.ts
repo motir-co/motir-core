@@ -472,6 +472,85 @@ describe('actionsRunsClient.resolveRerunJob', () => {
     expect((jobsErr as ActionsRunsError).message).not.toContain('<html>');
   });
 
+  describe('a run of a commit that is no longer the head (MOTIR-12861)', () => {
+    function runOf(extra: Record<string, unknown>): Response {
+      return new Response(
+        JSON.stringify({ status: 'completed', run_attempt: 2, head_sha: 'old', ...extra }),
+        { status: 200 },
+      );
+    }
+    const pr = (sha: string) => new Response(JSON.stringify({ head: { sha } }), { status: 200 });
+
+    it('is stale when its pull request has moved to a newer commit', async () => {
+      fetchMock
+        .mockResolvedValueOnce(runOf({ event: 'pull_request', pull_requests: [{ number: 206 }] }))
+        .mockResolvedValueOnce(pr('new'));
+
+      expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toEqual({
+        kind: 'stale',
+        headSha: 'old',
+      });
+      expect(String(fetchMock.mock.calls[1]![0])).toBe(
+        'https://api.github.com/repos/acme/web/pulls/206',
+      );
+    });
+
+    it('is re-run when its pull request is still at the run’s commit', async () => {
+      fetchMock
+        .mockResolvedValueOnce(runOf({ pull_requests: [{ number: 206 }] }))
+        .mockResolvedValueOnce(pr('old'));
+
+      expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toMatchObject({ kind: 'rerun' });
+    });
+
+    it('is not stale when every pull request is gone (404), and fails on any other refusal', async () => {
+      fetchMock
+        .mockResolvedValueOnce(runOf({ pull_requests: [{ number: 206 }, {}] }))
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+        .mockResolvedValueOnce(runOf({ pull_requests: [{ number: 206 }] }))
+        .mockResolvedValueOnce(new Response('{}', { status: 502 }));
+
+      expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toMatchObject({ kind: 'rerun' });
+      const err = await actionsRunsClient.resolveRerunJob(REF, JOB).catch((e: unknown) => e);
+      expect((err as ActionsRunsError).status).toBe(502);
+    });
+
+    it('is stale when a push run’s branch has moved on, and re-run while it has not', async () => {
+      const push = { event: 'push', head_branch: 'feat/x y' };
+      fetchMock
+        .mockResolvedValueOnce(runOf(push))
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ object: { sha: 'new' } }), { status: 200 }),
+        )
+        .mockResolvedValueOnce(runOf(push))
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ object: { sha: 'old' } }), { status: 200 }),
+        );
+
+      expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toMatchObject({ kind: 'stale' });
+      expect(String(fetchMock.mock.calls[1]![0])).toBe(
+        'https://api.github.com/repos/acme/web/git/ref/heads/feat/x%20y',
+      );
+      expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toMatchObject({ kind: 'rerun' });
+    });
+
+    it('cannot tell for a tag (no ref), a non-push run or a body with no commit — it is re-run', async () => {
+      fetchMock
+        .mockResolvedValueOnce(runOf({ event: 'push', head_branch: 'v1' }))
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+        .mockResolvedValueOnce(runOf({ event: 'schedule', head_branch: 'main' }))
+        .mockResolvedValueOnce(runOf({ event: 'push' }))
+        .mockResolvedValueOnce(runOf({ event: 'push', head_branch: 'main' }))
+        .mockResolvedValueOnce(new Response('{}', { status: 500 }));
+
+      for (let i = 0; i < 3; i += 1) {
+        expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toMatchObject({ kind: 'rerun' });
+      }
+      const err = await actionsRunsClient.resolveRerunJob(REF, JOB).catch((e: unknown) => e);
+      expect((err as ActionsRunsError).status).toBe(500);
+    });
+  });
+
   it('throws the typed error on a run body it cannot read', async () => {
     fetchMock
       .mockResolvedValueOnce(new Response('not json', { status: 200 }))

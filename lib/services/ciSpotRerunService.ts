@@ -166,6 +166,7 @@ export async function requestSpotRerun(
   const resolved = await resolveQuietly(intent, ref);
   if (resolved.kind === 'wait') return 'pending';
   if (resolved.kind === 'gone') return refuse(intent, 404, now);
+  if (resolved.kind === 'stale') return supersedeStale(intent, resolved.headSha, now);
   if (resolved.kind === 'superseded') return supersede(intent, resolved.runAttempt, now);
   if (pinsTheRerun(intent) && (await pinAndWithdraw(intent, now)) === 'blocked') {
     return 'pending';
@@ -264,6 +265,25 @@ async function supersede(
   console.warn('[ciSpotRerun] a later attempt already ran the job again — not re-run', {
     intentId: intent.id,
     latestAttempt: runAttempt,
+    ...jobLabel(intent),
+  });
+  return 'superseded';
+}
+
+/** A run of a commit that is no longer the head (MOTIR-12861): recorded
+ *  `superseded` — the head has its own run — its pin closed, nothing asked of
+ *  GitHub. Re-running it would take the branch's `cancel-in-progress` slot and
+ *  cancel the head's run. */
+async function supersedeStale(
+  intent: RerunIntent,
+  headSha: string,
+  now: Date,
+): Promise<'superseded'> {
+  await recordOutcome(intent.id, 'superseded');
+  await ciSpotRerunPinService.closePinForRerun(intent.id, 'rerun_superseded', now);
+  console.warn('[ciSpotRerun] the run is of a commit that is no longer the head — not re-run', {
+    intentId: intent.id,
+    runCommit: headSha,
     ...jobLabel(intent),
   });
   return 'superseded';

@@ -118,12 +118,16 @@ export interface InterruptedJob {
  *   - `superseded` — a later attempt already ran the job again (a person's
  *     re-run, or another one's): re-running it once more would be a second
  *     re-run of a job that already had one.
+ *   - `stale` — the run's commit is no longer the head of its pull request or
+ *     branch (MOTIR-12861): a newer commit has its own run, and a re-run here
+ *     would take the branch's one `cancel-in-progress` CI slot and cancel it.
  *   - `gone` — the run is gone, or its latest attempt has no job of that name.
  */
 export type RerunResolution =
   | { readonly kind: 'rerun'; readonly jobId: string; readonly runAttempt: number }
   | { readonly kind: 'wait' }
   | { readonly kind: 'superseded'; readonly runAttempt: number }
+  | { readonly kind: 'stale'; readonly headSha: string }
   | { readonly kind: 'gone' };
 
 /** The pages of one attempt's jobs read at most — 1,000 jobs, past any matrix
@@ -226,6 +230,11 @@ export const actionsRunsClient = {
    * already. Without a runner name, a copy is told by its conclusion. A job with
    * no name cannot be found in a later attempt and is asked for by its own id.
    *
+   * A run of a commit that is no longer the head of its pull request or branch
+   * is `stale` and is never re-run (MOTIR-12861): the workflow's concurrency
+   * group is per ref with `cancel-in-progress`, so the re-run would cancel the
+   * run of the head.
+   *
    * Throws {@link ActionsRunsError} when GitHub cannot be reached or answers
    * anything but 200 / 404 — a read that may clear.
    */
@@ -234,6 +243,7 @@ export const actionsRunsClient = {
     const run = await readRun(ref, job.runId, token);
     if (run === null) return { kind: 'gone' };
     if (run.status !== 'completed') return { kind: 'wait' };
+    if (await isStaleHead(ref, run, token)) return { kind: 'stale', headSha: run.headSha! };
     if (run.runAttempt <= job.runAttempt || job.jobName === null) {
       return { kind: 'rerun', jobId: job.jobId, runAttempt: job.runAttempt };
     }
@@ -256,12 +266,23 @@ function isCarriedCopy(candidate: AttemptJob, runnerName: string | null): boolea
   return runnerName === null || candidate.runner_name === runnerName;
 }
 
-/** One run's status and latest attempt, or `null` when GitHub no longer has it. */
+interface RunRead {
+  status: string;
+  runAttempt: number;
+  /** The commit the run was started for; `undefined` when the body carried none. */
+  headSha: string | undefined;
+  headBranch: string | undefined;
+  event: string | undefined;
+  /** The pull requests GitHub associates with the run. */
+  pullRequests: number[];
+}
+
+/** One run's status, latest attempt and commit, or `null` when GitHub no longer has it. */
 async function readRun(
   ref: Pick<ActionsRerunRef, 'owner' | 'repo'>,
   runId: string,
   token: string,
-): Promise<{ status: string; runAttempt: number } | null> {
+): Promise<RunRead | null> {
   const res = await call(`${repoUrl(ref)}/actions/runs/${encodeURIComponent(runId)}`, 'GET', token);
   if (res.status === 404) return null;
   if (res.status !== 200) throw new ActionsRunsError(res.status, await errorDetail(res));
@@ -271,7 +292,53 @@ async function readRun(
   if (typeof status !== 'string' || typeof runAttempt !== 'number') {
     throw new ActionsRunsError(res.status, 'the run carried no status or attempt');
   }
-  return { status, runAttempt };
+  const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+  const prs = Array.isArray(body['pull_requests']) ? body['pull_requests'] : [];
+  return {
+    status,
+    runAttempt,
+    headSha: str(body['head_sha']),
+    headBranch: str(body['head_branch']),
+    event: str(body['event']),
+    pullRequests: prs.flatMap((pr: unknown) => {
+      const n = (pr as { number?: unknown } | null)?.number;
+      return typeof n === 'number' ? [n] : [];
+    }),
+  };
+}
+
+/**
+ * Whether the run's commit is no longer the head it was started for (MOTIR-12861).
+ * A run with pull requests is stale when none of them still has its `head_sha`
+ * as head; a `push` run, when its branch has moved on. Anything that cannot be
+ * told (no commit in the body, a branch GitHub has no ref for — a tag — or a
+ * pull request that is gone) is NOT stale: the re-run then goes ahead as before.
+ */
+async function isStaleHead(
+  ref: Pick<ActionsRerunRef, 'owner' | 'repo'>,
+  run: RunRead,
+  token: string,
+): Promise<boolean> {
+  if (!run.headSha) return false;
+  if (run.pullRequests.length > 0) {
+    let read = 0;
+    for (const number of run.pullRequests) {
+      const res = await call(`${repoUrl(ref)}/pulls/${number}`, 'GET', token);
+      if (res.status === 404) continue;
+      if (res.status !== 200) throw new ActionsRunsError(res.status, await errorDetail(res));
+      read += 1;
+      const head = ((await readJson(res))['head'] as { sha?: unknown } | null)?.sha;
+      if (head === run.headSha) return false;
+    }
+    return read > 0;
+  }
+  if (run.event !== 'push' || !run.headBranch) return false;
+  const path = run.headBranch.split('/').map(encodeURIComponent).join('/');
+  const res = await call(`${repoUrl(ref)}/git/ref/heads/${path}`, 'GET', token);
+  if (res.status === 404) return false;
+  if (res.status !== 200) throw new ActionsRunsError(res.status, await errorDetail(res));
+  const sha = ((await readJson(res))['object'] as { sha?: unknown } | null)?.sha;
+  return typeof sha === 'string' && sha !== run.headSha;
 }
 
 /** Every job of one attempt, page by page up to {@link ATTEMPT_JOB_PAGES}. */
