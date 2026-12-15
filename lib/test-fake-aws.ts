@@ -327,6 +327,13 @@ export function createFileBackedEc2(
       return fail('InvalidSpotInstanceRequestID.NotFound');
     },
 
+    // The lane's runner role holds no Spot fleet grant (MOTIR-12868): EC2 refuses
+    // the template as today's role does, so a Spot launch takes the per-type
+    // RunInstances walk it took before the fleet existed.
+    createLaunchTemplate: async () => fail('UnauthorizedOperation'),
+    deleteLaunchTemplate: async () => fail('UnauthorizedOperation'),
+    createFleet: async () => fail('UnauthorizedOperation'),
+
     async terminateInstances(instanceIds) {
       const known = readAccount(path, shard);
       for (const id of instanceIds) {

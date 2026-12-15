@@ -5,6 +5,7 @@ import {
   fakeOrchestrator,
   type ContainerSpec,
   type Ec2Api,
+  type Ec2CreateFleetInput,
   type Ec2RunInstanceInput,
 } from '@motir/orchestrator';
 import { db } from '@/lib/db';
@@ -267,11 +268,13 @@ describe('the boot asks for Spot only while the setting is on', () => {
   });
 });
 
-describe("a CI pool account's AWS adapter walks the setting's types, read per launch", () => {
+describe("a CI pool account's AWS adapter launches over the setting's types, read per launch", () => {
   let ec2: Ec2Api & {
     seedShardNetwork(tag: string, zones?: readonly string[]): unknown;
     calls: Array<{ method: string; input: unknown }>;
     refuseSpot(refusal: { instanceType: string; zone?: string; code?: string }): void;
+    denyFleet(at?: 'createLaunchTemplate' | 'createFleet' | 'pools'): void;
+    fleetRequests(): Ec2CreateFleetInput[];
   };
 
   beforeAll(async () => {
@@ -339,7 +342,12 @@ describe("a CI pool account's AWS adapter walks the setting's types, read per la
     return shard;
   }
 
-  it("launches a Spot runner on the setting's first type, and a saved change reaches the next launch", async () => {
+  /** The instance types each Spot fleet offered, in order (MOTIR-12868). */
+  function fleetTypes(): string[][] {
+    return ec2.fleetRequests().map((f) => [...new Set(f.overrides.map((o) => o.instanceType))]);
+  }
+
+  it("launches a Spot runner through one fleet over the setting's types, and a saved change reaches the next launch", async () => {
     await saveSetting(true, ['m7i.large', 'm5.large']);
     const shard = await poolAccount();
 
@@ -348,15 +356,29 @@ describe("a CI pool account's AWS adapter walks the setting's types, read per la
       .provision(runnerSpec('spot'));
 
     expect(first.capacity).toBe('spot');
-    expect(launches()).toEqual([
-      expect.objectContaining({ instanceType: 'm7i.large', market: 'spot' }),
-    ]);
+    expect(fleetTypes()).toEqual([['m7i.large', 'm5.large']]);
+    expect(launches()).toEqual([]);
 
     // The adapter is cached per account; the list is not.
     await saveSetting(true, ['m5.large']);
     await fleetShardOrchestratorService.forShardRow(shard).provision(runnerSpec('spot'));
 
-    expect(launches()[1]).toMatchObject({ instanceType: 'm5.large', market: 'spot' });
+    expect(fleetTypes()[1]).toEqual(['m5.large']);
+  });
+
+  it("a role without the fleet's grants walks the setting's types in order", async () => {
+    await saveSetting(true, ['m7i.large', 'm5.large']);
+    ec2.denyFleet();
+    const shard = await poolAccount();
+
+    const handle = await fleetShardOrchestratorService
+      .forShardRow(shard)
+      .provision(runnerSpec('spot'));
+
+    expect(handle.capacity).toBe('spot');
+    expect(launches()).toEqual([
+      expect.objectContaining({ instanceType: 'm7i.large', market: 'spot' }),
+    ]);
   });
 
   it('falls back to ONE on-demand launch on the account type when every listed type is refused', async () => {
@@ -370,7 +392,8 @@ describe("a CI pool account's AWS adapter walks the setting's types, read per la
 
     expect(handle.capacity).toBe('on_demand');
     const sent = launches();
-    expect(sent.filter((l) => l.market === 'spot')).toHaveLength(2);
+    expect(ec2.fleetRequests()).toHaveLength(1);
+    expect(sent.filter((l) => l.market === 'spot')).toHaveLength(0);
     const onDemand = sent.filter((l) => l.market !== 'spot');
     expect(onDemand).toHaveLength(1);
     expect(onDemand[0]!.instanceType).toBe('m6i.large');

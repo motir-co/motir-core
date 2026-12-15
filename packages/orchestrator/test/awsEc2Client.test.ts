@@ -491,6 +491,213 @@ describe('createEc2Api — the instance calls (MOTIR-9276)', () => {
   });
 });
 
+describe('createEc2Api — the Spot fleet calls (MOTIR-12868)', () => {
+  const TEMPLATE = {
+    clientToken: 'tok-1',
+    name: 'motir-runner-spot-tok-1',
+    imageId: 'ami-1',
+    securityGroupIds: ['sg-1'],
+    userData: 'QUJD',
+    metadataOptions: {
+      httpTokens: 'required',
+      httpPutResponseHopLimit: 1,
+      httpEndpoint: 'enabled',
+    },
+    instanceInitiatedShutdownBehavior: 'terminate',
+    blockDeviceMappings: [
+      { deviceName: '/dev/sdb', volumeSizeGb: 20, volumeType: 'gp3', deleteOnTermination: true },
+    ],
+    instanceTags: [...TAGS, { key: 'Name', value: 'motir-runner-1' }],
+    tags: TAGS,
+  } as const;
+  const FLEET = {
+    clientToken: 'tok-1',
+    type: 'instant',
+    totalTargetCapacity: 1,
+    defaultTargetCapacityType: 'spot',
+    spotAllocationStrategy: 'price-capacity-optimized',
+    launchTemplateId: 'lt-1',
+    overrides: [
+      { instanceType: 'm6i.large', subnetId: 'subnet-a' },
+      { instanceType: 'm7i.large', subnetId: 'subnet-b' },
+    ],
+    tags: TAGS,
+  } as const;
+
+  it('creates the template with the launch inside it, tagging what it launches apart from the template itself', async () => {
+    const { sent, factory } = stub({
+      CreateLaunchTemplateCommand: { LaunchTemplate: { LaunchTemplateId: 'lt-1' } },
+    });
+
+    expect(await createEc2Api(CONFIG, factory).createLaunchTemplate(TEMPLATE)).toEqual({
+      launchTemplateId: 'lt-1',
+    });
+    expect(sent[0]).toEqual({
+      command: 'CreateLaunchTemplateCommand',
+      input: {
+        ClientToken: 'tok-1',
+        LaunchTemplateName: 'motir-runner-spot-tok-1',
+        LaunchTemplateData: {
+          ImageId: 'ami-1',
+          SecurityGroupIds: ['sg-1'],
+          UserData: 'QUJD',
+          MetadataOptions: {
+            HttpTokens: 'required',
+            HttpPutResponseHopLimit: 1,
+            HttpEndpoint: 'enabled',
+          },
+          InstanceInitiatedShutdownBehavior: 'terminate',
+          BlockDeviceMappings: [
+            {
+              DeviceName: '/dev/sdb',
+              Ebs: { VolumeSize: 20, VolumeType: 'gp3', DeleteOnTermination: true },
+            },
+          ],
+          TagSpecifications: [
+            {
+              ResourceType: 'instance',
+              Tags: [...SDK_TAGS, { Key: 'Name', Value: 'motir-runner-1' }],
+            },
+            {
+              ResourceType: 'volume',
+              Tags: [...SDK_TAGS, { Key: 'Name', Value: 'motir-runner-1' }],
+            },
+          ],
+        },
+        TagSpecifications: [{ ResourceType: 'launch-template', Tags: SDK_TAGS }],
+      },
+    });
+  });
+
+  it('omits the block devices when there is no Docker disk, and refuses an answer with no id', async () => {
+    const { sent, factory } = stub({ CreateLaunchTemplateCommand: {} });
+    await expect(
+      createEc2Api(CONFIG, factory).createLaunchTemplate({ ...TEMPLATE, blockDeviceMappings: [] }),
+    ).rejects.toMatchObject({ code: 'MissingField.LaunchTemplateId' });
+    expect(sent[0]!.input).not.toHaveProperty('LaunchTemplateData.BlockDeviceMappings');
+  });
+
+  it('deletes a template by id, or by name', async () => {
+    const { sent, factory } = stub();
+    const api = createEc2Api(CONFIG, factory);
+    await api.deleteLaunchTemplate({ launchTemplateId: 'lt-1' });
+    await api.deleteLaunchTemplate({ launchTemplateName: 'motir-runner-spot-tok-1' });
+    expect(sent).toEqual([
+      { command: 'DeleteLaunchTemplateCommand', input: { LaunchTemplateId: 'lt-1' } },
+      {
+        command: 'DeleteLaunchTemplateCommand',
+        input: { LaunchTemplateName: 'motir-runner-spot-tok-1' },
+      },
+    ]);
+  });
+
+  it('asks for one instant Spot unit, price-capacity-optimized, terminate on interruption, no price cap, over every override', async () => {
+    const { sent, factory } = stub({
+      CreateFleetCommand: {
+        FleetId: 'fleet-1',
+        Instances: [{ InstanceIds: ['i-1'] }],
+        Errors: [
+          {
+            ErrorCode: 'InsufficientInstanceCapacity',
+            ErrorMessage: 'MARKER should never surface',
+            LaunchTemplateAndOverrides: {
+              Overrides: { InstanceType: 'm6i.large', SubnetId: 'subnet-a' },
+            },
+          },
+        ],
+      },
+    });
+
+    const answer = await createEc2Api(CONFIG, factory).createFleet(FLEET);
+
+    expect(sent[0]).toEqual({
+      command: 'CreateFleetCommand',
+      input: {
+        ClientToken: 'tok-1',
+        Type: 'instant',
+        TargetCapacitySpecification: { TotalTargetCapacity: 1, DefaultTargetCapacityType: 'spot' },
+        SpotOptions: {
+          AllocationStrategy: 'price-capacity-optimized',
+          InstanceInterruptionBehavior: 'terminate',
+        },
+        LaunchTemplateConfigs: [
+          {
+            LaunchTemplateSpecification: { LaunchTemplateId: 'lt-1', Version: '$Latest' },
+            Overrides: [
+              { InstanceType: 'm6i.large', SubnetId: 'subnet-a' },
+              { InstanceType: 'm7i.large', SubnetId: 'subnet-b' },
+            ],
+          },
+        ],
+        TagSpecifications: [{ ResourceType: 'fleet', Tags: SDK_TAGS }],
+      },
+    });
+    expect(answer).toEqual({
+      fleetId: 'fleet-1',
+      instanceIds: ['i-1'],
+      errors: [
+        { code: 'InsufficientInstanceCapacity', instanceType: 'm6i.large', subnetId: 'subnet-a' },
+      ],
+    });
+    expect(JSON.stringify(answer)).not.toContain('MARKER');
+  });
+
+  it('returns an answer of errors alone, naming no pool when EC2 names none — it never throws one', async () => {
+    const { factory } = stub({ CreateFleetCommand: { Errors: [{}] } });
+    expect(await createEc2Api(CONFIG, factory).createFleet(FLEET)).toEqual({
+      fleetId: null,
+      instanceIds: [],
+      errors: [{ code: 'UnknownError', instanceType: null, subnetId: null }],
+    });
+    const empty = stub({ CreateFleetCommand: { Instances: [{}] } });
+    expect(await createEc2Api(CONFIG, empty.factory).createFleet(FLEET)).toEqual({
+      fleetId: null,
+      instanceIds: [],
+      errors: [],
+    });
+  });
+
+  it('a refused call throws, carrying the code only', async () => {
+    const refused = Object.assign(new Error('MARKER'), {
+      name: 'UnauthorizedOperation',
+      $metadata: { httpStatusCode: 403 },
+    });
+    const { factory } = stub({ CreateFleetCommand: refused });
+    await expect(createEc2Api(CONFIG, factory).createFleet(FLEET)).rejects.toMatchObject({
+      code: 'UnauthorizedOperation',
+      httpStatus: 403,
+      retryable: false,
+    });
+  });
+
+  it('finds the Spot requests an instance fulfilled by the instance-id filter', async () => {
+    const { sent, factory } = stub({
+      DescribeSpotInstanceRequestsCommand: {
+        SpotInstanceRequests: [
+          {
+            SpotInstanceRequestId: 'sir-1',
+            State: 'closed',
+            Status: { Code: 'instance-terminated-no-capacity' },
+            InstanceId: 'i-1',
+          },
+        ],
+      },
+    });
+    const requests = await createEc2Api(CONFIG, factory).describeSpotInstanceRequests({
+      instanceId: 'i-1',
+    });
+    expect(sent[0]!.input).toEqual({ Filters: [{ Name: 'instance-id', Values: ['i-1'] }] });
+    expect(requests).toEqual([
+      {
+        spotInstanceRequestId: 'sir-1',
+        state: 'closed',
+        statusCode: 'instance-terminated-no-capacity',
+        instanceId: 'i-1',
+      },
+    ]);
+  });
+});
+
 describe('createEc2Api — describeImages (MOTIR-10395)', () => {
   it('reads the named AMIs as the account sees them, with what an absent field is', async () => {
     const { sent, factory } = stub({

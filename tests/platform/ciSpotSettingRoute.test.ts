@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { createTestUser } from '../fixtures/userFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
+import { CI_SPOT_DEFAULT_INSTANCE_TYPES } from '@/lib/ciFleet/ciSpotInstanceTypes';
 
 // THE CI SPOT SETTING's route (MOTIR-11725): `GET` and `PUT
 // /api/platform/fleet/ci-spot` through the real session gate and the real
@@ -17,7 +18,8 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
   getSession: vi.fn(async () => currentSession),
 }));
 
-const DEFAULTS = ['m6i.large', 'm7i.large', 'm5.large', 'm6a.large'];
+// The defaults themselves are pinned by ciSpotSettingService.test.ts (MOTIR-12868).
+const DEFAULTS = [...CI_SPOT_DEFAULT_INSTANCE_TYPES];
 
 let seq = 0;
 async function signInAs(role: PlatformRole | null) {

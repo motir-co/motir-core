@@ -2,11 +2,14 @@ import {
   Ec2ApiError,
   type Ec2Api,
   type Ec2AvailabilityZone,
+  type Ec2CreateFleetInput,
+  type Ec2CreateFleetResult,
   type Ec2DescribeInstancesInput,
   type Ec2Filter,
   type Ec2Image,
   type Ec2Instance,
   type Ec2InternetGateway,
+  type Ec2LaunchTemplateInput,
   type Ec2SpotInstanceRequest,
   type Ec2RouteTable,
   type Ec2RunInstanceInput,
@@ -53,6 +56,16 @@ import {
 // leaves the VM `stopped`, the runner's `terminate` ends it. (The index VM that
 // launched with `stop` and reported through its console was retired with
 // MOTIR-12037.)
+//
+// THE SPOT FLEET (MOTIR-12868): CreateLaunchTemplate stores the template with
+// its tags (a repeated ClientToken answers the same template, a taken name is
+// refused), DeleteLaunchTemplate removes it by id or name, and an instant
+// CreateFleet launches ONE instance from its template into the first override
+// no standing Spot refusal or out-of-stock zone refuses — a Spot instance, with
+// a Spot request id — reporting every refused pool in its errors. A test can
+// refuse the grants (`denyFleet`), arrange one fleet's per-pool codes
+// (`answerNextFleetWith`), or refuse a whole call (`failNext`). Its instance is
+// no RunInstances attempt: `launchAttempts` lists RunInstances calls only.
 
 export interface FakeCall {
   readonly method: string;
@@ -159,6 +172,20 @@ export class AwsEc2Fake implements Ec2Api {
   readonly consoles = new Map<string, string>();
   /** The one-time Spot request each Spot launch made, by request id (MOTIR-12751). */
   readonly spotRequests = new Map<string, Ec2SpotInstanceRequest>();
+  /** Live launch templates by id, with the request that made each (MOTIR-12868). */
+  readonly launchTemplates = new Map<string, Ec2LaunchTemplateInput>();
+  /** Every template ever created, by id — deleted ones too. */
+  private readonly everyTemplate = new Map<string, Ec2LaunchTemplateInput>();
+  private readonly templatesByToken = new Map<string, string>();
+  private readonly fleetsByToken = new Map<string, Ec2CreateFleetResult>();
+  /** Where the runner role's missing fleet grants refuse, until {@link clear}. */
+  private fleetDenial: 'createLaunchTemplate' | 'createFleet' | 'pools' | null = null;
+  /** The per-pool codes the next CreateFleet answers with, launching nothing. */
+  private nextFleetCodes: readonly string[] | null = null;
+  /** Whether a fleet's Spot instance names its Spot request on a describe. EC2's
+   *  documentation does not say (MOTIR-12868); false exercises the adapter's
+   *  `instance-id` lookup. */
+  fleetNamesSpotRequest = true;
 
   /**
    * EC2'S EVENTUAL CONSISTENCY for an instance it has just made (MOTIR-10826):
@@ -192,9 +219,16 @@ export class AwsEc2Fake implements Ec2Api {
       this.ingressRules,
       this.consoles,
       this.spotRequests,
+      this.launchTemplates,
+      this.everyTemplate,
+      this.templatesByToken,
+      this.fleetsByToken,
     ]) {
       map.clear();
     }
+    this.fleetDenial = null;
+    this.nextFleetCodes = null;
+    this.fleetNamesSpotRequest = true;
     this.failures.clear();
     this.leaveNextPending = false;
     this.nextLaunchLag = null;
@@ -290,6 +324,37 @@ export class AwsEc2Fake implements Ec2Api {
     this.spotRefusals.push({ ...refusal, code: refusal.code ?? 'InsufficientInstanceCapacity' });
   }
 
+  /**
+   * The runner role lacks the Spot fleet's grants (MOTIR-12868), until
+   * {@link clear}: `createLaunchTemplate` (today's role, which holds no
+   * template grant) or `createFleet` refuse the call with UnauthorizedOperation;
+   * `pools` answers every override with it and launches nothing, as an instant
+   * fleet reports a missing RunInstances-on-template grant.
+   */
+  denyFleet(at: 'createLaunchTemplate' | 'createFleet' | 'pools' = 'createLaunchTemplate'): void {
+    this.fleetDenial = at;
+  }
+
+  /** The next CreateFleet launches nothing and answers each override with the
+   *  next of `codes`, in turn. */
+  answerNextFleetWith(codes: readonly string[]): void {
+    this.nextFleetCodes = codes;
+  }
+
+  /** Every CreateFleet request sent, in order. */
+  fleetRequests(): Ec2CreateFleetInput[] {
+    return this.calls
+      .filter((c) => c.method === 'createFleet')
+      .map((c) => c.input as Ec2CreateFleetInput);
+  }
+
+  /** The request that created template `launchTemplateId`, deleted or not. */
+  templateRequest(launchTemplateId: string): Ec2LaunchTemplateInput {
+    const template = this.everyTemplate.get(launchTemplateId);
+    if (!template) throw new Error(`awsEc2Fake: no launch template ${launchTemplateId}`);
+    return template;
+  }
+
   /** The market and type of every RunInstances sent, in order — what a Spot
    *  walk tried. `market` is `spot` when the request carried the Spot option;
    *  `taggedResources` are the resource types `createEc2Api` writes a tag
@@ -351,7 +416,7 @@ export class AwsEc2Fake implements Ec2Api {
    * ({@link powerOff}), which is what leaves `Client.InstanceInitiatedShutdown`.
    */
   noticeSpotInterruption(instanceId: string, statusCode = 'instance-terminated-no-capacity'): void {
-    const requestId = this.instance(instanceId).spotInstanceRequestId;
+    const requestId = this.spotRequestOf(instanceId);
     if (!requestId) throw new Error(`${instanceId} is not a Spot instance`);
     this.spotRequests.set(requestId, {
       ...this.spotRequests.get(requestId)!,
@@ -373,7 +438,7 @@ export class AwsEc2Fake implements Ec2Api {
     // A Spot instance that ends while its request still reads `fulfilled` ended
     // by a user's hand, as EC2 records it; an interruption notice already moved
     // its request on, and nothing after it moves the request back.
-    const requestId = this.instance(instanceId).spotInstanceRequestId;
+    const requestId = this.spotRequestOf(instanceId);
     const request = requestId ? this.spotRequests.get(requestId) : undefined;
     if (request?.statusCode === 'fulfilled' && ['shutting-down', 'terminated'].includes(state)) {
       this.spotRequests.set(request.spotInstanceRequestId, {
@@ -411,7 +476,7 @@ export class AwsEc2Fake implements Ec2Api {
     const reason = 'Server.SpotInstanceTermination: Spot instance termination';
     // A real reclaim's notice precedes it (MOTIR-12751); any other code is some
     // other end, which leaves the request to read as a user's.
-    if (code === SPOT_TERMINATION_CODE && this.instance(instanceId).spotInstanceRequestId) {
+    if (code === SPOT_TERMINATION_CODE && this.spotRequestOf(instanceId)) {
       this.noticeSpotInterruption(instanceId);
     }
     if (holdShuttingDown) {
@@ -420,6 +485,16 @@ export class AwsEc2Fake implements Ec2Api {
     }
     this.setState(instanceId, 'terminated', reason, code);
     this.releaseVolumes(instanceId);
+  }
+
+  /** The Spot request that launched `instanceId` — named on it, or (a fleet's
+   *  instance that does not name it, MOTIR-12868) the one it fulfilled. */
+  private spotRequestOf(instanceId: string): string | undefined {
+    return (
+      this.instance(instanceId).spotInstanceRequestId ??
+      [...this.spotRequests.values()].find((r) => r.instanceId === instanceId)
+        ?.spotInstanceRequestId
+    );
   }
 
   /** The instance was launched at `launchTime`. */
@@ -745,6 +820,28 @@ export class AwsEc2Fake implements Ec2Api {
       const status = STATUS_BY_CODE[code] ?? 400;
       throw new Ec2ApiError(code, status, status >= 500);
     }
+    const instanceId = this.makeInstance(input, zone, market, true);
+    this.byToken.set(input.clientToken, instanceId);
+    if (this.failNextAfterCreate) {
+      const code = this.failNextAfterCreate;
+      this.failNextAfterCreate = null;
+      throw new Ec2ApiError(code, 500, true);
+    }
+    // EC2's own answer to a launch: `pending`, whatever it is a moment later,
+    // and no block-device mapping — CloudTrail shows `blockDeviceMapping: {}`
+    // on every real launch (MOTIR-10826), so the disk's id is a describe's.
+    const { volumes: _volumes, ...answered } = this.view(instanceId);
+    return { ...answered, state: 'pending' };
+  }
+
+  /** Create the instance a launch asked for, with its volumes, user-data and —
+   *  for Spot — its one-time Spot request, named on it when `namesRequest`. */
+  private makeInstance(
+    input: Ec2RunInstanceInput,
+    zone: string,
+    market: 'spot' | 'on_demand',
+    namesRequest: boolean,
+  ): string {
     const instanceId = this.nextId('i');
     // A Spot launch through RunInstances makes a one-time Spot request
     // (MOTIR-12751), which DescribeInstances names on the instance.
@@ -778,10 +875,10 @@ export class AwsEc2Fake implements Ec2Api {
       ...(pending ? {} : { publicIpAddress: this.nextAddress() }),
       launchTime: this.now(),
       stateTransitionReason: null,
-      availabilityZone: subnet.availabilityZone,
+      availabilityZone: zone,
       // EC2 reports a Spot launch's lifecycle on every describe (MOTIR-11728).
       ...(market === 'spot' ? { instanceLifecycle: 'spot' } : {}),
-      ...(spotInstanceRequestId ? { spotInstanceRequestId } : {}),
+      ...(spotInstanceRequestId && namesRequest ? { spotInstanceRequestId } : {}),
       tags: [...input.tags],
       ...(volumes.length > 0 ? { volumes } : {}),
       request: input,
@@ -790,17 +887,102 @@ export class AwsEc2Fake implements Ec2Api {
     if (this.nextLaunchLag) this.lags.set(instanceId, this.nextLaunchLag);
     this.nextLaunchLag = null;
     this.userData.set(instanceId, Buffer.from(input.userData, 'base64').toString('utf8'));
-    this.byToken.set(input.clientToken, instanceId);
-    if (this.failNextAfterCreate) {
-      const code = this.failNextAfterCreate;
-      this.failNextAfterCreate = null;
-      throw new Ec2ApiError(code, 500, true);
+    return instanceId;
+  }
+
+  async createLaunchTemplate(input: Ec2LaunchTemplateInput) {
+    this.record('createLaunchTemplate', input);
+    if (this.fleetDenial === 'createLaunchTemplate') {
+      throw new Ec2ApiError('UnauthorizedOperation', 403, false);
     }
-    // EC2's own answer to a launch: `pending`, whatever it is a moment later,
-    // and no block-device mapping — CloudTrail shows `blockDeviceMapping: {}`
-    // on every real launch (MOTIR-10826), so the disk's id is a describe's.
-    const { volumes: _volumes, ...answered } = this.view(instanceId);
-    return { ...answered, state: 'pending' };
+    const again = this.templatesByToken.get(input.clientToken);
+    if (again) return { launchTemplateId: again };
+    if ([...this.launchTemplates.values()].some((t) => t.name === input.name)) {
+      throw new Ec2ApiError('InvalidLaunchTemplateName.AlreadyExistsException', 400, false);
+    }
+    const launchTemplateId = this.nextId('lt');
+    this.launchTemplates.set(launchTemplateId, input);
+    this.everyTemplate.set(launchTemplateId, input);
+    this.templatesByToken.set(input.clientToken, launchTemplateId);
+    return { launchTemplateId };
+  }
+
+  async deleteLaunchTemplate(
+    ref: { readonly launchTemplateId: string } | { readonly launchTemplateName: string },
+  ) {
+    this.record('deleteLaunchTemplate', ref);
+    const id =
+      'launchTemplateId' in ref
+        ? this.launchTemplates.has(ref.launchTemplateId)
+          ? ref.launchTemplateId
+          : undefined
+        : [...this.launchTemplates].find(([, t]) => t.name === ref.launchTemplateName)?.[0];
+    if (!id) {
+      throw new Ec2ApiError(
+        'launchTemplateId' in ref
+          ? 'InvalidLaunchTemplateId.NotFound'
+          : 'InvalidLaunchTemplateName.NotFoundException',
+        400,
+        false,
+      );
+    }
+    this.launchTemplates.delete(id);
+  }
+
+  async createFleet(input: Ec2CreateFleetInput): Promise<Ec2CreateFleetResult> {
+    this.record('createFleet', input);
+    if (this.fleetDenial === 'createFleet') {
+      throw new Ec2ApiError('UnauthorizedOperation', 403, false);
+    }
+    const again = this.fleetsByToken.get(input.clientToken);
+    if (again) return again;
+    const template = this.launchTemplates.get(input.launchTemplateId);
+    if (!template) throw new Ec2ApiError('InvalidLaunchTemplateId.NotFound', 400, false);
+    const arranged = this.fleetDenial === 'pools' ? ['UnauthorizedOperation'] : this.nextFleetCodes;
+    this.nextFleetCodes = null;
+    const errors: Array<{ code: string; instanceType: string; subnetId: string }> = [];
+    let instanceId: string | null = null;
+    input.overrides.forEach(({ instanceType, subnetId }, i) => {
+      if (instanceId) return;
+      const subnet = this.subnets.get(subnetId);
+      const zone = subnet?.availabilityZone;
+      const code = arranged
+        ? arranged[i % arranged.length]!
+        : !zone
+          ? 'InvalidSubnetID.NotFound'
+          : (this.spotRefusals.find(
+              (r) => r.instanceType === instanceType && (!r.zone || r.zone === zone),
+            )?.code ?? (this.outOfStockZones.has(zone) ? 'InsufficientInstanceCapacity' : null));
+      if (code) {
+        errors.push({ code, instanceType, subnetId });
+        return;
+      }
+      instanceId = this.makeInstance(
+        {
+          clientToken: input.clientToken,
+          imageId: template.imageId,
+          instanceType,
+          subnetId,
+          securityGroupIds: template.securityGroupIds,
+          userData: template.userData,
+          metadataOptions: template.metadataOptions,
+          instanceInitiatedShutdownBehavior: template.instanceInitiatedShutdownBehavior,
+          blockDeviceMappings: template.blockDeviceMappings,
+          tags: template.instanceTags,
+          market: 'spot',
+        },
+        zone!,
+        'spot',
+        this.fleetNamesSpotRequest,
+      );
+    });
+    const answer = {
+      fleetId: this.nextId('fleet'),
+      instanceIds: instanceId ? [instanceId] : [],
+      errors,
+    };
+    this.fleetsByToken.set(input.clientToken, answer);
+    return answer;
   }
 
   async describeInstances(input: Ec2DescribeInstancesInput) {
@@ -850,8 +1032,14 @@ export class AwsEc2Fake implements Ec2Api {
     };
   }
 
-  async describeSpotInstanceRequests(requestIds: readonly string[]) {
-    this.record('describeSpotInstanceRequests', requestIds);
+  async describeSpotInstanceRequests(query: readonly string[] | { readonly instanceId: string }) {
+    this.record('describeSpotInstanceRequests', query);
+    if ('instanceId' in query) {
+      return [...this.spotRequests.values()]
+        .filter((r) => r.instanceId === query.instanceId)
+        .map((r) => ({ ...r }));
+    }
+    const requestIds = query;
     return requestIds.map((id) => {
       const request = this.spotRequests.get(id);
       if (!request) throw new Ec2ApiError('InvalidSpotInstanceRequestID.NotFound', 400, false);

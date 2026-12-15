@@ -19,9 +19,17 @@ import type {
   UsageAttribution,
   UsageAttributionResolver,
 } from '../../types';
-import { Ec2ApiError, type Ec2Api, type Ec2Instance, type Ec2Tag } from './ec2Client';
 import {
+  Ec2ApiError,
+  type Ec2Api,
+  type Ec2Instance,
+  type Ec2LaunchTemplateInput,
+  type Ec2Tag,
+} from './ec2Client';
+import {
+  AWS_PERMISSION_REFUSAL_CODE,
   awsApiError as apiError,
+  awsSpotFleetMove,
   awsSpotRefusal,
   classifyAwsLaunchError,
   isAwsCapacityCode,
@@ -57,10 +65,12 @@ export * from './inventory';
 //      its error CODE only (`Ec2ApiError` never copies AWS's message).
 //
 // A CI RUNNER MAY LAUNCH AS SPOT (MOTIR-11716). A `ci_runner` spec asking
-// `capacity: 'spot'` walks the adapter's ordered Spot instance types first — each
-// with the zone walk, on the Spot market — and launches on-demand, exactly as
-// without Spot, the moment no Spot is to be had. Every other launch sends the
-// request it always sent. The type names live in this config, never on the port.
+// `capacity: 'spot'` launches ONE instant, price-capacity-optimized EC2 Fleet over
+// every allowed Spot type × shard subnet (MOTIR-12868) — or, while the runner role
+// lacks the fleet's grants, walks the ordered Spot types, each with the zone walk
+// on the Spot market — and launches on-demand, exactly as without Spot, the moment
+// no Spot is to be had. Every other launch sends the request it always sent. The
+// type names live in this config, never on the port.
 //
 // ⚠️ SHARD-BLIND AND ENVIRONMENT-BLIND. The composition root reads the account's
 // key and the AMI id and hands this a plain config.
@@ -165,6 +175,16 @@ function endedSpot(instance: Ec2Instance): boolean {
 /** DescribeInstances / TerminateInstances on an id EC2 does not know. A
  *  terminated instance ages out to `NotFound`; a non-EC2 id is `Malformed`. */
 const GONE_CODES = new Set(['InvalidInstanceID.NotFound', 'InvalidInstanceID.Malformed']);
+
+/** The prefix of the launch template a Spot fleet launch creates and deletes
+ *  (MOTIR-12868); the rest of its name is the launch's ClientToken. */
+export const AWS_SPOT_FLEET_TEMPLATE_PREFIX = 'motir-runner-spot-';
+
+/** A template delete's codes for a template that is already gone. */
+const TEMPLATE_GONE_CODES = new Set([
+  'InvalidLaunchTemplateId.NotFound',
+  'InvalidLaunchTemplateName.NotFoundException',
+]);
 
 /** RunInstances codes that mean the cached subnet or group no longer exists. */
 const STALE_NETWORK_CODES = new Set([
@@ -431,6 +451,58 @@ export function createAwsOrchestrator(config: AwsOrchestratorConfig): ContainerO
   }
 
   /**
+   * Everything a runner launch sends but its type, subnet and tags — shared by
+   * RunInstances and the Spot fleet's launch template (MOTIR-12868), so the two
+   * cannot drift apart.
+   */
+  function launchRequest(
+    spec: ContainerSpec,
+    { userData, imageId }: LaunchPayload,
+    securityGroupId: string,
+  ): Omit<Ec2LaunchTemplateInput, 'clientToken' | 'name' | 'instanceTags' | 'tags'> {
+    return {
+      imageId: imageId ?? amiId,
+      securityGroupIds: [securityGroupId],
+      userData,
+      // IMDSv2 only, one hop: a container on the VM cannot reach the metadata
+      // service, which holds the user-data and so the JIT config. No KeyName and
+      // no instance profile is ever sent.
+      metadataOptions: {
+        httpTokens: 'required',
+        httpPutResponseHopLimit: 1,
+        httpEndpoint: 'enabled',
+      },
+      instanceInitiatedShutdownBehavior: 'terminate',
+      blockDeviceMappings:
+        spec.dockerVolumeGb && spec.dockerVolumeGb > 0
+          ? [
+              {
+                deviceName: AWS_DOCKER_DEVICE_NAME,
+                volumeSizeGb: spec.dockerVolumeGb,
+                volumeType: 'gp3',
+                deleteOnTermination: true,
+              },
+            ]
+          : [],
+    };
+  }
+
+  /** `call`, resent as is on a transport error or a 5xx that is no capacity
+   *  code, up to {@link AWS_LAUNCH_ATTEMPTS} sends — the caller keeps the token
+   *  the same, so a resend cannot create twice. */
+  async function resent<T>(call: () => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await call();
+      } catch (err) {
+        const retryable =
+          err instanceof Ec2ApiError && err.retryable && !isAwsCapacityCode(err.code);
+        if (!retryable || attempt >= AWS_LAUNCH_ATTEMPTS) throw err;
+      }
+    }
+  }
+
+  /**
    * ONE RunInstances into ONE subnet, retried with the SAME token on a transport
    * error or 5xx: EC2 answers a repeated ClientToken with the instance it already
    * made, so an ambiguous timeout cannot make two. A capacity refusal is never
@@ -441,53 +513,27 @@ export function createAwsOrchestrator(config: AwsOrchestratorConfig): ContainerO
    */
   async function launchInSubnet(
     spec: ContainerSpec,
-    { userData, tags, imageId }: LaunchPayload,
+    payload: LaunchPayload,
     { subnetId }: { subnetId: string; zone: string },
     securityGroupId: string,
     launch: LaunchMarket,
   ): Promise<Ec2Instance> {
     const token = clientToken();
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await ec2.runInstances({
+    try {
+      return await resent(() =>
+        ec2.runInstances({
           clientToken: token,
-          imageId: imageId ?? amiId,
+          ...launchRequest(spec, payload, securityGroupId),
           instanceType: launch.instanceType,
           subnetId,
-          securityGroupIds: [securityGroupId],
-          userData,
-          // IMDSv2 only, one hop: a container on the VM cannot reach the
-          // metadata service, which holds the user-data and so the JIT config.
-          // No KeyName and no instance profile is ever sent.
-          metadataOptions: {
-            httpTokens: 'required',
-            httpPutResponseHopLimit: 1,
-            httpEndpoint: 'enabled',
-          },
-          instanceInitiatedShutdownBehavior: 'terminate',
-          blockDeviceMappings:
-            spec.dockerVolumeGb && spec.dockerVolumeGb > 0
-              ? [
-                  {
-                    deviceName: AWS_DOCKER_DEVICE_NAME,
-                    volumeSizeGb: spec.dockerVolumeGb,
-                    volumeType: 'gp3',
-                    deleteOnTermination: true,
-                  },
-                ]
-              : [],
-          tags,
+          tags: payload.tags,
           // Only a Spot attempt names a market; on-demand sends none, as ever.
           ...(launch.market ? { market: launch.market } : {}),
-        });
-      } catch (err) {
-        const retryable =
-          err instanceof Ec2ApiError && err.retryable && !isAwsCapacityCode(err.code);
-        if (!retryable || attempt >= AWS_LAUNCH_ATTEMPTS) {
-          if (err instanceof Ec2ApiError && STALE_NETWORK_CODES.has(err.code)) network = null;
-          throw err;
-        }
-      }
+        }),
+      );
+    } catch (err) {
+      if (err instanceof Ec2ApiError && STALE_NETWORK_CODES.has(err.code)) network = null;
+      throw err;
     }
   }
 
@@ -553,8 +599,8 @@ export function createAwsOrchestrator(config: AwsOrchestratorConfig): ContainerO
     payload: LaunchPayload,
     { subnets, securityGroupId }: ShardNetwork,
     start: number,
+    types: readonly string[],
   ): Promise<Ec2Instance | null> {
-    const types = await spotTypes();
     for (const type of types) {
       const tried = new Set<string>();
       for (let i = 0; i < subnets.length; i += 1) {
@@ -582,12 +628,158 @@ export function createAwsOrchestrator(config: AwsOrchestratorConfig): ContainerO
         }
       }
     }
-    if (types.length > 0) {
-      console.warn('[awsOrchestrator] no Spot capacity of any type — launching on-demand', {
+    // Only ever walked with types: a launch with none never reaches Spot.
+    console.warn('[awsOrchestrator] no Spot capacity of any type — launching on-demand', {
+      shardTag,
+      instanceTypes: types,
+    });
+    return null;
+  }
+
+  /**
+   * Delete the Spot fleet's launch template (MOTIR-12868). It holds the user
+   * data — the runner's just-in-time registration config — so it must not
+   * outlive the fleet's answer; but a delete that fails never fails the launch.
+   * It is logged by its error CODE and the template's id or name, and nothing
+   * else. A template already gone is not a failure.
+   */
+  async function deleteTemplate(
+    ref: { launchTemplateId: string } | { launchTemplateName: string },
+  ): Promise<void> {
+    try {
+      await resent(() => ec2.deleteLaunchTemplate(ref));
+    } catch (err) {
+      const code = err instanceof Ec2ApiError ? err.code : 'UnknownError';
+      if (TEMPLATE_GONE_CODES.has(code)) return;
+      console.warn('[awsOrchestrator] a Spot fleet launch template could not be deleted', {
         shardTag,
-        instanceTypes: types,
+        ...ref,
+        code,
       });
     }
+  }
+
+  /**
+   * THE SPOT FLEET'S ONE ATTEMPT (MOTIR-12868): a launch template carrying
+   * exactly what {@link launchInSubnet} sends, then ONE instant CreateFleet of
+   * one Spot unit, `price-capacity-optimized`, with one override per (type ×
+   * shard subnet) — so EC2 picks the deepest Spot pool at launch, not the first
+   * pool in list order. Each call is resent with the launch's one token, and the
+   * template's name is derived from it, so a resend makes no second template.
+   *
+   * The template is deleted once the fleet has answered, on every path. The
+   * fleet is NEVER deleted: deleting an instant fleet terminates its instances
+   * (EC2 User Guide, "Configure an EC2 Fleet of type instant", read 2026-12-14,
+   * https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instant-fleet.html), and
+   * an instant fleet keeps no standing request to clean up.
+   *
+   * The instance id, or every code the attempt was refused with — the whole
+   * call's, or each pool's — never AWS's message.
+   */
+  async function askSpotFleet(
+    spec: ContainerSpec,
+    payload: LaunchPayload,
+    { subnets, securityGroupId }: ShardNetwork,
+    types: readonly string[],
+  ): Promise<{ instanceId: string } | { codes: string[]; refusal: Ec2ApiError | null }> {
+    const token = clientToken();
+    const name = `${AWS_SPOT_FLEET_TEMPLATE_PREFIX}${token}`;
+    const shardTags: Ec2Tag[] = [{ key: AWS_SHARD_TAG_KEY, value: shardTag }];
+    // What the delete is asked for: the id once EC2 answered it; the name when
+    // the create's outcome is unknown (a transport error or 5xx it kept
+    // answering); nothing when EC2 refused the create outright.
+    let template: { launchTemplateId: string } | { launchTemplateName: string } | null = null;
+    try {
+      try {
+        template = {
+          launchTemplateId: (
+            await resent(() =>
+              ec2.createLaunchTemplate({
+                clientToken: token,
+                name,
+                ...launchRequest(spec, payload, securityGroupId),
+                instanceTags: payload.tags,
+                tags: shardTags,
+              }),
+            )
+          ).launchTemplateId,
+        };
+      } catch (err) {
+        if (!(err instanceof Ec2ApiError) || err.retryable) template = { launchTemplateName: name };
+        throw err;
+      }
+      const launchTemplateId = template.launchTemplateId;
+      const answer = await resent(() =>
+        ec2.createFleet({
+          clientToken: token,
+          type: 'instant',
+          totalTargetCapacity: 1,
+          defaultTargetCapacityType: 'spot',
+          spotAllocationStrategy: 'price-capacity-optimized',
+          launchTemplateId,
+          overrides: types.flatMap((instanceType) =>
+            subnets.map(({ subnetId }) => ({ instanceType, subnetId })),
+          ),
+          tags: shardTags,
+        }),
+      );
+      const [instanceId] = answer.instanceIds;
+      if (instanceId) return { instanceId };
+      return { codes: answer.errors.map((e) => e.code), refusal: null };
+    } catch (err) {
+      const refusal = err instanceof Ec2ApiError ? err : null;
+      return { codes: [refusal?.code ?? 'UnknownError'], refusal };
+    } finally {
+      if (template) await deleteTemplate(template);
+    }
+  }
+
+  /**
+   * THE SPOT FLEET LAUNCH (MOTIR-12868) — what a Spot CI runner launches through.
+   * The fleet's instance, as a `spot` handle; or, when it launched nothing:
+   *
+   *   - the role lacks the fleet's grants (`UnauthorizedOperation` on the
+   *     template, the fleet call, or among the pools' errors) ⇒ the per-type
+   *     walk, {@link spotWalk}, and its answer — so this launch is inert until
+   *     the runner role carries the new statements;
+   *   - throttled ⇒ the account-wide `throttled` capacity error;
+   *   - anything else ⇒ null, and the caller launches on-demand at once.
+   *
+   * The instant fleet answers instance ids, not instances, so the handle's
+   * `createdAt` is now — the floor `toHandle` takes for an undated instance.
+   */
+  async function fleetSpotLaunch(
+    spec: ContainerSpec,
+    payload: LaunchPayload,
+    shard: ShardNetwork,
+    start: number,
+    types: readonly string[],
+  ): Promise<ContainerHandle | null> {
+    const answer = await askSpotFleet(spec, payload, shard, types);
+    if ('instanceId' in answer) {
+      return { provider: 'aws', id: answer.instanceId, region, createdAt: now(), capacity: 'spot' };
+    }
+    const { codes, refusal } = answer;
+    if (codes.some((code) => STALE_NETWORK_CODES.has(code))) network = null;
+    // The CODES only — never AWS's message, which can echo user-data.
+    const distinct = [...new Set(codes)].sort();
+    const move = awsSpotFleetMove(codes);
+    if (move === 'walk') {
+      console.warn(
+        '[awsOrchestrator] the runner role cannot launch a Spot fleet — walking the Spot types',
+        { shardTag, code: AWS_PERMISSION_REFUSAL_CODE },
+      );
+      const spot = await spotWalk(spec, payload, shard, start, types);
+      return spot ? toHandle(spot, 'spot') : null;
+    }
+    if (move === 'throttled') {
+      const throttle = distinct.find((code) => awsSpotRefusal(code) === 'throttled')!;
+      throw classifyAwsLaunchError(refusal ?? new Ec2ApiError(throttle, null, true), null);
+    }
+    console.warn('[awsOrchestrator] the Spot fleet launched nothing — launching on-demand', {
+      shardTag,
+      codes: distinct,
+    });
     return null;
   }
 
@@ -628,21 +820,38 @@ export function createAwsOrchestrator(config: AwsOrchestratorConfig): ContainerO
    * blip) must not turn a container that ended into a read failure. It answers
    * what the instance's own record says — the pre-MOTIR-12751 verdict — and
    * says so in the log.
+   *
+   * ⚠️ A FLEET-LAUNCHED SPOT INSTANCE (MOTIR-12868). EC2 reports
+   * `InstanceLifecycle: spot` for every Spot instance, however it was launched
+   * ("Indicates whether this is a Spot Instance or a Scheduled Instance",
+   * https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_Instance.html),
+   * so `endedSpot` and the state reason hold unchanged. Whether an instant
+   * fleet's instance also names its `SpotInstanceRequestId` is NOT documented —
+   * neither the instant-fleet guide
+   * (https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instant-fleet.html) nor
+   * the CreateFleet reference says, read 2026-12-14. So an ended Spot instance
+   * that names no request finds it by DescribeSpotInstanceRequests' documented
+   * `instance-id` filter ("The ID of the instance that fulfilled the request",
+   * https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeSpotInstanceRequests.html),
+   * and the shutdown-first reclaim stays visible whichever way EC2 answers.
    */
   async function reclaimed(instance: Ec2Instance): Promise<boolean> {
     if (!endedSpot(instance)) return false;
     if (reclaimedByStateReason(instance)) return true;
     const requestId = instance.spotInstanceRequestId;
-    if (!requestId) return false;
     try {
-      const [request] = await ec2.describeSpotInstanceRequests([requestId]);
-      return !!request?.statusCode && AWS_SPOT_INTERRUPTION_STATUS_CODES.has(request.statusCode);
+      const requests = await ec2.describeSpotInstanceRequests(
+        requestId ? [requestId] : { instanceId: instance.instanceId },
+      );
+      return requests.some(
+        (r) => !!r.statusCode && AWS_SPOT_INTERRUPTION_STATUS_CODES.has(r.statusCode),
+      );
     } catch (err) {
       console.warn(
         '[awsOrchestrator] could not read a Spot request — the instance is not counted as reclaimed',
         {
           instanceId: instance.instanceId,
-          spotInstanceRequestId: requestId,
+          spotInstanceRequestId: requestId ?? null,
           stateReasonCode: instance.stateReasonCode ?? null,
           detail: err instanceof Ec2ApiError ? err.code : 'unknown',
         },
@@ -735,8 +944,10 @@ export function createAwsOrchestrator(config: AwsOrchestratorConfig): ContainerO
       ) {
         return toHandle(await zoneWalk(spec, payload, shard, start, onDemand));
       }
-      const spot = await spotWalk(spec, payload, shard, start);
-      if (spot) return toHandle(spot, 'spot');
+      const types = await spotTypes();
+      const spot =
+        types.length > 0 ? await fleetSpotLaunch(spec, payload, shard, start, types) : null;
+      if (spot) return spot;
       // No Spot to be had: ONE on-demand launch, today's walk, at once.
       return toHandle(await zoneWalk(spec, payload, shard, start, onDemand), 'on_demand');
     },
