@@ -41,6 +41,13 @@ import {
 //       re-run GitHub refused for a reason that may clear (the run not finished
 //       yet), until it accepts, refuses for good, or 24 hours pass.
 //
+// JOBS OF ONE RUN ARE RE-RUN TOGETHER (MOTIR-12887). A re-run is a new attempt of
+// the whole run, and GitHub refuses another while it is going. Asked for one job
+// at a time, N jobs a reclaim cut off are N attempts end to end — codegraph run
+// 49562179015 took attempts 2 to 5, over 100 minutes, for four jobs. So when the
+// run owes more than one, {@link rerunTogether} asks GitHub once to re-run the
+// run's failed jobs, and every owed job among them is recorded `requested`.
+//
 // THE SECOND RE-RUN IS PINNED TO ON-DEMAND (MOTIR-11732). Before it is asked
 // for, {@link pinAndWithdraw} writes the org's on-demand pin hold and withdraws
 // every jobless Spot runner registered there — in that order, so no Spot
@@ -84,8 +91,17 @@ type RerunIntent = Pick<
   | 'runnerName'
 >;
 
+/** A re-run that can be asked for now: the job's id in the run's latest attempt. */
+type ResolvedRerun = Extract<RerunResolution, { kind: 'rerun' }>;
+
 /** What one ask of GitHub came to. */
 export type SpotRerunAsk = 'requested' | 'refused' | 'superseded' | 'pending';
+
+/** One ask, and how many OTHER owed jobs of the run the same attempt re-runs. */
+interface RerunAsked {
+  ask: SpotRerunAsk;
+  alongside: number;
+}
 
 /**
  * The re-run bookkeeping a `spot_interrupted` settle writes, or `undefined` when
@@ -154,26 +170,53 @@ export async function planSpotRerun(
  * jobs of a run, every re-run after the first is asked for once the attempt the
  * first one started has ended — against that attempt's copy of the job, never
  * the id the runner took. Otherwise only the first job of the run is re-run.
+ *
+ * WHEN THE RUN OWES OTHER RE-RUNS TOO, they are asked for with this one, in one
+ * attempt (MOTIR-12887) — see {@link rerunTogether}.
  */
 export async function requestSpotRerun(
   intent: RerunIntent,
   now: Date = new Date(),
 ): Promise<SpotRerunAsk> {
+  return (await askForRerun(intent, now)).ask;
+}
+
+async function askForRerun(intent: RerunIntent, now: Date): Promise<RerunAsked> {
+  const alone = (ask: SpotRerunAsk): RerunAsked => ({ ask, alongside: 0 });
   if (!intent.takenJobId || !intent.takenRunId || intent.takenRunAttempt === null) {
-    return 'refused';
+    return alone('refused');
   }
   const ref = rerunRefOf(intent);
   const resolved = await resolveQuietly(intent, ref);
-  if (resolved.kind === 'wait') return 'pending';
-  if (resolved.kind === 'gone') return refuse(intent, 404, now);
-  if (resolved.kind === 'stale') return supersedeStale(intent, resolved.headSha, now);
-  if (resolved.kind === 'superseded') return supersede(intent, resolved.runAttempt, now);
+  if (resolved.kind === 'wait') return alone('pending');
+  if (resolved.kind === 'gone') return alone(await refuse(intent, 404, now));
+  if (resolved.kind === 'stale') {
+    return alone(await supersedeStale(intent, resolved.headSha, now));
+  }
+  if (resolved.kind === 'superseded') {
+    return alone(await supersede(intent, resolved.runAttempt, now));
+  }
+  const others = await othersOwed(intent, ref, resolved);
+  if (others.length > 0) {
+    const together = await rerunTogether(intent, others, ref, now);
+    if (together !== null) return together;
+  }
+  return alone(await rerunAlone(intent, ref, resolved, now));
+}
+
+/** Ask for the ONE job, by its id in the run's latest attempt. */
+async function rerunAlone(
+  intent: RerunIntent,
+  ref: ActionsRerunRef,
+  resolved: ResolvedRerun,
+  now: Date,
+): Promise<SpotRerunAsk> {
   if (pinsTheRerun(intent) && (await pinAndWithdraw(intent, now)) === 'blocked') {
     return 'pending';
   }
   let answer: Awaited<ReturnType<typeof actionsRunsClient.rerunJob>>;
   try {
-    answer = await actionsRunsClient.rerunJob(ref, resolved.jobId, intent.takenRunId);
+    answer = await actionsRunsClient.rerunJob(ref, resolved.jobId, intent.takenRunId!);
   } catch (err) {
     console.warn('[ciSpotRerun] the re-run could not be asked for — left pending', {
       intentId: intent.id,
@@ -202,6 +245,110 @@ export async function requestSpotRerun(
     return 'pending';
   }
   return refuse(intent, answer.status, now);
+}
+
+/**
+ * The OTHER re-runs this run still owes that "re-run failed jobs" covers
+ * (MOTIR-12887): pending, still the interrupted copy in the run's latest attempt,
+ * and concluded `failure` there. Empty unless this job is a `failure` too. A job
+ * GitHub shows as `cancelled` is left out, because GitHub documents the call for
+ * failed jobs only: it stays pending and is resolved against the new attempt on a
+ * later pass. Empty too when a failed job of the run is `capped`: the call would
+ * re-run it a third time. NEVER THROWS — a read that failed answers none, and the one job is
+ * asked for by itself.
+ */
+async function othersOwed(
+  intent: RerunIntent,
+  ref: ActionsRerunRef,
+  resolved: ResolvedRerun,
+): Promise<RerunIntent[]> {
+  try {
+    const unasked = await withSystemContext((tx) =>
+      intents.listUnaskedRerunsOfRun(
+        { ...takenRepositoryOf(intent), runId: intent.takenRunId! },
+        tx,
+      ),
+    );
+    const others = unasked.filter(
+      (other) => other.id !== intent.id && other.takenJobId && other.takenRunAttempt !== null,
+    );
+    if (!others.some((other) => other.rerunState === 'pending')) return [];
+    const failed = await actionsRunsClient.listFailedJobIds(
+      ref,
+      intent.takenRunId!,
+      resolved.runAttempt,
+    );
+    if (!failed.has(resolved.jobId)) return [];
+    const owed: RerunIntent[] = [];
+    for (const other of others) {
+      const its = await resolveQuietly(other, ref);
+      if (its.kind !== 'rerun' || !failed.has(its.jobId)) continue;
+      if (other.rerunState === 'capped') return [];
+      owed.push(other);
+    }
+    return owed;
+  } catch (err) {
+    console.warn('[ciSpotRerun] the run’s other re-runs could not be read — asking for one job', {
+      intentId: intent.id,
+      detail: detailOf(err),
+      ...jobLabel(intent),
+    });
+    return [];
+  }
+}
+
+/**
+ * Ask GitHub ONCE to re-run the run's failed jobs — this one and `others` — in
+ * one attempt, and record each `requested` (MOTIR-12887). A job of the run that
+ * failed on its own is re-run with them; GitHub has no call that re-runs a chosen
+ * few. Every job on its second re-run is pinned to on-demand first, and one that
+ * cannot be holds the whole ask back, as it does on its own.
+ *
+ * `null` when GitHub refused for good: the caller then asks for the one job.
+ */
+async function rerunTogether(
+  intent: RerunIntent,
+  others: readonly RerunIntent[],
+  ref: ActionsRerunRef,
+  now: Date,
+): Promise<RerunAsked | null> {
+  const all = [intent, ...others];
+  for (const owed of all) {
+    if (pinsTheRerun(owed) && (await pinAndWithdraw(owed, now)) === 'blocked') {
+      return { ask: 'pending', alongside: 0 };
+    }
+  }
+  let answer: Awaited<ReturnType<typeof actionsRunsClient.rerunFailedJobs>>;
+  try {
+    answer = await actionsRunsClient.rerunFailedJobs(ref, intent.takenRunId!);
+  } catch (err) {
+    console.warn('[ciSpotRerun] the run’s re-runs could not be asked for — left pending', {
+      intentId: intent.id,
+      status: err instanceof ActionsRunsError ? err.status : null,
+      ...jobLabel(intent),
+    });
+    return { ask: 'pending', alongside: 0 };
+  }
+  if (answer !== true) {
+    console.warn('[ciSpotRerun] GitHub refused to re-run the run’s failed jobs together', {
+      intentId: intent.id,
+      status: answer.status,
+      mayClear: answer.mayClear,
+      ...jobLabel(intent),
+    });
+    return answer.mayClear ? { ask: 'pending', alongside: 0 } : null;
+  }
+  let alongside = 0;
+  for (const owed of all) {
+    const recorded = await recordOutcome(owed.id, 'requested');
+    if (recorded && owed.id !== intent.id) alongside += 1;
+  }
+  console.warn('[ciSpotRerun] a run’s Spot-interrupted jobs were re-run together', {
+    intentId: intent.id,
+    jobNames: all.map((owed) => owed.takenJobName),
+    ...jobLabel(intent),
+  });
+  return { ask: 'requested', alongside };
 }
 
 /** Where the re-run is asked: the TAKEN job's repository (MOTIR-12266), never
@@ -352,7 +499,11 @@ export async function retryPendingSpotReruns(now: Date): Promise<SpotRerunRetryO
       });
     }
     if (!claimed) continue;
-    outcome[await requestSpotRerun(intent, now)] += 1;
+    const { ask, alongside } = await askForRerun(intent, now);
+    outcome[ask] += 1;
+    // Re-run by the same attempt: no longer pending, so their own turn in this
+    // loop claims nothing.
+    outcome.requested += alongside;
   }
   return outcome;
 }

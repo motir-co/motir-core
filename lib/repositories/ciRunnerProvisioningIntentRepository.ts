@@ -1043,6 +1043,26 @@ export const ciRunnerProvisioningIntentRepository = {
   },
 
   /**
+   * The Spot-interrupted jobs of ONE workflow run whose re-run is still `pending`,
+   * or `capped` (MOTIR-12887), oldest interruption first: the ones one attempt can
+   * re-run together, and the ones that must not run again. The repository is the
+   * TAKEN job's own.
+   */
+  async listUnaskedRerunsOfRun(
+    run: { repoOwner: string; repoName: string; runId: string },
+    tx: Prisma.TransactionClient,
+  ): Promise<CiRunnerProvisioningIntent[]> {
+    return tx.ciRunnerProvisioningIntent.findMany({
+      where: {
+        ...takenInRepository(run, false),
+        takenRunId: run.runId,
+        rerunState: { in: ['pending', 'capped'] },
+      },
+      orderBy: { settledAt: 'asc' },
+    });
+  },
+
+  /**
    * Claim ONE pending re-run for a request (MOTIR-11728): stamps
    * `rerunAttemptedAt` only while the row still reads as it was listed, so two
    * passes that listed the same row cannot both ask GitHub.

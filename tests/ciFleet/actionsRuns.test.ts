@@ -267,6 +267,66 @@ describe('actionsRunsClient.rerunJob', () => {
   });
 });
 
+// EVERY FAILED JOB OF A RUN RE-RUN IN ONE ATTEMPT (MOTIR-12887), and the read of
+// which jobs those are.
+describe('actionsRunsClient.rerunFailedJobs / listFailedJobIds', () => {
+  const TARGET = { org: 'acme', installationId: '777', role: 'provisioning' as const };
+  const REF = { owner: 'acme', repo: 'web', target: TARGET };
+
+  it('POSTs the run’s rerun-failed-jobs endpoint with the target’s token, and answers true on 201', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 201 }));
+
+    expect(await actionsRunsClient.rerunFailedJobs(REF, '7001')).toBe(true);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.github.com/repos/acme/web/actions/runs/7001/rerun-failed-jobs');
+    expect(init.method).toBe('POST');
+    expect((init.headers as Record<string, string>)['authorization']).toBe('Bearer ghs_test');
+  });
+
+  it('answers a refusal as rerunJob does, and throws the typed error on another status', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('{}', { status: 403 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ status: 'in_progress' }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(new Response('{}', { status: 422 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 500 }));
+
+    expect(await actionsRunsClient.rerunFailedJobs(REF, '7001')).toEqual({
+      refused: true,
+      status: 403,
+      mayClear: true,
+    });
+    expect(await actionsRunsClient.rerunFailedJobs(REF, '7001')).toEqual({
+      refused: true,
+      status: 422,
+      mayClear: false,
+    });
+    const err = await actionsRunsClient.rerunFailedJobs(REF, '7001').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ActionsRunsError);
+    expect((err as ActionsRunsError).status).toBe(500);
+  });
+
+  it('lists the jobs of the attempt that concluded failure, and no others', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          jobs: [
+            { id: 1, name: 'a', runner_name: 'r1', conclusion: 'failure' },
+            { id: 2, name: 'b', runner_name: 'r2', conclusion: 'cancelled' },
+            { id: 3, name: 'c', runner_name: 'r3', conclusion: 'success' },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    expect([...(await actionsRunsClient.listFailedJobIds(REF, '7001', 2))]).toEqual(['1']);
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('/actions/runs/7001/attempts/2/jobs');
+  });
+});
+
 // THE RE-RUN RESOLVED IN THE RUN'S LATEST ATTEMPT (MOTIR-12788). A job re-run
 // starts a new attempt with new job ids, so a job a reclaim cut off is looked up
 // by name in the latest attempt: the copy carried over from its own attempt is
