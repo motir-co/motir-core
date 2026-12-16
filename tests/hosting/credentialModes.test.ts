@@ -262,25 +262,37 @@ describe('fleet-admin check-quota on the default chain', () => {
   it.each([
     ['role ARN only', MANAGEMENT_KEY_FREE],
     ['role ARN beside the SDK’s standard key', MANAGEMENT_ON_A_KEYED_CHAIN],
-  ])('%s: exits 0 with one line, one member assumption and one quota read', async (_mode, env) => {
-    const { factory, sent } = managementSdk();
-    const out: string[] = [];
-    const err: string[] = [];
-    const code = await runFleetAdmin(
-      ['check-quota', '--account-id', '222222222222'],
-      { out: (l) => out.push(l), err: (l) => err.push(l) },
-      {},
-      {
-        management: () =>
-          createAwsManagementApi(awsManagementCredentials(env), { clientFactory: factory }),
-      },
-    );
-    expect(code).toBe(0);
-    expect(err).toEqual([]);
-    expect(out).toEqual(['account 222222222222 us-east-1 L-1216C47A granted 64']);
-    // The management role, then the member role, then the quota.
-    expect(sent).toEqual(['AssumeRoleCommand', 'AssumeRoleCommand', 'GetServiceQuotaCommand']);
-  });
+  ])(
+    '%s: exits 0 with a line per quota, one member assumption and a read of each',
+    async (_mode, env) => {
+      const { factory, sent } = managementSdk();
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await runFleetAdmin(
+        ['check-quota', '--account-id', '222222222222'],
+        { out: (l) => out.push(l), err: (l) => err.push(l) },
+        {},
+        {
+          management: () =>
+            createAwsManagementApi(awsManagementCredentials(env), { clientFactory: factory }),
+        },
+      );
+      expect(code).toBe(0);
+      expect(err).toEqual([]);
+      expect(out).toEqual([
+        'account 222222222222 us-east-1 L-1216C47A granted 64',
+        'account 222222222222 us-east-1 L-34B43A08 granted 64',
+      ]);
+      // The management role, then the member role, then the On-Demand quota and
+      // the Spot quota (MOTIR-12896).
+      expect(sent).toEqual([
+        'AssumeRoleCommand',
+        'AssumeRoleCommand',
+        'GetServiceQuotaCommand',
+        'GetServiceQuotaCommand',
+      ]);
+    },
+  );
 });
 
 describe('fleet-admin check-quota with its production management API', () => {
