@@ -78,7 +78,9 @@ const deps = (now: Date = NOW): FleetPoolGrowthDeps => ({
 
 /** This pass's figures: the primary at `inUse` of a live `granted`. */
 const reading = (inUse: number, granted = 100): GrowthReading => ({
-  liveQuotas: [{ shardId: primaryId, fleetKind: 'ci_runner', granted, changed: false }],
+  liveQuotas: [
+    { shardId: primaryId, fleetKind: 'ci_runner', granted, changed: false, spotGranted: null },
+  ],
   usage: [{ shardId: primaryId, usedVcpu: inUse }],
 });
 

@@ -10,6 +10,7 @@ import { LiveQuotaReadFailedError } from '@/lib/ciFleet/errors';
 import type { FleetShardLimitSource } from '@/lib/dto/fleetShard';
 import { fleetKindOnPool } from '@/lib/ciFleet/shardTargets';
 import { FLEET_WORKLOAD_KINDS } from '@/lib/ciFleet/workloads';
+import { SPOT_FLEET_QUOTA_CODE } from '@/lib/ciFleet/quotaCodes';
 import { fleetShardRepository } from '@/lib/repositories/fleetShardRepository';
 import { withSystemContext } from '@/lib/workspaces/context';
 
@@ -31,7 +32,15 @@ import { withSystemContext } from '@/lib/workspaces/context';
 const READ_CONCURRENCY = 8;
 
 export type LiveQuotaReading =
-  | { shardId: string; fleetKind: FleetWorkloadKind; granted: number; changed: boolean }
+  | {
+      shardId: string;
+      fleetKind: FleetWorkloadKind;
+      granted: number;
+      changed: boolean;
+      /** The account's Spot quota as AWS answered it, or null when that read
+       *  failed — which never fails the On-Demand reading (MOTIR-12896). */
+      spotGranted: number | null;
+    }
   | { shardId: string; fleetKind: FleetWorkloadKind; failure: LiveQuotaReadFailedError };
 
 export interface FleetShardQuotaDeps {
@@ -107,6 +116,20 @@ export async function recordGrantedVcpuQuota(
 }
 
 /**
+ * Write an account's granted EC2 Spot vCPU quota only when it differs
+ * (MOTIR-12896). Re-read in the write's transaction. Answers whether the row
+ * changed.
+ */
+export async function recordGrantedSpotQuota(shardId: string, granted: number): Promise<boolean> {
+  return withSystemContext(async (tx) => {
+    const row = await fleetShardRepository.findById(shardId, tx);
+    if (!row || row.vcpuSpotQuota === granted) return false;
+    await fleetShardRepository.updateSpotQuota(shardId, granted, tx);
+    return true;
+  });
+}
+
+/**
  * The accounts of one kind whose granted quota is read each pass: the shared
  * (`primary`), `active` AWS accounts, then the kind's AWS spares that are not
  * disabled (MOTIR-11233). A spare is read because its readiness is measured
@@ -169,14 +192,29 @@ export const fleetShardQuotaService = {
       // The row's CHECK requires both on an aws account; kept total regardless.
       if (!shard.awsAccountId || !shard.awsRegion) return fail('MissingAwsLocation');
       let granted: number;
+      let session: Awaited<ReturnType<AwsManagementApi['assumeMemberRole']>>;
       try {
-        const session = await management.assumeMemberRole(shard.awsAccountId);
+        session = await management.assumeMemberRole(shard.awsAccountId);
         granted = await management.readVcpuQuota(session, shard.awsRegion);
       } catch (err) {
         return fail(awsReasonOf(err));
       }
       const changed = await recordGrantedVcpuQuota(shard.id, granted, 'provider_read', deps.now());
-      return { shardId: shard.id, fleetKind, granted, changed };
+      // The Spot quota is read and stored beside it. Its own failure is not the
+      // account's: the On-Demand reading above already stands, and the row keeps
+      // its last Spot figure until the next pass (MOTIR-12896).
+      let spotGranted: number | null = null;
+      try {
+        spotGranted = await management.readVcpuQuota(
+          session,
+          shard.awsRegion,
+          SPOT_FLEET_QUOTA_CODE,
+        );
+        await recordGrantedSpotQuota(shard.id, spotGranted);
+      } catch {
+        spotGranted = null;
+      }
+      return { shardId: shard.id, fleetKind, granted, changed, spotGranted };
     });
   },
 };

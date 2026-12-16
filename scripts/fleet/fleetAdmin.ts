@@ -142,7 +142,7 @@ const USAGE = [
   '  fleet-admin disable --name <account> --reason <text> --operator <email>',
   '  fleet-admin enable --name <account> --operator <email>',
   '  fleet-admin request-quota --name <account> [--name <account> ...] --vcpu <n>',
-  '    [--code L-1216C47A] --operator <email>',
+  '    [--code L-1216C47A|L-34B43A08] --operator <email>',
   '  fleet-admin pool-status [--kind <fleet kind>]',
   '  fleet-admin growth-events --kind <fleet kind> [--limit <n>]',
   '  fleet-admin org-accounts [--org <organisation id>] [--kind <fleet kind>]',

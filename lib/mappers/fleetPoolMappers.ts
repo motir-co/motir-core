@@ -7,9 +7,11 @@ import type {
   FleetQuotaRequestStatusDTO,
 } from '@/lib/dto/fleetPools';
 
-/** The Service Quotas code a fleet raise asks for by default: Running On-Demand
- *  Standard (A, C, D, H, I, M, R, T, Z) instances, in vCPUs. */
-export const DEFAULT_FLEET_QUOTA_CODE = 'L-1216C47A';
+export {
+  DEFAULT_FLEET_QUOTA_CODE,
+  RAISABLE_FLEET_QUOTA_CODES,
+  SPOT_FLEET_QUOTA_CODE,
+} from '@/lib/ciFleet/quotaCodes';
 
 export const FLEET_QUOTA_REQUEST_STATUSES: readonly FleetQuotaRequestStatusDTO[] = [
   'pending',

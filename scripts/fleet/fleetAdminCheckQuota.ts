@@ -20,6 +20,7 @@
  */
 import { parseArgs } from 'node:util';
 import { OrchestratorNotConfiguredError, type AwsManagementApi } from '@motir/orchestrator';
+import { SPOT_FLEET_QUOTA_CODE } from '@/lib/ciFleet/quotaCodes';
 import { awsReasonOf, fleetManagementApi } from '@/lib/services/fleetShardQuotaService';
 
 /** The service quota code for running On-Demand standard vCPUs. */
@@ -77,6 +78,9 @@ export async function checkQuota(
     const session = await management.assumeMemberRole(accountId);
     const granted = await management.readVcpuQuota(session, region);
     io.out(`account ${accountId} ${region} ${VCPU_QUOTA_CODE} granted ${String(granted)}`);
+    // The Spot quota is the one a Spot launch is refused against (MOTIR-12896).
+    const spot = await management.readVcpuQuota(session, region, SPOT_FLEET_QUOTA_CODE);
+    io.out(`account ${accountId} ${region} ${SPOT_FLEET_QUOTA_CODE} granted ${String(spot)}`);
     return EXIT_OK;
   } catch (err) {
     // A missing configuration's message names every unset variable, not a value.

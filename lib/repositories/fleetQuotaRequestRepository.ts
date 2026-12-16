@@ -1,4 +1,5 @@
 import type { FleetQuotaRequest, FleetQuotaRequestStatus, Prisma } from '@/generated/prisma/client';
+import { DEFAULT_FLEET_QUOTA_CODE } from '@/lib/ciFleet/quotaCodes';
 
 // Data access for the QUOTA RAISES filed for a fleet account (Story MOTIR-9362 ·
 // MOTIR-9457). The table's policy is `app.system_admin` only, so the caller holds
@@ -64,18 +65,26 @@ export const fleetQuotaRequestRepository = {
   async maxGrantedForAwsAccountInTx(
     awsAccountId: string,
     tx: Prisma.TransactionClient,
+    quotaCode: string = DEFAULT_FLEET_QUOTA_CODE,
   ): Promise<number | null> {
     const { _max } = await tx.fleetQuotaRequest.aggregate({
       _max: { grantedValue: true },
-      where: { shard: { awsAccountId } },
+      where: { shard: { awsAccountId }, quotaCode },
     });
     return _max.grantedValue;
   },
 
-  /** Every request of one account, open or closed — newest first. */
-  async listByShard(shardId: string, tx: Prisma.TransactionClient): Promise<FleetQuotaRequest[]> {
+  /** Every request of one account for one quota, open or closed — newest first.
+   *  The On-Demand vCPU quota unless named: the growth pass, the spare's
+   *  readiness and an own account's state all read THAT raise, and a Spot raise
+   *  (MOTIR-12896) is not the one they wait on. */
+  async listByShard(
+    shardId: string,
+    tx: Prisma.TransactionClient,
+    quotaCode: string = DEFAULT_FLEET_QUOTA_CODE,
+  ): Promise<FleetQuotaRequest[]> {
     return tx.fleetQuotaRequest.findMany({
-      where: { shardId },
+      where: { shardId, quotaCode },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
   },

@@ -15,6 +15,7 @@ import {
 } from '@motir/orchestrator';
 import { vi } from 'vitest';
 import { AWS_POOL_DEFINITION_ENV, awsPoolUnitEnvName } from '@/lib/fleetShards/awsPoolDefinition';
+import { DEFAULT_FLEET_QUOTA_CODE, SPOT_FLEET_QUOTA_CODE } from '@/lib/ciFleet/quotaCodes';
 import { SHARD_VCPU_QUOTA_TARGET } from '@/lib/ciFleet/shardTargets';
 
 // The fakes `fleet-admin add-shard --provider aws` runs against (MOTIR-9278),
@@ -120,12 +121,19 @@ export class FakeOrganization implements AwsManagementApi {
   quota = SHARD_VCPU_QUOTA_TARGET - 1_000;
   /** Per member account: its granted quota, else `quota` (MOTIR-9458). */
   readonly quotaByAccount = new Map<string, number>();
+  /** The Spot vCPU quota (`L-34B43A08`) of an account with none of its own — EC2's
+   *  default 32 (MOTIR-12896). */
+  spotQuota = 32;
+  /** Per member account: its granted Spot quota, else `spotQuota`. */
+  readonly spotQuotaByAccount = new Map<string, number>();
+  /** Per member account: the error its Spot quota read throws (MOTIR-12896). */
+  readonly spotReadFailures = new Map<string, Error>();
   /** Per member account: the error its quota read throws (MOTIR-9458). */
   readonly readFailures = new Map<string, Error>();
   /** The quota raises filed, by AWS request id (MOTIR-9459). */
   readonly quotaRequests = new Map<
     string,
-    { accountId: string; status: string; desiredValue: number }
+    { accountId: string; status: string; desiredValue: number; quotaCode: string }
   >();
   /** What the next raise filing throws, once. */
   requestFailure: Error | null = null;
@@ -235,11 +243,17 @@ export class FakeOrganization implements AwsManagementApi {
     return session;
   }
 
-  async readVcpuQuota(credentials: AwsSessionCredentials, regionId: string) {
+  async readVcpuQuota(credentials: AwsSessionCredentials, regionId: string, quotaCode?: string) {
+    const accountId = this.sessionAccount.get(credentials);
+    if (quotaCode === SPOT_FLEET_QUOTA_CODE) {
+      this.calls.push(`readSpotQuota:${regionId}`);
+      const spotFailure = accountId ? this.spotReadFailures.get(accountId) : undefined;
+      if (spotFailure) throw spotFailure;
+      return (accountId ? this.spotQuotaByAccount.get(accountId) : undefined) ?? this.spotQuota;
+    }
     this.calls.push(
       `readVcpuQuota:${regionId}:${credentials.accessKeyId === this.session.accessKeyId}`,
     );
-    const accountId = this.sessionAccount.get(credentials);
     const failure = accountId ? this.readFailures.get(accountId) : undefined;
     if (failure) throw failure;
     return (accountId ? this.quotaByAccount.get(accountId) : undefined) ?? this.quota;
@@ -249,6 +263,7 @@ export class FakeOrganization implements AwsManagementApi {
     credentials: AwsSessionCredentials,
     _regionId: string,
     desired: number,
+    quotaCode: string = DEFAULT_FLEET_QUOTA_CODE,
   ) {
     const accountId = this.sessionAccount.get(credentials) ?? 'unknown';
     this.calls.push(`requestVcpuQuotaIncrease:${accountId}:${desired}`);
@@ -258,13 +273,21 @@ export class FakeOrganization implements AwsManagementApi {
       throw failure;
     }
     const open = [...this.quotaRequests.values()].find(
-      (r) => r.accountId === accountId && (r.status === 'PENDING' || r.status === 'CASE_OPENED'),
+      (r) =>
+        r.accountId === accountId &&
+        r.quotaCode === quotaCode &&
+        (r.status === 'PENDING' || r.status === 'CASE_OPENED'),
     );
     if (open)
       throw new AwsManagementApiError('service-quotas', 'ResourceAlreadyExistsException', 400);
     this.requestSeq += 1;
     const requestId = `quota-req-${this.requestSeq}`;
-    this.quotaRequests.set(requestId, { accountId, status: 'PENDING', desiredValue: desired });
+    this.quotaRequests.set(requestId, {
+      accountId,
+      status: 'PENDING',
+      desiredValue: desired,
+      quotaCode,
+    });
     return { requestId, status: 'PENDING', desiredValue: desired };
   }
 
@@ -277,11 +300,19 @@ export class FakeOrganization implements AwsManagementApi {
     return { requestId, status: request.status, desiredValue: request.desiredValue };
   }
 
-  async findOpenQuotaRequest(credentials: AwsSessionCredentials) {
+  async findOpenQuotaRequest(
+    credentials: AwsSessionCredentials,
+    _regionId?: string,
+    quotaCode: string = DEFAULT_FLEET_QUOTA_CODE,
+  ) {
     const accountId = this.sessionAccount.get(credentials) ?? 'unknown';
     this.calls.push(`findOpenQuotaRequest:${accountId}`);
     for (const [requestId, r] of this.quotaRequests) {
-      if (r.accountId === accountId && (r.status === 'PENDING' || r.status === 'CASE_OPENED')) {
+      if (
+        r.accountId === accountId &&
+        r.quotaCode === quotaCode &&
+        (r.status === 'PENDING' || r.status === 'CASE_OPENED')
+      ) {
         return { requestId, status: r.status, desiredValue: r.desiredValue };
       }
     }
@@ -295,7 +326,9 @@ export class FakeOrganization implements AwsManagementApi {
     if (!request) throw new Error(`no fake quota request ${requestId}`);
     request.status = status;
     if (status === 'APPROVED') {
-      this.quotaByAccount.set(request.accountId, granted ?? request.desiredValue);
+      const map =
+        request.quotaCode === SPOT_FLEET_QUOTA_CODE ? this.spotQuotaByAccount : this.quotaByAccount;
+      map.set(request.accountId, granted ?? request.desiredValue);
     }
   }
 

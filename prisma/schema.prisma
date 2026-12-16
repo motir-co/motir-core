@@ -12967,6 +12967,13 @@ model FleetShard {
 
   /// The account's REAL limits — each > 0 when present (CHECK).
   vcpuQuota                  Int?      @map("vcpu_quota")
+  /// The account's granted EC2 Spot vCPU quota (`L-34B43A08`) — the figure a Spot
+  /// launch is refused against with `MaxSpotInstanceCountExceeded`. Read live by
+  /// the growth pass beside `vcpu_quota`; NULL until read, > 0 when present
+  /// (CHECK). It does not enter the admission ceiling: a refused Spot request
+  /// launches On-Demand, so the On-Demand quota stays the account's real cap
+  /// (MOTIR-12896).
+  vcpuSpotQuota              Int?      @map("vcpu_spot_quota")
   machineLimit               Int?      @map("machine_limit")
   githubRegistrationsPer5Min Int?      @map("github_registrations_per_5_min")
   githubApiPerHour           Int?      @map("github_api_per_hour")
@@ -13055,7 +13062,8 @@ model FleetQuotaRequest {
   /// The account's kind, copied at creation so a kind's requests list without a
   /// join (held to the four by a CHECK).
   fleetKind    String                  @map("fleet_kind")
-  /// The Service Quotas code — `L-1216C47A` (Running On-Demand Standard vCPUs).
+  /// The Service Quotas code — `L-1216C47A` (Running On-Demand Standard vCPUs) or
+  /// `L-34B43A08` (All Standard Spot Instance Requests, MOTIR-12896).
   quotaCode    String                  @map("quota_code")
   desiredValue Int                     @map("desired_value")
   /// The id AWS answered `RequestServiceQuotaIncrease` with.
