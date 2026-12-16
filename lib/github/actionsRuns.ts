@@ -204,15 +204,43 @@ export const actionsRunsClient = {
       'POST',
       token,
     );
-    if (res.status === 201) return true;
-    if (res.status === 409) return { refused: true, status: 409, mayClear: true };
-    if (res.status === 404 || res.status === 422) {
-      return { refused: true, status: res.status, mayClear: false };
-    }
-    if (res.status === 403) {
-      return { refused: true, status: 403, mayClear: await runUnfinished(ref, runId, token) };
-    }
-    throw new ActionsRunsError(res.status, await errorDetail(res));
+    return rerunAnswer(res, ref, runId, token);
+  },
+
+  /**
+   * Re-run EVERY failed job of a workflow run, and the jobs that depend on them,
+   * in ONE new attempt (MOTIR-12887).
+   * `POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs`; GitHub
+   * documents `201` (REST docs, Workflow runs › Re-run failed jobs from a workflow
+   * run), under the same Actions write as {@link rerunJob}. It is the only call
+   * that re-runs more than one job at once: a job re-run starts an attempt of its
+   * own, and GitHub refuses the next until that one has ended. Answers and throws
+   * exactly as {@link rerunJob} does.
+   */
+  async rerunFailedJobs(ref: ActionsRerunRef, runId: string): Promise<true | JobRerunRefusal> {
+    const token = await rerunToken(ref.target);
+    const res = await call(
+      `${repoUrl(ref)}/actions/runs/${encodeURIComponent(runId)}/rerun-failed-jobs`,
+      'POST',
+      token,
+    );
+    return rerunAnswer(res, ref, runId, token);
+  },
+
+  /**
+   * The ids of the jobs of one attempt GitHub concluded `failure` — the ones
+   * {@link rerunFailedJobs} is documented to re-run (MOTIR-12887). A `cancelled`
+   * job is not among them: the documentation says only "failed". Throws
+   * {@link ActionsRunsError} when the jobs cannot be read.
+   */
+  async listFailedJobIds(
+    ref: ActionsRerunRef,
+    runId: string,
+    runAttempt: number,
+  ): Promise<ReadonlySet<string>> {
+    const token = await rerunToken(ref.target);
+    const jobs = await readAttemptJobs(ref, runId, runAttempt, token);
+    return new Set(jobs.filter((j) => j.conclusion === 'failure').map((j) => String(j.id)));
   },
 
   /**
@@ -256,6 +284,26 @@ export const actionsRunsClient = {
     return { kind: 'rerun', jobId: String(carried.id), runAttempt: run.runAttempt };
   },
 };
+
+/** What GitHub answered a re-run call: `true` on `201`, a refusal on 403 / 404 /
+ *  409 / 422 — a `403` also reads whether the run has finished — and the typed
+ *  error on anything else. */
+async function rerunAnswer(
+  res: Response,
+  ref: ActionsRerunRef,
+  runId: string,
+  token: string,
+): Promise<true | JobRerunRefusal> {
+  if (res.status === 201) return true;
+  if (res.status === 409) return { refused: true, status: 409, mayClear: true };
+  if (res.status === 404 || res.status === 422) {
+    return { refused: true, status: res.status, mayClear: false };
+  }
+  if (res.status === 403) {
+    return { refused: true, status: 403, mayClear: await runUnfinished(ref, runId, token) };
+  }
+  throw new ActionsRunsError(res.status, await errorDetail(res));
+}
 
 /** Whether `candidate`, a job of a later attempt, is the copy GitHub carried
  *  over of the interrupted job rather than a job that ran again: it names the
