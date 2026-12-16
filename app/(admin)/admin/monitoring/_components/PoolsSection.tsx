@@ -16,6 +16,7 @@ import {
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Pill';
 import { HEADROOM_ALERT_FRACTION } from '@/lib/ciFleet/shardTargets';
+import { DEFAULT_FLEET_QUOTA_CODE, SPOT_FLEET_QUOTA_CODE } from '@/lib/ciFleet/quotaCodes';
 import type { FleetGrowthEventViewDTO, FleetQuotaRequestStatusDTO } from '@/lib/dto/fleetPools';
 import type {
   PlatformPoolAccountDTO,
@@ -404,6 +405,9 @@ async function AccountTable({ block, now }: { block: AwsBlock; now: Date }) {
                       <span className="font-medium tabular-nums text-(--el-text)">
                         {t('vcpu', { n: format.number(a.grantedVcpu) })}
                       </span>
+                      {a.grantedSpotVcpu !== null ? (
+                        <Sub>{t('spotVcpu', { n: format.number(a.grantedSpotVcpu) })}</Sub>
+                      ) : null}
                       <Sub>
                         {a.grantedReadAt
                           ? t('readAgo', { age: ago(ft, secondsBetween(a.grantedReadAt, now)) })
@@ -575,6 +579,11 @@ async function SpareLine({ block, now }: { block: AwsBlock; now: Date }) {
                       <span className="font-medium tabular-nums">
                         {t('vcpu', { n: format.number(spare.grantedVcpu) })}
                       </span>{' '}
+                      {spare.grantedSpotVcpu !== null ? (
+                        <span className="text-(--el-text-secondary)">
+                          {t('spotVcpu', { n: format.number(spare.grantedSpotVcpu) })}{' '}
+                        </span>
+                      ) : null}
                       {spare.grantedReadAt ? (
                         <span className="text-(--el-text-secondary)">
                           {t('spare.granted', {
@@ -620,7 +629,11 @@ function openRaise(
   requests: PlatformPoolRequestDTO[],
   spare: PlatformPoolSpareDTO,
 ): PlatformPoolRequestDTO | null {
-  return requests.find((r) => r.open && r.account === spare.name) ?? null;
+  return (
+    requests.find(
+      (r) => r.open && r.account === spare.name && r.quotaCode === DEFAULT_FLEET_QUOTA_CODE,
+    ) ?? null
+  );
 }
 
 // ── Quota request list ───────────────────────────────────────────────────────
@@ -696,6 +709,9 @@ async function RequestList({
   const held = new Map<string, number | null>(
     [...block.accounts, ...block.spares].map((a) => [a.name, a.grantedVcpu]),
   );
+  const heldSpot = new Map<string, number | null>(
+    [...block.accounts, ...block.spares].map((a) => [a.name, a.grantedSpotVcpu]),
+  );
 
   return (
     <div className="flex flex-col gap-2" data-element="quota-request-list">
@@ -728,7 +744,8 @@ async function RequestList({
               </thead>
               <tbody>
                 {pg.rows.map((r) => {
-                  const stays = held.get(r.account) ?? null;
+                  const isSpot = r.quotaCode === SPOT_FLEET_QUOTA_CODE;
+                  const stays = (isSpot ? heldSpot : held).get(r.account) ?? null;
                   return (
                     <tr
                       key={`${r.account}-${r.createdAt}`}
@@ -738,6 +755,7 @@ async function RequestList({
                     >
                       <Td>
                         <Mono>{r.account}</Mono>
+                        {isSpot ? <Sub>{t('requests.spot')}</Sub> : null}
                       </Td>
                       <Td numeric className="tabular-nums text-(--el-text)">
                         {t('vcpu', { n: format.number(r.desiredValue) })}

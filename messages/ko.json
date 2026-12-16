@@ -12434,6 +12434,7 @@
           "noAccountBody": "이 풀에는 아직 AWS 계정이 없어 읽을 용량이 없습니다. 첫 계정은 <cmd>{command}</cmd> 명령으로 추가합니다."
         },
         "vcpu": "{n} vCPU",
+        "spotVcpu": "Spot {n} vCPU",
         "percent": "{n}%",
         "notAvailable": "사용할 수 없음",
         "accounts": {
@@ -12500,6 +12501,7 @@
             "case_closed": "케이스 종료",
             "invalid_request": "잘못된 요청"
           },
+          "spot": "Spot 할당량",
           "notYet": "아직 없음",
           "notGranted": "부여되지 않음",
           "quotaStays": "할당량은 {n} vCPU 유지",

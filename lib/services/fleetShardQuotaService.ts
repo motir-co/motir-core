@@ -211,8 +211,12 @@ export const fleetShardQuotaService = {
           SPOT_FLEET_QUOTA_CODE,
         );
         await recordGrantedSpotQuota(shard.id, spotGranted);
-      } catch {
+      } catch (err) {
         spotGranted = null;
+        console.warn('[fleetShardQuota] the Spot quota read failed; the On-Demand reading stands', {
+          shardId: shard.id,
+          reason: awsReasonOf(err),
+        });
       }
       return { shardId: shard.id, fleetKind, granted, changed, spotGranted };
     });

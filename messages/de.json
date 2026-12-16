@@ -12440,6 +12440,7 @@
           "noAccountBody": "Dieser Pool hat noch kein AWS-Konto und daher keine Kapazität zum Lesen. Sein erstes Konto wird mit <cmd>{command}</cmd> hinzugefügt."
         },
         "vcpu": "{n} vCPU",
+        "spotVcpu": "Spot {n} vCPU",
         "percent": "{n} %",
         "notAvailable": "Nicht verfügbar",
         "accounts": {
@@ -12506,6 +12507,7 @@
             "case_closed": "Fall geschlossen",
             "invalid_request": "Ungültiger Antrag"
           },
+          "spot": "Spot-Kontingent",
           "notYet": "Noch nicht",
           "notGranted": "Nicht genehmigt",
           "quotaStays": "Kontingent bleibt bei {n} vCPU",

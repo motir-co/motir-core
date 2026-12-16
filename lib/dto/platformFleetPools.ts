@@ -29,6 +29,8 @@ export interface PlatformPoolAccountDTO {
   grantedVcpu: number | null;
   /** The last successful read of the granted quota, or null. */
   grantedReadAt: string | null;
+  /** The stored granted Spot vCPU quota (L-34B43A08); null when never read. */
+  grantedSpotVcpu: number | null;
   /** vCPU in use, from the headroom pass's own peak; null when the kind has no reader. */
   usedVcpu: number | null;
   /** `usedVcpu / grantedVcpu` as a whole percent; null when either is unknown. */
@@ -57,6 +59,8 @@ export interface PlatformPoolSpareDTO {
   state: string;
   grantedVcpu: number | null;
   grantedReadAt: string | null;
+  /** The stored granted Spot vCPU quota; null when never read. */
+  grantedSpotVcpu: number | null;
   /** Ready to join the shared pool — the growth decision's own rule (quota granted). */
   ready: boolean;
 }
@@ -64,6 +68,8 @@ export interface PlatformPoolSpareDTO {
 /** One quota raise asked of AWS for an account of the kind. */
 export interface PlatformPoolRequestDTO {
   account: string;
+  /** The AWS quota the raise asks for: On-Demand L-1216C47A or Spot L-34B43A08. */
+  quotaCode: string;
   desiredValue: number;
   status: FleetQuotaRequestStatusDTO;
   grantedValue: number | null;

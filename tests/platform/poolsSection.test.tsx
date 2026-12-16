@@ -45,6 +45,7 @@ function account(overrides: Partial<PlatformPoolAccountDTO> = {}): PlatformPoolA
     state: 'active',
     grantedVcpu: 128,
     grantedReadAt: minAgo(120),
+    grantedSpotVcpu: null,
     usedVcpu: 40,
     percent: 31,
     toThreshold: 50,
@@ -59,6 +60,7 @@ function spare(overrides: Partial<PlatformPoolSpareDTO> = {}): PlatformPoolSpare
     state: 'active',
     grantedVcpu: 128,
     grantedReadAt: minAgo(60),
+    grantedSpotVcpu: null,
     ready: true,
     ...overrides,
   };
@@ -67,6 +69,7 @@ function spare(overrides: Partial<PlatformPoolSpareDTO> = {}): PlatformPoolSpare
 function request(overrides: Partial<PlatformPoolRequestDTO> = {}): PlatformPoolRequestDTO {
   return {
     account: 'ci-iad-1',
+    quotaCode: 'L-1216C47A',
     desiredValue: 128,
     status: 'approved',
     grantedValue: 128,
@@ -299,6 +302,35 @@ describe('the Pools section', () => {
     expect(ci.textContent).toContain(p.spare.none);
     expect(ci.textContent).toContain(p.requests.empty);
     expect(ci.textContent).toContain(p.events.empty);
+  });
+
+  it('shows the Spot quota beside the granted one and keeps a Spot raise out of the spare’s On-Demand line (MOTIR-12896)', async () => {
+    const root = await render(
+      pools([
+        aws({
+          accounts: [account({ grantedSpotVcpu: 64 })],
+          spares: [spare({ grantedSpotVcpu: 32 })],
+          requests: [
+            request({
+              account: 'ci-iad-spare',
+              quotaCode: 'L-34B43A08',
+              desiredValue: 256,
+              status: 'pending',
+              grantedValue: null,
+              open: true,
+              createdAt: minAgo(30),
+            }),
+          ],
+        }),
+        ...FLY_REST,
+      ]),
+    );
+    expect(root.textContent).toContain('Spot 64 vCPU');
+    const line = root.querySelector<HTMLElement>('[data-spare="ci-iad-spare"]')!;
+    expect(line.textContent).toContain('Spot 32 vCPU');
+    // The open Spot raise is not the spare's On-Demand "raising to" text.
+    expect(line.textContent).not.toContain('256');
+    expect(root.textContent).toContain(p.requests.spot);
   });
 
   it('the spare line says ready or waiting, and why', async () => {

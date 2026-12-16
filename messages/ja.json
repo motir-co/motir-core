@@ -12437,6 +12437,7 @@
           "noAccountBody": "このプールにはまだ AWS アカウントがないため、読み込める容量はありません。最初のアカウントは <cmd>{command}</cmd> で追加します。"
         },
         "vcpu": "{n} vCPU",
+        "spotVcpu": "Spot {n} vCPU",
         "percent": "{n}%",
         "notAvailable": "利用不可",
         "accounts": {
@@ -12503,6 +12504,7 @@
             "case_closed": "ケース終了",
             "invalid_request": "無効な申請"
           },
+          "spot": "Spotクォータ",
           "notYet": "まだ",
           "notGranted": "付与なし",
           "quotaStays": "クォータは {n} vCPU のまま",
