@@ -1,0 +1,36 @@
+# Runtime configuration of the `motir-edge` Fly app (MOTIR-10132), the home of
+# every customer domain's certificate. The image it runs is
+# `registry.fly.io/motir-hosting-edge@sha256:<digest>`, released by
+# `.github/workflows/hosting-edge-deploy.yml` — never built or named here.
+#
+# What is deliberately ABSENT, and why:
+#   - No `[build]` block and no `image =` reference: the release lane passes the
+#     image to `flyctl deploy --image …@<digest>`, so this file can never make a
+#     deploy build from source or run a tag.
+#   - No health check (`[[http_service.checks]]`): no path on the edge answers 2xx
+#     — an unknown host is the edge's 404 and an unconfigured one its 503 — so a
+#     check would fail forever and Fly would never mark a machine healthy.
+#   - No `[deploy] strategy`: Fly refuses `bluegreen` without a health check, and
+#     the default (rolling) is what one machine gets anyway.
+#   - No IP addresses: the dedicated IPv4 and IPv6 the customers' records point at
+#     were allocated with the app (MOTIR-10126) and are owned by that card, not by
+#     this file.
+#   - No secrets: `MOTIR_BASE_URL` and `MOTIR_HOSTING_ORIGIN_SECRET_KEY` are set
+#     with `fly secrets`, and `MOTIR_EDGE_CONTRACT_TOKEN` likewise.
+
+app = 'motir-edge'
+primary_region = 'iad'
+
+[http_service]
+  # The edge listens on 8080 (`EDGE_PORT` in src/config.ts).
+  internal_port = 8080
+  force_https = true
+  # One machine that never stops itself: a customer's first request must not wait
+  # for a cold start, and the certificate-holding app must always be reachable.
+  auto_stop_machines = 'off'
+  auto_start_machines = false
+  min_machines_running = 1
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '256mb'

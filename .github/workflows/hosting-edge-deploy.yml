@@ -1,0 +1,83 @@
+# Release the EDGE FORWARDER image as the `motir-edge` Fly app (MOTIR-10132).
+#
+# The image is built, proven and published by `hosting-edge-image.yml` on a push
+# to `main`, which prints its DIGEST. This lane releases exactly that digest:
+#
+#   - `digest` is REQUIRED and must be `sha256:` followed by 64 lowercase hex
+#     characters. There is no tag input and no default, so nothing but a
+#     published digest can be released.
+#   - the manifest is read from `registry.fly.io` BEFORE anything deploys; a
+#     digest that does not resolve fails the job without a deploy.
+#   - `flyctl deploy --image registry.fly.io/motir-hosting-edge@<digest>`; no step
+#     builds an image or deploys a tag.
+#
+# The job reads the repository secret `FLY_EDGE_TOKEN` as `FLY_API_TOKEN` — the
+# same secret the image lane publishes with — and mints no credential of its own.
+#
+# Rollback: release the previous digest through this same lane
+# (`fly releases -a motir-edge` lists it).
+
+name: Hosting edge deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: 'Published image digest to release, e.g. sha256:<64 hex> (printed by the image lane)'
+        required: true
+        type: string
+
+concurrency:
+  group: hosting-edge-deploy
+  cancel-in-progress: false
+
+env:
+  IMAGE: registry.fly.io/motir-hosting-edge
+
+jobs:
+  deploy:
+    name: Release the digest to motir-edge
+    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    # No run on record yet — this lane is new (MOTIR-10132). One manifest read and
+    # one rolling deploy of a single machine; 10 min is the short-job floor.
+    # Re-measure once it has run and replace this comment.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_EDGE_TOKEN }}
+      DIGEST: ${{ inputs.digest }}
+    steps:
+      - name: Require a published digest
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+            echo "::error::digest must match ^sha256:[0-9a-f]{64}$ — a tag or a hand-typed value is never released"
+            exit 1
+          fi
+          if [ -z "${FLY_API_TOKEN}" ]; then
+            echo "::error::FLY_EDGE_TOKEN is not set"
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+      - uses: superfly/flyctl-actions/setup-flyctl@v1
+      - name: Resolve the manifest in Fly's registry
+        run: |
+          set -euo pipefail
+          echo "${FLY_API_TOKEN}" | docker login registry.fly.io --username x --password-stdin
+          docker manifest inspect "${IMAGE}@${DIGEST}" > /dev/null || {
+            echo "::error::${IMAGE}@${DIGEST} does not resolve — nothing was deployed"
+            exit 1
+          }
+      - name: Deploy the digest
+        run: flyctl deploy --config packages/hosting-edge/fly.toml --app motir-edge --image "${IMAGE}@${DIGEST}"
+      - name: Record the release
+        run: |
+          set -euo pipefail
+          {
+            echo '### Hosting edge released'
+            echo
+            echo "\`${IMAGE}@${DIGEST}\` from \`${GITHUB_SHA}\`"
+            echo
+            flyctl image show -a motir-edge
+          } >> "$GITHUB_STEP_SUMMARY"
