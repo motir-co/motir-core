@@ -1,6 +1,6 @@
 # Running a data script against production
 
-motir-core has ten data scripts that change production rows. Each is an
+motir-core has eleven data scripts that change production rows. Each is an
 explicit operator action, idempotent and safe to re-run, and each defaults to a
 rehearsal where it has one:
 
@@ -16,6 +16,7 @@ rehearsal where it has one:
 | `first-index-pass`          | `pnpm db:first-index-pass`                 | enqueues `system.code-graph-index` for every connected repository that is not archived, whatever the job ledger says, so each is handed to motir-codegraph (MOTIR-11885); prints each skipped repository with its reason                                                  | `--dry-run`, `--workspace=<id>`                        |
 | `report-open-pull-requests` | `pnpm codegraph:report-open-pull-requests` | reports every connected GitHub repository's open same-repository pull requests to motir-codegraph as open through the code-graph forward, once after the forwarding deploys (MOTIR-12057); re-runnable, keeps no state                                                    | `--dry-run`, `--workspace=<id>`, `--repo=<owner/name>` |
 | `retire-hosted-mirrors`     | `pnpm db:retire:hosted-mirrors`            | retires every Motir-hosted `github_repo` mirror no project holds from its organisation's connected set — out of Settings › Organisation › Git, the first-index pass and motir-ai's reconcile inventory — keeping the row for its pull requests (MOTIR-12192); re-runnable | `--dry-run`                                            |
+| `repair-context-refs`       | `pnpm db:repair:context-refs`              | rewrites Context refs bullets stored with a second pair of backticks (a recorded code link shown as raw Markdown) to what the renderer writes now; no other part of a description changes (MOTIR-12921)                                                                   | `--dry-run`, `--workspace=<id>`                        |
 
 Each `pnpm` command runs `scripts/data-script-main.ts <script>`. The same entry
 ships in the core image as `/app/data/data-script.mjs` (MOTIR-10465).

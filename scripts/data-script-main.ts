@@ -73,6 +73,7 @@ export const DATA_SCRIPTS = {
   'first-index-pass': () => import('./first-index-pass'),
   'report-open-pull-requests': () => import('./report-open-pull-requests'),
   'retire-hosted-mirrors': () => import('./retire-hosted-mirrors'),
+  'repair-context-refs': () => import('./repair-context-refs'),
 } satisfies Record<string, () => Promise<DataScript>>;
 
 export type DataScriptName = keyof typeof DATA_SCRIPTS;
