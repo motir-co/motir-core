@@ -1,64 +1,45 @@
 # API keys page — design notes
 
-Design reference for the **API keys** page in the **Motir Gateway console**
-(`motir-gateway`, the `web/motir` theme): an organization with billing rights
-buys US-dollar API balance with Motir's fee shown, mints, lists and revokes
-self-serve API keys, sees its balance, purchases and spend per key and per
-model, and a suspended organization's keys are cut off. The asset is
-**`api-keys.mock.html`** (a new surface, Panels P1–P19), drawn inside the
-console's own shell. It is a gateway page, **not** a page of the Motir app: it
-has no entry in the Motir organization settings rail. The suspend-result line
-(P18) is the one exception, because it sits on the Motir admin tenant page.
+Design reference for the **API keys** page in organization settings: an
+organization with billing rights buys US-dollar API balance with Motir's fee
+shown, mints, lists and revokes self-serve API keys, sees its balance,
+purchases and spend per key and per model, and a suspended organization's keys
+are cut off. The asset is **`api-keys.mock.html`** (a new surface, Panels
+P1–P19). It is built from the shipped components (`Sidebar`, `Button`, `Card`,
+`Pill`, `Input`, `FormField`, `EmptyState`, `ErrorState`) rendered by
+`renderMock`, so the page composes the same primitives with no mock-to-code gap.
 
-**Revision.** The first version drew the page in the Motir app's organization
-settings rail. That was wrong: the page belongs to the gateway console, so its
-menu entry, shell, sign-in and not-found behaviour now follow the console
-(see the console's own design notes).
-
-**Design system.** The gateway console is on Motir Design: `web/motir` pins
-`@motir/design-system` 0.23.0 with the axes `data-style="warm-editorial"`,
-`data-palette="motir"` and `data-type="motir"`. This mock is rendered with the
-0.24.1 package installed in motir-core, whose tokens and primitives used here
-are unchanged from 0.23.0. The shell is the console's own: the 32px Motir brand
-tile with the words _Motir_ and _Gateway_, a top bar with the username, a role
-`Pill` and a ghost **Sign out** button, and the 240px **Console** navigation
-(`SectionLabel` over a list of real links). Colour is `--el-*` only and shape
-is the element-semantic shape tokens only. Body ink is `--el-text`; captions
-and helper text use `--el-text-secondary` (never `--el-text-muted` or
+**Design system.** motir-core is on Motir Design, `@motir/design-system`
+0.24.1, with the axes `data-style="warm-editorial"`, `data-palette="motir"`
+and `data-type="motir"`. Colour is `--el-*` only and shape is the
+element-semantic shape tokens only. Body ink is `--el-text`; captions and
+helper text use `--el-text-secondary` (never `--el-text-muted` or
 `--el-text-faint` on a surface); danger text uses `--el-danger-on-surface`.
 
-| Surface                                                                        | Asset                        | Notes                                                                                                         |
-| ------------------------------------------------------------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Access path** — the Console navigation, People and credit group              | `api-keys.mock.html` P1      | An **API keys** row directly after **Top up**, shown only to an account whose Motir organization it can bill. |
-| **Page** — populated, loading, forbidden, signed-out, not connected, suspended | `api-keys.mock.html` P2–P7   | One column at the console's 1200px content cap.                                                               |
-| **Balance · buy · purchases**                                                  | `api-keys.mock.html` P8–P11  | US-dollar balance, the fee preview, the refusals, the purchases list.                                         |
-| **Keys** — mint form, one-time secret, key list, revoke                        | `api-keys.mock.html` P12–P15 |                                                                                                               |
-| **Usage**                                                                      | `api-keys.mock.html` P16     | Per key and per model over a custom date range.                                                               |
-| **Terms elements**                                                             | `api-keys.mock.html` P17     | Links row and the mint-form notice.                                                                           |
-| **Suspend-result line** (Motir admin tenant page)                              | `api-keys.mock.html` P18     | Also indexed in `design/platform-admin/design-notes.md`.                                                      |
-| **Narrow and dark**                                                            | `api-keys.mock.html` P19     | 390px and the dark palette.                                                                                   |
+| Surface                                                                    | Asset                        | Notes                                                                                                  |
+| -------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Access path** — the organization settings rail, Billing group            | `api-keys.mock.html` P1      | An **API keys** row directly after **Billing & plans**, shown only to a member with the billing right. |
+| **Page** — populated, loading, forbidden, signed-out, off-cloud, suspended | `api-keys.mock.html` P2–P7   | One column at the 64rem cap.                                                                           |
+| **Balance · buy · purchases**                                              | `api-keys.mock.html` P8–P11  | US-dollar balance, the fee preview, the refusals, the purchases list.                                  |
+| **Keys** — mint form, one-time secret, key list, revoke                    | `api-keys.mock.html` P12–P15 |                                                                                                        |
+| **Usage**                                                                  | `api-keys.mock.html` P16     | Per key and per model over a custom date range.                                                        |
+| **Terms elements**                                                         | `api-keys.mock.html` P17     | Links row and the mint-form notice.                                                                    |
+| **Suspend-result line** (admin tenant page)                                | `api-keys.mock.html` P18     | Also indexed in `design/platform-admin/design-notes.md`.                                               |
+| **Narrow and dark**                                                        | `api-keys.mock.html` P19     | 390px and the dark palette.                                                                            |
 
 ## Page shape
 
-The route is `/api-keys` in the console. It is a screen inside the **Console
-shell**: top bar, Console navigation, and a content column (`main`, `px-8
-py-6`, `max-w-[1200px]`). The page header is the serif `h1` **API keys**, the
-line "Buy API balance, create keys for your own code, and see what each key and
-model spends. Console tokens are separate." and, on the right, "Billing for
-<organization name>". The body is one column in this order: balance card, buy
-form, purchases list, a **Keys** section (mint form then key list), the usage
-view, the links row.
+The route sits in the organization settings pane, in the Billing group, beside
+Billing & plans. The pane header is an eyebrow ("Organization · Billing"), the
+serif page title **API keys** and the line "Buy API balance, create keys for
+your own code, and see what each key and model spends." The body is one column
+at the 64rem cap, in this order: balance card, buy form, purchases list, a
+**Keys** section (mint form then key list), the usage view, the links row.
 
-- **Access.** The entry is shown to a signed-in account that is linked to a
-  Motir organization and holds that organization's billing right. A
-  gateway-only account, or a member without the billing right, has no entry
-  (absent, never disabled).
-- **Signed out** — turned away to the console sign-in (`/login`), no panel
-  drawn (P5).
-- **Gateway not connected to Motir** — the entry is absent and the route is the
-  console's **Not-found screen** (P7).
-- **No billing right** — the direct address renders the forbidden state inside
-  the shell and nothing on it is usable (P4).
+- **Signed out** — redirected to sign-in, no panel drawn (P5).
+- **Off-cloud** — the route is a 404 exactly as Billing & plans is (P7).
+- **No billing right** — the rail row is absent, never disabled; the direct
+  address renders the forbidden state and nothing on it is usable (P4).
 - **Suspended** — a plain notice only: "This organization is suspended. API
   balance can't be bought and keys can't be created or used until it's
   reinstated." No buy action and no mint action are reachable and no figure is
@@ -68,12 +49,8 @@ view, the links row.
 
 ## Element inventory
 
-**Nav entry** — a Console navigation row in the **People and credit** group,
-directly after **Top up** (the group that holds balance and credit), `KeySquare`
-icon, label "API keys". It is a real link to `/api-keys`; the current page
-carries `aria-current="page"` and the console's active-row treatment
-(`--el-sidebar-item-bg-active`, `--el-sidebar-border`, `--shadow-subtle`, label
-in `--el-text`, icon in `--el-icon-active`).
+**Nav entry** — a `Sidebar` row, key icon, label "API keys", after "Billing &
+plans". Current page: the shipped selected-row treatment and `aria-current`.
 
 **Balance card** (`Card`, serif title "API balance", right-aligned caption "US
 dollars · separate from Motir AI credits"). States: loading skeleton; a dollar
@@ -179,7 +156,7 @@ terms." with the link; absent when the terms URL is not configured.
 
 ## Accessibility contract
 
-The page is one `main` landmark with an `h1`, inside the console's `nav` landmark named "Console"; each card is a labelled region.
+The page is one `main` landmark with an `h1`; each card is a labelled region.
 Status is never colour alone. Every input has a visible label and its helper and
 error text linked by `aria-describedby`; refusals are `role="alert"`. The secret
 panel is `role="status"`. The tables have captions, `th scope="col"`, and the
@@ -207,8 +184,7 @@ admin suspends an organization, the tenant page shows one result line under the
 
 ## Narrow and dark (P19)
 
-At 390px the Console navigation is hidden behind the console's own narrow
-behaviour and the top bar stays; tables scroll inside
+At 390px the rail collapses to the shipped mobile pane; tables scroll inside
 their card and the key name and status stay in the first two columns. The dark
 board wraps the populated page in `data-theme="dark"` with the same axes; every
 ink used here clears AA on every dark surface.
