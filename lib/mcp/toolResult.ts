@@ -146,6 +146,8 @@ import {
   AiPlanRequiredError,
   AiPlanUnknownError,
   ProjectRepoInvalidFieldError,
+  ProjectRepoNotMotirHostedError,
+  ProjectRepoHostingTargetFixedError,
   ProjectRepoLinkConflictError,
   ProjectRepoNameTakenError,
   ProjectRepoSeedRefusedError,
@@ -822,6 +824,8 @@ export function toToolError(err: unknown): CallToolResult {
   if (
     err instanceof ProjectRepoNameTakenError ||
     err instanceof ProjectRepoInvalidFieldError ||
+    err instanceof ProjectRepoNotMotirHostedError ||
+    err instanceof ProjectRepoHostingTargetFixedError ||
     err instanceof ProjectRepoLinkConflictError ||
     err instanceof ProjectRepoStateTransitionError ||
     err instanceof ProjectRepoSeedRefusedError ||

@@ -207,7 +207,12 @@ function textOf(result: CallToolResult): string {
 
 function call(
   fx: WorkItemFixture,
-  args: { name: string; role: 'web' | 'api' | 'infra' | 'other'; starterKey?: string },
+  args: {
+    name: string;
+    role: 'web' | 'api' | 'infra' | 'other';
+    starterKey?: string;
+    hosting?: { target: string; useCase: string; size: string; shape?: string | null };
+  },
   projectKey = fx.projectIdentifier,
 ): Promise<CallToolResult> {
   return runCreateProjectRepository({ projectKey, ...args }, fx.ctx);
@@ -552,5 +557,40 @@ describe('refusals', () => {
     const fx = await makeWorkItemFixture();
     vi.spyOn(projectRepoSetService, 'addRow').mockRejectedValue(make());
     expect(errorCode(await call(fx, { name: 'acme-api', role: 'api' }))).toBe(code);
+  });
+});
+
+// MOTIR-12927 — the tool carries the plan's hosting choice onto the repository.
+describe('hosting values', () => {
+  const FLY = { target: 'fly', useCase: 'mvp', size: 'medium' };
+
+  it('saves them on the row it creates, and a call with none leaves the target empty', async () => {
+    const fx = await makeWorkItemFixture();
+    const saved = structured(await call(fx, { name: 'acme-a', role: 'infra', hosting: FLY }));
+    const bare = structured(await call(fx, { name: 'acme-b', role: 'infra' }));
+    const a = await adminDb.projectRepo.findUniqueOrThrow({ where: { id: saved.repository.id } });
+    const b = await adminDb.projectRepo.findUniqueOrThrow({ where: { id: bare.repository.id } });
+    expect([a.hostingTarget, a.hostingUseCase, a.hostingSize]).toEqual(['fly', 'mvp', 'medium']);
+    expect([b.hostingTarget, b.hostingUseCase, b.hostingSize]).toEqual([null, null, null]);
+  });
+
+  it('refuses a different target on a repository that has one, and a customer repository, by name', async () => {
+    const fx = await makeWorkItemFixture();
+    structured(await call(fx, { name: 'acme-a', role: 'infra', hosting: FLY }));
+    const moved = await call(fx, {
+      name: 'acme-a',
+      role: 'infra',
+      hosting: { ...FLY, target: 'serverless' },
+    });
+    expect(errorCode(moved)).toBe('PROJECT_REPO_HOSTING_TARGET_FIXED');
+
+    const customer = await call(fx, {
+      name: 'acme-c',
+      role: 'infra',
+      starterKey: 'organization',
+      hosting: FLY,
+    });
+    expect(errorCode(customer)).toBe('PROJECT_REPO_NOT_MOTIR_HOSTED');
+    expect(await adminDb.projectRepo.count({ where: { name: 'acme-c' } })).toBe(0);
   });
 });

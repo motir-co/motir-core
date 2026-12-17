@@ -58,6 +58,7 @@ export function planReviewItem(over: Partial<PlanReviewItemDto> = {}): PlanRevie
     // only drops `undefined` from a spread key the target already declares.
     subject: null,
     initRepositoryName: null,
+    hostingChoice: null,
     status: null,
     statusLabel: null,
     statusCategory: null,

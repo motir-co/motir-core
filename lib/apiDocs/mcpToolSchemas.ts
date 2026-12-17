@@ -323,6 +323,26 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
                   description:
                     'The BARE name of the repository an INIT card will create (e.g. `motir-infra`) — the card’s own declaration, NOT a repository pin. The repository need not exist yet, and nothing resolves this name against the project’s repository set. Refused unless `subject` is `init`, refused beside any pin (`targetRepo`, `targetRepos`, `targetRepositories`, `targetRepositoryRef`, `targetRepoRole`), and refused for a name with an owner (`/`) or whitespace. Settled at the append: no correction door re-declares it, and approve writes it onto the created card.',
                 },
+                hostingChoice: {
+                  type: 'object',
+                  properties: {
+                    repository: {
+                      type: 'string',
+                      description: 'The BARE name of the Motir repository the choice is for.',
+                    },
+                    target: { type: 'string', description: '`serverless`, `fly` or `aws`.' },
+                    useCase: { type: 'string', description: 'What the app is for.' },
+                    size: { type: 'string', description: 'How big the app is.' },
+                    shape: {
+                      type: ['string', 'null'],
+                      description: 'Only on `aws`: `function` or `container`.',
+                    },
+                  },
+                  required: ['repository', 'target', 'useCase', 'size'],
+                  additionalProperties: false,
+                  description:
+                    'The hosting target YOU chose for a Motir repository, from its use case and size — no decision card. On the `init` card it must name the repository that card creates, and creating the repository saves it; on a card that builds in a Motir repo that already exists with no target, approving the plan saves it. Declining saves nothing. Settled at the append: no correction door re-declares it.',
+                },
               },
               required: ['title'],
               additionalProperties: false,
@@ -1383,6 +1403,27 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         minLength: 1,
         description:
           'A starter (seed-registry) key the repository starts from. OMIT it for an EMPTY base — omission never means the role\'s default starter, so "no starter covers this base" is expressible.',
+      },
+      hosting: {
+        type: 'object',
+        properties: {
+          target: {
+            type: 'string',
+            minLength: 1,
+            description: 'Where the app runs: `serverless`, `fly` or `aws`.',
+          },
+          useCase: { type: 'string', minLength: 1, description: 'What the app is for.' },
+          size: { type: 'string', minLength: 1, description: 'How big the app is.' },
+          shape: {
+            anyOf: [{ type: 'string', minLength: 1 }, { type: 'null' }],
+            description:
+              'Only on `aws`: `function` for a small app, `container` for a long-running one.',
+          },
+        },
+        required: ['target', 'useCase', 'size'],
+        additionalProperties: false,
+        description:
+          'Where the repository’s app runs — the plan’s choice, saved on the repository when it is created. OMIT it to leave the target empty. Refused for a customer repository and for a repository already on a different target; the same values again change nothing.',
       },
     },
     required: ['projectKey', 'name', 'role'],
