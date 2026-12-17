@@ -13692,6 +13692,12 @@ export interface operations {
                     /** @enum {string} */
                     role: "web" | "api" | "mobile" | "shared" | "infra" | "other";
                     starterKey?: string;
+                    hosting?: {
+                        target: string;
+                        useCase: string;
+                        size: string;
+                        shape?: string | null;
+                    };
                 };
             };
         };
