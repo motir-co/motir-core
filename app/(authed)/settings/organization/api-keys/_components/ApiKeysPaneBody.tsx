@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { TriangleAlert } from 'lucide-react';
 import { OrganizationSuspendedError } from '@/lib/organizations/errors';
@@ -7,6 +8,8 @@ import { ApiBalancePurchasesList } from './ApiBalancePurchasesList';
 import { ApiBalanceSection } from './ApiBalanceSection';
 import { BuyApiBalanceForm } from './BuyApiBalanceForm';
 import { Notice } from './Notice';
+import { KeysSection } from './keys/KeysSection';
+import { SettingsPaneFrame } from '@/components/settings/SettingsPaneFrame';
 import { PURCHASES_MAX } from './apiKeysRoute';
 
 // THE SECTION STACK (MOTIR-12940) — the one body the gate and header in `page.tsx`
@@ -65,6 +68,9 @@ export async function ApiKeysPaneBody({
           purchasesLimit < PURCHASES_MAX
         }
       />
+      <Suspense fallback={<SettingsPaneFrame />}>
+        <KeysSection organizationId={organizationId} actorUserId={actorUserId} />
+      </Suspense>
     </div>
   );
 }

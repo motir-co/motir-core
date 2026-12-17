@@ -1,17 +1,10 @@
 'use server';
 
-import { getSession } from '@/lib/auth';
-import { isCloudBilling } from '@/lib/billing/availability';
 import { resolveBaseUrlTrimmed } from '@/lib/baseUrl';
-import { orgCan } from '@/lib/organizations/capabilities';
-import { OrganizationNotFoundError, OrganizationSuspendedError } from '@/lib/organizations/errors';
 import { selfServeApiService } from '@/lib/services/selfServeApiService';
-import {
-  SelfServeApiForbiddenError,
-  SelfServeApiPurchaseRefusedError,
-} from '@/lib/selfServeApi/errors';
-import { resolveActiveOrganizationForPane } from '@/lib/workspaces/tierDisclosure.server';
+import { SelfServeApiPurchaseRefusedError } from '@/lib/selfServeApi/errors';
 import { API_KEYS_PAGE_PATH, CHECKOUT_MARKER } from './_components/apiKeysRoute';
+import { commonRefusalOf, logFault, settleOrg } from './settleOrg';
 
 // The API keys page's two mutation seams (MOTIR-12940 · Story MOTIR-12472). Server
 // actions rather than an `/api/organizations/[orgId]/...` route so the ORGANIZATION
@@ -45,28 +38,11 @@ export type StartApiBalancePurchaseResult =
 
 const LOG = '[settings/organization/api-keys]';
 
-/** The org and the actor, settled from the session — or why there is none. */
-async function settle(): Promise<
-  | { ok: true; organizationId: string; actorUserId: string }
-  | { ok: false; reason: ApiBalanceRefusal }
-> {
-  if (!isCloudBilling()) return { ok: false, reason: 'unavailable' };
-  const session = await getSession();
-  if (!session) return { ok: false, reason: 'forbidden' };
-  const current = await resolveActiveOrganizationForPane(session.user.id);
-  if (!current || !orgCan(current.role, 'manageBilling')) return { ok: false, reason: 'forbidden' };
-  return { ok: true, organizationId: current.organization.id, actorUserId: session.user.id };
-}
-
 function refusalOf(err: unknown, action: string): ApiBalanceRefusal {
   if (err instanceof SelfServeApiPurchaseRefusedError) return err.reason;
-  if (err instanceof OrganizationSuspendedError) return 'suspended';
-  if (err instanceof SelfServeApiForbiddenError || err instanceof OrganizationNotFoundError) {
-    return 'forbidden';
-  }
-  console.error(`${LOG} ${action} failed`, {
-    error: err instanceof Error ? err.name : 'UnknownError',
-  });
+  const common = commonRefusalOf(err);
+  if (common === 'suspended' || common === 'forbidden') return common;
+  if (common === null) logFault(LOG, action, err);
   return 'unavailable';
 }
 
@@ -77,7 +53,7 @@ function refusalOf(err: unknown, action: string): ApiBalanceRefusal {
 export async function previewApiBalancePurchase(
   amountCents: number,
 ): Promise<PreviewApiBalancePurchaseResult> {
-  const settled = await settle();
+  const settled = await settleOrg();
   if (!settled.ok) return settled;
   try {
     const fee = selfServeApiService.previewFee(amountCents);
@@ -95,7 +71,7 @@ export async function previewApiBalancePurchase(
 export async function startApiBalancePurchase(
   amountCents: number,
 ): Promise<StartApiBalancePurchaseResult> {
-  const settled = await settle();
+  const settled = await settleOrg();
   if (!settled.ok) return settled;
   const page = `${resolveBaseUrlTrimmed()}${API_KEYS_PAGE_PATH}`;
   try {

@@ -41,3 +41,13 @@ export function parseUsdAmountToCents(input: string): number | null {
   const cents = Number((match[2] ?? '').padEnd(2, '0'));
   return dollars * 100 + cents;
 }
+
+/**
+ * Micro-dollars → whole cents, rounded to the NEAREST cent. The keys list shows what
+ * a key SPENT, where the balance shows what is LEFT: a figure that is half a cent
+ * under reads as the cent it is closest to, and a key that spent something never
+ * reads as a hair under it twice over.
+ */
+export function microUsdToNearestCents(microUsd: number): number {
+  return Math.round(microUsd / MICRO_USD_PER_CENT);
+}

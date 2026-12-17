@@ -205,6 +205,16 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
     kind: 'role',
     role: 'org:owner-or-admin',
   },
+  // The keys section (MOTIR-12941): mint and revoke settle the org from the session
+  // and call selfServeApiService, whose billing right is `manageBilling`.
+  'settings/organization/api-keys/keysActions.ts#mintSelfServeKeyAction': {
+    kind: 'role',
+    role: 'org:owner-or-admin',
+  },
+  'settings/organization/api-keys/keysActions.ts#revokeSelfServeKeyAction': {
+    kind: 'role',
+    role: 'org:owner-or-admin',
+  },
   'settings/organization/fleet/actions.ts#cancelHostedRunAction': {
     kind: 'role',
     role: 'org:owner-or-admin',

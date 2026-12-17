@@ -28,6 +28,9 @@ const service = vi.hoisted(() => ({
   listPurchases: vi.fn(),
   previewFee: vi.fn(),
   startPurchase: vi.fn(),
+  // The keys section (MOTIR-12941) renders in the same stack; an empty, readable list.
+  listKeys: vi.fn(async () => ({ keys: [], spendUnavailable: false })),
+  listModels: vi.fn(async () => ({ currency: 'USD', models: [] })),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 const replace = vi.hoisted(() => vi.fn());
