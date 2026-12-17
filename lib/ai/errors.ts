@@ -447,6 +447,49 @@ export function planChangeRefusalOf(p: Problem): MotirAiPlanChangeRefusedError |
   return reason ? new MotirAiPlanChangeRefusedError(reason, p.detail ?? p.title) : null;
 }
 
+/**
+ * Why motir-ai refused to start an API balance purchase (MOTIR-12553). Each is the
+ * `<reason>:` prefix of a 400 `validation_error` detail, except `org_closing`, which
+ * opens a 409 `conflict`'s.
+ */
+export const API_BALANCE_PURCHASE_REFUSAL_REASONS = [
+  'below_minimum',
+  'above_maximum',
+  'org_closing',
+] as const;
+export type ApiBalancePurchaseRefusalReason = (typeof API_BALANCE_PURCHASE_REFUSAL_REASONS)[number];
+
+// An API balance purchase motir-ai refused with a reason the buy form draws
+// (MOTIR-12472). Not retryable as sent: the remedy depends on the reason.
+export class MotirAiApiBalancePurchaseRefusedError extends MotirAiError {
+  readonly code = 'MOTIR_AI_API_BALANCE_PURCHASE_REFUSED' as const;
+  constructor(
+    readonly reason: ApiBalancePurchaseRefusalReason,
+    readonly detail: string,
+  ) {
+    super(`motir-ai refused the API balance purchase: ${detail}`);
+    this.name = 'MotirAiApiBalancePurchaseRefusedError';
+  }
+}
+
+/**
+ * The purchase refusal a problem carries, or `null` when it carries none: a 400
+ * `validation_error` opening `below_minimum:` / `above_maximum:`, or a 409
+ * `conflict` opening `org_closing`. A plain 400 (a non-number amount, a missing
+ * field) is not one, and stays a `MotirAiBadRequestError` through `errorFromProblem`.
+ */
+export function apiBalancePurchaseRefusalOf(
+  p: Problem,
+): MotirAiApiBalancePurchaseRefusedError | null {
+  const detail = p.detail ?? '';
+  const reason = API_BALANCE_PURCHASE_REFUSAL_REASONS.find((r) =>
+    r === 'org_closing'
+      ? p.code === 'conflict' && detail.startsWith(r)
+      : p.code === 'validation_error' && detail.startsWith(`${r}:`),
+  );
+  return reason ? new MotirAiApiBalancePurchaseRefusedError(reason, detail) : null;
+}
+
 // ── The calculator's own answers (MOTIR-8637) ─────────────────────────────────
 //
 // The engine's public calculator (`/v1/public/calculator/*`, motir-ai MOTIR-8627)
