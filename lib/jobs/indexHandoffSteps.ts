@@ -82,10 +82,15 @@ import type { JobServices } from './services';
 /** Between two status reads. A chosen default, not a measurement. */
 export const INDEX_HANDOFF_POLL_INTERVAL_MS = 5_000;
 
-/** How long a handed commit may take to settle, from the handoff. The old container's
- *  own budget; the service's targets are 60 s for a small push and 10 min for a
- *  motir-core-sized first index. */
+/** How long a handed commit may take to settle once motir-codegraph is working on it.
+ *  The old container's own budget; the service's targets are 60 s for a small push and
+ *  10 min for a motir-core-sized first index. Time spent in the service's queue does
+ *  not count ({@link handoffOverdue}). */
 export const INDEX_HANDOFF_DEADLINE_MS = 30 * 60_000;
+
+/** Between two status reads once the handoff is older than the deadline and still
+ *  waits its turn: a long queue moves in minutes, not seconds. */
+export const INDEX_HANDOFF_QUEUED_POLL_INTERVAL_MS = 30_000;
 
 /** The pause before re-handing while another call holds the registration claim. */
 export const INDEX_HANDOFF_REGISTRATION_RETRY_MS = 3_000;
@@ -95,7 +100,7 @@ export const INDEX_HANDOFF_PLAN_UNKNOWN_RETRY_MS = 30_000;
 
 /**
  * A handed-off index that did not publish: the service failed the handed commit, or
- * nothing settled within {@link INDEX_HANDOFF_DEADLINE_MS}.
+ * the handoff is overdue ({@link handoffOverdue}).
  *
  * ⚠️ IT THROWS RATHER THAN RETURNING A DIMINISHED RESULT, for the ledger contract:
  * `defineJob` writes `output` only on success, so the throw is what keeps a
@@ -119,7 +124,8 @@ export class IndexHandoffFailedError extends Error {
 export interface IndexHandoffMemo {
   jobId: string;
   commitSha: string;
-  /** ISO instant of the handoff; the deadline is measured from it. */
+  /** ISO instant of the handoff; the deadline is measured from it, or from the start
+   *  of the service's job when that is later. */
   handedAt: string;
 }
 
@@ -306,17 +312,33 @@ export async function runIndexHandoffSteps(
     );
   }
 
-  const deadline = Date.parse(handed.handedAt) + INDEX_HANDOFF_DEADLINE_MS;
-  if (Date.now() >= deadline) {
+  return waitOrTimeOut(target.repoRef, handed, status);
+}
+
+/** The pending arm: give the run back for another read, or end it when the handoff is
+ *  overdue. */
+function waitOrTimeOut(
+  repoRef: string,
+  handed: IndexHandoffMemo,
+  status: CodeGraphIndexStatus,
+): never {
+  const now = Date.now();
+  const minutes = String(INDEX_HANDOFF_DEADLINE_MS / 60_000);
+  if (handoffOverdue(status, handed, now)) {
     throw new IndexHandoffFailedError(
-      target.repoRef,
+      repoRef,
       handed.commitSha,
       'timed_out',
-      `motir-codegraph did not publish the handed commit within ${String(INDEX_HANDOFF_DEADLINE_MS / 60_000)} minutes of the handoff`,
+      status.inProgressJob === null
+        ? `motir-codegraph holds no job for the handed commit and did not publish it within ${minutes} minutes of the handoff`
+        : `motir-codegraph did not publish the handed commit within ${minutes} minutes of starting it`,
     );
   }
+  const longWait = now >= Date.parse(handed.handedAt) + INDEX_HANDOFF_DEADLINE_MS;
   return deferRun(
-    new Date(Date.now() + INDEX_HANDOFF_POLL_INTERVAL_MS),
+    new Date(
+      now + (longWait ? INDEX_HANDOFF_QUEUED_POLL_INTERVAL_MS : INDEX_HANDOFF_POLL_INTERVAL_MS),
+    ),
     'index handoff: waiting for motir-codegraph',
   );
 }
@@ -525,4 +547,35 @@ export function settledOutcome(
     return { kind: 'superseded', publishedCommit: published.commit };
   }
   return { kind: 'pending' };
+}
+
+/**
+ * Whether a pending handoff has run out of time (MOTIR-12929).
+ *
+ * ⚠️ QUEUED IS NOT LOST. A busy service may take longer than the deadline to START a
+ * job, and the job is still indexed when its turn comes, so ending the run then marked
+ * a repository failed that was about to be indexed. The three cases:
+ *
+ *   - the handed commit's job is queued, or another job of the repository is shown: the
+ *     service shows ONE job, the running one or else the oldest queued, so the handed
+ *     job may wait behind it. Never overdue;
+ *   - the handed commit's job is running: overdue a deadline after it started;
+ *   - the repository has no job at all: the handed job is gone with nothing published,
+ *     overdue a deadline after the handoff.
+ *
+ * The wait still ends: the service bounds each job by its lease and attempts, and the
+ * source address a handoff carries lives a day, after which the job fails by itself.
+ */
+export function handoffOverdue(
+  status: Pick<CodeGraphIndexStatus, 'inProgressJob'>,
+  handed: Pick<IndexHandoffMemo, 'commitSha' | 'handedAt'>,
+  now: number,
+): boolean {
+  const job = status.inProgressJob;
+  if (job !== null && (job.commit !== handed.commitSha || job.state === 'queued')) return false;
+  const since = Math.max(
+    Date.parse(handed.handedAt),
+    Date.parse(job?.startedAt ?? handed.handedAt),
+  );
+  return now >= since + INDEX_HANDOFF_DEADLINE_MS;
 }
