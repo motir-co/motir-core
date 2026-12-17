@@ -1,4 +1,5 @@
 import type { IssueType } from '@/lib/issues/parentRules';
+import { formatContextRef } from '@/lib/workItems/sections/contextRef';
 import {
   SECTION_CATALOGUE,
   sectionSetFor,
@@ -35,7 +36,6 @@ export interface RenderOptions {
 /** An ATX heading, including one indented up to three spaces. */
 const HEADING_LIKE = /^\s{0,3}#{1,6}\s/;
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
-const MARKDOWN_LINK_REF = /^\[[^\]]*\]\((?:motir|motir-ref):[^)]*\)/;
 
 /** Neutralise heading-shaped lines in a section value, leaving fenced code alone. */
 function neutralise(text: string): string {
@@ -62,12 +62,6 @@ function bullet(text: string): string {
   return [`- ${first}`, ...rest.map((line) => (line.length > 0 ? `  ${line}` : ''))].join('\n');
 }
 
-function refText(ref: string): string {
-  const value = ref.trim();
-  if (MARKDOWN_LINK_REF.test(value) || /^`[^`]+`$/.test(value)) return value;
-  return `\`${value}\``;
-}
-
 const CHOICE_SITUATION_WORDS = (id: string): string => id.replace(/_/g, ' ');
 
 function renderValue(name: SectionName, value: unknown): string {
@@ -80,7 +74,7 @@ function renderValue(name: SectionName, value: unknown): string {
       return (value as string[]).map(bullet).join('\n');
     case 'contextRefs':
       return (value as { ref: string; why: string }[])
-        .map(({ ref, why }) => bullet(`${refText(ref)} — ${why.trim()}`))
+        .map(({ ref, why }) => bullet(`${formatContextRef(ref)} — ${why.trim()}`))
         .join('\n');
     case 'options':
       return (value as { label: string; cost: string; forecloses: string }[])

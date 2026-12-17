@@ -1,4 +1,5 @@
 import type { IssueType } from '@/lib/issues/parentRules';
+import { MARKDOWN_LINK, topLevelSeparator } from '@/lib/workItems/sections/contextRef';
 import {
   SECTION_CATALOGUE,
   checkSections,
@@ -51,7 +52,7 @@ const ESCAPED_HEADING = /^\\(#{1,6}\s)/;
 const MANAGED_MARKER = /^\s*<!--\s*motir:[^>]*-->\s*$/;
 const BULLET = /^(?:[-*+]|\d+[.)])\s+(.*)$/;
 const GUTTER = /^\s*[|>](\s|$)/;
-const CHIP = /\[[^\]]*\]\((?:motir|motir-ref):[^)]*\)/;
+const CHIP = new RegExp(MARKDOWN_LINK.source);
 const BACKTICK = /`[^`]+`/;
 const SEPARATOR = /\s[—–-]\s|:\s/;
 
@@ -148,7 +149,16 @@ function parseContextRef(item: string): { ref: string; why: string } {
   if (anywhere) {
     const span = anywhere[0];
     const ref = span.startsWith('`') ? span.slice(1, -1) : span;
-    if (lead) return { ref, why: item.slice(span.length).replace(/^\s*(?:—|–|-|:)\s*/, '') };
+    if (lead) {
+      const rest = item.slice(span.length);
+      // A ref that runs on past its first span — a path and a line range, two links joined by
+      // words — ends at the first ` — ` outside every span, and stays as it was sent.
+      const sep = topLevelSeparator(item);
+      if (sep && !/^\s*(?:—|–|-|:)/.test(rest)) {
+        return { ref: item.slice(0, sep.index).trim(), why: item.slice(sep.end).trim() };
+      }
+      return { ref, why: rest.replace(/^\s*(?:—|–|-|:)\s*/, '') };
+    }
     return { ref, why: item };
   }
   const sep = SEPARATOR.exec(item);
