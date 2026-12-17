@@ -11911,7 +11911,8 @@
             "suspend": "Zawieszono organizację",
             "reactivate": "Ponownie aktywowano organizację",
             "kill_switch_off": "Wyłączono wyłącznik awaryjny",
-            "kill_switch_on": "Ponownie włączono wyłącznik awaryjny"
+            "kill_switch_on": "Ponownie włączono wyłącznik awaryjny",
+            "selfserve_keys_revoke": "Ponowiono unieważnianie kluczy API samoobsługowych organizacji"
           },
           "ai": {
             "planner_model": {
@@ -13934,7 +13935,8 @@
         "CONFLICT": "Usługa kredytów odrzuciła to jako konflikt z wcześniejszym działaniem. Odśwież i spróbuj ponownie.",
         "REJECTED": "Usługa kredytów odrzuciła to. Sprawdź kwotę lub plan i spróbuj ponownie.",
         "CREDIT_SERVICE_UNREACHABLE": "Nie udało się połączyć z usługą kredytów. Nic nie zostało przyznane ani zarejestrowane. Spróbuj ponownie za chwilę.",
-        "UNKNOWN_KEY": "Ten wyłącznik już nie istnieje. Odśwież stronę."
+        "UNKNOWN_KEY": "Ten wyłącznik już nie istnieje. Odśwież stronę.",
+        "KEYS_REVOKE_FAILED": "Nie udało się unieważnić kluczy API samoobsługowych organizacji. Mogą nadal działać."
       },
       "credits": {
         "title": "Kredyty i plan",
@@ -14056,6 +14058,16 @@
         "open": "Otwórz w dzienniku audytu",
         "empty": "Żaden operator nie zmienił jeszcze niczego w tej organizacji.",
         "noReason": "Nie zarejestrowano powodu"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {Unieważniono # klucz API samoobsługowy.} few {Unieważniono # klucze API samoobsługowe.} many {Unieważniono # kluczy API samoobsługowych.} other {Unieważniono # klucza API samoobsługowego.}}",
+        "revokedZero": "Unieważniono 0 kluczy API samoobsługowych. Organizacja nie miała aktywnych.",
+        "failed": "Organizacja zawieszona, ale nie udało się unieważnić jej kluczy API samoobsługowych. Mogą nadal działać.",
+        "retrying": "Unieważnianie kluczy API samoobsługowych organizacji…",
+        "retried": "{count, plural, one {Ponowiono: unieważniono # klucz API samoobsługowy.} few {Ponowiono: unieważniono # klucze API samoobsługowe.} many {Ponowiono: unieważniono # kluczy API samoobsługowych.} other {Ponowiono: unieważniono # klucza API samoobsługowego.}}",
+        "failedAgain": "Nadal nie udało się unieważnić kluczy API samoobsługowych organizacji. Mogą nadal działać.",
+        "retry": "Ponów unieważnianie kluczy",
+        "retryPending": "Ponawianie…"
       }
     },
     "audit": {

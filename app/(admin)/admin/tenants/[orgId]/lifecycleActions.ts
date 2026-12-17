@@ -12,6 +12,7 @@ import {
 import {
   platformOrgLifecycleService,
   type PlatformOrganizationSuspendResultDTO,
+  type SelfServeKeyRevokeResult,
 } from '@/lib/services/platformOrgLifecycleService';
 
 /**
@@ -38,6 +39,7 @@ export type OrgLifecycleFailureCode =
   | 'NOT_FOUND'
   | 'ALREADY_IN_STATE'
   | 'NOT_PERMITTED'
+  | 'KEYS_REVOKE_FAILED'
   | 'FAILED';
 
 export type OrgLifecycleActionResult<T> =
@@ -93,5 +95,25 @@ export async function reactivateOrganizationAction(
     return { ok: true, result };
   } catch (err) {
     return failure(orgId, 'reactivate', err);
+  }
+}
+
+/**
+ * Retry the org-wide self-serve API key revoke a suspension could not finish.
+ * `ok` carries the gateway's count (zero included — the revoke is idempotent);
+ * `KEYS_REVOKE_FAILED` is the gateway not answering, which the control shows as
+ * the plain failure with the retry offered again.
+ */
+export async function retrySelfServeKeyRevokeAction(
+  orgId: string,
+): Promise<OrgLifecycleActionResult<SelfServeKeyRevokeResult>> {
+  try {
+    const principal = await requirePlatformStaff('superadmin');
+    const result = await platformOrgLifecycleService.retrySelfServeKeyRevoke(principal, orgId);
+    revalidatePath(`/admin/tenants/${orgId}`);
+    if (result === null) return { ok: false, code: 'KEYS_REVOKE_FAILED' };
+    return { ok: true, result };
+  } catch (err) {
+    return failure(orgId, 'self-serve key revoke retry', err);
   }
 }

@@ -11905,7 +11905,8 @@
             "suspend": "조직 정지함",
             "reactivate": "조직 재활성화함",
             "kill_switch_off": "킬 스위치 끔",
-            "kill_switch_on": "킬 스위치 다시 켬"
+            "kill_switch_on": "킬 스위치 다시 켬",
+            "selfserve_keys_revoke": "조직의 셀프 서비스 API 키 취소를 다시 시도했습니다"
           },
           "ai": {
             "planner_model": {
@@ -13928,7 +13929,8 @@
         "CONFLICT": "크레딧 서비스가 이전 작업과 충돌한다며 거부했습니다. 새로 고친 후 다시 시도하세요.",
         "REJECTED": "크레딧 서비스가 거부했습니다. 금액이나 요금제를 확인한 후 다시 시도하세요.",
         "CREDIT_SERVICE_UNREACHABLE": "크레딧 서비스에 연결할 수 없습니다. 지급되거나 기록된 것은 없습니다. 잠시 후 다시 시도하세요.",
-        "UNKNOWN_KEY": "해당 스위치가 더 이상 존재하지 않습니다. 페이지를 새로 고치세요."
+        "UNKNOWN_KEY": "해당 스위치가 더 이상 존재하지 않습니다. 페이지를 새로 고치세요.",
+        "KEYS_REVOKE_FAILED": "조직의 셀프 서비스 API 키를 취소하지 못했습니다. 키가 계속 작동할 수 있습니다."
       },
       "credits": {
         "title": "크레딧 및 요금제",
@@ -14050,6 +14052,16 @@
         "open": "감사 로그에서 열기",
         "empty": "아직 이 조직에서 무언가를 변경한 운영자가 없습니다.",
         "noReason": "기록된 사유 없음"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, other {셀프 서비스 API 키 #개를 취소했습니다.}}",
+        "revokedZero": "셀프 서비스 API 키 0개를 취소했습니다. 조직에 활성 키가 없었습니다.",
+        "failed": "조직은 정지되었지만 셀프 서비스 API 키를 취소하지 못했습니다. 키가 계속 작동할 수 있습니다.",
+        "retrying": "조직의 셀프 서비스 API 키를 취소하는 중…",
+        "retried": "{count, plural, other {다시 시도했습니다. 셀프 서비스 API 키 #개를 취소했습니다.}}",
+        "failedAgain": "조직의 셀프 서비스 API 키를 여전히 취소하지 못했습니다. 키가 계속 작동할 수 있습니다.",
+        "retry": "키 취소 다시 시도",
+        "retryPending": "다시 시도하는 중…"
       }
     },
     "audit": {

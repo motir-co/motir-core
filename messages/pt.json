@@ -11911,7 +11911,8 @@
             "suspend": "Suspendeu a organização",
             "reactivate": "Reativou a organização",
             "kill_switch_off": "Desligou um kill switch",
-            "kill_switch_on": "Religou um kill switch"
+            "kill_switch_on": "Religou um kill switch",
+            "selfserve_keys_revoke": "Nova tentativa de revogar as chaves de API de autoatendimento da organização"
           },
           "ai": {
             "planner_model": {
@@ -13934,7 +13935,8 @@
         "CONFLICT": "O serviço de créditos recusou por conflito com uma ação anterior. Recarregue e tente novamente.",
         "REJECTED": "O serviço de créditos recusou. Verifique o valor ou o plano e tente novamente.",
         "CREDIT_SERVICE_UNREACHABLE": "Não foi possível acessar o serviço de créditos. Nada foi concedido e nada foi registrado. Tente novamente em instantes.",
-        "UNKNOWN_KEY": "Esse switch não existe mais. Recarregue a página."
+        "UNKNOWN_KEY": "Esse switch não existe mais. Recarregue a página.",
+        "KEYS_REVOKE_FAILED": "Não foi possível revogar as chaves de API de autoatendimento da organização. Elas ainda podem funcionar."
       },
       "credits": {
         "title": "Créditos e plano",
@@ -14056,6 +14058,16 @@
         "open": "Abrir no log de auditoria",
         "empty": "Nenhum operador alterou nada nesta organização ainda.",
         "noReason": "Nenhum motivo registrado"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {# chave de API de autoatendimento foi revogada.} other {# chaves de API de autoatendimento foram revogadas.}}",
+        "revokedZero": "0 chaves de API de autoatendimento revogadas. A organização não tinha nenhuma ativa.",
+        "failed": "Organização suspensa, mas não foi possível revogar as chaves de API de autoatendimento dela. Elas ainda podem funcionar.",
+        "retrying": "Revogando as chaves de API de autoatendimento da organização…",
+        "retried": "{count, plural, one {Nova tentativa: # chave de API de autoatendimento foi revogada.} other {Nova tentativa: # chaves de API de autoatendimento foram revogadas.}}",
+        "failedAgain": "Ainda não foi possível revogar as chaves de API de autoatendimento da organização. Elas ainda podem funcionar.",
+        "retry": "Tentar revogar as chaves de novo",
+        "retryPending": "Tentando de novo…"
       }
     },
     "audit": {

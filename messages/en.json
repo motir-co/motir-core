@@ -11908,7 +11908,8 @@
             "suspend": "Suspended the organization",
             "reactivate": "Reactivated the organization",
             "kill_switch_off": "Turned a kill-switch off",
-            "kill_switch_on": "Turned a kill-switch back on"
+            "kill_switch_on": "Turned a kill-switch back on",
+            "selfserve_keys_revoke": "Retried revoking the organization’s self-serve API keys"
           },
           "ai": {
             "planner_model": {
@@ -13931,7 +13932,8 @@
         "CONFLICT": "The credit service refused it as a conflict with an earlier action. Reload and try again.",
         "REJECTED": "The credit service refused it. Check the amount or the plan and try again.",
         "CREDIT_SERVICE_UNREACHABLE": "Couldn’t reach the credit service. Nothing was granted and nothing was recorded. Try again in a moment.",
-        "UNKNOWN_KEY": "That switch no longer exists. Reload the page."
+        "UNKNOWN_KEY": "That switch no longer exists. Reload the page.",
+        "KEYS_REVOKE_FAILED": "Couldn’t revoke the organization’s self-serve API keys. They may still work."
       },
       "credits": {
         "title": "Credits & plan",
@@ -14053,6 +14055,16 @@
         "open": "Open in the audit log",
         "empty": "No operator has changed anything on this organization yet.",
         "noReason": "No reason recorded"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {# self-serve API key was revoked.} other {# self-serve API keys were revoked.}}",
+        "revokedZero": "0 self-serve API keys were revoked. The organization had none active.",
+        "failed": "Suspended, but the organization’s self-serve API keys could not be revoked. They may still work.",
+        "retrying": "Revoking the organization’s self-serve API keys…",
+        "retried": "{count, plural, one {Retried: # self-serve API key was revoked.} other {Retried: # self-serve API keys were revoked.}}",
+        "failedAgain": "Still couldn’t revoke the organization’s self-serve API keys. They may still work.",
+        "retry": "Retry revoking keys",
+        "retryPending": "Retrying…"
       }
     },
     "audit": {

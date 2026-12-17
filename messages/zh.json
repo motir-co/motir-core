@@ -11902,7 +11902,8 @@
             "suspend": "已暂停组织",
             "reactivate": "已恢复组织",
             "kill_switch_off": "已关闭一项紧急开关",
-            "kill_switch_on": "已重新开启一项紧急开关"
+            "kill_switch_on": "已重新开启一项紧急开关",
+            "selfserve_keys_revoke": "已重试撤销该组织的自助 API 密钥"
           },
           "ai": {
             "planner_model": {
@@ -13925,7 +13926,8 @@
         "CONFLICT": "积分服务以与先前操作冲突为由拒绝了它。请刷新后重试。",
         "REJECTED": "积分服务拒绝了它。请检查数额或套餐后重试。",
         "CREDIT_SERVICE_UNREACHABLE": "无法连接积分服务。未发放任何积分，也未记录任何内容。请稍后重试。",
-        "UNKNOWN_KEY": "该开关已不存在。请刷新页面。"
+        "UNKNOWN_KEY": "该开关已不存在。请刷新页面。",
+        "KEYS_REVOKE_FAILED": "无法撤销该组织的自助 API 密钥，这些密钥可能仍可使用。"
       },
       "credits": {
         "title": "积分与套餐",
@@ -14047,6 +14049,16 @@
         "open": "在审计日志中打开",
         "empty": "尚无操作者更改过该组织的任何内容。",
         "noReason": "未记录原因"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, other {已撤销 # 个自助 API 密钥。}}",
+        "revokedZero": "已撤销 0 个自助 API 密钥，该组织没有有效的密钥。",
+        "failed": "组织已暂停，但无法撤销其自助 API 密钥，这些密钥可能仍可使用。",
+        "retrying": "正在撤销该组织的自助 API 密钥…",
+        "retried": "{count, plural, other {已重试：撤销了 # 个自助 API 密钥。}}",
+        "failedAgain": "仍然无法撤销该组织的自助 API 密钥，这些密钥可能仍可使用。",
+        "retry": "重试撤销密钥",
+        "retryPending": "正在重试…"
       }
     },
     "audit": {

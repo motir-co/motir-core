@@ -2,10 +2,14 @@
 
 import { useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
-import { CircleCheck, Lock } from 'lucide-react';
+import { Check, CircleCheck, Loader, Lock, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
-import { reactivateOrganizationAction, suspendOrganizationAction } from '../../lifecycleActions';
+import {
+  reactivateOrganizationAction,
+  retrySelfServeKeyRevokeAction,
+  suspendOrganizationAction,
+} from '../../lifecycleActions';
 import { ReasonConfirmDialog } from './ReasonConfirmDialog';
 
 /**
@@ -20,8 +24,16 @@ import { ReasonConfirmDialog } from './ReasonConfirmDialog';
  * ⚠️ THIS ISLAND OWNS NO ORGANIZATION STATE. The status card, the header pill and
  * the audit slice are server-rendered and the actions `revalidatePath` the org
  * page, so they re-read (CLAUDE.md's page-state contract, case 2). It holds a
- * dialog flag and nothing else.
+ * dialog flag and the one-line RESULT of the self-serve key revoke the suspension
+ * ran (design `api-keys` § AMENDMENT — Suspend-result line, Panel P18): that
+ * answer exists only in the action's return, so it cannot be re-read from the
+ * server, and a failed one carries the retry.
  */
+
+/** What the key revoke did, as the line under the status card says it. */
+type KeyLine =
+  | { kind: 'revoked'; count: number; retried: boolean }
+  | { kind: 'failed'; again: boolean };
 export interface OrgLifecycleControlProps {
   orgId: string;
   name: string;
@@ -43,6 +55,23 @@ export function OrgLifecycleControl({
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [keyLine, setKeyLine] = useState<KeyLine | null>(null);
+  const [retrying, startRetry] = useTransition();
+
+  function retryKeys() {
+    startRetry(async () => {
+      const result = await retrySelfServeKeyRevokeAction(orgId);
+      if (result.ok) {
+        setKeyLine({ kind: 'revoked', count: result.result.revoked, retried: true });
+        return;
+      }
+      if (result.code === 'KEYS_REVOKE_FAILED') {
+        setKeyLine({ kind: 'failed', again: true });
+        return;
+      }
+      toast({ variant: 'error', title: t('failedTitle'), description: t(`error.${result.code}`) });
+    });
+  }
 
   function confirm(reason: string) {
     startTransition(async () => {
@@ -50,6 +79,18 @@ export function OrgLifecycleControl({
         ? await reactivateOrganizationAction(orgId, { reason })
         : await suspendOrganizationAction(orgId, { reason });
       if (result.ok) {
+        // Only a suspend carries a key revoke answer; a reactivation clears the line.
+        const revoke = suspended
+          ? undefined
+          : (result.result as { selfServeKeyRevoke?: { revoked: number } | null })
+              .selfServeKeyRevoke;
+        setKeyLine(
+          suspended
+            ? null
+            : revoke
+              ? { kind: 'revoked', count: revoke.revoked, retried: false }
+              : { kind: 'failed', again: false },
+        );
         toast({
           variant: 'success',
           title: suspended
@@ -123,6 +164,64 @@ export function OrgLifecycleControl({
           onConfirm={confirm}
         />
       ) : null}
+
+      {suspended && keyLine ? (
+        <KeyRevokeLine line={keyLine} retrying={retrying} onRetry={retryKeys} />
+      ) : null}
     </>
+  );
+}
+
+function KeyRevokeLine({
+  line,
+  retrying,
+  onRetry,
+}: {
+  line: KeyLine;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  const t = useTranslations('platformAdmin.ops.keyRevoke');
+  const failed = line.kind === 'failed';
+  const text = retrying
+    ? t('retrying')
+    : line.kind === 'revoked'
+      ? line.retried
+        ? t('retried', { count: line.count })
+        : line.count === 0
+          ? t('revokedZero')
+          : t('revoked', { count: line.count })
+      : line.again
+        ? t('failedAgain')
+        : t('failed');
+  const tone =
+    failed && !retrying
+      ? 'bg-(--el-tint-rose)'
+      : retrying
+        ? 'bg-(--el-tint-sky)'
+        : 'bg-(--el-tint-mint)';
+  return (
+    <div
+      data-testid="ops-key-revoke"
+      role={failed && !retrying ? 'alert' : 'status'}
+      aria-live={failed && !retrying ? 'assertive' : 'polite'}
+      className={`flex basis-full flex-wrap items-center justify-between gap-3 rounded-(--radius-card) border border-(--el-border-soft) px-(--spacing-control-x-12) py-(--spacing-control-y-8) font-sans text-sm text-(--el-text-strong) ${tone}`}
+    >
+      <span className="flex items-center gap-2">
+        {retrying ? (
+          <Loader aria-hidden className="h-4 w-4 animate-spin" />
+        ) : failed ? (
+          <TriangleAlert aria-hidden className="h-4 w-4" />
+        ) : (
+          <Check aria-hidden className="h-4 w-4" />
+        )}
+        {text}
+      </span>
+      {failed || retrying ? (
+        <Button variant="secondary" size="sm" loading={retrying} onClick={onRetry}>
+          {retrying ? t('retryPending') : t('retry')}
+        </Button>
+      ) : null}
+    </div>
   );
 }

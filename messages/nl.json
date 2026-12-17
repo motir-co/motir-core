@@ -11911,7 +11911,8 @@
             "suspend": "De organisatie geschorst",
             "reactivate": "De organisatie opnieuw geactiveerd",
             "kill_switch_off": "Een noodschakelaar uitgezet",
-            "kill_switch_on": "Een noodschakelaar weer aangezet"
+            "kill_switch_on": "Een noodschakelaar weer aangezet",
+            "selfserve_keys_revoke": "Intrekken van de zelfbedienings-API-sleutels van de organisatie opnieuw geprobeerd"
           },
           "ai": {
             "planner_model": {
@@ -13934,7 +13935,8 @@
         "CONFLICT": "De creditservice weigerde het als conflict met een eerdere actie. Laad opnieuw en probeer het nog eens.",
         "REJECTED": "De creditservice weigerde het. Controleer het bedrag of het abonnement en probeer het opnieuw.",
         "CREDIT_SERVICE_UNREACHABLE": "De creditservice kon niet worden bereikt. Er is niets toegekend en niets vastgelegd. Probeer het zo opnieuw.",
-        "UNKNOWN_KEY": "Die schakelaar bestaat niet meer. Laad de pagina opnieuw."
+        "UNKNOWN_KEY": "Die schakelaar bestaat niet meer. Laad de pagina opnieuw.",
+        "KEYS_REVOKE_FAILED": "De zelfbedienings-API-sleutels van de organisatie konden niet worden ingetrokken. Ze werken mogelijk nog."
       },
       "credits": {
         "title": "Credits en abonnement",
@@ -14056,6 +14058,16 @@
         "open": "Openen in het auditlogboek",
         "empty": "Nog geen enkele operator heeft iets gewijzigd aan deze organisatie.",
         "noReason": "Geen reden vastgelegd"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {# zelfbedienings-API-sleutel is ingetrokken.} other {# zelfbedienings-API-sleutels zijn ingetrokken.}}",
+        "revokedZero": "0 zelfbedienings-API-sleutels ingetrokken. De organisatie had er geen actief.",
+        "failed": "Geschorst, maar de zelfbedienings-API-sleutels van de organisatie konden niet worden ingetrokken. Ze werken mogelijk nog.",
+        "retrying": "De zelfbedienings-API-sleutels van de organisatie worden ingetrokken…",
+        "retried": "{count, plural, one {Opnieuw geprobeerd: # zelfbedienings-API-sleutel is ingetrokken.} other {Opnieuw geprobeerd: # zelfbedienings-API-sleutels zijn ingetrokken.}}",
+        "failedAgain": "De zelfbedienings-API-sleutels van de organisatie konden nog steeds niet worden ingetrokken. Ze werken mogelijk nog.",
+        "retry": "Intrekken van sleutels opnieuw proberen",
+        "retryPending": "Opnieuw proberen…"
       }
     },
     "audit": {

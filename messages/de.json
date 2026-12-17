@@ -11911,7 +11911,8 @@
             "suspend": "Organisation gesperrt",
             "reactivate": "Organisation reaktiviert",
             "kill_switch_off": "Notschalter ausgeschaltet",
-            "kill_switch_on": "Notschalter wieder eingeschaltet"
+            "kill_switch_on": "Notschalter wieder eingeschaltet",
+            "selfserve_keys_revoke": "Widerruf der Self-Service-API-Schlüssel der Organisation wiederholt"
           },
           "ai": {
             "planner_model": {
@@ -13934,7 +13935,8 @@
         "CONFLICT": "Der Guthabendienst hat dies als Konflikt mit einer früheren Aktion abgelehnt. Laden Sie neu und versuchen Sie es erneut.",
         "REJECTED": "Der Guthabendienst hat dies abgelehnt. Prüfen Sie den Betrag oder den Plan und versuchen Sie es erneut.",
         "CREDIT_SERVICE_UNREACHABLE": "Der Guthabendienst konnte nicht erreicht werden. Es wurde nichts gewährt und nichts erfasst. Versuchen Sie es gleich noch einmal.",
-        "UNKNOWN_KEY": "Dieser Schalter existiert nicht mehr. Laden Sie die Seite neu."
+        "UNKNOWN_KEY": "Dieser Schalter existiert nicht mehr. Laden Sie die Seite neu.",
+        "KEYS_REVOKE_FAILED": "Die Self-Service-API-Schlüssel der Organisation konnten nicht widerrufen werden. Sie funktionieren möglicherweise noch."
       },
       "credits": {
         "title": "Credits & Plan",
@@ -14056,6 +14058,16 @@
         "open": "Im Audit-Log öffnen",
         "empty": "Noch hat kein Operator etwas an dieser Organisation geändert.",
         "noReason": "Kein Grund erfasst"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {# Self-Service-API-Schlüssel wurde widerrufen.} other {# Self-Service-API-Schlüssel wurden widerrufen.}}",
+        "revokedZero": "0 Self-Service-API-Schlüssel wurden widerrufen. Die Organisation hatte keine aktiven.",
+        "failed": "Gesperrt, aber die Self-Service-API-Schlüssel der Organisation konnten nicht widerrufen werden. Sie funktionieren möglicherweise noch.",
+        "retrying": "Self-Service-API-Schlüssel der Organisation werden widerrufen …",
+        "retried": "{count, plural, one {Wiederholt: # Self-Service-API-Schlüssel wurde widerrufen.} other {Wiederholt: # Self-Service-API-Schlüssel wurden widerrufen.}}",
+        "failedAgain": "Die Self-Service-API-Schlüssel der Organisation konnten weiterhin nicht widerrufen werden. Sie funktionieren möglicherweise noch.",
+        "retry": "Widerruf der Schlüssel wiederholen",
+        "retryPending": "Wird wiederholt …"
       }
     },
     "audit": {

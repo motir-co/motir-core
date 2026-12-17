@@ -11911,7 +11911,8 @@
             "suspend": "Organizzazione sospesa",
             "reactivate": "Organizzazione riattivata",
             "kill_switch_off": "Disattivato un kill-switch",
-            "kill_switch_on": "Riattivato un kill-switch"
+            "kill_switch_on": "Riattivato un kill-switch",
+            "selfserve_keys_revoke": "Nuovo tentativo di revoca delle chiavi API self-service dell’organizzazione"
           },
           "ai": {
             "planner_model": {
@@ -13934,7 +13935,8 @@
         "CONFLICT": "Il servizio crediti l’ha rifiutata perché in conflitto con un’azione precedente. Ricarica e riprova.",
         "REJECTED": "Il servizio crediti l’ha rifiutata. Controlla l’importo o il piano e riprova.",
         "CREDIT_SERVICE_UNREACHABLE": "Impossibile raggiungere il servizio crediti. Non è stato concesso né registrato nulla. Riprova tra un momento.",
-        "UNKNOWN_KEY": "Questo interruttore non esiste più. Ricarica la pagina."
+        "UNKNOWN_KEY": "Questo interruttore non esiste più. Ricarica la pagina.",
+        "KEYS_REVOKE_FAILED": "Impossibile revocare le chiavi API self-service dell’organizzazione. Potrebbero funzionare ancora."
       },
       "credits": {
         "title": "Crediti e piano",
@@ -14056,6 +14058,16 @@
         "open": "Apri nel registro di audit",
         "empty": "Nessun operatore ha ancora modificato nulla in questa organizzazione.",
         "noReason": "Nessun motivo registrato"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {# chiave API self-service è stata revocata.} other {# chiavi API self-service sono state revocate.}}",
+        "revokedZero": "0 chiavi API self-service revocate. L’organizzazione non ne aveva di attive.",
+        "failed": "Sospesa, ma non è stato possibile revocare le chiavi API self-service dell’organizzazione. Potrebbero funzionare ancora.",
+        "retrying": "Revoca delle chiavi API self-service dell’organizzazione in corso…",
+        "retried": "{count, plural, one {Nuovo tentativo: # chiave API self-service è stata revocata.} other {Nuovo tentativo: # chiavi API self-service sono state revocate.}}",
+        "failedAgain": "Ancora impossibile revocare le chiavi API self-service dell’organizzazione. Potrebbero funzionare ancora.",
+        "retry": "Riprova a revocare le chiavi",
+        "retryPending": "Nuovo tentativo…"
       }
     },
     "audit": {

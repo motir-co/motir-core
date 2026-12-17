@@ -11911,7 +11911,8 @@
             "suspend": "A suspendu l'organisation",
             "reactivate": "A réactivé l'organisation",
             "kill_switch_off": "A désactivé un coupe-circuit",
-            "kill_switch_on": "A réactivé un coupe-circuit"
+            "kill_switch_on": "A réactivé un coupe-circuit",
+            "selfserve_keys_revoke": "Nouvelle tentative de révocation des clés d’API en libre-service de l’organisation"
           },
           "ai": {
             "planner_model": {
@@ -13934,7 +13935,8 @@
         "CONFLICT": "Le service de crédits l'a refusée en raison d'un conflit avec une action antérieure. Rechargez et réessayez.",
         "REJECTED": "Le service de crédits l'a refusée. Vérifiez le montant ou le forfait et réessayez.",
         "CREDIT_SERVICE_UNREACHABLE": "Impossible de joindre le service de crédits. Rien n'a été accordé et rien n'a été enregistré. Réessayez dans un instant.",
-        "UNKNOWN_KEY": "Ce coupe-circuit n'existe plus. Rechargez la page."
+        "UNKNOWN_KEY": "Ce coupe-circuit n'existe plus. Rechargez la page.",
+        "KEYS_REVOKE_FAILED": "Impossible de révoquer les clés d’API en libre-service de l’organisation. Elles peuvent encore fonctionner."
       },
       "credits": {
         "title": "Crédits et forfait",
@@ -14056,6 +14058,16 @@
         "open": "Ouvrir dans le journal d'audit",
         "empty": "Aucun opérateur n'a encore rien modifié sur cette organisation.",
         "noReason": "Aucun motif enregistré"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {# clé d’API en libre-service a été révoquée.} other {# clés d’API en libre-service ont été révoquées.}}",
+        "revokedZero": "0 clé d’API en libre-service révoquée. L’organisation n’en avait aucune d’active.",
+        "failed": "Organisation suspendue, mais ses clés d’API en libre-service n’ont pas pu être révoquées. Elles peuvent encore fonctionner.",
+        "retrying": "Révocation des clés d’API en libre-service de l’organisation…",
+        "retried": "{count, plural, one {Nouvelle tentative : # clé d’API en libre-service a été révoquée.} other {Nouvelle tentative : # clés d’API en libre-service ont été révoquées.}}",
+        "failedAgain": "Impossible, de nouveau, de révoquer les clés d’API en libre-service de l’organisation. Elles peuvent encore fonctionner.",
+        "retry": "Réessayer de révoquer les clés",
+        "retryPending": "Nouvelle tentative…"
       }
     },
     "audit": {

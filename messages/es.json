@@ -11911,7 +11911,8 @@
             "suspend": "Suspendió la organización",
             "reactivate": "Reactivó la organización",
             "kill_switch_off": "Desactivó un interruptor de emergencia",
-            "kill_switch_on": "Volvió a activar un interruptor de emergencia"
+            "kill_switch_on": "Volvió a activar un interruptor de emergencia",
+            "selfserve_keys_revoke": "Se reintentó revocar las claves de API de autoservicio de la organización"
           },
           "ai": {
             "planner_model": {
@@ -13934,7 +13935,8 @@
         "CONFLICT": "El servicio de créditos lo rechazó por un conflicto con una acción anterior. Recarga y vuelve a intentarlo.",
         "REJECTED": "El servicio de créditos lo rechazó. Revisa la cantidad o el plan y vuelve a intentarlo.",
         "CREDIT_SERVICE_UNREACHABLE": "No se pudo conectar con el servicio de créditos. No se otorgó nada y no se registró nada. Vuelve a intentarlo en un momento.",
-        "UNKNOWN_KEY": "Ese interruptor ya no existe. Recarga la página."
+        "UNKNOWN_KEY": "Ese interruptor ya no existe. Recarga la página.",
+        "KEYS_REVOKE_FAILED": "No se pudieron revocar las claves de API de autoservicio de la organización. Puede que sigan funcionando."
       },
       "credits": {
         "title": "Créditos y plan",
@@ -14056,6 +14058,16 @@
         "open": "Abrir en el registro de auditoría",
         "empty": "Ningún operador ha cambiado nada en esta organización todavía.",
         "noReason": "No se registró ningún motivo"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {Se revocó # clave de API de autoservicio.} other {Se revocaron # claves de API de autoservicio.}}",
+        "revokedZero": "Se revocaron 0 claves de API de autoservicio. La organización no tenía ninguna activa.",
+        "failed": "Suspendida, pero no se pudieron revocar las claves de API de autoservicio de la organización. Puede que sigan funcionando.",
+        "retrying": "Revocando las claves de API de autoservicio de la organización…",
+        "retried": "{count, plural, one {Reintento: se revocó # clave de API de autoservicio.} other {Reintento: se revocaron # claves de API de autoservicio.}}",
+        "failedAgain": "Sigue sin ser posible revocar las claves de API de autoservicio de la organización. Puede que sigan funcionando.",
+        "retry": "Reintentar la revocación de claves",
+        "retryPending": "Reintentando…"
       }
     },
     "audit": {
