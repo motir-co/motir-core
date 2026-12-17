@@ -1,6 +1,7 @@
 // Importing it wires the agent runner's and the agent hoster's switches, so this
 // read answers each kind's switch as admission does.
 import '@/lib/ciFleet/fleetKindSwitches';
+import { DEFAULT_FLEET_QUOTA_CODE } from '@/lib/ciFleet/quotaCodes';
 import type { FleetWorkloadKind } from '@/lib/ciFleet/workloads';
 import type { FleetPoolAccountDTO, FleetQuotaRequestStatusDTO } from '@/lib/dto/fleetPools';
 import {
@@ -58,6 +59,7 @@ function sharedAccount(account: FleetPoolAccountDTO): PlatformPoolAccountDTO {
     state: account.state,
     grantedVcpu: account.grantedVcpu,
     grantedReadAt: account.grantedReadAt,
+    grantedSpotVcpu: account.grantedSpotVcpu,
     usedVcpu: account.usedVcpu,
     percent: account.percent,
     toThreshold: account.toThreshold,
@@ -99,6 +101,7 @@ async function awsBlock(
   const requests = rows.map(
     (r): PlatformPoolRequestDTO => ({
       account: r.shard.name,
+      quotaCode: r.quotaCode,
       desiredValue: r.desiredValue,
       status: r.status as FleetQuotaRequestStatusDTO,
       grantedValue: r.grantedValue,
@@ -111,13 +114,18 @@ async function awsBlock(
   requests.sort((a, b) => Number(b.open) - Number(a.open));
 
   const spares = status.spares.map((spare): PlatformPoolSpareDTO => {
-    // The rows are newest first, so the first one on the spare is its latest raise.
-    const latest = rows.find((r) => r.shard.name === spare.name) ?? null;
+    // The rows are newest first, so the first On-Demand one on the spare is its
+    // latest raise. A Spot raise (MOTIR-12896) is not the vCPU quota readiness is
+    // measured against, so it never stands in for it.
+    const latest =
+      rows.find((r) => r.shard.name === spare.name && r.quotaCode === DEFAULT_FLEET_QUOTA_CODE) ??
+      null;
     return {
       name: spare.name,
       state: spare.state,
       grantedVcpu: spare.vcpuQuota,
       grantedReadAt: spare.grantedReadAt,
+      grantedSpotVcpu: spare.vcpuSpotQuota,
       ready: spareReady(
         {
           state: spare.state as 'provisioning' | 'active' | 'disabled',

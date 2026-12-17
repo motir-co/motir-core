@@ -68,6 +68,9 @@ export interface FleetPoolAccountDTO {
   name: string;
   state: string;
   grantedVcpu: number | null;
+  /** The account's granted EC2 Spot vCPU quota (`L-34B43A08`), as the growth pass
+   *  last read it; null until read (MOTIR-12896). */
+  grantedSpotVcpu: number | null;
   /** When the granted value was last read from the provider. */
   grantedReadAt: string | null;
   usedVcpu: number | null;
@@ -81,6 +84,8 @@ export interface FleetPoolSpareDTO {
   name: string;
   state: string;
   vcpuQuota: number | null;
+  /** The spare's granted Spot vCPU quota; null until read (MOTIR-12896). */
+  vcpuSpotQuota: number | null;
   /** When the granted value was last read from the provider (MOTIR-9562). */
   grantedReadAt: string | null;
 }

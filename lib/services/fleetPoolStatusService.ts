@@ -60,6 +60,7 @@ function accountView(shard: FleetShard, usedVcpu: number | undefined): FleetPool
     name: shard.name,
     state: shard.state,
     grantedVcpu: granted,
+    grantedSpotVcpu: shard.vcpuSpotQuota,
     grantedReadAt: grantedReadAt(shard),
     usedVcpu: used,
     percent: known && granted > 0 ? Math.round((used * 100) / granted) : null,
@@ -82,7 +83,10 @@ async function kindStatus(
     ),
   }));
   const spareRaising = requests.some(
-    (r) => r.closedAt === null && spares.some((spare) => spare.id === r.shardId),
+    (r) =>
+      r.closedAt === null &&
+      r.quotaCode === DEFAULT_FLEET_QUOTA_CODE &&
+      spares.some((spare) => spare.id === r.shardId),
   );
   return {
     fleetKind: kind,
@@ -94,6 +98,7 @@ async function kindStatus(
       name: s.name,
       state: s.state,
       vcpuQuota: s.vcpuQuota,
+      vcpuSpotQuota: s.vcpuSpotQuota,
       grantedReadAt: grantedReadAt(s),
     })),
     requests: requests.map(

@@ -5,6 +5,7 @@ import { STSClient } from '@aws-sdk/client-sts';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AWS_CREATE_ACCOUNT_TIMEOUT_MS,
+  AWS_EC2_SPOT_VCPU_QUOTA_CODE,
   AWS_EC2_VCPU_QUOTA_CODE,
   AWS_MANAGEMENT_ENV,
   AWS_RUNNER_IAM_POLICY,
@@ -525,6 +526,17 @@ describe('readVcpuQuota', () => {
       GetAWSDefaultServiceQuotaCommand: () => ({ Quota: { Value: 5 } }),
     });
     expect(await api.readVcpuQuota(MEMBER, 'us-east-1')).toBe(5);
+  });
+
+  it('reads the Spot quota L-34B43A08 when asked for it (MOTIR-12896)', async () => {
+    const { api, calls } = harness({
+      GetServiceQuotaCommand: () => ({ Quota: { Value: 32 } }),
+    });
+    expect(await api.readVcpuQuota(MEMBER, 'us-east-1', AWS_EC2_SPOT_VCPU_QUOTA_CODE)).toBe(32);
+    expect(AWS_EC2_SPOT_VCPU_QUOTA_CODE).toBe('L-34B43A08');
+    expect(calls[0]).toMatchObject({
+      input: { ServiceCode: 'ec2', QuotaCode: 'L-34B43A08' },
+    });
   });
 
   it('any other refusal, or no value, is an error', async () => {

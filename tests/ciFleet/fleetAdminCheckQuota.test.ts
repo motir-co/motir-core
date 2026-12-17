@@ -36,7 +36,9 @@ const SESSION: AwsSessionCredentials = {
 } as AwsSessionCredentials;
 
 /** A management API recording every call; only the two the command needs exist. */
-function fakeManagement(opts: { granted?: number; assumeFails?: Error; readFails?: Error } = {}): {
+function fakeManagement(
+  opts: { granted?: number; spot?: number; assumeFails?: Error; readFails?: Error } = {},
+): {
   api: AwsManagementApi;
   calls: string[];
 } {
@@ -52,10 +54,13 @@ function fakeManagement(opts: { granted?: number; assumeFails?: Error; readFails
         };
       }
       if (name === 'readVcpuQuota') {
-        return (session: AwsSessionCredentials, region: string) => {
-          calls.push(`readVcpuQuota ${session === SESSION ? 'session' : 'other'} ${region}`);
+        return (session: AwsSessionCredentials, region: string, quotaCode?: string) => {
+          const spot = quotaCode === 'L-34B43A08';
+          calls.push(
+            `readVcpuQuota ${session === SESSION ? 'session' : 'other'} ${region}${spot ? ' spot' : ''}`,
+          );
           if (opts.readFails) return Promise.reject(opts.readFails);
-          return Promise.resolve(opts.granted ?? 64);
+          return Promise.resolve(spot ? (opts.spot ?? 32) : (opts.granted ?? 64));
         };
       }
       return () => {
@@ -88,16 +93,30 @@ describe('fleet-admin check-quota', () => {
     );
     expect(code).toBe(0);
     expect(err).toEqual([]);
-    expect(out).toEqual(['account 123456789012 us-east-1 L-1216C47A granted 64']);
-    expect(calls).toEqual(['assumeMemberRole 123456789012', 'readVcpuQuota session us-east-1']);
+    expect(out).toEqual([
+      'account 123456789012 us-east-1 L-1216C47A granted 64',
+      'account 123456789012 us-east-1 L-34B43A08 granted 32',
+    ]);
+    expect(calls).toEqual([
+      'assumeMemberRole 123456789012',
+      'readVcpuQuota session us-east-1',
+      'readVcpuQuota session us-east-1 spot',
+    ]);
   });
 
   it('defaults the region to us-east-1', async () => {
     const { api, calls } = fakeManagement({ granted: 8 });
     const { code, out } = await run(['--account-id', '210987654321'], () => api);
     expect(code).toBe(0);
-    expect(out).toEqual(['account 210987654321 us-east-1 L-1216C47A granted 8']);
-    expect(calls).toEqual(['assumeMemberRole 210987654321', 'readVcpuQuota session us-east-1']);
+    expect(out).toEqual([
+      'account 210987654321 us-east-1 L-1216C47A granted 8',
+      'account 210987654321 us-east-1 L-34B43A08 granted 32',
+    ]);
+    expect(calls).toEqual([
+      'assumeMemberRole 210987654321',
+      'readVcpuQuota session us-east-1',
+      'readVcpuQuota session us-east-1 spot',
+    ]);
   });
 
   it.each([

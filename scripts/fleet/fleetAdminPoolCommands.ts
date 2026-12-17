@@ -3,7 +3,7 @@
  * add-shard and the account controls:
  *
  *   request-quota --name <account> [--name <account> …] --vcpu <n>
- *     [--code L-1216C47A] --operator <email>
+ *     [--code L-1216C47A|L-34B43A08] --operator <email>
  *   pool-status [--kind <fleet kind>]
  *   growth-events --kind <fleet kind> [--limit <n>]
  *   org-accounts [--org <organisation id>] [--kind <fleet kind>]  (MOTIR-9588)
@@ -92,7 +92,7 @@ export function formatPoolStatus(kind: FleetPoolKindStatusDTO): string[] {
   if (kind.accounts.length === 0) lines.push('    none');
   for (const a of kind.accounts) {
     lines.push(
-      `    ${a.name}  ${a.state}  granted ${dash(a.grantedVcpu)} (read ${dash(a.grantedReadAt)})` +
+      `    ${a.name}  ${a.state}  granted ${dash(a.grantedVcpu)} spot ${dash(a.grantedSpotVcpu)} (read ${dash(a.grantedReadAt)})` +
         `  in use ${dash(a.usedVcpu)}  ${a.percent === null ? '-' : `${a.percent}%`}` +
         `  to 70% ${dash(a.toThreshold)}`,
     );
@@ -100,7 +100,9 @@ export function formatPoolStatus(kind: FleetPoolKindStatusDTO): string[] {
   lines.push('  spare:');
   if (kind.spares.length === 0) lines.push('    none');
   for (const s of kind.spares) {
-    lines.push(`    ${s.name}  spare  ${s.state}  quota ${dash(s.vcpuQuota)}`);
+    lines.push(
+      `    ${s.name}  spare  ${s.state}  quota ${dash(s.vcpuQuota)} spot ${dash(s.vcpuSpotQuota)}`,
+    );
   }
   lines.push('  quota requests:');
   if (kind.requests.length === 0) lines.push('    none');

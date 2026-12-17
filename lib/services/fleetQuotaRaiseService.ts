@@ -22,19 +22,26 @@ import type {
 } from '@/lib/dto/fleetPools';
 import {
   DEFAULT_FLEET_QUOTA_CODE,
-  isTerminalQuotaRequestStatus,
-} from '@/lib/mappers/fleetPoolMappers';
+  RAISABLE_FLEET_QUOTA_CODES,
+  SPOT_FLEET_QUOTA_CODE,
+} from '@/lib/ciFleet/quotaCodes';
+import { isTerminalQuotaRequestStatus } from '@/lib/mappers/fleetPoolMappers';
 import { scrubSecrets } from '@/lib/fleetShards/scrubSecrets';
 import { platformPrincipalForStaffEmail, type PlatformPrincipal } from '@/lib/platform/auth';
 import { NotPlatformStaffError } from '@/lib/platform/errors';
 import { fleetShardRepository } from '@/lib/repositories/fleetShardRepository';
 import { fleetQuotaRequestService } from '@/lib/services/fleetQuotaRequestService';
 import { platformAuditService } from '@/lib/services/platformAuditService';
-import { awsReasonOf, recordGrantedVcpuQuota } from '@/lib/services/fleetShardQuotaService';
+import {
+  awsReasonOf,
+  recordGrantedSpotQuota,
+  recordGrantedVcpuQuota,
+} from '@/lib/services/fleetShardQuotaService';
 import { withSystemContext } from '@/lib/workspaces/context';
 
 // THE FLEET'S OWN QUOTA RAISES (Story MOTIR-9362 · MOTIR-9459): file an
-// `L-1216C47A` increase for one fleet account through Service Quotas, store it
+// `L-1216C47A` (On-Demand) or `L-34B43A08` (Spot, MOTIR-12896) increase for one
+// fleet account through Service Quotas, store it
 // with AWS's request id, and read each open one back until AWS closes it. A
 // closed raise writes the account's applied quota to its row at once — source
 // `raised` when approved, `provider_read` for any other close, since AWS can
@@ -144,9 +151,11 @@ function failureText(err: unknown): string {
 
 export const fleetQuotaRaiseService = {
   /**
-   * File a raise of the account's `L-1216C47A` to `desiredVcpu` and store it.
+   * File a raise of the account's `quotaCode` — On-Demand `L-1216C47A` unless
+   * the Spot `L-34B43A08` is named — to `desiredVcpu` and store it.
    * An open request for the same value is answered with no AWS call; a desired
-   * value not above the account's granted quota is refused before AWS. Works for
+   * value not above the account's granted quota of THAT code is refused before
+   * AWS (a Spot figure never read is not compared). Works for
    * a spare and for an account still `provisioning` (a new spare's raise is
    * filed before it is granted anything).
    */
@@ -154,9 +163,16 @@ export const fleetQuotaRaiseService = {
     shardId: string,
     desiredVcpu: number,
     deps: FleetQuotaRaiseDeps = defaultDeps,
+    quotaCode: string = DEFAULT_FLEET_QUOTA_CODE,
   ): Promise<FleetQuotaRequestDTO> {
-    const quotaCode = DEFAULT_FLEET_QUOTA_CODE;
     const shard = await shardOf(shardId);
+    if (!RAISABLE_FLEET_QUOTA_CODES.includes(quotaCode)) {
+      throw new QuotaRaiseRefusedError(
+        shard.id,
+        shard.name,
+        `${quotaCode} is not a raisable quota`,
+      );
+    }
     const location = awsLocationOf(shard);
     if (!location) {
       throw new QuotaRaiseRefusedError(shard.id, shard.name, 'not an aws account');
@@ -170,11 +186,12 @@ export const fleetQuotaRaiseService = {
     // AWS holds one open request per quota: another value waits for this one.
     if (open) throw new FleetQuotaRequestOpenError(shard.id, quotaCode, open.id);
 
-    if (shard.vcpuQuota !== null && desiredVcpu <= shard.vcpuQuota) {
+    const grantedNow = quotaCode === SPOT_FLEET_QUOTA_CODE ? shard.vcpuSpotQuota : shard.vcpuQuota;
+    if (grantedNow !== null && desiredVcpu <= grantedNow) {
       throw new QuotaRaiseRefusedError(
         shard.id,
         shard.name,
-        `${desiredVcpu} is not above the granted ${shard.vcpuQuota}`,
+        `${desiredVcpu} is not above the granted ${grantedNow}`,
       );
     }
 
@@ -279,15 +296,19 @@ export const fleetQuotaRaiseService = {
         // applied value on the row — not only an approved one. The request
         // itself carries a granted value only when AWS approved it.
         const applied = isTerminalQuotaRequestStatus(status)
-          ? await management.readVcpuQuota(credentials, location.region)
+          ? await management.readVcpuQuota(credentials, location.region, request.quotaCode)
           : null;
         if (applied !== null) {
-          await recordGrantedVcpuQuota(
-            shard.id,
-            applied,
-            status === 'approved' ? 'raised' : 'provider_read',
-            deps.now(),
-          );
+          if (request.quotaCode === SPOT_FLEET_QUOTA_CODE) {
+            await recordGrantedSpotQuota(shard.id, applied);
+          } else {
+            await recordGrantedVcpuQuota(
+              shard.id,
+              applied,
+              status === 'approved' ? 'raised' : 'provider_read',
+              deps.now(),
+            );
+          }
         }
         const grantedValue = status === 'approved' ? applied : null;
         const stored = await fleetQuotaRequestService.recordRead(
@@ -317,7 +338,8 @@ export const fleetQuotaRaiseService = {
    * filings with each account's outcome.
    *
    * @throws FleetShardProvisioningRefusedError before any AWS call, when the
-   *   operator is not a superadmin or the quota code is not `L-1216C47A`.
+   *   operator is not a superadmin or the quota code is neither `L-1216C47A`
+   *   nor the Spot `L-34B43A08`.
    */
   async fileRaises(
     input: { names: string[]; desiredVcpu: number; quotaCode?: string; operatorEmail: string },
@@ -326,8 +348,10 @@ export const fleetQuotaRaiseService = {
     const operator = await resolveSuperadmin(input.operatorEmail);
     const quotaCode = input.quotaCode ?? DEFAULT_FLEET_QUOTA_CODE;
     const problems: string[] = [];
-    if (quotaCode !== DEFAULT_FLEET_QUOTA_CODE) {
-      problems.push(`--code must be ${DEFAULT_FLEET_QUOTA_CODE}, the only quota the fleet raises`);
+    if (!RAISABLE_FLEET_QUOTA_CODES.includes(quotaCode)) {
+      problems.push(
+        `--code must be ${RAISABLE_FLEET_QUOTA_CODES.join(' or ')}, the quotas the fleet raises`,
+      );
     }
     if (input.names.length === 0) problems.push('name at least one account with --name');
     if (problems.length > 0) throw new FleetShardProvisioningRefusedError(problems);
@@ -340,7 +364,12 @@ export const fleetQuotaRaiseService = {
           const shard = await withSystemContext((tx) => fleetShardRepository.findByName(name, tx));
           if (!shard) return { name, ok: false, failure: `no fleet account is named ${name}` };
           const before = await fleetQuotaRequestService.findOpen(shard.id, quotaCode);
-          const request = await fleetQuotaRaiseService.fileRaise(shard.id, input.desiredVcpu, deps);
+          const request = await fleetQuotaRaiseService.fileRaise(
+            shard.id,
+            input.desiredVcpu,
+            deps,
+            quotaCode,
+          );
           return { name, ok: true, request, reused: before?.id === request.id };
         } catch (err) {
           return { name, ok: false, failure: failureText(err) };

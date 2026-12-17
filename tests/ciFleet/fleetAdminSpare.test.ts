@@ -165,7 +165,7 @@ describe('fleet-admin add-spare', () => {
 
     expect(code).toBe(EXIT_OK);
     expect(out).toMatch(/^ {4}ci-runner-use1-1 {2}active/m);
-    expect(out).toMatch(/^ {4}ci-runner-pool-1 {2}spare {2}provisioning {2}quota 5$/m);
+    expect(out).toMatch(/^ {4}ci-runner-pool-1 {2}spare {2}provisioning {2}quota 5 spot -$/m);
   });
 
   it('refuses a second run with exit 1, naming the spare and its open raise, and calls no AWS', async () => {

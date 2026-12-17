@@ -119,6 +119,7 @@ async function quotaRequest(
   shardId: string,
   options: {
     status?: 'pending' | 'case_opened' | 'approved' | 'denied';
+    quotaCode?: string;
     desired?: number;
     granted?: number | null;
     createdAt: Date;
@@ -130,7 +131,7 @@ async function quotaRequest(
     data: {
       shardId,
       fleetKind: 'ci_runner',
-      quotaCode: 'L-1216C47A',
+      quotaCode: options.quotaCode ?? 'L-1216C47A',
       desiredValue: options.desired ?? 128,
       awsRequestId: `req-${seq}`,
       status: options.status ?? 'pending',
@@ -280,6 +281,7 @@ describe('platformFleetPoolsService.listPools', () => {
         state: 'active',
         grantedVcpu: 200,
         grantedReadAt: expect.any(String),
+        grantedSpotVcpu: null,
         ready: true,
       },
     ]);
@@ -315,6 +317,41 @@ describe('platformFleetPoolsService.listPools', () => {
     expect(text).not.toContain(SECRET);
     expect(text).not.toContain(ACCOUNT_ID.slice(0, 10));
     for (const email of [...ownerEmails, currentPrincipal.email]) expect(text).not.toContain(email);
+  });
+
+  it('a Spot raise on a spare is listed by its code and never stands in for its On-Demand raise (MOTIR-12896)', async () => {
+    const spareShard = await account('ci-spare', { granted: 200, role: 'spare', state: 'active' });
+    await adminDb.fleetShard.update({
+      where: { id: spareShard.id },
+      data: { vcpuSpotQuota: 64 },
+    });
+    await quotaRequest(spareShard.id, {
+      status: 'approved',
+      granted: 200,
+      desired: 200,
+      createdAt: ago(2 * DAY),
+      closedAt: ago(2 * DAY),
+    });
+    // The newer, still open Spot raise would make the spare "never ready" were it
+    // read as the spare's latest raise.
+    await quotaRequest(spareShard.id, {
+      status: 'pending',
+      quotaCode: 'L-34B43A08',
+      desired: 256,
+      createdAt: ago(MIN),
+    });
+
+    const ci = aws(
+      (await platformFleetPoolsService.listPools(currentPrincipal, NOW)).blocks,
+      'ci_runner',
+    );
+    expect(ci.spares).toMatchObject([
+      { name: 'ci-spare', grantedVcpu: 200, grantedSpotVcpu: 64, ready: true },
+    ]);
+    expect(ci.requests.map((r) => [r.quotaCode, r.open]).sort()).toEqual([
+      ['L-1216C47A', false],
+      ['L-34B43A08', true],
+    ]);
   });
 
   it('keeps an unread quota null all the way out, and the pool total incomplete', async () => {

@@ -161,6 +161,12 @@ export const AWS_MEMBER_ROLE_NAME = 'OrganizationAccountAccessRole';
  *  measured in vCPUs — https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-quotas.html */
 export const AWS_EC2_VCPU_QUOTA_CODE = 'L-1216C47A';
 
+/** EC2's "All Standard (A, C, D, H, I, M, R, T, Z) Spot Instance Requests" quota,
+ *  measured in vCPUs — the figure EC2 refuses a Spot launch against with
+ *  `MaxSpotInstanceCountExceeded` (MOTIR-12896). It is separate from, and
+ *  defaults far below, the On-Demand quota. */
+export const AWS_EC2_SPOT_VCPU_QUOTA_CODE = 'L-34B43A08';
+
 /** The runner's IAM ROLE in every pool account, and its inline policy: the
  *  definition's stack builds it, the management role assumes it (MOTIR-9460),
  *  and it is the only credential runners boot with (MOTIR-9847). */
@@ -352,7 +358,13 @@ export interface AwsManagementApi {
   /** Wait on a CreateAccount an earlier run filed. */
   waitForCreateAccount(requestId: string, name: string): Promise<AwsOrganizationAccount>;
   assumeMemberRole(accountId: string): Promise<AwsSessionCredentials>;
-  readVcpuQuota(credentials: AwsSessionCredentials, regionId: string): Promise<number>;
+  /** The account's applied `quotaCode` (default the On-Demand `L-1216C47A`; the
+   *  Spot quota is `AWS_EC2_SPOT_VCPU_QUOTA_CODE`). */
+  readVcpuQuota(
+    credentials: AwsSessionCredentials,
+    regionId: string,
+    quotaCode?: string,
+  ): Promise<number>;
   /** File a raise of `quotaCode` (default `L-1216C47A`) to `desired` — MOTIR-9459. */
   requestVcpuQuotaIncrease(
     credentials: AwsSessionCredentials,
@@ -1561,11 +1573,11 @@ export function createAwsManagementApi(
       };
     },
 
-    async readVcpuQuota(credentials, regionId) {
+    async readVcpuQuota(credentials, regionId, quotaCode) {
       return appliedQuota(
         client('service-quotas', credentials, regionId),
         'ec2',
-        AWS_EC2_VCPU_QUOTA_CODE,
+        quotaCode ?? AWS_EC2_VCPU_QUOTA_CODE,
       );
     },
 

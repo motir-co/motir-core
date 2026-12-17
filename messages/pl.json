@@ -12440,6 +12440,7 @@
           "noAccountBody": "Ta pula nie ma jeszcze konta AWS, więc nie ma pojemności do odczytania. Pierwsze konto dodaje się poleceniem <cmd>{command}</cmd>."
         },
         "vcpu": "{n} vCPU",
+        "spotVcpu": "Spot {n} vCPU",
         "percent": "{n}%",
         "notAvailable": "Niedostępne",
         "accounts": {
@@ -12506,6 +12507,7 @@
             "case_closed": "Sprawa zamknięta",
             "invalid_request": "Nieprawidłowy wniosek"
           },
+          "spot": "Limit Spot",
           "notYet": "Jeszcze nie",
           "notGranted": "Nie przyznano",
           "quotaStays": "limit zostaje {n} vCPU",

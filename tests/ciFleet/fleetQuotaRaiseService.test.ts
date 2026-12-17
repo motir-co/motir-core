@@ -127,6 +127,7 @@ describe('fileRaise', () => {
       accountId: shard.aws!.accountId,
       status: 'CASE_OPENED',
       desiredValue: 200,
+      quotaCode: 'L-1216C47A',
     });
     const request = await fleetQuotaRaiseService.fileRaise(shard.id, 200, deps());
     expect(request).toMatchObject({ awsRequestId: 'quota-req-orphan', status: 'case_opened' });
@@ -139,6 +140,99 @@ describe('fileRaise', () => {
     expect(err).toBeInstanceOf(QuotaRaiseFilingFailedError);
     expect(err).toMatchObject({ shardId: shard.id, reason: 'QuotaExceededException' });
     expect(await adminDb.fleetQuotaRequest.count()).toBe(0);
+  });
+});
+
+describe('the Spot quota raise (MOTIR-12896)', () => {
+  const SPOT = 'L-34B43A08';
+
+  it('files a raise of L-34B43A08 beside an open On-Demand one, each with its own request', async () => {
+    const shard = await awsAccount();
+    const onDemand = await fleetQuotaRaiseService.fileRaise(shard.id, 200, deps());
+    const spot = await fleetQuotaRaiseService.fileRaise(shard.id, 300, deps(), SPOT);
+    expect(onDemand.quotaCode).toBe('L-1216C47A');
+    expect(spot).toMatchObject({ shardId: shard.id, quotaCode: SPOT, desiredValue: 300 });
+    expect(spot.awsRequestId).not.toBe(onDemand.awsRequestId);
+
+    // The same value again answers the open Spot request; another value is refused.
+    const callsBefore = org.calls.length;
+    expect((await fleetQuotaRaiseService.fileRaise(shard.id, 300, deps(), SPOT)).id).toBe(spot.id);
+    expect(org.calls.length).toBe(callsBefore);
+    await expect(
+      fleetQuotaRaiseService.fileRaise(shard.id, 400, deps(), SPOT),
+    ).rejects.toBeInstanceOf(FleetQuotaRequestOpenError);
+  });
+
+  it('compares the desired value with the granted SPOT quota, not the On-Demand one', async () => {
+    // On-Demand 64 would refuse 50; the Spot quota, never read, does not.
+    const shard = await awsAccount();
+    const filed = await fleetQuotaRaiseService.fileRaise(shard.id, 50, deps(), SPOT);
+    expect(filed.quotaCode).toBe(SPOT);
+
+    const known = await awsAccount();
+    await adminDb.fleetShard.update({ where: { id: known.id }, data: { vcpuSpotQuota: 32 } });
+    await expect(
+      fleetQuotaRaiseService.fileRaise(known.id, 32, deps(), SPOT),
+    ).rejects.toBeInstanceOf(QuotaRaiseRefusedError);
+    expect(org.quotaRequests.size).toBe(1);
+  });
+
+  it('refuses a quota code the fleet does not raise, before AWS', async () => {
+    const shard = await awsAccount();
+    await expect(
+      fleetQuotaRaiseService.fileRaise(shard.id, 300, deps(), 'L-0DA4673D'),
+    ).rejects.toBeInstanceOf(QuotaRaiseRefusedError);
+    expect(org.quotaRequests.size).toBe(0);
+  });
+
+  it('adopts an open Spot request AWS holds but Motir never stored, not an On-Demand one', async () => {
+    const shard = await awsAccount();
+    org.quotaRequests.set('quota-req-ondemand', {
+      accountId: shard.aws!.accountId,
+      status: 'PENDING',
+      desiredValue: 200,
+      quotaCode: 'L-1216C47A',
+    });
+    org.quotaRequests.set('quota-req-spot', {
+      accountId: shard.aws!.accountId,
+      status: 'CASE_OPENED',
+      desiredValue: 300,
+      quotaCode: SPOT,
+    });
+    const request = await fleetQuotaRaiseService.fileRaise(shard.id, 300, deps(), SPOT);
+    expect(request).toMatchObject({ awsRequestId: 'quota-req-spot', quotaCode: SPOT });
+  });
+
+  it('an approved Spot raise closes and writes the applied Spot quota to its own column only', async () => {
+    const shard = await awsAccount();
+    const request = await fleetQuotaRaiseService.fileRaise(shard.id, 300, deps(), SPOT);
+    org.settleQuotaRequest(request.awsRequestId, 'APPROVED', 300);
+
+    const [read] = await fleetQuotaRaiseService.refreshOpenRequests('ci_runner', deps());
+
+    expect(ok(read!)).toMatchObject({ status: 'approved', grantedValue: 300, closed: true });
+    const row = await adminDb.fleetShard.findUniqueOrThrow({ where: { id: shard.id } });
+    expect(row.vcpuSpotQuota).toBe(300);
+    // The On-Demand quota, its source and its read time are the On-Demand raise's.
+    expect(row.vcpuQuota).toBe(64);
+    expect(row.limitsSource).toEqual({
+      vcpuQuota: 'provider_read',
+      githubApiPerHour: 'documented',
+    });
+    expect(org.calls.filter((c) => c.startsWith('readSpotQuota'))).toHaveLength(1);
+  });
+
+  it('a Spot request AWS closed unapproved still records the applied Spot quota', async () => {
+    const shard = await awsAccount();
+    const request = await fleetQuotaRaiseService.fileRaise(shard.id, 300, deps(), SPOT);
+    org.settleQuotaRequest(request.awsRequestId, 'CASE_CLOSED');
+    org.spotQuotaByAccount.set(shard.aws!.accountId, 128);
+
+    await fleetQuotaRaiseService.refreshOpenRequests(undefined, deps());
+
+    const row = await adminDb.fleetShard.findUniqueOrThrow({ where: { id: shard.id } });
+    expect(row.vcpuSpotQuota).toBe(128);
+    expect((await fleetQuotaRequestService.getRequest(request.id)).grantedValue).toBeNull();
   });
 });
 

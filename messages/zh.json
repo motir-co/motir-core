@@ -12431,6 +12431,7 @@
           "noAccountBody": "该资源池还没有 AWS 账户，因此没有可读取的容量。第一个账户通过 <cmd>{command}</cmd> 添加。"
         },
         "vcpu": "{n} vCPU",
+        "spotVcpu": "Spot {n} vCPU",
         "percent": "{n}%",
         "notAvailable": "不可用",
         "accounts": {
@@ -12497,6 +12498,7 @@
             "case_closed": "工单已关闭",
             "invalid_request": "无效申请"
           },
+          "spot": "Spot 配额",
           "notYet": "尚未",
           "notGranted": "未批",
           "quotaStays": "配额仍为 {n} vCPU",

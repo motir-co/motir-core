@@ -153,6 +153,50 @@ describe('request-quota', () => {
     );
   });
 
+  it('--code L-34B43A08 files a Spot raise, pool-status shows it and the Spot quota (MOTIR-12896)', async () => {
+    const a = await account('ci-a', '111111111111', 300);
+    await adminDb.fleetShard.update({ where: { id: a.id }, data: { vcpuSpotQuota: 32 } });
+
+    const result = await run(
+      'request-quota',
+      '--name',
+      'ci-a',
+      '--vcpu',
+      '300',
+      '--code',
+      'L-34B43A08',
+      '--operator',
+      operatorEmail,
+    );
+
+    // 300 is above the granted SPOT 32 although it is not above the On-Demand 300.
+    expect(result.code).toBe(0);
+    expect(result.out).toMatch(/^ci-a {2}desired 300 {2}request quota-req-1 {2}pending$/);
+    const status = await run('pool-status', '--kind', 'ci_runner');
+    expect(status.out).toMatch(/ci-a {2}active {2}granted 300 spot 32 \(read/);
+    expect(status.out).toMatch(
+      /ci-a {2}L-34B43A08 {2}desired 300 {2}request quota-req-1 {2}pending/,
+    );
+  });
+
+  it('refuses a --code the fleet does not raise, before any AWS call', async () => {
+    await account('ci-a', '111111111111', 100);
+    const result = await run(
+      'request-quota',
+      '--name',
+      'ci-a',
+      '--vcpu',
+      '200',
+      '--code',
+      'L-0DA4673D',
+      '--operator',
+      operatorEmail,
+    );
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('--code must be L-1216C47A or L-34B43A08');
+    expect(raises()).toHaveLength(0);
+  });
+
   it('one refused account fails its own line; the others are filed; the exit code is non-zero', async () => {
     await account('ci-a', '111111111111', 300);
     await account('ci-b', '222222222222', 100);
@@ -286,9 +330,9 @@ describe('pool-status', () => {
     // A spare still waiting on its raise is a growth in flight.
     expect(lines[0]).toBe('ci_runner: aws  growth in flight');
     expect(result.out).toMatch(
-      /ci-a {2}active {2}granted 100 \(read \S+\) {2}in use 50 {2}50% {2}to 70% 20/,
+      /ci-a {2}active {2}granted 100 spot - \(read \S+\) {2}in use 50 {2}50% {2}to 70% 20/,
     );
-    expect(result.out).toContain('ci-spare  spare  active  quota 32');
+    expect(result.out).toContain('ci-spare  spare  active  quota 32 spot -');
     expect(result.out).toMatch(
       /ci-spare {2}L-1216C47A {2}desired 200 {2}request quota-req-1 {2}pending {2}granted - {2}last read -/,
     );

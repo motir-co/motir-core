@@ -76,19 +76,71 @@ afterAll(async () => {
 });
 
 describe('refreshLiveGrantedQuotas', () => {
+  it('reads the Spot quota beside the On-Demand one and stores it on its own column (MOTIR-12896)', async () => {
+    const shard = await awsAccount();
+    org.quotaByAccount.set(shard.aws!.accountId, 300);
+    org.spotQuotaByAccount.set(shard.aws!.accountId, 32);
+    const before = await adminDb.fleetShard.findUniqueOrThrow({ where: { id: shard.id } });
+    expect(before.vcpuSpotQuota).toBeNull();
+
+    const [first] = await fleetShardQuotaService.refreshLiveGrantedQuotas('ci_runner', deps());
+    expect(okOf(first!)).toMatchObject({ granted: 300, spotGranted: 32 });
+    const stored = await adminDb.fleetShard.findUniqueOrThrow({ where: { id: shard.id } });
+    expect(stored.vcpuSpotQuota).toBe(32);
+    // The four limits and their sources are the On-Demand read's, untouched by it.
+    expect(stored.vcpuQuota).toBe(300);
+    expect(stored.limitsSource).toMatchObject({ vcpuQuota: 'provider_read' });
+
+    // A raise AWS grants later reaches the row; an unchanged answer writes nothing.
+    org.spotQuotaByAccount.set(shard.aws!.accountId, 300);
+    await fleetShardQuotaService.refreshLiveGrantedQuotas('ci_runner', deps());
+    const raised = await adminDb.fleetShard.findUniqueOrThrow({ where: { id: shard.id } });
+    expect(raised.vcpuSpotQuota).toBe(300);
+    await fleetShardQuotaService.refreshLiveGrantedQuotas('ci_runner', deps());
+    const same = await adminDb.fleetShard.findUniqueOrThrow({ where: { id: shard.id } });
+    expect(same.updatedAt).toEqual(raised.updatedAt);
+  });
+
+  it('a failed Spot read leaves the On-Demand reading standing and the Spot figure as it was', async () => {
+    const shard = await awsAccount();
+    org.quotaByAccount.set(shard.aws!.accountId, 200);
+    org.spotQuotaByAccount.set(shard.aws!.accountId, 100);
+    await fleetShardQuotaService.refreshLiveGrantedQuotas('ci_runner', deps());
+
+    org.quotaByAccount.set(shard.aws!.accountId, 250);
+    org.spotReadFailures.set(
+      shard.aws!.accountId,
+      new AwsManagementApiError('service-quotas', 'AccessDeniedException', 403),
+    );
+    const [reading] = await fleetShardQuotaService.refreshLiveGrantedQuotas('ci_runner', deps());
+
+    expect(okOf(reading!)).toMatchObject({ granted: 250, changed: true, spotGranted: null });
+    const row = await adminDb.fleetShard.findUniqueOrThrow({ where: { id: shard.id } });
+    expect(row.vcpuQuota).toBe(250);
+    expect(row.vcpuSpotQuota).toBe(100);
+  });
+
   it('reads each shared active AWS account and writes only the one AWS changed', async () => {
     const same = await awsAccount();
     const raised = await awsAccount();
     org.quotaByAccount.set(same.aws!.accountId, 64);
     org.quotaByAccount.set(raised.aws!.accountId, 200);
+    // The Spot figure is already as AWS will answer it, so only the raise changes a row.
+    await adminDb.fleetShard.updateMany({ data: { vcpuSpotQuota: 32 } });
     const before = await adminDb.fleetShard.findUniqueOrThrow({ where: { id: same.id } });
 
     const readings = await fleetShardQuotaService.refreshLiveGrantedQuotas(undefined, deps());
 
     expect(readings.map(okOf)).toEqual(
       expect.arrayContaining([
-        { shardId: same.id, fleetKind: 'ci_runner', granted: 64, changed: false },
-        { shardId: raised.id, fleetKind: 'ci_runner', granted: 200, changed: true },
+        { shardId: same.id, fleetKind: 'ci_runner', granted: 64, changed: false, spotGranted: 32 },
+        {
+          shardId: raised.id,
+          fleetKind: 'ci_runner',
+          granted: 200,
+          changed: true,
+          spotGranted: 32,
+        },
       ]),
     );
     expect(readings).toHaveLength(2);
@@ -207,6 +259,7 @@ describe('refreshLiveGrantedQuotas', () => {
       fleetKind: 'ci_runner',
       granted: 300,
       changed: true,
+      spotGranted: 32,
     });
     const row = await fleetShardService.getShard(spare.id);
     expect(row.limits).toMatchObject({ vcpuQuota: 300, githubRegistrationsPer5Min: 1500 });

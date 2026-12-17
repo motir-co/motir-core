@@ -384,6 +384,12 @@ describe('one growth at a time', () => {
 describe('a refused CreateAccount', () => {
   it('is one refused event, one audit row and one alert, changes no shard, and backs off', async () => {
     organization.createFailure = 'ACCOUNT_NUMBER_LIMIT_EXCEEDED';
+    // The pass also reads each account's Spot quota (MOTIR-12896) and records
+    // a first reading; seed it so a refused pass is a true no-op on the rows.
+    await adminDb.fleetShard.updateMany({
+      where: { fleetKind: 'ci_runner', vcpuSpotQuota: null },
+      data: { vcpuSpotQuota: organization.spotQuota ?? 32 },
+    });
     const before = await shards();
 
     expect((await pass()).kinds).toMatchObject({ ci_runner: 'refused' });

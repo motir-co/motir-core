@@ -78,6 +78,16 @@ export const fleetShardRepository = {
     });
   },
 
+  /** Write the account's granted EC2 Spot vCPU quota (MOTIR-12896) — its own
+   *  column, so the four limits and their sources are never touched. */
+  async updateSpotQuota(
+    id: string,
+    vcpuSpotQuota: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<FleetShard> {
+    return tx.fleetShard.update({ where: { id }, data: { vcpuSpotQuota } });
+  },
+
   async updateState(
     id: string,
     state: FleetShardState,

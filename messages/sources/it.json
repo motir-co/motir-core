@@ -14831,5 +14831,7 @@
   "hosting.graceNotice.transferred": "Handed over. The app keeps running on Motir until {date}.",
   "hosting.graceNotice.seven_days": "The app stops running on Motir in 7 days, on {date}.",
   "hosting.graceNotice.one_day": "The app stops running on Motir tomorrow, on {date}.",
-  "hosting.graceNotice.stopped": "The app stopped running on Motir on {date}. Download the final database export within 30 days."
+  "hosting.graceNotice.stopped": "The app stopped running on Motir on {date}. Download the final database export within 30 days.",
+  "platformAdmin.monitoring.pools.spotVcpu": "Spot {n} vCPU",
+  "platformAdmin.monitoring.pools.requests.spot": "Spot quota"
 }

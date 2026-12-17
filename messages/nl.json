@@ -12440,6 +12440,7 @@
           "noAccountBody": "Deze pool heeft nog geen AWS-account en dus geen capaciteit om te lezen. Het eerste account voeg je toe met <cmd>{command}</cmd>."
         },
         "vcpu": "{n} vCPU",
+        "spotVcpu": "Spot {n} vCPU",
         "percent": "{n}%",
         "notAvailable": "Niet beschikbaar",
         "accounts": {
@@ -12506,6 +12507,7 @@
             "case_closed": "Case gesloten",
             "invalid_request": "Ongeldige aanvraag"
           },
+          "spot": "Spot-quotum",
           "notYet": "Nog niet",
           "notGranted": "Niet toegekend",
           "quotaStays": "quota blijft {n} vCPU",
