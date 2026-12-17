@@ -133,7 +133,13 @@ interface Ec2Fake extends Ec2Api {
 
 /** The template's parameters a stack instance overrides — motir-infra's
  *  `POOL_TEMPLATE_PARAMETERS`, spelled out so a rename on either side is red here. */
-const STACK_PARAMETERS = ['ReapUntagged', 'RequestedVcpuQuota', 'RunnerPolicy', 'ShardTag'];
+const STACK_PARAMETERS = [
+  'RaiseSpotQuota',
+  'ReapUntagged',
+  'RequestedVcpuQuota',
+  'RunnerPolicy',
+  'ShardTag',
+];
 /** The template's outputs — motir-infra's `POOL_TEMPLATE_OUTPUTS`. */
 const STACK_OUTPUTS = [
   'VpcId',
@@ -158,9 +164,27 @@ const NETWORK_CREATES = [
 
 const REGION = 'us-east-1';
 const KINDS = [
-  { fleetKind: 'ci_runner', name: 'ci-runner-use1-7', policy: 'runner', reap: 'false' },
-  { fleetKind: 'hosted_agent', name: 'hosted-agent-use1-7', policy: 'runner', reap: 'false' },
-  { fleetKind: 'agent_instance', name: 'agent-host-use1-7', policy: 'hoster', reap: 'false' },
+  {
+    fleetKind: 'ci_runner',
+    name: 'ci-runner-use1-7',
+    policy: 'runner',
+    reap: 'false',
+    spot: 'true',
+  },
+  {
+    fleetKind: 'hosted_agent',
+    name: 'hosted-agent-use1-7',
+    policy: 'runner',
+    reap: 'false',
+    spot: 'false',
+  },
+  {
+    fleetKind: 'agent_instance',
+    name: 'agent-host-use1-7',
+    policy: 'hoster',
+    reap: 'false',
+    spot: 'false',
+  },
 ] as const;
 const ORG = 'motir-fleet-use1-7';
 const TEMPLATE = 'aws+{name}@motir.co';
@@ -342,6 +366,7 @@ describe('with the management credential as the role ARN on the default chain', 
         RunnerPolicy: kind.policy,
         ReapUntagged: kind.reap,
         RequestedVcpuQuota: POOL_DEFINITION.requestedVcpuQuota,
+        RaiseSpotQuota: kind.spot,
       });
       expect(aws.sent('UpdateStackInstancesCommand')).toEqual([]);
 

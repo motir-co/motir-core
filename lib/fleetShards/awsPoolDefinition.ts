@@ -32,6 +32,7 @@ export const AWS_POOL_TEMPLATE_PARAMETERS = {
   runnerPolicy: 'RunnerPolicy',
   reapUntagged: 'ReapUntagged',
   requestedVcpuQuota: 'RequestedVcpuQuota',
+  raiseSpotQuota: 'RaiseSpotQuota',
 } as const;
 
 /** The template's outputs a fleet account is checked against. */
@@ -104,6 +105,11 @@ export function awsPoolDefinitionFromEnv(env: Env, fleetKind: string): AwsPoolDe
  * their config, delete their disk), so their runners take the hoster policy. An
  * account reaps untagged instances only when asked to (a Host organisation's own
  * account); the indexer pool that also did is retired (MOTIR-12041).
+ *
+ * `RaiseSpotQuota` is `true` for `ci_runner` only: CI runners are the one fleet
+ * that launches Spot (`ciRunnerBootService`), so the stack asks AWS to raise the
+ * Spot vCPU quota there and nowhere else (MOTIR-12902). The template's default is
+ * `false`, so a kind that does not name it asks for nothing.
  */
 export function awsPoolStackOverrides(input: {
   shardName: string;
@@ -117,5 +123,6 @@ export function awsPoolStackOverrides(input: {
     [names.runnerPolicy]: input.fleetKind === 'agent_instance' ? 'hoster' : 'runner',
     [names.reapUntagged]: String(input.reapUntagged),
     [names.requestedVcpuQuota]: String(input.requestedVcpuQuota),
+    [names.raiseSpotQuota]: String(input.fleetKind === 'ci_runner'),
   };
 }
