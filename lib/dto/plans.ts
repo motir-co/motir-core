@@ -14,6 +14,7 @@ import type {
   WorkItemPlanningSourceDto,
 } from '@/lib/dto/workItems';
 import type { ProjectRepoRoleDto } from '@/lib/dto/projectRepos';
+import type { HostingChoice } from '@/lib/projectRepos/hostingChoice';
 import type { SprintBlockerDto } from '@/lib/dto/sprints';
 import type { SectionFindingDto } from '@/lib/dto/workItems';
 import type { PlanSessionOriginDto } from '@/lib/dto/planChange';
@@ -460,6 +461,16 @@ export interface PlanItemProposedFields {
    * `targetRepositoryRef`, `targetRepoRole`).
    */
   initRepositoryName?: string | null;
+  /**
+   * THE HOSTING TARGET THE PLANNER CHOSE for a Motir repository (MOTIR-12927) —
+   * the repository's bare name, the target, use case, size and, on `aws`, the shape
+   * (`lib/projectRepos/hostingChoice.ts`). Settled at the APPEND like
+   * {@link initRepositoryName}, carried by no correction door. On an init card it is
+   * written onto the card's `init_hosting` column at approve and saved by the
+   * repository creation; for a repository that already exists with no target, approve
+   * saves it. Declining the plan saves nothing.
+   */
+  hostingChoice?: HostingChoice | null;
   /**
    * Whether an AUTHOR SESSION finished writing this card (MOTIR-10490) — planner
    * state about the card, never a field of it. `true` is written; absent or

@@ -23,6 +23,8 @@ import {
   HostedRepositoryCheckFailedError,
   RepoEstablishBusyError,
   RepoExistsWithOtherSpecError,
+  ProjectRepoHostingTargetFixedError,
+  ProjectRepoNotMotirHostedError,
   ScipUploadCredentialManagedError,
   ScipUploadCredentialRefusedError,
 } from '@/lib/projectRepos/errors';
@@ -115,7 +117,8 @@ export function mapProjectRepoError(err: unknown): NextResponse | null {
     // MOTIR-11038 — the creation door's two dispositions, for its v1 transport.
     err instanceof RepoExistsWithOtherSpecError ||
     err instanceof RepoEstablishBusyError ||
-    err instanceof ProjectRepoRemovalBlockedError
+    err instanceof ProjectRepoRemovalBlockedError ||
+    err instanceof ProjectRepoHostingTargetFixedError
   ) {
     return NextResponse.json({ code: err.code, error: err.message }, { status: 409 });
   }
@@ -125,7 +128,10 @@ export function mapProjectRepoError(err: unknown): NextResponse | null {
       { status: err.refusal === 'not_editable' ? 409 : 422 },
     );
   }
-  if (err instanceof ProjectRepoInvalidFieldError) {
+  if (
+    err instanceof ProjectRepoInvalidFieldError ||
+    err instanceof ProjectRepoNotMotirHostedError
+  ) {
     return NextResponse.json({ code: err.code, error: err.message }, { status: 422 });
   }
   // The ORG-tier gate on the add paths (MOTIR-4678). Its two arms keep the ORG

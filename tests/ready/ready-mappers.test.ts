@@ -59,6 +59,7 @@ function makeWorkItem(overrides: Partial<WorkItem> = {}): WorkItem {
     // already declares.
     subject: null,
     initRepositoryName: null,
+    initHosting: null,
     implementationSource: null,
     implementationHarness: null,
     implementationModel: null,

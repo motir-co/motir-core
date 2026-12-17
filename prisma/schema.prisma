@@ -3191,6 +3191,12 @@ model WorkItem {
   // re-pointable by no door. NULL on every other card, and on every row written
   // before this column existed.
   initRepositoryName      String?
+  // THE HOSTING TARGET THE PLANNER CHOSE for the repository an init card creates
+  // (MOTIR-12927) — `{ target, useCase, size, shape? }`, written at approve from the
+  // proposal's `hostingChoice` and read by the repository creation door, which saves it
+  // through `setHosting`. NULL on every other card and on every row written before this
+  // column existed.
+  initHosting             Json?
   // The agile STORY-POINT estimate (Story 4.3) — SEPARATE from the `estimateMinutes`
   // TIME estimate above; both columns coexist and the project's `estimationStatistic`
   // config picks which one is THE planning estimate the surfaces display + roll up.

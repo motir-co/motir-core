@@ -203,6 +203,10 @@ export const DOMAIN_ERROR_STATUS: Readonly<Record<string, V1ErrorStatus>> = Obje
   REPO_ESTABLISH_BUSY: 409,
   PROJECT_REPO_NAME_TAKEN: 409,
   PROJECT_REPO_INVALID_FIELD: 422,
+  // MOTIR-12927 — hosting values on the creation doors: a customer repository takes none, and
+  // a repository on one target is not moved to another by a creation call.
+  PROJECT_REPO_NOT_MOTIR_HOSTED: 422,
+  PROJECT_REPO_HOSTING_TARGET_FIXED: 409,
   PROJECT_REPO_SEED_REFUSED: 422,
   ai_plan_required: 402,
   plan_unknown: 503,

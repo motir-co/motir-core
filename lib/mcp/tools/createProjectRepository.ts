@@ -60,6 +60,29 @@ const inputSchema = {
         'omission never means the role\'s default starter, so "no starter covers this base" is ' +
         'expressible.',
     ),
+  hosting: z
+    .object({
+      target: z
+        .string()
+        .trim()
+        .min(1)
+        .describe('Where the app runs: `serverless`, `fly` or `aws`.'),
+      useCase: z.string().trim().min(1).describe('What the app is for.'),
+      size: z.string().trim().min(1).describe('How big the app is.'),
+      shape: z
+        .string()
+        .trim()
+        .min(1)
+        .nullable()
+        .optional()
+        .describe('Only on `aws`: `function` for a small app, `container` for a long-running one.'),
+    })
+    .optional()
+    .describe(
+      'Where the repository’s app runs — the plan’s choice, saved on the repository when it is ' +
+        'created. OMIT it to leave the target empty. Refused for a customer repository and for a ' +
+        'repository already on a different target; the same values again change nothing.',
+    ),
 };
 
 /** The adapter. Every refusal is a tool error carrying its own code. */
@@ -122,7 +145,8 @@ export function registerCreateProjectRepository(
         'row), and a failed attempt answers the row’s OWN failure code verbatim with its ' +
         'reason — e.g. REPO_NAME_TAKEN_ON_HOST when the name is taken on the git host; that ' +
         'row stays failed and a repeat call re-attempts it. The set’s own refusals ' +
-        '(PROJECT_REPO_NAME_TAKEN, PROJECT_REPO_INVALID_FIELD, PROJECT_REPO_SEED_REFUSED, …) ' +
+        '(PROJECT_REPO_NAME_TAKEN, PROJECT_REPO_INVALID_FIELD, PROJECT_REPO_SEED_REFUSED, ' +
+        'PROJECT_REPO_NOT_MOTIR_HOSTED, PROJECT_REPO_HOSTING_TARGET_FIXED, …) ' +
         'and the paid-AI-plan precondition (ai_plan_required, plan_unknown) answer their own ' +
         'codes. Requires `repository:manage` on the project.',
       inputSchema,

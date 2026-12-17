@@ -15,6 +15,7 @@ import { dispatchRunRepositorySchema } from '@/lib/api/v1/workLoop/dispatchRunRe
 import { db } from '@/lib/db';
 import {
   SEED_SOURCE_INITIALISED,
+  SEED_SOURCE_ORGANIZATION,
   SEED_SOURCE_PLATFORM_STARTER,
 } from '@/lib/projectRepos/vocabulary';
 import { repoProvisioningClient, type ProvisionedRepo } from '@/lib/github/repoProvisioning';
@@ -541,5 +542,111 @@ describe('the MCP surface gains no door', () => {
       .filter(([, key]) => key === 'repository:manage')
       .map(([tool]) => tool);
     expect(asserting).toEqual(['create_project_repository']);
+  });
+});
+
+// MOTIR-12927 — the hosting target the planner chose is saved with the repository.
+describe('the hosting target is saved when the run creates the repository', () => {
+  const FLY = { target: 'fly', useCase: 'internal_tool', size: 'small' };
+  const hostingOf = async () => {
+    const [row] = await repoRows();
+    return {
+      target: row!.hostingTarget,
+      useCase: row!.hostingUseCase,
+      size: row!.hostingSize,
+      shape: row!.hostingShape,
+    };
+  };
+
+  it('saves the values the request carries, shape included on aws', async () => {
+    const c = await card('init', 'acme-infra');
+    const runId = await run(c);
+    const hosting = {
+      target: 'aws',
+      useCase: 'planned_product',
+      size: 'large',
+      shape: 'container',
+    };
+    const res = await post(runId, await runToken(runId), {
+      key: c.key,
+      name: 'acme-infra',
+      role: 'infra',
+      hosting,
+    });
+    expect(res.status).toBe(200);
+    expect(await hostingOf()).toEqual(hosting);
+  });
+
+  it('saves the choice the plan stored on the init card when the request carries none', async () => {
+    const c = await card('init', 'acme-infra');
+    await adminDb.workItem.update({ where: { id: c.id }, data: { initHosting: FLY } });
+    const runId = await run(c);
+    const res = await post(runId, await runToken(runId), {
+      key: c.key,
+      name: 'acme-infra',
+      role: 'infra',
+    });
+    expect(res.status).toBe(200);
+    expect(await hostingOf()).toEqual({ ...FLY, shape: null });
+  });
+
+  it('leaves the target empty when neither the request nor the card has one', async () => {
+    const c = await card('init', 'acme-infra');
+    const runId = await run(c);
+    expect(
+      (await post(runId, await runToken(runId), { key: c.key, name: 'acme-infra', role: 'infra' }))
+        .status,
+    ).toBe(200);
+    expect(await hostingOf()).toEqual({ target: null, useCase: null, size: null, shape: null });
+  });
+
+  it('a replay with the same values changes nothing; a different target is refused by name', async () => {
+    const c = await card('init', 'acme-infra');
+    const runId = await run(c);
+    const headers = await runToken(runId);
+    const request = { key: c.key, name: 'acme-infra', role: 'infra', hosting: FLY };
+    expect((await post(runId, headers, request)).status).toBe(200);
+    const [before] = await repoRows();
+
+    expect((await post(runId, headers, request)).status).toBe(200);
+    const [after] = await repoRows();
+    expect(after!.updatedAt).toEqual(before!.updatedAt);
+
+    const moved = await post(runId, headers, {
+      ...request,
+      hosting: { ...FLY, target: 'serverless' },
+    });
+    expect(moved.status).toBe(409);
+    expect(await codeOf(moved)).toBe('PROJECT_REPO_HOSTING_TARGET_FIXED');
+    expect((await hostingOf()).target).toBe('fly');
+  });
+
+  it('refuses hosting values for a customer repository, leaving no row behind', async () => {
+    const c = await card('init', 'acme-infra');
+    const runId = await run(c);
+    const res = await post(runId, await runToken(runId), {
+      key: c.key,
+      name: 'acme-infra',
+      role: 'infra',
+      starterKey: SEED_SOURCE_ORGANIZATION,
+      hosting: FLY,
+    });
+    expect(res.status).toBe(422);
+    expect(await codeOf(res)).toBe('PROJECT_REPO_NOT_MOTIR_HOSTED');
+    expect(await repoRows()).toHaveLength(0);
+  });
+
+  it('refuses a value outside the vocabulary, leaving no row behind', async () => {
+    const c = await card('init', 'acme-infra');
+    const runId = await run(c);
+    const res = await post(runId, await runToken(runId), {
+      key: c.key,
+      name: 'acme-infra',
+      role: 'infra',
+      hosting: { ...FLY, size: 'gigantic' },
+    });
+    expect(res.status).toBe(422);
+    expect(await codeOf(res)).toBe('PROJECT_REPO_INVALID_FIELD');
+    expect(await repoRows()).toHaveLength(0);
   });
 });

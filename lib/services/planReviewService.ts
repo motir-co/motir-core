@@ -2110,6 +2110,8 @@ export const planReviewService = {
         // `subject`'s terms: `PlanItemPatch` has no twin, so a `modify` declares
         // none. Carried for parity; no review component draws it.
         initRepositoryName: item.op === 'add' ? (proposed?.initRepositoryName ?? null) : null,
+        // The planner's hosting choice (MOTIR-12927) — add-only, on the same terms.
+        hostingChoice: item.op === 'add' ? (proposed?.hostingChoice ?? null) : null,
         // Same rule, same source, same read (MOTIR-3160): a materialized `add`
         // has a live status because it is a live work item. Populating the
         // identifier off `target` and leaving the status null would split one

@@ -63,6 +63,8 @@ const NEVER_A_REVISION_KEY: Record<string, string> = {
   subject: 'a plan-session anchor, not the card’s shape',
   initRepositoryName:
     'the repository an init card creates, written once from its plan proposal, never a revision (MOTIR-11051)',
+  initHosting:
+    'the hosting choice an init card carries, written once from its plan proposal, never a revision (MOTIR-12927)',
   triagedAt: 'intake bookkeeping',
   snoozedUntil: 'intake bookkeeping',
   submittedByUserId: 'intake provenance',

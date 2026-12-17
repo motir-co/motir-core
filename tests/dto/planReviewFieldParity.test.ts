@@ -345,6 +345,12 @@ describe('PlanReviewItemDto op axis ⟷ planReviewService', () => {
         "so a `modify` declares none, and reporting the TARGET's would show a declaration this " +
         'proposal never made.',
     },
+    hostingChoice: {
+      addOnly:
+        'MOTIR-12927 — the hosting target the planner chose, settled at the append. ' +
+        "`PlanItemPatch` has no twin, so a `modify` carries none, and reporting the TARGET's " +
+        'would show a choice this proposal never made.',
+    },
   };
 
   it('states an op disposition for EVERY proposed field', () => {
@@ -405,6 +411,7 @@ describe('PlanReviewItemDto op axis ⟷ planReviewService', () => {
     // three others are each here for a different reason, stated at their fields.
     expect(addOnly.sort()).toEqual([
       'explanationSource',
+      'hostingChoice',
       'initRepositoryName',
       'planningProvenance',
       'subject',

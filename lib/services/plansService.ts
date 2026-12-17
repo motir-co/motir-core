@@ -81,7 +81,9 @@ import {
 } from '@/lib/repositories/workItemRevisionRepository';
 import { workflowsRepository } from '@/lib/repositories/workflowsRepository';
 import { describeSubjectShape, isWellFormedSubject } from '@/lib/plans/subjectShape';
+import { assertProposedHostingChoice } from '@/lib/plans/validateProposedHostingChoice';
 import { assertProposedInitRepository } from '@/lib/plans/validateProposedInitRepository';
+import { toStoredHosting } from '@/lib/projectRepos/hostingChoice';
 import { normalizeBodyRefs } from '@/lib/workItems/normalizeBodyRefs';
 import { autoRelateWorkItemMentions } from '@/lib/workItems/autoRelateMentions';
 import { rewriteIntraPlanRefs } from '@/lib/mentions/workItemRefs';
@@ -90,6 +92,7 @@ import { sendEvent } from '@/lib/jobs/sendEvent';
 import { holdsRecordView, projectAccessService } from '@/lib/services/projectAccessService';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
 import { workflowsService } from '@/lib/services/workflowsService';
+import { projectRepoHostingApproveService } from '@/lib/services/projectRepoHostingApproveService';
 import { projectRepoInitApproveRoutingService } from '@/lib/services/projectRepoInitApproveRoutingService';
 import { workItemRevisionsService } from '@/lib/services/workItemRevisionsService';
 
@@ -976,6 +979,11 @@ function validateProposal(p: ProposalInput): void {
     // where a refused batch writes no proposal row; the value is reachable by no
     // correction door, so the close and approve never need to re-check it.
     assertProposedInitRepository(
+      p.proposedFields,
+      proposalLabel({ op: p.op, title: p.proposedFields.title }),
+    );
+    // The planner's hosting choice (MOTIR-12927) — shape only, on the same terms.
+    assertProposedHostingChoice(
       p.proposedFields,
       proposalLabel({ op: p.op, title: p.proposedFields.title }),
     );
@@ -4087,6 +4095,12 @@ async function materialize(
       // the repository columns below stay exactly what the pin axis says, which
       // for an init card is nothing (the append refuses the pair).
       initRepositoryName: pf.initRepositoryName ?? null,
+      // The hosting target the planner chose for the repository this INIT card
+      // creates (MOTIR-12927) — read back by the creation door, so the values reach
+      // `setHosting` without anyone retyping them. Init cards only: any other card's
+      // choice is applied at approve to a repository that already exists.
+      initHosting:
+        pf.initRepositoryName && pf.hostingChoice ? toStoredHosting(pf.hostingChoice) : undefined,
       type: leafFields.type,
       executor: leafFields.executor,
       // Leaf sizing (MOTIR-1433): flow the validated point + minute estimates
@@ -11836,6 +11850,18 @@ async function afterApproveCommit(
     .catch((err: unknown) => {
       console.warn(
         `[plansService.approvePlan] init-card routing failed after approving plan ${plan.id} in project ${plan.projectId}; the waiters stay unpinned`,
+        err,
+      );
+    });
+
+  // SAVE THE HOSTING TARGET THE PLAN CHOSE for a Motir repo that already exists with
+  // none (MOTIR-12927). After the commit and best-effort, like the routing above: a
+  // failure here must never tell a person a committed approval failed.
+  await projectRepoHostingApproveService
+    .saveAfterApprove({ projectId: plan.projectId, ctx, approvedProposals: done.items })
+    .catch((err: unknown) => {
+      console.warn(
+        `[plansService.approvePlan] saving the planned hosting target failed after approving plan ${plan.id} in project ${plan.projectId}`,
         err,
       );
     });

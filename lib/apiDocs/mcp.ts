@@ -548,7 +548,7 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
       'Create one repository in a project’s repository set and establish it — the call an init ' +
       'card makes. Replay-safe: repeating the call finds the row it made and writes nothing.',
     // Pinned from the LIVE handshake, never hand-computed.
-    descriptionFingerprint: 'e7024f995f0d',
+    descriptionFingerprint: '7e5366931f99',
   },
   get_work_item: {
     // Re-pinned for MOTIR-3096, summary UNCHANGED and deliberately so: the tool

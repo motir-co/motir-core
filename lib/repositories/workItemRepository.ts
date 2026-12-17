@@ -1160,6 +1160,15 @@ export const workItemRepository = {
   },
 
   /**
+   * ONE init card's stored hosting choice (MOTIR-12927) — the raw JSON, decoded by
+   * `readStoredHosting`. A named read for the same reason as its siblings.
+   */
+  async findInitHosting(id: string, tx: Prisma.TransactionClient): Promise<unknown> {
+    const row = await tx.workItem.findUnique({ where: { id }, select: { initHosting: true } });
+    return row?.initHosting ?? null;
+  },
+
+  /**
    * Is any of `ids` a NON-ARCHIVED init card of `projectId` — a card whose
    * `initRepositoryName` is set (Bug MOTIR-11093)? The approve step's gate for a
    * plan that creates no init card but draws an edge onto one an earlier plan laid.

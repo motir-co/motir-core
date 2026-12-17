@@ -25,6 +25,7 @@ import type { ApprovalGateStateDTO, PlanGateHeldDTO } from '@/lib/dto/approvalGa
 import type { StatusCategoryDto } from '@/lib/dto/workflows';
 import type { PlanItemDraftDto, PlanNarrationReadDto, PlanStepDto } from '@/lib/dto/plans';
 import type { PlanProgressSnapshot } from '@/lib/plans/planProgress';
+import type { HostingChoice } from '@/lib/projectRepos/hostingChoice';
 import type { ExecutorDto, WorkItemDifficultyDto, WorkItemRefMap } from '@/lib/dto/workItems';
 import type {
   PlanItemOpDto,
@@ -888,6 +889,13 @@ export interface PlanReviewItemDto {
    * declares none — every card that is not an init card.
    */
   initRepositoryName: string | null;
+  /**
+   * The hosting target the planner chose for a Motir repository (MOTIR-12927) — an
+   * `add`'s `hostingChoice`, carried for PARITY on `initRepositoryName`'s terms:
+   * `PlanItemPatch` has no twin, so a `modify` carries none, and no review component
+   * draws it yet. Null where the proposal carries none.
+   */
+  hostingChoice?: HostingChoice | null;
   /** The target's current status key — null for an un-materialized `add` (it is
    *  not a work item yet); the live status for every proposal that has one. */
   status: string | null;
