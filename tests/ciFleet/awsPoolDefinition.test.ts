@@ -111,15 +111,16 @@ describe('awsPoolStackOverrides', () => {
     });
 
   it.each([
-    ['ci_runner', 'runner', 'false'],
-    ['hosted_agent', 'runner', 'false'],
-    ['agent_instance', 'hoster', 'false'],
-  ])('%s takes the %s policy, ReapUntagged %s', (kind, policy, reap) => {
+    ['ci_runner', 'runner', 'false', 'true'],
+    ['hosted_agent', 'runner', 'false', 'false'],
+    ['agent_instance', 'hoster', 'false', 'false'],
+  ])('%s takes the %s policy, ReapUntagged %s, RaiseSpotQuota %s', (kind, policy, reap, spot) => {
     expect(overrides(kind)).toEqual({
       ShardTag: 'pool-1',
       RunnerPolicy: policy,
       ReapUntagged: reap,
       RequestedVcpuQuota: '512',
+      RaiseSpotQuota: spot,
     });
   });
 
