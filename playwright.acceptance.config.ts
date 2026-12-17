@@ -268,6 +268,21 @@ const MOTIR_HOSTED_RUN_JOURNAL_PATH = path.resolve(
 );
 process.env['MOTIR_HOSTED_RUN_FIXTURE_PATH'] ??= MOTIR_HOSTED_RUN_FIXTURE_PATH;
 process.env['MOTIR_HOSTED_RUN_JOURNAL_PATH'] ??= MOTIR_HOSTED_RUN_JOURNAL_PATH;
+// The SELF-SERVE API seam (Story MOTIR-12472 · MOTIR-12945): the API keys page's motir-ai
+// routes (on MOTIR_AI_URL) and the gateway's self-serve key API (on MOTIR_GATEWAY_URL)
+// answer from ONE fixture the spec rewrites, with a journal the spec reads. The lane's
+// own bearer secret is a literal of at least 32 characters, the same value on the runner
+// and in the webServer env; the gateway refuses a shorter one as unconfigured.
+const MOTIR_SELFSERVE_API_FIXTURE_PATH = path.resolve(
+  '/tmp/motir-acceptance-selfserve-fixture.json',
+);
+const MOTIR_SELFSERVE_API_JOURNAL_PATH = path.resolve(
+  '/tmp/motir-acceptance-selfserve-journal.jsonl',
+);
+const MOTIR_SELFSERVE_KEY_MINT_SECRET = 'e2e-acceptance-selfserve-key-mint-secret';
+process.env['MOTIR_SELFSERVE_API_FIXTURE_PATH'] ??= MOTIR_SELFSERVE_API_FIXTURE_PATH;
+process.env['MOTIR_SELFSERVE_API_JOURNAL_PATH'] ??= MOTIR_SELFSERVE_API_JOURNAL_PATH;
+process.env['MOTIR_SELFSERVE_KEY_MINT_SECRET'] ??= MOTIR_SELFSERVE_KEY_MINT_SECRET;
 // The SCIP upload-credential seam (Story MOTIR-12262 · MOTIR-12345): ONE state file
 // the webServer's motir-ai routes, the spec's maintenance tick and its code-graph
 // stand-in all answer from (`lib/test-scip-upload-mock.ts`). Set on the runner so the
@@ -746,6 +761,10 @@ const APP_SERVER_ENV = {
   MOTIR_RUN_KEY_MINT_SECRET: process.env['MOTIR_RUN_KEY_MINT_SECRET']!,
   MOTIR_HOSTED_RUN_FIXTURE_PATH,
   MOTIR_HOSTED_RUN_JOURNAL_PATH,
+  E2E_TEST_SELFSERVE_API: '1',
+  MOTIR_SELFSERVE_API_FIXTURE_PATH,
+  MOTIR_SELFSERVE_API_JOURNAL_PATH,
+  MOTIR_SELFSERVE_KEY_MINT_SECRET: process.env['MOTIR_SELFSERVE_KEY_MINT_SECRET']!,
   MOTIR_AI_ORG_TIER_FIXTURE_PATH: process.env['MOTIR_AI_ORG_TIER_FIXTURE_PATH']!,
   MOTIR_FAKE_CONTAINER_STATE_PATH: process.env['MOTIR_FAKE_CONTAINER_STATE_PATH']!,
   MOTIR_FAKE_PERSISTENT_STATE_PATH: process.env['MOTIR_FAKE_PERSISTENT_STATE_PATH']!,

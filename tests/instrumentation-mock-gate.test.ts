@@ -73,6 +73,7 @@ const cimd = vi.hoisted(() => ({ installClientMetadataDocumentMock: vi.fn() }));
 const plannerModel = vi.hoisted(() => ({ installPlannerModelBoundaryMock: vi.fn() }));
 const platformLessons = vi.hoisted(() => ({ installPlatformLessonsBoundaryMock: vi.fn() }));
 const plannerFindings = vi.hoisted(() => ({ installPlannerFindingsBoundaryMock: vi.fn() }));
+const selfServeApi = vi.hoisted(() => ({ installSelfServeApiBoundaryMock: vi.fn() }));
 
 vi.mock('@/lib/test-mock-agent', () => ({ installSharedMockAgent }));
 vi.mock('@/lib/test-oauth-mock', () => oauth);
@@ -99,6 +100,7 @@ vi.mock('@/lib/test-cimd-mock', () => cimd);
 vi.mock('@/lib/test-planner-model-mock', () => plannerModel);
 vi.mock('@/lib/test-platform-lessons-mock', () => platformLessons);
 vi.mock('@/lib/test-planner-findings-mock', () => plannerFindings);
+vi.mock('@/lib/test-selfserve-api-mock', () => selfServeApi);
 // `register()` also starts the watchdog metrics publisher, which this guard does
 // not test. Loading the real module here, unconfigured, gives v8 a second copy
 // of its coverage in which `startWatchdogMetricsPublisher` returns at the
@@ -172,6 +174,7 @@ const INSTALLERS: Record<string, ReturnType<typeof vi.fn>[]> = {
   E2E_TEST_PLATFORM_LESSONS: [platformLessons.installPlatformLessonsBoundaryMock],
   // MOTIR-10529 — the console's planner-findings seam.
   E2E_TEST_PLANNER_FINDINGS: [plannerFindings.installPlannerFindingsBoundaryMock],
+  E2E_TEST_SELFSERVE_API: [selfServeApi.installSelfServeApiBoundaryMock],
 };
 
 const ALL_INSTALLERS = Object.values(INSTALLERS).flat();
