@@ -197,6 +197,14 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
   'settings/organization/git/actions.ts#listGitlabProjectsAction': READ,
   // The Fleet page (MOTIR-10369): every action goes through orgFleetStopService,
   // which applies Billing & plans' view gate (owner or admin) before any effect.
+  // The API keys page (MOTIR-12940): both actions settle the org from the session
+  // and call selfServeApiService, whose billing right is `manageBilling` (owner or
+  // admin). The fee preview is a pure read of the service's fee rule.
+  'settings/organization/api-keys/actions.ts#previewApiBalancePurchase': READ,
+  'settings/organization/api-keys/actions.ts#startApiBalancePurchase': {
+    kind: 'role',
+    role: 'org:owner-or-admin',
+  },
   'settings/organization/fleet/actions.ts#cancelHostedRunAction': {
     kind: 'role',
     role: 'org:owner-or-admin',

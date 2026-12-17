@@ -4351,7 +4351,8 @@
         "security": "Security",
         "usage": "Usage & cost",
         "fleet": "Fleet",
-        "billing": "Billing & plans"
+        "billing": "Billing & plans",
+        "apiKeys": "API keys"
       },
       "fleet": {
         "breadcrumb": "{org} · Settings",
@@ -19393,6 +19394,69 @@
       "seven_days": "The app stops running on Motir in 7 days, on {date}.",
       "one_day": "The app stops running on Motir tomorrow, on {date}.",
       "stopped": "The app stopped running on Motir on {date}. Download the final database export within 30 days."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "Organization · Billing",
+    "title": "API keys",
+    "lead": "Buy API balance, create keys for your own code, and see what each key and model spends.",
+    "forbidden": {
+      "title": "You don’t have access to API keys",
+      "description": "Only organization owners and admins can buy API balance and manage keys. Ask an owner or admin if you need one."
+    },
+    "suspended": {
+      "title": "This organization is suspended.",
+      "description": "API balance can’t be bought and keys can’t be created or used until it’s reinstated. Contact support if you think this is a mistake."
+    },
+    "balance": {
+      "title": "API balance",
+      "caption": "US dollars · separate from Motir AI credits",
+      "available": "Available to your API keys. Calls draw it down as they run.",
+      "zeroLead": "Calls made with your API keys draw from this balance.",
+      "zeroNoticeLead": "No API balance yet.",
+      "zeroNoticeBody": "Your keys can’t make calls until you buy some.",
+      "zeroNoticeLink": "Buy API balance",
+      "unavailableTitle": "Your API balance is temporarily unavailable",
+      "unavailableDescription": "We couldn’t read it just now. Nothing has changed. Try again in a moment."
+    },
+    "buy": {
+      "title": "Buy API balance",
+      "amountLabel": "Amount (US dollars)",
+      "amountHelper": "Minimum {minimum}. Motir adds a fee, shown below before you pay.",
+      "previewReceive": "API balance you receive",
+      "previewFee": "Motir fee",
+      "previewTotal": "Total you pay",
+      "continue": "Continue to checkout",
+      "continuing": "Opening checkout…",
+      "checkoutNote": "You pay on Stripe’s secure page.",
+      "errBelowMinimum": "The smallest purchase is {minimum}.",
+      "errAboveMaximum": "That is more than one payment can be. Enter a smaller amount.",
+      "errClosing": "This organization is closing, so API balance can’t be bought.",
+      "errForbidden": "Only organization owners and admins can buy API balance.",
+      "errSuspended": "This organization is suspended, so API balance can’t be bought.",
+      "errUnavailable": "Buying API balance isn’t available right now. Nothing was charged. Try again in a moment."
+    },
+    "purchases": {
+      "title": "Purchases",
+      "caption": "API balance purchases, newest first",
+      "colDate": "Date",
+      "colAmount": "Amount",
+      "colFee": "Fee",
+      "colTotal": "Total",
+      "colStatus": "Status",
+      "colPaid": "Paid",
+      "status": {
+        "open": "Pending",
+        "paid": "Paid",
+        "expired": "Expired"
+      },
+      "emptyTitle": "No purchases yet",
+      "emptyDescription": "When you buy API balance it appears here with its fee and status.",
+      "emptyAction": "Buy API balance",
+      "errorTitle": "Your purchases couldn’t be loaded",
+      "errorDescription": "This is a problem reading them, not an empty list. Try again.",
+      "loadMore": "Load more",
+      "pendingNote": "Your payment is being confirmed. The purchase shows as pending until Stripe confirms it, then your API balance updates."
     }
   }
 }

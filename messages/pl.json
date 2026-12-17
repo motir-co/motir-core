@@ -4351,7 +4351,8 @@
         "security": "Zabezpieczenia",
         "usage": "Użycie i koszty",
         "fleet": "Flota",
-        "billing": "Rozliczenia i plany"
+        "billing": "Rozliczenia i plany",
+        "apiKeys": "Klucze API"
       },
       "fleet": {
         "breadcrumb": "{org} · Ustawienia",
@@ -19396,6 +19397,69 @@
       "seven_days": "Aplikacja zostanie zatrzymana w Motir za 7 dni, {date}.",
       "one_day": "Aplikacja zostanie zatrzymana w Motir jutro, {date}.",
       "stopped": "Aplikacja została zatrzymana w Motir {date}. Pobierz końcowy eksport bazy danych w ciągu 30 dni."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "Organizacja · Rozliczenia",
+    "title": "Klucze API",
+    "lead": "Kup saldo API, twórz klucze do własnego kodu i sprawdzaj, ile wydaje każdy klucz i każdy model.",
+    "forbidden": {
+      "title": "Nie masz dostępu do kluczy API",
+      "description": "Tylko właściciele i administratorzy organizacji mogą kupować saldo API i zarządzać kluczami. Poproś właściciela lub administratora, jeśli go potrzebujesz."
+    },
+    "suspended": {
+      "title": "Ta organizacja jest zawieszona.",
+      "description": "Nie można kupić salda API ani tworzyć lub używać kluczy, dopóki zawieszenie nie zostanie zniesione. Skontaktuj się z pomocą techniczną, jeśli uważasz, że to pomyłka."
+    },
+    "balance": {
+      "title": "Saldo API",
+      "caption": "Dolary amerykańskie · osobne od kredytów Motir AI",
+      "available": "Dostępne dla Twoich kluczy API. Wywołania zmniejszają je w trakcie działania.",
+      "zeroLead": "Wywołania wykonywane Twoimi kluczami API pobierają środki z tego salda.",
+      "zeroNoticeLead": "Brak salda API.",
+      "zeroNoticeBody": "Twoje klucze nie mogą wykonywać wywołań, dopóki nie kupisz salda.",
+      "zeroNoticeLink": "Kup saldo API",
+      "unavailableTitle": "Twoje saldo API jest tymczasowo niedostępne",
+      "unavailableDescription": "Nie udało się go teraz odczytać. Nic się nie zmieniło. Spróbuj ponownie za chwilę."
+    },
+    "buy": {
+      "title": "Kup saldo API",
+      "amountLabel": "Kwota (dolary amerykańskie)",
+      "amountHelper": "Minimum {minimum}. Motir dolicza opłatę, widoczną poniżej przed płatnością.",
+      "previewReceive": "Saldo API, które otrzymasz",
+      "previewFee": "Opłata Motir",
+      "previewTotal": "Do zapłaty łącznie",
+      "continue": "Przejdź do płatności",
+      "continuing": "Otwieranie płatności…",
+      "checkoutNote": "Płacisz na bezpiecznej stronie Stripe.",
+      "errBelowMinimum": "Najmniejszy zakup to {minimum}.",
+      "errAboveMaximum": "To więcej, niż może wynosić jedna płatność. Wpisz mniejszą kwotę.",
+      "errClosing": "Ta organizacja jest zamykana, więc nie można kupić salda API.",
+      "errForbidden": "Tylko właściciele i administratorzy organizacji mogą kupować saldo API.",
+      "errSuspended": "Ta organizacja jest zawieszona, więc nie można kupić salda API.",
+      "errUnavailable": "Zakup salda API jest teraz niedostępny. Nic nie zostało pobrane. Spróbuj ponownie za chwilę."
+    },
+    "purchases": {
+      "title": "Zakupy",
+      "caption": "Zakupy salda API, od najnowszych",
+      "colDate": "Data",
+      "colAmount": "Kwota",
+      "colFee": "Opłata",
+      "colTotal": "Razem",
+      "colStatus": "Status",
+      "colPaid": "Zapłacono",
+      "status": {
+        "open": "Oczekuje",
+        "paid": "Zapłacono",
+        "expired": "Wygasł"
+      },
+      "emptyTitle": "Brak zakupów",
+      "emptyDescription": "Gdy kupisz saldo API, pojawi się tutaj wraz z opłatą i statusem.",
+      "emptyAction": "Kup saldo API",
+      "errorTitle": "Nie udało się wczytać zakupów",
+      "errorDescription": "To problem z odczytem, a nie pusta lista. Spróbuj ponownie.",
+      "loadMore": "Wczytaj więcej",
+      "pendingNote": "Twoja płatność jest potwierdzana. Zakup jest widoczny jako oczekujący, dopóki Stripe go nie potwierdzi, po czym Twoje saldo API zostanie zaktualizowane."
     }
   }
 }

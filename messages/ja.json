@@ -4351,7 +4351,8 @@
         "security": "セキュリティ",
         "usage": "使用量とコスト",
         "fleet": "フリート",
-        "billing": "請求とプラン"
+        "billing": "請求とプラン",
+        "apiKeys": "API キー"
       },
       "fleet": {
         "breadcrumb": "{org} · 設定",
@@ -19393,6 +19394,69 @@
       "seven_days": "アプリは 7 日後の {date} に Motir で停止します。",
       "one_day": "アプリは明日 {date} に Motir で停止します。",
       "stopped": "アプリは {date} に Motir で停止しました。最終データベースエクスポートを 30 日以内にダウンロードしてください。"
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "組織 · 請求",
+    "title": "API キー",
+    "lead": "API 残高を購入し、ご自身のコード用のキーを作成して、各キーとモデルの利用額を確認できます。",
+    "forbidden": {
+      "title": "API キーへのアクセス権がありません",
+      "description": "API 残高の購入とキーの管理ができるのは、組織のオーナーと管理者だけです。必要な場合はオーナーまたは管理者に依頼してください。"
+    },
+    "suspended": {
+      "title": "この組織は停止されています。",
+      "description": "停止が解除されるまで、API 残高の購入、キーの作成と使用はできません。誤りだと思われる場合はサポートにお問い合わせください。"
+    },
+    "balance": {
+      "title": "API 残高",
+      "caption": "米ドル · Motir AI クレジットとは別",
+      "available": "API キーで利用できる残高です。呼び出しのたびに減っていきます。",
+      "zeroLead": "API キーでの呼び出しは、この残高から差し引かれます。",
+      "zeroNoticeLead": "API 残高はまだありません。",
+      "zeroNoticeBody": "残高を購入するまで、キーで呼び出しを行えません。",
+      "zeroNoticeLink": "API 残高を購入",
+      "unavailableTitle": "API 残高を一時的に表示できません",
+      "unavailableDescription": "今は読み取れませんでした。何も変更されていません。しばらくしてからもう一度お試しください。"
+    },
+    "buy": {
+      "title": "API 残高を購入",
+      "amountLabel": "金額（米ドル）",
+      "amountHelper": "最低 {minimum}。Motir の手数料が加算され、お支払い前に下に表示されます。",
+      "previewReceive": "受け取る API 残高",
+      "previewFee": "Motir 手数料",
+      "previewTotal": "お支払い合計",
+      "continue": "チェックアウトに進む",
+      "continuing": "チェックアウトを開いています…",
+      "checkoutNote": "お支払いは Stripe の安全なページで行います。",
+      "errBelowMinimum": "最小の購入額は {minimum} です。",
+      "errAboveMaximum": "1 回のお支払いの上限を超えています。より小さい金額を入力してください。",
+      "errClosing": "この組織は閉鎖中のため、API 残高を購入できません。",
+      "errForbidden": "API 残高を購入できるのは、組織のオーナーと管理者だけです。",
+      "errSuspended": "この組織は停止されているため、API 残高を購入できません。",
+      "errUnavailable": "現在、API 残高を購入できません。請求は行われていません。しばらくしてからもう一度お試しください。"
+    },
+    "purchases": {
+      "title": "購入履歴",
+      "caption": "API 残高の購入履歴（新しい順）",
+      "colDate": "日付",
+      "colAmount": "金額",
+      "colFee": "手数料",
+      "colTotal": "合計",
+      "colStatus": "ステータス",
+      "colPaid": "支払日",
+      "status": {
+        "open": "保留中",
+        "paid": "支払い済み",
+        "expired": "期限切れ"
+      },
+      "emptyTitle": "購入履歴はまだありません",
+      "emptyDescription": "API 残高を購入すると、手数料とステータスとともにここに表示されます。",
+      "emptyAction": "API 残高を購入",
+      "errorTitle": "購入履歴を読み込めませんでした",
+      "errorDescription": "読み取りの問題であり、空のリストではありません。もう一度お試しください。",
+      "loadMore": "さらに読み込む",
+      "pendingNote": "お支払いを確認中です。Stripe が確認するまで購入は保留中と表示され、確認後に API 残高が更新されます。"
     }
   }
 }

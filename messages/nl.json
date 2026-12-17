@@ -4351,7 +4351,8 @@
         "security": "Beveiliging",
         "usage": "Gebruik en kosten",
         "fleet": "Vloot",
-        "billing": "Facturering en abonnementen"
+        "billing": "Facturering en abonnementen",
+        "apiKeys": "API-sleutels"
       },
       "fleet": {
         "breadcrumb": "{org} · Instellingen",
@@ -19396,6 +19397,69 @@
       "seven_days": "De app stopt over 7 dagen op Motir, op {date}.",
       "one_day": "De app stopt morgen op Motir, op {date}.",
       "stopped": "De app is op {date} gestopt op Motir. Download de laatste database-export binnen 30 dagen."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "Organisatie · Facturering",
+    "title": "API-sleutels",
+    "lead": "Koop API-saldo, maak sleutels voor je eigen code en zie wat elke sleutel en elk model uitgeeft.",
+    "forbidden": {
+      "title": "Je hebt geen toegang tot API-sleutels",
+      "description": "Alleen eigenaren en beheerders van de organisatie kunnen API-saldo kopen en sleutels beheren. Vraag het een eigenaar of beheerder als je dat nodig hebt."
+    },
+    "suspended": {
+      "title": "Deze organisatie is opgeschort.",
+      "description": "API-saldo kan niet worden gekocht en sleutels kunnen niet worden aangemaakt of gebruikt totdat de opschorting is opgeheven. Neem contact op met support als je denkt dat dit een vergissing is."
+    },
+    "balance": {
+      "title": "API-saldo",
+      "caption": "Amerikaanse dollars · los van Motir AI-credits",
+      "available": "Beschikbaar voor je API-sleutels. Aanroepen verbruiken het terwijl ze lopen.",
+      "zeroLead": "Aanroepen met je API-sleutels worden van dit saldo afgeschreven.",
+      "zeroNoticeLead": "Nog geen API-saldo.",
+      "zeroNoticeBody": "Je sleutels kunnen geen aanroepen doen totdat je saldo koopt.",
+      "zeroNoticeLink": "API-saldo kopen",
+      "unavailableTitle": "Je API-saldo is tijdelijk niet beschikbaar",
+      "unavailableDescription": "We konden het nu niet lezen. Er is niets veranderd. Probeer het over een moment opnieuw."
+    },
+    "buy": {
+      "title": "API-saldo kopen",
+      "amountLabel": "Bedrag (Amerikaanse dollars)",
+      "amountHelper": "Minimaal {minimum}. Motir rekent een vergoeding, die hieronder vóór het betalen wordt getoond.",
+      "previewReceive": "API-saldo dat je ontvangt",
+      "previewFee": "Motir-vergoeding",
+      "previewTotal": "Totaal te betalen",
+      "continue": "Verder naar afrekenen",
+      "continuing": "Afrekenen openen…",
+      "checkoutNote": "Je betaalt op de beveiligde pagina van Stripe.",
+      "errBelowMinimum": "De kleinste aankoop is {minimum}.",
+      "errAboveMaximum": "Dat is meer dan één betaling kan zijn. Voer een kleiner bedrag in.",
+      "errClosing": "Deze organisatie wordt gesloten, dus API-saldo kan niet worden gekocht.",
+      "errForbidden": "Alleen eigenaren en beheerders van de organisatie kunnen API-saldo kopen.",
+      "errSuspended": "Deze organisatie is opgeschort, dus API-saldo kan niet worden gekocht.",
+      "errUnavailable": "API-saldo kopen is nu niet beschikbaar. Er is niets in rekening gebracht. Probeer het over een moment opnieuw."
+    },
+    "purchases": {
+      "title": "Aankopen",
+      "caption": "Aankopen van API-saldo, nieuwste eerst",
+      "colDate": "Datum",
+      "colAmount": "Bedrag",
+      "colFee": "Vergoeding",
+      "colTotal": "Totaal",
+      "colStatus": "Status",
+      "colPaid": "Betaald op",
+      "status": {
+        "open": "In behandeling",
+        "paid": "Betaald",
+        "expired": "Verlopen"
+      },
+      "emptyTitle": "Nog geen aankopen",
+      "emptyDescription": "Wanneer je API-saldo koopt, verschijnt het hier met de vergoeding en de status.",
+      "emptyAction": "API-saldo kopen",
+      "errorTitle": "Je aankopen konden niet worden geladen",
+      "errorDescription": "Het lezen is mislukt, dit is geen lege lijst. Probeer het opnieuw.",
+      "loadMore": "Meer laden",
+      "pendingNote": "Je betaling wordt bevestigd. De aankoop staat als in behandeling totdat Stripe die bevestigt; daarna wordt je API-saldo bijgewerkt."
     }
   }
 }

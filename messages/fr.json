@@ -4351,7 +4351,8 @@
         "security": "Sécurité",
         "usage": "Utilisation et coûts",
         "fleet": "Flotte",
-        "billing": "Facturation et forfaits"
+        "billing": "Facturation et forfaits",
+        "apiKeys": "Clés API"
       },
       "fleet": {
         "breadcrumb": "{org} · Paramètres",
@@ -19396,6 +19397,69 @@
       "seven_days": "L’application s’arrête sur Motir dans 7 jours, le {date}.",
       "one_day": "L’application s’arrête sur Motir demain, le {date}.",
       "stopped": "L’application s’est arrêtée sur Motir le {date}. Téléchargez l’export final de la base de données sous 30 jours."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "Organisation · Facturation",
+    "title": "Clés API",
+    "lead": "Achetez du solde API, créez des clés pour votre propre code et voyez ce que dépense chaque clé et chaque modèle.",
+    "forbidden": {
+      "title": "Vous n’avez pas accès aux clés API",
+      "description": "Seuls les propriétaires et les administrateurs de l’organisation peuvent acheter du solde API et gérer les clés. Demandez à un propriétaire ou à un administrateur si vous en avez besoin."
+    },
+    "suspended": {
+      "title": "Cette organisation est suspendue.",
+      "description": "Il est impossible d’acheter du solde API ou de créer ou d’utiliser des clés tant qu’elle n’est pas rétablie. Contactez le support si vous pensez à une erreur."
+    },
+    "balance": {
+      "title": "Solde API",
+      "caption": "Dollars américains · distinct des crédits Motir AI",
+      "available": "Disponible pour vos clés API. Les appels le consomment au fur et à mesure.",
+      "zeroLead": "Les appels effectués avec vos clés API sont prélevés sur ce solde.",
+      "zeroNoticeLead": "Pas encore de solde API.",
+      "zeroNoticeBody": "Vos clés ne peuvent pas effectuer d’appels tant que vous n’avez pas acheté de solde.",
+      "zeroNoticeLink": "Acheter du solde API",
+      "unavailableTitle": "Votre solde API est momentanément indisponible",
+      "unavailableDescription": "Nous n’avons pas pu le lire à l’instant. Rien n’a changé. Réessayez dans un moment."
+    },
+    "buy": {
+      "title": "Acheter du solde API",
+      "amountLabel": "Montant (dollars américains)",
+      "amountHelper": "Minimum {minimum}. Motir ajoute des frais, affichés ci-dessous avant le paiement.",
+      "previewReceive": "Solde API que vous recevez",
+      "previewFee": "Frais Motir",
+      "previewTotal": "Total à payer",
+      "continue": "Continuer vers le paiement",
+      "continuing": "Ouverture du paiement…",
+      "checkoutNote": "Vous payez sur la page sécurisée de Stripe.",
+      "errBelowMinimum": "L’achat minimum est de {minimum}.",
+      "errAboveMaximum": "C’est plus qu’un seul paiement ne peut l’être. Saisissez un montant plus petit.",
+      "errClosing": "Cette organisation est en cours de fermeture : il est impossible d’acheter du solde API.",
+      "errForbidden": "Seuls les propriétaires et les administrateurs de l’organisation peuvent acheter du solde API.",
+      "errSuspended": "Cette organisation est suspendue : il est impossible d’acheter du solde API.",
+      "errUnavailable": "L’achat de solde API n’est pas disponible pour le moment. Rien n’a été débité. Réessayez dans un moment."
+    },
+    "purchases": {
+      "title": "Achats",
+      "caption": "Achats de solde API, du plus récent au plus ancien",
+      "colDate": "Date",
+      "colAmount": "Montant",
+      "colFee": "Frais",
+      "colTotal": "Total",
+      "colStatus": "Statut",
+      "colPaid": "Payé le",
+      "status": {
+        "open": "En attente",
+        "paid": "Payé",
+        "expired": "Expiré"
+      },
+      "emptyTitle": "Aucun achat pour le moment",
+      "emptyDescription": "Lorsque vous achetez du solde API, il apparaît ici avec ses frais et son statut.",
+      "emptyAction": "Acheter du solde API",
+      "errorTitle": "Vos achats n’ont pas pu être chargés",
+      "errorDescription": "Il s’agit d’un problème de lecture, pas d’une liste vide. Réessayez.",
+      "loadMore": "Charger plus",
+      "pendingNote": "Votre paiement est en cours de confirmation. L’achat apparaît comme en attente jusqu’à ce que Stripe le confirme, puis votre solde API est mis à jour."
     }
   }
 }

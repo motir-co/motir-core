@@ -4351,7 +4351,8 @@
         "security": "Sicherheit",
         "usage": "Nutzung & Kosten",
         "fleet": "Flotte",
-        "billing": "Abrechnung & Pläne"
+        "billing": "Abrechnung & Pläne",
+        "apiKeys": "API-Schlüssel"
       },
       "fleet": {
         "breadcrumb": "{org} · Einstellungen",
@@ -19396,6 +19397,69 @@
       "seven_days": "Die App wird in 7 Tagen auf Motir gestoppt, am {date}.",
       "one_day": "Die App wird morgen auf Motir gestoppt, am {date}.",
       "stopped": "Die App wurde am {date} auf Motir gestoppt. Laden Sie den letzten Datenbankexport innerhalb von 30 Tagen herunter."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "Organisation · Abrechnung",
+    "title": "API-Schlüssel",
+    "lead": "API-Guthaben kaufen, Schlüssel für den eigenen Code erstellen und sehen, was jeder Schlüssel und jedes Modell verbraucht.",
+    "forbidden": {
+      "title": "Sie haben keinen Zugriff auf API-Schlüssel",
+      "description": "Nur Inhaber und Admins der Organisation können API-Guthaben kaufen und Schlüssel verwalten. Wenden Sie sich an einen Inhaber oder Admin, wenn Sie einen benötigen."
+    },
+    "suspended": {
+      "title": "Diese Organisation ist gesperrt.",
+      "description": "API-Guthaben kann nicht gekauft werden, und Schlüssel können nicht erstellt oder verwendet werden, bis die Sperre aufgehoben ist. Wenden Sie sich an den Support, wenn Sie einen Fehler vermuten."
+    },
+    "balance": {
+      "title": "API-Guthaben",
+      "caption": "US-Dollar · getrennt von den Credits von Motir AI",
+      "available": "Verfügbar für Ihre API-Schlüssel. Aufrufe verbrauchen es, während sie laufen.",
+      "zeroLead": "Aufrufe mit Ihren API-Schlüsseln werden von diesem Guthaben abgebucht.",
+      "zeroNoticeLead": "Noch kein API-Guthaben.",
+      "zeroNoticeBody": "Ihre Schlüssel können keine Aufrufe ausführen, bis Sie Guthaben kaufen.",
+      "zeroNoticeLink": "API-Guthaben kaufen",
+      "unavailableTitle": "Ihr API-Guthaben ist vorübergehend nicht verfügbar",
+      "unavailableDescription": "Wir konnten es gerade nicht lesen. Es hat sich nichts geändert. Versuchen Sie es in einem Moment erneut."
+    },
+    "buy": {
+      "title": "API-Guthaben kaufen",
+      "amountLabel": "Betrag (US-Dollar)",
+      "amountHelper": "Mindestens {minimum}. Motir erhebt eine Gebühr, die unten vor der Zahlung angezeigt wird.",
+      "previewReceive": "API-Guthaben, das Sie erhalten",
+      "previewFee": "Motir-Gebühr",
+      "previewTotal": "Gesamtbetrag",
+      "continue": "Weiter zur Kasse",
+      "continuing": "Kasse wird geöffnet …",
+      "checkoutNote": "Sie zahlen auf der sicheren Seite von Stripe.",
+      "errBelowMinimum": "Der kleinste Kauf beträgt {minimum}.",
+      "errAboveMaximum": "Das ist mehr, als eine Zahlung sein kann. Geben Sie einen kleineren Betrag ein.",
+      "errClosing": "Diese Organisation wird geschlossen, daher kann kein API-Guthaben gekauft werden.",
+      "errForbidden": "Nur Inhaber und Admins der Organisation können API-Guthaben kaufen.",
+      "errSuspended": "Diese Organisation ist gesperrt, daher kann kein API-Guthaben gekauft werden.",
+      "errUnavailable": "Der Kauf von API-Guthaben ist gerade nicht verfügbar. Es wurde nichts abgebucht. Versuchen Sie es in einem Moment erneut."
+    },
+    "purchases": {
+      "title": "Käufe",
+      "caption": "API-Guthaben-Käufe, neueste zuerst",
+      "colDate": "Datum",
+      "colAmount": "Betrag",
+      "colFee": "Gebühr",
+      "colTotal": "Gesamt",
+      "colStatus": "Status",
+      "colPaid": "Bezahlt",
+      "status": {
+        "open": "Ausstehend",
+        "paid": "Bezahlt",
+        "expired": "Abgelaufen"
+      },
+      "emptyTitle": "Noch keine Käufe",
+      "emptyDescription": "Wenn Sie API-Guthaben kaufen, erscheint der Kauf hier mit Gebühr und Status.",
+      "emptyAction": "API-Guthaben kaufen",
+      "errorTitle": "Ihre Käufe konnten nicht geladen werden",
+      "errorDescription": "Beim Lesen ist ein Fehler aufgetreten, es handelt sich nicht um eine leere Liste. Versuchen Sie es erneut.",
+      "loadMore": "Mehr laden",
+      "pendingNote": "Ihre Zahlung wird bestätigt. Der Kauf wird als ausstehend angezeigt, bis Stripe ihn bestätigt; danach wird Ihr API-Guthaben aktualisiert."
     }
   }
 }

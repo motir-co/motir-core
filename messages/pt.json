@@ -4351,7 +4351,8 @@
         "security": "Segurança",
         "usage": "Uso e custo",
         "fleet": "Frota",
-        "billing": "Faturamento e planos"
+        "billing": "Faturamento e planos",
+        "apiKeys": "Chaves de API"
       },
       "fleet": {
         "breadcrumb": "{org} · Configurações",
@@ -19396,6 +19397,69 @@
       "seven_days": "O aplicativo deixará de ser executado no Motir em 7 dias, em {date}.",
       "one_day": "O aplicativo deixará de ser executado no Motir amanhã, em {date}.",
       "stopped": "O aplicativo parou de ser executado no Motir em {date}. Baixe a exportação final do banco de dados em até 30 dias."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "Organização · Faturamento",
+    "title": "Chaves de API",
+    "lead": "Compre saldo de API, crie chaves para o seu próprio código e veja quanto cada chave e cada modelo gasta.",
+    "forbidden": {
+      "title": "Você não tem acesso às chaves de API",
+      "description": "Somente proprietários e administradores da organização podem comprar saldo de API e gerenciar chaves. Peça a um proprietário ou administrador se precisar de uma."
+    },
+    "suspended": {
+      "title": "Esta organização está suspensa.",
+      "description": "Não é possível comprar saldo de API nem criar ou usar chaves até que ela seja reativada. Entre em contato com o suporte se achar que é um engano."
+    },
+    "balance": {
+      "title": "Saldo de API",
+      "caption": "Dólares americanos · separado dos créditos do Motir AI",
+      "available": "Disponível para as suas chaves de API. As chamadas o consomem à medida que são executadas.",
+      "zeroLead": "As chamadas feitas com as suas chaves de API descontam deste saldo.",
+      "zeroNoticeLead": "Ainda não há saldo de API.",
+      "zeroNoticeBody": "As suas chaves não podem fazer chamadas até você comprar saldo.",
+      "zeroNoticeLink": "Comprar saldo de API",
+      "unavailableTitle": "O seu saldo de API está temporariamente indisponível",
+      "unavailableDescription": "Não foi possível lê-lo agora. Nada mudou. Tente novamente em instantes."
+    },
+    "buy": {
+      "title": "Comprar saldo de API",
+      "amountLabel": "Valor (dólares americanos)",
+      "amountHelper": "Mínimo de {minimum}. A Motir adiciona uma taxa, mostrada abaixo antes de você pagar.",
+      "previewReceive": "Saldo de API que você recebe",
+      "previewFee": "Taxa da Motir",
+      "previewTotal": "Total a pagar",
+      "continue": "Continuar para o pagamento",
+      "continuing": "Abrindo o pagamento…",
+      "checkoutNote": "Você paga na página segura da Stripe.",
+      "errBelowMinimum": "A menor compra é de {minimum}.",
+      "errAboveMaximum": "É mais do que um único pagamento pode ser. Informe um valor menor.",
+      "errClosing": "Esta organização está sendo encerrada, por isso não é possível comprar saldo de API.",
+      "errForbidden": "Somente proprietários e administradores da organização podem comprar saldo de API.",
+      "errSuspended": "Esta organização está suspensa, por isso não é possível comprar saldo de API.",
+      "errUnavailable": "A compra de saldo de API não está disponível agora. Nada foi cobrado. Tente novamente em instantes."
+    },
+    "purchases": {
+      "title": "Compras",
+      "caption": "Compras de saldo de API, da mais recente para a mais antiga",
+      "colDate": "Data",
+      "colAmount": "Valor",
+      "colFee": "Taxa",
+      "colTotal": "Total",
+      "colStatus": "Status",
+      "colPaid": "Pago em",
+      "status": {
+        "open": "Pendente",
+        "paid": "Paga",
+        "expired": "Expirada"
+      },
+      "emptyTitle": "Ainda não há compras",
+      "emptyDescription": "Quando você comprar saldo de API, a compra aparecerá aqui com a taxa e o status.",
+      "emptyAction": "Comprar saldo de API",
+      "errorTitle": "Não foi possível carregar as suas compras",
+      "errorDescription": "É um problema ao lê-las, não uma lista vazia. Tente novamente.",
+      "loadMore": "Carregar mais",
+      "pendingNote": "O seu pagamento está sendo confirmado. A compra aparece como pendente até a Stripe confirmá-la; depois o seu saldo de API é atualizado."
     }
   }
 }

@@ -4351,7 +4351,8 @@
         "security": "安全",
         "usage": "用量与费用",
         "fleet": "集群",
-        "billing": "账单与套餐"
+        "billing": "账单与套餐",
+        "apiKeys": "API 密钥"
       },
       "fleet": {
         "breadcrumb": "{org} · 设置",
@@ -19387,6 +19388,69 @@
       "seven_days": "该应用将在 7 天后（{date}）于 Motir 上停止运行。",
       "one_day": "该应用将于明天（{date}）在 Motir 上停止运行。",
       "stopped": "该应用已于 {date} 在 Motir 上停止运行。请在 30 天内下载最终数据库导出。"
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "组织 · 账单",
+    "title": "API 密钥",
+    "lead": "购买 API 余额，为您自己的代码创建密钥，并查看每个密钥和模型的花费。",
+    "forbidden": {
+      "title": "您无权访问 API 密钥",
+      "description": "只有组织所有者和管理员可以购买 API 余额和管理密钥。如有需要，请联系所有者或管理员。"
+    },
+    "suspended": {
+      "title": "此组织已被暂停。",
+      "description": "在恢复之前，无法购买 API 余额，也无法创建或使用密钥。如果您认为这是个错误，请联系支持团队。"
+    },
+    "balance": {
+      "title": "API 余额",
+      "caption": "美元 · 与 Motir AI 额度分开",
+      "available": "可供您的 API 密钥使用。调用运行时会不断消耗它。",
+      "zeroLead": "使用您的 API 密钥发起的调用会从此余额中扣除。",
+      "zeroNoticeLead": "还没有 API 余额。",
+      "zeroNoticeBody": "购买余额之前，您的密钥无法发起调用。",
+      "zeroNoticeLink": "购买 API 余额",
+      "unavailableTitle": "您的 API 余额暂时不可用",
+      "unavailableDescription": "我们刚才无法读取它。没有任何变化。请稍后再试。"
+    },
+    "buy": {
+      "title": "购买 API 余额",
+      "amountLabel": "金额（美元）",
+      "amountHelper": "最低 {minimum}。Motir 会加收手续费，付款前会显示在下方。",
+      "previewReceive": "您将获得的 API 余额",
+      "previewFee": "Motir 手续费",
+      "previewTotal": "应付总额",
+      "continue": "继续前往结账",
+      "continuing": "正在打开结账页面…",
+      "checkoutNote": "您将在 Stripe 的安全页面上付款。",
+      "errBelowMinimum": "最低购买金额为 {minimum}。",
+      "errAboveMaximum": "这超过了单次付款的上限。请输入较小的金额。",
+      "errClosing": "此组织正在关闭，因此无法购买 API 余额。",
+      "errForbidden": "只有组织所有者和管理员可以购买 API 余额。",
+      "errSuspended": "此组织已被暂停，因此无法购买 API 余额。",
+      "errUnavailable": "目前无法购买 API 余额。未产生任何扣款。请稍后再试。"
+    },
+    "purchases": {
+      "title": "购买记录",
+      "caption": "API 余额购买记录，最新的在前",
+      "colDate": "日期",
+      "colAmount": "金额",
+      "colFee": "手续费",
+      "colTotal": "合计",
+      "colStatus": "状态",
+      "colPaid": "付款日期",
+      "status": {
+        "open": "待处理",
+        "paid": "已付款",
+        "expired": "已过期"
+      },
+      "emptyTitle": "还没有购买记录",
+      "emptyDescription": "购买 API 余额后，它会连同手续费和状态显示在这里。",
+      "emptyAction": "购买 API 余额",
+      "errorTitle": "无法加载您的购买记录",
+      "errorDescription": "读取时出错，并不是空列表。请重试。",
+      "loadMore": "加载更多",
+      "pendingNote": "您的付款正在确认中。在 Stripe 确认之前，该购买显示为待处理，确认后您的 API 余额会更新。"
     }
   }
 }

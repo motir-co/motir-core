@@ -4351,7 +4351,8 @@
         "security": "Sicurezza",
         "usage": "Utilizzo e costi",
         "fleet": "Flotta",
-        "billing": "Fatturazione e piani"
+        "billing": "Fatturazione e piani",
+        "apiKeys": "Chiavi API"
       },
       "fleet": {
         "breadcrumb": "{org} · Impostazioni",
@@ -19396,6 +19397,69 @@
       "seven_days": "L’app verrà arrestata su Motir tra 7 giorni, il {date}.",
       "one_day": "L’app verrà arrestata su Motir domani, il {date}.",
       "stopped": "L’app è stata arrestata su Motir il {date}. Scarica l’esportazione finale del database entro 30 giorni."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "Organizzazione · Fatturazione",
+    "title": "Chiavi API",
+    "lead": "Acquista saldo API, crea chiavi per il tuo codice e vedi quanto spende ogni chiave e ogni modello.",
+    "forbidden": {
+      "title": "Non hai accesso alle chiavi API",
+      "description": "Solo i proprietari e gli amministratori dell’organizzazione possono acquistare saldo API e gestire le chiavi. Chiedi a un proprietario o a un amministratore se ne hai bisogno."
+    },
+    "suspended": {
+      "title": "Questa organizzazione è sospesa.",
+      "description": "Non è possibile acquistare saldo API né creare o usare chiavi finché non viene ripristinata. Contatta l’assistenza se pensi che sia un errore."
+    },
+    "balance": {
+      "title": "Saldo API",
+      "caption": "Dollari statunitensi · separato dai crediti Motir AI",
+      "available": "Disponibile per le tue chiavi API. Le chiamate lo riducono man mano che vengono eseguite.",
+      "zeroLead": "Le chiamate effettuate con le tue chiavi API attingono da questo saldo.",
+      "zeroNoticeLead": "Ancora nessun saldo API.",
+      "zeroNoticeBody": "Le tue chiavi non possono effettuare chiamate finché non ne acquisti un po’.",
+      "zeroNoticeLink": "Acquista saldo API",
+      "unavailableTitle": "Il tuo saldo API non è temporaneamente disponibile",
+      "unavailableDescription": "Non siamo riusciti a leggerlo adesso. Non è cambiato nulla. Riprova tra un momento."
+    },
+    "buy": {
+      "title": "Acquista saldo API",
+      "amountLabel": "Importo (dollari statunitensi)",
+      "amountHelper": "Minimo {minimum}. Motir aggiunge una commissione, mostrata qui sotto prima del pagamento.",
+      "previewReceive": "Saldo API che ricevi",
+      "previewFee": "Commissione Motir",
+      "previewTotal": "Totale da pagare",
+      "continue": "Continua al pagamento",
+      "continuing": "Apertura del pagamento…",
+      "checkoutNote": "Paghi sulla pagina sicura di Stripe.",
+      "errBelowMinimum": "L’acquisto minimo è di {minimum}.",
+      "errAboveMaximum": "È più di quanto possa essere un singolo pagamento. Inserisci un importo più piccolo.",
+      "errClosing": "Questa organizzazione sta per essere chiusa, quindi non è possibile acquistare saldo API.",
+      "errForbidden": "Solo i proprietari e gli amministratori dell’organizzazione possono acquistare saldo API.",
+      "errSuspended": "Questa organizzazione è sospesa, quindi non è possibile acquistare saldo API.",
+      "errUnavailable": "L’acquisto di saldo API non è disponibile al momento. Non è stato addebitato nulla. Riprova tra un momento."
+    },
+    "purchases": {
+      "title": "Acquisti",
+      "caption": "Acquisti di saldo API, dal più recente",
+      "colDate": "Data",
+      "colAmount": "Importo",
+      "colFee": "Commissione",
+      "colTotal": "Totale",
+      "colStatus": "Stato",
+      "colPaid": "Pagato il",
+      "status": {
+        "open": "In sospeso",
+        "paid": "Pagato",
+        "expired": "Scaduto"
+      },
+      "emptyTitle": "Ancora nessun acquisto",
+      "emptyDescription": "Quando acquisti saldo API compare qui con la sua commissione e il suo stato.",
+      "emptyAction": "Acquista saldo API",
+      "errorTitle": "Non è stato possibile caricare i tuoi acquisti",
+      "errorDescription": "È un problema di lettura, non un elenco vuoto. Riprova.",
+      "loadMore": "Carica altri",
+      "pendingNote": "Il tuo pagamento è in corso di conferma. L’acquisto risulta in sospeso finché Stripe non lo conferma, poi il tuo saldo API si aggiorna."
     }
   }
 }

@@ -4351,7 +4351,8 @@
         "security": "보안",
         "usage": "사용량 및 비용",
         "fleet": "플릿",
-        "billing": "결제 및 요금제"
+        "billing": "결제 및 요금제",
+        "apiKeys": "API 키"
       },
       "fleet": {
         "breadcrumb": "{org} · 설정",
@@ -19390,6 +19391,69 @@
       "seven_days": "앱은 7일 후인 {date}에 Motir에서 중지됩니다.",
       "one_day": "앱은 내일인 {date}에 Motir에서 중지됩니다.",
       "stopped": "앱이 {date}에 Motir에서 중지되었습니다. 최종 데이터베이스 내보내기를 30일 이내에 다운로드하세요."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "조직 · 결제",
+    "title": "API 키",
+    "lead": "API 잔액을 구매하고, 직접 작성한 코드용 키를 만들고, 각 키와 모델이 얼마를 쓰는지 확인하세요.",
+    "forbidden": {
+      "title": "API 키에 접근할 수 없습니다",
+      "description": "API 잔액 구매와 키 관리는 조직 소유자와 관리자만 할 수 있습니다. 필요하면 소유자나 관리자에게 요청하세요."
+    },
+    "suspended": {
+      "title": "이 조직은 정지되었습니다.",
+      "description": "정지가 해제될 때까지 API 잔액을 구매할 수 없고 키를 만들거나 사용할 수 없습니다. 오류라고 생각되면 지원팀에 문의하세요."
+    },
+    "balance": {
+      "title": "API 잔액",
+      "caption": "미국 달러 · Motir AI 크레딧과 별도",
+      "available": "API 키에서 사용할 수 있는 잔액입니다. 호출이 실행될 때마다 차감됩니다.",
+      "zeroLead": "API 키로 하는 호출은 이 잔액에서 차감됩니다.",
+      "zeroNoticeLead": "아직 API 잔액이 없습니다.",
+      "zeroNoticeBody": "잔액을 구매하기 전에는 키로 호출할 수 없습니다.",
+      "zeroNoticeLink": "API 잔액 구매",
+      "unavailableTitle": "API 잔액을 일시적으로 확인할 수 없습니다",
+      "unavailableDescription": "지금은 읽지 못했습니다. 달라진 것은 없습니다. 잠시 후 다시 시도하세요."
+    },
+    "buy": {
+      "title": "API 잔액 구매",
+      "amountLabel": "금액(미국 달러)",
+      "amountHelper": "최소 {minimum}. Motir 수수료가 추가되며, 결제 전에 아래에 표시됩니다.",
+      "previewReceive": "받게 되는 API 잔액",
+      "previewFee": "Motir 수수료",
+      "previewTotal": "총 결제 금액",
+      "continue": "결제 진행",
+      "continuing": "결제 페이지를 여는 중…",
+      "checkoutNote": "결제는 Stripe의 보안 페이지에서 진행됩니다.",
+      "errBelowMinimum": "최소 구매 금액은 {minimum}입니다.",
+      "errAboveMaximum": "한 번에 결제할 수 있는 금액을 초과했습니다. 더 작은 금액을 입력하세요.",
+      "errClosing": "이 조직은 폐쇄 중이라 API 잔액을 구매할 수 없습니다.",
+      "errForbidden": "API 잔액은 조직 소유자와 관리자만 구매할 수 있습니다.",
+      "errSuspended": "이 조직은 정지되어 API 잔액을 구매할 수 없습니다.",
+      "errUnavailable": "지금은 API 잔액을 구매할 수 없습니다. 청구된 금액은 없습니다. 잠시 후 다시 시도하세요."
+    },
+    "purchases": {
+      "title": "구매 내역",
+      "caption": "API 잔액 구매 내역(최신순)",
+      "colDate": "날짜",
+      "colAmount": "금액",
+      "colFee": "수수료",
+      "colTotal": "합계",
+      "colStatus": "상태",
+      "colPaid": "결제일",
+      "status": {
+        "open": "대기 중",
+        "paid": "결제됨",
+        "expired": "만료됨"
+      },
+      "emptyTitle": "아직 구매 내역이 없습니다",
+      "emptyDescription": "API 잔액을 구매하면 수수료와 상태와 함께 여기에 표시됩니다.",
+      "emptyAction": "API 잔액 구매",
+      "errorTitle": "구매 내역을 불러오지 못했습니다",
+      "errorDescription": "읽는 중 문제가 생겼으며 빈 목록이 아닙니다. 다시 시도하세요.",
+      "loadMore": "더 보기",
+      "pendingNote": "결제를 확인하는 중입니다. Stripe가 확인할 때까지 구매는 대기 중으로 표시되며, 확인되면 API 잔액이 업데이트됩니다."
     }
   }
 }
