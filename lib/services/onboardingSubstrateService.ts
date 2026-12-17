@@ -3,6 +3,7 @@ import { withWorkspaceContext, withWorkspaceServiceContext } from '@/lib/workspa
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { resolveOrganizationId } from '@/lib/github/resolveOrganizationId';
 import { githubInstallationService } from '@/lib/services/githubInstallationService';
+import { resolveProjectCodeContext } from '@/lib/ai/codeContext';
 import {
   ONBOARDING_SUBSTRATE_ITEM_CAP,
   type OnboardingSubstrate,
@@ -77,7 +78,7 @@ export async function readOnboardingSubstrate(
     withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
       workItemRepository.findByProject(projectId, { take: itemCap + 1 }, tx),
     ),
-    resolveConnectedRepos(ctx),
+    resolveConnectedRepos(projectId, ctx),
   ]);
 
   const itemCountTruncated = items.length > itemCap;
@@ -102,9 +103,30 @@ export async function readOnboardingSubstrate(
   };
 }
 
-/** The connection half — the organisation derived from the WORKSPACE row, never
- *  from a request, then the migrate gate's own resolution. */
-async function resolveConnectedRepos(ctx: { userId: string; workspaceId: string }) {
+/**
+ * The connection half.
+ *
+ * ⚠️ A PROJECT WITH ESTABLISHED REPOSITORIES READS ITS OWN SET (MOTIR-12922) —
+ * `resolveProjectCodeContext`, the very set the planner is given, so the banner,
+ * the poll and the verdict all talk about the same repositories. The
+ * organisation-wide read named repositories the project does not have, and it
+ * never contained a Motir-hosted repository (behind the shared provisioning
+ * installation, whose organisation is NULL), so the poll could not see that index
+ * land. A project with NO established repository keeps the organisation-wide
+ * read (MOTIR-8481): onboarding must still see code connected from a sibling
+ * workspace. The organisation is derived from the WORKSPACE row, never from a
+ * request.
+ */
+async function resolveConnectedRepos(
+  projectId: string,
+  ctx: { userId: string; workspaceId: string },
+) {
+  const own = await resolveProjectCodeContext({
+    userId: ctx.userId,
+    workspaceId: ctx.workspaceId,
+    projectId,
+  });
+  if (own) return own;
   const organizationId = await withWorkspaceContext(
     { userId: ctx.userId, workspaceId: ctx.workspaceId },
     (tx) => resolveOrganizationId(ctx.workspaceId, tx),
