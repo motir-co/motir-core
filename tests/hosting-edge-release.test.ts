@@ -29,7 +29,7 @@ describe('hosting-edge-deploy workflow', () => {
 
   it('deploys the image by digest, builds nothing and mints no credential', () => {
     expect(body).toContain('--image "${IMAGE}@${DIGEST}"');
-    expect(body).toContain('registry.fly.io/motir-hosting-edge');
+    expect(body).toContain('registry.fly.io/motir-edge');
     expect(body).toContain('FLY_API_TOKEN: ${{ secrets.FLY_EDGE_TOKEN }}');
     expect(body).not.toMatch(/build-push-action|flyctl tokens|--remote-only|--local-only/);
   });
