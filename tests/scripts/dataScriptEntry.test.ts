@@ -20,6 +20,7 @@ import { main as backfillBoards } from '@/scripts/backfill-default-boards';
 import { main as backfillCiState } from '@/scripts/backfill-work-item-ci-state';
 import { main as backfillFixReason } from '@/scripts/backfill-fix-reason';
 import { main as backfillAuthorFinished } from '@/scripts/backfill-plan-author-finished';
+import { main as repairContextRefs } from '@/scripts/repair-context-refs';
 import { main as backfillRunDiscrepancy } from '@/scripts/backfill-run-discrepancy-records';
 import { main as backfillAwsCosts } from '@/scripts/backfill-aws-costs';
 import { main as firstIndexPass } from '@/scripts/first-index-pass';
@@ -199,7 +200,7 @@ describe('runDataScriptEntry', () => {
 });
 
 describe('the script registry', () => {
-  it('names exactly the ten production data scripts', () => {
+  it('names exactly the eleven production data scripts', () => {
     expect(Object.keys(DATA_SCRIPTS)).toEqual([
       'backfill-boards',
       'backfill-ci-state',
@@ -211,6 +212,7 @@ describe('the script registry', () => {
       'first-index-pass',
       'report-open-pull-requests',
       'retire-hosted-mirrors',
+      'repair-context-refs',
     ]);
     expect(isDataScriptName('backfill-boards')).toBe(true);
     expect(isDataScriptName(undefined)).toBe(false);
@@ -233,6 +235,7 @@ describe('the script registry', () => {
     expect(pkg.scripts['codegraph:report-open-pull-requests']).toBe(
       `${entry} report-open-pull-requests`,
     );
+    expect(pkg.scripts['db:repair:context-refs']).toBe(`${entry} repair-context-refs`);
     expect(pkg.scripts['db:retire:hosted-mirrors']).toBe(`${entry} retire-hosted-mirrors`);
     expect(pkg.scripts['db:converge:ejected-cards']).toBe(`${entry} converge-unlanded-cards`);
     expect(pkg.scripts['build:data-script']).toBe('node scripts/build-data-script.mjs');
@@ -274,6 +277,7 @@ describe('the data scripts, run through loadDataScript', () => {
     expect((await DATA_SCRIPTS['backfill-aws-costs']()).main).toBe(backfillAwsCosts);
     expect((await DATA_SCRIPTS['first-index-pass']()).main).toBe(firstIndexPass);
     expect((await DATA_SCRIPTS['report-open-pull-requests']()).main).toBe(reportOpenPullRequests);
+    expect((await DATA_SCRIPTS['repair-context-refs']()).main).toBe(repairContextRefs);
   });
 
   it.each([
@@ -284,6 +288,7 @@ describe('the data scripts, run through loadDataScript', () => {
     ['backfill-run-discrepancy', '[backfill-run-discrepancy] done. Re-run without --dry-run'],
     ['backfill-aws-costs', '[backfill-aws-costs] done. Re-run without --dry-run'],
     ['first-index-pass', '[first-index-pass] done. Re-run without --dry-run'],
+    ['repair-context-refs', '[repair-context-refs] done. Re-run without --dry-run'],
   ] as const)('%s --dry-run sweeps an empty database and answers 0', async (name, done) => {
     capture();
     const script = await loadDataScript(name);
@@ -300,6 +305,7 @@ describe('the data scripts, run through loadDataScript', () => {
     'backfill-run-discrepancy',
     'backfill-aws-costs',
     'first-index-pass',
+    'repair-context-refs',
   ] as const)('%s refuses an unknown flag by throwing', async (name) => {
     const script = await loadDataScript(name);
     await expect(script.main(['--apply'])).rejects.toThrow('unknown argument: --apply');

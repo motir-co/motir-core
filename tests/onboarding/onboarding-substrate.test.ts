@@ -12,6 +12,7 @@ import { randomInt, randomToken } from '../helpers/random';
 import { usersService } from '@/lib/services/usersService';
 import { workspacesService } from '@/lib/services/workspacesService';
 import { projectsService } from '@/lib/services/projectsService';
+import { linkProjectRepo } from '../helpers/projectRepoLink';
 
 // THE ONBOARDING SUBSTRATE READ (Story MOTIR-4753 · MOTIR-4756), against a REAL
 // Postgres (the motir-core convention) — every signal it composes is a genuine
@@ -356,6 +357,97 @@ describe('readOnboardingSubstrate', () => {
       expect(
         (await readOnboardingSubstrate(b.projectId, b.ctx)).repositories.map((r) => r.ref),
       ).toEqual([b.ref]);
+    });
+  });
+  // MOTIR-12922 — a project with established repositories reads ITS OWN set, the
+  // one the planner is given; only a project with none keeps the organisation read.
+  describe('the PROJECT tier (MOTIR-12922)', () => {
+    beforeEach(async () => {
+      await adminDb.githubInstallation.deleteMany({});
+    });
+
+    /** A mirrored repo in the fixture's workspace, optionally on the shared
+     *  provisioning installation (workspaceId NULL) — a Motir-hosted repository. */
+    async function seedMirror(fx: WorkItemFixture, name: string, hosted: boolean) {
+      const rand = randomToken(6);
+      const inst = await adminDb.githubInstallation.create({
+        data: {
+          installationId: `inst-${rand}`,
+          workspaceId: hosted ? null : fx.workspaceId,
+          organizationId: null,
+          accountLogin: hosted ? 'motir-hosted' : 'acme',
+          accountType: 'Organization',
+        },
+      });
+      const repo = await adminDb.githubRepo.create({
+        data: {
+          installationId: inst.id,
+          workspaceId: fx.workspaceId,
+          organizationId: fx.workspace.organizationId,
+          repoId: `repo-${rand}`,
+          owner: hosted ? 'motir-hosted' : 'acme',
+          name,
+          defaultBranch: 'main',
+          archived: false,
+        },
+      });
+      return repo;
+    }
+
+    it('names only the project’s repositories, not the rest of the organisation’s (criteria 1, 4)', async () => {
+      const fx = await makeWorkItemFixture();
+      await seedConnectedRepo(fx, 'acme', 'unrelated-one');
+      await seedConnectedRepo(fx, 'acme', 'unrelated-two');
+      const mine = await seedMirror(fx, 'mine', false);
+      await linkProjectRepo({
+        workspaceId: fx.workspaceId,
+        projectId: fx.projectId,
+        githubRepoId: mine.id,
+        name: 'mine',
+      });
+      expect((await read(fx)).repositories).toEqual([{ ref: 'acme/mine', indexed: false }]);
+    });
+
+    it('a Motir-hosted repository behind the provisioning installation is seen, and its index ends the wait (criterion 2)', async () => {
+      const fx = await makeWorkItemFixture();
+      const hosted = await seedMirror(fx, 'zzz-support-tool', true);
+      await linkProjectRepo({
+        workspaceId: fx.workspaceId,
+        projectId: fx.projectId,
+        githubRepoId: hosted.id,
+        name: 'zzz-support-tool',
+      });
+      const before = await read(fx);
+      expect(before.repositories).toEqual([
+        { ref: 'motir-hosted/zzz-support-tool', indexed: false },
+      ]);
+      expect(before.repositoryIndexed).toBe(false);
+      await seedSucceededIndexJob(fx, 'motir-hosted/zzz-support-tool');
+      const after = await read(fx);
+      expect(after.repositories).toEqual([{ ref: 'motir-hosted/zzz-support-tool', indexed: true }]);
+      expect(after.repositoryIndexed).toBe(true);
+    });
+
+    it('an indexed organisation repository that is not the project’s does not end the wait (criterion 3)', async () => {
+      const fx = await makeWorkItemFixture();
+      const other = await seedConnectedRepo(fx, 'acme', 'unrelated');
+      const mine = await seedMirror(fx, 'mine', false);
+      await linkProjectRepo({
+        workspaceId: fx.workspaceId,
+        projectId: fx.projectId,
+        githubRepoId: mine.id,
+        name: 'mine',
+      });
+      await seedSucceededIndexJob(fx, other);
+      const substrate = await read(fx);
+      expect(substrate.repositoryIndexed).toBe(false);
+      expect(substrate.repositories.map((r) => r.ref)).toEqual(['acme/mine']);
+    });
+
+    it('a project with no established repository still sees the organisation’s (criterion 5)', async () => {
+      const fx = await makeWorkItemFixture();
+      await seedConnectedRepo(fx, 'acme', 'org-wide');
+      expect((await read(fx)).repositories).toEqual([{ ref: 'acme/org-wide', indexed: false }]);
     });
   });
 });

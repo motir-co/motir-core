@@ -5754,6 +5754,24 @@ export const workItemRepository = {
   },
 
   /**
+   * The bodies in one workspace that have a bullet opening with a backtick followed by
+   * a link bracket or a second backtick — the first characters of a context ref the
+   * renderer wrapped a second time (MOTIR-12921). A coarse pre-filter: the caller decides
+   * which of them are damaged, so a body that only looks like one costs a read and no write.
+   */
+  async listBodiesWithWrappedRefOpening(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<Array<{ id: string; identifier: string; descriptionMd: string }>> {
+    return tx.$queryRaw<Array<{ id: string; identifier: string; descriptionMd: string }>>`
+      SELECT w."id", w."identifier", w."descriptionMd"
+        FROM "work_item" w
+        WHERE w."workspaceId" = ${workspaceId}
+          AND w."descriptionMd" ~ E'(^|\\n)[ \\t]*[-*+][ \\t]+\\x60[\\x60[]'
+        ORDER BY w."id"`;
+  },
+
+  /**
    * Patch a work item. Required `tx`. The triggers re-validate on a
    * parentId/kind change (and reject re-parent cycles); a missing row yields
    * a typed not-found error.
