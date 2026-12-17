@@ -109,6 +109,38 @@ describe('renderSections — hostile input', () => {
   });
 });
 
+describe('renderSections — branches of the list and value writers', () => {
+  const base = fixture('task', 'code');
+
+  it('a fence line of the other marker inside a fence does not close it', () => {
+    const out = renderSections('task', 'code', {
+      ...base,
+      framing: '~~~\n```\n## still fenced\n~~~\n## closed now',
+    });
+    expect(out).toContain('~~~\n```\n## still fenced\n~~~');
+    expect(out).toContain('\\## closed now');
+  });
+
+  it('indents the continuation lines of a multi-line why and leaves a blank one empty', () => {
+    const out = renderSections('task', 'code', {
+      ...base,
+      contextRefs: [{ ref: 'lib/a.ts', why: 'first\n\nsecond' }],
+    });
+    expect(out).toContain('- `lib/a.ts` — first\n\n  second');
+  });
+
+  it('writes the quote a person gave, and an otherSections heading with no body', () => {
+    const choice = fixture('task', 'choice');
+    const out = renderSections('task', 'choice', {
+      ...choice,
+      why: { situation: 'two_workflows', youSaid: ' split it ', evidence: 'It forks.' },
+      otherSections: [{ heading: 'Empty one', body: '  ' }],
+    });
+    expect(out).toContain('**You said:** "split it"');
+    expect(out).toMatch(/## Empty one$/m);
+  });
+});
+
 describe('renderSections — shape', () => {
   const base = fixture('task', 'code');
 
