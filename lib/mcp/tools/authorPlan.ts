@@ -522,6 +522,26 @@ const proposedFieldsSchema = z
           'name with an owner (`/`) or whitespace. Settled at the append: no correction door ' +
           're-declares it, and approve writes it onto the created card.',
       ),
+    hostingChoice: z
+      .object({
+        repository: z.string().describe('The BARE name of the Motir repository the choice is for.'),
+        target: z.string().describe('`serverless`, `fly` or `aws`.'),
+        useCase: z.string().describe('What the app is for.'),
+        size: z.string().describe('How big the app is.'),
+        shape: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('Only on `aws`: `function` or `container`.'),
+      })
+      .optional()
+      .describe(
+        'The hosting target YOU chose for a Motir repository, from its use case and size — no ' +
+          'decision card. On the `init` card it must name the repository that card creates, and ' +
+          'creating the repository saves it; on a card that builds in a Motir repo that already ' +
+          'exists with no target, approving the plan saves it. Declining saves nothing. Settled at ' +
+          'the append: no correction door re-declares it.',
+      ),
   })
   .describe('The proposed item’s fields. Required on an `add`, ignored otherwise.');
 

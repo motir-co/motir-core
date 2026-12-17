@@ -1,6 +1,13 @@
 import type { ProjectRepoDto, ProjectRepoRoleDto } from '@/lib/dto/projectRepos';
-import { RepoEstablishBusyError, RepoExistsWithOtherSpecError } from '@/lib/projectRepos/errors';
-import { SEED_SOURCE_INITIALISED } from '@/lib/projectRepos/vocabulary';
+import {
+  ProjectRepoHostingTargetFixedError,
+  ProjectRepoInvalidFieldError,
+  ProjectRepoNotMotirHostedError,
+  RepoEstablishBusyError,
+  RepoExistsWithOtherSpecError,
+} from '@/lib/projectRepos/errors';
+import { hostingValuesProblem, type HostingValues } from '@/lib/projectRepos/hostingChoice';
+import { SEED_SOURCE_INITIALISED, isOrganizationSeedSource } from '@/lib/projectRepos/vocabulary';
 import {
   projectRepoProvisioningService,
   type EstablishRowOutcome,
@@ -51,6 +58,13 @@ export interface CreateProjectRepositoryArgs {
   /** A seed-registry key. OMITTED means an EMPTY base (`SEED_SOURCE_INITIALISED`),
    *  never the role's default starter. */
   starterKey?: string;
+  /**
+   * Where the repository's app runs (MOTIR-12927) — the planner's choice, saved
+   * through `setHosting` when the repository is created. OMITTED leaves the target
+   * empty. Refused for a customer repository, and for a repository that already
+   * runs on a DIFFERENT target; the same values again write nothing.
+   */
+  hosting?: HostingValues;
 }
 
 export interface CreateProjectRepositoryResult {
@@ -90,6 +104,15 @@ export const projectRepoCreationService = {
     // must be expressible.
     const seedSource = args.starterKey?.trim() || SEED_SOURCE_INITIALISED;
 
+    // Hosting values are judged BEFORE anything is appended, so a refused call
+    // leaves no row behind (MOTIR-12927).
+    if (args.hosting) {
+      const problem = hostingValuesProblem(args.hosting);
+      if (problem !== null) throw new ProjectRepoInvalidFieldError('hosting', problem);
+      // A customer repository is the organisation's own: Motir does not host it.
+      if (isOrganizationSeedSource(seedSource)) throw new ProjectRepoNotMotirHostedError(args.name);
+    }
+
     const rows = await projectRepoSetService.listByProject(project.id, ctx);
     // CASE-INSENSITIVE, as the host treats repository names and as `addRow`'s own
     // collision guard does; the unique index only catches the exact duplicate.
@@ -110,13 +133,29 @@ export const projectRepoCreationService = {
       }
     }
 
-    const row =
+    if (
+      args.hosting &&
+      existing?.hostingTarget != null &&
+      existing.hostingTarget !== args.hosting.target
+    ) {
+      throw new ProjectRepoHostingTargetFixedError(
+        existing.id,
+        existing.hostingTarget,
+        args.hosting.target,
+      );
+    }
+
+    let row =
       existing ??
       (await projectRepoSetService.addRow(
         project.id,
         { name: args.name, role: args.role, seedSource },
         ctx,
       ));
+
+    // Saved before the establish pass, on the row that exists either way; the same
+    // values again are `setHosting`'s own no-op.
+    if (args.hosting) row = await projectRepoSetService.setHosting(row.id, args.hosting, ctx);
 
     const result = await projectRepoProvisioningService.establishSet(project.id, ctx, {
       rowId: row.id,

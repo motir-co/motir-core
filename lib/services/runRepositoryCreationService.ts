@@ -10,6 +10,7 @@ import {
 import { projectsService } from '@/lib/services/projectsService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { WorkItemNotFoundError } from '@/lib/workItems/errors';
+import { readStoredHosting, type HostingValues } from '@/lib/projectRepos/hostingChoice';
 import { isInitCard } from '@/lib/workItems/initCard';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
@@ -51,6 +52,9 @@ export interface RunRepositoryRequest {
   role: ProjectRepoRoleDto;
   /** A seed-registry key; omitted means an EMPTY base. */
   starterKey?: string;
+  /** Where the app runs. Omitted, the hosting choice the plan stored on the init
+   *  card is used (MOTIR-12927), so the CLI need not carry it. */
+  hosting?: HostingValues;
 }
 
 /**
@@ -128,9 +132,12 @@ export const runRepositoryCreationService = {
     const leg = await dispatchRunService.findOpenLegOnRun(runId, item.id, ctx);
     if (!leg) throw new UnknownDispatchRunCardError(key);
 
-    const declared = await withWorkspaceContext(
+    const { declared, storedHosting } = await withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId, projectId: item.projectId },
-      (tx) => workItemRepository.findInitRepositoryName(item.id, tx),
+      async (tx) => ({
+        declared: await workItemRepository.findInitRepositoryName(item.id, tx),
+        storedHosting: await workItemRepository.findInitHosting(item.id, tx),
+      }),
     );
     if (!isInitCard({ subject: item.subject, initRepositoryName: declared })) {
       throw new RunCardNotInitCardError(key);
@@ -140,12 +147,15 @@ export const runRepositoryCreationService = {
       throw new RunRepositoryNameMismatchError(key, declared, name);
     }
 
+    // The request's own values win; otherwise the plan's choice stored on the card.
+    const hosting = request.hosting ?? readStoredHosting(storedHosting) ?? undefined;
     return projectRepoCreationService.createProjectRepositoryFromStarter(
       {
         projectKey: project.identifier,
         name,
         role: request.role,
         ...(request.starterKey !== undefined ? { starterKey: request.starterKey } : {}),
+        ...(hosting ? { hosting } : {}),
       },
       ctx,
     );

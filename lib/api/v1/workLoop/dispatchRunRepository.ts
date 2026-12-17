@@ -25,6 +25,17 @@ export const dispatchRunRepositoryBodySchema = z
     /** A starter (seed-registry) key. OMITTED means an EMPTY base, never the role's
      *  default starter; a blank one is refused rather than read as omitted. */
     starterKey: z.string().trim().min(1).optional(),
+    /** Where the app runs (MOTIR-12927). OMITTED, the hosting choice the plan stored on
+     *  the init card is saved; when neither exists the target is left empty. */
+    hosting: z
+      .object({
+        target: z.string().trim().min(1),
+        useCase: z.string().trim().min(1),
+        size: z.string().trim().min(1),
+        shape: z.string().trim().min(1).nullable().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type V1DispatchRunRepositoryBody = z.infer<typeof dispatchRunRepositoryBodySchema>;
