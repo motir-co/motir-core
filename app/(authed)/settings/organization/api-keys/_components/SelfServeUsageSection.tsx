@@ -178,8 +178,8 @@ function Body({
         className="flex flex-col gap-2"
         data-testid="usage-loading"
       >
-        <div className="h-8 w-full animate-pulse rounded-(--radius-control) bg-(--el-muted)" />
-        <div className="h-8 w-full animate-pulse rounded-(--radius-control) bg-(--el-muted)" />
+        <div className="h-(--height-control-32) w-full animate-pulse rounded-(--radius-control) bg-(--el-muted)" />
+        <div className="h-(--height-control-32) w-full animate-pulse rounded-(--radius-control) bg-(--el-muted)" />
       </div>
     );
   }
