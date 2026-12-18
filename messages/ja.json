@@ -4351,7 +4351,8 @@
         "security": "セキュリティ",
         "usage": "使用量とコスト",
         "fleet": "フリート",
-        "billing": "請求とプラン"
+        "billing": "請求とプラン",
+        "apiKeys": "API キー"
       },
       "fleet": {
         "breadcrumb": "{org} · 設定",
@@ -11908,7 +11909,8 @@
             "suspend": "組織を停止",
             "reactivate": "組織を再有効化",
             "kill_switch_off": "キルスイッチをオフにしました",
-            "kill_switch_on": "キルスイッチをオンに戻しました"
+            "kill_switch_on": "キルスイッチをオンに戻しました",
+            "selfserve_keys_revoke": "組織のセルフサービスAPIキーの取り消しを再試行しました"
           },
           "ai": {
             "planner_model": {
@@ -13931,7 +13933,8 @@
         "CONFLICT": "クレジットサービスが以前の操作との競合として拒否しました。再読み込みしてもう一度お試しください。",
         "REJECTED": "クレジットサービスが拒否しました。金額またはプランを確認して、もう一度お試しください。",
         "CREDIT_SERVICE_UNREACHABLE": "クレジットサービスに接続できませんでした。何も付与されず、何も記録されていません。しばらくしてからもう一度お試しください。",
-        "UNKNOWN_KEY": "そのスイッチはもう存在しません。ページを再読み込みしてください。"
+        "UNKNOWN_KEY": "そのスイッチはもう存在しません。ページを再読み込みしてください。",
+        "KEYS_REVOKE_FAILED": "組織のセルフサービスAPIキーを取り消せませんでした。まだ使える可能性があります。"
       },
       "credits": {
         "title": "クレジットとプラン",
@@ -14053,6 +14056,16 @@
         "open": "監査ログで開く",
         "empty": "この組織で何かを変更したオペレーターはまだいません。",
         "noReason": "理由の記録なし"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, other {セルフサービスAPIキーを#件取り消しました。}}",
+        "revokedZero": "セルフサービスAPIキーを0件取り消しました。組織に有効なキーはありませんでした。",
+        "failed": "組織は停止しましたが、セルフサービスAPIキーを取り消せませんでした。まだ使える可能性があります。",
+        "retrying": "組織のセルフサービスAPIキーを取り消しています…",
+        "retried": "{count, plural, other {再試行しました。セルフサービスAPIキーを#件取り消しました。}}",
+        "failedAgain": "組織のセルフサービスAPIキーをやはり取り消せませんでした。まだ使える可能性があります。",
+        "retry": "キーの取り消しを再試行",
+        "retryPending": "再試行中…"
       }
     },
     "audit": {
@@ -19381,6 +19394,201 @@
       "seven_days": "アプリは 7 日後の {date} に Motir で停止します。",
       "one_day": "アプリは明日 {date} に Motir で停止します。",
       "stopped": "アプリは {date} に Motir で停止しました。最終データベースエクスポートを 30 日以内にダウンロードしてください。"
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "組織 · 請求",
+    "title": "API キー",
+    "lead": "API 残高を購入し、ご自身のコード用のキーを作成して、各キーとモデルの利用額を確認できます。",
+    "forbidden": {
+      "title": "API キーへのアクセス権がありません",
+      "description": "API 残高の購入とキーの管理ができるのは、組織のオーナーと管理者だけです。必要な場合はオーナーまたは管理者に依頼してください。"
+    },
+    "suspended": {
+      "title": "この組織は停止されています。",
+      "description": "停止が解除されるまで、API 残高の購入、キーの作成と使用はできません。誤りだと思われる場合はサポートにお問い合わせください。"
+    },
+    "balance": {
+      "title": "API 残高",
+      "caption": "米ドル · Motir AI クレジットとは別",
+      "available": "API キーで利用できる残高です。呼び出しのたびに減っていきます。",
+      "zeroLead": "API キーでの呼び出しは、この残高から差し引かれます。",
+      "zeroNoticeLead": "API 残高はまだありません。",
+      "zeroNoticeBody": "残高を購入するまで、キーで呼び出しを行えません。",
+      "zeroNoticeLink": "API 残高を購入",
+      "unavailableTitle": "API 残高を一時的に表示できません",
+      "unavailableDescription": "今は読み取れませんでした。何も変更されていません。しばらくしてからもう一度お試しください。"
+    },
+    "buy": {
+      "title": "API 残高を購入",
+      "amountLabel": "金額（米ドル）",
+      "amountHelper": "最低 {minimum}。Motir の手数料が加算され、お支払い前に下に表示されます。",
+      "previewReceive": "受け取る API 残高",
+      "previewFee": "Motir 手数料",
+      "previewTotal": "お支払い合計",
+      "continue": "チェックアウトに進む",
+      "continuing": "チェックアウトを開いています…",
+      "checkoutNote": "お支払いは Stripe の安全なページで行います。",
+      "errBelowMinimum": "最小の購入額は {minimum} です。",
+      "errAboveMaximum": "1 回のお支払いの上限を超えています。より小さい金額を入力してください。",
+      "errClosing": "この組織は閉鎖中のため、API 残高を購入できません。",
+      "errForbidden": "API 残高を購入できるのは、組織のオーナーと管理者だけです。",
+      "errSuspended": "この組織は停止されているため、API 残高を購入できません。",
+      "errUnavailable": "現在、API 残高を購入できません。請求は行われていません。しばらくしてからもう一度お試しください。"
+    },
+    "purchases": {
+      "title": "購入履歴",
+      "caption": "API 残高の購入履歴（新しい順）",
+      "colDate": "日付",
+      "colAmount": "金額",
+      "colFee": "手数料",
+      "colTotal": "合計",
+      "colStatus": "ステータス",
+      "colPaid": "支払日",
+      "status": {
+        "open": "保留中",
+        "paid": "支払い済み",
+        "expired": "期限切れ"
+      },
+      "emptyTitle": "購入履歴はまだありません",
+      "emptyDescription": "API 残高を購入すると、手数料とステータスとともにここに表示されます。",
+      "emptyAction": "API 残高を購入",
+      "errorTitle": "購入履歴を読み込めませんでした",
+      "errorDescription": "読み取りの問題であり、空のリストではありません。もう一度お試しください。",
+      "loadMore": "さらに読み込む",
+      "pendingNote": "お支払いを確認中です。Stripe が確認するまで購入は保留中と表示され、確認後に API 残高が更新されます。"
+    },
+    "keys": {
+      "title": "キー",
+      "note": "キーを使うと、お客様自身のコードからモデルを呼び出せます。呼び出しはAPI残高から差し引かれます。",
+      "suspended": "この組織は停止されているため、停止が解除されるまでキーの作成、一覧表示、無効化はできません。",
+      "notAvailable": "このデプロイではAPIキーを利用できません。ここでは作成も一覧表示もできません。",
+      "mint": {
+        "title": "キーを作成",
+        "nameLabel": "名前",
+        "namePlaceholder": "例: ci-bot",
+        "nameHelp": "1〜{max}文字。キー一覧に表示されます。",
+        "nameError": "名前は必須です（{max}文字まで）。",
+        "expiresLabel": "有効期限（任意）",
+        "expiresHelp": "空欄の場合は期限なしです。",
+        "expiresError": "過ぎていない日付を選んでください。",
+        "quotaLabel": "利用上限（任意）",
+        "quotaPlaceholder": "上限なし",
+        "quotaHelp": "米ドル。この金額に達するとキーは停止します。",
+        "quotaError": "0より大きい金額を入力するか、空欄のままにしてください。",
+        "modelsLegend": "許可するモデル（任意）",
+        "modelsHelp": "すべて未選択のままにすると、すべてのセルフサービスモデルが使えます。",
+        "modelsUnavailable": "モデル一覧は現在利用できません。名前だけでキーを作成することはでき、すべてのモデルを使えるキーになります。",
+        "priceTokens": "入力 {input}・出力 {output}（100万トークンあたり）",
+        "priceFree": "無料",
+        "priceUnit": "{unit}あたり {amount}",
+        "unit": {
+          "image": "画像",
+          "character": "文字",
+          "second": "秒"
+        },
+        "capReached": "この組織はすでに保持できる有効なキーの上限に達しています。別のキーを作成するには、どれか1つを無効にしてください。キーは作成されませんでした。",
+        "errForbidden": "キーを作成できるのは組織のオーナーと管理者のみです。キーは作成されませんでした。",
+        "errSuspended": "この組織は停止されているため、キーは作成されませんでした。",
+        "errNotAvailable": "このデプロイではAPIキーを利用できません。キーは作成されませんでした。",
+        "errInvalid": "受け付けられない値があります。確認してもう一度お試しください。キーは作成されませんでした。",
+        "errUnavailable": "キーサービスに接続できませんでした。キーは作成されませんでした。しばらくしてからもう一度お試しください。",
+        "errFailed": "キーは作成されませんでした。何も変更されていません。もう一度お試しください。",
+        "create": "キーを作成",
+        "creating": "作成中…"
+      },
+      "reveal": {
+        "title": "新しいキーをコピーしてください",
+        "warning": "キーが表示されるのはこの1回だけです。今すぐコピーして、安全な場所に保管してください。再表示はできず、このウィンドウを閉じても保存されません。",
+        "label": "新しいキー",
+        "copy": "キーをコピー",
+        "copied": "コピーしました",
+        "copiedLive": "キーをクリップボードにコピーしました。",
+        "copyFailed": "キーをコピーできませんでした。選択して手動でコピーしてください。",
+        "done": "保存しました"
+      },
+      "list": {
+        "title": "お客様のキー",
+        "caption": "この組織のセルフサービスAPIキー",
+        "colName": "名前",
+        "colStatus": "ステータス",
+        "colCreated": "作成日",
+        "colLastUsed": "最終使用",
+        "colExpires": "有効期限",
+        "colModels": "モデル",
+        "colQuota": "使用済み／付与済みクォータ",
+        "colQuotaNote": "キーの全期間",
+        "colSpend30": "利用額（過去30日間）",
+        "colActions": "操作",
+        "status": {
+          "active": "有効",
+          "revoked": "無効化済み",
+          "expired": "期限切れ"
+        },
+        "never": "なし",
+        "noExpiry": "期限なし",
+        "allModels": "すべてのモデル",
+        "modelCount": "{count, plural, other {#個のモデル}}",
+        "modelGone": "利用不可になりました",
+        "quotaOf": "{granted}中 {used}",
+        "quotaNoLimit": "{used}・上限なし",
+        "unavailable": "利用不可",
+        "spendUnavailable": "利用額を現在取得できないため、使用済みクォータと過去30日間は0.00ドルではなく「利用不可」と表示されます。キーは引き続き使えます。",
+        "emptyTitle": "キーはまだありません",
+        "emptyDescription": "上のフォームでキーを作成すると、API残高でモデルを呼び出せます。",
+        "errorTitle": "キーを読み込めませんでした",
+        "errorDescription": "読み込み中にエラーが発生しました。一覧が空なのではありません。もう一度お試しください。"
+      },
+      "revoke": {
+        "row": "無効化",
+        "rowAria": "{name}を無効化",
+        "title": "「{name}」を無効化しますか？",
+        "body": "このキーを使った呼び出しはただちに動作しなくなります。無効化は元に戻せません。新しいキーはいつでも作成できます。",
+        "cancel": "キャンセル",
+        "confirm": "キーを無効化",
+        "pending": "無効化中…",
+        "errForbidden": "キーを無効化できるのは組織のオーナーと管理者のみです。何も変更されていません。",
+        "errSuspended": "この組織は停止されています。何も変更されていません。",
+        "errNotFound": "このキーは組織の一覧にもうありません。何も変更されていません。",
+        "errNotAvailable": "このデプロイではAPIキーを利用できません。何も変更されていません。",
+        "errFailed": "キーは無効化されませんでした。何も変更されていません。もう一度お試しください。"
+      }
+    },
+    "usage": {
+      "title": "利用状況",
+      "range": {
+        "startLabel": "開始日",
+        "endLabel": "終了日",
+        "apply": "適用",
+        "applying": "読み込み中…",
+        "help": "UTCの日単位で、両端の日を含みます。初期表示は直近30日間で、キー一覧と同じ期間です。",
+        "invalid": "開始日と終了日の両方を入力してください。",
+        "tooLong": "期間は最大366日までです。",
+        "startAfterEnd": "開始日は終了日以前にしてください。",
+        "endInFuture": "終了日は今日より後にできません。"
+      },
+      "loading": "利用状況を読み込み中",
+      "emptyTitle": "この期間の利用はありません",
+      "emptyDescription": "この期間にキーで行われた呼び出しがここに表示されます。",
+      "unavailableTitle": "利用状況は現在利用できません",
+      "unavailableDescription": "現在は利用額を取得できないため、0.00ドルではなく何も表示していません。キーは引き続き使えます。",
+      "errorTitle": "利用状況を読み込めませんでした",
+      "errorDescription": "読み込み中にエラーが発生しました。利用がゼロなのではありません。もう一度お試しください。",
+      "retry": "再試行",
+      "refused": {
+        "forbidden": "利用状況を確認できるのは組織のオーナーと管理者のみです。",
+        "suspended": "この組織は停止されているため、利用状況は表示されません。",
+        "unavailable": "このデプロイでは利用状況を利用できません。"
+      },
+      "perKey": "キーごとの利用額",
+      "perModel": "モデルごとの利用額",
+      "colKey": "キー",
+      "colModel": "モデル",
+      "colCalls": "呼び出し回数",
+      "colSpend": "利用額",
+      "total": "合計",
+      "revokedKeyLabel": "キー {id}",
+      "revokedPill": "無効化済み"
     }
   }
 }

@@ -4351,7 +4351,8 @@
         "security": "Segurança",
         "usage": "Uso e custo",
         "fleet": "Frota",
-        "billing": "Faturamento e planos"
+        "billing": "Faturamento e planos",
+        "apiKeys": "Chaves de API"
       },
       "fleet": {
         "breadcrumb": "{org} · Configurações",
@@ -11911,7 +11912,8 @@
             "suspend": "Suspendeu a organização",
             "reactivate": "Reativou a organização",
             "kill_switch_off": "Desligou um kill switch",
-            "kill_switch_on": "Religou um kill switch"
+            "kill_switch_on": "Religou um kill switch",
+            "selfserve_keys_revoke": "Nova tentativa de revogar as chaves de API de autoatendimento da organização"
           },
           "ai": {
             "planner_model": {
@@ -13934,7 +13936,8 @@
         "CONFLICT": "O serviço de créditos recusou por conflito com uma ação anterior. Recarregue e tente novamente.",
         "REJECTED": "O serviço de créditos recusou. Verifique o valor ou o plano e tente novamente.",
         "CREDIT_SERVICE_UNREACHABLE": "Não foi possível acessar o serviço de créditos. Nada foi concedido e nada foi registrado. Tente novamente em instantes.",
-        "UNKNOWN_KEY": "Esse switch não existe mais. Recarregue a página."
+        "UNKNOWN_KEY": "Esse switch não existe mais. Recarregue a página.",
+        "KEYS_REVOKE_FAILED": "Não foi possível revogar as chaves de API de autoatendimento da organização. Elas ainda podem funcionar."
       },
       "credits": {
         "title": "Créditos e plano",
@@ -14056,6 +14059,16 @@
         "open": "Abrir no log de auditoria",
         "empty": "Nenhum operador alterou nada nesta organização ainda.",
         "noReason": "Nenhum motivo registrado"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {# chave de API de autoatendimento foi revogada.} other {# chaves de API de autoatendimento foram revogadas.}}",
+        "revokedZero": "0 chaves de API de autoatendimento revogadas. A organização não tinha nenhuma ativa.",
+        "failed": "Organização suspensa, mas não foi possível revogar as chaves de API de autoatendimento dela. Elas ainda podem funcionar.",
+        "retrying": "Revogando as chaves de API de autoatendimento da organização…",
+        "retried": "{count, plural, one {Nova tentativa: # chave de API de autoatendimento foi revogada.} other {Nova tentativa: # chaves de API de autoatendimento foram revogadas.}}",
+        "failedAgain": "Ainda não foi possível revogar as chaves de API de autoatendimento da organização. Elas ainda podem funcionar.",
+        "retry": "Tentar revogar as chaves de novo",
+        "retryPending": "Tentando de novo…"
       }
     },
     "audit": {
@@ -19384,6 +19397,201 @@
       "seven_days": "O aplicativo deixará de ser executado no Motir em 7 dias, em {date}.",
       "one_day": "O aplicativo deixará de ser executado no Motir amanhã, em {date}.",
       "stopped": "O aplicativo parou de ser executado no Motir em {date}. Baixe a exportação final do banco de dados em até 30 dias."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "Organização · Faturamento",
+    "title": "Chaves de API",
+    "lead": "Compre saldo de API, crie chaves para o seu próprio código e veja quanto cada chave e cada modelo gasta.",
+    "forbidden": {
+      "title": "Você não tem acesso às chaves de API",
+      "description": "Somente proprietários e administradores da organização podem comprar saldo de API e gerenciar chaves. Peça a um proprietário ou administrador se precisar de uma."
+    },
+    "suspended": {
+      "title": "Esta organização está suspensa.",
+      "description": "Não é possível comprar saldo de API nem criar ou usar chaves até que ela seja reativada. Entre em contato com o suporte se achar que é um engano."
+    },
+    "balance": {
+      "title": "Saldo de API",
+      "caption": "Dólares americanos · separado dos créditos do Motir AI",
+      "available": "Disponível para as suas chaves de API. As chamadas o consomem à medida que são executadas.",
+      "zeroLead": "As chamadas feitas com as suas chaves de API descontam deste saldo.",
+      "zeroNoticeLead": "Ainda não há saldo de API.",
+      "zeroNoticeBody": "As suas chaves não podem fazer chamadas até você comprar saldo.",
+      "zeroNoticeLink": "Comprar saldo de API",
+      "unavailableTitle": "O seu saldo de API está temporariamente indisponível",
+      "unavailableDescription": "Não foi possível lê-lo agora. Nada mudou. Tente novamente em instantes."
+    },
+    "buy": {
+      "title": "Comprar saldo de API",
+      "amountLabel": "Valor (dólares americanos)",
+      "amountHelper": "Mínimo de {minimum}. A Motir adiciona uma taxa, mostrada abaixo antes de você pagar.",
+      "previewReceive": "Saldo de API que você recebe",
+      "previewFee": "Taxa da Motir",
+      "previewTotal": "Total a pagar",
+      "continue": "Continuar para o pagamento",
+      "continuing": "Abrindo o pagamento…",
+      "checkoutNote": "Você paga na página segura da Stripe.",
+      "errBelowMinimum": "A menor compra é de {minimum}.",
+      "errAboveMaximum": "É mais do que um único pagamento pode ser. Informe um valor menor.",
+      "errClosing": "Esta organização está sendo encerrada, por isso não é possível comprar saldo de API.",
+      "errForbidden": "Somente proprietários e administradores da organização podem comprar saldo de API.",
+      "errSuspended": "Esta organização está suspensa, por isso não é possível comprar saldo de API.",
+      "errUnavailable": "A compra de saldo de API não está disponível agora. Nada foi cobrado. Tente novamente em instantes."
+    },
+    "purchases": {
+      "title": "Compras",
+      "caption": "Compras de saldo de API, da mais recente para a mais antiga",
+      "colDate": "Data",
+      "colAmount": "Valor",
+      "colFee": "Taxa",
+      "colTotal": "Total",
+      "colStatus": "Status",
+      "colPaid": "Pago em",
+      "status": {
+        "open": "Pendente",
+        "paid": "Paga",
+        "expired": "Expirada"
+      },
+      "emptyTitle": "Ainda não há compras",
+      "emptyDescription": "Quando você comprar saldo de API, a compra aparecerá aqui com a taxa e o status.",
+      "emptyAction": "Comprar saldo de API",
+      "errorTitle": "Não foi possível carregar as suas compras",
+      "errorDescription": "É um problema ao lê-las, não uma lista vazia. Tente novamente.",
+      "loadMore": "Carregar mais",
+      "pendingNote": "O seu pagamento está sendo confirmado. A compra aparece como pendente até a Stripe confirmá-la; depois o seu saldo de API é atualizado."
+    },
+    "keys": {
+      "title": "Chaves",
+      "note": "As chaves permitem que seu próprio código chame modelos. As chamadas descontam do seu saldo de API.",
+      "suspended": "Esta organização está suspensa, então as chaves não podem ser criadas, listadas nem revogadas até que a suspensão seja removida.",
+      "notAvailable": "As chaves de API não estão disponíveis nesta implantação. Nada pode ser criado ou listado aqui.",
+      "mint": {
+        "title": "Criar uma chave",
+        "nameLabel": "Nome",
+        "namePlaceholder": "ex.: ci-bot",
+        "nameHelp": "De 1 a {max} caracteres. Mostrado na sua lista de chaves.",
+        "nameError": "O nome é obrigatório, com até {max} caracteres.",
+        "expiresLabel": "Expira em (opcional)",
+        "expiresHelp": "Deixe em branco para não expirar.",
+        "expiresError": "Escolha uma data que ainda não passou.",
+        "quotaLabel": "Limite de gastos (opcional)",
+        "quotaPlaceholder": "Sem limite",
+        "quotaHelp": "Dólares americanos. A chave para ao atingir este valor.",
+        "quotaError": "Informe um valor maior que zero ou deixe em branco.",
+        "modelsLegend": "Modelos permitidos (opcional)",
+        "modelsHelp": "Deixe tudo desmarcado para permitir todos os modelos de autoatendimento.",
+        "modelsUnavailable": "A lista de modelos não está disponível agora. Você ainda pode criar uma chave só com um nome; ela poderá usar todos os modelos.",
+        "priceTokens": "{input} de entrada · {output} de saída por 1 M de tokens",
+        "priceFree": "Grátis",
+        "priceUnit": "{amount} por {unit}",
+        "unit": {
+          "image": "imagem",
+          "character": "caractere",
+          "second": "segundo"
+        },
+        "capReached": "Esta organização já tem o máximo de chaves ativas que pode ter. Revogue uma para criar outra. Nenhuma chave foi criada.",
+        "errForbidden": "Somente proprietários e administradores da organização podem criar chaves. Nenhuma chave foi criada.",
+        "errSuspended": "Esta organização está suspensa, então nenhuma chave foi criada.",
+        "errNotAvailable": "As chaves de API não estão disponíveis nesta implantação. Nenhuma chave foi criada.",
+        "errInvalid": "Alguns destes valores não são aceitos. Verifique-os e tente de novo. Nenhuma chave foi criada.",
+        "errUnavailable": "Não foi possível acessar o serviço de chaves. Nenhuma chave foi criada. Tente de novo em instantes.",
+        "errFailed": "A chave não foi criada. Nada mudou. Tente de novo.",
+        "create": "Criar chave",
+        "creating": "Criando…"
+      },
+      "reveal": {
+        "title": "Copie sua nova chave",
+        "warning": "Esta é a única vez que a chave é mostrada. Copie-a agora e guarde-a em um lugar seguro. Ela não pode ser mostrada de novo, e fechar esta janela não a salva.",
+        "label": "Nova chave",
+        "copy": "Copiar chave",
+        "copied": "Copiada",
+        "copiedLive": "Chave copiada para a área de transferência.",
+        "copyFailed": "Não foi possível copiar a chave. Selecione-a e copie manualmente.",
+        "done": "Já salvei"
+      },
+      "list": {
+        "title": "Suas chaves",
+        "caption": "Chaves de API de autoatendimento desta organização",
+        "colName": "Nome",
+        "colStatus": "Status",
+        "colCreated": "Criada em",
+        "colLastUsed": "Último uso",
+        "colExpires": "Expira em",
+        "colModels": "Modelos",
+        "colQuota": "Cota usada / concedida",
+        "colQuotaNote": "toda a vida da chave",
+        "colSpend30": "Gastos, últimos 30 dias",
+        "colActions": "Ações",
+        "status": {
+          "active": "Ativa",
+          "revoked": "Revogada",
+          "expired": "Expirada"
+        },
+        "never": "Nunca",
+        "noExpiry": "Sem expiração",
+        "allModels": "Todos os modelos",
+        "modelCount": "{count, plural, one {# modelo} other {# modelos}}",
+        "modelGone": "não está mais disponível",
+        "quotaOf": "{used} de {granted}",
+        "quotaNoLimit": "{used} · sem limite",
+        "unavailable": "Indisponível",
+        "spendUnavailable": "Os valores de gastos não estão disponíveis agora, então a cota usada e os últimos 30 dias aparecem como indisponíveis em vez de US$ 0,00. Suas chaves continuam funcionando.",
+        "emptyTitle": "Nenhuma chave ainda",
+        "emptyDescription": "Crie uma chave acima para chamar modelos com seu saldo de API.",
+        "errorTitle": "Não foi possível carregar suas chaves",
+        "errorDescription": "Houve um erro ao lê-las; a lista não está vazia. Tente de novo."
+      },
+      "revoke": {
+        "row": "Revogar",
+        "rowAria": "Revogar {name}",
+        "title": "Revogar “{name}”?",
+        "body": "As chamadas que usam esta chave param de funcionar imediatamente. A revogação não pode ser desfeita. Você pode criar uma nova chave a qualquer momento.",
+        "cancel": "Cancelar",
+        "confirm": "Revogar chave",
+        "pending": "Revogando…",
+        "errForbidden": "Somente proprietários e administradores da organização podem revogar chaves. Nada mudou.",
+        "errSuspended": "Esta organização está suspensa. Nada mudou.",
+        "errNotFound": "Esta chave não está mais na lista da sua organização. Nada mudou.",
+        "errNotAvailable": "As chaves de API não estão disponíveis nesta implantação. Nada mudou.",
+        "errFailed": "A chave não foi revogada. Nada mudou. Tente de novo."
+      }
+    },
+    "usage": {
+      "title": "Uso",
+      "range": {
+        "startLabel": "Data de início",
+        "endLabel": "Data de fim",
+        "apply": "Aplicar",
+        "applying": "Carregando…",
+        "help": "Dias UTC inteiros, ambos incluídos. Abre nos últimos 30 dias, a mesma janela da lista de chaves.",
+        "invalid": "Informe uma data de início e uma de fim.",
+        "tooLong": "Um intervalo pode abranger no máximo 366 dias.",
+        "startAfterEnd": "A data de início deve ser igual ou anterior à data de fim.",
+        "endInFuture": "A data de fim não pode ser posterior a hoje."
+      },
+      "loading": "Carregando o uso",
+      "emptyTitle": "Nenhum uso neste intervalo",
+      "emptyDescription": "As chamadas feitas com suas chaves nestas datas aparecerão aqui.",
+      "unavailableTitle": "O uso não está disponível agora",
+      "unavailableDescription": "Não é possível ler os gastos neste momento, então nada é mostrado em vez de US$ 0,00. Suas chaves continuam funcionando.",
+      "errorTitle": "Não foi possível carregar o uso",
+      "errorDescription": "Houve um erro ao lê-lo; o uso não é zero. Tente de novo.",
+      "retry": "Tentar de novo",
+      "refused": {
+        "forbidden": "Somente proprietários e administradores da organização podem ver o uso.",
+        "suspended": "Esta organização está suspensa, então o uso não é mostrado.",
+        "unavailable": "O uso não está disponível nesta implantação."
+      },
+      "perKey": "Gastos por chave",
+      "perModel": "Gastos por modelo",
+      "colKey": "Chave",
+      "colModel": "Modelo",
+      "colCalls": "Chamadas",
+      "colSpend": "Gastos",
+      "total": "Total",
+      "revokedKeyLabel": "Chave {id}",
+      "revokedPill": "Revogada"
     }
   }
 }

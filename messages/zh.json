@@ -4351,7 +4351,8 @@
         "security": "安全",
         "usage": "用量与费用",
         "fleet": "集群",
-        "billing": "账单与套餐"
+        "billing": "账单与套餐",
+        "apiKeys": "API 密钥"
       },
       "fleet": {
         "breadcrumb": "{org} · 设置",
@@ -11902,7 +11903,8 @@
             "suspend": "已暂停组织",
             "reactivate": "已恢复组织",
             "kill_switch_off": "已关闭一项紧急开关",
-            "kill_switch_on": "已重新开启一项紧急开关"
+            "kill_switch_on": "已重新开启一项紧急开关",
+            "selfserve_keys_revoke": "已重试撤销该组织的自助 API 密钥"
           },
           "ai": {
             "planner_model": {
@@ -13925,7 +13927,8 @@
         "CONFLICT": "积分服务以与先前操作冲突为由拒绝了它。请刷新后重试。",
         "REJECTED": "积分服务拒绝了它。请检查数额或套餐后重试。",
         "CREDIT_SERVICE_UNREACHABLE": "无法连接积分服务。未发放任何积分，也未记录任何内容。请稍后重试。",
-        "UNKNOWN_KEY": "该开关已不存在。请刷新页面。"
+        "UNKNOWN_KEY": "该开关已不存在。请刷新页面。",
+        "KEYS_REVOKE_FAILED": "无法撤销该组织的自助 API 密钥，这些密钥可能仍可使用。"
       },
       "credits": {
         "title": "积分与套餐",
@@ -14047,6 +14050,16 @@
         "open": "在审计日志中打开",
         "empty": "尚无操作者更改过该组织的任何内容。",
         "noReason": "未记录原因"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, other {已撤销 # 个自助 API 密钥。}}",
+        "revokedZero": "已撤销 0 个自助 API 密钥，该组织没有有效的密钥。",
+        "failed": "组织已暂停，但无法撤销其自助 API 密钥，这些密钥可能仍可使用。",
+        "retrying": "正在撤销该组织的自助 API 密钥…",
+        "retried": "{count, plural, other {已重试：撤销了 # 个自助 API 密钥。}}",
+        "failedAgain": "仍然无法撤销该组织的自助 API 密钥，这些密钥可能仍可使用。",
+        "retry": "重试撤销密钥",
+        "retryPending": "正在重试…"
       }
     },
     "audit": {
@@ -19375,6 +19388,201 @@
       "seven_days": "该应用将在 7 天后（{date}）于 Motir 上停止运行。",
       "one_day": "该应用将于明天（{date}）在 Motir 上停止运行。",
       "stopped": "该应用已于 {date} 在 Motir 上停止运行。请在 30 天内下载最终数据库导出。"
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "组织 · 账单",
+    "title": "API 密钥",
+    "lead": "购买 API 余额，为您自己的代码创建密钥，并查看每个密钥和模型的花费。",
+    "forbidden": {
+      "title": "您无权访问 API 密钥",
+      "description": "只有组织所有者和管理员可以购买 API 余额和管理密钥。如有需要，请联系所有者或管理员。"
+    },
+    "suspended": {
+      "title": "此组织已被暂停。",
+      "description": "在恢复之前，无法购买 API 余额，也无法创建或使用密钥。如果您认为这是个错误，请联系支持团队。"
+    },
+    "balance": {
+      "title": "API 余额",
+      "caption": "美元 · 与 Motir AI 额度分开",
+      "available": "可供您的 API 密钥使用。调用运行时会不断消耗它。",
+      "zeroLead": "使用您的 API 密钥发起的调用会从此余额中扣除。",
+      "zeroNoticeLead": "还没有 API 余额。",
+      "zeroNoticeBody": "购买余额之前，您的密钥无法发起调用。",
+      "zeroNoticeLink": "购买 API 余额",
+      "unavailableTitle": "您的 API 余额暂时不可用",
+      "unavailableDescription": "我们刚才无法读取它。没有任何变化。请稍后再试。"
+    },
+    "buy": {
+      "title": "购买 API 余额",
+      "amountLabel": "金额（美元）",
+      "amountHelper": "最低 {minimum}。Motir 会加收手续费，付款前会显示在下方。",
+      "previewReceive": "您将获得的 API 余额",
+      "previewFee": "Motir 手续费",
+      "previewTotal": "应付总额",
+      "continue": "继续前往结账",
+      "continuing": "正在打开结账页面…",
+      "checkoutNote": "您将在 Stripe 的安全页面上付款。",
+      "errBelowMinimum": "最低购买金额为 {minimum}。",
+      "errAboveMaximum": "这超过了单次付款的上限。请输入较小的金额。",
+      "errClosing": "此组织正在关闭，因此无法购买 API 余额。",
+      "errForbidden": "只有组织所有者和管理员可以购买 API 余额。",
+      "errSuspended": "此组织已被暂停，因此无法购买 API 余额。",
+      "errUnavailable": "目前无法购买 API 余额。未产生任何扣款。请稍后再试。"
+    },
+    "purchases": {
+      "title": "购买记录",
+      "caption": "API 余额购买记录，最新的在前",
+      "colDate": "日期",
+      "colAmount": "金额",
+      "colFee": "手续费",
+      "colTotal": "合计",
+      "colStatus": "状态",
+      "colPaid": "付款日期",
+      "status": {
+        "open": "待处理",
+        "paid": "已付款",
+        "expired": "已过期"
+      },
+      "emptyTitle": "还没有购买记录",
+      "emptyDescription": "购买 API 余额后，它会连同手续费和状态显示在这里。",
+      "emptyAction": "购买 API 余额",
+      "errorTitle": "无法加载您的购买记录",
+      "errorDescription": "读取时出错，并不是空列表。请重试。",
+      "loadMore": "加载更多",
+      "pendingNote": "您的付款正在确认中。在 Stripe 确认之前，该购买显示为待处理，确认后您的 API 余额会更新。"
+    },
+    "keys": {
+      "title": "密钥",
+      "note": "密钥让您自己的代码可以调用模型。调用会从您的 API 余额中扣除。",
+      "suspended": "此组织已被暂停，在暂停解除之前，无法创建、列出或撤销密钥。",
+      "notAvailable": "此部署不提供 API 密钥。这里无法创建或列出任何内容。",
+      "mint": {
+        "title": "创建密钥",
+        "nameLabel": "名称",
+        "namePlaceholder": "例如 ci-bot",
+        "nameHelp": "1 到 {max} 个字符。显示在您的密钥列表中。",
+        "nameError": "名称为必填项，最多 {max} 个字符。",
+        "expiresLabel": "到期日（可选）",
+        "expiresHelp": "留空表示永不过期。",
+        "expiresError": "请选择尚未过去的日期。",
+        "quotaLabel": "支出上限（可选）",
+        "quotaPlaceholder": "无上限",
+        "quotaHelp": "美元。密钥达到此金额后停止。",
+        "quotaError": "请输入大于零的金额，或留空。",
+        "modelsLegend": "允许的模型（可选）",
+        "modelsHelp": "全部不勾选表示允许所有自助模型。",
+        "modelsUnavailable": "模型列表暂时不可用。您仍可以只填名称来创建密钥，它将可以使用所有模型。",
+        "priceTokens": "输入 {input} · 输出 {output}（每 100 万 token）",
+        "priceFree": "免费",
+        "priceUnit": "每{unit} {amount}",
+        "unit": {
+          "image": "张图片",
+          "character": "个字符",
+          "second": "秒"
+        },
+        "capReached": "此组织的有效密钥数量已达上限。请撤销一个后再创建新的。未创建任何密钥。",
+        "errForbidden": "只有组织所有者和管理员可以创建密钥。未创建任何密钥。",
+        "errSuspended": "此组织已被暂停，因此未创建任何密钥。",
+        "errNotAvailable": "此部署不提供 API 密钥。未创建任何密钥。",
+        "errInvalid": "其中一些值不被接受。请检查后重试。未创建任何密钥。",
+        "errUnavailable": "无法连接到密钥服务。未创建任何密钥。请稍后重试。",
+        "errFailed": "密钥未创建。没有任何变化。请重试。",
+        "create": "创建密钥",
+        "creating": "正在创建…"
+      },
+      "reveal": {
+        "title": "复制您的新密钥",
+        "warning": "这是密钥唯一一次显示。请立即复制并妥善保存。它无法再次显示，关闭此窗口也不会保存它。",
+        "label": "新密钥",
+        "copy": "复制密钥",
+        "copied": "已复制",
+        "copiedLive": "密钥已复制到剪贴板。",
+        "copyFailed": "无法复制密钥。请选中后手动复制。",
+        "done": "我已保存"
+      },
+      "list": {
+        "title": "您的密钥",
+        "caption": "此组织的自助 API 密钥",
+        "colName": "名称",
+        "colStatus": "状态",
+        "colCreated": "创建时间",
+        "colLastUsed": "上次使用",
+        "colExpires": "到期日",
+        "colModels": "模型",
+        "colQuota": "已用 / 已授予额度",
+        "colQuotaNote": "密钥的整个生命周期",
+        "colSpend30": "支出，最近 30 天",
+        "colActions": "操作",
+        "status": {
+          "active": "有效",
+          "revoked": "已撤销",
+          "expired": "已过期"
+        },
+        "never": "从未",
+        "noExpiry": "永不过期",
+        "allModels": "所有模型",
+        "modelCount": "{count, plural, other {# 个模型}}",
+        "modelGone": "已不再可用",
+        "quotaOf": "{used} / {granted}",
+        "quotaNoLimit": "{used} · 无上限",
+        "unavailable": "不可用",
+        "spendUnavailable": "支出数据暂时不可用，因此已用额度和最近 30 天显示为不可用，而不是 $0.00。您的密钥仍可正常使用。",
+        "emptyTitle": "还没有密钥",
+        "emptyDescription": "在上方创建密钥，即可使用您的 API 余额调用模型。",
+        "errorTitle": "无法加载您的密钥",
+        "errorDescription": "读取时出错，并不是空列表。请重试。"
+      },
+      "revoke": {
+        "row": "撤销",
+        "rowAria": "撤销 {name}",
+        "title": "撤销“{name}”？",
+        "body": "使用此密钥的调用将立即停止工作。撤销后无法恢复。您可以随时创建新密钥。",
+        "cancel": "取消",
+        "confirm": "撤销密钥",
+        "pending": "正在撤销…",
+        "errForbidden": "只有组织所有者和管理员可以撤销密钥。没有任何变化。",
+        "errSuspended": "此组织已被暂停。没有任何变化。",
+        "errNotFound": "此密钥已不在您组织的列表中。没有任何变化。",
+        "errNotAvailable": "此部署不提供 API 密钥。没有任何变化。",
+        "errFailed": "密钥未被撤销。没有任何变化。请重试。"
+      }
+    },
+    "usage": {
+      "title": "用量",
+      "range": {
+        "startLabel": "开始日期",
+        "endLabel": "结束日期",
+        "apply": "应用",
+        "applying": "正在加载…",
+        "help": "按完整的 UTC 日计算，包含首尾两天。默认显示最近 30 天，与密钥列表的时间范围相同。",
+        "invalid": "请输入开始日期和结束日期。",
+        "tooLong": "时间范围最多可覆盖 366 天。",
+        "startAfterEnd": "开始日期必须不晚于结束日期。",
+        "endInFuture": "结束日期不能晚于今天。"
+      },
+      "loading": "正在加载用量",
+      "emptyTitle": "此时间范围内没有用量",
+      "emptyDescription": "在这些日期内使用您的密钥发起的调用将显示在这里。",
+      "unavailableTitle": "用量暂时不可用",
+      "unavailableDescription": "目前无法读取支出，因此不显示任何内容，而不是 $0.00。您的密钥仍可正常使用。",
+      "errorTitle": "无法加载用量",
+      "errorDescription": "读取时出错，并不是用量为零。请重试。",
+      "retry": "重试",
+      "refused": {
+        "forbidden": "只有组织所有者和管理员可以查看用量。",
+        "suspended": "此组织已被暂停，因此不显示用量。",
+        "unavailable": "此部署不提供用量。"
+      },
+      "perKey": "按密钥统计的支出",
+      "perModel": "按模型统计的支出",
+      "colKey": "密钥",
+      "colModel": "模型",
+      "colCalls": "调用次数",
+      "colSpend": "支出",
+      "total": "合计",
+      "revokedKeyLabel": "密钥 {id}",
+      "revokedPill": "已撤销"
     }
   }
 }

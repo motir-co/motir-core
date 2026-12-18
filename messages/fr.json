@@ -4351,7 +4351,8 @@
         "security": "Sécurité",
         "usage": "Utilisation et coûts",
         "fleet": "Flotte",
-        "billing": "Facturation et forfaits"
+        "billing": "Facturation et forfaits",
+        "apiKeys": "Clés API"
       },
       "fleet": {
         "breadcrumb": "{org} · Paramètres",
@@ -11911,7 +11912,8 @@
             "suspend": "A suspendu l'organisation",
             "reactivate": "A réactivé l'organisation",
             "kill_switch_off": "A désactivé un coupe-circuit",
-            "kill_switch_on": "A réactivé un coupe-circuit"
+            "kill_switch_on": "A réactivé un coupe-circuit",
+            "selfserve_keys_revoke": "Nouvelle tentative de révocation des clés d’API en libre-service de l’organisation"
           },
           "ai": {
             "planner_model": {
@@ -13934,7 +13936,8 @@
         "CONFLICT": "Le service de crédits l'a refusée en raison d'un conflit avec une action antérieure. Rechargez et réessayez.",
         "REJECTED": "Le service de crédits l'a refusée. Vérifiez le montant ou le forfait et réessayez.",
         "CREDIT_SERVICE_UNREACHABLE": "Impossible de joindre le service de crédits. Rien n'a été accordé et rien n'a été enregistré. Réessayez dans un instant.",
-        "UNKNOWN_KEY": "Ce coupe-circuit n'existe plus. Rechargez la page."
+        "UNKNOWN_KEY": "Ce coupe-circuit n'existe plus. Rechargez la page.",
+        "KEYS_REVOKE_FAILED": "Impossible de révoquer les clés d’API en libre-service de l’organisation. Elles peuvent encore fonctionner."
       },
       "credits": {
         "title": "Crédits et forfait",
@@ -14056,6 +14059,16 @@
         "open": "Ouvrir dans le journal d'audit",
         "empty": "Aucun opérateur n'a encore rien modifié sur cette organisation.",
         "noReason": "Aucun motif enregistré"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {# clé d’API en libre-service a été révoquée.} other {# clés d’API en libre-service ont été révoquées.}}",
+        "revokedZero": "0 clé d’API en libre-service révoquée. L’organisation n’en avait aucune d’active.",
+        "failed": "Organisation suspendue, mais ses clés d’API en libre-service n’ont pas pu être révoquées. Elles peuvent encore fonctionner.",
+        "retrying": "Révocation des clés d’API en libre-service de l’organisation…",
+        "retried": "{count, plural, one {Nouvelle tentative : # clé d’API en libre-service a été révoquée.} other {Nouvelle tentative : # clés d’API en libre-service ont été révoquées.}}",
+        "failedAgain": "Impossible, de nouveau, de révoquer les clés d’API en libre-service de l’organisation. Elles peuvent encore fonctionner.",
+        "retry": "Réessayer de révoquer les clés",
+        "retryPending": "Nouvelle tentative…"
       }
     },
     "audit": {
@@ -19384,6 +19397,201 @@
       "seven_days": "L’application s’arrête sur Motir dans 7 jours, le {date}.",
       "one_day": "L’application s’arrête sur Motir demain, le {date}.",
       "stopped": "L’application s’est arrêtée sur Motir le {date}. Téléchargez l’export final de la base de données sous 30 jours."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "Organisation · Facturation",
+    "title": "Clés API",
+    "lead": "Achetez du solde API, créez des clés pour votre propre code et voyez ce que dépense chaque clé et chaque modèle.",
+    "forbidden": {
+      "title": "Vous n’avez pas accès aux clés API",
+      "description": "Seuls les propriétaires et les administrateurs de l’organisation peuvent acheter du solde API et gérer les clés. Demandez à un propriétaire ou à un administrateur si vous en avez besoin."
+    },
+    "suspended": {
+      "title": "Cette organisation est suspendue.",
+      "description": "Il est impossible d’acheter du solde API ou de créer ou d’utiliser des clés tant qu’elle n’est pas rétablie. Contactez le support si vous pensez à une erreur."
+    },
+    "balance": {
+      "title": "Solde API",
+      "caption": "Dollars américains · distinct des crédits Motir AI",
+      "available": "Disponible pour vos clés API. Les appels le consomment au fur et à mesure.",
+      "zeroLead": "Les appels effectués avec vos clés API sont prélevés sur ce solde.",
+      "zeroNoticeLead": "Pas encore de solde API.",
+      "zeroNoticeBody": "Vos clés ne peuvent pas effectuer d’appels tant que vous n’avez pas acheté de solde.",
+      "zeroNoticeLink": "Acheter du solde API",
+      "unavailableTitle": "Votre solde API est momentanément indisponible",
+      "unavailableDescription": "Nous n’avons pas pu le lire à l’instant. Rien n’a changé. Réessayez dans un moment."
+    },
+    "buy": {
+      "title": "Acheter du solde API",
+      "amountLabel": "Montant (dollars américains)",
+      "amountHelper": "Minimum {minimum}. Motir ajoute des frais, affichés ci-dessous avant le paiement.",
+      "previewReceive": "Solde API que vous recevez",
+      "previewFee": "Frais Motir",
+      "previewTotal": "Total à payer",
+      "continue": "Continuer vers le paiement",
+      "continuing": "Ouverture du paiement…",
+      "checkoutNote": "Vous payez sur la page sécurisée de Stripe.",
+      "errBelowMinimum": "L’achat minimum est de {minimum}.",
+      "errAboveMaximum": "C’est plus qu’un seul paiement ne peut l’être. Saisissez un montant plus petit.",
+      "errClosing": "Cette organisation est en cours de fermeture : il est impossible d’acheter du solde API.",
+      "errForbidden": "Seuls les propriétaires et les administrateurs de l’organisation peuvent acheter du solde API.",
+      "errSuspended": "Cette organisation est suspendue : il est impossible d’acheter du solde API.",
+      "errUnavailable": "L’achat de solde API n’est pas disponible pour le moment. Rien n’a été débité. Réessayez dans un moment."
+    },
+    "purchases": {
+      "title": "Achats",
+      "caption": "Achats de solde API, du plus récent au plus ancien",
+      "colDate": "Date",
+      "colAmount": "Montant",
+      "colFee": "Frais",
+      "colTotal": "Total",
+      "colStatus": "Statut",
+      "colPaid": "Payé le",
+      "status": {
+        "open": "En attente",
+        "paid": "Payé",
+        "expired": "Expiré"
+      },
+      "emptyTitle": "Aucun achat pour le moment",
+      "emptyDescription": "Lorsque vous achetez du solde API, il apparaît ici avec ses frais et son statut.",
+      "emptyAction": "Acheter du solde API",
+      "errorTitle": "Vos achats n’ont pas pu être chargés",
+      "errorDescription": "Il s’agit d’un problème de lecture, pas d’une liste vide. Réessayez.",
+      "loadMore": "Charger plus",
+      "pendingNote": "Votre paiement est en cours de confirmation. L’achat apparaît comme en attente jusqu’à ce que Stripe le confirme, puis votre solde API est mis à jour."
+    },
+    "keys": {
+      "title": "Clés",
+      "note": "Les clés permettent à votre propre code d’appeler des modèles. Les appels sont prélevés sur votre solde d’API.",
+      "suspended": "Cette organisation est suspendue : les clés ne peuvent être ni créées, ni listées, ni révoquées tant que la suspension n’est pas levée.",
+      "notAvailable": "Les clés d’API ne sont pas disponibles sur ce déploiement. Rien ne peut être créé ni listé ici.",
+      "mint": {
+        "title": "Créer une clé",
+        "nameLabel": "Nom",
+        "namePlaceholder": "p. ex. ci-bot",
+        "nameHelp": "De 1 à {max} caractères. Affiché dans votre liste de clés.",
+        "nameError": "Un nom est requis, {max} caractères au maximum.",
+        "expiresLabel": "Expire le (facultatif)",
+        "expiresHelp": "Laissez vide pour une clé sans expiration.",
+        "expiresError": "Choisissez une date qui n’est pas passée.",
+        "quotaLabel": "Limite de dépenses (facultatif)",
+        "quotaPlaceholder": "Aucune limite",
+        "quotaHelp": "Dollars américains. La clé s’arrête à ce montant.",
+        "quotaError": "Saisissez un montant supérieur à zéro, ou laissez vide.",
+        "modelsLegend": "Modèles autorisés (facultatif)",
+        "modelsHelp": "Laissez tout décoché pour autoriser tous les modèles en libre-service.",
+        "modelsUnavailable": "La liste des modèles n’est pas disponible pour le moment. Vous pouvez quand même créer une clé avec un simple nom ; elle pourra utiliser tous les modèles.",
+        "priceTokens": "{input} en entrée · {output} en sortie pour 1 M de jetons",
+        "priceFree": "Gratuit",
+        "priceUnit": "{amount} par {unit}",
+        "unit": {
+          "image": "image",
+          "character": "caractère",
+          "second": "seconde"
+        },
+        "capReached": "Cette organisation a déjà le nombre maximal de clés actives. Révoquez-en une pour en créer une autre. Aucune clé n’a été créée.",
+        "errForbidden": "Seuls les propriétaires et les administrateurs de l’organisation peuvent créer des clés. Aucune clé n’a été créée.",
+        "errSuspended": "Cette organisation est suspendue, aucune clé n’a donc été créée.",
+        "errNotAvailable": "Les clés d’API ne sont pas disponibles sur ce déploiement. Aucune clé n’a été créée.",
+        "errInvalid": "Certaines de ces valeurs ne sont pas acceptées. Vérifiez-les et réessayez. Aucune clé n’a été créée.",
+        "errUnavailable": "Le service de clés est injoignable. Aucune clé n’a été créée. Réessayez dans un instant.",
+        "errFailed": "La clé n’a pas été créée. Rien n’a changé. Réessayez.",
+        "create": "Créer la clé",
+        "creating": "Création…"
+      },
+      "reveal": {
+        "title": "Copiez votre nouvelle clé",
+        "warning": "C’est la seule fois où la clé s’affiche. Copiez-la maintenant et conservez-la en lieu sûr. Elle ne pourra plus être affichée, et fermer cette fenêtre ne l’enregistre pas.",
+        "label": "Nouvelle clé",
+        "copy": "Copier la clé",
+        "copied": "Copiée",
+        "copiedLive": "Clé copiée dans le presse-papiers.",
+        "copyFailed": "La clé n’a pas pu être copiée. Sélectionnez-la et copiez-la à la main.",
+        "done": "Je l’ai enregistrée"
+      },
+      "list": {
+        "title": "Vos clés",
+        "caption": "Clés d’API en libre-service de cette organisation",
+        "colName": "Nom",
+        "colStatus": "Statut",
+        "colCreated": "Créée le",
+        "colLastUsed": "Dernière utilisation",
+        "colExpires": "Expire le",
+        "colModels": "Modèles",
+        "colQuota": "Quota utilisé / accordé",
+        "colQuotaNote": "toute la vie de la clé",
+        "colSpend30": "Dépenses, 30 derniers jours",
+        "colActions": "Actions",
+        "status": {
+          "active": "Active",
+          "revoked": "Révoquée",
+          "expired": "Expirée"
+        },
+        "never": "Jamais",
+        "noExpiry": "Sans expiration",
+        "allModels": "Tous les modèles",
+        "modelCount": "{count, plural, one {# modèle} other {# modèles}}",
+        "modelGone": "n’est plus disponible",
+        "quotaOf": "{used} sur {granted}",
+        "quotaNoLimit": "{used} · sans limite",
+        "unavailable": "Indisponible",
+        "spendUnavailable": "Les chiffres de dépenses ne sont pas disponibles pour le moment : le quota utilisé et les 30 derniers jours s’affichent donc comme indisponibles plutôt que 0,00 $. Vos clés fonctionnent toujours.",
+        "emptyTitle": "Aucune clé pour l’instant",
+        "emptyDescription": "Créez une clé ci-dessus pour appeler des modèles avec votre solde d’API.",
+        "errorTitle": "Vos clés n’ont pas pu être chargées",
+        "errorDescription": "Une erreur s’est produite à la lecture, ce n’est pas une liste vide. Réessayez."
+      },
+      "revoke": {
+        "row": "Révoquer",
+        "rowAria": "Révoquer {name}",
+        "title": "Révoquer « {name} » ?",
+        "body": "Les appels qui utilisent cette clé cessent de fonctionner immédiatement. La révocation est irréversible. Vous pouvez créer une nouvelle clé à tout moment.",
+        "cancel": "Annuler",
+        "confirm": "Révoquer la clé",
+        "pending": "Révocation…",
+        "errForbidden": "Seuls les propriétaires et les administrateurs de l’organisation peuvent révoquer des clés. Rien n’a changé.",
+        "errSuspended": "Cette organisation est suspendue. Rien n’a changé.",
+        "errNotFound": "Cette clé ne figure plus dans la liste de votre organisation. Rien n’a changé.",
+        "errNotAvailable": "Les clés d’API ne sont pas disponibles sur ce déploiement. Rien n’a changé.",
+        "errFailed": "La clé n’a pas été révoquée. Rien n’a changé. Réessayez."
+      }
+    },
+    "usage": {
+      "title": "Utilisation",
+      "range": {
+        "startLabel": "Date de début",
+        "endLabel": "Date de fin",
+        "apply": "Appliquer",
+        "applying": "Chargement…",
+        "help": "Jours UTC entiers, bornes incluses. S’ouvre sur les 30 derniers jours, la même fenêtre que la liste des clés.",
+        "invalid": "Saisissez une date de début et une date de fin.",
+        "tooLong": "Une période peut couvrir 366 jours au maximum.",
+        "startAfterEnd": "La date de début doit être antérieure ou égale à la date de fin.",
+        "endInFuture": "La date de fin ne peut pas être postérieure à aujourd’hui."
+      },
+      "loading": "Chargement de l’utilisation",
+      "emptyTitle": "Aucune utilisation sur cette période",
+      "emptyDescription": "Les appels effectués avec vos clés à ces dates apparaîtront ici.",
+      "unavailableTitle": "L’utilisation n’est pas disponible pour le moment",
+      "unavailableDescription": "Les dépenses ne peuvent pas être lues pour le moment ; rien n’est donc affiché plutôt que 0,00 $. Vos clés fonctionnent toujours.",
+      "errorTitle": "L’utilisation n’a pas pu être chargée",
+      "errorDescription": "Une erreur s’est produite à la lecture, ce n’est pas une utilisation nulle. Réessayez.",
+      "retry": "Réessayer",
+      "refused": {
+        "forbidden": "Seuls les propriétaires et les administrateurs de l’organisation peuvent voir l’utilisation.",
+        "suspended": "Cette organisation est suspendue ; l’utilisation n’est donc pas affichée.",
+        "unavailable": "L’utilisation n’est pas disponible sur ce déploiement."
+      },
+      "perKey": "Dépenses par clé",
+      "perModel": "Dépenses par modèle",
+      "colKey": "Clé",
+      "colModel": "Modèle",
+      "colCalls": "Appels",
+      "colSpend": "Dépenses",
+      "total": "Total",
+      "revokedKeyLabel": "Clé {id}",
+      "revokedPill": "Révoquée"
     }
   }
 }

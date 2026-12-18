@@ -19,8 +19,14 @@
  * items. Run it where `GITHUB_FALLBACK_ORG` is set as the app has it — with the
  * variable unset and no fleet accounts, Motir hosts nothing and it retires nothing.
  *
- * SAFE TO RE-RUN: a retired mirror is no longer a candidate, so a second run
- * retires nothing. Rehearse with `--dry-run` first.
+ * IT ALSO SCHEDULES THE GRAPH (bug MOTIR-12962). Every retired hosted mirror whose
+ * code graph removal was never queued — the repositories deleted before that fix, and
+ * a removal whose queue write failed — gets the `repo_disconnected` removal other
+ * paths queue, due after the 30-day retention window, and is stamped so it is not
+ * queued again.
+ *
+ * SAFE TO RE-RUN: a retired mirror is no longer a candidate and a scheduled one is
+ * stamped, so a second run changes nothing. Rehearse with `--dry-run` first.
  *
  * Usage:
  *   pnpm db:retire:hosted-mirrors --dry-run   # list what would be retired; write nothing
@@ -68,6 +74,17 @@ export function printReport(report: HostedMirrorSweepReport, out: Out): void {
         `organisation ${mirror.organizationId}, workspace ${mirror.workspaceId})`,
     );
   }
+  const scheduleVerb = report.dryRun ? 'would schedule' : 'scheduled';
+  out.log(
+    `${TAG} retired hosted mirror(s) whose code graph removal was not yet scheduled: ` +
+      `${scheduleVerb} ${report.scheduled.length}.`,
+  );
+  for (const mirror of report.scheduled) {
+    out.log(
+      `${TAG}   ${scheduleVerb} the code graph removal of ${mirror.repoRef} ` +
+        `(github_repo ${mirror.id}, workspace ${mirror.workspaceId})`,
+    );
+  }
 }
 
 /** The whole CLI over an argv: returns the exit code. A bad flag throws. */
@@ -80,8 +97,8 @@ export async function run(argv: readonly string[], opts: { out?: Out } = {}): Pr
   out.log(
     args.dryRun
       ? `${TAG} done. Re-run without --dry-run to retire them.`
-      : `${TAG} done — ${report.retired.length} mirror(s) retired. motir-ai's code-graph ` +
-          `reconcile removes their mappings and graphs on its next pass.`,
+      : `${TAG} done — ${report.retired.length} mirror(s) retired, ` +
+          `${report.scheduled.length} code graph removal(s) scheduled for after the retention window.`,
   );
   return 0;
 }

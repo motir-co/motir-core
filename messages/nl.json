@@ -4351,7 +4351,8 @@
         "security": "Beveiliging",
         "usage": "Gebruik en kosten",
         "fleet": "Vloot",
-        "billing": "Facturering en abonnementen"
+        "billing": "Facturering en abonnementen",
+        "apiKeys": "API-sleutels"
       },
       "fleet": {
         "breadcrumb": "{org} · Instellingen",
@@ -11911,7 +11912,8 @@
             "suspend": "De organisatie geschorst",
             "reactivate": "De organisatie opnieuw geactiveerd",
             "kill_switch_off": "Een noodschakelaar uitgezet",
-            "kill_switch_on": "Een noodschakelaar weer aangezet"
+            "kill_switch_on": "Een noodschakelaar weer aangezet",
+            "selfserve_keys_revoke": "Intrekken van de zelfbedienings-API-sleutels van de organisatie opnieuw geprobeerd"
           },
           "ai": {
             "planner_model": {
@@ -13934,7 +13936,8 @@
         "CONFLICT": "De creditservice weigerde het als conflict met een eerdere actie. Laad opnieuw en probeer het nog eens.",
         "REJECTED": "De creditservice weigerde het. Controleer het bedrag of het abonnement en probeer het opnieuw.",
         "CREDIT_SERVICE_UNREACHABLE": "De creditservice kon niet worden bereikt. Er is niets toegekend en niets vastgelegd. Probeer het zo opnieuw.",
-        "UNKNOWN_KEY": "Die schakelaar bestaat niet meer. Laad de pagina opnieuw."
+        "UNKNOWN_KEY": "Die schakelaar bestaat niet meer. Laad de pagina opnieuw.",
+        "KEYS_REVOKE_FAILED": "De zelfbedienings-API-sleutels van de organisatie konden niet worden ingetrokken. Ze werken mogelijk nog."
       },
       "credits": {
         "title": "Credits en abonnement",
@@ -14056,6 +14059,16 @@
         "open": "Openen in het auditlogboek",
         "empty": "Nog geen enkele operator heeft iets gewijzigd aan deze organisatie.",
         "noReason": "Geen reden vastgelegd"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {# zelfbedienings-API-sleutel is ingetrokken.} other {# zelfbedienings-API-sleutels zijn ingetrokken.}}",
+        "revokedZero": "0 zelfbedienings-API-sleutels ingetrokken. De organisatie had er geen actief.",
+        "failed": "Geschorst, maar de zelfbedienings-API-sleutels van de organisatie konden niet worden ingetrokken. Ze werken mogelijk nog.",
+        "retrying": "De zelfbedienings-API-sleutels van de organisatie worden ingetrokken…",
+        "retried": "{count, plural, one {Opnieuw geprobeerd: # zelfbedienings-API-sleutel is ingetrokken.} other {Opnieuw geprobeerd: # zelfbedienings-API-sleutels zijn ingetrokken.}}",
+        "failedAgain": "De zelfbedienings-API-sleutels van de organisatie konden nog steeds niet worden ingetrokken. Ze werken mogelijk nog.",
+        "retry": "Intrekken van sleutels opnieuw proberen",
+        "retryPending": "Opnieuw proberen…"
       }
     },
     "audit": {
@@ -19384,6 +19397,201 @@
       "seven_days": "De app stopt over 7 dagen op Motir, op {date}.",
       "one_day": "De app stopt morgen op Motir, op {date}.",
       "stopped": "De app is op {date} gestopt op Motir. Download de laatste database-export binnen 30 dagen."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "Organisatie · Facturering",
+    "title": "API-sleutels",
+    "lead": "Koop API-saldo, maak sleutels voor je eigen code en zie wat elke sleutel en elk model uitgeeft.",
+    "forbidden": {
+      "title": "Je hebt geen toegang tot API-sleutels",
+      "description": "Alleen eigenaren en beheerders van de organisatie kunnen API-saldo kopen en sleutels beheren. Vraag het een eigenaar of beheerder als je dat nodig hebt."
+    },
+    "suspended": {
+      "title": "Deze organisatie is opgeschort.",
+      "description": "API-saldo kan niet worden gekocht en sleutels kunnen niet worden aangemaakt of gebruikt totdat de opschorting is opgeheven. Neem contact op met support als je denkt dat dit een vergissing is."
+    },
+    "balance": {
+      "title": "API-saldo",
+      "caption": "Amerikaanse dollars · los van Motir AI-credits",
+      "available": "Beschikbaar voor je API-sleutels. Aanroepen verbruiken het terwijl ze lopen.",
+      "zeroLead": "Aanroepen met je API-sleutels worden van dit saldo afgeschreven.",
+      "zeroNoticeLead": "Nog geen API-saldo.",
+      "zeroNoticeBody": "Je sleutels kunnen geen aanroepen doen totdat je saldo koopt.",
+      "zeroNoticeLink": "API-saldo kopen",
+      "unavailableTitle": "Je API-saldo is tijdelijk niet beschikbaar",
+      "unavailableDescription": "We konden het nu niet lezen. Er is niets veranderd. Probeer het over een moment opnieuw."
+    },
+    "buy": {
+      "title": "API-saldo kopen",
+      "amountLabel": "Bedrag (Amerikaanse dollars)",
+      "amountHelper": "Minimaal {minimum}. Motir rekent een vergoeding, die hieronder vóór het betalen wordt getoond.",
+      "previewReceive": "API-saldo dat je ontvangt",
+      "previewFee": "Motir-vergoeding",
+      "previewTotal": "Totaal te betalen",
+      "continue": "Verder naar afrekenen",
+      "continuing": "Afrekenen openen…",
+      "checkoutNote": "Je betaalt op de beveiligde pagina van Stripe.",
+      "errBelowMinimum": "De kleinste aankoop is {minimum}.",
+      "errAboveMaximum": "Dat is meer dan één betaling kan zijn. Voer een kleiner bedrag in.",
+      "errClosing": "Deze organisatie wordt gesloten, dus API-saldo kan niet worden gekocht.",
+      "errForbidden": "Alleen eigenaren en beheerders van de organisatie kunnen API-saldo kopen.",
+      "errSuspended": "Deze organisatie is opgeschort, dus API-saldo kan niet worden gekocht.",
+      "errUnavailable": "API-saldo kopen is nu niet beschikbaar. Er is niets in rekening gebracht. Probeer het over een moment opnieuw."
+    },
+    "purchases": {
+      "title": "Aankopen",
+      "caption": "Aankopen van API-saldo, nieuwste eerst",
+      "colDate": "Datum",
+      "colAmount": "Bedrag",
+      "colFee": "Vergoeding",
+      "colTotal": "Totaal",
+      "colStatus": "Status",
+      "colPaid": "Betaald op",
+      "status": {
+        "open": "In behandeling",
+        "paid": "Betaald",
+        "expired": "Verlopen"
+      },
+      "emptyTitle": "Nog geen aankopen",
+      "emptyDescription": "Wanneer je API-saldo koopt, verschijnt het hier met de vergoeding en de status.",
+      "emptyAction": "API-saldo kopen",
+      "errorTitle": "Je aankopen konden niet worden geladen",
+      "errorDescription": "Het lezen is mislukt, dit is geen lege lijst. Probeer het opnieuw.",
+      "loadMore": "Meer laden",
+      "pendingNote": "Je betaling wordt bevestigd. De aankoop staat als in behandeling totdat Stripe die bevestigt; daarna wordt je API-saldo bijgewerkt."
+    },
+    "keys": {
+      "title": "Sleutels",
+      "note": "Met sleutels kan je eigen code modellen aanroepen. Aanroepen worden van je API-saldo afgeboekt.",
+      "suspended": "Deze organisatie is opgeschort, dus sleutels kunnen niet worden aangemaakt, getoond of ingetrokken totdat de opschorting is opgeheven.",
+      "notAvailable": "API-sleutels zijn niet beschikbaar in deze implementatie. Hier kan niets worden aangemaakt of getoond.",
+      "mint": {
+        "title": "Een sleutel aanmaken",
+        "nameLabel": "Naam",
+        "namePlaceholder": "bijv. ci-bot",
+        "nameHelp": "1 tot {max} tekens. Wordt getoond in je sleutellijst.",
+        "nameError": "Een naam is verplicht, maximaal {max} tekens.",
+        "expiresLabel": "Verloopt op (optioneel)",
+        "expiresHelp": "Laat leeg voor een sleutel zonder vervaldatum.",
+        "expiresError": "Kies een datum die nog niet voorbij is.",
+        "quotaLabel": "Bestedingslimiet (optioneel)",
+        "quotaPlaceholder": "Geen limiet",
+        "quotaHelp": "Amerikaanse dollars. De sleutel stopt bij dit bedrag.",
+        "quotaError": "Voer een bedrag boven nul in of laat het leeg.",
+        "modelsLegend": "Toegestane modellen (optioneel)",
+        "modelsHelp": "Laat alles uitgevinkt om elk self-servicemodel toe te staan.",
+        "modelsUnavailable": "De modellijst is nu niet beschikbaar. Je kunt nog steeds een sleutel met alleen een naam aanmaken; die kan elk model gebruiken.",
+        "priceTokens": "{input} in · {output} uit per 1 mln tokens",
+        "priceFree": "Gratis",
+        "priceUnit": "{amount} per {unit}",
+        "unit": {
+          "image": "afbeelding",
+          "character": "teken",
+          "second": "seconde"
+        },
+        "capReached": "Deze organisatie heeft al het maximale aantal actieve sleutels. Trek er een in om een nieuwe aan te maken. Er is geen sleutel aangemaakt.",
+        "errForbidden": "Alleen eigenaren en beheerders van de organisatie kunnen sleutels aanmaken. Er is geen sleutel aangemaakt.",
+        "errSuspended": "Deze organisatie is opgeschort, dus er is geen sleutel aangemaakt.",
+        "errNotAvailable": "API-sleutels zijn niet beschikbaar in deze implementatie. Er is geen sleutel aangemaakt.",
+        "errInvalid": "Sommige waarden worden niet geaccepteerd. Controleer ze en probeer het opnieuw. Er is geen sleutel aangemaakt.",
+        "errUnavailable": "We konden de sleutelservice niet bereiken. Er is geen sleutel aangemaakt. Probeer het zo meteen opnieuw.",
+        "errFailed": "De sleutel is niet aangemaakt. Er is niets veranderd. Probeer het opnieuw.",
+        "create": "Sleutel aanmaken",
+        "creating": "Aanmaken…"
+      },
+      "reveal": {
+        "title": "Kopieer je nieuwe sleutel",
+        "warning": "Dit is de enige keer dat de sleutel wordt getoond. Kopieer hem nu en bewaar hem op een veilige plek. Hij kan niet opnieuw worden getoond en dit venster sluiten bewaart hem niet.",
+        "label": "Nieuwe sleutel",
+        "copy": "Sleutel kopiëren",
+        "copied": "Gekopieerd",
+        "copiedLive": "Sleutel naar je klembord gekopieerd.",
+        "copyFailed": "De sleutel kon niet worden gekopieerd. Selecteer hem en kopieer hem handmatig.",
+        "done": "Ik heb hem opgeslagen"
+      },
+      "list": {
+        "title": "Je sleutels",
+        "caption": "Self-service-API-sleutels van deze organisatie",
+        "colName": "Naam",
+        "colStatus": "Status",
+        "colCreated": "Aangemaakt",
+        "colLastUsed": "Laatst gebruikt",
+        "colExpires": "Verloopt",
+        "colModels": "Modellen",
+        "colQuota": "Tegoed gebruikt / toegekend",
+        "colQuotaNote": "hele levensduur van de sleutel",
+        "colSpend30": "Uitgaven, laatste 30 dagen",
+        "colActions": "Acties",
+        "status": {
+          "active": "Actief",
+          "revoked": "Ingetrokken",
+          "expired": "Verlopen"
+        },
+        "never": "Nooit",
+        "noExpiry": "Verloopt niet",
+        "allModels": "Alle modellen",
+        "modelCount": "{count, plural, one {# model} other {# modellen}}",
+        "modelGone": "niet meer beschikbaar",
+        "quotaOf": "{used} van {granted}",
+        "quotaNoLimit": "{used} · geen limiet",
+        "unavailable": "Niet beschikbaar",
+        "spendUnavailable": "Uitgavencijfers zijn nu niet beschikbaar, dus gebruikt tegoed en de laatste 30 dagen worden als niet beschikbaar getoond in plaats van $ 0,00. Je sleutels werken nog steeds.",
+        "emptyTitle": "Nog geen sleutels",
+        "emptyDescription": "Maak hierboven een sleutel aan om modellen aan te roepen met je API-saldo.",
+        "errorTitle": "Je sleutels konden niet worden geladen",
+        "errorDescription": "Er ging iets mis bij het lezen; de lijst is niet leeg. Probeer het opnieuw."
+      },
+      "revoke": {
+        "row": "Intrekken",
+        "rowAria": "{name} intrekken",
+        "title": "“{name}” intrekken?",
+        "body": "Aanroepen met deze sleutel werken meteen niet meer. Intrekken kan niet ongedaan worden gemaakt. Je kunt altijd een nieuwe sleutel aanmaken.",
+        "cancel": "Annuleren",
+        "confirm": "Sleutel intrekken",
+        "pending": "Intrekken…",
+        "errForbidden": "Alleen eigenaren en beheerders van de organisatie kunnen sleutels intrekken. Er is niets veranderd.",
+        "errSuspended": "Deze organisatie is opgeschort. Er is niets veranderd.",
+        "errNotFound": "Deze sleutel staat niet meer in de lijst van je organisatie. Er is niets veranderd.",
+        "errNotAvailable": "API-sleutels zijn niet beschikbaar in deze implementatie. Er is niets veranderd.",
+        "errFailed": "De sleutel is niet ingetrokken. Er is niets veranderd. Probeer het opnieuw."
+      }
+    },
+    "usage": {
+      "title": "Gebruik",
+      "range": {
+        "startLabel": "Startdatum",
+        "endLabel": "Einddatum",
+        "apply": "Toepassen",
+        "applying": "Laden…",
+        "help": "Hele UTC-dagen, beide inbegrepen. Opent met de laatste 30 dagen, hetzelfde venster als de sleutellijst.",
+        "invalid": "Voer een startdatum en een einddatum in.",
+        "tooLong": "Een bereik kan maximaal 366 dagen beslaan.",
+        "startAfterEnd": "De startdatum moet op of vóór de einddatum liggen.",
+        "endInFuture": "De einddatum mag niet na vandaag liggen."
+      },
+      "loading": "Gebruik laden",
+      "emptyTitle": "Geen gebruik in dit bereik",
+      "emptyDescription": "Aanroepen met je sleutels op deze data verschijnen hier.",
+      "unavailableTitle": "Gebruik is nu niet beschikbaar",
+      "unavailableDescription": "De uitgaven kunnen op dit moment niet worden gelezen, dus er wordt niets getoond in plaats van $ 0,00. Je sleutels werken nog steeds.",
+      "errorTitle": "Het gebruik kon niet worden geladen",
+      "errorDescription": "Er ging iets mis bij het lezen; het gebruik is niet nul. Probeer het opnieuw.",
+      "retry": "Opnieuw proberen",
+      "refused": {
+        "forbidden": "Alleen eigenaren en beheerders van de organisatie kunnen het gebruik zien.",
+        "suspended": "Deze organisatie is opgeschort, dus het gebruik wordt niet getoond.",
+        "unavailable": "Gebruik is niet beschikbaar in deze implementatie."
+      },
+      "perKey": "Uitgaven per sleutel",
+      "perModel": "Uitgaven per model",
+      "colKey": "Sleutel",
+      "colModel": "Model",
+      "colCalls": "Aanroepen",
+      "colSpend": "Uitgaven",
+      "total": "Totaal",
+      "revokedKeyLabel": "Sleutel {id}",
+      "revokedPill": "Ingetrokken"
     }
   }
 }

@@ -45,6 +45,9 @@
 //     /v1/admin/lesson-retention…) and answers from a JSON fixture, so the
 //     console's SERVER-rendered planning-lessons pages (MOTIR-1413) can be
 //     driven with no motir-ai instance.
+//   - E2E_TEST_SELFSERVE_API=1 → lib/test-selfserve-api-mock intercepts motir-ai's
+//     self-serve balance, usage, price, Checkout and purchases routes and the gateway's
+//     self-serve key API, and answers from one JSON fixture (MOTIR-12945).
 //   - E2E_TEST_PLANNER_FINDINGS=1 → lib/test-planner-findings-mock intercepts the
 //     motir-ai PLANNER-FINDINGS admin routes (/v1/admin/planner-findings…), the
 //     promote's POST /v1/lessons and GET /v1/jobs/:id for the plan jobs its

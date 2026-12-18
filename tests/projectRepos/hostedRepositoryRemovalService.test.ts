@@ -700,6 +700,120 @@ describe('remove — the delete sequence (§19.6)', () => {
     ).toBeInstanceOf(Date);
   });
 
+  describe('the code graph of a removed hosted repository (MOTIR-12962)', () => {
+    const queue = () =>
+      adminDb.codeGraphOffboarding.findMany({
+        where: { coreWorkspaceId: fx.workspaceId },
+        orderBy: { repoRef: 'asc' },
+      });
+
+    it('schedules its removal with the retention window, one row per project of the workspace', async () => {
+      const { row, mirror } = await hostedRow({ name: 'zzz-support-tool' });
+      const other = await createTestProject({
+        workspaceId: fx.workspaceId,
+        actorUserId: fx.ownerId,
+        identifier: 'OTH',
+      });
+      const before = Date.now();
+
+      await hostedRepositoryRemovalService.remove(row.id, fx.ctx);
+
+      const rows = await queue();
+      expect(rows.map((r) => [r.coreProjectId, r.repoRef, r.reason]).sort()).toEqual(
+        [fx.projectId, other.id]
+          .map((id) => [id, `${mirror!.owner}/zzz-support-tool`, 'repo_disconnected'])
+          .sort(),
+      );
+      const windowMs = 30 * 24 * 60 * 60 * 1000;
+      for (const r of rows) {
+        expect(r.dueAt.getTime()).toBeGreaterThanOrEqual(before + windowMs - 1000);
+      }
+      const stamped = await adminDb.githubRepo.findUnique({ where: { id: mirror!.id } });
+      expect(stamped?.codeGraphOffboardingScheduledAt).toBeInstanceOf(Date);
+    });
+
+    it('leaves one scheduled removal when an unfinished delete is retried', async () => {
+      const { row } = await hostedRow({ name: 'retry-schedules-once' });
+      vi.mocked(repoDeletionClient.deleteRepo).mockRejectedValueOnce(
+        new RepoDeletionError(500, 'github said no'),
+      );
+      await expect(hostedRepositoryRemovalService.remove(row.id, fx.ctx)).rejects.toBeInstanceOf(
+        HostedRepositoryDeletionError,
+      );
+      expect(await queue()).toEqual([]);
+
+      await hostedRepositoryRemovalService.remove(row.id, fx.ctx);
+      await hostedRepositoryRemovalService.remove(row.id, fx.ctx);
+      expect(await queue()).toHaveLength(1);
+    });
+
+    it('schedules nothing while another project still holds the repository', async () => {
+      const { row, mirror } = await hostedRow({ name: 'still-held' });
+      const other = await createTestProject({
+        workspaceId: fx.workspaceId,
+        actorUserId: fx.ownerId,
+        identifier: 'HLD',
+      });
+      await adminDb.projectRepo.create({
+        data: {
+          workspaceId: fx.workspaceId,
+          projectId: other.id,
+          role: 'web',
+          name: 'still-held',
+          seedSource: SEED_SOURCE_ORGANIZATION,
+          state: 'connected',
+          githubRepoId: mirror!.id,
+          position: 'a0',
+        },
+      });
+
+      await hostedRepositoryRemovalService.remove(row.id, fx.ctx);
+
+      expect(await queue()).toEqual([]);
+      const kept = await adminDb.githubRepo.findUnique({ where: { id: mirror!.id } });
+      expect(kept?.codeGraphOffboardingScheduledAt).toBeNull();
+    });
+
+    it('schedules nothing for a taken-over repository or an organisation link', async () => {
+      const taken = await hostedRow({ takeoverState: 'done', owner: 'yue', name: 'taken' });
+      await hostedRepositoryRemovalService.remove(taken.row.id, fx.ctx);
+      const org = await hostedRow({
+        name: 'org-repo',
+        owner: 'acme',
+        state: 'connected',
+        seedSource: SEED_SOURCE_ORGANIZATION,
+      });
+      await hostedRepositoryRemovalService.remove(org.row.id, fx.ctx);
+      expect(await queue()).toEqual([]);
+    });
+
+    it('still removes the repository when the queue write fails, and leaves it for the sweep', async () => {
+      const { row, mirror } = await hostedRow({ name: 'queue-fails' });
+      const { codeGraphOffboardingService } =
+        await import('@/lib/services/codeGraphOffboardingService');
+      vi.spyOn(codeGraphOffboardingService, 'enqueue').mockRejectedValue(new Error('queue down'));
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      await expect(hostedRepositoryRemovalService.remove(row.id, fx.ctx)).resolves.toBeUndefined();
+
+      expect(await adminDb.projectRepo.count({ where: { id: row.id } })).toBe(0);
+      const left = await adminDb.githubRepo.findUnique({ where: { id: mirror!.id } });
+      expect(left?.retiredAt).toBeInstanceOf(Date);
+      expect(left?.codeGraphOffboardingScheduledAt).toBeNull();
+      expect(logged).toHaveBeenCalledWith(
+        expect.stringContaining('could not schedule the code graph removal'),
+        expect.any(Error),
+      );
+
+      vi.restoreAllMocks();
+      const { hostedMirrorRetirementService } =
+        await import('@/lib/services/hostedMirrorRetirementService');
+      const report = await hostedMirrorRetirementService.sweep({ dryRun: false });
+      expect(report.scheduled.map((m) => m.id)).toEqual([mirror!.id]);
+      expect(await queue()).toHaveLength(1);
+    });
+  });
+
   it('a retire that fails never fails the removal the database already kept', async () => {
     const { row } = await hostedRow({ name: 'retire-fails' });
     const { hostedMirrorRetirementService } =

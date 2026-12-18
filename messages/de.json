@@ -4351,7 +4351,8 @@
         "security": "Sicherheit",
         "usage": "Nutzung & Kosten",
         "fleet": "Flotte",
-        "billing": "Abrechnung & Pläne"
+        "billing": "Abrechnung & Pläne",
+        "apiKeys": "API-Schlüssel"
       },
       "fleet": {
         "breadcrumb": "{org} · Einstellungen",
@@ -11911,7 +11912,8 @@
             "suspend": "Organisation gesperrt",
             "reactivate": "Organisation reaktiviert",
             "kill_switch_off": "Notschalter ausgeschaltet",
-            "kill_switch_on": "Notschalter wieder eingeschaltet"
+            "kill_switch_on": "Notschalter wieder eingeschaltet",
+            "selfserve_keys_revoke": "Widerruf der Self-Service-API-Schlüssel der Organisation wiederholt"
           },
           "ai": {
             "planner_model": {
@@ -13934,7 +13936,8 @@
         "CONFLICT": "Der Guthabendienst hat dies als Konflikt mit einer früheren Aktion abgelehnt. Laden Sie neu und versuchen Sie es erneut.",
         "REJECTED": "Der Guthabendienst hat dies abgelehnt. Prüfen Sie den Betrag oder den Plan und versuchen Sie es erneut.",
         "CREDIT_SERVICE_UNREACHABLE": "Der Guthabendienst konnte nicht erreicht werden. Es wurde nichts gewährt und nichts erfasst. Versuchen Sie es gleich noch einmal.",
-        "UNKNOWN_KEY": "Dieser Schalter existiert nicht mehr. Laden Sie die Seite neu."
+        "UNKNOWN_KEY": "Dieser Schalter existiert nicht mehr. Laden Sie die Seite neu.",
+        "KEYS_REVOKE_FAILED": "Die Self-Service-API-Schlüssel der Organisation konnten nicht widerrufen werden. Sie funktionieren möglicherweise noch."
       },
       "credits": {
         "title": "Credits & Plan",
@@ -14056,6 +14059,16 @@
         "open": "Im Audit-Log öffnen",
         "empty": "Noch hat kein Operator etwas an dieser Organisation geändert.",
         "noReason": "Kein Grund erfasst"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, one {# Self-Service-API-Schlüssel wurde widerrufen.} other {# Self-Service-API-Schlüssel wurden widerrufen.}}",
+        "revokedZero": "0 Self-Service-API-Schlüssel wurden widerrufen. Die Organisation hatte keine aktiven.",
+        "failed": "Gesperrt, aber die Self-Service-API-Schlüssel der Organisation konnten nicht widerrufen werden. Sie funktionieren möglicherweise noch.",
+        "retrying": "Self-Service-API-Schlüssel der Organisation werden widerrufen …",
+        "retried": "{count, plural, one {Wiederholt: # Self-Service-API-Schlüssel wurde widerrufen.} other {Wiederholt: # Self-Service-API-Schlüssel wurden widerrufen.}}",
+        "failedAgain": "Die Self-Service-API-Schlüssel der Organisation konnten weiterhin nicht widerrufen werden. Sie funktionieren möglicherweise noch.",
+        "retry": "Widerruf der Schlüssel wiederholen",
+        "retryPending": "Wird wiederholt …"
       }
     },
     "audit": {
@@ -19384,6 +19397,201 @@
       "seven_days": "Die App wird in 7 Tagen auf Motir gestoppt, am {date}.",
       "one_day": "Die App wird morgen auf Motir gestoppt, am {date}.",
       "stopped": "Die App wurde am {date} auf Motir gestoppt. Laden Sie den letzten Datenbankexport innerhalb von 30 Tagen herunter."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "Organisation · Abrechnung",
+    "title": "API-Schlüssel",
+    "lead": "API-Guthaben kaufen, Schlüssel für den eigenen Code erstellen und sehen, was jeder Schlüssel und jedes Modell verbraucht.",
+    "forbidden": {
+      "title": "Sie haben keinen Zugriff auf API-Schlüssel",
+      "description": "Nur Inhaber und Admins der Organisation können API-Guthaben kaufen und Schlüssel verwalten. Wenden Sie sich an einen Inhaber oder Admin, wenn Sie einen benötigen."
+    },
+    "suspended": {
+      "title": "Diese Organisation ist gesperrt.",
+      "description": "API-Guthaben kann nicht gekauft werden, und Schlüssel können nicht erstellt oder verwendet werden, bis die Sperre aufgehoben ist. Wenden Sie sich an den Support, wenn Sie einen Fehler vermuten."
+    },
+    "balance": {
+      "title": "API-Guthaben",
+      "caption": "US-Dollar · getrennt von den Credits von Motir AI",
+      "available": "Verfügbar für Ihre API-Schlüssel. Aufrufe verbrauchen es, während sie laufen.",
+      "zeroLead": "Aufrufe mit Ihren API-Schlüsseln werden von diesem Guthaben abgebucht.",
+      "zeroNoticeLead": "Noch kein API-Guthaben.",
+      "zeroNoticeBody": "Ihre Schlüssel können keine Aufrufe ausführen, bis Sie Guthaben kaufen.",
+      "zeroNoticeLink": "API-Guthaben kaufen",
+      "unavailableTitle": "Ihr API-Guthaben ist vorübergehend nicht verfügbar",
+      "unavailableDescription": "Wir konnten es gerade nicht lesen. Es hat sich nichts geändert. Versuchen Sie es in einem Moment erneut."
+    },
+    "buy": {
+      "title": "API-Guthaben kaufen",
+      "amountLabel": "Betrag (US-Dollar)",
+      "amountHelper": "Mindestens {minimum}. Motir erhebt eine Gebühr, die unten vor der Zahlung angezeigt wird.",
+      "previewReceive": "API-Guthaben, das Sie erhalten",
+      "previewFee": "Motir-Gebühr",
+      "previewTotal": "Gesamtbetrag",
+      "continue": "Weiter zur Kasse",
+      "continuing": "Kasse wird geöffnet …",
+      "checkoutNote": "Sie zahlen auf der sicheren Seite von Stripe.",
+      "errBelowMinimum": "Der kleinste Kauf beträgt {minimum}.",
+      "errAboveMaximum": "Das ist mehr, als eine Zahlung sein kann. Geben Sie einen kleineren Betrag ein.",
+      "errClosing": "Diese Organisation wird geschlossen, daher kann kein API-Guthaben gekauft werden.",
+      "errForbidden": "Nur Inhaber und Admins der Organisation können API-Guthaben kaufen.",
+      "errSuspended": "Diese Organisation ist gesperrt, daher kann kein API-Guthaben gekauft werden.",
+      "errUnavailable": "Der Kauf von API-Guthaben ist gerade nicht verfügbar. Es wurde nichts abgebucht. Versuchen Sie es in einem Moment erneut."
+    },
+    "purchases": {
+      "title": "Käufe",
+      "caption": "API-Guthaben-Käufe, neueste zuerst",
+      "colDate": "Datum",
+      "colAmount": "Betrag",
+      "colFee": "Gebühr",
+      "colTotal": "Gesamt",
+      "colStatus": "Status",
+      "colPaid": "Bezahlt",
+      "status": {
+        "open": "Ausstehend",
+        "paid": "Bezahlt",
+        "expired": "Abgelaufen"
+      },
+      "emptyTitle": "Noch keine Käufe",
+      "emptyDescription": "Wenn Sie API-Guthaben kaufen, erscheint der Kauf hier mit Gebühr und Status.",
+      "emptyAction": "API-Guthaben kaufen",
+      "errorTitle": "Ihre Käufe konnten nicht geladen werden",
+      "errorDescription": "Beim Lesen ist ein Fehler aufgetreten, es handelt sich nicht um eine leere Liste. Versuchen Sie es erneut.",
+      "loadMore": "Mehr laden",
+      "pendingNote": "Ihre Zahlung wird bestätigt. Der Kauf wird als ausstehend angezeigt, bis Stripe ihn bestätigt; danach wird Ihr API-Guthaben aktualisiert."
+    },
+    "keys": {
+      "title": "Schlüssel",
+      "note": "Mit Schlüsseln kann Ihr eigener Code Modelle aufrufen. Aufrufe werden von Ihrem API-Guthaben abgebucht.",
+      "suspended": "Diese Organisation ist gesperrt. Schlüssel können erst wieder erstellt, aufgelistet oder widerrufen werden, wenn die Sperre aufgehoben ist.",
+      "notAvailable": "API-Schlüssel sind in dieser Bereitstellung nicht verfügbar. Hier kann nichts erstellt oder aufgelistet werden.",
+      "mint": {
+        "title": "Schlüssel erstellen",
+        "nameLabel": "Name",
+        "namePlaceholder": "z. B. ci-bot",
+        "nameHelp": "1 bis {max} Zeichen. Wird in Ihrer Schlüsselliste angezeigt.",
+        "nameError": "Ein Name ist erforderlich, höchstens {max} Zeichen.",
+        "expiresLabel": "Läuft ab (optional)",
+        "expiresHelp": "Leer lassen, wenn der Schlüssel nie ablaufen soll.",
+        "expiresError": "Wählen Sie ein Datum, das noch nicht vorbei ist.",
+        "quotaLabel": "Ausgabenlimit (optional)",
+        "quotaPlaceholder": "Kein Limit",
+        "quotaHelp": "US-Dollar. Der Schlüssel stoppt bei diesem Betrag.",
+        "quotaError": "Geben Sie einen Betrag über null ein oder lassen Sie das Feld leer.",
+        "modelsLegend": "Erlaubte Modelle (optional)",
+        "modelsHelp": "Lassen Sie alle abgewählt, um jedes Self-Serve-Modell zu erlauben.",
+        "modelsUnavailable": "Die Modellliste ist gerade nicht verfügbar. Sie können trotzdem einen Schlüssel nur mit einem Namen erstellen; er kann dann alle Modelle nutzen.",
+        "priceTokens": "{input} ein · {output} aus pro 1 Mio. Token",
+        "priceFree": "Kostenlos",
+        "priceUnit": "{amount} pro {unit}",
+        "unit": {
+          "image": "Bild",
+          "character": "Zeichen",
+          "second": "Sekunde"
+        },
+        "capReached": "Diese Organisation hat bereits die höchstmögliche Zahl aktiver Schlüssel. Widerrufen Sie einen, um einen weiteren zu erstellen. Es wurde kein Schlüssel erstellt.",
+        "errForbidden": "Nur Inhaber und Admins der Organisation können Schlüssel erstellen. Es wurde kein Schlüssel erstellt.",
+        "errSuspended": "Diese Organisation ist gesperrt, daher wurde kein Schlüssel erstellt.",
+        "errNotAvailable": "API-Schlüssel sind in dieser Bereitstellung nicht verfügbar. Es wurde kein Schlüssel erstellt.",
+        "errInvalid": "Einige dieser Werte werden nicht akzeptiert. Prüfen Sie sie und versuchen Sie es erneut. Es wurde kein Schlüssel erstellt.",
+        "errUnavailable": "Der Schlüsseldienst war nicht erreichbar. Es wurde kein Schlüssel erstellt. Versuchen Sie es gleich noch einmal.",
+        "errFailed": "Der Schlüssel wurde nicht erstellt. Es hat sich nichts geändert. Versuchen Sie es erneut.",
+        "create": "Schlüssel erstellen",
+        "creating": "Wird erstellt…"
+      },
+      "reveal": {
+        "title": "Kopieren Sie Ihren neuen Schlüssel",
+        "warning": "Der Schlüssel wird nur dieses eine Mal angezeigt. Kopieren Sie ihn jetzt und bewahren Sie ihn sicher auf. Er kann nicht erneut angezeigt werden, und das Schließen dieses Fensters speichert ihn nicht.",
+        "label": "Neuer Schlüssel",
+        "copy": "Schlüssel kopieren",
+        "copied": "Kopiert",
+        "copiedLive": "Schlüssel in die Zwischenablage kopiert.",
+        "copyFailed": "Der Schlüssel konnte nicht kopiert werden. Markieren Sie ihn und kopieren Sie ihn von Hand.",
+        "done": "Ich habe ihn gespeichert"
+      },
+      "list": {
+        "title": "Ihre Schlüssel",
+        "caption": "Self-Serve-API-Schlüssel dieser Organisation",
+        "colName": "Name",
+        "colStatus": "Status",
+        "colCreated": "Erstellt",
+        "colLastUsed": "Zuletzt verwendet",
+        "colExpires": "Läuft ab",
+        "colModels": "Modelle",
+        "colQuota": "Kontingent verbraucht / gewährt",
+        "colQuotaNote": "gesamte Lebensdauer des Schlüssels",
+        "colSpend30": "Ausgaben, letzte 30 Tage",
+        "colActions": "Aktionen",
+        "status": {
+          "active": "Aktiv",
+          "revoked": "Widerrufen",
+          "expired": "Abgelaufen"
+        },
+        "never": "Nie",
+        "noExpiry": "Kein Ablauf",
+        "allModels": "Alle Modelle",
+        "modelCount": "{count, plural, one {# Modell} other {# Modelle}}",
+        "modelGone": "nicht mehr verfügbar",
+        "quotaOf": "{used} von {granted}",
+        "quotaNoLimit": "{used} · kein Limit",
+        "unavailable": "Nicht verfügbar",
+        "spendUnavailable": "Die Ausgabenwerte sind gerade nicht verfügbar, daher werden verbrauchtes Kontingent und die letzten 30 Tage als nicht verfügbar statt als 0,00 $ angezeigt. Ihre Schlüssel funktionieren weiterhin.",
+        "emptyTitle": "Noch keine Schlüssel",
+        "emptyDescription": "Erstellen Sie oben einen Schlüssel, um mit Ihrem API-Guthaben Modelle aufzurufen.",
+        "errorTitle": "Ihre Schlüssel konnten nicht geladen werden",
+        "errorDescription": "Beim Lesen ist ein Fehler aufgetreten, die Liste ist nicht leer. Versuchen Sie es erneut."
+      },
+      "revoke": {
+        "row": "Widerrufen",
+        "rowAria": "{name} widerrufen",
+        "title": "„{name}“ widerrufen?",
+        "body": "Aufrufe mit diesem Schlüssel funktionieren sofort nicht mehr. Ein Widerruf kann nicht rückgängig gemacht werden. Sie können jederzeit einen neuen Schlüssel erstellen.",
+        "cancel": "Abbrechen",
+        "confirm": "Schlüssel widerrufen",
+        "pending": "Wird widerrufen…",
+        "errForbidden": "Nur Inhaber und Admins der Organisation können Schlüssel widerrufen. Es hat sich nichts geändert.",
+        "errSuspended": "Diese Organisation ist gesperrt. Es hat sich nichts geändert.",
+        "errNotFound": "Dieser Schlüssel steht nicht mehr in der Liste Ihrer Organisation. Es hat sich nichts geändert.",
+        "errNotAvailable": "API-Schlüssel sind in dieser Bereitstellung nicht verfügbar. Es hat sich nichts geändert.",
+        "errFailed": "Der Schlüssel wurde nicht widerrufen. Es hat sich nichts geändert. Versuchen Sie es erneut."
+      }
+    },
+    "usage": {
+      "title": "Nutzung",
+      "range": {
+        "startLabel": "Startdatum",
+        "endLabel": "Enddatum",
+        "apply": "Anwenden",
+        "applying": "Wird geladen…",
+        "help": "Ganze UTC-Tage, beide eingeschlossen. Startet mit den letzten 30 Tagen, dem gleichen Zeitraum wie die Schlüsselliste.",
+        "invalid": "Geben Sie ein Start- und ein Enddatum ein.",
+        "tooLong": "Ein Zeitraum darf höchstens 366 Tage umfassen.",
+        "startAfterEnd": "Das Startdatum muss am oder vor dem Enddatum liegen.",
+        "endInFuture": "Das Enddatum darf nicht nach heute liegen."
+      },
+      "loading": "Nutzung wird geladen",
+      "emptyTitle": "Keine Nutzung in diesem Zeitraum",
+      "emptyDescription": "Aufrufe mit Ihren Schlüsseln in diesen Tagen erscheinen hier.",
+      "unavailableTitle": "Die Nutzung ist gerade nicht verfügbar",
+      "unavailableDescription": "Die Ausgaben können im Moment nicht gelesen werden, daher wird nichts statt 0,00 $ angezeigt. Ihre Schlüssel funktionieren weiterhin.",
+      "errorTitle": "Die Nutzung konnte nicht geladen werden",
+      "errorDescription": "Beim Lesen ist ein Fehler aufgetreten, es gibt keine Nutzung von null. Versuchen Sie es erneut.",
+      "retry": "Erneut versuchen",
+      "refused": {
+        "forbidden": "Nur Inhaber und Admins der Organisation können die Nutzung sehen.",
+        "suspended": "Diese Organisation ist gesperrt, daher wird die Nutzung nicht angezeigt.",
+        "unavailable": "Die Nutzung ist in dieser Bereitstellung nicht verfügbar."
+      },
+      "perKey": "Ausgaben pro Schlüssel",
+      "perModel": "Ausgaben pro Modell",
+      "colKey": "Schlüssel",
+      "colModel": "Modell",
+      "colCalls": "Aufrufe",
+      "colSpend": "Ausgaben",
+      "total": "Gesamt",
+      "revokedKeyLabel": "Schlüssel {id}",
+      "revokedPill": "Widerrufen"
     }
   }
 }

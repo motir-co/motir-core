@@ -16,6 +16,8 @@ import { ToastProvider } from '@/components/ui/Toast';
 
 const grantCreditsAction = vi.fn();
 const suspendOrganizationAction = vi.fn();
+const retrySelfServeKeyRevokeAction = vi.fn();
+const reactivateOrganizationAction = vi.fn();
 vi.mock('@/app/(admin)/admin/tenants/[orgId]/creditActions', () => ({
   grantCreditsAction: (...a: unknown[]) => grantCreditsAction(...a),
   adjustCreditsAction: vi.fn(),
@@ -24,7 +26,8 @@ vi.mock('@/app/(admin)/admin/tenants/[orgId]/creditActions', () => ({
 }));
 vi.mock('@/app/(admin)/admin/tenants/[orgId]/lifecycleActions', () => ({
   suspendOrganizationAction: (...a: unknown[]) => suspendOrganizationAction(...a),
-  reactivateOrganizationAction: vi.fn(),
+  reactivateOrganizationAction: (...a: unknown[]) => reactivateOrganizationAction(...a),
+  retrySelfServeKeyRevokeAction: (...a: unknown[]) => retrySelfServeKeyRevokeAction(...a),
 }));
 
 const { ReasonConfirmDialog } =
@@ -48,6 +51,8 @@ const reasonField = () => screen.getByTestId('ops-reason') as HTMLTextAreaElemen
 beforeEach(() => {
   grantCreditsAction.mockReset();
   suspendOrganizationAction.mockReset();
+  retrySelfServeKeyRevokeAction.mockReset();
+  reactivateOrganizationAction.mockReset();
 });
 afterEach(() => cleanup());
 
@@ -274,5 +279,132 @@ describe('OrgLifecycleControl', () => {
     });
     expect(await screen.findByText(/Someone else changed this first/)).toBeTruthy();
     expect(screen.getByRole('alertdialog')).toBeTruthy();
+  });
+});
+
+describe('OrgLifecycleControl — the self-serve key revoke result line', () => {
+  async function suspendWith(selfServeKeyRevoke: { revoked: number } | null | undefined) {
+    suspendOrganizationAction.mockResolvedValue({
+      ok: true,
+      result: selfServeKeyRevoke === undefined ? {} : { selfServeKeyRevoke },
+    });
+    const view = wrap(
+      <OrgLifecycleControl
+        orgId="org_1"
+        name="Acme Corp"
+        slug="acme-corp"
+        suspended={false}
+        memberCount={1}
+        workspaceCount={1}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend organization' }));
+    fireEvent.change(screen.getByTestId('ops-typed-slug'), { target: { value: 'acme-corp' } });
+    fireEvent.change(reasonField(), { target: { value: 'abuse' } });
+    await act(async () => {
+      fireEvent.click(confirmButton());
+    });
+    // The server re-render flips the prop; the island keeps its own state.
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <ToastProvider>
+          <OrgLifecycleControl
+            orgId="org_1"
+            name="Acme Corp"
+            slug="acme-corp"
+            suspended
+            memberCount={1}
+            workspaceCount={1}
+          />
+        </ToastProvider>
+      </NextIntlClientProvider>,
+    );
+  }
+  const line = () => screen.getByTestId('ops-key-revoke');
+
+  it('says how many keys were revoked, singular and plural', async () => {
+    await suspendWith({ revoked: 12 });
+    expect(line().textContent).toBe('12 self-serve API keys were revoked.');
+    expect(line().getAttribute('role')).toBe('status');
+    expect(screen.queryByRole('button', { name: 'Retry revoking keys' })).toBeNull();
+    cleanup();
+    await suspendWith({ revoked: 1 });
+    expect(line().textContent).toBe('1 self-serve API key was revoked.');
+  });
+
+  it('says zero keys were revoked because there were none active', async () => {
+    await suspendWith({ revoked: 0 });
+    expect(line().textContent).toBe(
+      '0 self-serve API keys were revoked. The organization had none active.',
+    );
+  });
+
+  it('says the revoke failed, as an alert with a retry', async () => {
+    await suspendWith(null);
+    expect(line().textContent).toContain('could not be revoked. They may still work.');
+    expect(line().getAttribute('role')).toBe('alert');
+    expect(screen.getByRole('button', { name: 'Retry revoking keys' })).toBeTruthy();
+  });
+
+  it('retries, replaces the line with the count and drops the retry', async () => {
+    retrySelfServeKeyRevokeAction.mockResolvedValue({ ok: true, result: { revoked: 5 } });
+    await suspendWith(null);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry revoking keys' }));
+    });
+    expect(retrySelfServeKeyRevokeAction).toHaveBeenCalledWith('org_1');
+    expect(line().textContent).toBe('Retried: 5 self-serve API keys were revoked.');
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+  });
+
+  it('shows the pending state while the retry runs', async () => {
+    let resolve!: (v: unknown) => void;
+    retrySelfServeKeyRevokeAction.mockReturnValue(new Promise((r) => (resolve = r)));
+    await suspendWith(null);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry revoking keys' }));
+    });
+    expect(line().textContent).toContain('Revoking the organization’s self-serve API keys…');
+    expect(screen.getByRole('button', { name: /Retrying/ })).toBeTruthy();
+    await act(async () => resolve({ ok: true, result: { revoked: 2 } }));
+    expect(line().textContent).toBe('Retried: 2 self-serve API keys were revoked.');
+  });
+
+  it('shows the plain failure with the retry available again when the retry fails', async () => {
+    retrySelfServeKeyRevokeAction.mockResolvedValue({ ok: false, code: 'KEYS_REVOKE_FAILED' });
+    await suspendWith(null);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry revoking keys' }));
+    });
+    expect(line().textContent).toContain('Still couldn’t revoke');
+    expect(screen.getByRole('button', { name: 'Retry revoking keys' })).toBeTruthy();
+  });
+
+  it('toasts any other refusal and leaves the line as it was', async () => {
+    retrySelfServeKeyRevokeAction.mockResolvedValue({ ok: false, code: 'NOT_PERMITTED' });
+    await suspendWith(null);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry revoking keys' }));
+    });
+    expect(await screen.findByText('Only a superadmin can do this.')).toBeTruthy();
+    expect(line().textContent).toContain('could not be revoked');
+  });
+
+  it('shows the failure line when the action result carries no revoke answer', async () => {
+    await suspendWith(undefined);
+    expect(line().getAttribute('role')).toBe('alert');
+  });
+
+  it('draws no line for a reactivation and clears one that was showing', async () => {
+    await suspendWith(null);
+    expect(line()).toBeTruthy();
+    reactivateOrganizationAction.mockResolvedValue({ ok: true, result: {} });
+    fireEvent.click(screen.getByRole('button', { name: 'Reactivate organization' }));
+    fireEvent.change(reasonField(), { target: { value: 'paid' } });
+    await act(async () => {
+      fireEvent.click(confirmButton());
+    });
+    expect(reactivateOrganizationAction).toHaveBeenCalled();
+    expect(screen.queryByTestId('ops-key-revoke')).toBeNull();
   });
 });

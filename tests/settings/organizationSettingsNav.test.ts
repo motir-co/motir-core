@@ -104,6 +104,7 @@ describe('the two FILTER AXES — what the actor holds, and what this build has'
       'usage',
       'fleet',
       'billing',
+      'api-keys',
     ]);
   });
 
@@ -148,6 +149,26 @@ describe('the two FILTER AXES — what the actor holds, and what this build has'
     expect(fleet).toMatchObject({
       group: 'billing',
       href: '/settings/organization/fleet',
+      orgAdminOnly: true,
+      cloudOnly: true,
+    });
+  });
+
+  it('`API keys` sits directly after Billing & plans, Owner/Admin only and cloud only (MOTIR-12940)', () => {
+    // Off cloud the route answers 404, so no row; a plain member has no billing right.
+    const self = visibleOrganizationSettingsNav(ADMIN, undefined, SELF_HOST).map((e) => e.id);
+    expect(self).not.toContain('api-keys');
+    for (const actor of [MEMBER, MEMBER_REVEALED]) {
+      const ids = visibleOrganizationSettingsNav(actor, undefined, CLOUD).map((e) => e.id);
+      expect(ids).not.toContain('api-keys');
+    }
+    const ids = ORGANIZATION_SETTINGS_NAV.map((e) => e.id);
+    expect(ids.indexOf('api-keys')).toBe(ids.indexOf('billing') + 1);
+    const entry = ORGANIZATION_SETTINGS_NAV.find((e) => e.id === 'api-keys')!;
+    expect(entry).toMatchObject({
+      group: 'billing',
+      href: '/settings/organization/api-keys',
+      labelKey: 'apiKeys',
       orgAdminOnly: true,
       cloudOnly: true,
     });
