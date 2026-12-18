@@ -4,6 +4,7 @@ import { usersService } from '@/lib/services/usersService';
 import { workspacesService } from '@/lib/services/workspacesService';
 import { projectsService } from '@/lib/services/projectsService';
 import { workItemsService } from '@/lib/services/workItemsService';
+import { linkProjectRepo } from '@/tests/helpers/projectRepoLink';
 import {
   E2E_INDEX_REPOS,
   indexRepoRef,
@@ -47,10 +48,33 @@ export function declareRoutingVerdict(verdict: RoutingVerdictFixture): void {
   writeFileSync(JOBS_FIXTURE, JSON.stringify({ routing: [verdict] }, null, 2));
 }
 
-/** A project that has a repository Motir can READ — connected AND indexed. */
-export async function seedReadableRepository(workspaceId: string): Promise<string> {
+/**
+ * Link the seeded organisation repository to ONE project, the way the real setup
+ * flow does. A project's substrate holds only its own repositories (MOTIR-12964),
+ * so a journey that means "this project HAS a repository" must say so; one that
+ * means "the organisation has code and this project has none" leaves it out.
+ */
+async function linkSeededRepo(
+  workspaceId: string,
+  projectId: string | undefined,
+  repo: (typeof E2E_INDEX_REPOS)[number],
+): Promise<void> {
+  if (!projectId) return;
+  const row = await db.githubRepo.findFirstOrThrow({
+    where: { workspaceId, owner: repo.owner, name: repo.name },
+  });
+  await linkProjectRepo({ workspaceId, projectId, githubRepoId: row.id, name: repo.name });
+}
+
+/** A project that has a repository Motir can READ — connected AND indexed. Pass
+ *  `projectId` to make it THAT project's own repository. */
+export async function seedReadableRepository(
+  workspaceId: string,
+  projectId?: string,
+): Promise<string> {
   const repo = E2E_INDEX_REPOS[0];
   await seedConnectedRepos(workspaceId, [repo]);
+  await linkSeededRepo(workspaceId, projectId, repo);
   const ref = indexRepoRef(repo);
   await recordIndexSucceeded(workspaceId, ref);
   return ref;
@@ -58,9 +82,13 @@ export async function seedReadableRepository(workspaceId: string): Promise<strin
 
 /** A project with a repository CONNECTED but no code graph yet — the shape the
  *  reading state draws differently, and the one a starter usually arrives in. */
-export async function seedConnectedOnlyRepository(workspaceId: string): Promise<string> {
+export async function seedConnectedOnlyRepository(
+  workspaceId: string,
+  projectId?: string,
+): Promise<string> {
   const repo = E2E_INDEX_REPOS[0];
   await seedConnectedRepos(workspaceId, [repo]);
+  await linkSeededRepo(workspaceId, projectId, repo);
   return indexRepoRef(repo);
 }
 
