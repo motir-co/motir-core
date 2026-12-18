@@ -958,6 +958,7 @@ async function appendEventsWithin(
           { createdById: locked.createdById },
           ctx.workspaceId,
           tx,
+          await committedLegIds(runId, tx),
         );
       }
     }
@@ -1055,11 +1056,29 @@ async function appendLegsWithin(
         { createdById: locked.createdById },
         ctx.workspaceId,
         tx,
+        await committedLegIds(runId, tx),
       );
     }
   }
   // The appended card is now covered by a running run, as an opened one is.
   await recomputeCovered({ scope: null, legs: added.map((a) => a.workItemId).sort() }, tx);
+}
+
+/**
+ * The cards this run has BUILT: legs settled `implemented` or `integrated`. Read at
+ * the moment a manual leg is raised, so a leg committed earlier in the same batch or
+ * run counts (MOTIR-13016) — the manual raise treats them as satisfied blockers.
+ */
+async function committedLegIds(
+  runId: string,
+  tx: Prisma.TransactionClient,
+): Promise<ReadonlySet<string>> {
+  const legs = await dispatchRunCardRepository.listByRun(runId, tx);
+  return new Set(
+    legs
+      .filter((leg) => leg.disposition === 'implemented' || leg.disposition === 'integrated')
+      .flatMap((leg) => (leg.workItemId === null ? [] : [leg.workItemId])),
+  );
 }
 
 export const dispatchRunService = {
