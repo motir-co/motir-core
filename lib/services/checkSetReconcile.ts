@@ -289,8 +289,19 @@ export async function reconcileRecordedCheckSet(args: {
   // conclusion is written, exactly as for a created row: the two transports
   // describe the same check, so a settle here is indistinguishable from the
   // delivery that was lost.
+  // ⚠️ A CHECK THE HOST ALSO REPORTS RUNNING IS NOT A LOST COMPLETION (MOTIR-13015).
+  // `filter=all` lists every attempt of a re-run job under one name and suite: the
+  // attempt in progress AND the earlier one's verdict. The finished entry is the
+  // replaced attempt's, so settling the pending row with it would write the old failure
+  // back over the running re-run.
+  const runningIdentities = new Set(
+    args.reported
+      .filter((run) => run.conclusion === 'pending')
+      .map((run) => identity(run.checkName, run.checkSuiteId)),
+  );
   const lostCompletions = args.reported.filter((run) => {
     if (run.conclusion === 'pending') return false;
+    if (runningIdentities.has(identity(run.checkName, run.checkSuiteId))) return false;
     const row = recordedByIdentity.get(identity(run.checkName, run.checkSuiteId));
     return row !== undefined && row.conclusion === 'pending';
   });

@@ -140,6 +140,14 @@ export const githubCheckRunRepository = {
           checkName: input.checkName,
           checkSuiteId: input.checkSuiteId,
           conclusion: 'pending',
+          // ⚠️ NEVER A CONCLUSION REACHED BEFORE THE PENDING ROW STARTED (MOTIR-13015). A
+          // pending row's `conclusionAt` is its START; a verdict that finished before it
+          // is an EARLIER ATTEMPT's, read back by a host that lists every attempt under
+          // one name. Same ordering `settleAsTerminal` applies to a delivery. A row with
+          // no time, or an input with none, cannot be ordered and settles as before.
+          ...(input.conclusionAt == null
+            ? {}
+            : { OR: [{ conclusionAt: null }, { conclusionAt: { lte: input.conclusionAt } }] }),
         },
         // The host's finish time, which a late pending delivery is ordered against.
         data: { conclusion: input.conclusion, conclusionAt: input.conclusionAt },
