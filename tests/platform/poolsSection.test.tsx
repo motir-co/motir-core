@@ -90,6 +90,7 @@ function event(overrides: Partial<FleetGrowthEventViewDTO> = {}): FleetGrowthEve
     spareAccount: 'ci-iad-spare',
     newAccount: 'ci-iad-spare-2',
     reason: null,
+    raises: [],
     ...overrides,
   };
 }
@@ -450,6 +451,44 @@ describe('the Pools section', () => {
     expect(rows[2]!.textContent).toContain('ci-iad-4 added, with no spare to promote');
     expect(rows[3]!.textContent).toContain('ci-iad-spare joined the shared pool');
     expect(cells(rows[3]!)[1]).toBe(p.events.accountRemoved);
+  });
+
+  it('a raise shows its account, quota, old and requested value, with or without a spare promoted (MOTIR-12967)', async () => {
+    const root = await render(
+      pools([
+        aws({
+          growthEvents: [
+            event({
+              outcome: 'waiting_for_quota',
+              spareAccount: null,
+              newAccount: null,
+              raises: [
+                { account: 'ci-iad-1', quota: 'on_demand', from: 300, to: 450 },
+                { account: 'ci-iad-1', quota: 'spot', from: null, to: 450 },
+              ],
+            }),
+            event({
+              newAccount: null,
+              raises: [{ account: 'ci-iad-1', quota: 'on_demand', from: 2000, to: 2500 }],
+            }),
+          ],
+        }),
+        ...FLY_REST,
+      ]),
+    );
+    const rows = [
+      ...root
+        .querySelector('[data-element="growth-event-list"]')!
+        .querySelectorAll<HTMLElement>('tbody tr'),
+    ];
+    expect(rows[0]!.textContent).toContain('Quota raised');
+    expect(rows[0]!.textContent).toContain('ci-iad-1: On-Demand vCPU quota raised from 300 to 450');
+    expect(rows[0]!.textContent).toContain('ci-iad-1: Spot vCPU quota raised to 450');
+    expect(rows[0]!.textContent).not.toContain(p.events.waiting);
+    expect(rows[1]!.textContent).toContain('ci-iad-spare joined the shared pool');
+    expect(rows[1]!.textContent).toContain(
+      'ci-iad-1: On-Demand vCPU quota raised from 2000 to 2500',
+    );
   });
 
   it('a kind whose read failed renders its own error; the other blocks render as usual', async () => {

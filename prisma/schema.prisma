@@ -13155,6 +13155,10 @@ model FleetGrowthEvent {
   spareShardId      String?            @map("spare_shard_id")
   newShardId        String?            @map("new_shard_id")
   quotaRequestId    String?            @map("quota_request_id")
+  /// The in-place quota raises this decision filed (MOTIR-12967), as
+  /// `[{ account, quotaCode, from, to }]`: what the growth history shows. Null
+  /// for a decision that raised nothing.
+  raises            Json?
   createdAt         DateTime           @default(now()) @map("created_at")
 
   triggeringShard FleetShard?        @relation("FleetGrowthTrigger", fields: [triggeringShardId], references: [id], onDelete: SetNull)

@@ -26,6 +26,7 @@ import {
 } from '@/lib/services/fleetPoolGrowthService';
 import { fleetQuotaRaiseService } from '@/lib/services/fleetQuotaRaiseService';
 import { fleetQuotaRequestService } from '@/lib/services/fleetQuotaRequestService';
+import { fleetPoolStatusService } from '@/lib/services/fleetPoolStatusService';
 import { fleetShardService } from '@/lib/services/fleetShardService';
 import { withSystemContext } from '@/lib/workspaces/context';
 import { createTestUser } from '../fixtures/userFixtures';
@@ -874,6 +875,28 @@ describe('growKind — a raise in place (MOTIR-12967)', () => {
         { shardName: 'ci-runner-use1-1', quotaCode: SPOT_FLEET_QUOTA_CODE, from: 32, to: 450 },
       ],
     });
+    // The admin growth history reads the stored raises, not the reason text.
+    const [shown] = await fleetPoolStatusService.listGrowthEvents('ci_runner');
+    expect(shown!.raises).toEqual([
+      { account: 'ci-runner-use1-1', quota: 'on_demand', from: 300, to: 450 },
+      { account: 'ci-runner-use1-1', quota: 'spot', from: 32, to: 450 },
+    ]);
+  });
+
+  it('reads no raises from a growth event that stored none or a malformed value', async () => {
+    const base = {
+      fleetKind: 'ci_runner',
+      vcpuInUse: 1,
+      grantedQuota: 2,
+      outcome: 'refused' as const,
+    };
+    await adminDb.fleetGrowthEvent.create({ data: base });
+    await adminDb.fleetGrowthEvent.create({
+      data: { ...base, raises: [null, { account: 5, to: 1 }, { account: 'a', to: 'x' }, 7] },
+    });
+    await adminDb.fleetGrowthEvent.create({ data: { ...base, raises: { account: 'a', to: 1 } } });
+    const shown = await fleetPoolStatusService.listGrowthEvents('ci_runner');
+    expect(shown.map((e) => e.raises)).toEqual([[], [], []]);
   });
 
   it('a raise AWS denies alerts once, repeats no request and creates no account', async () => {

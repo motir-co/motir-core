@@ -469,6 +469,12 @@ async function growInPlace(
         reason,
         spareShardId: promotedSpareId,
         quotaRequestId,
+        raises: raises.map((r) => ({
+          account: r.shardName,
+          quotaCode: r.quotaCode,
+          from: r.from,
+          to: r.to,
+        })),
         createdAt: now,
       },
       tx,

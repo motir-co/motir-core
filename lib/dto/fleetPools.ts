@@ -123,6 +123,18 @@ export interface FleetGrowthEventViewDTO {
   spareAccount: string | null;
   newAccount: string | null;
   reason: string | null;
+  /** The in-place quota raises the decision filed (MOTIR-12967); empty for a
+   *  decision that raised nothing. */
+  raises: FleetGrowthRaiseViewDTO[];
+}
+
+/** One in-place quota raise, as the growth history shows it. */
+export interface FleetGrowthRaiseViewDTO {
+  account: string;
+  quota: 'on_demand' | 'spot';
+  /** The granted value when the raise was filed; null when it had not been read. */
+  from: number | null;
+  to: number;
 }
 
 // ── `fleet-admin org-accounts` (Story MOTIR-9365 · MOTIR-9588) ───────────────
