@@ -65,8 +65,16 @@ export const pullRequestReconcile = defineJob(
     // at `implemented`, so a card the first pass promoted is no longer a candidate;
     // and the in-progress re-sync asks only about a card still at `in_progress`,
     // through a sync that reads `noop` for a card already where it would go.
-    return ctx.step.run('reconcile-open-deliveries-v6', () =>
+    const reconciled = await ctx.step.run('reconcile-open-deliveries-v6', () =>
       services.pullRequestReconcile.reconcileOpenDeliveries(),
     );
+    // THE GUARANTEE behind the required-approval cache (MOTIR-13012): a branch whose stored
+    // answer is older than its TTL is read again here, so a setting changed on GitHub
+    // reaches Motir within `BRANCH_APPROVAL_FRESHNESS_BOUND_MS` with no webhook. A branch
+    // that fails is counted, never thrown, so it cannot cost the reconcile its result.
+    await ctx.step.run('refresh-branch-approvals-v1', () =>
+      services.githubBranchApproval.refreshStale(),
+    );
+    return reconciled;
   },
 );

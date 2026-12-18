@@ -901,6 +901,32 @@ export interface MergeChangeRequestInput {
 }
 
 /**
+ * WHICH BRANCH to ask the host's approval requirement of (MOTIR-13012): the repository
+ * as a merge addresses it, and the branch a pull request TARGETS.
+ */
+export interface ReadRequiredApprovalsInput {
+  installationId: string;
+  owner: string;
+  name: string;
+  branch: string;
+}
+
+/**
+ * How many approvals the host requires before a pull request into a branch may merge —
+ * the HIGHEST number any rule on the branch asks for (MOTIR-13012).
+ *
+ * `none` and `unreadable` are different facts and never one value: `none` is the host
+ * saying no approvals are required, `unreadable` is the host refusing the read (the App
+ * lacks a permission, the repository or branch is gone). A read that produced no answer
+ * at all — a throttle, a timeout, an unreachable host — is not a result: it THROWS
+ * (`MergeChangeRequestError`), so a caller keeps the number it already knew.
+ */
+export type RequiredApprovalsRead =
+  | { outcome: 'required'; count: number }
+  | { outcome: 'none' }
+  | { outcome: 'unreadable'; reason: 'permission' | 'not_found' };
+
+/**
  * Which change request to ask the host about — the same address a merge takes, minus
  * the head the decision saw (a READ has no head to pin; it reports the one it found).
  */

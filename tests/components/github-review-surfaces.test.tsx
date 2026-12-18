@@ -29,6 +29,7 @@ function pr(githubReview: LinkedPullRequestDto['githubReview']): LinkedPullReque
     githubReview,
     preview: null,
     readerAccess: null,
+    requiredApprovals: { state: 'unknown' },
     baseRef: 'main',
     conflicted: false,
   };

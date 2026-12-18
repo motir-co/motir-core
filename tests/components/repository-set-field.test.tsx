@@ -56,6 +56,7 @@ function delivery(
       githubReview: null,
       preview: null,
       readerAccess: null,
+      requiredApprovals: { state: 'unknown' },
       baseRef: 'main',
       conflicted: false,
     },

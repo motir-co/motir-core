@@ -12,6 +12,7 @@ import type {
   GithubRepoDTO,
   GithubWebhookDeliveryDTO,
   LinkedPullRequestDto,
+  RequiredApprovalsDto,
   LinkedPullRequestPreviewDto,
   LinkedPullRequestReaderAccessDto,
   PullRequestLinkCandidateDto,
@@ -106,9 +107,13 @@ export function toLinkedPullRequestDto(
    *  once for the card (MOTIR-12115) — null off a Motir-created repository, and on every
    *  path that never reaches the row. Set verbatim. */
   readerAccess: LinkedPullRequestReaderAccessDto | null = null,
+  /** How many approvals the host requires into this row's target branch, already read by
+   *  the caller from the cached rule rows (MOTIR-13012). `unknown` until something has. */
+  requiredApprovals: RequiredApprovalsDto = { state: 'unknown' },
 ): LinkedPullRequestDto {
   return {
     githubReview,
+    requiredApprovals,
     preview: preview ? toLinkedPullRequestPreviewDto(preview) : null,
     readerAccess,
     id: row.id,

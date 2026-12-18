@@ -129,6 +129,7 @@ function pr(repo: string, state: LinkedPullRequestDto['state']): LinkedPullReque
     githubReview: null,
     preview: null,
     readerAccess: null,
+    requiredApprovals: { state: 'unknown' },
     baseRef: 'main',
     conflicted: false,
   };

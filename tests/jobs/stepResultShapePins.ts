@@ -219,6 +219,16 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ gatesRaised: number; held: number; outcome: "clean" | "conflicted" | "failed" | "out_of_date" | "skipped" | "unknown"; promoted: number; withdrawn: number }',
   },
+  // The required-approval read of one branch (MOTIR-13012).
+  'refresh-branch-v1': {
+    file: 'lib/jobs/definitions/githubBranchApprovalsRefresh.ts',
+    shape: '"kept" | "refreshed" | "skipped"',
+  },
+  // The reconcile tick's approval-requirement sweep (MOTIR-13012).
+  'refresh-branch-approvals-v1': {
+    file: 'lib/jobs/definitions/pullRequestReconcile.ts',
+    shape: '{ examined: number; kept: number; refreshed: number; skipped: number }',
+  },
   // A merge starts a production release (MOTIR-10031): one try per wait while
   // another release of the application is in flight.
   '`merge-release-${attempt}`': {

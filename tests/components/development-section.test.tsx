@@ -30,6 +30,7 @@ const webhookPr: LinkedPullRequestDto = {
   githubReview: null,
   preview: null,
   readerAccess: null,
+  requiredApprovals: { state: 'unknown' },
   baseRef: 'main',
   conflicted: false,
 };
@@ -45,6 +46,7 @@ const pickerPr: LinkedPullRequestDto = {
   githubReview: null,
   preview: null,
   readerAccess: null,
+  requiredApprovals: { state: 'unknown' },
   baseRef: 'main',
   conflicted: false,
 };

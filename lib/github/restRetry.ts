@@ -151,6 +151,8 @@ export function retryDelayMs(
  * interpolated id mint a new metric series per call.
  */
 export const GITHUB_CALLERS = [
+  /** The required-approval read of a branch (MOTIR-13012). */
+  'branchApprovalRequirement',
   /** The pull-request reconcile sweep's `readPullRequest`. */
   'pullRequestReconcile',
   /** The base-branch backfill's `readPullRequestBaseRef`. */

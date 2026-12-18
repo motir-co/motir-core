@@ -196,6 +196,17 @@ function carryPreviousMergeability(nextHeadSha: string | null): Prisma.Sql {
       THEN mergeable_state_head_sha ELSE previous_mergeable_state_head_sha END`;
 }
 
+/** One branch some open delivering pull request targets, with the address to read it by. */
+export interface BranchTarget {
+  repoId: string;
+  branch: string;
+  workspaceId: string;
+  owner: string;
+  name: string;
+  /** The host's installation id, as `GithubInstallation.installationId` stores it. */
+  installationId: string;
+}
+
 export const githubPullRequestRepository = {
   /**
    * Every OPEN pull request Motir has neither merged nor queued — no `merge_outcome_ref`
@@ -878,6 +889,53 @@ export const githubPullRequestRepository = {
       orderBy: { updatedAt: 'asc' },
       take: opts.take,
     });
+  },
+
+  /**
+   * The distinct `(repository, target branch)` pairs of OPEN pull requests that deliver a
+   * card — what the approval-requirement refresh walks (MOTIR-13012). Cross-tenant, so a
+   * system-context read; the repository row carries the tenant and the host address.
+   */
+  async listOpenDeliveredBranchTargets(
+    take: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<BranchTarget[]> {
+    const rows = await tx.githubPullRequest.findMany({
+      where: {
+        provider: 'github',
+        state: 'open',
+        baseRef: { not: null },
+        deliveries: { some: {} },
+      },
+      distinct: ['repoId', 'baseRef'],
+      select: {
+        repoId: true,
+        baseRef: true,
+        repo: {
+          select: {
+            workspaceId: true,
+            owner: true,
+            name: true,
+            installation: { select: { installationId: true } },
+          },
+        },
+      },
+      take,
+    });
+    return rows.flatMap((row) =>
+      row.baseRef === null
+        ? []
+        : [
+            {
+              repoId: row.repoId,
+              branch: row.baseRef,
+              workspaceId: row.repo.workspaceId,
+              owner: row.repo.owner,
+              name: row.repo.name,
+              installationId: row.repo.installation.installationId,
+            },
+          ],
+    );
   },
 
   /** Record that the reconcile ASKED the host about this row and the answer

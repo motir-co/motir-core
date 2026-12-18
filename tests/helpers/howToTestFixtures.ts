@@ -22,6 +22,7 @@ export const CORE_PR: LinkedPullRequestDto = {
   githubReview: null,
   preview: null,
   readerAccess: null,
+  requiredApprovals: { state: 'unknown' },
   baseRef: 'main',
   conflicted: false,
 };
@@ -38,6 +39,7 @@ export const GATEWAY_PR: LinkedPullRequestDto = {
   githubReview: null,
   preview: null,
   readerAccess: null,
+  requiredApprovals: { state: 'unknown' },
   baseRef: 'main',
   conflicted: false,
 };

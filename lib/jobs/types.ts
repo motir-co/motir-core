@@ -972,6 +972,10 @@ export interface JobEventDataMap {
    *  over any that now conflict. Emitted by the push webhook after its own write. */
   'pull-request/base-moved': PullRequestBaseMovedData;
   'pull-request/head-moved': PullRequestHeadMovedData;
+  /** One branch's required-approval count should be read from GitHub again
+   *  (MOTIR-13012): a page read found it missing or stale, a pull request opened or
+   *  retargeted, or the host's rulesets or branch protection changed. */
+  'github-branch-approvals/refresh.requested': GithubBranchApprovalsRefreshData;
   /** A Motir repository's environment configuration changed (Story MOTIR-9795 ·
    *  MOTIR-9961): one entry added, replaced or deleted. Emitted by
    *  `environmentConfigService` AFTER the change commits; carries no value. The
@@ -1105,6 +1109,22 @@ export interface EnvironmentConfigChangedData {
   name: string;
   action: 'added' | 'replaced' | 'deleted';
   actorId: string;
+}
+
+/**
+ * The `github-branch-approvals/refresh.requested` event payload (MOTIR-13012) — one
+ * per `(repository, branch)` per occasion; every pull request into the branch shares it.
+ */
+export interface GithubBranchApprovalsRefreshData {
+  /** The repository's tenant — `github_repo.workspace_id`. */
+  workspaceId: string;
+  /** The `github_repo` ROW id. */
+  repoId: string;
+  /** The branch whose rules are read, as a pull request's `base_ref` spells it. */
+  branch: string;
+  /** `<repoId>:<branch>:<occasion>` — the same branch asked twice for one occasion is
+   *  one read. */
+  idempotencyKey: string;
 }
 
 export interface PullRequestHeadMovedData {

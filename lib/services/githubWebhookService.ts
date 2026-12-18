@@ -63,6 +63,7 @@ import {
   type MergeQueueEntryResult,
   type MergeQueueExitResult,
 } from './mergeQueueExitService';
+import { githubBranchApprovalService } from './githubBranchApprovalService';
 import { mergeQueueCheckService, type MergeGroupResult } from './mergeQueueCheckService';
 import { changeRequestChecksUrl } from '@/lib/git/checksUrl';
 
@@ -160,6 +161,8 @@ export const GITHUB_WEBHOOK_HANDLED_EVENTS: ReadonlySet<string> = new Set([
   'workflow_job',
   'repository',
   'deployment_status',
+  'repository_ruleset',
+  'branch_protection_rule',
 ]);
 
 export type GithubWebhookResult =
@@ -358,6 +361,10 @@ export const githubWebhookService = {
         // AFTER both, for the same reason: a same-repository head is handed off for
         // indexing (MOTIR-12257); it never throws and never changes the answer.
         await githubPrHeadIndexService.onPullRequest(body);
+        // AND the target branch's approval requirement (MOTIR-13012): a pull request
+        // opened into, or moved to, a branch is owed a read of that branch. It never
+        // throws and never changes the answer.
+        await requestApprovalReadOnPullRequest(body, deliveryId);
         return result;
       }
       case 'pull_request_review':
@@ -389,6 +396,11 @@ export const githubWebhookService = {
         return this.handleRepository(body);
       case 'deployment_status':
         return this.handleDeploymentStatus(body);
+      case 'repository_ruleset':
+      case 'branch_protection_rule':
+        // A change to how many approvals a branch needs (MOTIR-13012). The App only
+        // receives these when it subscribes to them; the 5-minute sweep is the guarantee.
+        return requestApprovalReadOnSettingChange(eventType, body, deliveryId);
       default:
         // `ping` and every event we don't sync land here — a fast 2xx no-op.
         return { event: 'ignored', reason: `unhandled_event:${eventType}` };
@@ -1431,6 +1443,85 @@ async function reconcileInstallation(
  * host that refuses a check must never make GitHub retry a delivery that already
  * moved a card (the same rule the file-listing capture below states).
  */
+/** The repository a delivery is about, as Motir's row — null when it is not one Motir
+ *  holds. Read under the system context; the row carries its tenant. */
+async function findDeliveredRepo(
+  body: Record<string, unknown>,
+): Promise<{ workspaceId: string; repoId: string } | null> {
+  const installationId = readInstallationId(body);
+  const providerRepoId = readId(asRecord(body['repository'])?.['id']);
+  if (!installationId || !providerRepoId) return null;
+  return withSystemContext(async (tx) => {
+    const installation = await githubInstallationRepository.findByInstallationId(
+      installationId,
+      tx,
+    );
+    if (!installation) return null;
+    const repo = await githubRepoRepository.findByInstallationAndRepoId(
+      installation.id,
+      providerRepoId,
+      tx,
+    );
+    return repo ? { workspaceId: repo.workspaceId, repoId: repo.id } : null;
+  });
+}
+
+/**
+ * OWE A BRANCH ITS APPROVAL READ when a pull request opens into it, reopens, or is moved
+ * to another base (MOTIR-13012). `edited` carries `changes.base` only when the target
+ * changed. SWALLOWS EVERYTHING: the delivery's load-bearing effect is the status sync.
+ */
+async function requestApprovalReadOnPullRequest(
+  body: Record<string, unknown>,
+  deliveryId: string | null,
+): Promise<void> {
+  try {
+    const action = body['action'];
+    const retargeted = action === 'edited' && asRecord(body['changes'])?.['base'] !== undefined;
+    if (action !== 'opened' && action !== 'reopened' && !retargeted) return;
+    const base = asRecord(asRecord(body['pull_request'])?.['base'])?.['ref'];
+    if (typeof base !== 'string' || base.length === 0) return;
+    const repo = await findDeliveredRepo(body);
+    if (!repo) return;
+    await githubBranchApprovalService.requestRefreshes(
+      repo.workspaceId,
+      [{ repoId: repo.repoId, branch: base }],
+      deliveryId ? `delivery-${deliveryId}` : `pr-${Math.floor(Date.now() / 60_000)}`,
+    );
+  } catch (err) {
+    console.warn('[githubWebhookService] could not request an approval read', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+/**
+ * A ruleset or a branch-protection rule changed on the host: every branch of that
+ * repository Motir holds an answer for is read again (MOTIR-13012). The delivery names
+ * the setting, not which branches it reaches, so all of the repository's are asked.
+ */
+async function requestApprovalReadOnSettingChange(
+  eventType: string,
+  body: Record<string, unknown>,
+  deliveryId: string | null,
+): Promise<GithubWebhookResult> {
+  try {
+    const repo = await findDeliveredRepo(body);
+    if (!repo) return { event: 'ignored', reason: `unknown_repository:${eventType}` };
+    await githubBranchApprovalService.requestRefreshForRepo(
+      repo.workspaceId,
+      repo.repoId,
+      deliveryId ? `delivery-${deliveryId}` : `setting-${Math.floor(Date.now() / 60_000)}`,
+    );
+    return { event: 'ignored', reason: `approval_read_requested:${eventType}` };
+  } catch (err) {
+    console.warn('[githubWebhookService] could not request an approval read', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return { event: 'ignored', reason: `approval_read_failed:${eventType}` };
+  }
+}
+
 /**
  * WITHDRAW the merge gates a PUSH made stale (Story MOTIR-4882 · MOTIR-5515): a
  * `synchronize` delivery carries the new head, so any awaiting merge gate on that pull
