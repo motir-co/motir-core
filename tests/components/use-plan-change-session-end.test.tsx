@@ -780,8 +780,15 @@ describe('after a failed stream whose session Motir resumed by itself', () => {
     resumeSession.mockResolvedValue(RESUMED);
     let held!: () => void;
     stream.mockImplementation(
-      async (job: string, _signal: AbortSignal, onError: (code: string | null) => void) => {
+      async (
+        job: string,
+        _signal: AbortSignal,
+        onError: (code: string | null) => void,
+        _onDone: () => void,
+        onFrame?: (event: string, data: unknown) => void,
+      ) => {
         if (job === 'job-9') {
+          onFrame?.('status', { status: 'failed' });
           onError('MOTIR_AI_UNAVAILABLE');
           return;
         }
@@ -807,7 +814,14 @@ describe('after a failed stream whose session Motir resumed by itself', () => {
     open.mockResolvedValue(failedSession());
     resumeSession.mockResolvedValue(RESUMED);
     stream.mockImplementation(
-      async (_job: string, _signal: AbortSignal, onError: (code: string | null) => void) => {
+      async (
+        _job: string,
+        _signal: AbortSignal,
+        onError: (code: string | null) => void,
+        _onDone: () => void,
+        onFrame?: (event: string, data: unknown) => void,
+      ) => {
+        onFrame?.('status', { status: 'failed' });
         onError('MOTIR_AI_UNAVAILABLE');
       },
     );

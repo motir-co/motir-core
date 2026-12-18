@@ -58,7 +58,7 @@ import {
 } from '@/lib/planning/planChangeThread';
 import { isOpenUnclear, pauseOf, MAILBOX_POLL_MS } from '@/lib/planning/runPause';
 import { useRunPause } from '@/lib/hooks/useRunPause';
-import { isJobOver } from '@/lib/planning/jobStatusClient';
+import { isJobOver, readJobStatus } from '@/lib/planning/jobStatusClient';
 import { carriesWaitingPlan } from '@/lib/planning/sessionCarry';
 import {
   PlanAgainNotAvailableClientError,
@@ -2036,24 +2036,34 @@ export function usePlanChangeConversation({
       // say how it went.
       let lost = false;
       let lostInARow = 0;
+      // ⚠️ AN ERROR ON THE STREAM IS A REPORT, NOT A VERDICT (MOTIR-12980): an `error`
+      // frame or a refused subscribe also arrives when core lost motir-ai under a run
+      // that goes on. Only the job's own status makes it a failure, so it is kept here
+      // until that status is known.
+      let reported: { code: string | null } | null = null;
+      let readFailed = false;
+      const showFailure = (code: string | null) => {
+        failed = true;
+        if (!mountedRef.current) return;
+        const gated = code !== null && OUT_OF_CREDITS_CODES.has(code);
+        // The thread and any PRIOR proposal survive — recoverable in place.
+        setState((s) => ({
+          ...s,
+          phase: s.review ? 'review' : 'idle',
+          progress: null,
+          liveReview: null,
+          errorCode: gated ? null : (code ?? 'FAILED'),
+          outOfCredits: gated,
+        }));
+      };
       for (let attempt = 0; ; attempt++) {
         lost = false;
+        reported = null as { code: string | null } | null;
         const seenBefore = lastSeq;
         const statusBefore = jobStatus;
         await stream(
           (code) => {
-            failed = true;
-            if (!mountedRef.current) return;
-            const gated = code !== null && OUT_OF_CREDITS_CODES.has(code);
-            // The thread and any PRIOR proposal survive — recoverable in place.
-            setState((s) => ({
-              ...s,
-              phase: s.review ? 'review' : 'idle',
-              progress: null,
-              liveReview: null,
-              errorCode: gated ? null : (code ?? 'FAILED'),
-              outOfCredits: gated,
-            }));
+            reported = { code };
           },
           () => {},
           (event, data) => {
@@ -2109,24 +2119,34 @@ export function usePlanChangeConversation({
             lost = true;
           },
         );
-        if (failed || controller.signal.aborted || !mountedRef.current) break;
+        if (controller.signal.aborted || !mountedRef.current) break;
+        if (jobStatus !== null && TERMINAL_JOB_STATUSES.has(jobStatus)) {
+          if (jobStatus === 'failed' && reported) showFailure(reported.code);
+          break;
+        }
+        const disconnected = lost || reported !== null;
         // Progress between two losses means the connection works; only a stream that
         // cannot be reached at all runs the count out.
         lostInARow =
-          lost && lastSeq === seenBefore && jobStatus === statusBefore ? lostInARow + 1 : 0;
-        if (lost && lostInARow >= MAX_LOST_RESUBSCRIBES) {
-          failed = true;
-          if (mountedRef.current) {
-            setState((s) => ({
-              ...s,
-              phase: s.review ? 'review' : 'idle',
-              progress: null,
-              liveReview: null,
-              errorCode: 'FAILED',
-              outOfCredits: false,
-            }));
+          disconnected && lastSeq === seenBefore && jobStatus === statusBefore ? lostInARow + 1 : 0;
+        const exhausted = lostInARow >= MAX_LOST_RESUBSCRIBES;
+        if (reported || exhausted) {
+          const status = await readJobStatus(jobId, controller.signal);
+          if (controller.signal.aborted || !mountedRef.current) break;
+          if (status === 'succeeded' || status === 'canceled') {
+            jobStatus = status;
+            break;
           }
-          break;
+          if (status === 'queued' || status === 'running') {
+            lostInARow = 0;
+          } else if (status === 'refused' || exhausted || (status === 'failed' && readFailed)) {
+            showFailure(reported?.code ?? null);
+            break;
+          }
+          // A job that FAILED is subscribed to once more: its stream carries the reason,
+          // and relaying it is what records the failure on the session (MOTIR-8336).
+          // An unreadable status is no verdict either, so the stream is tried again.
+          readFailed = status === 'failed';
         }
         // ⚠️ THE STREAM ENDED, THE JOB DID NOT (MOTIR-7985). The relay follows the
         // job past motir-ai's stream window itself, so this is a connection that
@@ -2135,8 +2155,7 @@ export function usePlanChangeConversation({
         // run that is still working, so the rail subscribes again instead.
         // A LOST connection with no terminal status seen resubscribes even when no
         // status frame arrived yet: the job's state is simply unknown, not absent.
-        if (!lost && jobStatus === null) break;
-        if (jobStatus !== null && TERMINAL_JOB_STATUSES.has(jobStatus)) break;
+        if (!disconnected && jobStatus === null) break;
         await pauseBeforeResubscribe(attempt, controller.signal);
         if (controller.signal.aborted || !mountedRef.current) break;
       }
@@ -2157,17 +2176,7 @@ export function usePlanChangeConversation({
       if (!failed && jobStatus === 'failed') {
         // The job FAILED and no reason arrived with it (the relay sends one when
         // motir-ai has it). Still a failure, never "nothing came back".
-        failed = true;
-        if (mountedRef.current) {
-          setState((s) => ({
-            ...s,
-            phase: s.review ? 'review' : 'idle',
-            progress: null,
-            liveReview: null,
-            errorCode: 'FAILED',
-            outOfCredits: false,
-          }));
-        }
+        showFailure(null);
       }
       if (failed) {
         // The run is OVER at the failure: release it before the end re-read, or

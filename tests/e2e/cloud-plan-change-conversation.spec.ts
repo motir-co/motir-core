@@ -472,6 +472,15 @@ test('a failed run is recoverable in place — the thread and the retry survive'
   let failing = true;
   await stubAiAccess(page);
   await stubPlanChangeSubmit(page, [{ jobId: PLAN_CHANGE_JOB_ID, planId }]);
+  // An `error` frame is a report, not a verdict (MOTIR-12980): the rail asks the job's
+  // own record, so this run's job reads `failed` for as long as the stream does.
+  await page.route(`**/api/ai/jobs/${PLAN_CHANGE_JOB_ID}`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ status: failing ? 'failed' : 'succeeded' }),
+    });
+  });
   await page.route(`**/api/ai/augment/${PLAN_CHANGE_JOB_ID}/stream`, async (route) => {
     await route.fulfill({
       status: 200,

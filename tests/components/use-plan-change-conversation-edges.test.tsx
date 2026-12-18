@@ -1253,7 +1253,14 @@ describe('usePlanChangeConversation — the quiet arms', () => {
     // The SECOND run fails at the plan-edit stream — the leg the redirect hands
     // off to — and the proposal already on the canvas has to survive it.
     stream.mockImplementationOnce(
-      async (_jobId: string, _signal: AbortSignal, onError: (code: string | null) => void) => {
+      async (
+        _jobId: string,
+        _signal: AbortSignal,
+        onError: (code: string | null) => void,
+        _onDone: () => void,
+        onFrame?: (event: string, data: unknown) => void,
+      ) => {
+        onFrame?.('status', { status: 'failed' });
         onError('FAILED');
       },
     );
@@ -1273,7 +1280,14 @@ describe('usePlanChangeConversation — the quiet arms', () => {
     });
 
     stream.mockImplementationOnce(
-      async (_jobId: string, _signal: AbortSignal, onError: (code: string | null) => void) => {
+      async (
+        _jobId: string,
+        _signal: AbortSignal,
+        onError: (code: string | null) => void,
+        _onDone: () => void,
+        onFrame?: (event: string, data: unknown) => void,
+      ) => {
+        onFrame?.('status', { status: 'failed' });
         onError('MOTIR_AI_OUT_OF_CREDITS');
       },
     );
