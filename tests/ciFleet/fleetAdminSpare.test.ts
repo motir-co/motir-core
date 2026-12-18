@@ -154,7 +154,7 @@ describe('fleet-admin add-spare', () => {
       expect(out).toMatch(new RegExp(`^${step}\\s+(done|already) — `, 'm'));
     }
     expect(out).toContain('account ci-runner-pool-1 (ci_runner) is provisioning');
-    expect(out).toContain('filed a raise to 200 vCPU');
+    expect(out).toContain('filed a raise to 300 vCPU');
   });
 
   it('then pool-status, once the kind is switched, lists its primary and the new spare', async () => {
@@ -177,7 +177,7 @@ describe('fleet-admin add-spare', () => {
     expect(code).toBe(EXIT_ERROR);
     expect(out).toBe('');
     expect(err).toMatch(/^refused:\n {2}- ci_runner's spare ci-runner-pool-1 is in flight/);
-    expect(err).toContain('its raise to 200 vCPU is pending and still open');
+    expect(err).toContain('its raise to 300 vCPU is pending and still open');
     expect(awsCalls()).toBe(before);
   });
 
@@ -202,7 +202,7 @@ describe('fleet-admin add-spare', () => {
     organization.requestFailure = null;
     const second = await addSpare();
     expect(second.code).toBe(EXIT_OK);
-    expect(second.out).toMatch(/^quota_raise\s+done — filed a raise to 200 vCPU/m);
+    expect(second.out).toMatch(/^quota_raise\s+done — filed a raise to 300 vCPU/m);
   });
 
   it('refuses a run with no flags, naming the missing fleet kind', async () => {
