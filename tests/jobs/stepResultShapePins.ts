@@ -627,11 +627,14 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ outcome: "evaluated"; overShareCount: number; raisedCount: number; readAt: string } | { outcome: "failed" } | { outcome: "unavailable"; raisedCount: number; reason: string }',
   },
-  // Story MOTIR-9362 · MOTIR-9462 — the pool-growth pass.
+  // Story MOTIR-9362 · MOTIR-9462 — the pool-growth pass. MOTIR-12967 widened the
+  // per-kind outcome union with 'raised' and 'held'. The id is KEPT on purpose: the
+  // step creates AWS accounts, so a new id would re-run a pass on a resumed run, and
+  // a replayed older value is still a member of the wider union.
   'fleet-pool-growth': {
     file: 'lib/jobs/definitions/fleetPoolGrowth.ts',
     shape:
-      '{ failures: number; kinds: { agent_instance?: "backing_off" | "below_threshold" | "failed" | "grown" | "in_flight" | "not_aws" | "on_fly" | "refused" | undefined; ci_runner?: "backing_off" | "below_threshold" | "failed" | "grown" | "in_flight" | "not_aws" | "on_fly" | "refused" | undefined; hosted_agent?: "backing_off" | "below_threshold" | "failed" | "grown" | "in_flight" | "not_aws" | "on_fly" | "refused" | undefined }; ran: boolean; requestAlerts: number }',
+      '{ failures: number; kinds: { agent_instance?: "backing_off" | "below_threshold" | "failed" | "grown" | "held" | "in_flight" | "not_aws" | "on_fly" | "raised" | "refused" | undefined; ci_runner?: "backing_off" | "below_threshold" | "failed" | "grown" | "held" | "in_flight" | "not_aws" | "on_fly" | "raised" | "refused" | undefined; hosted_agent?: "backing_off" | "below_threshold" | "failed" | "grown" | "held" | "in_flight" | "not_aws" | "on_fly" | "raised" | "refused" | undefined }; ran: boolean; requestAlerts: number }',
   },
   // Story MOTIR-9365 · MOTIR-9582 — the Host account reconcile.
   'host-account-reconcile': {

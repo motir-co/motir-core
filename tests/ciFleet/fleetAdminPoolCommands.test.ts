@@ -8,6 +8,7 @@ import {
 } from '@motir/orchestrator';
 import { db } from '@/lib/db';
 import { usersService } from '@/lib/services/usersService';
+import { fleetPoolStatusService } from '@/lib/services/fleetPoolStatusService';
 import { fleetShardService } from '@/lib/services/fleetShardService';
 import { runFleetAdmin } from '@/scripts/fleet/fleetAdmin';
 import type { FleetAdminPoolDeps } from '@/scripts/fleet/fleetAdminPoolCommands';
@@ -393,6 +394,43 @@ describe('growth-events', () => {
     const limited = await run('growth-events', '--kind', 'ci_runner', '--limit', '1');
     expect(limited.out.split('\n')).toHaveLength(1);
     expect(await audits()).toEqual([]);
+  });
+
+  it('lists the raises a decision stored, and none for a row that stored nothing usable (MOTIR-12967)', async () => {
+    const a = await account('ci-a', '111111111111', 300);
+    const base = {
+      fleetKind: 'ci_runner',
+      triggeringShardId: a.id,
+      vcpuInUse: 210,
+      grantedQuota: 300,
+      outcome: 'waiting_for_quota' as const,
+    };
+    await adminDb.fleetGrowthEvent.create({
+      data: {
+        ...base,
+        createdAt: new Date(NOW.getTime() - 1000),
+        raises: [
+          { account: 'ci-a', quotaCode: 'L-1216C47A', from: 300, to: 450 },
+          { account: 'ci-a', quotaCode: 'L-34B43A08', from: null, to: 450 },
+          null,
+          { account: 5, to: 1 },
+        ],
+      },
+    });
+    await adminDb.fleetGrowthEvent.create({ data: { ...base, createdAt: NOW, raises: { x: 1 } } });
+    await adminDb.fleetGrowthEvent.create({
+      data: { ...base, createdAt: new Date(NOW.getTime() - 2000) },
+    });
+
+    const shown = await fleetPoolStatusService.listGrowthEvents('ci_runner');
+    expect(shown.map((e) => e.raises)).toEqual([
+      [],
+      [
+        { account: 'ci-a', quota: 'on_demand', from: 300, to: 450 },
+        { account: 'ci-a', quota: 'spot', from: null, to: 450 },
+      ],
+      [],
+    ]);
   });
 });
 

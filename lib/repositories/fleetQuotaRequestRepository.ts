@@ -36,6 +36,8 @@ export const fleetQuotaRequestRepository = {
     read: {
       status: FleetQuotaRequestStatus;
       grantedValue: number | null;
+      /** The applied quota read when a raise closed (MOTIR-12967). */
+      appliedValue?: number | null;
       lastReadAt: Date;
       closedAt: Date | null;
     },
@@ -91,7 +93,8 @@ export const fleetQuotaRequestRepository = {
 
   /** The requests the growth pass owes an alert (MOTIR-9462), with their
    *  account's name: open since before `openBefore` and never alerted, or closed
-   *  `denied` / `not_approved` and not alerted since the close. */
+   *  `denied` / `not_approved` — or closed with no increase (MOTIR-12967) — and not
+   *  alerted since the close. */
   async listToAlertInTx(
     openBefore: Date,
     tx: Prisma.TransactionClient,
@@ -103,6 +106,16 @@ export const fleetQuotaRequestRepository = {
           {
             status: { in: ['denied', 'not_approved'] },
             closedAt: { not: null },
+            OR: [{ alertedAt: null }, { alertedAt: { lt: tx.fleetQuotaRequest.fields.closedAt } }],
+          },
+          // Closed with no increase (MOTIR-12967): AWS closed the case and the
+          // account's quota did not move past what it held when the raise was filed.
+          // A partial grant read a higher applied value, so it is not here.
+          {
+            status: { in: ['case_closed', 'invalid_request'] },
+            closedAt: { not: null },
+            requestedFrom: { not: null },
+            appliedValue: { lte: tx.fleetQuotaRequest.fields.requestedFrom },
             OR: [{ alertedAt: null }, { alertedAt: { lt: tx.fleetQuotaRequest.fields.closedAt } }],
           },
         ],

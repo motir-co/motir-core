@@ -40,7 +40,9 @@ import { withSystemContext } from '@/lib/workspaces/context';
 //   (b) refresh the open quota raises, and alert once on one open a day or one
 //       AWS turned down;
 //   (c) per kind: finish what earlier growths started (`settleGrantedSpares`),
-//       then — unless the kind is backing off a refusal — run one growth.
+//       then — unless the kind is backing off a refusal — run one growth: a
+//       raise of the shared accounts' quota in steps while one holds less than
+//       the 2,500 target, a new account only when every one holds it (MOTIR-12967).
 // Kinds are isolated: a throw in one is logged and counted, and the rest still
 // run. A refused growth is recorded as one `refused` event and one audit row,
 // alerted, and backed off: 30 minutes, doubling per consecutive refusal, capped
@@ -72,7 +74,7 @@ export interface GrowthPassDeps {
   /** The management API the live read and the raise refresh reach AWS with. */
   management?: () => AwsManagementApi;
   /** The growth's own seams (the unattended add-shard's AWS and env). */
-  growth?: Pick<FleetPoolGrowthDeps, 'addSpare'>;
+  growth?: Pick<FleetPoolGrowthDeps, 'addSpare' | 'raise'>;
   /** Each shared account's vCPU in use — the headroom reading. */
   readUsage?: (now: Date) => Promise<Array<{ shardId: string; usedVcpu: number }>>;
   alert?: (alert: FleetHeadroomAlert) => void;
@@ -168,7 +170,12 @@ async function runKind(
   const result = await fleetPoolGrowthService.growKind(
     kind,
     { liveQuotas: live.filter((r) => r.fleetKind === kind), usage },
-    { onPool: deps.onPool, now: () => now, addSpare: deps.growth?.addSpare },
+    {
+      onPool: deps.onPool,
+      now: () => now,
+      addSpare: deps.growth?.addSpare,
+      raise: deps.growth?.raise,
+    },
   );
   if (result.result === 'refused') await recordRefusal(result, now, deps.alert);
   return result.result;

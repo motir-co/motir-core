@@ -5,6 +5,7 @@ import { FLEET_WORKLOAD_KINDS, type FleetWorkloadKind } from '@/lib/ciFleet/work
 import { FleetPoolValueInvalidError } from '@/lib/ciFleet/errors';
 import type {
   FleetGrowthEventViewDTO,
+  FleetGrowthRaiseViewDTO,
   FleetGrowthOutcomeDTO,
   FleetOrgAccountDTO,
   FleetPoolAccountDTO,
@@ -236,7 +237,27 @@ export const fleetPoolStatusService = {
         spareAccount: nameOf(e.spareShardId),
         newAccount: nameOf(e.newShardId),
         reason: e.reason,
+        raises: readRaises(e.raises, DEFAULT_FLEET_QUOTA_CODE),
       }));
     });
   },
 };
+
+/** The stored raises of a growth event, as the history shows them. A row written
+ *  before MOTIR-12967, or by a decision that raised nothing, holds none. */
+function readRaises(stored: unknown, onDemandCode: string): FleetGrowthRaiseViewDTO[] {
+  if (!Array.isArray(stored)) return [];
+  return stored.flatMap((r): FleetGrowthRaiseViewDTO[] => {
+    if (typeof r !== 'object' || r === null) return [];
+    const { account, quotaCode, from, to } = r as Record<string, unknown>;
+    if (typeof account !== 'string' || typeof to !== 'number') return [];
+    return [
+      {
+        account,
+        quota: quotaCode === onDemandCode ? 'on_demand' : 'spot',
+        from: typeof from === 'number' ? from : null,
+        to,
+      },
+    ];
+  });
+}

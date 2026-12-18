@@ -188,7 +188,7 @@ afterAll(async () => {
 
 describe('the pool-growth walk', () => {
   it('step 1: pool-status shows one shared account with its granted quota and one granted spare', async () => {
-    primaryId = (await awsAccount('ci-runner-use1-1', PRIMARY_ACCOUNT, 200)).id;
+    primaryId = (await awsAccount('ci-runner-use1-1', PRIMARY_ACCOUNT, 2500)).id;
     usage.set(primaryId, 40); // runners × cpus 2
     const spare = await fleetShardService.createShard({
       name: 'ci-runner-motir-spare',
@@ -201,34 +201,34 @@ describe('the pool-growth walk', () => {
       awsAccountId: SPARE_ACCOUNT,
       awsRegion: 'us-east-1',
       credentialRef: 'FLEET_SHARD_CI_RUNNER_SPARE',
-      limits: { vcpuQuota: 200 },
+      limits: { vcpuQuota: 300 },
     });
     spareId = spare.id;
-    organization.quotaByAccount.set(SPARE_ACCOUNT, 200);
+    organization.quotaByAccount.set(SPARE_ACCOUNT, 300);
     const raise = await fleetQuotaRequestService.createRequest({
       shardId: spare.id,
-      desiredValue: 200,
+      desiredValue: 300,
       awsRequestId: 'manual-req-1',
     });
-    await fleetQuotaRequestService.recordRead(raise.id, { status: 'approved', grantedValue: 200 });
+    await fleetQuotaRequestService.recordRead(raise.id, { status: 'approved', grantedValue: 300 });
 
     const { code, out } = await fleetAdmin('pool-status', '--kind', 'ci_runner');
 
     expect(code).toBe(0);
     expect(out).toMatch(
-      /ci-runner-use1-1 {2}active {2}granted 200 .* in use 40 {2}20% {2}to 70% 100/,
+      /ci-runner-use1-1 {2}active {2}granted 2500 .* in use 40 {2}2% {2}to 70% 1710/,
     );
-    expect(out).toMatch(/ci-runner-motir-spare {2}spare {2}active {2}quota 200/);
+    expect(out).toMatch(/ci-runner-motir-spare {2}spare {2}active {2}quota 300/);
     expect(organization.calls).toEqual([]);
   });
 
   it('step 2: 69% grows nothing; exactly 70% promotes the spare and creates a new account', async () => {
-    usage.set(primaryId, 138);
+    usage.set(primaryId, 1725);
     tick(1);
     await pass();
     expect(await ciEvents()).toEqual([]);
 
-    usage.set(primaryId, 140);
+    usage.set(primaryId, 1750);
     tick(1);
     await pass();
     const { out } = await fleetAdmin('growth-events', '--kind', 'ci_runner');
@@ -238,8 +238,8 @@ describe('the pool-growth walk', () => {
     expect(events[0]).toMatchObject({
       outcome: 'spare_promoted',
       triggeringShardId: primaryId,
-      vcpuInUse: 140,
-      grantedQuota: 200,
+      vcpuInUse: 1750,
+      grantedQuota: 2500,
       spareShardId: spareId,
     });
     const created = await adminDb.fleetShard.findUniqueOrThrow({
@@ -248,7 +248,7 @@ describe('the pool-growth walk', () => {
     expect(out.split('\n')).toEqual([
       expect.stringMatching(
         new RegExp(
-          `ci-runner-use1-1 {2}140/200 vCPU {2}spare_promoted {2}spare ci-runner-motir-spare, new ${created.name}`,
+          `ci-runner-use1-1 {2}1750/2500 vCPU {2}spare_promoted {2}spare ci-runner-motir-spare, new ${created.name}`,
         ),
       ),
     ]);
@@ -262,8 +262,8 @@ describe('the pool-growth walk', () => {
     });
     const [request] = await adminDb.fleetQuotaRequest.findMany({ where: { shardId: created.id } });
 
-    expect(out).toMatch(/ci-runner-use1-1 {2}active {2}granted 200/);
-    expect(out).toMatch(/ci-runner-motir-spare {2}active {2}granted 200/);
+    expect(out).toMatch(/ci-runner-use1-1 {2}active {2}granted 2500/);
+    expect(out).toMatch(/ci-runner-motir-spare {2}active {2}granted 300/);
     expect(out).toContain(`${created.name}  spare  provisioning`);
     expect(request!.desiredValue).toBe(poolAccountRaiseTargetVcpu('ci_runner'));
     expect(out).toContain(
@@ -272,6 +272,10 @@ describe('the pool-growth walk', () => {
   });
 
   it('step 4: more passes above 70% create nothing more while the growth is in flight', async () => {
+    // The promoted spare is a shared account now; AWS has granted it the 2,500
+    // target, so every shared account is full and the growth in flight is the
+    // create path's.
+    organization.quotaByAccount.set(SPARE_ACCOUNT, 2500);
     for (let i = 0; i < 5; i += 1) {
       tick(3);
       expect((await pass()).kinds).toMatchObject({ ci_runner: 'in_flight' });
@@ -289,6 +293,7 @@ describe('the pool-growth walk', () => {
   it('step 5: two parallel request-quota raises, each with its own status; a repeat calls AWS no more', async () => {
     await awsAccount('ci-runner-use1-2', '555500001111', 64);
     await awsAccount('ci-runner-use1-3', '555500002222', 96);
+    usage.set(primaryId, 40); // below the trigger: this step is about request-quota
     const argv = [
       'request-quota',
       '--name',
@@ -341,6 +346,11 @@ describe('the pool-growth walk', () => {
   });
 
   it('step 6: a refused CreateAccount is one refused event and one alert, changes no capacity, and backs off', async () => {
+    // The two small accounts grew to the 2,500 target, so every shared account is
+    // full and the trigger below creates, not raises. Usage is back at 70%.
+    organization.quotaByAccount.set('555500001111', 2500);
+    organization.quotaByAccount.set('555500002222', 2500);
+    usage.set(primaryId, 1750);
     // AWS turns down the step-2 spare's raise: no growth is in flight any more,
     // and no spare is ready.
     const [pendingId] = [...organization.quotaRequests].find(
@@ -359,7 +369,11 @@ describe('the pool-growth walk', () => {
 
     expect(growth.out.split('\n')[0]).toMatch(/refused .*ACCOUNT_NUMBER_LIMIT_EXCEEDED/);
     expect(alerts.filter((a) => a instanceof PoolGrowthRefusedError)).toHaveLength(1);
-    expect(await ciShards()).toEqual(before);
+    // The pass re-reads each account's live quota, so the stored limits may move;
+    // what a refusal must not move is which accounts exist and the role each holds.
+    const shape = (rows: Awaited<ReturnType<typeof ciShards>>) =>
+      rows.map((r) => ({ id: r.id, name: r.name, role: r.role, state: r.state }));
+    expect(shape(await ciShards())).toEqual(shape(before));
     expect(status.out).not.toContain('growth in flight');
     expect(count('createOrganizationAccount')).toBe(creates + 1);
 

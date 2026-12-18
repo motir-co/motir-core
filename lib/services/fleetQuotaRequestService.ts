@@ -27,11 +27,20 @@ export interface CreateFleetQuotaRequestInput {
   quotaCode?: string;
   desiredValue: number;
   awsRequestId: string;
+  /** The account's granted quota of this code when the raise was filed. */
+  requestedFrom?: number | null;
 }
 
 export interface FleetQuotaRequestRead {
   status: string;
   grantedValue: number | null;
+  /**
+   * The account's applied quota of the raise's code, read live when the raise
+   * closed. Stored beside the request so a close with no increase — applied at or
+   * below what the account held at filing — is told from a partial grant, which
+   * AWS can apply and still close the case (MOTIR-11233) (MOTIR-12967).
+   */
+  appliedValue?: number | null;
 }
 
 function isUniqueViolation(err: unknown): boolean {
@@ -92,6 +101,7 @@ export const fleetQuotaRequestService = {
             quotaCode,
             desiredValue: input.desiredValue,
             awsRequestId,
+            requestedFrom: input.requestedFrom ?? null,
           },
           tx,
         );
@@ -145,6 +155,7 @@ export const fleetQuotaRequestService = {
         {
           status,
           grantedValue: read.grantedValue ?? current.grantedValue,
+          ...(terminal ? { appliedValue: read.appliedValue ?? null } : {}),
           lastReadAt: at,
           closedAt: terminal ? at : null,
         },

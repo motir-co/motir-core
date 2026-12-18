@@ -199,15 +199,15 @@ describe('addSpareShard, given only a fleet kind', () => {
       deps(),
     );
 
-    expect(raises()).toEqual([`requestVcpuQuotaIncrease:${result.shard.aws!.accountId}:200`]);
+    expect(raises()).toEqual([`requestVcpuQuotaIncrease:${result.shard.aws!.accountId}:300`]);
     const [request] = await fleetQuotaRequestService.listByShard(result.shard.id);
-    expect(request).toMatchObject({ desiredValue: 200, awsRequestId: 'quota-req-1' });
+    expect(request).toMatchObject({ desiredValue: 300, awsRequestId: 'quota-req-1' });
     expect(result.steps.at(-1)).toMatchObject({ step: 'quota_raise', outcome: 'done' });
   });
 
   it.each([
-    ['hosted_agent', 32],
-    ['agent_instance', 32],
+    ['hosted_agent', 300],
+    ['agent_instance', 300],
   ] as const)('a %s spare asks for %d vCPU', async (kind, target) => {
     await fleetShardService.createShard({
       name: `${kind.replace(/_/g, '-')}-primary`,
@@ -373,7 +373,7 @@ describe('addSpareShardByOperator', () => {
       github: { org: ORG },
       aws: { region: 'us-east-1' },
     });
-    expect(raises()).toEqual([`requestVcpuQuotaIncrease:${result.shard.aws!.accountId}:200`]);
+    expect(raises()).toEqual([`requestVcpuQuotaIncrease:${result.shard.aws!.accountId}:300`]);
     expect(result.pendingManualSteps).toEqual([]);
     addSpare.mockRestore();
   });
@@ -435,7 +435,7 @@ describe('addSpareShardByOperator', () => {
     const problems = await refusal(byOperator());
 
     expect(problems).toContain('ci-runner-pool-1 is in flight');
-    expect(problems).toContain('its raise to 200 vCPU is pending and still open');
+    expect(problems).toContain('its raise to 300 vCPU is pending and still open');
     expect(problems).toContain('fleet-admin disable --name ci-runner-pool-1');
     expect(organization.calls).toHaveLength(calls);
     expect(github.calls).toHaveLength(githubCalls);
@@ -448,18 +448,18 @@ describe('addSpareShardByOperator', () => {
       where: { shardId: shard.id },
       data: { status: 'denied', closedAt: new Date() },
     });
-    expect(await refusal(byOperator())).toContain('its raise to 200 vCPU is denied and closed');
+    expect(await refusal(byOperator())).toContain('its raise to 300 vCPU is denied and closed');
   });
 
   it('refuses a provisioning spare already at the target with no raise — the resume cannot pick it up', async () => {
-    await spare('ci-runner-pool-7', 'provisioning', 200);
+    await spare('ci-runner-pool-7', 'provisioning', 300);
     const problems = await refusal(byOperator());
     expect(problems).toContain('ci-runner-pool-7 is in flight (provisioning; no raise was filed)');
     expect(creates()).toHaveLength(0);
   });
 
   it('refuses while the kind has a ready spare, naming it', async () => {
-    await spare('ci-runner-pool-3', 'active', 200);
+    await spare('ci-runner-pool-3', 'active', 300);
     const problems = await refusal(byOperator());
     expect(problems).toContain('ci_runner already has a ready spare: ci-runner-pool-3 (active');
     expect(organization.calls).toEqual([]);

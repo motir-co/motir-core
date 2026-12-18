@@ -925,8 +925,29 @@ function Detail({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** The in-place quota raises a decision filed (MOTIR-12967): the account, the
+ *  quota and the old and requested values, one line per raise. */
+function Raises({ event: e, t }: { event: FleetGrowthEventViewDTO; t: T }) {
+  if (e.raises.length === 0) return null;
+  return (
+    <>
+      {e.raises.map((r) => (
+        <Detail key={`${r.account}-${r.quota}`}>
+          {t(r.from === null ? 'events.raisedUnread' : 'events.raised', {
+            account: r.account,
+            quota: t(r.quota === 'spot' ? 'events.quotaSpot' : 'events.quotaOnDemand'),
+            from: r.from ?? 0,
+            to: r.to,
+          })}
+        </Detail>
+      ))}
+    </>
+  );
+}
+
 function Outcome({ event: e, t }: { event: FleetGrowthEventViewDTO; t: T }) {
-  const label = t(`events.outcome.${e.outcome}`);
+  const raisedInPlace = e.outcome === 'waiting_for_quota' && e.raises.length > 0;
+  const label = t(raisedInPlace ? 'events.outcome.raised' : `events.outcome.${e.outcome}`);
   switch (e.outcome) {
     case 'spare_promoted':
       return (
@@ -942,6 +963,7 @@ function Outcome({ event: e, t }: { event: FleetGrowthEventViewDTO; t: T }) {
                 : t('events.promoted', { spare: e.spareAccount })}
             </Detail>
           ) : null}
+          <Raises event={e} t={t} />
         </>
       );
     case 'account_created':
@@ -961,7 +983,7 @@ function Outcome({ event: e, t }: { event: FleetGrowthEventViewDTO; t: T }) {
             <Hourglass aria-hidden className="h-3 w-3" />
             {label}
           </Pill>
-          <Detail>{t('events.waiting')}</Detail>
+          {raisedInPlace ? <Raises event={e} t={t} /> : <Detail>{t('events.waiting')}</Detail>}
         </>
       );
     case 'refused':
