@@ -128,15 +128,12 @@ describe('liveCheckRows — a red roll-up a newer attempt replaced (MOTIR-12200)
     expect(derivePrCiState(rows)).toBe('failing');
   });
 
-  it('the cancelled attempt’s other failures keep their own vote', () => {
-    // A failure row of attempt 1 the re-run has not re-reported is still live:
-    // only the roll-up is retired, never the checks it summarised.
+  it('the replaced attempt’s other failures are retired with its roll-up (MOTIR-13015)', () => {
+    // MOTIR-12200 kept these until the re-run re-reported them; a job the re-run
+    // creates late (`needs:`) held the pull request red for the whole re-run.
     const rows = [row('Vitest (${{ matrix.leg }}/3)', 'failure', at('23:50:53')), ...the167Rows()];
-    expect(liveCheckRows(rows).map((r) => r.checkName)).toEqual([
-      'Vitest (${{ matrix.leg }}/3)',
-      'checks',
-    ]);
-    expect(derivePrCiState(rows)).toBe('failing');
+    expect(liveCheckRows(rows).map((r) => r.checkName)).toEqual(['checks']);
+    expect(derivePrCiState(rows)).toBe('running');
   });
 
   it('rows that cannot be ordered never retire a red roll-up', () => {

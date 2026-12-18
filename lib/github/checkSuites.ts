@@ -118,10 +118,10 @@
 // A suite's roll-up is formed when its attempt ENDS, after every one of that
 // attempt's checks has finished. A check row in the same suite whose own time is
 // LATER than the red roll-up therefore belongs to an attempt the roll-up does not
-// describe, and the roll-up is retired. Its information is not lost: the failing
-// checks of the attempt it summarised still vote at their own rows until the new
-// attempt re-reports them, and the new attempt's own roll-up, when it lands,
-// votes in its place. A red roll-up with no newer row in its suite, or with no
+// describe, and the roll-up is retired — and so are the failing checks of the attempt
+// it summarised (MOTIR-13015: a `needs:` job gets no row until its predecessors end,
+// so its old failure otherwise voted for most of the re-run). The new attempt's own
+// failures and roll-up vote in their place. A red roll-up with no newer row in its suite, or with no
 // time on it, keeps its vote — that is the current attempt's verdict. Only the
 // suite's OWN rows decide, so a CI re-run never retires CodeQL's red roll-up
 // (MOTIR-6274).
@@ -219,20 +219,31 @@ function liveSuites<T extends SuiteScopedCheckRow>(rows: T[]): T[] {
  */
 function withoutEarlierAttempts<T extends SuiteScopedCheckRow>(rows: T[]): T[] {
   const greenAt = new Map<string, number>();
+  const redAt = new Map<string, number>();
   const newestCheckAt = new Map<string, number>();
   for (const row of rows) {
     if (row.checkSuiteId === '' || row.conclusionAt == null) continue;
     const at = row.conclusionAt.getTime();
     if (row.suiteAggregate === true) {
-      if (row.conclusion !== 'success') continue;
-      const known = greenAt.get(row.checkSuiteId);
-      if (known === undefined || at > known) greenAt.set(row.checkSuiteId, at);
+      const bucket =
+        row.conclusion === 'success' ? greenAt : row.conclusion === 'failure' ? redAt : null;
+      if (bucket === null) continue;
+      const known = bucket.get(row.checkSuiteId);
+      if (known === undefined || at > known) bucket.set(row.checkSuiteId, at);
     } else {
       const known = newestCheckAt.get(row.checkSuiteId);
       if (known === undefined || at > known) newestCheckAt.set(row.checkSuiteId, at);
     }
   }
-  if (greenAt.size === 0 && newestCheckAt.size === 0) return rows;
+  if (greenAt.size === 0 && redAt.size === 0) return rows;
+
+  // The red roll-ups a newer check has replaced (MOTIR-12200), and the moment the
+  // replaced attempt ended. Every failure at or before it is that attempt's too.
+  const replacedRedAt = new Map<string, number>();
+  for (const [suite, red] of redAt) {
+    const newest = newestCheckAt.get(suite);
+    if (newest !== undefined && newest > red) replacedRedAt.set(suite, red);
+  }
 
   const kept = rows.filter((row) => {
     if (row.conclusion !== 'failure' || row.conclusionAt == null) return true;
@@ -243,7 +254,13 @@ function withoutEarlierAttempts<T extends SuiteScopedCheckRow>(rows: T[]): T[] {
       return newest === undefined || at >= newest;
     }
     const green = greenAt.get(row.checkSuiteId);
-    return green === undefined || at > green;
+    if (green !== undefined && at <= green) return false;
+    // The replaced-attempt arm (MOTIR-13015): a failure that finished no later than a
+    // red roll-up a newer attempt has replaced is the replaced attempt's. A job the new
+    // attempt has not created yet (`needs:`) otherwise keeps its old failure for the
+    // whole re-run. A failure after the roll-up is the current attempt's and votes.
+    const replaced = replacedRedAt.get(row.checkSuiteId);
+    return replaced === undefined || at > replaced;
   });
   return kept.length === rows.length ? rows : kept;
 }
