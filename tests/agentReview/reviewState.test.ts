@@ -36,6 +36,8 @@ function facts(overrides: Partial<ReviewStateFacts> = {}): ReviewStateFacts {
     routedTo: { id: 'u1', name: 'Ada' },
     routedGithubUserId: '42',
     viewerUserId: 'u1',
+    viewerMayEdit: true,
+    viewerMayDecideAny: false,
     ...overrides,
   };
 }
@@ -327,6 +329,21 @@ describe('deriveReviewState — the author fact', () => {
     expect(deriveReviewState(facts()).viewerIsRouted).toBe(true);
     expect(deriveReviewState(facts({ viewerUserId: 'u9' })).viewerIsRouted).toBe(false);
     expect(deriveReviewState(facts({ routedTo: null })).viewerIsRouted).toBe(false);
+  });
+
+  it('knows whether the reader may dismiss: the edit floor, then routed or decide-any (§12.15)', () => {
+    // The routed person, with the floor.
+    expect(deriveReviewState(facts()).viewerMayDismiss).toBe(true);
+    // The routed person without work_item:edit is refused at the door, so no control.
+    expect(deriveReviewState(facts({ viewerMayEdit: false })).viewerMayDismiss).toBe(false);
+    // Someone else who may decide any approval, with the floor.
+    const other = { viewerUserId: 'u9', viewerMayDecideAny: true };
+    expect(deriveReviewState(facts(other)).viewerMayDismiss).toBe(true);
+    expect(deriveReviewState(facts({ ...other, viewerMayEdit: false })).viewerMayDismiss).toBe(
+      false,
+    );
+    // Someone else with only the edit floor — the case `canFixHosted` cannot tell apart.
+    expect(deriveReviewState(facts({ viewerUserId: 'u9' })).viewerMayDismiss).toBe(false);
   });
 });
 

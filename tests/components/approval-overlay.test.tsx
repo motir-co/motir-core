@@ -1481,6 +1481,7 @@ describe('the review path on a story run’s acceptance (MOTIR-10533)', () => {
     line: NOT_REVIEWED,
     recordRef: null,
     viewerIsRouted: false,
+    viewerMayDismiss: false,
     authorOfEveryPr: false,
     sentBackRecord: null,
     ...over,
@@ -1533,6 +1534,7 @@ describe('the review path on a story run’s acceptance (MOTIR-10533)', () => {
     const dialog = await openReceiptPort({
       reviewPath: reviewPath({
         viewerIsRouted: true,
+        viewerMayDismiss: true,
         authorOfEveryPr: true,
         sentBackRecord: {
           recordId: 'rec-1',
@@ -1556,6 +1558,7 @@ describe('the review path on a story run’s acceptance (MOTIR-10533)', () => {
     const dialog = await openReceiptPort({
       reviewPath: reviewPath({
         viewerIsRouted: true,
+        viewerMayDismiss: true,
         line: null,
         sentBackRecord: {
           recordId: 'rec-1',

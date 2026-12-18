@@ -168,6 +168,10 @@ export async function readReviewStates(
     reviewStateRepository.listPeople([...personIds], tx),
   ]);
 
+  // WHO MAY DISMISS (§12.15): the reader's permissions in this project, read ONCE — never per
+  // card — because the answer is the same for every card of it.
+  const held = await projectAccessService.getPermissions(projectId, ctx, tx);
+
   const personById = new Map<string, ReviewStatePersonRow>(people.map((p) => [p.id, p] as const));
   const nameOf = (id: string | null) =>
     id ? routedToDisplayName(personById.get(id) ?? null) : null;
@@ -243,6 +247,8 @@ export async function readReviewStates(
       routedTo: { id: routedId, name: nameOf(routedId) },
       routedGithubUserId: routed?.githubUserId ?? null,
       viewerUserId: ctx.userId,
+      viewerMayEdit: held.has('work_item:edit'),
+      viewerMayDecideAny: held.has('approval:decide_any'),
     };
     return deriveReviewState(facts);
   };

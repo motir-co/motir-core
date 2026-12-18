@@ -35,6 +35,8 @@ export function toHomeWorkItemRowDto(row: HomeWorkItemRow, viewerId: string): Ho
     fixDetail: toFixDetailDto(row.fixReason, row.fixDetail),
     canContinueHosted: false,
     canFixHosted: false,
+    canDismissReview: false,
+    reviewVersion: null,
     repairRun: null,
     fixGroupKind: null,
     fixMembers: [],

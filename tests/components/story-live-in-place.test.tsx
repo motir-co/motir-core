@@ -189,6 +189,8 @@ function row(
     groupHead: null,
     groupMembers: [],
     canFixHosted: false,
+    canDismissReview: false,
+    reviewVersion: null,
     repairRun: null,
     ...over,
   };

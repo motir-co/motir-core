@@ -564,6 +564,7 @@ function stateOf(over: Partial<ReviewStateDTO>): ReviewStateDTO {
     authorOfEveryPr: false,
     routedTo: null,
     viewerIsRouted: false,
+    viewerMayDismiss: false,
     itemReviewRun: null,
     reviewOn: true,
     ...over,
@@ -576,7 +577,14 @@ describe('the read-model slices', () => {
     const line = lineOf({ value: 'not_reviewed' });
     expect(
       toGateReviewPathDto(
-        stateOf({ reviewLine: line, viewerIsRouted: true, authorOfEveryPr: true, sentBackRecord }),
+        stateOf({
+          reviewLine: line,
+          viewerIsRouted: true,
+          viewerMayDismiss: true,
+          sentBack: true,
+          authorOfEveryPr: true,
+          sentBackRecord,
+        }),
       ),
     ).toEqual({
       identifier: 'ACME-1',
@@ -584,6 +592,8 @@ describe('the read-model slices', () => {
       line,
       recordRef: null,
       viewerIsRouted: true,
+      viewerMayDismiss: true,
+      sentBack: true,
       authorOfEveryPr: true,
       sentBackRecord,
       reviewOn: true,

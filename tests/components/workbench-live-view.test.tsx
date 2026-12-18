@@ -84,6 +84,8 @@ function dto(identifier: string, title: string): HomeWorkItemRowDto {
     groupHead: null,
     groupMembers: [],
     canFixHosted: false,
+    canDismissReview: false,
+    reviewVersion: null,
     repairRun: null,
   };
 }

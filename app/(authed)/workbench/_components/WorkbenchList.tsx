@@ -499,9 +499,12 @@ function WorkbenchRowImpl({
           canContinueHosted={row.canContinueHosted}
           canFixHosted={row.canFixHosted}
           repairRun={row.repairRun}
+          canDismissReview={row.canDismissReview}
+          reviewVersion={row.reviewVersion}
           viewerId={viewerId}
           onStarted={onContinueStarted}
           onStateMoved={onContinueStarted}
+          onDismissed={onContinueStarted}
         />
         {row.members.length > 0 ? (
           <EntryMembers

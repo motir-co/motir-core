@@ -445,7 +445,7 @@ async function hostedSubmit(
 async function teammate(
   s: Awaited<ReturnType<typeof makeScenario>>,
   name: string,
-  role: 'member' | 'viewer',
+  role: 'member' | 'viewer' | 'admin',
 ) {
   const user = await createTestUser({ name });
   await workspacesService.addMember({ userId: user.id, workspaceId: s.workspace.id });
@@ -1474,5 +1474,95 @@ describe('the open Workbench hears every review write on a To approve row (MOTIR
     expect((await workbenchWatermarkService.read(mateCtx, before.cursor)).moved).toContain(
       'approvals',
     );
+  });
+});
+
+// ── WHO MAY DISMISS THE SEND-BACK (MOTIR-12999; §12.15) ───────────────────────────────────
+
+describe('who may dismiss a standing send-back, as To fix and the gate frame read it', () => {
+  it('the routed person and a manager may; a member with only the edit floor may not', async () => {
+    const { s, item } = await deliveredGateOff('dismiss-who', 140);
+    await reviewVerdictService.submit(
+      s.project.id,
+      item.identifier,
+      sendBack(versionOf(140)),
+      s.ctx,
+    );
+    expect(await stateOf(s, item.id)).toMatchObject({
+      sentBack: true,
+      viewerIsRouted: true,
+      viewerMayDismiss: true,
+    });
+    // §12.15's third arm: someone who may decide ANY approval.
+    const manager = await teammate(s, 'Boss', 'admin');
+    expect(await stateOf(s, item.id, manager)).toMatchObject({
+      sentBack: true,
+      viewerIsRouted: false,
+      viewerMayDismiss: true,
+    });
+    // A member may edit the card — the floor `canFixHosted` reads — and still may not dismiss.
+    const mate = await teammate(s, 'Mate', 'member');
+    expect(await stateOf(s, item.id, mate)).toMatchObject({
+      sentBack: true,
+      viewerIsRouted: false,
+      viewerMayDismiss: false,
+    });
+    // The door agrees with the read: it refuses the member and takes the manager.
+    await expect(
+      reviewDismissalService.dismiss(
+        s.project.id,
+        item.identifier,
+        { subjectVersion: versionOf(140), reasonMd: 'No.' },
+        mate,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('To fix names the version per row, and the row leaves once the review is dismissed', async () => {
+    const { s, item } = await deliveredGateOff('dismiss-tofix', 141);
+    await reviewVerdictService.submit(
+      s.project.id,
+      item.identifier,
+      sendBack(versionOf(141)),
+      s.ctx,
+    );
+    const row = (await homeService.listToFix(homeCtx(s))).items.find((r) => r.id === item.id);
+    expect(row).toMatchObject({
+      canDismissReview: true,
+      reviewVersion: versionOf(141),
+    });
+
+    // The member's page says nothing of it: no version, no flag.
+    const mate = await teammate(s, 'Mate', 'member');
+    const theirs = (await homeService.listToFix({ ...mate, projectId: s.project.id })).items.find(
+      (r) => r.id === item.id,
+    );
+    expect(theirs?.canDismissReview ?? false).toBe(false);
+    expect(theirs?.reviewVersion ?? null).toBeNull();
+
+    await reviewDismissalService.dismiss(
+      s.project.id,
+      item.identifier,
+      { subjectVersion: versionOf(141), reasonMd: 'Out of scope.' },
+      s.ctx,
+    );
+    const after = await homeService.listToFix(homeCtx(s));
+    expect(after.items.find((r) => r.id === item.id)).toBeUndefined();
+    // The state read now says nothing stands, so neither surface draws the control.
+    expect(await stateOf(s, item.id)).toMatchObject({ sentBack: false });
+  });
+
+  it('a card whose commits moved after the send-back carries no version', async () => {
+    const { s, item } = await deliveredGateOff('dismiss-moved', 142);
+    await reviewVerdictService.submit(
+      s.project.id,
+      item.identifier,
+      sendBack(versionOf(142)),
+      s.ctx,
+    );
+    await pushTo(item.identifier, 142, 'sha-b');
+    const row = (await homeService.listToFix(homeCtx(s))).items.find((r) => r.id === item.id);
+    expect(row?.canDismissReview ?? false).toBe(false);
+    expect(row?.reviewVersion ?? null).toBeNull();
   });
 });

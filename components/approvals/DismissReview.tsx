@@ -56,6 +56,7 @@ export function DismissReviewControl({
   subjectVersion,
   onDismissed,
   request = dismissReviewRequest,
+  reviewOn = false,
 }: {
   identifier: string;
   /** The version the send-back stands at — the card's current one. */
@@ -64,6 +65,12 @@ export function DismissReviewControl({
   onDismissed: () => void;
   /** Injected by tests. */
   request?: typeof dismissReviewRequest;
+  /**
+   * The project's Review switch. With Review ON the send-back may be a review nobody asked
+   * for, so the line under the button no longer says *you asked for* (MOTIR-12999; design
+   * `approve-and-merge--review-path--dismiss-on.mock.html` D1).
+   */
+  reviewOn?: boolean;
 }) {
   const t = useTranslations('approvalGate.reviewPath.dismiss');
   const [open, setOpen] = useState(false);
@@ -71,11 +78,18 @@ export function DismissReviewControl({
   if (done) return null;
   return (
     <div className="flex flex-col items-start gap-2" data-testid="dismiss-review">
-      <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        <Undo2 className="h-4 w-4" aria-hidden />
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        leftIcon={<Undo2 className="h-4 w-4" aria-hidden />}
+        onClick={() => setOpen(true)}
+      >
         {t('button')}
       </Button>
-      <p className="m-0 text-xs text-(--el-text-secondary)">{t('toFixNote')}</p>
+      <p className="m-0 text-xs text-(--el-text-secondary)">
+        {reviewOn ? t('toFixNoteOn') : t('toFixNote')}
+      </p>
       {open ? (
         <DismissReviewDialog
           identifier={identifier}

@@ -87,6 +87,17 @@ export interface HomeWorkItemRowDto {
    */
   canFixHosted: boolean;
   /**
+   * Whether the reader may DISMISS this row's review send-back (MOTIR-12999;
+   * `design/workbench/design-notes.md` § 46; `approval-gates.md` §12.15): an agent send-back
+   * stands at the card's current commits and the reader is the routed person or may decide
+   * any approval, at the `work_item:edit` floor. Decided by the To fix read from the review
+   * state read model — NOT `canFixHosted`, which is only the edit floor. `false` elsewhere.
+   */
+  canDismissReview: boolean;
+  /** The delivery-set version the send-back stands at — what the dismissal names. Set
+   *  exactly when {@link canDismissReview} is true. */
+  reviewVersion: string | null;
+  /**
    * TO FIX ONLY (MOTIR-7589; `design/workbench/design-notes.md` § 34): the kind of entry
    * this row heads — `run` (one dead run), `prs` (one pull-request set) or `card` (a card
    * alone). `null` on every other tab.

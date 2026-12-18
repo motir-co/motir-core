@@ -11484,6 +11484,11 @@
       },
       "fixingHosted": "In correzione nell’agente Motir da parte di <b>{name}</b> · <run>{label}</run>",
       "fixingHostedByYou": "In correzione nell’agente Motir da parte <b>tua</b> · <run>{label}</run>",
+      "dismissAria": "Respingi la revisione di {key}",
+      "dismiss": {
+        "toastTitle": "Revisione respinta",
+        "toastBody": "{key} è uscito da Da correggere. La tua approvazione viene richiesta sugli stessi commit."
+      },
       "entry": {
         "carriesRun": "{count, plural, one {# altro elemento di lavoro in questa esecuzione} other {altri # elementi di lavoro in questa esecuzione}}",
         "carriesPullRequests": "{count, plural, one {# altro elemento di lavoro sulla stessa pull request} other {altri # elementi di lavoro sulla stessa pull request}}",
@@ -18212,7 +18217,8 @@
         "already": "Questa revisione è già stata respinta. Mostra la versione attuale per vederla.",
         "notStanding": "Questa revisione non è più valida, quindi non c'è niente da respingere. Mostra la versione attuale.",
         "reread": "Mostra la versione attuale",
-        "toFixNote": "Una revisione dell'agente che hai richiesto ha rimandato indietro questo lavoro. Correggilo o respingi la revisione con un motivo."
+        "toFixNote": "Una revisione dell'agente che hai richiesto ha rimandato indietro questo lavoro. Correggilo o respingi la revisione con un motivo.",
+        "toFixNoteOn": "L'agente di revisione ha rimandato indietro questo lavoro. Correggilo o respingi la revisione con un motivo."
       },
       "authorNote": {
         "title": "GitHub non ti permette di approvare le tue pull request",

@@ -11484,6 +11484,11 @@
       },
       "fixingHosted": "Lo está corrigiendo <b>{name}</b> en el agente Motir · <run>{label}</run>",
       "fixingHostedByYou": "Lo estás corrigiendo <b>tú</b> en el agente Motir · <run>{label}</run>",
+      "dismissAria": "Descartar la revisión de {key}",
+      "dismiss": {
+        "toastTitle": "Revisión descartada",
+        "toastBody": "{key} salió de Por corregir. Se pide tu aprobación en los mismos commits."
+      },
       "entry": {
         "carriesRun": "{count, plural, one {# elemento de trabajo más en esta Ejecución} other {# elementos de trabajo más en esta Ejecución}}",
         "carriesPullRequests": "{count, plural, one {# elemento de trabajo más en el mismo pull request} other {# elementos de trabajo más en el mismo pull request}}",
@@ -18212,7 +18217,8 @@
         "already": "Esta revisión ya se descartó. Muestra la versión actual para verla.",
         "notStanding": "Esta revisión ya no está vigente, así que no hay nada que descartar. Muestra la versión actual.",
         "reread": "Mostrar la versión actual",
-        "toFixNote": "Una revisión de agente que pediste devolvió esto. Corrígelo o descarta la revisión con un motivo."
+        "toFixNote": "Una revisión de agente que pediste devolvió esto. Corrígelo o descarta la revisión con un motivo.",
+        "toFixNoteOn": "El agente de revisión devolvió esto. Corrígelo o descarta la revisión con un motivo."
       },
       "authorNote": {
         "title": "GitHub no te deja aprobar tus propias pull requests",

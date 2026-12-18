@@ -74,16 +74,42 @@ export function GateReviewSentBack({
         decidedAt={record.at}
         count={count}
       />
-      {reviewPath.viewerIsRouted && reviewPath.currentVersion ? (
-        <div className="border-b border-(--el-border) px-3.5 py-2.5">
-          <DismissReviewControl
-            identifier={identifier}
-            subjectVersion={reviewPath.currentVersion}
-            onDismissed={onDismissed}
-          />
-        </div>
+      {reviewPath.viewerMayDismiss && reviewPath.currentVersion ? (
+        <GateReviewDismiss
+          reviewPath={reviewPath}
+          identifier={identifier}
+          onDismissed={onDismissed}
+        />
       ) : null}
     </>
+  );
+}
+
+/**
+ * DISMISS THE REVIEW under a Sent back band — the strip the Review-off frame draws (G5) and,
+ * since MOTIR-12999, the Review-on frame too (`approve-and-merge--review-path--dismiss-on`
+ * D1). The host decides WHETHER (a send-back stands at the frame's own commits and the reader
+ * may dismiss); this only draws, with the line each switch's reader is owed.
+ */
+export function GateReviewDismiss({
+  reviewPath,
+  identifier,
+  onDismissed,
+}: {
+  reviewPath: GateReviewPathDTO;
+  identifier: string;
+  onDismissed: () => void;
+}): ReactNode {
+  if (!reviewPath.currentVersion) return null;
+  return (
+    <div className="border-b border-(--el-border) px-3.5 py-2.5">
+      <DismissReviewControl
+        identifier={identifier}
+        subjectVersion={reviewPath.currentVersion}
+        reviewOn={reviewPath.reviewOn}
+        onDismissed={onDismissed}
+      />
+    </div>
   );
 }
 
