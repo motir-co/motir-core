@@ -311,7 +311,7 @@ test('An org owner buys API balance, mints keys, reads usage and revokes a key f
       models: null,
     });
     expect(Object.keys(req!.body as object)).not.toContain('projectId');
-    await reveal.getByRole('button', { name: TK.keys.reveal.done }).click();
+    await page.getByRole('dialog').getByRole('button', { name: TK.keys.reveal.done }).click();
     await expect(reveal).toHaveCount(0);
 
     await page.reload();
@@ -507,9 +507,12 @@ test('A platform superadmin suspends an org: its keys are revoked and counted, a
     const org = await adminDb.organization.findUniqueOrThrow({ where: { id: orgId } });
     await openTenant(orgId);
     await main(page).getByRole('button', { name: TO.suspend.button, exact: true }).click();
-    await page.getByRole('dialog').getByTestId('ops-typed-slug').fill(org.slug);
-    await page.getByRole('dialog').getByTestId('ops-reason').fill('Non-payment, ticket ACC-12944');
-    await page.getByRole('dialog').getByTestId('ops-confirm').click();
+    await page.getByRole('alertdialog').getByTestId('ops-typed-slug').fill(org.slug);
+    await page
+      .getByRole('alertdialog')
+      .getByTestId('ops-reason')
+      .fill('Non-payment, ticket ACC-12944');
+    await page.getByRole('alertdialog').getByTestId('ops-confirm').click();
     return org;
   };
   const revokeLine = () => main(page).getByTestId('ops-key-revoke');
@@ -535,8 +538,8 @@ test('A platform superadmin suspends an org: its keys are revoked and counted, a
   // 2. Reactivation restores no key and asks for none.
   resetSelfServeApiJournal();
   await main(page).getByRole('button', { name: TO.reactivate.button, exact: true }).click();
-  await page.getByRole('dialog').getByTestId('ops-reason').fill('Paid, ticket ACC-12944');
-  await page.getByRole('dialog').getByTestId('ops-confirm').click();
+  await page.getByRole('alertdialog').getByTestId('ops-reason').fill('Paid, ticket ACC-12944');
+  await page.getByRole('alertdialog').getByTestId('ops-confirm').click();
   await expect(
     main(page).getByRole('button', { name: TO.suspend.button, exact: true }),
   ).toBeVisible();
