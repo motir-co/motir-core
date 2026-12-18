@@ -111,7 +111,10 @@ test('@smoke staff see the index allowance section, a stopped org and its cost c
   await expect(page.getByRole('heading', { name: 'Couldn’t read the pools' })).toBeVisible();
   // No container ran for this org: every line is ABSENT, said in words.
   const workloads = page.getByRole('main').getByTestId('org-fleet-workloads');
-  for (const workload of ['ci', 'index', 'agent']) {
+  // The lines the registry still records a container under: the `index` workload retired
+  // with the code-graph index kind (MOTIR-12041), and agent instances took their own line
+  // (MOTIR-6872).
+  for (const workload of ['ci', 'agent', 'instance']) {
     await expect(workloads.locator(`tr[data-workload="${workload}"]`)).toContainText(
       `absent — no ${workload} container ran this period (not a zero)`,
     );
