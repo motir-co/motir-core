@@ -225,6 +225,7 @@ export const fleetQuotaRaiseService = {
       quotaCode,
       desiredValue: filed.desiredValue ?? desiredVcpu,
       awsRequestId: filed.requestId,
+      requestedFrom: grantedNow,
     });
     const status = quotaRequestStatusOf(filed.status);
     if (status === null || status === 'pending' || stored.status !== 'pending') return stored;
@@ -313,7 +314,7 @@ export const fleetQuotaRaiseService = {
         const grantedValue = status === 'approved' ? applied : null;
         const stored = await fleetQuotaRequestService.recordRead(
           request.id,
-          { status, grantedValue },
+          { status, grantedValue, appliedValue: applied },
           deps.now,
         );
         results.push({

@@ -4,7 +4,13 @@ import { type AwsSessionCredentials, type Ec2Api } from '@motir/orchestrator';
 import { db } from '@/lib/db';
 import { MOTIR_SYSTEM_USER_EMAIL } from '@/lib/ai/systemPrincipal';
 import { LiveQuotaReadFailedError } from '@/lib/ciFleet/errors';
-import { crossesGrowthThreshold, GROWTH_CLAIM_STALE_MS } from '@/lib/ciFleet/poolGrowthPolicy';
+import {
+  crossesGrowthThreshold,
+  GROWTH_CLAIM_STALE_MS,
+  nextQuotaStepVcpu,
+} from '@/lib/ciFleet/poolGrowthPolicy';
+import { SPOT_FLEET_QUOTA_CODE } from '@/lib/ciFleet/quotaCodes';
+import { alertQuotaRequests } from '@/lib/services/fleetPoolGrowthPassService';
 import { AWS_MEMBER_EMAIL_TEMPLATE_ENV } from '@/lib/fleetShards/awsMemberAccountPlan';
 import { createAwsShardProvisioningProvider } from '@/lib/fleetShards/awsProvisioningProvider';
 import { registerShardProvisioningProvider } from '@/lib/fleetShards/provisioningProviders';
@@ -70,6 +76,7 @@ let onPool: boolean;
 const deps = (now: Date = NOW): FleetPoolGrowthDeps => ({
   onPool: async () => onPool,
   now: () => now,
+  raise: { management: () => organization, now: () => now },
   addSpare: {
     raise: { management: () => organization, now: () => now },
     env: { ...process.env, [AWS_MEMBER_EMAIL_TEMPLATE_ENV]: TEMPLATE },
@@ -94,12 +101,12 @@ const audits = () =>
   });
 const shard = (id: string) => adminDb.fleetShard.findUniqueOrThrow({ where: { id } });
 
-/** A spare holding `vcpu` (200, the CI target, by default), with a raise to 200
+/** A spare holding `vcpu` (300, the first request, by default), with a raise to 300
  *  in `status` (none for `null`). */
 async function spareWithRaise(
   status: string | null,
   state: 'active' | 'provisioning' = 'active',
-  vcpu = 200,
+  vcpu = 300,
 ) {
   const spare = await fleetShardService.createShard({
     name: 'ci-runner-motir-spare',
@@ -117,13 +124,13 @@ async function spareWithRaise(
   if (status) {
     const request = await fleetQuotaRequestService.createRequest({
       shardId: spare.id,
-      desiredValue: 200,
+      desiredValue: 300,
       awsRequestId: 'manual-req-1',
     });
     if (status !== 'pending') {
       await fleetQuotaRequestService.recordRead(request.id, {
         status,
-        grantedValue: status === 'approved' ? 200 : null,
+        grantedValue: status === 'approved' ? 300 : null,
       });
     }
   }
@@ -220,7 +227,7 @@ describe('crossesGrowthThreshold', () => {
 
 describe('growKind — the trigger', () => {
   it('at 69% answers below_threshold and writes nothing', async () => {
-    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(69), deps());
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(1749, 2500), deps());
 
     expect(result).toEqual({ result: 'below_threshold', fleetKind: 'ci_runner', skipped: [] });
     expect(await events()).toEqual([]);
@@ -229,14 +236,14 @@ describe('growKind — the trigger', () => {
   });
 
   it('at exactly 70% of the LIVE granted quota grows — the stored 640 is ignored', async () => {
-    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(70), deps());
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(1750, 2500), deps());
 
     expect(result).toMatchObject({
       result: 'grown',
       outcome: 'waiting_for_quota',
       triggeringShardId: primaryId,
-      vcpuInUse: 70,
-      grantedQuota: 100,
+      vcpuInUse: 1750,
+      grantedQuota: 2500,
       promotedSpareId: null,
     });
     expect(creates()).toHaveLength(1);
@@ -280,7 +287,7 @@ describe('growKind — the trigger', () => {
 
   it('a kind still on Fly answers not_aws and touches nothing', async () => {
     onPool = false;
-    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(99), deps());
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(2490, 2500), deps());
 
     expect(result).toMatchObject({ result: 'not_aws', fleetKind: 'ci_runner' });
     expect(result.result === 'not_aws' && result.error.code).toBe('GROWTH_KIND_NOT_AWS');
@@ -295,7 +302,7 @@ describe('growKind — promote or create', () => {
   it('promotes a READY spare into the shared pool and creates its replacement', async () => {
     const spare = await spareWithRaise('approved');
 
-    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps());
 
     expect(result).toMatchObject({
       result: 'grown',
@@ -317,8 +324,8 @@ describe('growKind — promote or create', () => {
       spareShardId: spare.id,
       newShardId,
       triggeringShardId: primaryId,
-      vcpuInUse: 80,
-      grantedQuota: 100,
+      vcpuInUse: 2000,
+      grantedQuota: 2500,
     });
     expect(await events()).toHaveLength(1);
     expect(await audits()).toHaveLength(1);
@@ -326,7 +333,7 @@ describe('growKind — promote or create', () => {
 
   it('a person-made spare with no raise is ready when active at the kind’s target', async () => {
     const spare = await spareWithRaise(null);
-    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps());
     expect(result).toMatchObject({ outcome: 'spare_promoted', promotedSpareId: spare.id });
   });
 
@@ -337,7 +344,11 @@ describe('growKind — promote or create', () => {
     async (status) => {
       const spare = await spareWithRaise(status, 'provisioning', 32);
 
-      const result = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
+      const result = await fleetPoolGrowthService.growKind(
+        'ci_runner',
+        reading(2000, 2500),
+        deps(),
+      );
 
       expect(result).toMatchObject({
         result: 'grown',
@@ -354,7 +365,11 @@ describe('growKind — promote or create', () => {
     async (status) => {
       const spare = await spareWithRaise(status, 'provisioning', 300);
 
-      const result = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
+      const result = await fleetPoolGrowthService.growKind(
+        'ci_runner',
+        reading(2000, 2500),
+        deps(),
+      );
 
       expect(result).toMatchObject({
         result: 'grown',
@@ -370,7 +385,7 @@ describe('growKind — promote or create', () => {
   it('never promotes a spare whose raise is pending — it is a growth in flight', async () => {
     const spare = await spareWithRaise('pending', 'provisioning');
 
-    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps());
 
     expect(result).toMatchObject({ result: 'in_flight' });
     expect(await shard(spare.id)).toMatchObject({ role: 'spare' });
@@ -378,7 +393,7 @@ describe('growKind — promote or create', () => {
   });
 
   it('with no ready spare the new account joins the pool only once its raise is approved', async () => {
-    const grown = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
+    const grown = await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps());
     const newShardId = grown.result === 'grown' ? grown.newShardId : '';
     expect(grown).toMatchObject({ outcome: 'waiting_for_quota' });
     expect(await shard(newShardId)).toMatchObject({ role: 'spare', state: 'provisioning' });
@@ -398,7 +413,7 @@ describe('growKind — promote or create', () => {
     expect(await shard(newShardId)).toMatchObject({
       role: 'primary',
       state: 'active',
-      vcpuQuota: 200,
+      vcpuQuota: 300,
     });
     const [event] = await events();
     expect(event).toMatchObject({ outcome: 'account_created', newShardId });
@@ -407,7 +422,7 @@ describe('growKind — promote or create', () => {
 
   it('a replacement spare becomes the kind’s ready spare once its raise is approved', async () => {
     await spareWithRaise('approved');
-    const grown = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
+    const grown = await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps());
     const replacement = grown.result === 'grown' ? grown.newShardId : '';
 
     await approveFiledRaises();
@@ -439,7 +454,7 @@ describe('settleGrantedSpares — a raise AWS closed without approving (MOTIR-11
   });
 
   it('a waiting growth’s new account joins the pool when AWS closes its raise with a partial grant', async () => {
-    const grown = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
+    const grown = await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps());
     const newShardId = grown.result === 'grown' ? grown.newShardId : '';
     expect(grown).toMatchObject({ outcome: 'waiting_for_quota' });
 
@@ -449,14 +464,14 @@ describe('settleGrantedSpares — a raise AWS closed without approving (MOTIR-11
     for (const [id, request] of organization.quotaRequests) {
       if (request.accountId === newShard.awsAccountId) {
         organization.settleQuotaRequest(id, 'CASE_CLOSED');
-        organization.quotaByAccount.set(request.accountId, 200);
+        organization.quotaByAccount.set(request.accountId, 300);
       }
     }
     await fleetQuotaRaiseService.refreshOpenRequests('ci_runner', {
       management: () => organization,
       now: () => NOW,
     });
-    expect(await shard(newShardId)).toMatchObject({ vcpuQuota: 200 });
+    expect(await shard(newShardId)).toMatchObject({ vcpuQuota: 300 });
 
     const settled = await fleetPoolGrowthService.settleGrantedSpares('ci_runner', deps());
 
@@ -492,7 +507,7 @@ describe('spareReady', () => {
       'case_closed',
       'invalid_request',
     ] as const) {
-      expect(spareReady(spareOf(200), { status, desiredValue: 2500, closedAt: closed })).toBe(true);
+      expect(spareReady(spareOf(300), { status, desiredValue: 2500, closedAt: closed })).toBe(true);
     }
   });
 
@@ -517,9 +532,9 @@ describe('spareReady', () => {
 
 describe('growKind — one growth in flight', () => {
   it('repeated calls while a growth waits on its raise create, file and write nothing more', async () => {
-    const first = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
-    const again = await fleetPoolGrowthService.growKind('ci_runner', reading(95), deps());
-    const third = await fleetPoolGrowthService.growKind('ci_runner', reading(99), deps());
+    const first = await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps());
+    const again = await fleetPoolGrowthService.growKind('ci_runner', reading(2400, 2500), deps());
+    const third = await fleetPoolGrowthService.growKind('ci_runner', reading(2490, 2500), deps());
 
     expect(again).toMatchObject({
       result: 'in_flight',
@@ -534,8 +549,8 @@ describe('growKind — one growth in flight', () => {
 
   it('two concurrent calls produce exactly one growth', async () => {
     const results = await Promise.all([
-      fleetPoolGrowthService.growKind('ci_runner', reading(80), deps()),
-      fleetPoolGrowthService.growKind('ci_runner', reading(80), deps()),
+      fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps()),
+      fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps()),
     ]);
 
     expect(results.map((r) => r.result).sort()).toEqual(['grown', 'in_flight']);
@@ -557,7 +572,9 @@ describe('growKind — one growth in flight', () => {
       },
     });
     expect(await fleetGrowthEventService.hasUnfinishedGrowth('ci_runner', NOW)).toBe(true);
-    expect(await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps())).toMatchObject({
+    expect(
+      await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps()),
+    ).toMatchObject({
       result: 'in_flight',
       eventId: claim.id,
     });
@@ -565,7 +582,7 @@ describe('growKind — one growth in flight', () => {
     const later = new Date(NOW.getTime() + 2 * 60_000);
     expect(await fleetGrowthEventService.hasUnfinishedGrowth('ci_runner', later)).toBe(false);
     expect(
-      await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps(later)),
+      await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps(later)),
     ).toMatchObject({ result: 'grown' });
     expect(creates()).toHaveLength(1);
   });
@@ -576,7 +593,7 @@ describe('growKind — a refused create', () => {
     const spare = await spareWithRaise('approved');
     organization.createFailure = 'ACCOUNT_NUMBER_LIMIT_EXCEEDED';
 
-    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps());
 
     expect(result).toMatchObject({
       result: 'refused',
@@ -594,6 +611,330 @@ describe('growKind — a refused create', () => {
   });
 });
 
+/** The primary as AWS reads it this pass: `granted` On-Demand (and its row). */
+async function primaryHolds(granted: number, spot: number | null = null) {
+  await adminDb.fleetShard.update({
+    where: { id: primaryId },
+    data: { vcpuQuota: granted, vcpuSpotQuota: spot },
+  });
+  organization.quotaByAccount.set('111122223333', granted);
+}
+
+const DEFAULT_QUOTA_CODE = 'L-1216C47A';
+
+const requestsOf = (shardId: string, quotaCode?: string) =>
+  adminDb.fleetQuotaRequest.findMany({
+    where: { shardId, ...(quotaCode ? { quotaCode } : {}) },
+    orderBy: { createdAt: 'asc' },
+  });
+
+/** Close every open raise of the primary as AWS would, and read it back. */
+async function settleAll(status: string, granted?: number) {
+  for (const id of [...organization.quotaRequests.keys()]) {
+    organization.settleQuotaRequest(id, status, granted);
+  }
+  await fleetQuotaRaiseService.refreshOpenRequests('ci_runner', {
+    management: () => organization,
+    now: () => NOW,
+  });
+}
+
+describe('nextQuotaStepVcpu', () => {
+  it('is 1.5x rounded up and never above the 2,500 target', () => {
+    expect(nextQuotaStepVcpu(300)).toBe(450);
+    expect(nextQuotaStepVcpu(5)).toBe(8);
+    expect(nextQuotaStepVcpu(451)).toBe(677);
+    expect(nextQuotaStepVcpu(2000)).toBe(2500);
+    expect(nextQuotaStepVcpu(1667)).toBe(2500);
+    expect(nextQuotaStepVcpu(2499)).toBe(2500);
+  });
+});
+
+describe('growKind — a raise in place (MOTIR-12967)', () => {
+  it('an account at 70% of 300 files a raise to 450 and no account is created', async () => {
+    await primaryHolds(300);
+
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(210, 300), deps());
+
+    expect(result).toMatchObject({ result: 'raised', outcome: 'waiting_for_quota' });
+    expect(creates()).toHaveLength(0);
+    expect(await adminDb.fleetShard.count()).toBe(1);
+    const [onDemand] = await requestsOf(primaryId, DEFAULT_QUOTA_CODE);
+    expect(onDemand).toMatchObject({ desiredValue: 450, requestedFrom: 300 });
+  });
+
+  it('from 2,000 the request is for 2,500, not 3,000', async () => {
+    await primaryHolds(2000);
+    await fleetPoolGrowthService.growKind('ci_runner', reading(1400, 2000), deps());
+    const [onDemand] = await requestsOf(primaryId, DEFAULT_QUOTA_CODE);
+    expect(onDemand!.desiredValue).toBe(2500);
+  });
+
+  it('with a raise already open the next pass files nothing and writes no row', async () => {
+    await primaryHolds(300);
+    await fleetPoolGrowthService.growKind('ci_runner', reading(210, 300), deps());
+    const filed = raises().length;
+
+    const again = await fleetPoolGrowthService.growKind('ci_runner', reading(250, 300), deps());
+
+    expect(again).toMatchObject({ result: 'held', why: 'raise_open', eventId: null });
+    expect(raises()).toHaveLength(filed);
+    expect(creates()).toHaveLength(0);
+    expect(await events()).toHaveLength(1);
+    expect(await audits()).toHaveLength(1);
+  });
+
+  it('a CI account raises Spot and On-Demand to the same value', async () => {
+    await primaryHolds(300, 32);
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(210, 300), deps());
+    expect(
+      result.result === 'raised' && result.raises.map((r) => [r.quotaCode, r.from, r.to]),
+    ).toEqual([
+      [DEFAULT_QUOTA_CODE, 300, 450],
+      [SPOT_FLEET_QUOTA_CODE, 32, 450],
+    ]);
+    expect(await requestsOf(primaryId, SPOT_FLEET_QUOTA_CODE)).toHaveLength(1);
+  });
+
+  it('files no Spot raise when the Spot quota already holds the value', async () => {
+    await primaryHolds(300, 450);
+    await fleetPoolGrowthService.growKind('ci_runner', reading(210, 300), deps());
+    expect(await requestsOf(primaryId, SPOT_FLEET_QUOTA_CODE)).toHaveLength(0);
+  });
+
+  it('an agent account raises On-Demand only', async () => {
+    const agent = await fleetShardService.createShard({
+      name: 'agent-use1-1',
+      fleetKind: 'agent_instance',
+      provider: 'aws',
+      state: 'active',
+      githubOrg: ORG,
+      githubInstallationId: '9001',
+      awsAccountId: '777788889999',
+      awsRegion: 'us-east-1',
+      credentialRef: 'FLEET_SHARD_AGENT_USE1_1',
+      limits: { vcpuQuota: 300 },
+    });
+    organization.quotaByAccount.set('777788889999', 300);
+    const result = await fleetPoolGrowthService.growKind(
+      'agent_instance',
+      {
+        liveQuotas: [
+          {
+            shardId: agent.id,
+            fleetKind: 'agent_instance',
+            granted: 300,
+            changed: false,
+            spotGranted: 32,
+          },
+        ],
+        usage: [{ shardId: agent.id, usedVcpu: 210 }],
+      },
+      deps(),
+    );
+    expect(result).toMatchObject({ result: 'raised' });
+    expect(await requestsOf(agent.id)).toHaveLength(1);
+    expect(await requestsOf(agent.id, SPOT_FLEET_QUOTA_CODE)).toHaveLength(0);
+  });
+
+  it('a full account at the target hands the raise to the fullest account below it', async () => {
+    await primaryHolds(2500);
+    const other = await fleetShardService.createShard({
+      name: 'ci-runner-use1-2',
+      fleetKind: 'ci_runner',
+      provider: 'aws',
+      state: 'active',
+      githubOrg: ORG,
+      githubInstallationId: '9001',
+      awsAccountId: '555566667777',
+      awsRegion: 'us-east-1',
+      credentialRef: 'FLEET_SHARD_CI_RUNNER_USE1_2',
+      limits: { vcpuQuota: 300 },
+    });
+    organization.quotaByAccount.set('555566667777', 300);
+    const result = await fleetPoolGrowthService.growKind(
+      'ci_runner',
+      {
+        liveQuotas: [
+          {
+            shardId: primaryId,
+            fleetKind: 'ci_runner',
+            granted: 2500,
+            changed: false,
+            spotGranted: 2500,
+          },
+          {
+            shardId: other.id,
+            fleetKind: 'ci_runner',
+            granted: 300,
+            changed: false,
+            spotGranted: 32,
+          },
+        ],
+        usage: [
+          { shardId: primaryId, usedVcpu: 1800 },
+          { shardId: other.id, usedVcpu: 100 },
+        ],
+      },
+      deps(),
+    );
+    expect(result).toMatchObject({ result: 'raised', triggeringShardId: primaryId });
+    expect(await requestsOf(other.id, DEFAULT_QUOTA_CODE)).toHaveLength(1);
+    expect(await requestsOf(primaryId)).toHaveLength(0);
+    expect(creates()).toHaveLength(0);
+  });
+
+  it('with every shared account at 2,500 and one at 70% a new account is created', async () => {
+    await primaryHolds(2500);
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(1750, 2500), deps());
+    expect(result).toMatchObject({ result: 'grown' });
+    expect(creates()).toHaveLength(1);
+  });
+
+  it('holds, creating nothing, while a shared account cannot be read', async () => {
+    const other = await fleetShardService.createShard({
+      name: 'ci-runner-use1-2',
+      fleetKind: 'ci_runner',
+      provider: 'aws',
+      state: 'active',
+      githubOrg: ORG,
+      githubInstallationId: '9001',
+      awsAccountId: '555566667777',
+      awsRegion: 'us-east-1',
+      credentialRef: 'FLEET_SHARD_CI_RUNNER_USE1_2',
+      limits: { vcpuQuota: 2500 },
+    });
+    const result = await fleetPoolGrowthService.growKind(
+      'ci_runner',
+      {
+        liveQuotas: [
+          {
+            shardId: primaryId,
+            fleetKind: 'ci_runner',
+            granted: 2500,
+            changed: false,
+            spotGranted: null,
+          },
+          {
+            shardId: other.id,
+            fleetKind: 'ci_runner',
+            failure: new LiveQuotaReadFailedError(other.id, 'ci-runner-use1-2', 'AccessDenied'),
+          },
+        ],
+        usage: [{ shardId: primaryId, usedVcpu: 1800 }],
+      },
+      deps(),
+    );
+    expect(result).toMatchObject({ result: 'held', why: 'unreadable_account' });
+    expect(creates()).toHaveLength(0);
+  });
+
+  it('promotes a ready spare and creates no replacement while a shared account is below 2,500', async () => {
+    await primaryHolds(300);
+    const spare = await spareWithRaise('approved');
+
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(210, 300), deps());
+
+    expect(result).toMatchObject({
+      result: 'raised',
+      outcome: 'spare_promoted',
+      promotedSpareId: spare.id,
+    });
+    expect(await shard(spare.id)).toMatchObject({ role: 'primary', state: 'active' });
+    expect(creates()).toHaveLength(0);
+  });
+
+  it('promotes a ready spare even when the raise is already open', async () => {
+    await primaryHolds(300);
+    await fleetPoolGrowthService.growKind('ci_runner', reading(210, 300), deps());
+    const spare = await spareWithRaise('approved');
+
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(250, 300), deps());
+
+    expect(result).toMatchObject({
+      result: 'held',
+      why: 'raise_open',
+      promotedSpareId: spare.id,
+    });
+    expect(await events()).toHaveLength(2);
+    expect(creates()).toHaveLength(0);
+  });
+
+  it('shows the account, the old value and the requested value in the history and the audit log', async () => {
+    await primaryHolds(300, 32);
+    await fleetPoolGrowthService.growKind('ci_runner', reading(210, 300), deps());
+
+    const [event] = await events();
+    expect(event!.reason).toContain('ci-runner-use1-1 On-Demand vCPU quota 300 to 450');
+    expect(event!.reason).toContain('Spot vCPU quota 32 to 450');
+    const [audit] = await audits();
+    expect(audit!.metadata).toMatchObject({
+      raises: [
+        { shardName: 'ci-runner-use1-1', quotaCode: DEFAULT_QUOTA_CODE, from: 300, to: 450 },
+        { shardName: 'ci-runner-use1-1', quotaCode: SPOT_FLEET_QUOTA_CODE, from: 32, to: 450 },
+      ],
+    });
+  });
+
+  it('a raise AWS denies alerts once, repeats no request and creates no account', async () => {
+    await primaryHolds(300);
+    await fleetPoolGrowthService.growKind('ci_runner', reading(210, 300), deps());
+    await settleAll('DENIED');
+    const filed = raises().length;
+    const alerts: unknown[] = [];
+
+    expect(await alertQuotaRequests(NOW, (a) => void alerts.push(a))).toBeGreaterThan(0);
+    const before = alerts.length;
+    expect(await alertQuotaRequests(NOW, (a) => void alerts.push(a))).toBe(0);
+    const again = await fleetPoolGrowthService.growKind('ci_runner', reading(250, 300), deps());
+
+    expect(alerts.length).toBe(before);
+    expect(again).toMatchObject({ result: 'held', why: 'no_increase' });
+    expect(raises()).toHaveLength(filed);
+    expect(creates()).toHaveLength(0);
+  });
+
+  it('a raise closed with no increase alerts once and is not repeated', async () => {
+    await primaryHolds(300);
+    await fleetPoolGrowthService.growKind('ci_runner', reading(210, 300), deps());
+    await settleAll('CASE_CLOSED');
+    const filed = raises().length;
+    const alerts: unknown[] = [];
+
+    expect(await alertQuotaRequests(NOW, (a) => void alerts.push(a))).toBe(1);
+    expect(await alertQuotaRequests(NOW, (a) => void alerts.push(a))).toBe(0);
+    expect(
+      await fleetPoolGrowthService.growKind('ci_runner', reading(250, 300), deps()),
+    ).toMatchObject({ result: 'held', why: 'no_increase' });
+    expect(raises()).toHaveLength(filed);
+  });
+
+  it('a raise granted in part makes the next step 1.5x the granted value', async () => {
+    await primaryHolds(300);
+    await fleetPoolGrowthService.growKind('ci_runner', reading(210, 300), deps());
+    // AWS applies 400 of the 450 and closes the case.
+    organization.quotaByAccount.set('111122223333', 400);
+    await settleAll('CASE_CLOSED', 400);
+    await adminDb.fleetShard.update({ where: { id: primaryId }, data: { vcpuQuota: 400 } });
+    expect(await alertQuotaRequests(NOW, () => undefined)).toBe(0);
+
+    const next = await fleetPoolGrowthService.growKind('ci_runner', reading(280, 400), deps());
+
+    expect(next).toMatchObject({ result: 'raised' });
+    const closed = await requestsOf(primaryId, DEFAULT_QUOTA_CODE);
+    expect(closed[0]).toMatchObject({ grantedValue: null, appliedValue: 400 });
+    expect(closed[1]).toMatchObject({ desiredValue: 600, requestedFrom: 400 });
+  });
+
+  it('answers refused, creating nothing, when the raise cannot be filed', async () => {
+    await primaryHolds(300);
+    organization.requestFailure = new Error('ServiceException');
+    const result = await fleetPoolGrowthService.growKind('ci_runner', reading(210, 300), deps());
+    expect(result).toMatchObject({ result: 'refused' });
+    expect(creates()).toHaveLength(0);
+  });
+});
+
 describe('no secret leaves the growth', () => {
   it('appears in no result, event, audit row or log line', async () => {
     const logs: unknown[] = [];
@@ -601,11 +942,11 @@ describe('no secret leaves the growth', () => {
       vi.spyOn(console, level).mockImplementation((...args) => void logs.push(args));
     }
     await spareWithRaise('approved');
-    const grown = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
+    const grown = await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps());
     organization.createFailure = 'ACCOUNT_NUMBER_LIMIT_EXCEEDED';
     await approveFiledRaises();
     await fleetPoolGrowthService.settleGrantedSpares('ci_runner', deps());
-    const refused = await fleetPoolGrowthService.growKind('ci_runner', reading(80), deps());
+    const refused = await fleetPoolGrowthService.growKind('ci_runner', reading(2000, 2500), deps());
 
     const outputs = JSON.stringify([grown, refused, await events(), await audits(), logs]);
     for (const secret of Object.values(SECRETS)) expect(outputs).not.toContain(secret);

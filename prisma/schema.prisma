@@ -13077,6 +13077,14 @@ model FleetQuotaRequest {
   status       FleetQuotaRequestStatus @default(pending)
   /// What AWS granted, once it says (null until then).
   grantedValue Int?                    @map("granted_value")
+  /// The account's granted quota of this code when the raise was filed (MOTIR-12967):
+  /// the "old value" of the raise, and what a close with no increase is measured
+  /// against. Null on a raise filed before it was stored.
+  requestedFrom Int?                   @map("requested_from")
+  /// The account's applied quota of this code, read live when the raise closed
+  /// (MOTIR-12967). At or below `requestedFrom` means AWS closed it with no
+  /// increase. Null while open, and on a raise closed before it was stored.
+  appliedValue  Int?                   @map("applied_value")
 
   createdAt  DateTime  @default(now()) @map("created_at")
   /// When Service Quotas was last read for this request.

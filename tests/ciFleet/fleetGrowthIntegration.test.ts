@@ -129,7 +129,7 @@ const creates = () => organization.calls.filter((c) => c === 'createOrganization
 /** A ready spare: active, 200 vCPU — on its row and, live, in AWS, since the
  *  pass reads a spare's live quota too (MOTIR-11233) — its raise in `status`. */
 async function spare(status: 'approved' | 'pending' = 'approved') {
-  organization.quotaByAccount.set(SPARE_ACCOUNT, 200);
+  organization.quotaByAccount.set(SPARE_ACCOUNT, 300);
   const row = await fleetShardService.createShard({
     name: 'ci-runner-motir-spare',
     fleetKind: 'ci_runner',
@@ -141,15 +141,15 @@ async function spare(status: 'approved' | 'pending' = 'approved') {
     awsAccountId: SPARE_ACCOUNT,
     awsRegion: 'us-east-1',
     credentialRef: 'FLEET_SHARD_CI_RUNNER_SPARE',
-    limits: { vcpuQuota: 200 },
+    limits: { vcpuQuota: 300 },
   });
   const request = await fleetQuotaRequestService.createRequest({
     shardId: row.id,
-    desiredValue: 200,
+    desiredValue: 300,
     awsRequestId: 'manual-req-1',
   });
   if (status === 'approved') {
-    await fleetQuotaRequestService.recordRead(request.id, { status, grantedValue: 200 });
+    await fleetQuotaRequestService.recordRead(request.id, { status, grantedValue: 300 });
   }
   return row;
 }
@@ -214,7 +214,8 @@ beforeEach(async () => {
     growResults.push(result);
     return result;
   });
-  // The primary's STORED quota is 100; what AWS grants it is set per case.
+  // The primary's STORED quota is 4000, above the 2,500 target; what AWS grants it is set per
+  // case. At the target a full account grows by a new account, not by a raise (MOTIR-12967).
   primaryId = (
     await fleetShardService.createShard({
       name: 'ci-runner-use1-1',
@@ -226,11 +227,11 @@ beforeEach(async () => {
       awsAccountId: PRIMARY_ACCOUNT,
       awsRegion: 'us-east-1',
       credentialRef: 'FLEET_SHARD_CI_RUNNER_USE1_1',
-      limits: { vcpuQuota: 100 },
+      limits: { vcpuQuota: 4000 },
     })
   ).id;
-  organization.quotaByAccount.set(PRIMARY_ACCOUNT, 100);
-  usage = new Map([[primaryId, 80]]);
+  organization.quotaByAccount.set(PRIMARY_ACCOUNT, 2500);
+  usage = new Map([[primaryId, 2000]]);
 });
 
 afterEach(async () => {
@@ -249,15 +250,14 @@ afterAll(async () => {
 });
 
 describe('the live quota decides, through one pass', () => {
-  it('at 36 of a LIVE 50 (72%) the stored 100 is overwritten and growth runs to the new spare and its raise', async () => {
+  it('at 1800 of a LIVE 2500 (72%) the stored 4000 is overwritten and growth runs to the new spare and its raise', async () => {
     const ready = await spare('approved');
-    organization.quotaByAccount.set(PRIMARY_ACCOUNT, 50);
-    usage.set(primaryId, 36); // 36% of the stored 100 — only the live 50 crosses 70%
+    usage.set(primaryId, 1800); // 45% of the stored 4000 — only the live 2500 crosses 70%
 
     const summary = await pass();
 
     expect(summary).toMatchObject({ ran: true, kinds: { ci_runner: 'grown' } });
-    expect(await shard(primaryId)).toMatchObject({ vcpuQuota: 50 });
+    expect(await shard(primaryId)).toMatchObject({ vcpuQuota: 2500 });
 
     const all = await events();
     expect(all).toHaveLength(1);
@@ -265,8 +265,8 @@ describe('the live quota decides, through one pass', () => {
     expect(event).toMatchObject({
       outcome: 'spare_promoted',
       triggeringShardId: primaryId,
-      vcpuInUse: 36,
-      grantedQuota: 50,
+      vcpuInUse: 1800,
+      grantedQuota: 2500,
       spareShardId: ready.id,
     });
     expect(await growAudits()).toHaveLength(1);
@@ -289,15 +289,14 @@ describe('the live quota decides, through one pass', () => {
     });
   });
 
-  it('at 34 of a LIVE 50 (68%) nothing grows, and the stored value still follows the live one', async () => {
+  it('at 1700 of a LIVE 2500 (68%) nothing grows, and the stored value still follows the live one', async () => {
     await spare('approved');
-    organization.quotaByAccount.set(PRIMARY_ACCOUNT, 50);
-    usage.set(primaryId, 34);
+    usage.set(primaryId, 1700);
 
     const summary = await pass();
 
     expect(summary.kinds).toMatchObject({ ci_runner: 'below_threshold' });
-    expect(await shard(primaryId)).toMatchObject({ vcpuQuota: 50 });
+    expect(await shard(primaryId)).toMatchObject({ vcpuQuota: 2500 });
     expect(await events()).toEqual([]);
     expect(await growAudits()).toEqual([]);
     expect(creates()).toEqual([]);
@@ -319,7 +318,7 @@ describe('the live quota decides, through one pass', () => {
     organization.readFailures.set('777788889999', new Error('ThrottlingException'));
     // Above 70% of its stored 1000 — which must never be compared.
     usage.set(failing.id, 900);
-    usage.set(primaryId, 10); // well under its live 100
+    usage.set(primaryId, 100); // well under its live 2500
     expect(
       (await pass()).kinds,
       'with only the failing account over 70%, nothing grows',
@@ -329,10 +328,12 @@ describe('the live quota decides, through one pass', () => {
     });
     expect(await events()).toEqual([]);
 
-    usage.set(primaryId, 80);
-    expect((await pass(minutes(1))).kinds).toMatchObject({ ci_runner: 'grown' });
-    const [event] = await events();
-    expect(event).toMatchObject({ triggeringShardId: primaryId, grantedQuota: 100 });
+    // Over 70% now, but a new account is created only when every shared account is
+    // READ and holds the target: the unreadable one may be below it, so nothing grows.
+    usage.set(primaryId, 2000);
+    expect((await pass(minutes(1))).kinds).toMatchObject({ ci_runner: 'held' });
+    expect(await events()).toEqual([]);
+    expect(creates()).toEqual([]);
     expect(growResults.at(-1)).toMatchObject({
       skipped: [{ shardId: failing.id, reason: expect.any(String) }],
     });
@@ -390,6 +391,7 @@ describe('a refused CreateAccount', () => {
       where: { fleetKind: 'ci_runner', vcpuSpotQuota: null },
       data: { vcpuSpotQuota: organization.spotQuota ?? 32 },
     });
+    await adminDb.fleetShard.update({ where: { id: primaryId }, data: { vcpuQuota: 2500 } });
     const before = await shards();
 
     expect((await pass()).kinds).toMatchObject({ ci_runner: 'refused' });
@@ -513,7 +515,9 @@ describe('no secret reaches any sink', () => {
       }
       return assume(accountId);
     };
-    expect((await pass(minutes(31))).kinds).toMatchObject({ ci_runner: 'grown' });
+    // The promoted spare holds 300, below the target, and its read fails: nothing
+    // is created while an account cannot be read (MOTIR-12967).
+    expect((await pass(minutes(31))).kinds).toMatchObject({ ci_runner: 'held' });
     expect(growResults.at(-1)).toMatchObject({
       skipped: [{ shardId: expect.any(String), reason: expect.any(String) }],
     });
@@ -794,8 +798,8 @@ describe('the edges the per-file gate measures', () => {
       const filed = await request(...args);
       return { ...filed, desiredValue: undefined as never };
     };
-    expect(await fleetQuotaRaiseService.fileRaise(primaryId, 400, raiseDeps)).toMatchObject({
-      desiredValue: 400,
+    expect(await fleetQuotaRaiseService.fileRaise(primaryId, 5000, raiseDeps)).toMatchObject({
+      desiredValue: 5000,
     });
     organization.requestVcpuQuotaIncrease = request;
 

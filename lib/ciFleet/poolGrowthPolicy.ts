@@ -1,4 +1,4 @@
-import { HEADROOM_ALERT_FRACTION } from '@/lib/ciFleet/shardTargets';
+import { HEADROOM_ALERT_FRACTION, SHARD_VCPU_QUOTA_TARGET } from '@/lib/ciFleet/shardTargets';
 import type { GrowthKindNotAwsError } from '@/lib/ciFleet/errors';
 import type { FleetGrowthOutcomeDTO } from '@/lib/dto/fleetPools';
 
@@ -18,6 +18,15 @@ const TRIGGER_TENTHS = Math.round(HEADROOM_ALERT_FRACTION * 10);
  */
 export function crossesGrowthThreshold(inUse: number, granted: number): boolean {
   return Math.ceil(inUse) * 10 >= granted * TRIGGER_TENTHS;
+}
+
+/**
+ * The next step of a raise (MOTIR-12967): the account's granted quota x 1.5,
+ * rounded up, never above the 2,500 target. Computed from what AWS actually
+ * granted, so a partial grant is a valid step. On integers: no float rounding.
+ */
+export function nextQuotaStepVcpu(granted: number): number {
+  return Math.min(SHARD_VCPU_QUOTA_TARGET, Math.ceil((granted * 3) / 2));
 }
 
 /**
@@ -59,6 +68,18 @@ export interface GrowthTrigger {
   grantedQuota: number;
 }
 
+/** One quota raise a growth step filed: which account, which quota, from what
+ *  value to what value. Holds no credential. */
+export interface QuotaStepRaise {
+  shardId: string;
+  shardName: string;
+  quotaCode: string;
+  from: number | null;
+  to: number;
+  awsRequestId: string;
+  quotaRequestId: string;
+}
+
 /** What one `growKind` call did. Carries ids and figures only, never a
  *  credential. */
 export type GrowthResult =
@@ -72,6 +93,31 @@ export type GrowthResult =
       eventId: string | null;
       skipped: GrowthSkip[];
     }
+  | (GrowthTrigger & {
+      /** A shared account below the target was raised a step (MOTIR-12967),
+       *  with the ready spare promoted beside it when there was one. */
+      result: 'raised';
+      fleetKind: string;
+      outcome: Extract<FleetGrowthOutcomeDTO, 'spare_promoted' | 'waiting_for_quota'>;
+      eventId: string;
+      promotedSpareId: string | null;
+      raises: QuotaStepRaise[];
+      skipped: GrowthSkip[];
+    })
+  | (GrowthTrigger & {
+      /** The trigger fired and the raise step filed nothing — one is open on the
+       *  account, AWS closed the last one with no increase, or the pool cannot be
+       *  read — and only a ready spare was promoted, if there was one. Never a new
+       *  account: one is created only when every shared account holds the target. */
+      result: 'held';
+      fleetKind: string;
+      why: 'raise_open' | 'no_increase' | 'unreadable_account';
+      /** The account the step was meant for, when there is one. */
+      targetShardId: string | null;
+      promotedSpareId: string | null;
+      eventId: string | null;
+      skipped: GrowthSkip[];
+    })
   | (GrowthTrigger & {
       result: 'grown';
       fleetKind: string;

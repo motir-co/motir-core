@@ -72,12 +72,13 @@ let awsKinds: Set<string>;
 let inUse: number;
 let alerts: FleetHeadroomAlert[];
 
-/** One pass at `now`, the primary using `inUse` vCPU of its live granted 100. */
+/** One pass at `now`, the primary using `inUse` vCPU of its live granted 2500. */
 const passDeps = (now: Date = NOW): GrowthPassDeps => ({
   now: () => now,
   onPool: async (kind) => awsKinds.has(kind),
   management: () => organization,
   growth: {
+    raise: { management: () => organization, now: () => now },
     addSpare: {
       raise: { management: () => organization, now: () => now },
       env: { ...process.env, [AWS_MEMBER_EMAIL_TEMPLATE_ENV]: TEMPLATE },
@@ -101,7 +102,7 @@ const shard = (id: string) => adminDb.fleetShard.findUniqueOrThrow({ where: { id
  *  `status` (none for `null`). The pass reads a spare's live quota too
  *  (MOTIR-11233), so the two must agree. */
 async function spareWithRaise(status: string | null, state: 'active' | 'provisioning' = 'active') {
-  organization.quotaByAccount.set('444455556666', 200);
+  organization.quotaByAccount.set('444455556666', 300);
   const spare = await fleetShardService.createShard({
     name: 'ci-runner-motir-spare',
     fleetKind: 'ci_runner',
@@ -113,18 +114,18 @@ async function spareWithRaise(status: string | null, state: 'active' | 'provisio
     awsAccountId: '444455556666',
     awsRegion: 'us-east-1',
     credentialRef: 'FLEET_SHARD_CI_RUNNER_SPARE',
-    limits: { vcpuQuota: 200 },
+    limits: { vcpuQuota: 300 },
   });
   if (status) {
     const request = await fleetQuotaRequestService.createRequest({
       shardId: spare.id,
-      desiredValue: 200,
+      desiredValue: 300,
       awsRequestId: 'manual-req-1',
     });
     if (status !== 'pending') {
       await fleetQuotaRequestService.recordRead(request.id, {
         status,
-        grantedValue: status === 'approved' ? 200 : null,
+        grantedValue: status === 'approved' ? 300 : null,
       });
     }
   }
@@ -168,7 +169,7 @@ beforeEach(async () => {
   );
   await createTestUser({ email: MOTIR_SYSTEM_USER_EMAIL });
   awsKinds = new Set(['ci_runner']);
-  inUse = 80;
+  inUse = 2000;
   alerts = [];
   primaryId = (
     await fleetShardService.createShard({
@@ -181,10 +182,10 @@ beforeEach(async () => {
       awsAccountId: '111122223333',
       awsRegion: 'us-east-1',
       credentialRef: 'FLEET_SHARD_CI_RUNNER_USE1_1',
-      limits: { vcpuQuota: 100 },
+      limits: { vcpuQuota: 2500 },
     })
   ).id;
-  organization.quotaByAccount.set('111122223333', 100); // its LIVE granted quota
+  organization.quotaByAccount.set('111122223333', 2500); // its LIVE granted quota
 });
 
 afterEach(() => {
@@ -233,7 +234,7 @@ describe('one pass', () => {
     ]);
     expect(summary).toMatchObject({ ran: true, kinds: { ci_runner: 'grown' }, failures: 0 });
     // The live read set the figure the decision used.
-    expect((await events())[0]).toMatchObject({ vcpuInUse: 80, grantedQuota: 100 });
+    expect((await events())[0]).toMatchObject({ vcpuInUse: 2000, grantedQuota: 2500 });
   });
 
   it('never passes a kind still on Fly to growKind, and writes nothing for it', async () => {
@@ -320,8 +321,8 @@ describe('a refused growth', () => {
       reason: 'ACCOUNT_NUMBER_LIMIT_EXCEEDED',
       triggeringShardId: primaryId,
       spareShardId: spare.id,
-      vcpuInUse: 80,
-      grantedQuota: 100,
+      vcpuInUse: 2000,
+      grantedQuota: 2500,
     });
     const rows = await audits();
     expect(rows).toHaveLength(1);
@@ -372,7 +373,7 @@ describe('a refused growth', () => {
 describe('slow and refused quota raises', () => {
   async function filedRaise() {
     const spare = await spareWithRaise(null, 'provisioning');
-    const request = await fleetQuotaRaiseService.fileRaise(spare.id, 300, {
+    const request = await fleetQuotaRaiseService.fileRaise(spare.id, 450, {
       management: () => organization,
       now: () => NOW,
     });
@@ -406,7 +407,7 @@ describe('slow and refused quota raises', () => {
     expect(summary.requestAlerts).toBe(1);
     expect(alerts.at(-1)).toBeInstanceOf(QuotaRequestDeniedError);
     expect((await fleetQuotaRequestService.getRequest(request.id)).status).toBe('denied');
-    expect(await shard(spare.id)).toMatchObject({ vcpuQuota: 200 });
+    expect(await shard(spare.id)).toMatchObject({ vcpuQuota: 300 });
     expect((await pass(minutes(2))).requestAlerts).toBe(0);
   });
 });

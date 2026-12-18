@@ -252,16 +252,25 @@ export const DERIVED_TENANTS_PER_SHARD_TARGET = tenantsPerShard(TARGET_SHARD_LIM
 export const SHARD_PAUSE_SECONDS = 120;
 
 /**
+ * The vCPU quota a NEW pool account asks AWS for first (MOTIR-12967): 300, the
+ * quota every existing pool account was granted when it asked for 2,500. A new
+ * account starts as low as 5, where a 1.5x step would be useless, so its first
+ * request is this one; the growth pass takes it up in steps from what AWS granted
+ * (`nextQuotaStepVcpu`). The same figure is motir-infra's
+ * `poolAccount.requestedVcpuQuota`, which the pool-account stack files at creation.
+ */
+export const POOL_ACCOUNT_FIRST_REQUEST_VCPU = 300;
+
+/**
  * The vCPU quota a NEW pool account of each kind asks AWS for at creation
- * (Story MOTIR-9362 · MOTIR-9460) — pre-launch figures (the story's assumption
- * r3): a CI runner account boots many short VMs; an agent runner and an agent host
- * account few. The unattended add-shard files the kind's raise
- * the moment the account exists, so the spare is asking for its quota from then.
+ * (Story MOTIR-9362 · MOTIR-9460). The unattended add-shard files the kind's
+ * raise the moment the account exists, so the spare is asking for its quota from
+ * then. Every kind asks for the same first figure (MOTIR-12967).
  */
 export const POOL_ACCOUNT_RAISE_TARGET_VCPU: Readonly<Record<FleetWorkloadKind, number>> = {
-  ci_runner: 200,
-  agent_instance: 32,
-  hosted_agent: 32,
+  ci_runner: POOL_ACCOUNT_FIRST_REQUEST_VCPU,
+  agent_instance: POOL_ACCOUNT_FIRST_REQUEST_VCPU,
+  hosted_agent: POOL_ACCOUNT_FIRST_REQUEST_VCPU,
 };
 
 /** The raise a new pool account of `kind` files. */

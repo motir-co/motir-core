@@ -3,19 +3,31 @@ import { FleetShardAccountRefusedError, GrowthKindNotAwsError } from '@/lib/ciFl
 import {
   crossesGrowthThreshold,
   GROWTH_CLAIM_STALE_MS,
+  nextQuotaStepVcpu,
   type GrowthResult,
   type GrowthSkip,
   type GrowthTrigger,
+  type QuotaStepRaise,
   type SettleSparesResult,
 } from '@/lib/ciFleet/poolGrowthPolicy';
-import { fleetKindOnPool, poolAccountRaiseTargetVcpu } from '@/lib/ciFleet/shardTargets';
+import { DEFAULT_FLEET_QUOTA_CODE, SPOT_FLEET_QUOTA_CODE } from '@/lib/ciFleet/quotaCodes';
+import {
+  fleetKindOnPool,
+  poolAccountRaiseTargetVcpu,
+  SHARD_VCPU_QUOTA_TARGET,
+} from '@/lib/ciFleet/shardTargets';
 import { FLEET_WORKLOAD_KINDS, type FleetWorkloadKind } from '@/lib/ciFleet/workloads';
 import { fleetAutomationPrincipal } from '@/lib/fleetShards/fleetAutomationPrincipal';
 import { scrubSecrets } from '@/lib/fleetShards/scrubSecrets';
 import { fleetGrowthEventRepository } from '@/lib/repositories/fleetGrowthEventRepository';
 import { fleetGrowthLockRepository } from '@/lib/repositories/fleetGrowthLockRepository';
 import { fleetQuotaRequestRepository } from '@/lib/repositories/fleetQuotaRequestRepository';
+import { fleetQuotaRequestService } from '@/lib/services/fleetQuotaRequestService';
 import { fleetShardRepository } from '@/lib/repositories/fleetShardRepository';
+import {
+  fleetQuotaRaiseService,
+  type FleetQuotaRaiseDeps,
+} from '@/lib/services/fleetQuotaRaiseService';
 import type { LiveQuotaReading } from '@/lib/services/fleetShardQuotaService';
 import {
   fleetShardProvisioningService,
@@ -26,10 +38,15 @@ import { platformAuditService } from '@/lib/services/platformAuditService';
 import { withSystemContext } from '@/lib/workspaces/context';
 
 // ONE POOL GROWTH (Story MOTIR-9362 · MOTIR-9461). An account of a kind's shared
-// pool reached 70% of its LIVE granted vCPU quota: promote the kind's ready
-// spare into the pool and create the next account, with no person acting.
+// pool reached 70% of its LIVE granted vCPU quota. What grows is decided in this
+// order (MOTIR-12967): while a shared account holds less than the 2,500 target,
+// the pool is raised IN PLACE — the ready spare is promoted to carry the load, and
+// the triggering account (or, when it already holds the target, the fullest one
+// that does not) asks AWS for its granted quota x 1.5, up to the target — and NO
+// account is created. Only when every shared account holds the target and 70%
+// still fires is the next account created, below, with no person acting.
 //
-// The order is the whole design:
+// Creating an account — the order is the whole design:
 //   1. a kind still on Fly is never grown;
 //   2. the trigger reads this pass's live quotas only — an unreadable account is
 //      skipped and reported, never compared against a stored or default value;
@@ -59,6 +76,8 @@ export interface FleetPoolGrowthDeps {
   now?: () => Date;
   /** The unattended add-shard's own seams (AWS, env). */
   addSpare?: AddSpareShardDeps;
+  /** The quota raise's AWS seam: the raise step files through it. */
+  raise?: FleetQuotaRaiseDeps;
 }
 
 interface Candidate extends GrowthTrigger {
@@ -106,6 +125,60 @@ export function pickTrigger(
   }
   if (best && !crossesGrowthThreshold(best.vcpuInUse, best.grantedQuota)) best = null;
   return { trigger: best, skipped };
+}
+
+/** A shared account the raise step can compare: its live granted quotas and use. */
+export interface StepAccount {
+  shard: FleetShard;
+  granted: number;
+  /** The Spot quota AWS answered this pass, else the row's last figure. */
+  spotGranted: number | null;
+  inUse: number;
+}
+
+/** What the growth does for a trigger (MOTIR-12967). */
+export type PoolStep =
+  | { step: 'raise'; target: StepAccount }
+  | { step: 'create' }
+  | { step: 'hold' };
+
+/**
+ * Raise in place, create, or hold. A raise goes to the triggering account while
+ * it holds less than the target, else to the fullest account that does. A new
+ * account is created only when every shared account is read and holds the target;
+ * one that could not be read may be below it, so the pass holds instead.
+ */
+export function pickStep(
+  shared: ReadonlyArray<FleetShard>,
+  reading: GrowthReading,
+  triggeringShardId: string,
+): PoolStep {
+  const known: StepAccount[] = [];
+  let unreadable = false;
+  for (const shard of shared) {
+    const live = reading.liveQuotas.find((r) => r.shardId === shard.id);
+    if (!live || 'failure' in live) {
+      unreadable = true;
+      continue;
+    }
+    const usage = reading.usage.find((u) => u.shardId === shard.id);
+    known.push({
+      shard,
+      granted: live.granted,
+      spotGranted: live.spotGranted ?? shard.vcpuSpotQuota,
+      inUse: usage ? Math.ceil(usage.usedVcpu) : 0,
+    });
+  }
+  const below = known.filter((a) => a.granted < SHARD_VCPU_QUOTA_TARGET);
+  if (below.length === 0) return unreadable ? { step: 'hold' } : { step: 'create' };
+  const own = below.find((a) => a.shard.id === triggeringShardId);
+  if (own) return { step: 'raise', target: own };
+  let fullest = below[0]!;
+  for (const account of below) {
+    // In use / granted, compared cross-multiplied; a tie keeps the first.
+    if (account.inUse * fullest.granted > fullest.inUse * account.granted) fullest = account;
+  }
+  return { step: 'raise', target: fullest };
 }
 
 /**
@@ -221,6 +294,220 @@ async function claimGrowth(
   });
 }
 
+/** Promote the kind's ready spare under the kind's lock, with no claim and no
+ *  replacement (MOTIR-12967 rule 5). `locked`: another pass holds the kind. */
+async function promoteReadySpare(
+  kind: FleetWorkloadKind,
+): Promise<{ locked: true } | { locked: false; promoted: FleetShard | null }> {
+  return withSystemContext(async (tx) => {
+    if (!(await fleetGrowthLockRepository.tryLockKindInTx(kind, tx))) return { locked: true };
+    const spares = await sparesWithRequests(kind, tx);
+    const ready = spares.find(({ spare, request }) => spareReady(spare, request));
+    if (ready) await promoteInTx(ready.spare, tx);
+    return { locked: false, promoted: ready?.spare ?? null };
+  });
+}
+
+type StepFiling =
+  | { filed: true; raises: QuotaStepRaise[]; note: string | null }
+  | { filed: false; why: 'raise_open' | 'no_increase' };
+
+/** A raise's own failure as text that cannot carry a credential. */
+function raiseFailureText(err: unknown): string {
+  return scrubSecrets(err instanceof Error ? err.message : refusalReason(err));
+}
+
+/**
+ * File one raise step for `target`: its granted On-Demand quota x 1.5, up to the
+ * target, and for a CI account the Spot quota to the same value when it is below
+ * it. Nothing is filed while a raise of the account's On-Demand quota is open, or
+ * when AWS closed the last one with no increase — the account then waits for a
+ * person (`fleet-admin request-quota`), and the alert pass has already told them.
+ * A failure of the On-Demand filing throws; one of the Spot filing is a note.
+ */
+async function fileRaiseStep(
+  kind: FleetWorkloadKind,
+  target: StepAccount,
+  deps: FleetPoolGrowthDeps,
+): Promise<StepFiling> {
+  const { shard, granted } = target;
+  const [latest] = await withSystemContext((tx) =>
+    fleetQuotaRequestRepository.listByShard(shard.id, tx, DEFAULT_FLEET_QUOTA_CODE),
+  );
+  if (latest && latest.closedAt === null) return { filed: false, why: 'raise_open' };
+  if (
+    latest &&
+    latest.status !== 'approved' &&
+    latest.requestedFrom !== null &&
+    granted <= latest.requestedFrom
+  ) {
+    return { filed: false, why: 'no_increase' };
+  }
+
+  const to = nextQuotaStepVcpu(granted);
+  const onDemand = await fleetQuotaRaiseService.fileRaise(
+    shard.id,
+    to,
+    deps.raise,
+    DEFAULT_FLEET_QUOTA_CODE,
+  );
+  const raises: QuotaStepRaise[] = [
+    {
+      shardId: shard.id,
+      shardName: shard.name,
+      quotaCode: DEFAULT_FLEET_QUOTA_CODE,
+      from: granted,
+      to,
+      awsRequestId: onDemand.awsRequestId,
+      quotaRequestId: onDemand.id,
+    },
+  ];
+  let note: string | null = null;
+  const spotBelow = target.spotGranted === null || target.spotGranted < to;
+  if (kind === 'ci_runner' && spotBelow) {
+    try {
+      const openSpot = await fleetQuotaRequestService.findOpen(shard.id, SPOT_FLEET_QUOTA_CODE);
+      if (!openSpot) {
+        const spot = await fleetQuotaRaiseService.fileRaise(
+          shard.id,
+          to,
+          deps.raise,
+          SPOT_FLEET_QUOTA_CODE,
+        );
+        raises.push({
+          shardId: shard.id,
+          shardName: shard.name,
+          quotaCode: SPOT_FLEET_QUOTA_CODE,
+          from: target.spotGranted,
+          to,
+          awsRequestId: spot.awsRequestId,
+          quotaRequestId: spot.id,
+        });
+      }
+    } catch (err) {
+      note = `Spot quota raise not filed: ${raiseFailureText(err)}`;
+    }
+  }
+  return { filed: true, raises, note };
+}
+
+/** "300 to 450" — the old and the requested value of one raise, for the growth
+ *  history. */
+function describeRaises(raises: readonly QuotaStepRaise[], note: string | null): string {
+  const parts = raises.map(
+    (r) =>
+      `${r.shardName} ${r.quotaCode === SPOT_FLEET_QUOTA_CODE ? 'Spot' : 'On-Demand'} vCPU quota ` +
+      `${r.from ?? 'unread'} to ${r.to}`,
+  );
+  return `quota raise: ${parts.join('; ')}${note ? `; ${note}` : ''}`;
+}
+
+/**
+ * The in-place growth (MOTIR-12967): promote the ready spare, then raise the
+ * target account one step. Writes one event and one audit row when it promoted a
+ * spare or filed a raise; a pass that did neither writes nothing, so a full pool
+ * does not add a row a minute. Never creates an account.
+ */
+async function growInPlace(
+  fleetKind: FleetWorkloadKind,
+  trigger: Candidate,
+  figures: GrowthTrigger,
+  step: Exclude<PoolStep, { step: 'create' }>,
+  deps: FleetPoolGrowthDeps,
+  now: Date,
+  skipped: GrowthSkip[],
+): Promise<GrowthResult> {
+  const promotion = await promoteReadySpare(fleetKind);
+  if (promotion.locked) return { result: 'in_flight', fleetKind, eventId: null, skipped };
+  const promotedSpareId = promotion.promoted?.id ?? null;
+
+  let filing: StepFiling | null = null;
+  if (step.step === 'raise') {
+    try {
+      filing = await fileRaiseStep(fleetKind, step.target, deps);
+    } catch (err) {
+      return {
+        result: 'refused',
+        fleetKind,
+        ...figures,
+        reason: `quota raise not filed: ${raiseFailureText(err)}`,
+        promotedSpareId,
+        skipped,
+      };
+    }
+  }
+
+  const raises = filing?.filed ? filing.raises : [];
+  if (raises.length === 0 && !promotedSpareId) {
+    const why = filing && !filing.filed ? filing.why : 'unreadable_account';
+    return {
+      result: 'held',
+      fleetKind,
+      ...figures,
+      why,
+      targetShardId: step.step === 'raise' ? step.target.shard.id : null,
+      promotedSpareId: null,
+      eventId: null,
+      skipped,
+    };
+  }
+
+  const outcome = promotedSpareId ? 'spare_promoted' : 'waiting_for_quota';
+  const reason =
+    raises.length > 0
+      ? describeRaises(raises, filing?.filed ? filing.note : null)
+      : `spare promoted; no raise filed (${filing && !filing.filed ? filing.why : 'unreadable account'})`;
+  const quotaRequestId = raises[0]?.quotaRequestId ?? null;
+  const event = await withSystemContext(async (tx) => {
+    const created = await fleetGrowthEventRepository.create(
+      {
+        fleetKind,
+        triggeringShardId: figures.triggeringShardId,
+        vcpuInUse: figures.vcpuInUse,
+        grantedQuota: figures.grantedQuota,
+        outcome,
+        reason,
+        spareShardId: promotedSpareId,
+        quotaRequestId,
+        createdAt: now,
+      },
+      tx,
+    );
+    await auditGrowth(
+      created.id,
+      trigger.shardName,
+      fleetKind,
+      figures,
+      { outcome, spareShardId: promotedSpareId, newShardId: null, quotaRequestId, raises },
+      raises.length > 0 ? reason : undefined,
+    );
+    return created;
+  });
+
+  if (raises.length === 0) {
+    return {
+      result: 'held',
+      fleetKind,
+      ...figures,
+      why: filing && !filing.filed ? filing.why : 'unreadable_account',
+      targetShardId: step.step === 'raise' ? step.target.shard.id : null,
+      promotedSpareId,
+      eventId: event.id,
+      skipped,
+    };
+  }
+  return {
+    result: 'raised',
+    fleetKind,
+    ...figures,
+    outcome,
+    eventId: event.id,
+    promotedSpareId,
+    raises,
+    skipped,
+  };
+}
+
 export const fleetPoolGrowthService = {
   /**
    * Decide and run ONE growth of `kind` from this pass's `reading`. Never grows
@@ -259,6 +546,12 @@ export const fleetPoolGrowthService = {
       vcpuInUse: trigger.vcpuInUse,
       grantedQuota: trigger.grantedQuota,
     };
+
+    // 2b. Raise in place while a shared account holds less than the target.
+    const step = pickStep(shared, reading, trigger.triggeringShardId);
+    if (step.step !== 'create') {
+      return growInPlace(fleetKind, trigger, figures, step, deps, now, skipped);
+    }
 
     // 3–4. One in flight; claim; promote a ready spare.
     const claimed = await claimGrowth(fleetKind, figures, now);
@@ -390,9 +683,13 @@ async function auditGrowth(
   what: {
     outcome: string;
     spareShardId: string | null;
-    newShardId: string;
+    newShardId: string | null;
     quotaRequestId: string | null;
+    /** The raises a quota step filed: account, quota, old and requested value. */
+    raises?: readonly QuotaStepRaise[];
   },
+  /** Names the growth when it is a raise rather than a new account. */
+  raiseReason?: string,
 ): Promise<void> {
   await platformAuditService.record(await fleetAutomationPrincipal(), {
     action: 'fleet.pool.grow',
@@ -401,7 +698,13 @@ async function auditGrowth(
     targetLabel: triggeringShardName,
     reason:
       `pool growth: ${fleetKind} account at ${figures.vcpuInUse} of ` +
-      `${figures.grantedQuota} granted vCPU`,
-    metadata: { fleetKind, growthEventId: eventId, ...figures, ...what },
+      `${figures.grantedQuota} granted vCPU${raiseReason ? `; ${raiseReason}` : ''}`,
+    metadata: {
+      fleetKind,
+      growthEventId: eventId,
+      ...figures,
+      ...what,
+      raises: (what.raises ?? []).map((raise) => ({ ...raise })),
+    },
   });
 }
