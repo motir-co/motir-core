@@ -4078,3 +4078,60 @@ adds no verb on any host, so the peek's read-only contract holds.
 Inviting, re-sending or accepting an invitation; a way to connect GitHub from the row; any
 repository-level access copy outside the pull-request row; a diff view; the design gate's body; and
 the preview's own states. How `readerAccess` is read and batched is MOTIR-12115's.
+
+## 36 · DISMISS THE REVIEW WITH REVIEW ON — the Sent back band offers it too, and § 32.6's Review-off limit no longer holds — MOTIR-12998
+
+**AMENDS** § 30 (the agent review in the Development section) and § 32.6 (Dismiss the review) **without
+editing them**. The asset is the delta mock
+[`approve-and-merge--review-path--dismiss-on.mock.html`](./approve-and-merge--review-path--dismiss-on.mock.html),
+English then Chinese, rendered from the real `DevelopmentSectionBody` / `DevelopmentGateFrame`,
+`SentBackBand` and `DismissReviewControl`. Behaviour: `docs/decisions/approval-gates.md` §12.15. The
+Workbench's side of the decision is `design/workbench/design-notes.md` § 46.
+
+> **Numbering.** The newest copy of this file in `main` ends at § 35. This section is § 36.
+
+### What no longer holds
+
+§ 32.6 offered Dismiss the review **only with Review off**, and § 30 pointed a Review-on reader at
+_Continue without the review_ for a sent-back item. That limit is withdrawn. §12.15 allows the dismissal for
+either gate state and either source, so:
+
+- **Dismiss the review** is for a review that **sent the item back** (a decided send-back), with Review on
+  or off.
+- **Continue without the review** is for a review still **waiting for a verdict** (an awaiting
+  `agent_review` gate), and is unchanged.
+- **The two are never shown together:** a frame holds one review, and it is either awaiting or decided.
+
+### The states (D1–D3)
+
+| panel | state                                            | what is drawn                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1    | Review on, sent back, the viewer may dismiss     | the shipped Sent back band over the agent review's findings, then the same strip § 32.6 uses with Review off (G5): _Dismiss the review_ (`secondary`, `sm`, `Undo2` as `leftIcon`) and one secondary line under it. The frame's repair part (_Fix on the hosted agent_, `motir fix`) stays below, unchanged                                                                                                                      |
+| D2    | Review on, sent back, the viewer may not dismiss | the band exactly as shipped: no control, no disabled button, no line                                                                                                                                                                                                                                                                                                                                                             |
+| D3    | Review on, after success                         | the approve-and-merge frame at the **same commits** leads, with the review line _Review dismissed by {name} — “{reason}”_. The `agent_review` gate stays decided and unedited. This is G7, unchanged. When the pull requests were already approved on GitHub, the existing _Approved on GitHub_ line shows beside it. A dismissal never approves or merges; what a GitHub approval does in Motir is MOTIR-13001, not this design |
+
+Who may dismiss is §12.15's routed person; the read hands the frame `reviewPath.viewerIsRouted`, as it does
+with Review off. The dialog is the shipped one: its states are § 32.6's G6, not redrawn here.
+
+### The secondary line
+
+With Review off the line says _An agent review you asked for sent this back._ — true there, because with
+Review off only a person starts a review. With Review on the review may be one nobody asked for, so the
+line must not claim the reader did. With Review on it reads **“The review agent sent this back. Fix it, or
+dismiss the review with a reason.”** The shipped key `approvalGate.reviewPath.dismiss.toFixNote` stays for
+Review off.
+
+### Copy — `en` + `zh`
+
+| key                                            | en                                                                            | zh                                               |
+| ---------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------ |
+| `approvalGate.reviewPath.dismiss.sentBackNote` | The review agent sent this back. Fix it, or dismiss the review with a reason. | 审查智能体将此退回。请修复，或附上理由驳回审查。 |
+
+**Reused, unchanged:** every other `approvalGate.reviewPath.dismiss.*` key, `approvalGate.reviewPath.line.dismissed`
+and `approvalGate.reviewPath.record.dismissed`.
+
+### Takes
+
+The control's host passes which note to read (`DismissReviewControl` takes a note key, defaulting to
+`toFixNote`). The agent-review frame mounts the control under `SentBackBand` for a routed reader; the
+approval overlay's port should follow the same rule where it draws the same band.

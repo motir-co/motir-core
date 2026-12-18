@@ -4226,3 +4226,113 @@ entry it already draws, and only WHICH tab lists the card moves.
   gate it refuses) leave the queue as it was. A gate that merges nothing — a choice, a plan, manual
   work, a planning session, or a primary on a card with no pull request — is listed whatever the card's
   fix reason.
+
+## 46 · TO FIX · DISMISS THE REVIEW — a row a review agent sent back offers the dismissal beside its repairs, with Review on or off — MOTIR-12998
+
+**AMENDS** § 30 (the To fix row), § 32 (the review agent's send-back row), § 34 (entries that stand for
+several work items), § 40 (Fixing) and § 43 (the findings link) **without editing them**. The asset is the
+delta mock [`workbench--to-fix--dismiss-review.mock.html`](./workbench--to-fix--dismiss-review.mock.html),
+English then Chinese, rendered from the real `WorkbenchList`, `WorkbenchFixLine`, `WorkbenchTabStrip` and
+`ApprovalsList`. Behaviour: `docs/decisions/approval-gates.md` **§12.15**. The Development section's side
+of the same decision is `design/github/design-notes.md` § 36. The dialog is the shipped
+`DismissReviewDialog`, reused with its layout and copy unchanged; it is drawn by hand in W5 only because a
+`Modal` portals after mount and renders nothing in a static render.
+
+> **Numbering.** `main`'s copy of this file stops at § 42 (MOTIR-11823); the published copies carry § 43
+> to § 45 (MOTIR-11236, MOTIR-10459, MOTIR-12031) that `main` lacks. This section takes the next free
+> number, 46, and cites § 43 by its published meaning (the findings link).
+
+### Who sees the control, and on which rows
+
+- **Who.** The person §12.15 names: the routed person (the assignee, the reporter when there is no
+  assignee, or `approval:decide_any`) at the `work_item:edit` floor. The server decides it per row, as it
+  decides `canFixHosted`; the row only reads a boolean (`canDismissReview`, taken from the read).
+- **Which rows.** Only a row a **review agent** sent back at the **current commits**: `fixReason` is
+  `changes_requested`, `fixDetail.gate` is `agent_review` (`isReviewSentBack`), no repair is open, the
+  row is not Fixing and not held.
+- **Review on or off.** Both. With Review on, the send-back is the `agent_review` gate in state
+  `changes_requested`; with Review off it is a review record. The row cannot tell them apart and does not
+  try: §12.15 allows either gate state and either source.
+- **Absent (W4).** A person's Request changes, red CI, a conflict, an out-of-date branch, a merge-queue
+  failure, a dead run, a repair already running (hosted or local), a Fixing row and a held (Cleared) row.
+  A reader who may not dismiss (W3) gets the row exactly as shipped: no control and no disabled button.
+- **Never beside Continue without the review.** That action is for an `agent_review` gate still awaiting
+  a verdict (§12.3); this one is for a decided send-back. A row never offers both.
+
+### The row (W1, W2)
+
+Line 2 is unchanged on the left: glyph, _Sent back by the review agent — “{note}”_, _Findings and
+checklist_. The repairs slot gains one control at its **left** end: **Dismiss the review**, `Button`
+`secondary` `sm` with the `Undo2` glyph as `leftIcon`, the label the shipped
+`approvalGate.reviewPath.dismiss.button`. Left to right the slot reads: Dismiss the review, the hosted door
+(model picker and the primary _Fix on the hosted agent_), the `motir fix <KEY>` command. The one filled
+button stays the hosted repair and the command keeps the right edge, so the repairs read as the way
+forward and the dismissal as the other way out. With no hosted door (W2) the slot is Dismiss the review
+and the command. No explanatory line is added on the row (the Development section's control has one; a
+row has no room, and the sentence already says who sent it back).
+
+### Several work items in one entry (W7)
+
+A review belongs to one work item, so the dismissal applies to the **head** item only: the one whose key
+the row shows and whose key is in the control's accessible name. The members keep their own rows in the
+member list, with no control. When the head leaves To fix the entry re-forms with the next member as its
+head, and that member's own send-back can then be dismissed. The _· {count} more work items on the same
+pull request_ clause is unchanged.
+
+### After a press
+
+| state                                                                                        | what the surface shows                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| open                                                                                         | the shipped dialog over the dimmed list; the row stays visible behind the scrim (W5)                                                                                                                                                                                                                                                                                                                    |
+| empty · filled · submitting                                                                  | the shipped states (reason required, spinner and _Dismissing…_)                                                                                                                                                                                                                                                                                                                                         |
+| success                                                                                      | the dialog closes and a toast reads _Review dismissed_ with _{key} left To fix. Your approval is asked at the same commits._ The list re-reads. The row follows the **shipped held-row rule**: it stays in place with the neutral _Cleared_ chip, its glyph dropped and its text quiet, until the next page change (W6)                                                                                 |
+| counts                                                                                       | the strip's To fix count drops by one and Waiting on you rises by one                                                                                                                                                                                                                                                                                                                                   |
+| Waiting on you                                                                               | the item is listed as the approve-and-merge row with its review line _Review dismissed by {name} — “{reason}”_ (§ 41's line). When it was approved on GitHub, the existing _Approved on GitHub by {logins}_ line shows beside it (W6, second row). A dismissal never approves or merges: a person still presses Approve and merge. What a GitHub approval does in Motir is MOTIR-13001, not this design |
+| failed (`error`)                                                                             | the dialog stays, the reason is kept, a `role="alert"` line reads _The review could not be dismissed. Nothing changed. Try again._                                                                                                                                                                                                                                                                      |
+| commits moved (`stale`) · already dismissed (`already`) · no longer standing (`notStanding`) | the dialog stays with the reason kept and its own sentence, plus _Show the current version_, which closes the dialog and re-reads the list; the row then shows whatever the server now says (a new send-back, the Cleared chip, or nothing)                                                                                                                                                             |
+
+Nothing is approved or merged by a dismissal.
+
+### Keyboard, accessible name, focus
+
+- **Tab order on the row:** the stretched row link, _Findings and checklist_, **Dismiss the review**, the
+  model picker, the hosted button, the command's copy button.
+- **Accessible name:** `Dismiss the review of {key}` (`workbench.toFix.dismissAria`), because every row
+  says the same visible words and the key tells a screen reader which one. The visible label is the shipped one.
+- **Focus.** Cancel, Escape and a refusal's close return focus to that row's Dismiss the review. After a
+  success the row is held in place, so focus returns to its Cleared chip's row link; when the list is
+  re-read without the row, to the next row's link, else the tab panel's heading. The toast is a live
+  region, so the result is announced either way.
+- **390px (W8).** The repairs wrap under the reason as the row already wraps: Dismiss the review, then the
+  door, the command last. Targets stay 32px tall with 8px between them.
+
+### Primitives composed
+
+`WorkbenchTabStrip`, `WorkbenchList` row, `WorkbenchFixLine` (the new control is its only change),
+`SentBackFindingsLink`, `FixHostedButtonRow`, `CommandChip`, `ApprovalsList` with a row carrying `review`,
+and the shipped dismissal dialog's own `Textarea`, `Button` and alert. Colour and shape come from the same
+`--el-*` and shape tokens as those; this delta adds no token. `--el-text-muted` and `--el-text-faint` are
+not used.
+
+### Copy — `en` + `zh`
+
+| key                                  | en                                                             | zh                                                     |
+| ------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------ |
+| `workbench.toFix.dismissAria`        | Dismiss the review of {key}                                    | 驳回 {key} 的审查                                      |
+| `workbench.toFix.dismiss.toastTitle` | Review dismissed                                               | 审查已驳回                                             |
+| `workbench.toFix.dismiss.toastBody`  | {key} left To fix. Your approval is asked at the same commits. | {key} 已离开“待修复”。你将在相同的提交上收到审批请求。 |
+
+**Reused, unchanged, by key:** `approvalGate.reviewPath.dismiss.button`, `.title`, `.body`, `.reasonLabel`,
+`.reasonHint`, `.reasonPlaceholder`, `.confirm`, `.cancel`, `.submitting`, `.error`, `.stale`, `.already`,
+`.notStanding`, `.reread`; `approvalGate.reviewPath.line.dismissed`; `workbench.live.cleared`;
+`workbench.toFix.reason.sentBackByAgent`; `workbench.toFix.hostedButton`.
+
+### Gives and takes
+
+- **Takes** a per-row `canDismissReview` boolean from `homeService.listToFix`.
+- **Takes** the shipped `DismissReviewControl`'s icon fix: its `Undo2` is a child of the `Button`, which
+  stacks the glyph above the label in the static render (the Button's `leftIcon` slot is the
+  inline form `FixHostedControl` uses). The row and the Development control should both use `leftIcon`.
+- **Not decided here:** what a dismissal does (§12.15), the dialog, _Continue without the review_.
+
+Fixture items use `ACME-n` keys, so they link to nothing.
