@@ -141,8 +141,22 @@ export const publishedAt = (commit: string, when = '2026-11-22T10:00:00.000Z'): 
     indexedCommit: { commit, publishedAt: when },
   });
 
-/** A job for `commit` still running. */
-export const runningAt = (commit: string): StatusAnswer =>
+/** A job for `commit` still waiting in the service's queue. */
+export const queuedAt = (commit: string): StatusAnswer =>
+  statusAnswer({
+    inProgressJob: {
+      jobId: randomUUID(),
+      kind: 'first_index',
+      commit,
+      ref: 'main',
+      state: 'queued',
+      enqueuedAt: '2026-11-22T10:00:00.000Z',
+      startedAt: null,
+    },
+  });
+
+/** A job for `commit` still running, since `startedAt`. */
+export const runningAt = (commit: string, startedAt = '2026-11-22T10:00:01.000Z'): StatusAnswer =>
   statusAnswer({
     inProgressJob: {
       jobId: randomUUID(),
@@ -151,7 +165,7 @@ export const runningAt = (commit: string): StatusAnswer =>
       ref: 'main',
       state: 'running',
       enqueuedAt: '2026-11-22T10:00:00.000Z',
-      startedAt: '2026-11-22T10:00:01.000Z',
+      startedAt,
     },
   });
 

@@ -7,7 +7,10 @@ import { codeGraphRefresh } from '@/lib/jobs/definitions/codeGraphRefresh';
 import type { EngineJobDefinition, JobContext } from '@/lib/jobs/defineJob';
 import { isJobRunDefer } from '@/lib/jobs/engine/defer';
 import {
+  handoffOverdue,
   INDEX_HANDOFF_DEADLINE_MS,
+  INDEX_HANDOFF_POLL_INTERVAL_MS,
+  INDEX_HANDOFF_QUEUED_POLL_INTERVAL_MS,
   IndexHandoffFailedError,
   settledOutcome,
 } from '@/lib/jobs/indexHandoffSteps';
@@ -26,6 +29,7 @@ import {
   HANDOFF_OLDER,
   handoffWorld,
   publishedAt,
+  queuedAt,
   runningAt,
   carriesSourceCredential,
   sourceDoorFor,
@@ -128,17 +132,22 @@ async function passDriver(def: EngineJobDefinition, slug: string) {
     runId: `run-${slug}`,
     attempt: 0,
   } as unknown as JobContext;
+  /** How long each deferred pass asked to wait, in order. */
+  const waits: number[] = [];
   const pass = async (): Promise<
     { kind: 'deferred' } | { kind: 'done'; result: unknown } | { kind: 'threw'; error: Error }
   > => {
     try {
       return { kind: 'done', result: await def.handler(ctx, jobServices) };
     } catch (err) {
-      if (isJobRunDefer(err)) return { kind: 'deferred' };
+      if (isJobRunDefer(err)) {
+        waits.push(err.resumeAt.getTime() - Date.now());
+        return { kind: 'deferred' };
+      }
       return { kind: 'threw', error: err as Error };
     }
   };
-  return { ...seeded, memo, pass };
+  return { ...seeded, memo, pass, waits };
 }
 
 /** A handoff memo at the head, handed at a fixed instant. */
@@ -436,20 +445,101 @@ describe('the run settles on the HANDED commit', () => {
     ).toEqual({ kind: 'failed', reason: 'fetch_failed', message: 'now' });
   });
 
-  it('nothing published within the deadline throws timed_out', async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-22T10:00:00.000Z') });
-    handoffWorld.statuses = [runningAt(HANDOFF_HEAD)];
-    const driver = await passDriver(codeGraphIndex, 'handoff-deadline');
+  describe('after the deadline (MOTIR-12929)', () => {
+    const HANDED_AT = new Date('2026-11-22T10:00:00.000Z');
 
-    expect(await driver.pass()).toEqual({ kind: 'deferred' });
-    vi.setSystemTime(new Date(Date.now() + INDEX_HANDOFF_DEADLINE_MS - 1));
-    expect(await driver.pass()).toEqual({ kind: 'deferred' });
-    vi.setSystemTime(new Date(Date.now() + 1));
-    const last = await driver.pass();
-    expect(last.kind).toBe('threw');
-    const error = (last as { error: Error }).error;
-    expect(error).toBeInstanceOf(IndexHandoffFailedError);
-    expect((error as IndexHandoffFailedError).reason).toBe('timed_out');
+    /** Passes over a run handed off at HANDED_AT, with the clock moved between them. */
+    async function handedRun(slug: string) {
+      vi.useFakeTimers({ toFake: ['Date'], now: HANDED_AT });
+      const driver = await passDriver(codeGraphIndex, slug);
+      const passAt = (afterMs: number, status: ReturnType<typeof queuedAt>) => {
+        vi.setSystemTime(new Date(HANDED_AT.getTime() + afterMs));
+        handoffWorld.statuses = [status];
+        return driver.pass();
+      };
+      expect(await passAt(0, queuedAt(HANDOFF_HEAD))).toEqual({ kind: 'deferred' });
+      return passAt;
+    }
+
+    function expectTimedOut(pass: { kind: string }, message: string): void {
+      expect(pass.kind).toBe('threw');
+      const { error } = pass as unknown as { error: IndexHandoffFailedError };
+      expect(error).toBeInstanceOf(IndexHandoffFailedError);
+      expect(error.reason).toBe('timed_out');
+      expect(error.message).toContain(message);
+    }
+
+    it('a job still queued is waited for, and the repository is indexed when it runs', async () => {
+      const passAt = await handedRun('handoff-late-claim');
+      const queuedFor = 2 * INDEX_HANDOFF_DEADLINE_MS;
+
+      for (const after of [INDEX_HANDOFF_DEADLINE_MS, queuedFor]) {
+        expect(await passAt(after, queuedAt(HANDOFF_HEAD))).toEqual({ kind: 'deferred' });
+      }
+      const startedAt = new Date(HANDED_AT.getTime() + queuedFor).toISOString();
+      expect(
+        await passAt(queuedFor + INDEX_HANDOFF_DEADLINE_MS - 1, runningAt(HANDOFF_HEAD, startedAt)),
+      ).toEqual({ kind: 'deferred' });
+      expect(
+        await passAt(queuedFor + INDEX_HANDOFF_DEADLINE_MS, publishedAt(HANDOFF_HEAD)),
+      ).toMatchObject({ kind: 'done', result: { indexed: true } });
+
+      expect(handoffWorld.handoffs).toHaveLength(1);
+      expect((await repoRow()).indexedHeadSha).toBe(HANDOFF_HEAD);
+    });
+
+    it('another job of the repository is ahead: the handed one may wait behind it', async () => {
+      const passAt = await handedRun('handoff-behind');
+      expect(await passAt(INDEX_HANDOFF_DEADLINE_MS, runningAt(HANDOFF_OLDER))).toEqual({
+        kind: 'deferred',
+      });
+    });
+
+    it('a job running for the whole deadline throws timed_out', async () => {
+      const passAt = await handedRun('handoff-deadline');
+      const running = runningAt(HANDOFF_HEAD, '2026-11-22T10:10:00.000Z');
+      const overdue = 10 * 60_000 + INDEX_HANDOFF_DEADLINE_MS;
+
+      expect(await passAt(overdue - 1, running)).toEqual({ kind: 'deferred' });
+      expectTimedOut(await passAt(overdue, running), 'of starting it');
+    });
+
+    it('no job and nothing published is a lost handoff: it throws timed_out', async () => {
+      const passAt = await handedRun('handoff-lost');
+
+      expect(await passAt(INDEX_HANDOFF_DEADLINE_MS - 1, statusAnswer())).toEqual({
+        kind: 'deferred',
+      });
+      expectTimedOut(await passAt(INDEX_HANDOFF_DEADLINE_MS, statusAnswer()), 'holds no job');
+    });
+
+    it('counts from the handoff when a running job names no later start', () => {
+      const handed = { commitSha: HANDOFF_HEAD, handedAt: HANDED_AT.toISOString() };
+      const job = (startedAt: string | null) =>
+        ({
+          ...runningAt(HANDOFF_HEAD),
+          inProgressJob: {
+            ...(runningAt(HANDOFF_HEAD) as { inProgressJob: object }).inProgressJob,
+            startedAt,
+          },
+        }) as never;
+      const overdue = HANDED_AT.getTime() + INDEX_HANDOFF_DEADLINE_MS;
+      for (const startedAt of [null, '2026-11-22T09:00:00.000Z']) {
+        expect(handoffOverdue(job(startedAt), handed, overdue - 1)).toBe(false);
+        expect(handoffOverdue(job(startedAt), handed, overdue)).toBe(true);
+      }
+    });
+  });
+
+  it('reads the status less often once the wait is longer than the deadline', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-22T10:00:00.000Z') });
+    handoffWorld.statuses = [queuedAt(HANDOFF_HEAD)];
+    const driver = await passDriver(codeGraphIndex, 'handoff-slow-poll');
+    await driver.pass();
+    vi.setSystemTime(new Date(Date.now() + INDEX_HANDOFF_DEADLINE_MS));
+    await driver.pass();
+    expect(driver.waits[0]).toBe(INDEX_HANDOFF_POLL_INTERVAL_MS);
+    expect(driver.waits[1]).toBe(INDEX_HANDOFF_QUEUED_POLL_INTERVAL_MS);
   });
 });
 
