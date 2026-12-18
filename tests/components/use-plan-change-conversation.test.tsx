@@ -485,8 +485,16 @@ describe('usePlanChangeConversation — failure is recoverable in place', () => 
     });
 
     stream.mockImplementation(
-      async (_jobId: string, _signal: AbortSignal, onError: (code: string | null) => void) =>
-        onError('FAILED'),
+      async (
+        _jobId: string,
+        _signal: AbortSignal,
+        onError: (code: string | null) => void,
+        _onDone: () => void,
+        onFrame?: (event: string, data: unknown) => void,
+      ) => {
+        onFrame?.('status', { status: 'failed' });
+        onError('FAILED');
+      },
     );
     await act(async () => {
       await result.current.retry();

@@ -212,7 +212,14 @@ describe('recording the planner turn on settle', () => {
 
   it('does NOT record when the stream reported a failure', async () => {
     stream.mockImplementation(
-      async (_jobId: string, _signal: AbortSignal, onError: (code: string | null) => void) => {
+      async (
+        _jobId: string,
+        _signal: AbortSignal,
+        onError: (code: string | null) => void,
+        _onDone: () => void,
+        onFrame?: (event: string, data: unknown) => void,
+      ) => {
+        onFrame?.('status', { status: 'failed' });
         onError('FAILED');
       },
     );

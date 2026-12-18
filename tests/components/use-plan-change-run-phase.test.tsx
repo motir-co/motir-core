@@ -40,7 +40,10 @@ const {
 
 // The job-status read the adoption asks first (MOTIR-10453). Unreadable (`null`) unless
 // a case says otherwise, which adopts as before the read existed.
-vi.mock('@/lib/planning/jobStatusClient', () => ({ isJobOver: jobOver }));
+vi.mock('@/lib/planning/jobStatusClient', () => ({
+  isJobOver: jobOver,
+  readJobStatus: async () => null,
+}));
 
 vi.mock('@/lib/planning/planChangeClient', () => ({
   findResumableSession: async (...a: unknown[]) => ({
