@@ -34,6 +34,7 @@
 // single-reader boundary scan over lib/, app/, components/ and packages/ finds that
 // variable in `lib/gateway/selfServeKeyClient.ts` alone; this module must not spell it.
 
+import { randomBytes } from 'node:crypto';
 import {
   appendFixtureFileSync,
   readFixtureFileSync,
@@ -459,10 +460,9 @@ function nextKeyId(fixture: SelfServeApiFixture): number {
 }
 
 function randomSecret(): string {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let out = 'sk-';
-  for (let i = 0; i < 40; i += 1) out += chars[Math.floor(Math.random() * chars.length)];
-  return out;
+  // A CSPRNG even though this is a test seam: the value has the shape of a
+  // real secret, and a scanner cannot tell the two apart.
+  return `sk-${randomBytes(20).toString('hex')}`;
 }
 
 function mintAnswer(fixture: SelfServeApiFixture, body: Record<string, unknown> | null): MockReply {
