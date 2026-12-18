@@ -443,6 +443,35 @@ export function stepLevel(
   return { levelId: nodeId, trail };
 }
 
+/** The key of the top level in {@link layingLevelKeys} (a level's focus id is `null` there). */
+export const ROOT_LEVEL_KEY = 'root';
+
+/**
+ * THE LEVELS THE PLANNER IS LAYING RIGHT NOW (MOTIR-12970) — the focus id of each
+ * level a live `lay` step is laying the children of, with {@link ROOT_LEVEL_KEY}
+ * for the untargeted lay (the top level). Only a `lay` counts: cards being
+ * written (`author`), the final check and a repair do not lay a level, so the
+ * canvas does not rescale for them. A targeted lay the plan cannot place yet (no
+ * child proposed) names no drawn level and is left out.
+ */
+export function layingLevelKeys(
+  items: readonly PlanReviewItemDto[],
+  steps: readonly InFlightStep[],
+  proposedWord: string,
+): Set<string> {
+  const out = new Set<string>();
+  for (const step of steps) {
+    if (step.kind !== 'lay') continue;
+    if (step.targetNodeId === null) {
+      out.add(ROOT_LEVEL_KEY);
+      continue;
+    }
+    const level = stepLevel(items, step, proposedWord);
+    if (level?.levelId) out.add(level.levelId);
+  }
+  return out;
+}
+
 /**
  * Map the live steps to cues. A `settle` step, and any step with no target node
  * (the untargeted lay and author), mark nothing (§26.6: an item not yet on the

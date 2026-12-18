@@ -46,6 +46,7 @@ import {
   inFlightCues,
   liveArrivals,
   liveEdits,
+  layingLevelKeys,
   locateTargets,
   proposalChangeKey,
 } from '@/lib/planning/livePane';
@@ -193,6 +194,14 @@ export interface PlanReviewCanvasProps {
   followControl?: ProjectRoadmapCanvasProps['followControl'];
   /** MOTIR-8594 — forwarded verbatim; see `ProjectRoadmapCanvas`'s `followLevelId`. */
   followLevelId?: ProjectRoadmapCanvasProps['followLevelId'];
+  /**
+   * MOTIR-12970 — the person has zoomed or panned during this plan's generation,
+   * so the canvas no longer rescales to keep every card in view. Held by the host
+   * (the canvas remounts per level; a flag inside it would be lost).
+   */
+  autoFitStopped?: boolean;
+  /** MOTIR-12970 — the person zoomed or panned: the host records it. */
+  onViewTaken?: () => void;
   onLevelChange?: (trail: readonly CanvasCrumb[]) => void;
   /**
    * The plan is being WRITTEN and this canvas is drawing it live (MOTIR-6300;
@@ -273,6 +282,8 @@ export function PlanReviewCanvas({
   onReaderNavigated,
   followControl,
   followLevelId,
+  autoFitStopped = false,
+  onViewTaken,
   onLevelChange,
   live = false,
   liveDrafts = null,
@@ -768,6 +779,14 @@ export function PlanReviewCanvas({
         : null,
     [items, movingSteps, proposedWord],
   );
+  // MOTIR-12970: the levels being laid while the plan is written, unless the person
+  // has taken the view. Outside the lay phase (authoring, the check, a finished
+  // plan) the set is empty, so the canvas never rescales by itself there.
+  const autoFitLevels = useMemo(
+    () =>
+      live && liveSteps && !autoFitStopped ? layingLevelKeys(items, liveSteps, proposedWord) : null,
+    [live, liveSteps, autoFitStopped, items, proposedWord],
+  );
   const nodeCues = useMemo<ReadonlyMap<string, NodeCue> | null>(() => {
     if (!cueState) return null;
     const out = new Map<string, NodeCue>();
@@ -978,6 +997,8 @@ export function PlanReviewCanvas({
         elsewhereOffer={offerPlanElsewhere && !live ? elsewhereOffer : undefined}
         // THE CUES (MOTIR-7830) — on the live steps, motion or not.
         nodeCues={nodeCues}
+        autoFitLevels={autoFitLevels}
+        onViewTaken={onViewTaken}
         inFlight={cueState?.inFlight ?? null}
       />
       {/* Every PROPOSAL — `add`, `modify` and `remove` — opens the shipped peek in
