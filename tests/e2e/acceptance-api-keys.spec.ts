@@ -295,7 +295,7 @@ test('An org owner buys API balance, mints keys, reads usage and revokes a key f
     const mint = main(page).getByTestId('mint-key');
     await mint.getByLabel(TK.keys.mint.nameLabel, { exact: true }).fill('laptop');
     await mint.getByRole('button', { name: TK.keys.mint.create }).click();
-    const reveal = page.getByTestId('secret-reveal');
+    const reveal = page.getByRole('dialog').getByTestId('secret-reveal');
     await expect(reveal).toBeVisible();
     await expect(reveal).toContainText(TK.keys.reveal.warning);
     await expect(reveal.getByRole('button', { name: TK.keys.reveal.copy })).toBeVisible();
@@ -345,7 +345,7 @@ test('An org owner buys API balance, mints keys, reads usage and revokes a key f
     await picker.getByRole('checkbox', { name: 'qwen-turbo' }).check();
     await beat();
     await mint.getByRole('button', { name: TK.keys.mint.create }).click();
-    await expect(page.getByTestId('secret-reveal')).toBeVisible();
+    await expect(page.getByRole('dialog').getByTestId('secret-reveal')).toBeVisible();
     await page.getByRole('button', { name: TK.keys.reveal.done }).click();
 
     const [req] = asked('POST', GATEWAY_KEYS);
@@ -461,7 +461,7 @@ test('An org owner buys API balance, mints keys, reads usage and revokes a key f
     await expect(main(page).getByTestId('mint-refusal-reason')).toContainText(
       'selfserve_key_cap_reached',
     );
-    await expect(page.getByTestId('secret-reveal')).toHaveCount(0);
+    await expect(page.getByRole('dialog').getByTestId('secret-reveal')).toHaveCount(0);
     await beat();
     await page.reload();
     await expect(main(page).getByTestId('key-row')).toHaveCount(before);
@@ -507,9 +507,9 @@ test('A platform superadmin suspends an org: its keys are revoked and counted, a
     const org = await adminDb.organization.findUniqueOrThrow({ where: { id: orgId } });
     await openTenant(orgId);
     await main(page).getByRole('button', { name: TO.suspend.button, exact: true }).click();
-    await page.getByTestId('ops-typed-slug').fill(org.slug);
-    await page.getByTestId('ops-reason').fill('Non-payment, ticket ACC-12944');
-    await page.getByTestId('ops-confirm').click();
+    await page.getByRole('dialog').getByTestId('ops-typed-slug').fill(org.slug);
+    await page.getByRole('dialog').getByTestId('ops-reason').fill('Non-payment, ticket ACC-12944');
+    await page.getByRole('dialog').getByTestId('ops-confirm').click();
     return org;
   };
   const revokeLine = () => main(page).getByTestId('ops-key-revoke');
@@ -535,8 +535,8 @@ test('A platform superadmin suspends an org: its keys are revoked and counted, a
   // 2. Reactivation restores no key and asks for none.
   resetSelfServeApiJournal();
   await main(page).getByRole('button', { name: TO.reactivate.button, exact: true }).click();
-  await page.getByTestId('ops-reason').fill('Paid, ticket ACC-12944');
-  await page.getByTestId('ops-confirm').click();
+  await page.getByRole('dialog').getByTestId('ops-reason').fill('Paid, ticket ACC-12944');
+  await page.getByRole('dialog').getByTestId('ops-confirm').click();
   await expect(
     main(page).getByRole('button', { name: TO.suspend.button, exact: true }),
   ).toBeVisible();

@@ -34,7 +34,7 @@ export function SecretReveal({ secret, onClose }: { secret: string; onClose: () 
       size="md"
       className="max-w-[42rem]"
     >
-      <div className="flex flex-col gap-3" data-testid="secret-reveal">
+      <Modal.Body className="gap-3" data-testid="secret-reveal">
         <Notice tone="peach" role="alert" icon={<TriangleAlert className="h-4 w-4" />}>
           {t('warning')}
         </Notice>
@@ -66,12 +66,12 @@ export function SecretReveal({ secret, onClose }: { secret: string; onClose: () 
         >
           {copy === 'copied' ? t('copiedLive') : copy === 'failed' ? t('copyFailed') : ''}
         </p>
-        <Modal.Footer>
-          <Button type="button" variant="primary" onClick={onClose}>
-            {t('done')}
-          </Button>
-        </Modal.Footer>
-      </div>
+      </Modal.Body>
+      <Modal.Footer>
+        <Button type="button" variant="primary" onClick={onClose}>
+          {t('done')}
+        </Button>
+      </Modal.Footer>
     </Modal>
   );
 }

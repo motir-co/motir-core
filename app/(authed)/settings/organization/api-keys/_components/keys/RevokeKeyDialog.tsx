@@ -91,7 +91,7 @@ export function RevokeKeyDialog({
         role="alertdialog"
         size="md"
       >
-        <div className="flex flex-col gap-3 font-sans text-sm text-(--el-text)">
+        <Modal.Body className="gap-3 font-sans text-sm text-(--el-text)">
           <p>{t('body')}</p>
           {message ? (
             <Notice
@@ -103,21 +103,21 @@ export function RevokeKeyDialog({
               {message}
             </Notice>
           ) : null}
-          <Modal.Footer>
-            <Button type="button" variant="secondary" disabled={pending} onClick={close}>
-              {t('cancel')}
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              loading={pending}
-              disabled={!canRevoke}
-              onClick={() => void confirm()}
-            >
-              {pending ? t('pending') : t('confirm')}
-            </Button>
-          </Modal.Footer>
-        </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button type="button" variant="secondary" disabled={pending} onClick={close}>
+            {t('cancel')}
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            loading={pending}
+            disabled={!canRevoke}
+            onClick={() => void confirm()}
+          >
+            {pending ? t('pending') : t('confirm')}
+          </Button>
+        </Modal.Footer>
       </Modal>
     </>
   );

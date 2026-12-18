@@ -362,10 +362,10 @@ test('a suspended organization is turned away: no buy form, no mint control, no 
   await page.goto(API_KEYS_PAGE_PATH);
   // The authed shell turns a suspended org away with its own notice; the page's own
   // suspended notice is the same refusal from one layer down. Either is the answer.
-  const shellNotice = page.getByText(
-    fill(en.platformAdmin.member.suspended.title, { org: org.name }),
-  );
-  const pageNotice = page.getByText(TK.suspended.title);
+  const shellNotice = page
+    .getByText(fill(en.platformAdmin.member.suspended.title, { org: org.name }))
+    .first();
+  const pageNotice = page.getByText(TK.suspended.title).first();
   await expect(shellNotice.or(pageNotice).first()).toBeVisible();
   await expect(page.getByTestId('buy-api-balance')).toHaveCount(0);
   await expect(page.getByTestId('mint-key')).toHaveCount(0);
