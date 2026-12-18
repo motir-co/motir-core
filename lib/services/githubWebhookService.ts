@@ -188,7 +188,7 @@ export type GithubWebhookResult =
       // something that will never resolve.
       event: 'pull_request_review';
       outcome:
-        | 'decided_approved'
+        | 'approved_on_github'
         | 'decided_changes_requested'
         | 'pending'
         | 'no_awaiting_gate'
@@ -649,8 +649,8 @@ export const githubWebhookService = {
       // One pull request can deliver several cards; the delivery reports the most decisive
       // thing that happened, in the order a reader cares about.
       const ranked = [
-        'decided_approved',
         'decided_changes_requested',
+        'approved_on_github',
         'superseded',
         'already_decided',
         'pending',

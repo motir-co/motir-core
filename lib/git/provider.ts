@@ -574,7 +574,8 @@ export interface GitProvider {
   // --- REVIEWS (Story MOTIR-4910 · MOTIR-5595) -------------------------------
   //
   // `docs/decisions/approval-gates.md` §8 FOURTH AMENDMENT (MOTIR-5590), decision
-  // 2. A GitHub approval decides the card's one approve-to-merge gate, and both
+  // 2. A GitHub review is recorded, and a request for changes decides the card's one
+  // approve-to-merge gate (an approval decides nothing — MOTIR-13001); both
   // halves of that — WHAT the review says, and whether its author was entitled to
   // say it — are host facts. They reach `githubWebhookService` through this seam
   // for the same reason every other event does: so the consumer holds no

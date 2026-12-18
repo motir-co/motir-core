@@ -216,7 +216,7 @@ function reasonOf(settled: PromiseSettledResult<unknown>): string {
 }
 
 describe('§2 seam — delivery → row → verdict → door → status → MERGE (MOTIR-5600)', () => {
-  it('one approval leaves the gate awaiting; the second decides it AND merges both members', async () => {
+  it('one approval leaves the gate awaiting; the second is recorded and still decides and merges NOTHING (MOTIR-13001)', async () => {
     const s = await scenario('gate-seam@example.com');
     const item = await card(s);
     // The gate exists because CI went green through the real promotion, not because a row
@@ -226,7 +226,7 @@ describe('§2 seam — delivery → row → verdict → door → status → MERG
     expect(raised.state).toBe('awaiting');
 
     const shared = vi.spyOn(mergeService, 'mergeApprovedSetMembers');
-    stubMerge({
+    const host = stubMerge({
       11: { outcome: 'merged', commitSha: 'merge-11' },
       12: { outcome: 'enqueued', entryId: 'MQE_12' },
     });
@@ -242,50 +242,18 @@ describe('§2 seam — delivery → row → verdict → door → status → MERG
       login: 'grace-h',
       userId: 9999,
     });
-    expect(second).toMatchObject({ outcome: 'decided_approved' });
+    expect(second).toMatchObject({ outcome: 'approved_on_github' });
 
-    const gate = await gateOf(item.id);
-    expect(gate.state).toBe('approved');
-    expect(gate.decisionSource).toBe('github');
-    expect(gate.decidedUnderAuthority).toBe('github_review');
-    expect(gate.decidedByLabel).toBe('@grace-h');
-    expect(await statusOf(item.id)).toBe('approved');
-
-    // ⚠️ THE SAME FUNCTION A PRESS CALLS — a second merge implementation fails this.
-    expect(shared).toHaveBeenCalledTimes(1);
-    expect(await prRow(11)).toMatchObject({
-      mergeAuthority: 'gate',
-      mergeOutcomeRef: 'merge-11',
-    });
-    expect(await prRow(12)).toMatchObject({
-      mergeAuthority: 'gate',
-      mergeOutcomeRef: 'queue:MQE_12',
-    });
+    // The approve-and-merge question stays with a person: still awaiting, card in review,
+    // nothing merged.
+    expect((await gateOf(item.id)).state).toBe('awaiting');
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(shared).not.toHaveBeenCalled();
+    expect(host).not.toHaveBeenCalled();
+    expect((await prRow(11)).mergeOutcomeRef).toBeNull();
   });
 
-  // ⚠️ THE DECISION STANDS; THE CARD FALLS BACK (MOTIR-5833 · MOTIR-5834; §4 FOURTH
-  // AMENDMENT, point 2). This asserted the card stayed `approved` after a host refusal.
-  // A decided gate is immutable, so the decision is untouched — but a `conflict` is
-  // `cant_land`, and the card returns to `implemented` with no question re-asked.
-  it('a REFUSED member keeps the DECISION, drops the card to implemented, and the other member still merges', async () => {
-    const s = await scenario('gate-refused@example.com');
-    const item = await card(s);
-    stubMerge({
-      11: { outcome: 'merged', commitSha: 'merge-11' },
-      12: { outcome: 'refused', refusal: { code: 'conflict' } },
-    });
-
-    await review({ number: 11, commitSha: 'sha-a' });
-    await review({ number: 12, commitSha: 'sha-b', login: 'grace-h', userId: 9999 });
-
-    // The decision is not rolled back by a host refusal — it was made, and it is spent.
-    expect((await gateOf(item.id)).state).toBe('approved');
-    expect(await statusOf(item.id)).toBe('implemented');
-    expect((await prRow(11)).mergeOutcomeRef).toBe('merge-11');
-    expect((await prRow(12)).mergeOutcomeRef).toBeNull();
-  });
-
-  it('approvals given BEFORE the gate existed decide it when CI turns green', async () => {
+  it('approvals given BEFORE the gate existed decide nothing when CI turns green', async () => {
     const s = await scenario('gate-prearrival@example.com');
     const item = await card(s, { green: false });
     // The card is `implemented` with no gate: reviews are recorded whether or not one
@@ -305,9 +273,9 @@ describe('§2 seam — delivery → row → verdict → door → status → MERG
     await ci(11, 'sha-a');
     await ci(12, 'sha-b');
 
-    expect((await gateOf(item.id)).state).toBe('approved');
-    expect(await statusOf(item.id)).toBe('approved');
-    expect((await prRow(11)).mergeOutcomeRef).toBe('merge-11');
+    expect((await gateOf(item.id)).state).toBe('awaiting');
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect((await prRow(11)).mergeOutcomeRef).toBeNull();
   });
 
   it('the READ agrees with the verdict, per pull request', async () => {
@@ -327,7 +295,7 @@ describe('§2 seam — delivery → row → verdict → door → status → MERG
 });
 
 describe('§3 guards — the ones coverage cannot see (MOTIR-5600)', () => {
-  it('posts NO review to GitHub at runtime, while its merge requests ARE made', async () => {
+  it('posts NO review to GitHub at runtime, and makes no merge request', async () => {
     const s = await scenario('gate-onedirectional@example.com');
     const item = await card(s);
     const merge = stubMerge({
@@ -339,7 +307,7 @@ describe('§3 guards — the ones coverage cannot see (MOTIR-5600)', () => {
 
     await review({ number: 11, commitSha: 'sha-a' });
     await review({ number: 12, commitSha: 'sha-b', login: 'grace-h', userId: 9999 });
-    expect((await gateOf(item.id)).state).toBe('approved');
+    expect((await gateOf(item.id)).state).toBe('awaiting');
 
     const reviewPosts = fetchSpy.mock.calls.filter(([url, init]) => {
       const href = typeof url === 'string' ? url : String(url);
@@ -349,8 +317,7 @@ describe('§3 guards — the ones coverage cannot see (MOTIR-5600)', () => {
     // The absence IS the assertion (decision 9) — Motir must not write into a customer's
     // review history.
     expect(reviewPosts).toEqual([]);
-    // ...and this is not vacuous: the merge really did reach the host.
-    expect(merge).toHaveBeenCalledTimes(2);
+    expect(merge).not.toHaveBeenCalled();
   });
 
   it('keeps every value-keyed map over the three enums TOTAL', async () => {
@@ -404,7 +371,7 @@ describe('§3 guards — the ones coverage cannot see (MOTIR-5600)', () => {
     ]);
   });
 
-  it('survives a CONCURRENT redelivery — one row, one decision, one merge per member', async () => {
+  it('survives a CONCURRENT redelivery — one row, no decision, no merge', async () => {
     const s = await scenario('gate-redelivery@example.com');
     const item = await card(s);
     const merge = stubMerge({
@@ -435,11 +402,7 @@ describe('§3 guards — the ones coverage cannot see (MOTIR-5600)', () => {
     await expect(
       adminDb.githubPullRequestReview.count({ where: { githubReviewId: '5002' } }),
     ).resolves.toBe(1);
-    const decided = await adminDb.approvalGate.findMany({
-      where: { workItemId: item.id, kind: KIND, state: 'approved' },
-    });
-    expect(decided).toHaveLength(1);
-    // One merge attempt per member — not two, however many copies of the delivery arrived.
-    expect(merge.mock.calls.map((c) => c[0].number).sort()).toEqual([11, 12]);
+    expect((await gateOf(item.id)).state).toBe('awaiting');
+    expect(merge).not.toHaveBeenCalled();
   });
 });

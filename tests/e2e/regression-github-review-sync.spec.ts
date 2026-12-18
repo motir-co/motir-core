@@ -220,35 +220,9 @@ async function deliverGreen(page: Page, card: SeededCard, scenario: Scenario): P
   }
 }
 
-/** GitHub reports a merge — the single writer of `done`. */
-async function mergedWebhook(
-  page: Page,
-  card: SeededCard,
-  repo: SeedRepo,
-  number: number,
-): Promise<void> {
-  const res = await postSignedWebhook(
-    page.request,
-    'pull_request',
-    pullRequestPayload({
-      action: 'closed',
-      number,
-      title: `${card.title} — ${repo.name}`,
-      headRef: headRefFor(card, number),
-      state: 'closed',
-      merged: true,
-      repo,
-    }),
-  );
-  expect(res.status(), `merge ${prKey(repo, number)} → ${(await res.text()).slice(0, 300)}`).toBe(
-    200,
-  );
-}
-
 test.describe('a GitHub approval syncs into Motir', () => {
   let seed: ApproveAndMergeSeed;
   const gate = en.approvalGate;
-  const pra = en.approvalGate.pullRequestApproval;
   const github = en.approvalGate.pullRequestApproval.github;
 
   test.beforeEach(async ({ page }) => {
@@ -365,53 +339,41 @@ test.describe('a GitHub approval syncs into Motir', () => {
     await beat();
 
     await chapter(
-      'Someone with no Motir account approves the second — the card is Approved',
+      'Someone with no Motir account approves the second — it is recorded, and still waits on a person',
       async () => {
         const outcome = await deliverReview(page, {
           repo: API_REPO,
           number: api,
           reviewer: OUTSIDER_REVIEWER,
         });
-        expect(outcome).toBe('decided_approved');
+        // ⚠️ AMENDED by MOTIR-13001: an approval on GitHub decides NOTHING and merges nothing,
+        // whoever gives it and however complete the set — only a person's press in Motir (or
+        // an automatic project's own setting) answers the question.
+        expect(outcome).toBe('approved_on_github');
 
         await page.reload();
-        await expect(statusCard(page)).toContainText(gate.state.approved);
-
         const dev = developmentCard(page);
-        // The record names them, and says plainly what Motir does not know about them — never
-        // a blank, and never a bare handle that reads as a missing name (§6b).
-        await expect(dev).toContainText(`@${OUTSIDER_REVIEWER.login}`);
-        await expect(dev).toContainText(github.record.notMember);
-        // ⚠️ NO MERGE PRESS IS LEFT. The approval WAS the instruction to merge, so offering
-        // one would describe a decision nobody still has to make.
-        await expect(dev.getByRole('button', { name: pra.verb.approveAndMerge })).toHaveCount(0);
+        await expect(dev).toContainText(gate.state.awaiting);
+        await expect(statusCard(page)).toContainText('In Review');
+        // The approval is shown, naming them and saying plainly that Motir does not know them.
+        await expect(prRow(page, API_REPO, api).getByText(github.chip.approved)).toBeVisible();
+        // The press is still there for a person.
+        await expect(
+          dev.getByRole('link', {
+            name: en.approvalGate.statusHeld.reviewAndApprove,
+            exact: true,
+          }),
+        ).toBeVisible();
       },
     );
     await beat();
 
-    await chapter('Both pull requests merge, and GitHub’s report finishes the card', async () => {
-      // ⚠️ THE MERGES ARE READ FROM THE SEAM'S JOURNAL, NOT FROM A PILL. A member that
-      // MERGED persists no outcome for the row to draw — there is nothing left to retry, and
-      // the lasting fact is the pull request's own state, which arrives with GitHub's report.
-      // So the press is proven where it happened, and the row is asserted after the report.
-      expect(mergePresses().sort()).toEqual([prKey(API_REPO, api), prKey(WEB_REPO, web)].sort());
-
-      await mergedWebhook(page, seed.merged, WEB_REPO, web);
-      await mergedWebhook(page, seed.merged, API_REPO, api);
-      await page.reload();
-      await expect(
-        prRow(page, WEB_REPO, web).getByText(en.github.development.prState.merged, {
-          exact: true,
-        }),
-      ).toBeVisible();
-      await expect(
-        prRow(page, API_REPO, api).getByText(en.github.development.prState.merged, {
-          exact: true,
-        }),
-      ).toBeVisible();
-      // The webhook, and nothing else, is what finishes the card.
-      await expect(statusCard(page)).toContainText('Done', { timeout: 60_000 });
-    });
+    await chapter(
+      'Nothing merges, so GitHub reports nothing and the card stays In Review',
+      async () => {
+        expect(mergePresses(), 'a GitHub approval never merges').toEqual([]);
+      },
+    );
     await beat();
   });
 

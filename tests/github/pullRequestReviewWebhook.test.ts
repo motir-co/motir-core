@@ -197,12 +197,12 @@ describe('the arm EXISTS (MOTIR-5598)', () => {
 });
 
 describe('recording a review (MOTIR-5598)', () => {
-  it('records the reviewer, state, commit and permission, and decides the gate', async () => {
+  it('records the reviewer, state, commit and permission, and decides nothing (MOTIR-13001)', async () => {
     const { pr, gate } = await pullRequest({ linked: true, withGate: true });
 
     const result = await send(delivery('submitted-approved'));
 
-    expect(result).toEqual({ event: 'pull_request_review', outcome: 'decided_approved' });
+    expect(result).toEqual({ event: 'pull_request_review', outcome: 'approved_on_github' });
     const [row] = await reviewRows(pr.id);
     expect(row).toMatchObject({
       reviewerLogin: 'ada-l',
@@ -212,7 +212,7 @@ describe('recording a review (MOTIR-5598)', () => {
       reviewerPermission: 'write',
     });
     expect((await adminDb.approvalGate.findUniqueOrThrow({ where: { id: gate!.id } })).state).toBe(
-      'approved',
+      'awaiting',
     );
   });
 
@@ -241,11 +241,8 @@ describe('recording a review (MOTIR-5598)', () => {
     const second = await send(body);
 
     expect(await reviewRows(pr.id)).toHaveLength(1);
-    expect(first).toMatchObject({ outcome: 'decided_approved' });
-    // The gate is no longer awaiting, so the redelivery finds nothing left to answer.
-    expect(['already_decided', 'no_awaiting_gate']).toContain(
-      (second as { outcome: string }).outcome,
-    );
+    expect(first).toMatchObject({ outcome: 'approved_on_github' });
+    expect(second).toMatchObject({ outcome: 'approved_on_github' });
   });
 
   it('records a DISMISSED review, and a late submitted redelivery does not resurrect it', async () => {
@@ -380,7 +377,7 @@ describe("Motir's own App bots are not reviewers (MOTIR-10335)", () => {
     },
   );
 
-  it('a human approval at the head still decides the gate after a bot review was ignored', async () => {
+  it('a human approval at the head is recorded, and decides nothing, after a bot review was ignored', async () => {
     const { pr, gate } = await pullRequest({ linked: true, withGate: true });
     await send(
       asBot(delivery('submitted-changes-requested', { reviewId: 1 }), 'motir-studio[bot]'),
@@ -388,10 +385,10 @@ describe("Motir's own App bots are not reviewers (MOTIR-10335)", () => {
 
     const result = await send(delivery('submitted-approved', { reviewId: 2 }));
 
-    expect(result).toEqual({ event: 'pull_request_review', outcome: 'decided_approved' });
+    expect(result).toEqual({ event: 'pull_request_review', outcome: 'approved_on_github' });
     expect((await reviewRows(pr.id)).map((r) => r.reviewerLogin)).toEqual(['ada-l']);
     expect((await adminDb.approvalGate.findUniqueOrThrow({ where: { id: gate!.id } })).state).toBe(
-      'approved',
+      'awaiting',
     );
   });
 });

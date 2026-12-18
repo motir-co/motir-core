@@ -5,6 +5,7 @@ import type { GitProvider } from '@/lib/git/provider';
 import type { MergeChangeRequestResult } from '@/lib/git/types';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
 import { githubPullRequestReviewRepository } from '@/lib/repositories/githubPullRequestReviewRepository';
+import { DECIDED_WITHOUT_A_READER } from '@/lib/approvalGates/stamp';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
 import * as mergeService from '@/lib/services/pullRequestMergeService';
@@ -13,7 +14,7 @@ import { makeWorkItemFixture, type WorkItemFixture } from '../fixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 
-// A SYNCED APPROVAL MERGES THE SET (Story MOTIR-4910 · MOTIR-5608;
+// A GITHUB APPROVAL MERGES NOTHING (MOTIR-13001, reversing Story MOTIR-4910 · MOTIR-5608;
 // `docs/decisions/approval-gates.md` §8 FOURTH AMENDMENT, decision 6), on a REAL Postgres.
 //
 // ⚠️ THE PROPERTY UNDER TEST IS THAT IT IS THE SAME PATH. A synced approval must merge
@@ -170,96 +171,49 @@ const prRecord = async (id: string) => {
 const statusOf = (id: string) =>
   adminDb.workItem.findUniqueOrThrow({ where: { id } }).then((i) => i.status);
 
-describe('a synced approval MERGES, through the press’s own path (MOTIR-5608)', () => {
-  it('merges both members and records each outcome on its pull request', async () => {
+describe('a GitHub approval merges NOTHING (MOTIR-13001)', () => {
+  it('records the approvals, leaves the question awaiting, and never calls the host', async () => {
     const { item, gate, members } = await approvable();
-    // ⚠️ The spy is on the SHARED function: a second merge implementation fails this.
     const shared = vi.spyOn(mergeService, 'mergeApprovedSetMembers');
+    const host = stubHost({});
+
+    await approve(members.web);
+    await approve(members.api, 'second-reviewer', '9999');
+    const outcome = await evaluateForWorkItem(item.id, fx.workspaceId);
+
+    expect(outcome.outcome).toBe('approved_on_github');
+    expect(shared).not.toHaveBeenCalled();
+    expect(host).not.toHaveBeenCalled();
+    expect((await gateRow(gate.id)).state).toBe('awaiting');
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(await prRecord(members.web.pullRequestId)).toEqual({
+      mergeAuthority: null,
+      mergeOutcomeRef: null,
+    });
+  });
+
+  it('a person pressing Approve and merge afterwards still decides and merges, and is recorded', async () => {
+    const { item, gate, members } = await approvable();
+    await approve(members.web);
+    await approve(members.api, 'second-reviewer', '9999');
+    await evaluateForWorkItem(item.id, fx.workspaceId);
     stubHost({
       7: { outcome: 'merged', commitSha: 'merge-web' },
       12: { outcome: 'merged', commitSha: 'merge-api' },
     });
 
-    await approve(members.web);
-    await approve(members.api, 'second-reviewer', '9999');
-    await evaluateForWorkItem(item.id, fx.workspaceId);
+    await mergeService.pullRequestMergeService.approveAndMerge(
+      { gateId: gate.id, source: 'ui', stamp: DECIDED_WITHOUT_A_READER },
+      fx.ctx,
+    );
 
-    expect(shared).toHaveBeenCalledTimes(1);
-    expect((await gateRow(gate.id)).state).toBe('approved');
-    // The outcome a PRESS records — same authority, same ref shape.
+    const row = await gateRow(gate.id);
+    expect(row.state).toBe('approved');
+    expect(row.decidedById).toBe(fx.ctx.userId);
     expect(await prRecord(members.web.pullRequestId)).toEqual({
       mergeAuthority: 'gate',
       mergeOutcomeRef: 'merge-web',
     });
-    expect(await prRecord(members.api.pullRequestId)).toEqual({
-      mergeAuthority: 'gate',
-      mergeOutcomeRef: 'merge-api',
-    });
-  });
-
-  it('records an ENQUEUE as the press does', async () => {
-    const { item, members } = await approvable();
-    stubHost({
-      7: { outcome: 'merged', commitSha: 'merge-web' },
-      12: { outcome: 'enqueued', entryId: 'MQE_1' },
-    });
-
-    await approve(members.web);
-    await approve(members.api, 'second-reviewer', '9999');
-    await evaluateForWorkItem(item.id, fx.workspaceId);
-
-    expect(await prRecord(members.api.pullRequestId)).toEqual({
-      mergeAuthority: 'gate',
-      mergeOutcomeRef: 'queue:MQE_1',
-    });
-  });
-
-  // ⚠️ THE DECISION STANDS; THE CARD DOES NOT (MOTIR-5833 · MOTIR-5834; §4 FOURTH
-  // AMENDMENT, point 2). This used to assert the card stayed `approved` after a host
-  // refusal. A decided gate is immutable, so the DECISION is still `approved` — but a
-  // `conflict` is `cant_land`, and the card it was decided for falls back to
-  // `implemented`, where `motir fix` is the way forward.
-  it('keeps the DECISION when the host refuses one member, drops the card to implemented, and still merges the other', async () => {
-    const { item, gate, members } = await approvable();
-    stubHost({
-      7: { outcome: 'merged', commitSha: 'merge-web' },
-      12: { outcome: 'refused', refusal: { code: 'conflict' } },
-    });
-
-    await approve(members.web);
-    await approve(members.api, 'second-reviewer', '9999');
-    await evaluateForWorkItem(item.id, fx.workspaceId);
-
-    // The decision is not rolled back by a host refusal — it was made, and it is spent.
-    expect((await gateRow(gate.id)).state).toBe('approved');
-    expect(await statusOf(item.id)).toBe('implemented');
-    // The other member still merged.
-    expect((await prRecord(members.web.pullRequestId)).mergeOutcomeRef).toBe('merge-web');
-    expect((await prRecord(members.api.pullRequestId)).mergeOutcomeRef).toBeNull();
-  });
-
-  it('SURVIVES a throw in the merge step — the decision and the status write stand', async () => {
-    const { item, gate, members } = await approvable();
-    const boom = vi
-      .spyOn(mergeService, 'mergeApprovedSetMembers')
-      .mockRejectedValue(new Error('the merge step exploded'));
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    await approve(members.web);
-    await approve(members.api, 'second-reviewer', '9999');
-    // It must not reject: the decision has already committed by the time the merge runs.
-    await expect(evaluateForWorkItem(item.id, fx.workspaceId)).resolves.toMatchObject({
-      outcome: 'decided_approved',
-    });
-
-    expect((await gateRow(gate.id)).state).toBe('approved');
-    expect(await statusOf(item.id)).toBe('approved');
-    // Logged against the gate, so the failure is findable.
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('syncedMergeRunner'),
-      expect.objectContaining({ gateId: gate.id }),
-    );
-    boom.mockRestore();
   });
 });
 
@@ -292,22 +246,5 @@ describe('what does NOT merge (MOTIR-5608)', () => {
     await evaluateForWorkItem(item.id, fx.workspaceId);
     expect(shared).not.toHaveBeenCalled();
     expect(host).not.toHaveBeenCalled();
-  });
-
-  it('a SECOND evaluation of a decided gate merges nothing again', async () => {
-    const { item, members } = await approvable();
-    stubHost({
-      7: { outcome: 'merged', commitSha: 'merge-web' },
-      12: { outcome: 'merged', commitSha: 'merge-api' },
-    });
-    await approve(members.web);
-    await approve(members.api, 'second-reviewer', '9999');
-    await evaluateForWorkItem(item.id, fx.workspaceId);
-
-    const shared = vi.spyOn(mergeService, 'mergeApprovedSetMembers');
-    // The door raises `ApprovalGateAlreadyDecidedError` — or the gate is simply no longer
-    // awaiting — before the merge step is ever reached.
-    await evaluateForWorkItem(item.id, fx.workspaceId);
-    expect(shared).not.toHaveBeenCalled();
   });
 });

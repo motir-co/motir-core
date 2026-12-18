@@ -53,7 +53,7 @@ const { pullRequestMergeService } = await import('@/lib/services/pullRequestMerg
 const { approvalGatesService } = await import('@/lib/services/approvalGatesService');
 const { settleGreenVerdict } = await import('@/lib/services/mergeGates');
 const { evaluateForWorkItem } = await import('@/lib/services/pullRequestReviewSync');
-const syncedMergeRunner = await import('@/lib/services/syncedMergeRunner');
+const mergeModule = await import('@/lib/services/pullRequestMergeService');
 const { githubPullRequestReviewRepository } =
   await import('@/lib/repositories/githubPullRequestReviewRepository');
 const { withWorkspaceContext } = await import('@/lib/workspaces/context');
@@ -346,8 +346,8 @@ describe('MOTIR-5762 — MANUAL: a GitHub approval does not merge over an awaiti
     );
   }
 
-  it('holds the merge gate while the design awaits, and applies the review once it is approved', async () => {
-    const mergeSpy = vi.spyOn(syncedMergeRunner, 'runSyncedMerge').mockResolvedValue();
+  it('leaves the merge gate to a person while the design awaits, and after it is approved', async () => {
+    const mergeSpy = vi.spyOn(mergeModule, 'mergeApprovedSetMembers').mockResolvedValue([]);
     const s = await makeScenario('adh-review@example.com', 'manual');
     const item = await designCard(s, 66);
     await publish(s, item.id, 'v1');
@@ -360,7 +360,7 @@ describe('MOTIR-5762 — MANUAL: a GitHub approval does not merge over an awaiti
 
     // The review is recorded, the merge gate stays open, and nothing merges: the design
     // is the question a person answers first.
-    expect(held.outcome).toBe('held_by_design');
+    expect(held.outcome).toBe('approved_on_github');
     expect((await adminDb.approvalGate.findUniqueOrThrow({ where: { id: merge.id } })).state).toBe(
       'awaiting',
     );
@@ -380,7 +380,11 @@ describe('MOTIR-5762 — MANUAL: a GitHub approval does not merge over an awaiti
       s.ctx,
     );
     const applied = await evaluateForWorkItem(item.id, s.workspace.id);
-    expect(applied.outcome).toBe('decided_approved');
-    expect(mergeSpy).toHaveBeenCalledTimes(1);
+    expect(applied.outcome).toBe('approved_on_github');
+    // MOTIR-13001: the GitHub approval still decides nothing, even once the design is approved.
+    expect((await adminDb.approvalGate.findUniqueOrThrow({ where: { id: merge.id } })).state).toBe(
+      'awaiting',
+    );
+    expect(mergeSpy).not.toHaveBeenCalled();
   });
 });

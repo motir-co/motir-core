@@ -1181,17 +1181,20 @@ describe('send-back, Dismiss and Motir’s bot on one card', () => {
     posts = await postsOf(item.id);
     expect(posts.find((p) => p.id === rc.id)!.state).toBe('dismissed');
 
-    // ── A person approves both pull requests on GitHub: the gate is decided and both merge.
+    // ── A person approves both pull requests on GitHub: recorded, and nothing is decided or
+    // merged (MOTIR-13001) — the question stays with a person in Motir.
     const merge = stubMerge();
     expect(await humanApproves(A, PERSON_PR, 'sha-a')).toMatchObject({ outcome: 'pending' });
-    expect(await humanApproves(A, BOT_PR, 'sha-a')).toMatchObject({ outcome: 'decided_approved' });
+    expect(await humanApproves(A, BOT_PR, 'sha-a')).toMatchObject({
+      outcome: 'approved_on_github',
+    });
     expect(
       (await adminDb.approvalGate.findUniqueOrThrow({ where: { id: back[0]!.id } })).state,
-    ).toBe('approved');
-    expect(merge.mock.calls.map(([args]) => args.number).sort()).toEqual([PERSON_PR, BOT_PR]);
+    ).toBe('awaiting');
+    expect(merge).not.toHaveBeenCalled();
   });
 
-  it('a pass at the next head retires the bot’s Request changes, a second reconcile does nothing, and the merge after it goes through', async () => {
+  it('a pass at the next head retires the bot’s Request changes, a second reconcile does nothing, and a GitHub approval after it merges nothing', async () => {
     const { s, item } = await deliveredSet(A, { gate: false });
     sent.length = 0;
     await reviewVerdictService.submit(
@@ -1236,11 +1239,13 @@ describe('send-back, Dismiss and Motir’s bot on one card', () => {
       'sha-b',
     ]);
 
-    // Motir's own merge after the pass is not refused by the bot's earlier review.
+    // A person's approval on GitHub after the pass is recorded and merges nothing (MOTIR-13001).
     const merge = stubMerge();
     await humanApproves(A, PERSON_PR, 'sha-b');
-    expect(await humanApproves(A, BOT_PR, 'sha-b')).toMatchObject({ outcome: 'decided_approved' });
-    expect(merge).toHaveBeenCalledTimes(2);
+    expect(await humanApproves(A, BOT_PR, 'sha-b')).toMatchObject({
+      outcome: 'approved_on_github',
+    });
+    expect(merge).not.toHaveBeenCalled();
     expect((await itemRow(item.id)).status).not.toBe('implemented');
   });
 
