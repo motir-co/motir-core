@@ -668,6 +668,8 @@ describe('no shipped consumer of GithubPullRequest changes shape', () => {
     // MOTIR-12115 ADDS `readerAccess` — the CURRENT reader's access to the row's
     // repository when Motir created it, or null, which decides the row's code
     // link-out and its access line (design/github § 35).
+    // MOTIR-13012 ADDS `requiredApprovals` — how many approvals the host requires into the
+    // row's target branch (required / none / unreadable / unknown), read from storage.
     expect(Object.keys(dto).sort()).toEqual(
       [
         'baseRef',
@@ -680,6 +682,7 @@ describe('no shipped consumer of GithubPullRequest changes shape', () => {
         'preview',
         'readerAccess',
         'repo',
+        'requiredApprovals',
         'state',
         'title',
         'url',
