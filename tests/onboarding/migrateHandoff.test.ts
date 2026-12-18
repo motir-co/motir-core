@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import type { MigrateOnboardingDto } from '@/lib/dto/migrateOnboarding';
 import {
   MIGRATE_PLANNING_STEPS,
+  isSettledNewProject,
   migrateRunReachedPlanning,
   shouldRouteToMigrateWizard,
 } from '@/lib/onboarding/migrateHandoff';
@@ -137,5 +138,37 @@ describe('shouldRouteToMigrateWizard', () => {
     expect(
       shouldRouteToMigrateWizard({ itemCount: -1, repositoryConnected: false, run: null }),
     ).toBe(false);
+  });
+});
+
+describe('a settled new-project verdict (MOTIR-12964)', () => {
+  it('is read only off via=onboard_new_project', () => {
+    expect(isSettledNewProject(new URLSearchParams('via=onboard_new_project'))).toBe(true);
+    expect(isSettledNewProject(new URLSearchParams('via=onboard_existing_project'))).toBe(false);
+    expect(isSettledNewProject(new URLSearchParams('via=nonsense'))).toBe(false);
+    expect(isSettledNewProject(new URLSearchParams(''))).toBe(false);
+  });
+
+  it('keeps the person out of the wizard even with a connected repository, a tree or an active run', () => {
+    for (const args of [
+      { itemCount: 0, repositoryConnected: true },
+      { itemCount: 5, repositoryConnected: false },
+    ]) {
+      expect(shouldRouteToMigrateWizard({ ...args, run: null })).toBe(true);
+      expect(shouldRouteToMigrateWizard({ ...args, run: null, settledNewProject: true })).toBe(
+        false,
+      );
+    }
+  });
+
+  it('leaves the entrance router unchanged when the verdict is not settled', () => {
+    expect(
+      shouldRouteToMigrateWizard({
+        itemCount: 0,
+        repositoryConnected: true,
+        run: null,
+        settledNewProject: false,
+      }),
+    ).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import { getActiveProject } from '@/lib/projects';
 import { readPendingIdea } from '@/lib/onboarding/pendingIdea';
 import { migrateOnboardingService } from '@/lib/services/migrateOnboardingService';
 import { readOnboardingSubstrate } from '@/lib/services/onboardingSubstrateService';
-import { shouldRouteToMigrateWizard } from '@/lib/onboarding/migrateHandoff';
+import { isSettledNewProject, shouldRouteToMigrateWizard } from '@/lib/onboarding/migrateHandoff';
 import { DiscoveryOnboarding } from '@/components/onboarding/DiscoveryOnboarding';
 import { NO_PROJECT_PATH } from '@/lib/navigation/landing';
 
@@ -39,10 +39,11 @@ export default async function OnboardingPage({
   // opened. The return address rides the query the hand-off wrote; `null` means
   // they came in by another door — the entrance, a bookmark, a fresh sign-up —
   // and those keep the destination they always had.
-  const back = onboardingReturnHref(
-    new URLSearchParams(searchParamsToEntries(await searchParams)),
-    'completed',
-  );
+  const query = new URLSearchParams(searchParamsToEntries(await searchParams));
+  const back = onboardingReturnHref(query, 'completed');
+  // The planner's verdict rides the hand-off's query (MOTIR-12964): once it said
+  // "set up a new project" this entrance does not send the person to the import flow.
+  const settledNewProject = isSettledNewProject(query);
 
   const session = await getSession();
   if (!session) redirect('/sign-in');
@@ -94,6 +95,7 @@ export default async function OnboardingPage({
         itemCount: substrate.itemCount,
         repositoryConnected: substrate.repositoryConnected,
         run,
+        settledNewProject,
       })
     ) {
       redirect('/onboarding/migrate');
