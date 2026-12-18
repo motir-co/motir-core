@@ -856,6 +856,18 @@ describe('…/production/access (MOTIR-12966)', () => {
     }
   });
 
+  it('rethrows an error it has no status for, so the framework answers 500', async () => {
+    const s = await setup();
+    const id = await repo(s.fx);
+    s.asAdmin();
+    const { productionPanelService } = await import('@/lib/services/productionPanelService');
+    vi.spyOn(productionPanelService, 'getAccess').mockRejectedValue(new Error('unexpected'));
+    vi.spyOn(productionPanelService, 'setAccess').mockRejectedValue(new Error('unexpected'));
+
+    await expect(readAccess('ACME', id)).rejects.toThrow('unexpected');
+    await expect(putAccess('ACME', id, { access: 'public' })).rejects.toThrow('unexpected');
+  });
+
   it('is 404 to someone who cannot see the project, and 401 with no session', async () => {
     const s = await setup();
     const id = await repo(s.fx);

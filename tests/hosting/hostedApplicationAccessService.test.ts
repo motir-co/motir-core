@@ -10,6 +10,7 @@ import { projectAccessService } from '@/lib/services/projectAccessService';
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
+import { withSystemContext } from '@/lib/workspaces/context';
 import { truncateAuthTables } from '../helpers/db';
 
 beforeEach(async () => {
@@ -45,6 +46,12 @@ async function application() {
 }
 
 describe('hostedApplicationAccessService', () => {
+  it('reads no access for an application that does not exist', async () => {
+    await expect(
+      withSystemContext((tx) => hostedApplicationRepository.findAccessById('gone', tx)),
+    ).resolves.toBeNull();
+  });
+
   it('refuses an unknown repository', async () => {
     await expect(
       service.readApplicationAccess({ projectRepositoryId: 'nope', isAdministrator: true }),
