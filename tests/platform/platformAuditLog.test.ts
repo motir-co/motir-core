@@ -236,6 +236,8 @@ describe('the reason rule', () => {
     // MOTIR-748 — suspending and reactivating an organization are writes.
     'org.suspend': 'required',
     'org.reactivate': 'required',
+    // MOTIR-12472 — the retry of the suspended organization's self-serve key revoke.
+    'org.selfserve_keys_revoke': 'inherited',
     // MOTIR-750 — flipping a per-org kill-switch is a write.
     'org.kill_switch_off': 'required',
     'org.kill_switch_on': 'required',

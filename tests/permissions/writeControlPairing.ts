@@ -197,6 +197,27 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
   'settings/organization/git/actions.ts#listGitlabProjectsAction': READ,
   // The Fleet page (MOTIR-10369): every action goes through orgFleetStopService,
   // which applies Billing & plans' view gate (owner or admin) before any effect.
+  // The API keys page (MOTIR-12940): both actions settle the org from the session
+  // and call selfServeApiService, whose billing right is `manageBilling` (owner or
+  // admin). The fee preview is a pure read of the service's fee rule.
+  'settings/organization/api-keys/actions.ts#previewApiBalancePurchase': READ,
+  'settings/organization/api-keys/actions.ts#startApiBalancePurchase': {
+    kind: 'role',
+    role: 'org:owner-or-admin',
+  },
+  // The keys section (MOTIR-12941): mint and revoke settle the org from the session
+  // and call selfServeApiService, whose billing right is `manageBilling`.
+  'settings/organization/api-keys/keysActions.ts#mintSelfServeKeyAction': {
+    kind: 'role',
+    role: 'org:owner-or-admin',
+  },
+  'settings/organization/api-keys/keysActions.ts#revokeSelfServeKeyAction': {
+    kind: 'role',
+    role: 'org:owner-or-admin',
+  },
+  // The usage view (MOTIR-12942): a READ — it settles the org from the session and
+  // the shared service refuses anyone without the billing right.
+  'settings/organization/api-keys/usageActions.ts#loadSelfServeUsage': READ,
   'settings/organization/fleet/actions.ts#cancelHostedRunAction': {
     kind: 'role',
     role: 'org:owner-or-admin',

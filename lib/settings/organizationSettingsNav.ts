@@ -3,6 +3,7 @@ import {
   Coins,
   CreditCard,
   GitBranch,
+  KeyRound,
   Server,
   ShieldCheck,
   Sparkles,
@@ -281,6 +282,20 @@ export const ORGANIZATION_SETTINGS_NAV: OrganizationSettingsNavEntry[] = [
     href: '/settings/organization/billing',
     icon: CreditCard,
     labelKey: 'billing',
+    orgAdminOnly: true,
+    cloudOnly: true,
+  },
+  // MOTIR-12940 · Story MOTIR-12472 (design/api-keys, § *Access path*): where an
+  // org buys US-dollar API balance and manages its self-serve API keys. Directly
+  // AFTER Billing & plans, in the same group. Owner/admin only — the page asks for
+  // the billing right (`manageBilling`) and a member without it has no row — and
+  // cloud only, because the route 404s off a billing build.
+  {
+    id: 'api-keys',
+    group: 'billing',
+    href: '/settings/organization/api-keys',
+    icon: KeyRound,
+    labelKey: 'apiKeys',
     orgAdminOnly: true,
     cloudOnly: true,
   },

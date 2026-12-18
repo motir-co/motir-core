@@ -3,7 +3,6 @@ import 'server-only';
 import type { PlatformOrganizationDetailDTO } from '@/lib/dto/platform';
 import { toPlatformOrganizationDetailDTO } from '@/lib/mappers/platformMappers';
 import { requirePlatformStaff, type PlatformPrincipal } from '@/lib/platform/auth';
-import { withPlatformRead } from '@/lib/platform/context';
 import {
   PlatformOrganizationNotFoundError,
   PlatformOrganizationSuspensionStateError,
@@ -11,6 +10,9 @@ import {
 import { platformOrganizationRepository } from '@/lib/repositories/platformOrganizationRepository';
 import { assertReasonSatisfied } from '@/lib/services/platformAuditService';
 import { fleetStopService, type FleetStopResult } from '@/lib/services/fleetStopService';
+import { withPlatformRead, withPlatformWrite } from '@/lib/platform/context';
+import { revokeSelfServeKeysForOrg } from '@/lib/gateway/selfServeKeyClient';
+import { GATEWAY_RUN_KEY_TIMEOUT_MS } from '@/lib/gateway/runKeyClient';
 
 /**
  * ORGANIZATION LIFECYCLE from the platform console — Story 10.3 · MOTIR-748,
@@ -48,13 +50,47 @@ import { fleetStopService, type FleetStopResult } from '@/lib/services/fleetStop
  * is how it gets reactivated.
  */
 
+/** What the gateway's org-wide revoke did: how many live self-serve keys it
+ *  disabled. Zero is a normal answer — the revoke is idempotent. */
+export interface SelfServeKeyRevokeResult {
+  revoked: number;
+}
+
 /** What a suspend returns: the organization as the console renders it, plus what
  *  stopping its CI fleet did (design `ops.suspend.c2` — "running ones are
- *  stopped"). `fleetStop` is null when the stop itself could not run; it is
- *  best-effort AFTER the suspension committed and never undoes it. */
+ *  stopped") and what revoking its self-serve API keys did. `fleetStop` is null
+ *  when the stop itself could not run; `selfServeKeyRevoke` is null when the
+ *  gateway's revoke failed. Both are best-effort AFTER the suspension committed
+ *  and never undo it. */
 export interface PlatformOrganizationSuspendResultDTO {
   organization: PlatformOrganizationDetailDTO;
   fleetStop: FleetStopResult | null;
+  selfServeKeyRevoke: SelfServeKeyRevokeResult | null;
+}
+
+/** The reason the service writes on the retry's audit row — the control has no field. */
+const KEY_REVOKE_RETRY_REASON =
+  'Retried revoking the suspended organization’s self-serve API keys after the first attempt failed.';
+
+/** The gateway's own timeout plus headroom: the retry holds the audit chain lock
+ *  across one gateway call, as the credit write does across one motir-ai call. */
+const KEY_REVOKE_TX_TIMEOUT_MS = GATEWAY_RUN_KEY_TIMEOUT_MS + 5_000;
+
+/** The org-wide revoke, never throwing: `null` is the failure, logged with the org. */
+async function revokeOrgKeys(
+  organizationId: string,
+  what: string,
+): Promise<SelfServeKeyRevokeResult | null> {
+  try {
+    const { revoked } = await revokeSelfServeKeysForOrg(organizationId);
+    return { revoked };
+  } catch (err) {
+    console.error(`[platformOrgLifecycleService] ${what}`, {
+      organizationId,
+      detail: err instanceof Error ? err.message.slice(0, 300) : 'unknown',
+    });
+    return null;
+  }
 }
 
 export const platformOrgLifecycleService = {
@@ -107,7 +143,56 @@ export const platformOrgLifecycleService = {
       );
     }
 
-    return { organization: toPlatformOrganizationDetailDTO(row), fleetStop };
+    // The gateway holds the keys, so the suspension's gate alone does not stop one:
+    // revoke them all, once, after the commit. A failure leaves the suspension and
+    // the fleet stop as they are and is retried from the tenant page.
+    const selfServeKeyRevoke = await revokeOrgKeys(
+      organizationId,
+      'the suspended organization’s self-serve key revoke failed',
+    );
+
+    return { organization: toPlatformOrganizationDetailDTO(row), fleetStop, selfServeKeyRevoke };
+  },
+
+  /**
+   * Retry the org-wide self-serve key revoke for an organization that is already
+   * suspended. Audited `org.selfserve_keys_revoke` (reason supplied here), one row
+   * per call, written AFTER the gateway answers so its metadata carries the outcome.
+   *
+   * The organization is read first, inside the same audited transaction, so an
+   * unknown id throws `PlatformOrganizationNotFoundError` before any gateway call
+   * and leaves no row. A gateway failure is the result `null`, never a throw: the
+   * failure is recorded on the row and the operator is told to try again.
+   */
+  async retrySelfServeKeyRevoke(
+    principal: PlatformPrincipal,
+    organizationId: string,
+  ): Promise<SelfServeKeyRevokeResult | null> {
+    await requirePlatformStaff('superadmin');
+    return withPlatformWrite(
+      principal,
+      async (tx, record) => {
+        const org = await platformOrganizationRepository.findOrganizationById(organizationId, tx);
+        if (!org) throw new PlatformOrganizationNotFoundError(organizationId);
+        const result = await revokeOrgKeys(
+          organizationId,
+          'the self-serve key revoke retry failed',
+        );
+        await record({
+          action: 'org.selfserve_keys_revoke',
+          targetKind: 'organization',
+          targetId: organizationId,
+          targetLabel: org.name,
+          organizationId,
+          reason: KEY_REVOKE_RETRY_REASON,
+          metadata: result
+            ? { outcome: 'revoked', revoked: result.revoked }
+            : { outcome: 'failed' },
+        });
+        return result;
+      },
+      { timeoutMs: KEY_REVOKE_TX_TIMEOUT_MS },
+    );
   },
 
   /**

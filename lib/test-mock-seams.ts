@@ -91,6 +91,21 @@ export const E2E_MOCK_SEAMS: readonly MockSeam[] = [
     },
   },
   {
+    // Story MOTIR-12472 · MOTIR-12945 — the API keys page's two outbound hosts:
+    // motir-ai's self-serve balance, usage, price, Checkout and purchases routes,
+    // and the gateway's self-serve key API behind its own bearer secret. The billing
+    // seam claims no /v1/selfserve, /v1/public/selfserve or /v1/api-balance path, and
+    // the hosted-run seam claims only the gateway's run-keys paths, so the order
+    // among them is not load-bearing. Not mirrored into the job worker: no job
+    // makes a self-serve call.
+    flag: 'E2E_TEST_SELFSERVE_API',
+    message: 'motir-ai self-serve routes and the gateway self-serve key API mocked.',
+    install: async (agent) => {
+      const { installSelfServeApiBoundaryMock } = await import('@/lib/test-selfserve-api-mock');
+      installSelfServeApiBoundaryMock(agent);
+    },
+  },
+  {
     // Story MOTIR-9800 · MOTIR-12140 — a TAKEOVER's GitHub calls, made by the
     // webServer (a Fly or serverless takeover) AND the job worker (the AWS
     // handover's steps): the owner's account id, Actions re-enabled, the

@@ -54,6 +54,7 @@ import {
   errorFromProblem,
   jobErrorFromProblem,
   planChangeRefusalOf,
+  apiBalancePurchaseRefusalOf,
   type JobView,
 } from './errors';
 import type {
@@ -5681,4 +5682,261 @@ export async function replayFailedGatewayUsageGroup(
     throw new MotirAiUnavailableError('failed-usage replay answered no `{ replay, audit }`');
   }
   return body;
+}
+
+// ── The self-serve model API (motir-ai MOTIR-12481 · MOTIR-12553 · MOTIR-12555) ──
+//
+// The balance, usage, purchase and public price reads behind motir-core's API
+// keys page (MOTIR-12472). Every call is exactly one request: no retry, no cache,
+// no fee, window or permission rule of its own — motir-ai's figures are returned
+// as answered, in micro-dollars (balance, usage) or cents (purchases). A 200 body
+// is SHAPE-GUARDED and never defaulted: an unreadable answer is a boundary failure
+// (`MotirAiUnavailableError`), never a $0.00 balance or an empty list.
+
+export interface RawSelfServeBalance {
+  coreOrganizationId: string;
+  /** Whole micro-dollars (1 USD = 1,000,000). Zero and negative are answers. */
+  apiBalanceMicroUsd: number;
+}
+
+export interface RawSelfServeUsageTotals {
+  costMicroUsd: number;
+  tokens: number;
+  calls: number;
+}
+export interface RawSelfServeUsageModel extends RawSelfServeUsageTotals {
+  model: string;
+}
+export interface RawSelfServeUsageKey extends RawSelfServeUsageTotals {
+  selfServeKeyId: string;
+  models: RawSelfServeUsageModel[];
+}
+export interface RawSelfServeUsageBucket extends RawSelfServeUsageTotals {
+  start: string;
+  keys: RawSelfServeUsageKey[];
+}
+export interface RawSelfServeUsage {
+  coreOrganizationId: string;
+  from: string;
+  to: string;
+  bucket: 'day' | 'hour';
+  /** Sparse: only buckets holding a call, ascending by `start`. */
+  buckets: RawSelfServeUsageBucket[];
+  totals: RawSelfServeUsageTotals;
+}
+
+export interface RawApiBalancePurchase {
+  id: string;
+  amountCents: number;
+  feeCents: number;
+  totalCents: number;
+  status: 'open' | 'paid' | 'expired';
+  createdAt: string;
+  paidAt: string | null;
+}
+export interface RawApiBalancePurchases {
+  purchases: RawApiBalancePurchase[];
+  nextCursor: string | null;
+}
+
+export interface RawPublicSelfServeTokenRates {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}
+export interface RawPublicSelfServeWindow {
+  days: string[] | null;
+  startMinute: number | null;
+  endMinute: number | null;
+  usdPerMillionTokens: RawPublicSelfServeTokenRates;
+}
+export type RawPublicSelfServeModel =
+  | {
+      model: string;
+      unit: 'token';
+      usdPerMillionTokens: RawPublicSelfServeTokenRates;
+      windows: RawPublicSelfServeWindow[];
+    }
+  | {
+      model: string;
+      unit: 'image' | 'character' | 'second' | 'free';
+      variant?: string | null;
+      usdPerUnit: number;
+    };
+export interface RawPublicSelfServePrices {
+  version: 1;
+  currency: 'USD';
+  models: RawPublicSelfServeModel[];
+}
+
+/** The one version of `GET /v1/public/selfserve/prices` this client reads. */
+export const PUBLIC_SELFSERVE_PRICES_VERSION = 1;
+
+function selfServeMalformed(path: string, member: string): MotirAiUnavailableError {
+  return new MotirAiUnavailableError(`motir-ai answered ${path} without ${member}`);
+}
+
+/** The 200 body as a JSON object, or the boundary failure — never a default. */
+async function selfServeBody(res: Response, path: string): Promise<Json> {
+  const body: unknown = await res.json().catch(() => null);
+  if (!isObj(body)) throw selfServeMalformed(path, 'a JSON object');
+  return body;
+}
+
+async function selfServeGet(
+  path: string,
+  query: Record<string, string | undefined>,
+): Promise<Json> {
+  const { url, serviceToken } = config();
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) params.set(key, value);
+  }
+  const res = await aiFetch(`${url}${path}?${params.toString()}`, {
+    method: 'GET',
+    headers: authHeaders(serviceToken),
+  });
+  if (!res.ok) throw errorFromProblem(await readProblem(res));
+  return selfServeBody(res, path);
+}
+
+const SELFSERVE_BALANCE_PATH = '/v1/selfserve/balance';
+const SELFSERVE_USAGE_PATH = '/v1/selfserve/usage';
+const API_BALANCE_CHECKOUT_PATH = '/v1/api-balance/checkout-session';
+const API_BALANCE_PURCHASES_PATH = '/v1/api-balance/purchases';
+const PUBLIC_SELFSERVE_PRICES_PATH = '/v1/public/selfserve/prices';
+
+// GET /v1/selfserve/balance — the org's stored API balance in micro-dollars.
+export async function getSelfServeBalance(
+  coreOrganizationId: string,
+): Promise<RawSelfServeBalance> {
+  const body = await selfServeGet(SELFSERVE_BALANCE_PATH, { coreOrganizationId });
+  if (!isNum(body['apiBalanceMicroUsd'])) {
+    throw selfServeMalformed(SELFSERVE_BALANCE_PATH, 'a numeric `apiBalanceMicroUsd`');
+  }
+  return body as unknown as RawSelfServeBalance;
+}
+
+function isUsageTotals(v: unknown): v is RawSelfServeUsageTotals {
+  return isObj(v) && isNum(v['costMicroUsd']) && isNum(v['tokens']) && isNum(v['calls']);
+}
+function isUsageModel(v: unknown): boolean {
+  return isUsageTotals(v) && isStr((v as unknown as Json)['model']);
+}
+function isUsageKey(v: unknown): boolean {
+  return (
+    isUsageTotals(v) &&
+    isStr((v as unknown as Json)['selfServeKeyId']) &&
+    Array.isArray((v as unknown as Json)['models']) &&
+    ((v as unknown as Json)['models'] as unknown[]).every(isUsageModel)
+  );
+}
+function isUsageBucket(v: unknown): boolean {
+  return (
+    isUsageTotals(v) &&
+    isStr((v as unknown as Json)['start']) &&
+    Array.isArray((v as unknown as Json)['keys']) &&
+    ((v as unknown as Json)['keys'] as unknown[]).every(isUsageKey)
+  );
+}
+
+// GET /v1/selfserve/usage — spend per bucket, key and model over [from, to). The
+// window is forwarded untouched, so motir-ai's own window refusals reach the caller.
+export async function getSelfServeUsage(query: {
+  coreOrganizationId: string;
+  from: string;
+  to: string;
+  bucket: 'day' | 'hour';
+}): Promise<RawSelfServeUsage> {
+  const body = await selfServeGet(SELFSERVE_USAGE_PATH, query);
+  if (!Array.isArray(body['buckets']) || !body['buckets'].every(isUsageBucket)) {
+    throw selfServeMalformed(SELFSERVE_USAGE_PATH, 'a `buckets` list');
+  }
+  if (!isUsageTotals(body['totals'])) throw selfServeMalformed(SELFSERVE_USAGE_PATH, '`totals`');
+  return body as unknown as RawSelfServeUsage;
+}
+
+// POST /v1/api-balance/checkout-session — start a purchase; answers the Stripe
+// Checkout URL. A purchase refusal is recognised BEFORE the shared taxonomy, the
+// way `planChangePost` does, so a below-minimum amount is not a plain 400.
+export async function startApiBalancePurchase(input: {
+  coreOrganizationId: string;
+  amountCents: number;
+  successUrl: string;
+  cancelUrl: string;
+  idempotencyKey?: string;
+}): Promise<{ url: string }> {
+  const { url, serviceToken } = config();
+  const { idempotencyKey, ...required } = input;
+  const res = await aiFetch(`${url}${API_BALANCE_CHECKOUT_PATH}`, {
+    method: 'POST',
+    headers: authHeaders(serviceToken),
+    body: JSON.stringify(idempotencyKey ? { ...required, idempotencyKey } : required),
+  });
+  if (!res.ok) {
+    const problem = await readProblem(res);
+    throw apiBalancePurchaseRefusalOf(problem) ?? errorFromProblem(problem);
+  }
+  const body = await selfServeBody(res, API_BALANCE_CHECKOUT_PATH);
+  if (!isStr(body['url']) || !body['url']) {
+    throw selfServeMalformed(API_BALANCE_CHECKOUT_PATH, 'a Checkout `url`');
+  }
+  return { url: body['url'] };
+}
+
+function isPurchase(v: unknown): boolean {
+  return (
+    isObj(v) &&
+    isStr(v['id']) &&
+    isNum(v['amountCents']) &&
+    isNum(v['feeCents']) &&
+    isNum(v['totalCents']) &&
+    (v['status'] === 'open' || v['status'] === 'paid' || v['status'] === 'expired') &&
+    isStr(v['createdAt']) &&
+    (v['paidAt'] === null || isStr(v['paidAt']))
+  );
+}
+
+// GET /v1/api-balance/purchases — one page, newest first. `limit` and `cursor` are
+// sent only when the caller gave them.
+export async function listApiBalancePurchases(query: {
+  coreOrganizationId: string;
+  limit?: number;
+  cursor?: string;
+}): Promise<RawApiBalancePurchases> {
+  const body = await selfServeGet(API_BALANCE_PURCHASES_PATH, {
+    coreOrganizationId: query.coreOrganizationId,
+    limit: query.limit === undefined ? undefined : String(query.limit),
+    cursor: query.cursor,
+  });
+  const next = body['nextCursor'];
+  if (!Array.isArray(body['purchases']) || !body['purchases'].every(isPurchase)) {
+    throw selfServeMalformed(API_BALANCE_PURCHASES_PATH, 'a `purchases` list');
+  }
+  if (next !== null && !isStr(next)) {
+    throw selfServeMalformed(API_BALANCE_PURCHASES_PATH, 'a readable `nextCursor`');
+  }
+  return body as unknown as RawApiBalancePurchases;
+}
+
+// GET /v1/public/selfserve/prices — each model's provider price in US dollars. The
+// one call with no service credential: it needs `MOTIR_AI_URL` alone. A version
+// other than 1 is refused, so no caller shows figures from a contract it does not know.
+export async function listPublicSelfServePrices(): Promise<RawPublicSelfServePrices> {
+  const res = await aiFetch(`${motirAiBaseUrl()}${PUBLIC_SELFSERVE_PRICES_PATH}`, {
+    method: 'GET',
+    headers: { 'content-type': 'application/json' },
+  });
+  if (!res.ok) throw errorFromProblem(await readProblem(res));
+  const body = await selfServeBody(res, PUBLIC_SELFSERVE_PRICES_PATH);
+  if (body['version'] !== PUBLIC_SELFSERVE_PRICES_VERSION) {
+    throw new MotirAiUnavailableError(
+      `motir-ai answered the self-serve prices at version ${String(body['version'])}, not ${PUBLIC_SELFSERVE_PRICES_VERSION}`,
+    );
+  }
+  if (!Array.isArray(body['models'])) {
+    throw selfServeMalformed(PUBLIC_SELFSERVE_PRICES_PATH, 'a `models` list');
+  }
+  return body as unknown as RawPublicSelfServePrices;
 }

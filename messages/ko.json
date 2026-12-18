@@ -4351,7 +4351,8 @@
         "security": "보안",
         "usage": "사용량 및 비용",
         "fleet": "플릿",
-        "billing": "결제 및 요금제"
+        "billing": "결제 및 요금제",
+        "apiKeys": "API 키"
       },
       "fleet": {
         "breadcrumb": "{org} · 설정",
@@ -11905,7 +11906,8 @@
             "suspend": "조직 정지함",
             "reactivate": "조직 재활성화함",
             "kill_switch_off": "킬 스위치 끔",
-            "kill_switch_on": "킬 스위치 다시 켬"
+            "kill_switch_on": "킬 스위치 다시 켬",
+            "selfserve_keys_revoke": "조직의 셀프 서비스 API 키 취소를 다시 시도했습니다"
           },
           "ai": {
             "planner_model": {
@@ -13928,7 +13930,8 @@
         "CONFLICT": "크레딧 서비스가 이전 작업과 충돌한다며 거부했습니다. 새로 고친 후 다시 시도하세요.",
         "REJECTED": "크레딧 서비스가 거부했습니다. 금액이나 요금제를 확인한 후 다시 시도하세요.",
         "CREDIT_SERVICE_UNREACHABLE": "크레딧 서비스에 연결할 수 없습니다. 지급되거나 기록된 것은 없습니다. 잠시 후 다시 시도하세요.",
-        "UNKNOWN_KEY": "해당 스위치가 더 이상 존재하지 않습니다. 페이지를 새로 고치세요."
+        "UNKNOWN_KEY": "해당 스위치가 더 이상 존재하지 않습니다. 페이지를 새로 고치세요.",
+        "KEYS_REVOKE_FAILED": "조직의 셀프 서비스 API 키를 취소하지 못했습니다. 키가 계속 작동할 수 있습니다."
       },
       "credits": {
         "title": "크레딧 및 요금제",
@@ -14050,6 +14053,16 @@
         "open": "감사 로그에서 열기",
         "empty": "아직 이 조직에서 무언가를 변경한 운영자가 없습니다.",
         "noReason": "기록된 사유 없음"
+      },
+      "keyRevoke": {
+        "revoked": "{count, plural, other {셀프 서비스 API 키 #개를 취소했습니다.}}",
+        "revokedZero": "셀프 서비스 API 키 0개를 취소했습니다. 조직에 활성 키가 없었습니다.",
+        "failed": "조직은 정지되었지만 셀프 서비스 API 키를 취소하지 못했습니다. 키가 계속 작동할 수 있습니다.",
+        "retrying": "조직의 셀프 서비스 API 키를 취소하는 중…",
+        "retried": "{count, plural, other {다시 시도했습니다. 셀프 서비스 API 키 #개를 취소했습니다.}}",
+        "failedAgain": "조직의 셀프 서비스 API 키를 여전히 취소하지 못했습니다. 키가 계속 작동할 수 있습니다.",
+        "retry": "키 취소 다시 시도",
+        "retryPending": "다시 시도하는 중…"
       }
     },
     "audit": {
@@ -19378,6 +19391,201 @@
       "seven_days": "앱은 7일 후인 {date}에 Motir에서 중지됩니다.",
       "one_day": "앱은 내일인 {date}에 Motir에서 중지됩니다.",
       "stopped": "앱이 {date}에 Motir에서 중지되었습니다. 최종 데이터베이스 내보내기를 30일 이내에 다운로드하세요."
+    }
+  },
+  "apiKeys": {
+    "eyebrow": "조직 · 결제",
+    "title": "API 키",
+    "lead": "API 잔액을 구매하고, 직접 작성한 코드용 키를 만들고, 각 키와 모델이 얼마를 쓰는지 확인하세요.",
+    "forbidden": {
+      "title": "API 키에 접근할 수 없습니다",
+      "description": "API 잔액 구매와 키 관리는 조직 소유자와 관리자만 할 수 있습니다. 필요하면 소유자나 관리자에게 요청하세요."
+    },
+    "suspended": {
+      "title": "이 조직은 정지되었습니다.",
+      "description": "정지가 해제될 때까지 API 잔액을 구매할 수 없고 키를 만들거나 사용할 수 없습니다. 오류라고 생각되면 지원팀에 문의하세요."
+    },
+    "balance": {
+      "title": "API 잔액",
+      "caption": "미국 달러 · Motir AI 크레딧과 별도",
+      "available": "API 키에서 사용할 수 있는 잔액입니다. 호출이 실행될 때마다 차감됩니다.",
+      "zeroLead": "API 키로 하는 호출은 이 잔액에서 차감됩니다.",
+      "zeroNoticeLead": "아직 API 잔액이 없습니다.",
+      "zeroNoticeBody": "잔액을 구매하기 전에는 키로 호출할 수 없습니다.",
+      "zeroNoticeLink": "API 잔액 구매",
+      "unavailableTitle": "API 잔액을 일시적으로 확인할 수 없습니다",
+      "unavailableDescription": "지금은 읽지 못했습니다. 달라진 것은 없습니다. 잠시 후 다시 시도하세요."
+    },
+    "buy": {
+      "title": "API 잔액 구매",
+      "amountLabel": "금액(미국 달러)",
+      "amountHelper": "최소 {minimum}. Motir 수수료가 추가되며, 결제 전에 아래에 표시됩니다.",
+      "previewReceive": "받게 되는 API 잔액",
+      "previewFee": "Motir 수수료",
+      "previewTotal": "총 결제 금액",
+      "continue": "결제 진행",
+      "continuing": "결제 페이지를 여는 중…",
+      "checkoutNote": "결제는 Stripe의 보안 페이지에서 진행됩니다.",
+      "errBelowMinimum": "최소 구매 금액은 {minimum}입니다.",
+      "errAboveMaximum": "한 번에 결제할 수 있는 금액을 초과했습니다. 더 작은 금액을 입력하세요.",
+      "errClosing": "이 조직은 폐쇄 중이라 API 잔액을 구매할 수 없습니다.",
+      "errForbidden": "API 잔액은 조직 소유자와 관리자만 구매할 수 있습니다.",
+      "errSuspended": "이 조직은 정지되어 API 잔액을 구매할 수 없습니다.",
+      "errUnavailable": "지금은 API 잔액을 구매할 수 없습니다. 청구된 금액은 없습니다. 잠시 후 다시 시도하세요."
+    },
+    "purchases": {
+      "title": "구매 내역",
+      "caption": "API 잔액 구매 내역(최신순)",
+      "colDate": "날짜",
+      "colAmount": "금액",
+      "colFee": "수수료",
+      "colTotal": "합계",
+      "colStatus": "상태",
+      "colPaid": "결제일",
+      "status": {
+        "open": "대기 중",
+        "paid": "결제됨",
+        "expired": "만료됨"
+      },
+      "emptyTitle": "아직 구매 내역이 없습니다",
+      "emptyDescription": "API 잔액을 구매하면 수수료와 상태와 함께 여기에 표시됩니다.",
+      "emptyAction": "API 잔액 구매",
+      "errorTitle": "구매 내역을 불러오지 못했습니다",
+      "errorDescription": "읽는 중 문제가 생겼으며 빈 목록이 아닙니다. 다시 시도하세요.",
+      "loadMore": "더 보기",
+      "pendingNote": "결제를 확인하는 중입니다. Stripe가 확인할 때까지 구매는 대기 중으로 표시되며, 확인되면 API 잔액이 업데이트됩니다."
+    },
+    "keys": {
+      "title": "키",
+      "note": "키를 사용하면 직접 작성한 코드에서 모델을 호출할 수 있습니다. 호출은 API 잔액에서 차감됩니다.",
+      "suspended": "이 조직은 정지되어 있어 정지가 해제될 때까지 키를 만들거나 조회하거나 해지할 수 없습니다.",
+      "notAvailable": "이 배포에서는 API 키를 사용할 수 없습니다. 여기서는 아무것도 만들거나 조회할 수 없습니다.",
+      "mint": {
+        "title": "키 만들기",
+        "nameLabel": "이름",
+        "namePlaceholder": "예: ci-bot",
+        "nameHelp": "1~{max}자. 키 목록에 표시됩니다.",
+        "nameError": "이름은 필수이며 최대 {max}자입니다.",
+        "expiresLabel": "만료일(선택)",
+        "expiresHelp": "비워 두면 만료되지 않습니다.",
+        "expiresError": "지나지 않은 날짜를 선택하세요.",
+        "quotaLabel": "사용 한도(선택)",
+        "quotaPlaceholder": "한도 없음",
+        "quotaHelp": "미국 달러. 키는 이 금액에서 멈춥니다.",
+        "quotaError": "0보다 큰 금액을 입력하거나 비워 두세요.",
+        "modelsLegend": "허용할 모델(선택)",
+        "modelsHelp": "모두 선택하지 않으면 모든 셀프서비스 모델이 허용됩니다.",
+        "modelsUnavailable": "지금은 모델 목록을 사용할 수 없습니다. 이름만으로 키를 만들 수 있으며, 이 키는 모든 모델을 사용할 수 있습니다.",
+        "priceTokens": "입력 {input} · 출력 {output} / 100만 토큰",
+        "priceFree": "무료",
+        "priceUnit": "{unit}당 {amount}",
+        "unit": {
+          "image": "이미지",
+          "character": "문자",
+          "second": "초"
+        },
+        "capReached": "이 조직은 이미 보유할 수 있는 활성 키의 최대 개수에 도달했습니다. 다른 키를 만들려면 하나를 해지하세요. 키가 만들어지지 않았습니다.",
+        "errForbidden": "조직 소유자와 관리자만 키를 만들 수 있습니다. 키가 만들어지지 않았습니다.",
+        "errSuspended": "이 조직은 정지되어 있어 키가 만들어지지 않았습니다.",
+        "errNotAvailable": "이 배포에서는 API 키를 사용할 수 없습니다. 키가 만들어지지 않았습니다.",
+        "errInvalid": "허용되지 않는 값이 있습니다. 확인한 뒤 다시 시도하세요. 키가 만들어지지 않았습니다.",
+        "errUnavailable": "키 서비스에 연결하지 못했습니다. 키가 만들어지지 않았습니다. 잠시 후 다시 시도하세요.",
+        "errFailed": "키가 만들어지지 않았습니다. 변경된 내용은 없습니다. 다시 시도하세요.",
+        "create": "키 만들기",
+        "creating": "만드는 중…"
+      },
+      "reveal": {
+        "title": "새 키를 복사하세요",
+        "warning": "키가 표시되는 것은 이번 한 번뿐입니다. 지금 복사해 안전한 곳에 보관하세요. 다시 표시할 수 없으며, 이 창을 닫아도 저장되지 않습니다.",
+        "label": "새 키",
+        "copy": "키 복사",
+        "copied": "복사됨",
+        "copiedLive": "키가 클립보드에 복사되었습니다.",
+        "copyFailed": "키를 복사하지 못했습니다. 선택해서 직접 복사하세요.",
+        "done": "저장했습니다"
+      },
+      "list": {
+        "title": "내 키",
+        "caption": "이 조직의 셀프서비스 API 키",
+        "colName": "이름",
+        "colStatus": "상태",
+        "colCreated": "생성일",
+        "colLastUsed": "마지막 사용",
+        "colExpires": "만료일",
+        "colModels": "모델",
+        "colQuota": "사용한 쿼터 / 부여된 쿼터",
+        "colQuotaNote": "키의 전체 수명",
+        "colSpend30": "지출, 최근 30일",
+        "colActions": "작업",
+        "status": {
+          "active": "활성",
+          "revoked": "해지됨",
+          "expired": "만료됨"
+        },
+        "never": "없음",
+        "noExpiry": "만료 없음",
+        "allModels": "모든 모델",
+        "modelCount": "{count, plural, other {모델 #개}}",
+        "modelGone": "더 이상 사용할 수 없음",
+        "quotaOf": "{granted} 중 {used}",
+        "quotaNoLimit": "{used} · 한도 없음",
+        "unavailable": "사용할 수 없음",
+        "spendUnavailable": "지금은 지출 수치를 가져올 수 없어 사용한 쿼터와 최근 30일이 $0.00 대신 '사용할 수 없음'으로 표시됩니다. 키는 계속 작동합니다.",
+        "emptyTitle": "아직 키가 없습니다",
+        "emptyDescription": "위에서 키를 만들면 API 잔액으로 모델을 호출할 수 있습니다.",
+        "errorTitle": "키를 불러오지 못했습니다",
+        "errorDescription": "읽는 중 오류가 발생했습니다. 목록이 비어 있는 것이 아닙니다. 다시 시도하세요."
+      },
+      "revoke": {
+        "row": "해지",
+        "rowAria": "{name} 해지",
+        "title": "“{name}” 키를 해지할까요?",
+        "body": "이 키를 사용하는 호출은 즉시 작동하지 않습니다. 해지는 되돌릴 수 없습니다. 새 키는 언제든지 만들 수 있습니다.",
+        "cancel": "취소",
+        "confirm": "키 해지",
+        "pending": "해지하는 중…",
+        "errForbidden": "조직 소유자와 관리자만 키를 해지할 수 있습니다. 변경된 내용은 없습니다.",
+        "errSuspended": "이 조직은 정지되어 있습니다. 변경된 내용은 없습니다.",
+        "errNotFound": "이 키는 더 이상 조직의 목록에 없습니다. 변경된 내용은 없습니다.",
+        "errNotAvailable": "이 배포에서는 API 키를 사용할 수 없습니다. 변경된 내용은 없습니다.",
+        "errFailed": "키가 해지되지 않았습니다. 변경된 내용은 없습니다. 다시 시도하세요."
+      }
+    },
+    "usage": {
+      "title": "사용량",
+      "range": {
+        "startLabel": "시작일",
+        "endLabel": "종료일",
+        "apply": "적용",
+        "applying": "불러오는 중…",
+        "help": "UTC 기준 전체 일 단위이며 양 끝날을 포함합니다. 기본값은 키 목록과 같은 최근 30일입니다.",
+        "invalid": "시작일과 종료일을 모두 입력하세요.",
+        "tooLong": "기간은 최대 366일까지 가능합니다.",
+        "startAfterEnd": "시작일은 종료일과 같거나 이전이어야 합니다.",
+        "endInFuture": "종료일은 오늘 이후일 수 없습니다."
+      },
+      "loading": "사용량을 불러오는 중",
+      "emptyTitle": "이 기간에는 사용량이 없습니다",
+      "emptyDescription": "이 기간에 키로 이루어진 호출이 여기에 표시됩니다.",
+      "unavailableTitle": "지금은 사용량을 사용할 수 없습니다",
+      "unavailableDescription": "지금은 지출을 읽을 수 없어 $0.00 대신 아무것도 표시하지 않습니다. 키는 계속 작동합니다.",
+      "errorTitle": "사용량을 불러오지 못했습니다",
+      "errorDescription": "읽는 중 오류가 발생했습니다. 사용량이 0인 것이 아닙니다. 다시 시도하세요.",
+      "retry": "다시 시도",
+      "refused": {
+        "forbidden": "조직 소유자와 관리자만 사용량을 볼 수 있습니다.",
+        "suspended": "이 조직은 정지되어 있어 사용량이 표시되지 않습니다.",
+        "unavailable": "이 배포에서는 사용량을 사용할 수 없습니다."
+      },
+      "perKey": "키별 지출",
+      "perModel": "모델별 지출",
+      "colKey": "키",
+      "colModel": "모델",
+      "colCalls": "호출",
+      "colSpend": "지출",
+      "total": "합계",
+      "revokedKeyLabel": "키 {id}",
+      "revokedPill": "해지됨"
     }
   }
 }

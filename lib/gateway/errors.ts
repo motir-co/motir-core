@@ -68,3 +68,44 @@ export class GatewayAppKeyUnavailableError extends GatewayAppKeyError {}
 
 /** The input was refused before anything was sent (MOTIR-8341). */
 export class GatewayAppKeyInvalidInputError extends GatewayAppKeyError {}
+
+// --- The self-serve key API (MOTIR-12937) ---
+//
+// A fourth family, distinct from the run-key and app-key ones ON PURPOSE: a
+// caller must be able to tell a self-serve refusal from an app-key one, and the
+// self-serve secret is its own credential. The meanings are the same:
+//
+//   - `GatewaySelfServeKeyConfigError` — THIS deployment is missing
+//     `MOTIR_GATEWAY_URL` or `MOTIR_SELFSERVE_KEY_MINT_SECRET`. Nothing was sent.
+//   - `GatewaySelfServeKeyRefusedError` — the gateway ANSWERED and said no: a 4xx
+//     (the cap refusal `selfserve_key_cap_reached` included), or a 503 carrying
+//     its own JSON refusal (`selfserve_keys_not_configured`). `code` is its own.
+//   - `GatewaySelfServeKeyUnavailableError` — unreachable, timed out, any other
+//     5xx, or an answer that is not the contract's shape. Retrying may help.
+//   - `GatewaySelfServeKeyInvalidInputError` — the input was refused before
+//     anything was sent: a value the gateway's own validation would refuse.
+
+export abstract class GatewaySelfServeKeyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = new.target.name;
+  }
+}
+
+export class GatewaySelfServeKeyConfigError extends GatewaySelfServeKeyError {}
+
+export class GatewaySelfServeKeyRefusedError extends GatewaySelfServeKeyError {
+  constructor(
+    readonly status: number,
+    /** The gateway's own error code, e.g. `selfserve_key_cap_reached`, or `unknown`. */
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export class GatewaySelfServeKeyUnavailableError extends GatewaySelfServeKeyError {}
+
+/** The input was refused before anything was sent. */
+export class GatewaySelfServeKeyInvalidInputError extends GatewaySelfServeKeyError {}

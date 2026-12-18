@@ -212,6 +212,15 @@ export const PLATFORM_AUDIT_ACTIONS = {
    */
   'org.reactivate': { kind: 'write', reason: 'required' },
   /**
+   * The RETRY of an organization's self-serve API key revoke (Story MOTIR-12472) —
+   * the org-wide revoke the suspension runs after it commits, pressed again by a
+   * superadmin when the gateway did not answer. `inherited`: the control carries no
+   * reason field of its own, so the service supplies one naming the retry.
+   * `targetKind: 'organization'`; `metadata` carries `{ outcome: 'revoked',
+   * revoked }` or `{ outcome: 'failed' }`.
+   */
+  'org.selfserve_keys_revoke': { kind: 'write', reason: 'inherited' },
+  /**
    * A per-org KILL-SWITCH was turned OFF (MOTIR-750) — `ai_planning`,
    * `hosted_runs` or `web_search`, named in `metadata.key` with
    * `metadata.enabled: false`. Takes effect on the org's next request.

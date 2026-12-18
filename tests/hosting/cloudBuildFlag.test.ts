@@ -60,6 +60,14 @@ const BILLING_SURFACES: ReadonlyArray<readonly [file: string, why: string]> = [
     'app/(authed)/settings/organization/ai-models/page.tsx',
     'Settings › Organization › AI models (MOTIR-10846) — whether an org may choose its models depends on its plan tier, which exists only on a billing build, so it 404s off it',
   ],
+  [
+    'app/(authed)/settings/organization/api-keys/page.tsx',
+    'Settings › Organization › API keys (MOTIR-12940) — buying US-dollar API balance and managing self-serve keys is a commercial surface that exists only on a billing build, so it 404s off it',
+  ],
+  [
+    'app/(authed)/settings/organization/api-keys/settleOrg.ts',
+    'the API keys page’s shared action guard (MOTIR-12940, MOTIR-12941) — every action (fee preview, purchase start, key mint and revoke) settles the org through it behind the same billing-build switch as the page, so a call off a billing build is refused rather than reaching the service',
+  ],
   ['lib/billing/seatSync.ts', 'pushes seat counts to the billing provider'],
   ['lib/ciMetering/config.ts', 'the CI cost-metering configuration'],
   ['lib/services/billingService.ts', 'checkout, portal, subscriptions'],
