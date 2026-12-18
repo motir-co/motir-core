@@ -2,12 +2,14 @@ import { ProjectRepoNotFoundError } from '@/lib/projectRepos/errors';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import {
   AlwaysOnRefusedOutOfCreditsError,
+  ApplicationAccessNotPermittedError,
   ApplicationNotFoundError,
   CustomerRepositoryNotDeployableError,
   IdlePolicyApplyFailedError,
   IdlePolicyNotPermittedError,
   IdlePolicyUnsupportedForTargetError,
   IllegalReleaseTransitionError,
+  InvalidApplicationAccessError,
   InvalidIdlePolicyError,
   InvalidLogCursorError,
   InvalidLogLimitError,
@@ -43,6 +45,8 @@ export type ProductionRouteErrorCode =
   | 'invalid_idle_policy'
   | 'idle_policy_not_permitted'
   | 'HOSTING_IDLE_POLICY_UNSUPPORTED'
+  | 'invalid_application_access'
+  | 'application_access_not_permitted'
   | 'no_application'
   | 'idle_policy_failed'
   | 'always_on_refused_out_of_credits'
@@ -142,6 +146,21 @@ export function productionRouteError(err: unknown): ProductionRouteError | null 
       status: 409,
       code: 'always_on_refused_out_of_credits',
       message: 'Always on is not available while the organisation is out of credits.',
+    };
+  }
+  // Who may open an application (MOTIR-12966).
+  if (err instanceof InvalidApplicationAccessError) {
+    return {
+      status: 400,
+      code: 'invalid_application_access',
+      message: 'Access must be members_only or public.',
+    };
+  }
+  if (err instanceof ApplicationAccessNotPermittedError) {
+    return {
+      status: 403,
+      code: 'application_access_not_permitted',
+      message: 'Changing who can open the application needs the project administration permission.',
     };
   }
   // The logs read (MOTIR-12105).

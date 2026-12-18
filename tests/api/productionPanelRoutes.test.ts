@@ -27,10 +27,12 @@ vi.mock('@/lib/workspaces', async (importOriginal) => {
 const PANEL = '@/app/api/projects/[key]/repositories/[rowId]/production/route';
 const ROLLBACK = '@/app/api/projects/[key]/repositories/[rowId]/production/rollback/route';
 const IDLE = '@/app/api/projects/[key]/repositories/[rowId]/production/idle-policy/route';
+const ACCESS = '@/app/api/projects/[key]/repositories/[rowId]/production/access/route';
 const USAGE = '@/app/api/projects/[key]/repositories/[rowId]/production/usage/route';
 const { GET } = await import(PANEL);
 const { POST } = await import(ROLLBACK);
 const { GET: GET_IDLE, PUT: PUT_IDLE } = await import(IDLE);
+const { GET: GET_ACCESS, PUT: PUT_ACCESS } = await import(ACCESS);
 const { GET: GET_USAGE } = await import(USAGE);
 const { getHostingDeployPort, resetHostingFakes } = await import('@/lib/orchestrator/hosting');
 const { resetDatabaseFakes } = await import('@/lib/orchestrator/database');
@@ -744,5 +746,154 @@ describe('layering', () => {
     expect(usage.match(/productionUsageService\.\w+\(/g)).toHaveLength(1);
     const service = readFileSync('lib/services/productionPanelService.ts', 'utf8');
     expect(service).not.toMatch(/@\/lib\/db['/]|@\/lib\/repositories\//);
+  });
+});
+
+async function readAccess(key: string, rowId: string): Promise<Response> {
+  return GET_ACCESS(new Request(`${url(key, rowId)}/access`), params(key, rowId));
+}
+async function putAccess(key: string, rowId: string, body: unknown): Promise<Response> {
+  return PUT_ACCESS(
+    new Request(`${url(key, rowId)}/access`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    }),
+    params(key, rowId),
+  );
+}
+const storedAccess = (rowId: string) =>
+  adminDb.hostedApplication
+    .findUniqueOrThrow({ where: { projectRepositoryId: rowId } })
+    .then((a) => a.access);
+
+describe('…/production/access (MOTIR-12966)', () => {
+  it('reads members_only for a new application, read-only to a member and editable to an administrator', async () => {
+    const s = await setup();
+    const id = await repo(s.fx);
+    await release(id, 1);
+
+    s.asMember();
+    const asMember = await readAccess('ACME', id);
+    expect(asMember.status).toBe(200);
+    expect(await asMember.json()).toEqual({ access: 'members_only', editable: false });
+    s.asAdmin();
+    expect(await (await readAccess('ACME', id)).json()).toEqual({
+      access: 'members_only',
+      editable: true,
+    });
+  });
+
+  it('switches an administrator’s application to public and back, redeploying nothing', async () => {
+    const s = await setup();
+    const id = await repo(s.fx);
+    await release(id, 1);
+    const deploys = hosting().calls.filter((c) => c.operation === 'deploy').length;
+    s.asAdmin();
+
+    const pub = await putAccess('ACME', id, { access: 'public' });
+    expect(pub.status).toBe(200);
+    expect(await pub.json()).toEqual({ access: 'public', editable: true });
+    expect(await storedAccess(id)).toBe('public');
+    expect(await (await readAccess('ACME', id)).json()).toMatchObject({ access: 'public' });
+
+    const back = await putAccess('ACME', id, { access: 'members_only' });
+    expect(await back.json()).toEqual({ access: 'members_only', editable: true });
+    expect(await storedAccess(id)).toBe('members_only');
+    expect(hosting().calls.filter((c) => c.operation === 'deploy')).toHaveLength(deploys);
+  });
+
+  it('is 403 for a member, storing nothing', async () => {
+    const s = await setup();
+    const id = await repo(s.fx);
+    await release(id, 1);
+    s.asMember();
+
+    const res = await putAccess('ACME', id, { access: 'public' });
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('application_access_not_permitted');
+    expect(await storedAccess(id)).toBe('members_only');
+  });
+
+  it('is 400 for any value but members_only or public, storing nothing', async () => {
+    const s = await setup();
+    const id = await repo(s.fx);
+    await release(id, 1);
+    s.asAdmin();
+
+    for (const body of [
+      'not json',
+      [],
+      {},
+      { access: 'PUBLIC' },
+      { access: 'private' },
+      { access: null },
+    ]) {
+      const res = await putAccess('ACME', id, body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect((await res.json()).error.code).toBe('invalid_application_access');
+    }
+    expect(await storedAccess(id)).toBe('members_only');
+  });
+
+  it('is 409 no_application before production exists, answers null on read, and 404 for a customer repository', async () => {
+    const s = await setup();
+    const id = await repo(s.fx);
+    const customer = await repo(s.fx, 'api', 'organization');
+    s.asAdmin();
+
+    expect(await (await readAccess('ACME', id)).json()).toEqual({ access: null, editable: false });
+    const none = await putAccess('ACME', id, { access: 'public' });
+    expect(none.status).toBe(409);
+    expect((await none.json()).error.code).toBe('no_application');
+    for (const res of [
+      await readAccess('ACME', customer),
+      await putAccess('ACME', customer, { access: 'public' }),
+    ]) {
+      expect(res.status).toBe(404);
+      expect((await res.json()).error.code).toBe('repository_not_found');
+    }
+  });
+
+  it('rethrows an error it has no status for, so the framework answers 500', async () => {
+    const s = await setup();
+    const id = await repo(s.fx);
+    s.asAdmin();
+    const { productionPanelService } = await import('@/lib/services/productionPanelService');
+    vi.spyOn(productionPanelService, 'getAccess').mockRejectedValue(new Error('unexpected'));
+    vi.spyOn(productionPanelService, 'setAccess').mockRejectedValue(new Error('unexpected'));
+
+    await expect(readAccess('ACME', id)).rejects.toThrow('unexpected');
+    await expect(putAccess('ACME', id, { access: 'public' })).rejects.toThrow('unexpected');
+  });
+
+  it('is 404 to someone who cannot see the project, and 401 with no session', async () => {
+    const s = await setup();
+    const id = await repo(s.fx);
+    await release(id, 1);
+    const stranger = await usersService.createUser({
+      email: 'stranger@routes.test',
+      password: 'hunter2hunter2',
+      name: 'Stranger',
+    });
+    await workspacesService.addMember({ userId: stranger.id, workspaceId: s.fx.workspaceId });
+    await adminDb.project.update({
+      where: { id: s.fx.projectId },
+      data: { accessMode: 'members' },
+    });
+    ctxRef.current = { userId: stranger.id, workspaceId: s.fx.workspaceId };
+
+    for (const res of [
+      await readAccess('ACME', id),
+      await putAccess('ACME', id, { access: 'public' }),
+    ]) {
+      expect(res.status).toBe(404);
+    }
+    expect(await storedAccess(id)).toBe('members_only');
+
+    ctxRef.current = null;
+    expect((await readAccess('ACME', id)).status).toBe(401);
+    expect((await putAccess('ACME', id, { access: 'public' })).status).toBe(401);
   });
 });

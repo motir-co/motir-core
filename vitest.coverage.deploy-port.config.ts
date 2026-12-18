@@ -79,6 +79,10 @@ const MEASURED = [
   'lib/hosting/idlePolicy.ts',
   'lib/services/hostedIdlePolicyService.ts',
   'app/api/projects/\\[key\\]/repositories/\\[rowId\\]/production/idle-policy/route.ts',
+  // MOTIR-12966 — who may open an application, and its route.
+  'lib/hosting/applicationAccessRequest.ts',
+  'lib/services/hostedApplicationAccessService.ts',
+  'app/api/projects/\\[key\\]/repositories/\\[rowId\\]/production/access/route.ts',
   // Story MOTIR-9799 — MOTIR-12105's masked production logs read.
   'lib/hosting/logMasking.ts',
   'lib/hosting/productionLogQuery.ts',
@@ -202,6 +206,9 @@ export default defineConfig({
       'tests/hosting/hostedApplicationTeardown.test.ts',
       // MOTIR-12107 — the idle policy's service, and its errors in errors.ts.
       'tests/hosting/hostedIdlePolicyService.test.ts',
+      // MOTIR-12966 — who may open an application.
+      'tests/hosting/applicationAccessParse.test.ts',
+      'tests/hosting/hostedApplicationAccessService.test.ts',
       // MOTIR-12105 — the masked production logs read and its route.
       'tests/hosting/logMasking.test.ts',
       'tests/hosting/productionLogsService.test.ts',
