@@ -511,6 +511,10 @@ export const SPEC_COST_SECONDS: Readonly<Record<string, number>> = {
   // RE-MEASURE from the first green bulk artifact that includes it.
   'ai-planning-save-bar.spec.ts': 5.0,
   'ai-plan-generation.spec.ts': 10.0,
+  // MOTIR-12946 — ESTIMATED for its first main-lane run: one sign-up, a 404 and a
+  // link-absence check, the shape of `billing-selfhost.spec.ts` at 2.7. Replace it
+  // from the first green bulk artifact.
+  'api-keys-selfhost.spec.ts': 2.7,
   'api-tokens.spec.ts': 29.2,
   'appearance-sync.spec.ts': 7.0,
   'archive-flow.spec.ts': 14.7,
