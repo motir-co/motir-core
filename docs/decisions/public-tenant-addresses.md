@@ -8,7 +8,9 @@
   second paragraph and §4's one-project rule for an application host. **§8 is AMENDED
   2026-11-14 by its AMENDMENT 5** (only a workspace with a Motir repository may claim or
   rename its `motir.site` name, Story MOTIR-11283), which amends Amendment 3's claim rule. **§6 (Q5) is AMENDED 2026-10-28 — see
-  its AMENDMENT 1:** the `motir-marketing` Fly app it names no longer exists. It **closes** `public-surface-hosts.md`
+  its AMENDMENT 1:** the `motir-marketing` Fly app it names no longer exists. **§6 is AMENDED
+  again 2026-12-18 by its AMENDMENT 2** (Story MOTIR-11284), which names the Fly app that
+  replaces it: `motir-edge`. It **closes** `public-surface-hosts.md`
   §4's reversal condition (AMENDMENT 6 of that record, written by this card) and
   is the record `public-surface-hosts.md` §9 named as owning per-tenant and
   custom domains.
@@ -503,6 +505,53 @@ section put them on.**
 The adapter, the store, the lifecycle and the TXT-before-certificate rule of §5
 are unchanged; only their target moves, and the code comments that name
 `motir-marketing` describe the retired placement.
+
+### ⚠️ AMENDMENT 2 (2026-12-18, Epic MOTIR-4527 · Story MOTIR-11284 · MOTIR-12974) — `motir-edge` terminates `*.motir.site`: one wildcard and the apex certificate, cut once with DNS-01
+
+**This answers the question AMENDMENT 1 left open: which Fly app terminates
+`*.motir.site`.** It is the Fly app **`motir-edge`**, in the Fly organization
+**`motir-hosting`** — created with its dedicated IPv4 and IPv6 by MOTIR-10126 and
+made the TLS edge by MOTIR-9521.
+
+**What it amends.** The `motir-marketing` placement that §6's decision and
+AMENDMENT 1 named. That app is destroyed; nothing below is served from it.
+
+**What is not dropped.** The Fly REST certificates API driven per hostname (the
+three endpoints §6 pins), the TXT-before-certificate rule of §5, and §8's
+reserved-name tables and label grammar all stand unchanged. This amendment adds no
+reserved label, no grammar rule and no marker to §8.
+
+**The placement.**
+
+- **One wildcard certificate for `*.motir.site`** covers every tenant subdomain —
+  the bare `<label>.motir.site` host and every `<app>--<label>.motir.site` host
+  (§8 AMENDMENT 4) — so claiming a name still issues no certificate.
+- **One apex certificate for `motir.site`** is cut beside it, because a wildcard
+  does not cover the bare apex.
+- **Both are cut once on `motir-edge`, with the DNS-01 challenge**, through the
+  `_acme-challenge.motir.site` CNAME that Fly names. DNS-01 is the challenge §6
+  already named for a wildcard, and it lets the certificates exist before traffic
+  is directed at the app.
+
+**Where the records point.** `motir.site` and `*.motir.site` are **`A` and `AAAA`
+records at Spaceship** pointing at `motir-edge`'s **dedicated IPv4 and IPv6** — not
+a `CNAME` at the apex, which DNS does not allow beside the zone's other records.
+The addresses are **read from the platform at provisioning, not hardcoded** in this
+record or in code.
+
+**What it settles from AMENDMENT 1.** The same app, `motir-edge`, also holds the
+per-hostname customer-domain certificates AMENDMENT 1 asked about together with
+`*.motir.site`; no customer-domain rule changes. For §10's configuration table,
+which is left as written (original text is preserved, as every amendment here
+does), the **`FLY_CERTS_APP` value and the scope of the `FLY_CERTS_TOKEN` now name
+`motir-edge`** instead of `motir-marketing`.
+
+**What this amendment does not decide.** The host contract's answers and the
+serving arm for `motir.site`, the edge's own code, the platform provisioning and
+its readings (whether a certificate is issued or a record exists is recorded on the
+provisioning cards of Story MOTIR-11284, not here), every customer-domain rule, and
+§8's reserved names. It is a record only: it requests no certificate and creates no
+DNS record.
 
 ## §7 — Q6: the canonical rule
 
