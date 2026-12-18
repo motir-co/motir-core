@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { withPlanningOverlay } from '@/lib/planning/launcher';
 import { renderWithIntl } from '../helpers/renderWithIntl';
+import { clearToastTimersAfterEach } from '../helpers/toastTimers';
 import { ToastProvider } from '@/components/ui/Toast';
 import {
   AiPlanningSettingsEditor,
@@ -169,6 +170,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+clearToastTimersAfterEach();
 
 describe('AiPlanningSettingsEditor — the four cards', () => {
   it('renders auto-plan, AI sprint planning, planner and planning mistakes, with the explanation toggle SURFACED here', () => {
