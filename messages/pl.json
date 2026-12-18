@@ -19556,6 +19556,42 @@
         "errNotAvailable": "Klucze API nie są dostępne w tym wdrożeniu. Nic się nie zmieniło.",
         "errFailed": "Klucz nie został unieważniony. Nic się nie zmieniło. Spróbuj ponownie."
       }
+    },
+    "usage": {
+      "title": "Użycie",
+      "range": {
+        "startLabel": "Data początkowa",
+        "endLabel": "Data końcowa",
+        "apply": "Zastosuj",
+        "applying": "Wczytywanie…",
+        "help": "Całe dni UTC, obie daty włącznie. Otwiera się na ostatnich 30 dniach, tym samym oknie co lista kluczy.",
+        "invalid": "Wpisz datę początkową i końcową.",
+        "tooLong": "Zakres może obejmować najwyżej 366 dni.",
+        "startAfterEnd": "Data początkowa musi być równa dacie końcowej lub wcześniejsza.",
+        "endInFuture": "Data końcowa nie może być późniejsza niż dzisiaj."
+      },
+      "loading": "Wczytywanie użycia",
+      "emptyTitle": "Brak użycia w tym zakresie",
+      "emptyDescription": "Wywołania wykonane Twoimi kluczami w tych dniach pojawią się tutaj.",
+      "unavailableTitle": "Użycie jest teraz niedostępne",
+      "unavailableDescription": "W tej chwili nie można odczytać wydatków, więc nie pokazujemy niczego zamiast 0,00 USD. Twoje klucze nadal działają.",
+      "errorTitle": "Nie udało się wczytać użycia",
+      "errorDescription": "Wystąpił błąd odczytu, użycie nie jest zerowe. Spróbuj ponownie.",
+      "retry": "Spróbuj ponownie",
+      "refused": {
+        "forbidden": "Tylko właściciele i administratorzy organizacji mogą zobaczyć użycie.",
+        "suspended": "Ta organizacja jest zawieszona, więc użycie nie jest pokazywane.",
+        "unavailable": "Użycie nie jest dostępne w tym wdrożeniu."
+      },
+      "perKey": "Wydatki na klucz",
+      "perModel": "Wydatki na model",
+      "colKey": "Klucz",
+      "colModel": "Model",
+      "colCalls": "Wywołania",
+      "colSpend": "Wydatki",
+      "total": "Razem",
+      "revokedKeyLabel": "Klucz {id}",
+      "revokedPill": "Unieważniony"
     }
   }
 }

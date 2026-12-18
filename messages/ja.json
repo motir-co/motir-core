@@ -19553,6 +19553,42 @@
         "errNotAvailable": "このデプロイではAPIキーを利用できません。何も変更されていません。",
         "errFailed": "キーは無効化されませんでした。何も変更されていません。もう一度お試しください。"
       }
+    },
+    "usage": {
+      "title": "利用状況",
+      "range": {
+        "startLabel": "開始日",
+        "endLabel": "終了日",
+        "apply": "適用",
+        "applying": "読み込み中…",
+        "help": "UTCの日単位で、両端の日を含みます。初期表示は直近30日間で、キー一覧と同じ期間です。",
+        "invalid": "開始日と終了日の両方を入力してください。",
+        "tooLong": "期間は最大366日までです。",
+        "startAfterEnd": "開始日は終了日以前にしてください。",
+        "endInFuture": "終了日は今日より後にできません。"
+      },
+      "loading": "利用状況を読み込み中",
+      "emptyTitle": "この期間の利用はありません",
+      "emptyDescription": "この期間にキーで行われた呼び出しがここに表示されます。",
+      "unavailableTitle": "利用状況は現在利用できません",
+      "unavailableDescription": "現在は利用額を取得できないため、0.00ドルではなく何も表示していません。キーは引き続き使えます。",
+      "errorTitle": "利用状況を読み込めませんでした",
+      "errorDescription": "読み込み中にエラーが発生しました。利用がゼロなのではありません。もう一度お試しください。",
+      "retry": "再試行",
+      "refused": {
+        "forbidden": "利用状況を確認できるのは組織のオーナーと管理者のみです。",
+        "suspended": "この組織は停止されているため、利用状況は表示されません。",
+        "unavailable": "このデプロイでは利用状況を利用できません。"
+      },
+      "perKey": "キーごとの利用額",
+      "perModel": "モデルごとの利用額",
+      "colKey": "キー",
+      "colModel": "モデル",
+      "colCalls": "呼び出し回数",
+      "colSpend": "利用額",
+      "total": "合計",
+      "revokedKeyLabel": "キー {id}",
+      "revokedPill": "無効化済み"
     }
   }
 }

@@ -19556,6 +19556,42 @@
         "errNotAvailable": "Le chiavi API non sono disponibili in questa distribuzione. Non è cambiato nulla.",
         "errFailed": "La chiave non è stata revocata. Non è cambiato nulla. Riprova."
       }
+    },
+    "usage": {
+      "title": "Utilizzo",
+      "range": {
+        "startLabel": "Data di inizio",
+        "endLabel": "Data di fine",
+        "apply": "Applica",
+        "applying": "Caricamento…",
+        "help": "Giorni UTC interi, estremi inclusi. Si apre sugli ultimi 30 giorni, la stessa finestra dell’elenco delle chiavi.",
+        "invalid": "Inserisci una data di inizio e una di fine.",
+        "tooLong": "Un intervallo può coprire al massimo 366 giorni.",
+        "startAfterEnd": "La data di inizio deve essere uguale o precedente alla data di fine.",
+        "endInFuture": "La data di fine non può essere successiva a oggi."
+      },
+      "loading": "Caricamento dell’utilizzo",
+      "emptyTitle": "Nessun utilizzo in questo intervallo",
+      "emptyDescription": "Le chiamate effettuate con le tue chiavi in queste date compariranno qui.",
+      "unavailableTitle": "L’utilizzo non è disponibile al momento",
+      "unavailableDescription": "Al momento non è possibile leggere la spesa, quindi non viene mostrato nulla anziché 0,00 $. Le tue chiavi funzionano ancora.",
+      "errorTitle": "Impossibile caricare l’utilizzo",
+      "errorDescription": "Si è verificato un errore durante la lettura, non è un utilizzo pari a zero. Riprova.",
+      "retry": "Riprova",
+      "refused": {
+        "forbidden": "Solo i proprietari e gli amministratori dell’organizzazione possono vedere l’utilizzo.",
+        "suspended": "Questa organizzazione è sospesa, quindi l’utilizzo non viene mostrato.",
+        "unavailable": "L’utilizzo non è disponibile in questa distribuzione."
+      },
+      "perKey": "Spesa per chiave",
+      "perModel": "Spesa per modello",
+      "colKey": "Chiave",
+      "colModel": "Modello",
+      "colCalls": "Chiamate",
+      "colSpend": "Spesa",
+      "total": "Totale",
+      "revokedKeyLabel": "Chiave {id}",
+      "revokedPill": "Revocata"
     }
   }
 }

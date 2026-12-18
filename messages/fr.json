@@ -19556,6 +19556,42 @@
         "errNotAvailable": "Les clés d’API ne sont pas disponibles sur ce déploiement. Rien n’a changé.",
         "errFailed": "La clé n’a pas été révoquée. Rien n’a changé. Réessayez."
       }
+    },
+    "usage": {
+      "title": "Utilisation",
+      "range": {
+        "startLabel": "Date de début",
+        "endLabel": "Date de fin",
+        "apply": "Appliquer",
+        "applying": "Chargement…",
+        "help": "Jours UTC entiers, bornes incluses. S’ouvre sur les 30 derniers jours, la même fenêtre que la liste des clés.",
+        "invalid": "Saisissez une date de début et une date de fin.",
+        "tooLong": "Une période peut couvrir 366 jours au maximum.",
+        "startAfterEnd": "La date de début doit être antérieure ou égale à la date de fin.",
+        "endInFuture": "La date de fin ne peut pas être postérieure à aujourd’hui."
+      },
+      "loading": "Chargement de l’utilisation",
+      "emptyTitle": "Aucune utilisation sur cette période",
+      "emptyDescription": "Les appels effectués avec vos clés à ces dates apparaîtront ici.",
+      "unavailableTitle": "L’utilisation n’est pas disponible pour le moment",
+      "unavailableDescription": "Les dépenses ne peuvent pas être lues pour le moment ; rien n’est donc affiché plutôt que 0,00 $. Vos clés fonctionnent toujours.",
+      "errorTitle": "L’utilisation n’a pas pu être chargée",
+      "errorDescription": "Une erreur s’est produite à la lecture, ce n’est pas une utilisation nulle. Réessayez.",
+      "retry": "Réessayer",
+      "refused": {
+        "forbidden": "Seuls les propriétaires et les administrateurs de l’organisation peuvent voir l’utilisation.",
+        "suspended": "Cette organisation est suspendue ; l’utilisation n’est donc pas affichée.",
+        "unavailable": "L’utilisation n’est pas disponible sur ce déploiement."
+      },
+      "perKey": "Dépenses par clé",
+      "perModel": "Dépenses par modèle",
+      "colKey": "Clé",
+      "colModel": "Modèle",
+      "colCalls": "Appels",
+      "colSpend": "Dépenses",
+      "total": "Total",
+      "revokedKeyLabel": "Clé {id}",
+      "revokedPill": "Révoquée"
     }
   }
 }

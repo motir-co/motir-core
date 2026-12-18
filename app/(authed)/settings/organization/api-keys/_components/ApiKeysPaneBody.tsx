@@ -9,6 +9,8 @@ import { ApiBalanceSection } from './ApiBalanceSection';
 import { BuyApiBalanceForm } from './BuyApiBalanceForm';
 import { Notice } from './Notice';
 import { KeysSection } from './keys/KeysSection';
+import { SelfServeUsageSection } from './SelfServeUsageSection';
+import { defaultUsageRange } from './usageWindow';
 import { SettingsPaneFrame } from '@/components/settings/SettingsPaneFrame';
 import { PURCHASES_MAX } from './apiKeysRoute';
 
@@ -71,6 +73,7 @@ export async function ApiKeysPaneBody({
       <Suspense fallback={<SettingsPaneFrame />}>
         <KeysSection organizationId={organizationId} actorUserId={actorUserId} />
       </Suspense>
+      <SelfServeUsageSection initialRange={defaultUsageRange(new Date())} />
     </div>
   );
 }

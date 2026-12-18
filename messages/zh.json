@@ -19547,6 +19547,42 @@
         "errNotAvailable": "此部署不提供 API 密钥。没有任何变化。",
         "errFailed": "密钥未被撤销。没有任何变化。请重试。"
       }
+    },
+    "usage": {
+      "title": "用量",
+      "range": {
+        "startLabel": "开始日期",
+        "endLabel": "结束日期",
+        "apply": "应用",
+        "applying": "正在加载…",
+        "help": "按完整的 UTC 日计算，包含首尾两天。默认显示最近 30 天，与密钥列表的时间范围相同。",
+        "invalid": "请输入开始日期和结束日期。",
+        "tooLong": "时间范围最多可覆盖 366 天。",
+        "startAfterEnd": "开始日期必须不晚于结束日期。",
+        "endInFuture": "结束日期不能晚于今天。"
+      },
+      "loading": "正在加载用量",
+      "emptyTitle": "此时间范围内没有用量",
+      "emptyDescription": "在这些日期内使用您的密钥发起的调用将显示在这里。",
+      "unavailableTitle": "用量暂时不可用",
+      "unavailableDescription": "目前无法读取支出，因此不显示任何内容，而不是 $0.00。您的密钥仍可正常使用。",
+      "errorTitle": "无法加载用量",
+      "errorDescription": "读取时出错，并不是用量为零。请重试。",
+      "retry": "重试",
+      "refused": {
+        "forbidden": "只有组织所有者和管理员可以查看用量。",
+        "suspended": "此组织已被暂停，因此不显示用量。",
+        "unavailable": "此部署不提供用量。"
+      },
+      "perKey": "按密钥统计的支出",
+      "perModel": "按模型统计的支出",
+      "colKey": "密钥",
+      "colModel": "模型",
+      "colCalls": "调用次数",
+      "colSpend": "支出",
+      "total": "合计",
+      "revokedKeyLabel": "密钥 {id}",
+      "revokedPill": "已撤销"
     }
   }
 }

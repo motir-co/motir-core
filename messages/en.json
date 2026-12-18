@@ -19553,6 +19553,42 @@
         "errNotAvailable": "API keys aren’t available on this deployment. Nothing changed.",
         "errFailed": "The key wasn’t revoked. Nothing changed. Try again."
       }
+    },
+    "usage": {
+      "title": "Usage",
+      "range": {
+        "startLabel": "Start date",
+        "endLabel": "End date",
+        "apply": "Apply",
+        "applying": "Loading…",
+        "help": "Whole UTC days, both included. Opens on the last 30 days, the same window as the key list.",
+        "invalid": "Enter both a start date and an end date.",
+        "tooLong": "A range can cover at most 366 days.",
+        "startAfterEnd": "The start date must be on or before the end date.",
+        "endInFuture": "The end date can’t be after today."
+      },
+      "loading": "Loading usage",
+      "emptyTitle": "No usage in this range",
+      "emptyDescription": "Calls made with your keys in these dates will appear here.",
+      "unavailableTitle": "Usage isn’t available right now",
+      "unavailableDescription": "Spend can’t be read at the moment, so nothing is shown rather than $0.00. Your keys still work.",
+      "errorTitle": "Usage couldn’t be loaded",
+      "errorDescription": "This is a problem reading it, not zero usage. Try again.",
+      "retry": "Try again",
+      "refused": {
+        "forbidden": "Only organization owners and admins can see usage.",
+        "suspended": "This organization is suspended, so usage isn’t shown.",
+        "unavailable": "Usage isn’t available on this deployment."
+      },
+      "perKey": "Spend per key",
+      "perModel": "Spend per model",
+      "colKey": "Key",
+      "colModel": "Model",
+      "colCalls": "Calls",
+      "colSpend": "Spend",
+      "total": "Total",
+      "revokedKeyLabel": "Key {id}",
+      "revokedPill": "Revoked"
     }
   }
 }

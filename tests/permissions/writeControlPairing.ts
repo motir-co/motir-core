@@ -215,6 +215,9 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
     kind: 'role',
     role: 'org:owner-or-admin',
   },
+  // The usage view (MOTIR-12942): a READ — it settles the org from the session and
+  // the shared service refuses anyone without the billing right.
+  'settings/organization/api-keys/usageActions.ts#loadSelfServeUsage': READ,
   'settings/organization/fleet/actions.ts#cancelHostedRunAction': {
     kind: 'role',
     role: 'org:owner-or-admin',

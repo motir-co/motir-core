@@ -19556,6 +19556,42 @@
         "errNotAvailable": "Las claves de API no están disponibles en este despliegue. No cambió nada.",
         "errFailed": "No se revocó la clave. No cambió nada. Inténtalo de nuevo."
       }
+    },
+    "usage": {
+      "title": "Uso",
+      "range": {
+        "startLabel": "Fecha de inicio",
+        "endLabel": "Fecha de fin",
+        "apply": "Aplicar",
+        "applying": "Cargando…",
+        "help": "Días UTC completos, ambos incluidos. Se abre con los últimos 30 días, la misma ventana que la lista de claves.",
+        "invalid": "Introduce una fecha de inicio y una de fin.",
+        "tooLong": "Un rango puede abarcar como máximo 366 días.",
+        "startAfterEnd": "La fecha de inicio debe ser igual o anterior a la de fin.",
+        "endInFuture": "La fecha de fin no puede ser posterior a hoy."
+      },
+      "loading": "Cargando el uso",
+      "emptyTitle": "No hay uso en este rango",
+      "emptyDescription": "Las llamadas hechas con tus claves en estas fechas aparecerán aquí.",
+      "unavailableTitle": "El uso no está disponible ahora",
+      "unavailableDescription": "No se puede leer el gasto en este momento, así que no se muestra nada en lugar de $0,00. Tus claves siguen funcionando.",
+      "errorTitle": "No se pudo cargar el uso",
+      "errorDescription": "Hubo un error al leerlo; no es un uso de cero. Inténtalo de nuevo.",
+      "retry": "Reintentar",
+      "refused": {
+        "forbidden": "Solo los propietarios y administradores de la organización pueden ver el uso.",
+        "suspended": "Esta organización está suspendida, así que no se muestra el uso.",
+        "unavailable": "El uso no está disponible en este despliegue."
+      },
+      "perKey": "Gasto por clave",
+      "perModel": "Gasto por modelo",
+      "colKey": "Clave",
+      "colModel": "Modelo",
+      "colCalls": "Llamadas",
+      "colSpend": "Gasto",
+      "total": "Total",
+      "revokedKeyLabel": "Clave {id}",
+      "revokedPill": "Revocada"
     }
   }
 }

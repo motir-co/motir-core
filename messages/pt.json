@@ -19556,6 +19556,42 @@
         "errNotAvailable": "As chaves de API não estão disponíveis nesta implantação. Nada mudou.",
         "errFailed": "A chave não foi revogada. Nada mudou. Tente de novo."
       }
+    },
+    "usage": {
+      "title": "Uso",
+      "range": {
+        "startLabel": "Data de início",
+        "endLabel": "Data de fim",
+        "apply": "Aplicar",
+        "applying": "Carregando…",
+        "help": "Dias UTC inteiros, ambos incluídos. Abre nos últimos 30 dias, a mesma janela da lista de chaves.",
+        "invalid": "Informe uma data de início e uma de fim.",
+        "tooLong": "Um intervalo pode abranger no máximo 366 dias.",
+        "startAfterEnd": "A data de início deve ser igual ou anterior à data de fim.",
+        "endInFuture": "A data de fim não pode ser posterior a hoje."
+      },
+      "loading": "Carregando o uso",
+      "emptyTitle": "Nenhum uso neste intervalo",
+      "emptyDescription": "As chamadas feitas com suas chaves nestas datas aparecerão aqui.",
+      "unavailableTitle": "O uso não está disponível agora",
+      "unavailableDescription": "Não é possível ler os gastos neste momento, então nada é mostrado em vez de US$ 0,00. Suas chaves continuam funcionando.",
+      "errorTitle": "Não foi possível carregar o uso",
+      "errorDescription": "Houve um erro ao lê-lo; o uso não é zero. Tente de novo.",
+      "retry": "Tentar de novo",
+      "refused": {
+        "forbidden": "Somente proprietários e administradores da organização podem ver o uso.",
+        "suspended": "Esta organização está suspensa, então o uso não é mostrado.",
+        "unavailable": "O uso não está disponível nesta implantação."
+      },
+      "perKey": "Gastos por chave",
+      "perModel": "Gastos por modelo",
+      "colKey": "Chave",
+      "colModel": "Modelo",
+      "colCalls": "Chamadas",
+      "colSpend": "Gastos",
+      "total": "Total",
+      "revokedKeyLabel": "Chave {id}",
+      "revokedPill": "Revogada"
     }
   }
 }

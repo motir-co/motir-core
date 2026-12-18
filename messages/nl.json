@@ -19556,6 +19556,42 @@
         "errNotAvailable": "API-sleutels zijn niet beschikbaar in deze implementatie. Er is niets veranderd.",
         "errFailed": "De sleutel is niet ingetrokken. Er is niets veranderd. Probeer het opnieuw."
       }
+    },
+    "usage": {
+      "title": "Gebruik",
+      "range": {
+        "startLabel": "Startdatum",
+        "endLabel": "Einddatum",
+        "apply": "Toepassen",
+        "applying": "Laden…",
+        "help": "Hele UTC-dagen, beide inbegrepen. Opent met de laatste 30 dagen, hetzelfde venster als de sleutellijst.",
+        "invalid": "Voer een startdatum en een einddatum in.",
+        "tooLong": "Een bereik kan maximaal 366 dagen beslaan.",
+        "startAfterEnd": "De startdatum moet op of vóór de einddatum liggen.",
+        "endInFuture": "De einddatum mag niet na vandaag liggen."
+      },
+      "loading": "Gebruik laden",
+      "emptyTitle": "Geen gebruik in dit bereik",
+      "emptyDescription": "Aanroepen met je sleutels op deze data verschijnen hier.",
+      "unavailableTitle": "Gebruik is nu niet beschikbaar",
+      "unavailableDescription": "De uitgaven kunnen op dit moment niet worden gelezen, dus er wordt niets getoond in plaats van $ 0,00. Je sleutels werken nog steeds.",
+      "errorTitle": "Het gebruik kon niet worden geladen",
+      "errorDescription": "Er ging iets mis bij het lezen; het gebruik is niet nul. Probeer het opnieuw.",
+      "retry": "Opnieuw proberen",
+      "refused": {
+        "forbidden": "Alleen eigenaren en beheerders van de organisatie kunnen het gebruik zien.",
+        "suspended": "Deze organisatie is opgeschort, dus het gebruik wordt niet getoond.",
+        "unavailable": "Gebruik is niet beschikbaar in deze implementatie."
+      },
+      "perKey": "Uitgaven per sleutel",
+      "perModel": "Uitgaven per model",
+      "colKey": "Sleutel",
+      "colModel": "Model",
+      "colCalls": "Aanroepen",
+      "colSpend": "Uitgaven",
+      "total": "Totaal",
+      "revokedKeyLabel": "Sleutel {id}",
+      "revokedPill": "Ingetrokken"
     }
   }
 }

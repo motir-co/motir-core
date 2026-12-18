@@ -19556,6 +19556,42 @@
         "errNotAvailable": "API-Schlüssel sind in dieser Bereitstellung nicht verfügbar. Es hat sich nichts geändert.",
         "errFailed": "Der Schlüssel wurde nicht widerrufen. Es hat sich nichts geändert. Versuchen Sie es erneut."
       }
+    },
+    "usage": {
+      "title": "Nutzung",
+      "range": {
+        "startLabel": "Startdatum",
+        "endLabel": "Enddatum",
+        "apply": "Anwenden",
+        "applying": "Wird geladen…",
+        "help": "Ganze UTC-Tage, beide eingeschlossen. Startet mit den letzten 30 Tagen, dem gleichen Zeitraum wie die Schlüsselliste.",
+        "invalid": "Geben Sie ein Start- und ein Enddatum ein.",
+        "tooLong": "Ein Zeitraum darf höchstens 366 Tage umfassen.",
+        "startAfterEnd": "Das Startdatum muss am oder vor dem Enddatum liegen.",
+        "endInFuture": "Das Enddatum darf nicht nach heute liegen."
+      },
+      "loading": "Nutzung wird geladen",
+      "emptyTitle": "Keine Nutzung in diesem Zeitraum",
+      "emptyDescription": "Aufrufe mit Ihren Schlüsseln in diesen Tagen erscheinen hier.",
+      "unavailableTitle": "Die Nutzung ist gerade nicht verfügbar",
+      "unavailableDescription": "Die Ausgaben können im Moment nicht gelesen werden, daher wird nichts statt 0,00 $ angezeigt. Ihre Schlüssel funktionieren weiterhin.",
+      "errorTitle": "Die Nutzung konnte nicht geladen werden",
+      "errorDescription": "Beim Lesen ist ein Fehler aufgetreten, es gibt keine Nutzung von null. Versuchen Sie es erneut.",
+      "retry": "Erneut versuchen",
+      "refused": {
+        "forbidden": "Nur Inhaber und Admins der Organisation können die Nutzung sehen.",
+        "suspended": "Diese Organisation ist gesperrt, daher wird die Nutzung nicht angezeigt.",
+        "unavailable": "Die Nutzung ist in dieser Bereitstellung nicht verfügbar."
+      },
+      "perKey": "Ausgaben pro Schlüssel",
+      "perModel": "Ausgaben pro Modell",
+      "colKey": "Schlüssel",
+      "colModel": "Modell",
+      "colCalls": "Aufrufe",
+      "colSpend": "Ausgaben",
+      "total": "Gesamt",
+      "revokedKeyLabel": "Schlüssel {id}",
+      "revokedPill": "Widerrufen"
     }
   }
 }
