@@ -467,7 +467,8 @@ describe('the repositories', () => {
       currentReleaseId: null,
       productionAddress: 'shop-app--acme.motir.site',
       state: 'live',
-      access: null,
+      // MOTIR-12966: the stored column, `members_only` for a new application.
+      access: 'members_only',
     });
     expect(
       await withSystemContext((tx) => hostedApplicationRepository.findForHostContract('gone', tx)),

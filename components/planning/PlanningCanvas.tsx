@@ -232,6 +232,22 @@ export interface PlanningCanvasProps {
    * ⚠️ Absent or `null`, the rendered DOM is what it was before this prop existed.
    */
   nodeHighlights?: ReadonlyMap<string, NodeHighlight> | null;
+  /**
+   * KEEP EVERY CARD IN VIEW (MOTIR-12970) — while true, each time the set of
+   * cards or their positions changes the view is refitted to the WHOLE level
+   * (down to `MIN_SCALE`), smoothly (at once under reduced motion). The opening
+   * view is left as the arrival chose it: the first refit waits for a change
+   * after it. The canvas's own moves (the arrival, a follow, this refit) never
+   * count as the person's. Absent / false → today's once-only fit, byte for byte.
+   */
+  autoFit?: boolean;
+  /**
+   * The PERSON took the view — a wheel / trackpad zoom, the − / + buttons, the
+   * keyboard, fit to view, or a pan (a pan counts: the next refit would undo it).
+   * Not called for the canvas's own moves, and not for a press that selects a card.
+   * The host turns `autoFit` off for the rest of the plan's generation.
+   */
+  onViewTaken?: () => void;
   className?: string;
 }
 
@@ -530,6 +546,8 @@ export function PlanningCanvas({
   animateInitial = false,
   nodeCues = null,
   nodeHighlights = null,
+  autoFit = false,
+  onViewTaken,
   className,
 }: PlanningCanvasProps) {
   const t = useTranslations('roadmap.canvas');
@@ -541,6 +559,24 @@ export function PlanningCanvas({
   const nodeEls = useRef<Map<string, HTMLElement>>(new Map());
   const gesture = useRef<Gesture | null>(null);
   const didFit = useRef(false);
+  // AUTO-FIT (MOTIR-12970): the cards' positions when the arrival chose its view
+  // (the refit waits for a change after it), whether a change has been seen, and
+  // whether the last view change was the canvas's own refit (so it glides).
+  const arrivalKey = useRef<string | null>(null);
+  const refitArmed = useRef(false);
+  const [gliding, setGliding] = useState<number | null>(null);
+  const onViewTakenRef = useRef(onViewTaken);
+  useEffect(() => {
+    onViewTakenRef.current = onViewTaken;
+  }, [onViewTaken]);
+  const viewTaken = () => {
+    setGliding(null);
+    onViewTakenRef.current?.();
+  };
+  const viewTakenRef = useRef(viewTaken);
+  useEffect(() => {
+    viewTakenRef.current = viewTaken;
+  });
   // Unique marker ids (a doc-global `<marker>` id collides across canvas instances).
   const mId = useId().replace(/:/g, '');
 
@@ -800,6 +836,14 @@ export function PlanningCanvas({
     return () => ro.disconnect();
   }, [nodes]);
 
+  // The cards' ids and cells — what "the level changed" means to the auto-fit.
+  const positionsKey = nodes
+    .map((n) => {
+      const r = rectOf(n);
+      return `${n.id}:${r.x}:${r.y}`;
+    })
+    .join('|');
+
   // ── fit-to-view ONCE, when the viewport first has a size (RO callback) ──
   useEffect(() => {
     const vp = vpRef.current;
@@ -809,12 +853,45 @@ export function PlanningCanvas({
       const r = vp.getBoundingClientRect();
       if (r.width === 0) return;
       didFit.current = true;
+      arrivalKey.current = positionsKey;
       setView(computeArrival(r.width, r.height));
     });
     ro.observe(vp);
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes]);
+
+  // ── auto-fit (MOTIR-12970): refit the whole level when its cards change ──
+  // Triggered by the cards' ids and positions (what "the level changed" means),
+  // fitted to their measured boxes. Skipped until the arrival has drawn, and for
+  // the arrival's own cards: an opening centred on a card keeps its view until the
+  // first card laid after it moves the bounds.
+  const rectsKey = nodes
+    .map((n) => {
+      const r = rectOf(n);
+      return `${n.id}:${r.x}:${r.y}:${r.w}:${r.h}`;
+    })
+    .join('|');
+  useEffect(() => {
+    if (!autoFit || nodes.length === 0 || !didFit.current) return;
+    if (!refitArmed.current) {
+      if (arrivalKey.current === positionsKey) return;
+      refitArmed.current = true;
+    }
+    const vp = vpRef.current;
+    if (!vp) return;
+    const r = vp.getBoundingClientRect();
+    if (r.width === 0) return;
+    setGliding(prefersReducedMotion() ? null : durations().base);
+    setView(computeFit(r.width, r.height));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoFit, rectsKey]);
+  // The glide is the refit's alone: it ends with it, so a later focus pan is not eased.
+  useEffect(() => {
+    if (gliding === null) return;
+    const timer = setTimeout(() => setGliding(null), gliding + 60);
+    return () => clearTimeout(timer);
+  }, [gliding, view]);
 
   // ── search-to-focus: pan the requested node to the viewport centre ──
   // Keyed on `focusNonce` so a repeat focus of the same node re-centres it. The scale
@@ -844,6 +921,7 @@ export function PlanningCanvas({
       e.preventDefault();
       const r = vp.getBoundingClientRect();
       const factor = e.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP;
+      viewTakenRef.current();
       setView((v) => zoomToward(v, factor, e.clientX - r.left, e.clientY - r.top));
     };
     vp.addEventListener('wheel', onWheel, { passive: false });
@@ -890,6 +968,7 @@ export function PlanningCanvas({
         Math.abs(e.clientX - g.sx) > ACTIVATE_SLOP ||
         Math.abs(e.clientY - g.sy) > ACTIVATE_SLOP
       ) {
+        if (!g.moved) viewTaken();
         g.moved = true;
       }
       setView((v) => ({ ...v, tx: g.tx + (e.clientX - g.sx), ty: g.ty + (e.clientY - g.sy) }));
@@ -929,11 +1008,13 @@ export function PlanningCanvas({
   function zoomCentred(factor: number) {
     const r = vpRef.current?.getBoundingClientRect();
     if (!r) return;
+    viewTaken();
     setView((v) => zoomToward(v, factor, r.width / 2, r.height / 2));
   }
   function doFit() {
     const r = vpRef.current?.getBoundingClientRect();
     if (!r) return;
+    viewTaken();
     setView(computeFit(r.width, r.height));
   }
   function onKeyDown(e: RKeyboardEvent<HTMLDivElement>) {
@@ -950,6 +1031,7 @@ export function PlanningCanvas({
       e.preventDefault();
       const dx = e.key === 'ArrowLeft' ? PAN_KEY_STEP : e.key === 'ArrowRight' ? -PAN_KEY_STEP : 0;
       const dy = e.key === 'ArrowUp' ? PAN_KEY_STEP : e.key === 'ArrowDown' ? -PAN_KEY_STEP : 0;
+      viewTaken();
       setView((v) => ({ ...v, tx: v.tx + dx, ty: v.ty + dy }));
     }
   }
@@ -1034,6 +1116,7 @@ export function PlanningCanvas({
   const worldTransform = {
     transform: `translate(${view.tx}px, ${view.ty}px) scale(${view.scale})`,
     transformOrigin: '0 0' as const,
+    ...(gliding !== null ? { transition: `transform ${gliding}ms ease-out` } : {}),
   };
 
   return (

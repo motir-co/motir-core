@@ -1,6 +1,7 @@
 import 'server-only';
 import { withWorkspaceContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
+import { migrateOnboardingRepository } from '@/lib/repositories/migrateOnboardingRepository';
 import { resolveOrganizationId } from '@/lib/github/resolveOrganizationId';
 import { githubInstallationService } from '@/lib/services/githubInstallationService';
 import { resolveProjectCodeContext } from '@/lib/ai/codeContext';
@@ -106,15 +107,23 @@ export async function readOnboardingSubstrate(
 /**
  * The connection half.
  *
- * ⚠️ A PROJECT WITH ESTABLISHED REPOSITORIES READS ITS OWN SET (MOTIR-12922) —
- * `resolveProjectCodeContext`, the very set the planner is given, so the banner,
- * the poll and the verdict all talk about the same repositories. The
- * organisation-wide read named repositories the project does not have, and it
- * never contained a Motir-hosted repository (behind the shared provisioning
- * installation, whose organisation is NULL), so the poll could not see that index
- * land. A project with NO established repository keeps the organisation-wide
- * read (MOTIR-8481): onboarding must still see code connected from a sibling
- * workspace. The organisation is derived from the WORKSPACE row, never from a
+ * ⚠️ A PROJECT READS ITS OWN SET (MOTIR-12922) — `resolveProjectCodeContext`, the
+ * very set the planner is given, so the banner, the poll and the verdict all talk
+ * about the same repositories. The organisation-wide read named repositories the
+ * project does not have, and it never contained a Motir-hosted repository (behind
+ * the shared provisioning installation, whose organisation is NULL), so the poll
+ * could not see that index land.
+ *
+ * ⚠️ THE ORGANISATION'S SET COUNTS ONLY DURING AN ACTIVE IMPORT RUN (MOTIR-12964).
+ * MOTIR-8481 let a project with no repository of its own read the organisation's,
+ * so onboarding still sees code connected from a sibling workspace. That was only
+ * ever right for a person who is IMPORTING: an organisation having code says
+ * nothing about whether THIS project does, and applied to an empty project it made
+ * the reading screen list repositories the project does not have and sent "Set up
+ * my project" into the import flow. So a project with no repository and no active
+ * import run has an empty substrate. The import flow's own Connect and Index steps
+ * read the organisation's set themselves (`migrateOnboardingService`) and are
+ * unaffected. The organisation is derived from the WORKSPACE row, never from a
  * request.
  */
 async function resolveConnectedRepos(
@@ -127,6 +136,10 @@ async function resolveConnectedRepos(
     projectId,
   });
   if (own) return own;
+  const run = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+    migrateOnboardingRepository.findByProjectId(projectId, ctx.workspaceId, tx),
+  );
+  if (run?.status !== 'active') return null;
   const organizationId = await withWorkspaceContext(
     { userId: ctx.userId, workspaceId: ctx.workspaceId },
     (tx) => resolveOrganizationId(ctx.workspaceId, tx),

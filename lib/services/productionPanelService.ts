@@ -1,4 +1,5 @@
 import type { HostedReleaseDto } from '@/lib/dto/hostedApplications';
+import type { ApplicationAccessDto } from '@/lib/dto/applicationAccess';
 import type { IdlePolicyDto } from '@/lib/dto/idlePolicy';
 import type { HostedApplicationDto } from '@/lib/dto/hostedApplications';
 import type { ProductionHandoverDto, ProductionPanelDto } from '@/lib/dto/productionPanel';
@@ -7,6 +8,7 @@ import { decodeReleaseCursor, encodeReleaseCursor } from '@/lib/hosting/releaseC
 import { ProjectRepoNotFoundError } from '@/lib/projectRepos/errors';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import { isOrganizationSeedSource } from '@/lib/projectRepos/vocabulary';
+import type { ApplicationAccess } from '@/lib/publicAddresses/applicationAccess';
 import type { HostedIdlePolicy } from '@/lib/hosting/idlePolicy';
 import {
   EXPORT_RETENTION_DAYS,
@@ -15,6 +17,7 @@ import {
 import { hostedApplicationGraceNotifier } from '@/lib/services/hostedApplicationGraceNotifier';
 import { hostedApplicationService } from '@/lib/services/hostedApplicationService';
 import { isOrgAdminForWorkspace } from '@/lib/services/organizationAccessService';
+import { hostedApplicationAccessService } from '@/lib/services/hostedApplicationAccessService';
 import { hostedIdlePolicyService } from '@/lib/services/hostedIdlePolicyService';
 import { productionRollbackService } from '@/lib/services/productionRollbackService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
@@ -246,7 +249,41 @@ async function setIdlePolicy(
   });
 }
 
+/** Who may open the application (MOTIR-12966), for anyone who can browse the
+ *  project; `editable` says whether the viewer is an administrator. */
+async function getAccess(
+  input: Pick<ProductionPanelInput, 'projectKey' | 'projectRepositoryId' | 'actor'>,
+): Promise<ApplicationAccessDto> {
+  const { projectId } = await resolveRepository(
+    input.projectKey,
+    input.projectRepositoryId,
+    input.actor,
+  );
+  const permissions = await projectAccessService.getPermissions(projectId, input.actor);
+  if (!permissions.has('project:browse')) throw new ProjectNotFoundError(projectId);
+  return hostedApplicationAccessService.readApplicationAccess({
+    projectRepositoryId: input.projectRepositoryId,
+    isAdministrator: permissions.has('project:administer'),
+  });
+}
+
+/** Change who may open the application. Who may is the access service's. */
+async function setAccess(
+  input: Pick<ProductionPanelInput, 'projectKey' | 'projectRepositoryId' | 'actor'> & {
+    access: ApplicationAccess;
+  },
+): Promise<ApplicationAccessDto> {
+  await resolveRepository(input.projectKey, input.projectRepositoryId, input.actor);
+  return hostedApplicationAccessService.setApplicationAccess({
+    projectRepositoryId: input.projectRepositoryId,
+    access: input.access,
+    actor: input.actor,
+  });
+}
+
 export const productionPanelService = {
+  getAccess,
+  setAccess,
   getProductionPanel,
   rollback,
   getIdlePolicy,

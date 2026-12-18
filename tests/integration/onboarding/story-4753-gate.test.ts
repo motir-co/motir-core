@@ -75,7 +75,14 @@ describe('SEAM · the REAL substrate read drives the REAL entrance predicate', (
     ['both', true, 3, true],
   ] as const)('%s', async (_row, withRepo, items, expected) => {
     const fx = await makeWorkItemFixture();
-    if (withRepo) await seedConnectedRepo(fx);
+    if (withRepo) {
+      await seedConnectedRepo(fx);
+      // The organisation's code counts for a project with none of its own only
+      // while that project is IMPORTING (MOTIR-12964).
+      await adminDb.migrateOnboarding.create({
+        data: { workspaceId: fx.workspaceId, projectId: fx.projectId },
+      });
+    }
     for (let i = 0; i < items; i += 1) {
       await createTestWorkItem(fx, { kind: 'story', title: `Imported ${i}` });
     }
@@ -97,6 +104,9 @@ describe('SEAM · the REAL substrate read drives the REAL entrance predicate', (
     // to the start-fresh entrance, whose discovery is not code-grounded.
     const fx = await makeWorkItemFixture();
     await seedConnectedRepo(fx);
+    await adminDb.migrateOnboarding.create({
+      data: { workspaceId: fx.workspaceId, projectId: fx.projectId },
+    });
     const substrate = await read(fx);
     expect(substrate.itemCount).toBe(0);
     expect(substrate.repositoryConnected).toBe(true);
