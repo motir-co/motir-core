@@ -143,6 +143,9 @@ export interface PlanProposalViewsProps {
   followControl?: ProjectRoadmapCanvasProps['followControl'];
   /** MOTIR-8594 — forwarded verbatim; see `ProjectRoadmapCanvas`'s `followLevelId`. */
   followLevelId?: ProjectRoadmapCanvasProps['followLevelId'];
+  /** MOTIR-12970 — forwarded verbatim to `PlanReviewCanvas`: the person took the view. */
+  autoFitStopped?: boolean;
+  onViewTaken?: () => void;
   onCanvasLevelChange?: (trail: readonly CanvasCrumb[]) => void;
   /**
    * The plan is being WRITTEN, and this pane is drawing it as it is (MOTIR-6300;
@@ -243,6 +246,8 @@ export function PlanProposalViews({
   onReaderNavigated,
   followControl,
   followLevelId,
+  autoFitStopped,
+  onViewTaken,
   onCanvasLevelChange,
   live = false,
   liveFailing = false,
@@ -337,6 +342,8 @@ export function PlanProposalViews({
       onReaderNavigated={onReaderNavigated}
       followControl={followControl}
       followLevelId={followLevelId}
+      autoFitStopped={autoFitStopped}
+      onViewTaken={onViewTaken}
       onLevelChange={onCanvasLevelChange}
       live={live}
       liveDrafts={liveDraftsWithCues}

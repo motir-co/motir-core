@@ -869,6 +869,23 @@ function PlanWorkspaceHost({
     setDrive({ ...drive, held: drivenNow });
   }
   const drivenPane = drive.planId === paneId && drive.watchedLive;
+  // MOTIR-12970: has the person zoomed or panned the canvas during THIS plan's
+  // generation? Held here because the canvas remounts per level (a flag inside it
+  // would be lost on a level change) and kept for the rest of the generation —
+  // reset by a new plan, or when the plan stops being written, so a new planning run
+  // starts with the auto-scale on. Zooming never turns Follow the planner off.
+  const [viewTaken, setViewTaken] = useState<{ planId: string | null; taken: boolean }>({
+    planId: paneId,
+    taken: false,
+  });
+  if (viewTaken.taken && (viewTaken.planId !== paneId || !paneLive)) {
+    setViewTaken({ planId: paneId, taken: false });
+  } else if (!viewTaken.taken && viewTaken.planId !== paneId) {
+    setViewTaken({ planId: paneId, taken: false });
+  }
+  const noteViewTaken = useCallback(() => {
+    setViewTaken((v) => (v.taken ? v : { planId: paneId, taken: true }));
+  }, [paneId]);
   const drivenRequest = useMemo(() => {
     const request = drivenFollowRequest(drive.held, drive.epoch);
     if (request && request.key === drive.resumeKey) {
@@ -1415,6 +1432,8 @@ function PlanWorkspaceHost({
                 followLevelId={
                   drivenPane && paneLive && drive.held ? drive.held.levelId : undefined
                 }
+                autoFitStopped={viewTaken.taken}
+                onViewTaken={noteViewTaken}
                 progressReading={paneReading}
                 // A mount-time seed too: the "no plan" pane has not been navigated.
                 readerHasNavigated={paneReview === null ? false : readerHasNavigated}

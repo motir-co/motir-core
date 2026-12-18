@@ -611,6 +611,15 @@ interface ProjectRoadmapCanvasBaseProps {
    */
   nodeCues?: ReadonlyMap<string, NodeCue> | null;
   /**
+   * KEEP EVERY CARD IN VIEW (MOTIR-12970) — the level keys (a level's `focusId`,
+   * `'root'` for the top) the planner is laying right now. While the level on
+   * screen is one of them, `PlanningCanvas` refits it as cards land. `null` /
+   * absent → the canvas never rescales by itself (today's behaviour).
+   */
+  autoFitLevels?: ReadonlySet<string> | null;
+  /** The person zoomed or panned — forwarded to `PlanningCanvas`'s `onViewTaken`. */
+  onViewTaken?: () => void;
+  /**
    * THE FOLLOW CONTROL (MOTIR-8594; design Part XXVIII §28.3, Table A) — drawn as
    * the RIGHTMOST member of the bar's trips group (`canvas-bar-trips`), after the
    * shipped offer / pill, so it never jumps when the pill comes and goes. Supplying
@@ -741,6 +750,8 @@ export function ProjectRoadmapCanvas({
   changes = null,
   levelBand,
   nodeCues = null,
+  autoFitLevels = null,
+  onViewTaken,
   followControl,
   followLevelId,
   inFlight = null,
@@ -2568,6 +2579,8 @@ export function ProjectRoadmapCanvas({
           animateInitial={animateInitial}
           nodeCues={shownCues}
           nodeHighlights={nodeHighlights}
+          autoFit={autoFitLevels?.has(level.focusId ?? 'root') === true}
+          onViewTaken={onViewTaken}
         />
       )}
     </div>
