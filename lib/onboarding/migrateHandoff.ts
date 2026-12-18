@@ -52,6 +52,13 @@ export function migrateRunReachedPlanning(run: MigrateOnboardingDto | null): boo
   return MIGRATE_PLANNING_STEPS.includes(run.step);
 }
 
+/** Did the planner send this person here to set up a NEW project? Read off the
+ *  hand-off's own query, so a hand-written `?via=` value that is not that
+ *  outcome settles nothing. */
+export function isSettledNewProject(params: URLSearchParams): boolean {
+  return params.get('via') === 'onboard_new_project';
+}
+
 /**
  * Should a start-fresh onboarding entrance route this project to the migrate
  * wizard? True when the project already HAS something to plan from — an existing
@@ -91,7 +98,16 @@ export function shouldRouteToMigrateWizard(args: {
   itemCount: number;
   repositoryConnected: boolean;
   run: MigrateOnboardingDto | null;
+  /**
+   * The planner already answered `onboard_new_project` (`?via=…` on the address
+   * the hand-off wrote). That verdict is settled, so a start-fresh entrance never
+   * answers it again with the wizard (MOTIR-12964): the person was sent here to
+   * describe what they want to build. The import flow stays one click away on the
+   * entrance itself.
+   */
+  settledNewProject?: boolean;
 }): boolean {
+  if (args.settledNewProject) return false;
   if (args.itemCount <= 0 && !args.repositoryConnected) return false;
   return !migrateRunReachedPlanning(args.run);
 }

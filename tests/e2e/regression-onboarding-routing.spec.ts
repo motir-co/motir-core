@@ -95,7 +95,7 @@ test('four projects, four destinations', async ({ page, chapter, beat, acceptanc
       items: 3,
       identifier: 'RONE',
     });
-    await seedReadableRepository(seed.workspaceId);
+    await seedReadableRepository(seed.workspaceId, seed.projectId);
     declareRoutingVerdict({
       outcome: 'continue',
       message: 'I can see acme-index-e2e and your 3 work items. What do you want to plan first?',
@@ -186,7 +186,7 @@ test('four projects, four destinations', async ({ page, chapter, beat, acceptanc
     const seed = await seedRoutingJourney('routing-existing@e2e.motir.test', {
       identifier: 'RTRE',
     });
-    await seedConnectedOnlyRepository(seed.workspaceId);
+    await seedConnectedOnlyRepository(seed.workspaceId, seed.projectId);
     declareRoutingVerdict({
       outcome: 'onboard_existing_project',
       message: 'I read your repository. Two things I still need.',
@@ -263,7 +263,7 @@ test('four projects, four destinations', async ({ page, chapter, beat, acceptanc
     const seed = await seedRoutingJourney('routing-indexing@e2e.motir.test', {
       identifier: 'RTIX',
     });
-    const ref = await seedConnectedOnlyRepository(seed.workspaceId);
+    const ref = await seedConnectedOnlyRepository(seed.workspaceId, seed.projectId);
     declareRoutingVerdict({
       outcome: 'wait_for_index',
       message:

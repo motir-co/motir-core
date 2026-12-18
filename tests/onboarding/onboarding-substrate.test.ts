@@ -78,6 +78,16 @@ async function seedItems(fx: WorkItemFixture, n: number) {
   }
 }
 
+/** An IMPORT RUN on the project — the one thing that makes the organisation's
+ *  repositories count for a project with none of its own (MOTIR-12964). */
+async function seedImportRun(
+  workspaceId: string,
+  projectId: string,
+  status: 'active' | 'completed' | 'failed' = 'active',
+) {
+  await adminDb.migrateOnboarding.create({ data: { workspaceId, projectId, status } });
+}
+
 const read = (fx: WorkItemFixture, options?: { itemCap?: number }) =>
   readOnboardingSubstrate(
     fx.projectId,
@@ -157,6 +167,7 @@ describe('readOnboardingSubstrate', () => {
     // threw them away; it now returns them. No new query, and no new question.
     it('returns the ref and the per-repo index state', async () => {
       const fx = await makeWorkItemFixture();
+      await seedImportRun(fx.workspaceId, fx.projectId);
       const repoRef = await seedConnectedRepo(fx, 'acme', 'widgets');
       await seedSucceededIndexJob(fx, repoRef);
       expect((await read(fx)).repositories).toEqual([{ ref: 'acme/widgets', indexed: true }]);
@@ -164,6 +175,7 @@ describe('readOnboardingSubstrate', () => {
 
     it('a CONNECTED but unindexed repository is named, and says so', async () => {
       const fx = await makeWorkItemFixture();
+      await seedImportRun(fx.workspaceId, fx.projectId);
       await seedConnectedRepo(fx, 'acme', 'widgets');
       const substrate = await read(fx);
       expect(substrate.repositories).toEqual([{ ref: 'acme/widgets', indexed: false }]);
@@ -194,6 +206,7 @@ describe('readOnboardingSubstrate', () => {
   describe('the repository half', () => {
     it('reports CONNECTED with no index — the two are not interchangeable', async () => {
       const fx = await makeWorkItemFixture();
+      await seedImportRun(fx.workspaceId, fx.projectId);
       await seedConnectedRepo(fx);
       const substrate = await read(fx);
       expect(substrate.repositoryConnected).toBe(true);
@@ -202,6 +215,7 @@ describe('readOnboardingSubstrate', () => {
 
     it('reports INDEXED once a succeeded code-graph run exists for that repo', async () => {
       const fx = await makeWorkItemFixture();
+      await seedImportRun(fx.workspaceId, fx.projectId);
       const repoRef = await seedConnectedRepo(fx);
       await seedSucceededIndexJob(fx, repoRef);
       const substrate = await read(fx);
@@ -220,6 +234,7 @@ describe('readOnboardingSubstrate', () => {
 
     it('the ROW THIS STORY IS FOR — a repository connected and no work items yet', async () => {
       const fx = await makeWorkItemFixture();
+      await seedImportRun(fx.workspaceId, fx.projectId);
       const repoRef = await seedConnectedRepo(fx);
       await seedSucceededIndexJob(fx, repoRef);
       expect(await read(fx)).toEqual({
@@ -289,6 +304,7 @@ describe('readOnboardingSubstrate', () => {
           archived: false,
         },
       });
+      await seedImportRun(workspace.id, project.id);
       return {
         ref: `acme/${name}`,
         projectId: project.id,
@@ -444,10 +460,44 @@ describe('readOnboardingSubstrate', () => {
       expect(substrate.repositories.map((r) => r.ref)).toEqual(['acme/mine']);
     });
 
-    it('a project with no established repository still sees the organisation’s (criterion 5)', async () => {
+    it('a project with no repository and NO import run reads nothing, whatever the organisation has (MOTIR-12964 criterion 1)', async () => {
       const fx = await makeWorkItemFixture();
       await seedConnectedRepo(fx, 'acme', 'org-wide');
+      const substrate = await read(fx);
+      expect(substrate.repositories).toEqual([]);
+      expect(substrate.repositoryConnected).toBe(false);
+      expect(substrate.repositoryIndexed).toBe(false);
+    });
+
+    it('…and a completed or failed import run does not bring the organisation’s set back', async () => {
+      const fx = await makeWorkItemFixture();
+      await seedConnectedRepo(fx, 'acme', 'org-wide');
+      await seedImportRun(fx.workspaceId, fx.projectId, 'completed');
+      expect((await read(fx)).repositories).toEqual([]);
+      await adminDb.migrateOnboarding.deleteMany({ where: { projectId: fx.projectId } });
+      await seedImportRun(fx.workspaceId, fx.projectId, 'failed');
+      expect((await read(fx)).repositories).toEqual([]);
+    });
+
+    it('during an ACTIVE import run the organisation’s repositories are seen (MOTIR-12964 criterion 5)', async () => {
+      const fx = await makeWorkItemFixture();
+      await seedConnectedRepo(fx, 'acme', 'org-wide');
+      await seedImportRun(fx.workspaceId, fx.projectId);
       expect((await read(fx)).repositories).toEqual([{ ref: 'acme/org-wide', indexed: false }]);
+    });
+
+    it('a project with its own repository reads only that, run or no run (MOTIR-12964 criterion 6)', async () => {
+      const fx = await makeWorkItemFixture();
+      await seedConnectedRepo(fx, 'acme', 'other');
+      const mine = await seedMirror(fx, 'mine', false);
+      await linkProjectRepo({
+        workspaceId: fx.workspaceId,
+        projectId: fx.projectId,
+        githubRepoId: mine.id,
+        name: 'mine',
+      });
+      await seedImportRun(fx.workspaceId, fx.projectId);
+      expect((await read(fx)).repositories.map((r) => r.ref)).toEqual(['acme/mine']);
     });
   });
 });
