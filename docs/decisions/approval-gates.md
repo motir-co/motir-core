@@ -4293,7 +4293,7 @@ record holds then, and why a null FK would be the wrong answer.
 > **4. What this does NOT decide:** the GitHub-sync door's merge, which is
 > MOTIR-5608's under MOTIR-4910 and the same principle applied to a third door.
 
-> ### §8 — FOURTH AMENDMENT (MOTIR-5590, 2026-09-17): what a GitHub REVIEW decides — every member approved at its current head by a writer decides the card's ONE gate, and the merge follows
+> ### §8 — FOURTH AMENDMENT (MOTIR-5590, 2026-09-17): what a GitHub REVIEW decides — every member approved at its current head by a writer ~~decides the card's ONE gate, and the merge follows~~ **(⚠️ SUPERSEDED by §8's TENTH AMENDMENT for approvals: a GitHub approval decides nothing and merges nothing; a request for changes still decides)**
 >
 > **What was OPEN.** §8's second amendment (MOTIR-5609) made the
 > approve-to-merge gate ONE PER CARD and struck row 4b's two-gate rationale, but

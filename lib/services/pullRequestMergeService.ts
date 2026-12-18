@@ -1023,7 +1023,7 @@ async function approvePrimaryAndMerge(
  *
  * ⚠️ EXPORTED, NOT RE-IMPLEMENTED. The press's own step 2 is the one answer to *what happened
  * to this pull request?* that the Development frame reads. A GitHub approval no longer
- * calls it (MOTIR-13001, ADR §8 SIXTH AMENDMENT): only a person's press, or the automatic
+ * calls it (MOTIR-13001, ADR §8 TENTH AMENDMENT): only a person's press, or the automatic
  * merge, reaches a merge.
  *
  * ⚠️ CALL IT ONLY AFTER THE DECISION HAS COMMITTED. It merges into somebody else's

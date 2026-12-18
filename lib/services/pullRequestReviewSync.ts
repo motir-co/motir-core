@@ -183,7 +183,7 @@ async function evaluateOne(workItemId: string, workspaceId: string): Promise<Rev
       return { set, verdict, actors: null, approvedOnGithub: false as const };
     }
     // ⚠️ AN APPROVAL ON GITHUB DECIDES NOTHING (MOTIR-13001; `approval-gates.md` §8's
-    // SIXTH AMENDMENT). It is recorded, and the approve-and-merge question is answered only by
+    // TENTH AMENDMENT). It is recorded, and the approve-and-merge question is answered only by
     // a person's press in Motir (or, in an `auto` project, never asked). So an approved set
     // returns here without a decision, a status write or a merge; a request for changes
     // below is still applied.
