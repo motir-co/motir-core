@@ -355,7 +355,7 @@ describe('purchases', () => {
   it('answers an empty page, refuses bad paging, and fails on its own switch', async () => {
     expect(await (await page()).json()).toEqual({ purchases: [], nextCursor: null });
     seed();
-    for (const bad of [
+    for (const bad of <Record<string, string>[]>[
       { limit: '0' },
       { limit: '101' },
       { limit: 'x' },

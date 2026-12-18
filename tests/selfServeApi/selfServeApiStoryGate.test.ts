@@ -235,7 +235,7 @@ describe('motir-ai on the wire', () => {
       idempotencyKey: 'idem-1',
     });
     expect(out).toEqual({ url: 'https://checkout.stripe.test/c/1' });
-    const [req] = aiCalls();
+    const req = aiCalls()[0]!;
     expect(aiCalls()).toHaveLength(1);
     expect(req.method).toBe('POST');
     expect(req.url.pathname).toBe('/v1/api-balance/checkout-session');
@@ -300,7 +300,7 @@ describe('motir-ai on the wire', () => {
     route = () => ({ json: { purchases, nextCursor: 'c2' } });
     const out = await svc.listPurchases({ ...actor, limit: 2, cursor: 'c1' });
     expect(out).toEqual({ purchases, nextCursor: 'c2' });
-    const [req] = aiCalls();
+    const req = aiCalls()[0]!;
     expect(req.url.pathname).toBe('/v1/api-balance/purchases');
     expect(req.url.searchParams.get('coreOrganizationId')).toBe(ctx.organizationId);
     expect(req.url.searchParams.get('limit')).toBe('2');
@@ -313,7 +313,7 @@ describe('motir-ai on the wire', () => {
       organizationId: ctx.organizationId,
       apiBalanceMicroUsd: 12_345_678,
     });
-    const [req] = aiCalls();
+    const req = aiCalls()[0]!;
     expect(req.url.pathname).toBe('/v1/selfserve/balance');
     expect(req.url.searchParams.get('coreOrganizationId')).toBe(ctx.organizationId);
     expect(req.auth).toBe(`Bearer ${AI_TOKEN}`);
@@ -419,9 +419,9 @@ describe('usage', () => {
       .sort((a, b) => a.from - b.from);
     expect(lifetime.length).toBe(3);
     for (const w of lifetime) expect(w.to - w.from).toBeLessThanOrEqual(366 * DAY);
-    for (let i = 1; i < lifetime.length; i++) expect(lifetime[i].from).toBe(lifetime[i - 1].to);
-    expect(lifetime[0].from).toBeLessThanOrEqual(created.getTime());
-    expect(lifetime[lifetime.length - 1].to).toBeGreaterThanOrEqual(NOW.getTime());
+    for (let i = 1; i < lifetime.length; i++) expect(lifetime[i]!.from).toBe(lifetime[i - 1]!.to);
+    expect(lifetime[0]!.from).toBeLessThanOrEqual(created.getTime());
+    expect(lifetime[lifetime.length - 1]!.to).toBeGreaterThanOrEqual(NOW.getTime());
     // The quota used is the SUM across windows; the last 30 days is one read.
     expect(out.keys[0]!.quotaUsedMicroUsd).toBe(3_000_000);
     expect(out.keys[0]!.spendLast30DaysMicroUsd).toBe(1_000_000);
@@ -538,7 +538,7 @@ describe('the gateway on the wire', () => {
       quotaMicroUsd: 2_500_000,
       models: ['m-a'],
     });
-    const [req] = gwCalls();
+    const req = gwCalls()[0]!;
     expect(req.method).toBe('POST');
     expect(req.url.pathname).toBe('/api/motir/selfserve-keys');
     expect(req.auth).toBe(`Bearer ${MINT_SECRET}`);
@@ -615,7 +615,7 @@ describe('the gateway on the wire', () => {
     route = () => ({ json: { coreOrganizationId: ctx.organizationId, revoked: 3 } });
     const out = await gateway.revokeSelfServeKeysForOrg(ctx.organizationId);
     expect(out).toEqual({ coreOrganizationId: ctx.organizationId, revoked: 3 });
-    const [req] = gwCalls();
+    const req = gwCalls()[0]!;
     expect(req.method).toBe('DELETE');
     expect(req.url.pathname).toBe('/api/motir/selfserve-keys');
     expect(req.url.searchParams.get('coreOrganizationId')).toBe(ctx.organizationId);
