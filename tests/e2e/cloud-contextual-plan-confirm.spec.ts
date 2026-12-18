@@ -894,6 +894,23 @@ test('a failed run is recoverable in place — the thread survives, the tree is 
       body: JSON.stringify({ status: failing ? 'failed' : 'succeeded' }),
     });
   });
+  // The turn's REAL hop reaches the e2e planner a moment after the submit and records
+  // ITS job on the session. This test is about the STUBBED run that failed, so while it
+  // fails the session read keeps naming that run: otherwise the rail, which now settles a
+  // failure only after reading the job's status, would meet a second run on the session
+  // and follow it, as a lost machine's automatic resume is followed (MOTIR-8336).
+  await page.route(/\/api\/ai\/plan-change\/session\?id=/, async (route) => {
+    const res = await route.fetch();
+    if (!failing) {
+      await route.fulfill({ response: res });
+      return;
+    }
+    const session = (await res.json()) as Record<string, unknown>;
+    await route.fulfill({
+      response: res,
+      json: { ...session, lastJobId: CONTEXTUAL_JOB_ID },
+    });
+  });
   await stubContextualStream(page, seed.notifId, CONTEXTUAL_JOB_ID, () =>
     failing ? `event: error\ndata: {"code":"FAILED"}\n\n` : progressSse(2),
   );
