@@ -217,7 +217,7 @@ test('an owner of two organizations sees only the active one’s balance, purcha
   });
   patchSelfServeApiOrg(seed.organizationId, {
     apiBalanceMicroUsd: 5 * MICRO,
-    purchases: [purchase('pur_first', 500)],
+    purchases: [purchase('pur_first', 700)],
     keys: [liveKey(1, 'alpha-key')],
   });
   patchSelfServeApiOrg(second.id, {
@@ -229,7 +229,7 @@ test('an owner of two organizations sees only the active one’s balance, purcha
   await openKeysPage(page);
   await expect(main(page).getByTestId('api-balance-figure')).toHaveText('$5.00');
   await expect(main(page).getByTestId('purchase-row')).toHaveCount(1);
-  await expect(main(page).getByTestId('purchase-row')).toContainText('$5.00');
+  await expect(main(page).getByTestId('purchase-row')).toContainText('$7.00');
   await expect(main(page).getByTestId('key-row')).toContainText('alpha-key');
 
   // Switch the active organization through the org menu, as a person does.
@@ -246,7 +246,7 @@ test('an owner of two organizations sees only the active one’s balance, purcha
   await expect(main(page).getByTestId('key-row')).toContainText('beta-key');
   const text = await main(page).innerText();
   expect(text).not.toContain('alpha-key');
-  expect(text).not.toContain('$5.00');
+  expect(text).not.toContain('$7.00');
 
   // Every request after the switch that names an organization names the second one.
   const named = journal()
