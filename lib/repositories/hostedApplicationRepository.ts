@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  HostedApplicationAccess,
   HostedApplicationState,
   HostedIdleMode,
   HostedReleaseState,
@@ -198,8 +199,8 @@ export const hostedApplicationRepository = {
     currentReleaseId: string | null;
     productionAddress: string | null;
     state: HostedApplicationState;
-    /** Who may open it. No column holds it yet (MOTIR-9817 adds it), so it reads
-     *  `null`, which `applicationAccessOf` treats as members only. */
+    /** Who may open it (MOTIR-12966); `applicationAccessOf` reads it and fails
+     *  closed on a value it does not know. */
     access: string | null;
   } | null> {
     const row = await tx.hostedApplication.findUnique({
@@ -213,9 +214,10 @@ export const hostedApplicationRepository = {
         currentReleaseId: true,
         productionAddress: true,
         state: true,
+        access: true,
       },
     });
-    return row ? { ...row, access: null } : null;
+    return row;
   },
 
   async findByProjectRepository(
@@ -614,6 +616,25 @@ export const hostedApplicationRepository = {
     tx: Prisma.TransactionClient,
   ): Promise<void> {
     await tx.hostedApplication.update({ where: { id }, data: policy });
+  },
+
+  /** Who may open the application (MOTIR-12966), or null when it is gone. */
+  async findAccessById(
+    id: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<HostedApplicationAccess | null> {
+    const row = await tx.hostedApplication.findUnique({ where: { id }, select: { access: true } });
+    return row?.access ?? null;
+  },
+
+  /** Store who may open the application (MOTIR-12966). The caller binds the
+   *  row's workspace. */
+  async setAccess(
+    id: string,
+    access: HostedApplicationAccess,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.hostedApplication.update({ where: { id }, data: { access } });
   },
 
   /**

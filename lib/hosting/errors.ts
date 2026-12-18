@@ -533,6 +533,30 @@ export class IdlePolicyApplyFailedError extends Error {
   }
 }
 
+// ── Who may open an application (MOTIR-12966) ───────────────────────────────────
+
+/** A request's access is not `members_only` or `public`. Nothing was stored.
+ *  → 400 */
+export class InvalidApplicationAccessError extends Error {
+  readonly code = 'INVALID_APPLICATION_ACCESS' as const;
+  constructor(readonly field: 'body' | 'access') {
+    super(`Invalid application access: ${field}.`);
+    this.name = 'InvalidApplicationAccessError';
+  }
+}
+
+/** Changing who may open an application needs the project's administration
+ *  permission (MOTIR-12966). → 403 */
+export class ApplicationAccessNotPermittedError extends Error {
+  readonly code = 'APPLICATION_ACCESS_NOT_PERMITTED' as const;
+  constructor(readonly projectRepositoryId: string) {
+    super(
+      `Changing ${projectRepositoryId}'s access needs the project's administration permission.`,
+    );
+    this.name = 'ApplicationAccessNotPermittedError';
+  }
+}
+
 // ── The production logs read (MOTIR-12105) ────────────────────────────────────
 
 /** A logs query whose `since` / `until` is not an instant, or whose window ends

@@ -29,6 +29,7 @@ const UPSTREAM = {
 } as const;
 
 const { db } = await import('@/lib/db');
+const { withSystemContext } = await import('@/lib/workspaces/context');
 const { publicAddressesService, PublicHostNotFoundError, normaliseHost } =
   await import('@/lib/services/publicAddressesService');
 const { PublicAddressesUnavailableError } = await import('@/lib/publicAddresses/errors');
@@ -46,13 +47,9 @@ const { hostedApplicationRepository } =
 const { applicationAccessOf } = await import('@/lib/publicAddresses/applicationAccess');
 const { publicAddressRepository } = await import('@/lib/repositories/publicAddressRepository');
 
-// ⚠️ No column holds an application's access setting yet (MOTIR-9817 adds it),
-// so the repository reads it as `null` — members only. The application tests
-// stand in the setting the repository will read, and nothing else.
-const readForHostContract = hostedApplicationRepository.findForHostContract.bind(
-  hostedApplicationRepository,
-);
-let storedAccess: string | null = 'public';
+// The access an application is seeded with (the stored column, MOTIR-12966).
+// A test that wants the column's own default sets it to `undefined`.
+let storedAccess: 'public' | 'members_only' | undefined = 'public';
 
 const BASE = 'motir.example';
 
@@ -73,12 +70,6 @@ beforeEach(async () => {
   resolveApplicationTarget.mockReset();
   resolveApplicationTarget.mockResolvedValue(UPSTREAM);
   storedAccess = 'public';
-  vi.spyOn(hostedApplicationRepository, 'findForHostContract').mockImplementation(
-    async (id, tx) => {
-      const row = await readForHostContract(id, tx);
-      return row ? { ...row, access: storedAccess } : null;
-    },
-  );
   host = await seedTenant('acme', 'ACME', 'public');
 });
 
@@ -250,20 +241,44 @@ describe('the APPLICATION outcome (ADR MOTIR-9521 §3)', () => {
     expect(resolveApplicationTarget).not.toHaveBeenCalled();
   });
 
-  it('FAILS CLOSED: an application with no access setting is members only', async () => {
-    // What ships today, with no spy in the way: the column does not exist yet.
-    vi.mocked(hostedApplicationRepository.findForHostContract).mockRestore();
+  it('FAILS CLOSED: an application left on the column default is members only', async () => {
+    // The column's own default, with nothing written: every new application.
+    storedAccess = undefined;
     const app = await seedApplication(host, { released: true });
     await seedCustomDomain(host, 'shop.acme.test', 'issued', app.id);
     await expect(
       publicAddressesService.resolveHost('shop.acme.test', { credentialed: true }),
     ).resolves.toMatchObject({ kind: 'members_only_application' });
 
-    // And the reader itself: only an explicit `public` opens a customer host.
+    expect(
+      await adminDb.hostedApplication.findUniqueOrThrow({ where: { id: app.id } }),
+    ).toMatchObject({ access: 'members_only' });
+    // The contract's read passes the stored value through, and the reader fails
+    // closed on one it does not know: only an explicit `public` opens a host.
+    await expect(
+      withSystemContext((tx) => hostedApplicationRepository.findForHostContract(app.id, tx)),
+    ).resolves.toMatchObject({ access: 'members_only' });
     expect(applicationAccessOf('public')).toBe('public');
     for (const stored of [null, undefined, 'members_only', 'PUBLIC', '', 42]) {
       expect(applicationAccessOf(stored), String(stored)).toBe('members_only');
     }
+  });
+
+  it('answers the NEW stored value on the next read, with no redeploy (MOTIR-12966)', async () => {
+    storedAccess = 'members_only';
+    const app = await seedApplication(host, { released: true });
+    await seedCustomDomain(host, 'shop.acme.test', 'issued', app.id);
+    const ask = () => publicAddressesService.resolveHost('shop.acme.test', { credentialed: true });
+    await expect(ask()).resolves.toMatchObject({ kind: 'members_only_application' });
+
+    await adminDb.hostedApplication.update({ where: { id: app.id }, data: { access: 'public' } });
+    await expect(ask()).resolves.toMatchObject({ kind: 'application' });
+
+    await adminDb.hostedApplication.update({
+      where: { id: app.id },
+      data: { access: 'members_only' },
+    });
+    await expect(ask()).resolves.toMatchObject({ kind: 'members_only_application' });
   });
 
   it('a REMOVED domain stops answering at once — the same 404 as an unknown host', async () => {
@@ -612,6 +627,7 @@ async function seedApplication(t: Tenant, { released }: { released: boolean }) {
       slug: 'shop',
       productionAppName: 'mh-shop',
       productionAddress: 'shop--acme.motir.example',
+      ...(storedAccess ? { access: storedAccess } : {}),
     },
   });
   if (!released) return app;
