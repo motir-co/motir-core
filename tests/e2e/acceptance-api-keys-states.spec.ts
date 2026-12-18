@@ -151,7 +151,7 @@ test('a plain member is turned away: no nav row, the forbidden state, no control
   const context = await browser.newContext();
   const memberPage = await context.newPage();
   try {
-    await signIn(memberPage, memberEmail, SHELL_PASSWORD, { landing: 'no-project' });
+    await signIn(memberPage, memberEmail, SHELL_PASSWORD);
     resetSelfServeApiJournal();
 
     await memberPage.goto('/settings/organization');
@@ -193,6 +193,14 @@ test('an owner of two organizations sees only the active one’s balance, purcha
   const seed = await seedBillingOwner(page, 'apikeys-states-two-orgs@example.com');
   const first = await adminDb.organization.findUniqueOrThrow({
     where: { id: seed.organizationId },
+  });
+  // A second org is a paid-tracker entitlement; mark the first one scaled-active so the
+  // server-side create below is allowed, as the other multi-org specs do.
+  await adminDb.organization.update({
+    where: { id: seed.organizationId },
+    data: {
+      scaledTrackerSubscription: { status: 'active', priceId: 'price_e2e', quantity: 1 } as never,
+    },
   });
   const { organization: second } = await organizationsService.createOrganization({
     name: 'Second Co',
