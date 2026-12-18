@@ -1,0 +1,14 @@
+-- ============================================================
+-- `github_repo.code_graph_offboarding_scheduled_at` — the removal of a retired
+-- Motir-hosted mirror's code graph has been scheduled (bug MOTIR-12962).
+-- ============================================================
+-- Deleting a Motir-hosted repository retires its mirror (MOTIR-12192) but queued
+-- nothing for its code graph, so the index of a deleted repository stayed for
+-- good. The removal now schedules the graph's removal, and the data script
+-- `retire-hosted-mirrors` schedules it for the mirrors retired before. This
+-- stamp tells the script which retired mirrors still owe the scheduling, so a
+-- re-run never queues a finished removal again.
+--
+-- ADDITIVE AND NULLABLE: an old build neither reads nor writes it, so the
+-- migration is safe to apply before the new build serves.
+ALTER TABLE "github_repo" ADD COLUMN "code_graph_offboarding_scheduled_at" TIMESTAMP(3);

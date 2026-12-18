@@ -1251,6 +1251,52 @@ export const githubRepoRepository = {
   },
 
   /**
+   * STAMP that a retired mirror's code-graph removal has been scheduled (bug
+   * MOTIR-12962). Only a retired row is stamped, so a connected mirror can never
+   * read as already scheduled. Idempotent: it re-stamps. `tx` is a
+   * `withSystemContext` transaction, like {@link retireIfUnheld}.
+   */
+  async markCodeGraphOffboardingScheduled(
+    id: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    return tx.$executeRaw`
+      UPDATE "github_repo" gr
+         SET "code_graph_offboarding_scheduled_at" = ${now}, "updated_at" = ${now}
+       WHERE gr."id" = ${id}
+         AND gr."retired_at" IS NOT NULL`;
+  },
+
+  /**
+   * Every RETIRED mirror no `project_repository` row holds and whose graph removal
+   * has not been scheduled — the mirrors the removal path's scheduling missed, and
+   * the ones retired before it existed (bug MOTIR-12962). The caller keeps only
+   * the ones Motir hosts. Stable-ordered so a dry run and the run after it print
+   * the same list.
+   *
+   * ⚠️ `tx` must be a `withSystemContext` transaction, for the reason
+   * {@link retireIfUnheld} states.
+   */
+  async listRetiredUnscheduled(
+    tx: Prisma.TransactionClient,
+  ): Promise<Array<Pick<GithubRepo, 'id' | 'owner' | 'name' | 'organizationId' | 'workspaceId'>>> {
+    return tx.$queryRaw`
+      SELECT gr."id"              AS "id",
+             gr."owner"           AS "owner",
+             gr."name"            AS "name",
+             gr."organization_id" AS "organizationId",
+             gr."workspace_id"    AS "workspaceId"
+        FROM "github_repo" gr
+       WHERE gr."retired_at" IS NOT NULL
+         AND gr."code_graph_offboarding_scheduled_at" IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM "project_repository" pr WHERE pr."github_repo_id" = gr."id"
+         )
+       ORDER BY gr."owner" ASC, gr."name" ASC, gr."id" ASC`;
+  },
+
+  /**
    * Every CONNECTED mirror no `project_repository` row holds — the candidates the
    * hosted-mirror sweep classifies by owner (bug MOTIR-12192). An organisation's
    * own repository is legitimately in this list (connected, used by no project

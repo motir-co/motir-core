@@ -1,3 +1,4 @@
+import type { GithubRepo } from '@/generated/prisma/client';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import {
   withSystemContext,
@@ -267,7 +268,7 @@ export const hostedRepositoryRemovalService = {
    * script retires whatever such a failure leaves behind, by the same rule.
    */
   async retireMirrorQuietly(
-    mirror: { id: string; owner: string } | null,
+    mirror: Pick<GithubRepo, 'id' | 'owner' | 'name' | 'workspaceId'> | null,
     rowId: string,
   ): Promise<void> {
     try {

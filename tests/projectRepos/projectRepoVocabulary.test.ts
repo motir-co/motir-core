@@ -105,6 +105,7 @@ function row(over: Partial<ProjectRepoWithRealized> = {}): ProjectRepoWithRealiz
       defaultBranch: 'main',
       archived: false,
       retiredAt: null,
+      codeGraphOffboardingScheduledAt: null,
       organizationId: 'org-1',
       defaultBranchHeadSha: null,
       indexedHeadSha: null,

@@ -77,6 +77,9 @@ describe('the run', () => {
       '[retire-hosted-mirrors] scanned 2 connected repo(s) no project holds: would retire 2 Motir-hosted mirror(s).',
     );
     expect(dry.lines.join('\n')).toContain(`would retire ${MOTIR_ORG}/motir-envcheck-sandbox`);
+    expect(dry.lines).toContain(
+      '[retire-hosted-mirrors] retired hosted mirror(s) whose code graph removal was not yet scheduled: would schedule 2.',
+    );
     expect(dry.lines.at(-1)).toBe(
       '[retire-hosted-mirrors] done. Re-run without --dry-run to retire them.',
     );
@@ -85,13 +88,19 @@ describe('the run', () => {
     const real = capture();
     expect(await run([], { out: real.out })).toBe(0);
     expect(real.lines.join('\n')).toContain(`retired ${MOTIR_ORG}/motir (github_repo `);
-    expect(real.lines.at(-1)).toContain('done — 2 mirror(s) retired.');
+    expect(real.lines.at(-1)).toContain('done — 2 mirror(s) retired, 2 code graph removal(s)');
+    expect(
+      await adminDb.codeGraphOffboarding.count({ where: { coreWorkspaceId: fx.workspaceId } }),
+    ).toBe(2);
     expect(await adminDb.githubRepo.count({ where: { retiredAt: { not: null } } })).toBe(2);
 
     const again = capture();
     await run([], { out: again.out });
     expect(again.lines).toContain(
       '[retire-hosted-mirrors] scanned 0 connected repo(s) no project holds: retired 0 Motir-hosted mirror(s).',
+    );
+    expect(again.lines).toContain(
+      '[retire-hosted-mirrors] retired hosted mirror(s) whose code graph removal was not yet scheduled: scheduled 0.',
     );
   });
 });
@@ -115,12 +124,17 @@ describe('the command line', () => {
         retired: [
           { id: 'gr_1', repoRef: 'motir-projects/motir', organizationId: 'o', workspaceId: 'w' },
         ],
+        scheduled: [
+          { id: 'gr_1', repoRef: 'motir-projects/motir', organizationId: 'o', workspaceId: 'w' },
+        ],
       },
       out,
     );
     expect(lines).toEqual([
       '[retire-hosted-mirrors] scanned 3 connected repo(s) no project holds: retired 1 Motir-hosted mirror(s).',
       '[retire-hosted-mirrors]   retired motir-projects/motir (github_repo gr_1, organisation o, workspace w)',
+      '[retire-hosted-mirrors] retired hosted mirror(s) whose code graph removal was not yet scheduled: scheduled 1.',
+      '[retire-hosted-mirrors]   scheduled the code graph removal of motir-projects/motir (github_repo gr_1, workspace w)',
     ]);
   });
 

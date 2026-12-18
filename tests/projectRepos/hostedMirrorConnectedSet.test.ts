@@ -6,6 +6,7 @@ import { hostedMirrorRetirementService } from '@/lib/services/hostedMirrorRetire
 import { githubInstallationService } from '@/lib/services/githubInstallationService';
 import { liveOrganizationReposService } from '@/lib/services/liveOrganizationReposService';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
+import { projectRepository } from '@/lib/repositories/projectRepository';
 import { ProjectRepoInvalidFieldError } from '@/lib/projectRepos/errors';
 import { SEED_SOURCE_FLY_STARTER } from '@/lib/projectRepos/vocabulary';
 import { makeWorkItemFixture, type WorkItemFixture } from '../fixtures/workItemFixtures';
@@ -328,6 +329,66 @@ describe('the data migration — hostedMirrorRetirementService.sweep', () => {
     expect((await adminDb.githubRepo.findUnique({ where: { id: sandbox.id } }))?.retiredAt).toBe(
       null,
     );
+  });
+
+  it('schedules the graph removal of a mirror retired before the fix, once, and never twice (MOTIR-12962)', async () => {
+    // `zzz-support-tool`: retired, unheld, no queue row, no stamp.
+    const gone = await mirror({
+      owner: MOTIR_ORG,
+      name: 'zzz-support-tool',
+      retiredAt: new Date(1),
+    });
+    const own = await mirror({ owner: 'acme', name: 'unused', retiredAt: new Date(1) });
+    const held = await mirror({ owner: MOTIR_ORG, name: 'held', retiredAt: new Date(1) });
+    await holdingRow(held.id, 'held');
+    const done = await mirror({ owner: MOTIR_ORG, name: 'done', retiredAt: new Date(1) });
+    await adminDb.githubRepo.update({
+      where: { id: done.id },
+      data: { codeGraphOffboardingScheduledAt: new Date(2) },
+    });
+    const queue = () =>
+      adminDb.codeGraphOffboarding.findMany({ where: { coreWorkspaceId: fx.workspaceId } });
+
+    const dry = await hostedMirrorRetirementService.sweep({ dryRun: true });
+    expect(dry.scheduled.map((m) => m.id)).toEqual([gone.id]);
+    expect(await queue()).toEqual([]);
+
+    const real = await hostedMirrorRetirementService.sweep({ dryRun: false });
+    expect(real.scheduled.map((m) => m.repoRef)).toEqual([`${MOTIR_ORG}/zzz-support-tool`]);
+    const rows = await queue();
+    expect(rows.map((r) => [r.coreProjectId, r.repoRef, r.reason])).toEqual([
+      [fx.projectId, `${MOTIR_ORG}/zzz-support-tool`, 'repo_disconnected'],
+    ]);
+    const stamped = await adminDb.githubRepo.findUnique({ where: { id: gone.id } });
+    expect(stamped?.codeGraphOffboardingScheduledAt).toBeInstanceOf(Date);
+    expect(
+      (await adminDb.githubRepo.findUnique({ where: { id: own.id } }))
+        ?.codeGraphOffboardingScheduledAt,
+    ).toBeNull();
+
+    // A second run finds nothing, and a finished removal is not queued again.
+    await adminDb.codeGraphOffboarding.deleteMany({ where: { coreWorkspaceId: fx.workspaceId } });
+    const again = await hostedMirrorRetirementService.sweep({ dryRun: false });
+    expect(again.scheduled).toEqual([]);
+    expect(await queue()).toEqual([]);
+  });
+
+  it('a sweep that retires a mirror also schedules its graph', async () => {
+    const sandbox = await mirror({ owner: MOTIR_ORG, name: 'sandbox' });
+    const report = await hostedMirrorRetirementService.sweep({ dryRun: false });
+    expect(report.scheduled.map((m) => m.id)).toEqual([sandbox.id]);
+    expect(
+      await adminDb.codeGraphOffboarding.count({ where: { coreWorkspaceId: fx.workspaceId } }),
+    ).toBe(1);
+  });
+
+  it('schedules nothing for a workspace without projects but still stamps the mirror', async () => {
+    const gone = await mirror({ owner: MOTIR_ORG, name: 'orphan', retiredAt: new Date(1) });
+    vi.spyOn(projectRepository, 'findAllIdsByWorkspace').mockResolvedValue([]);
+    expect(await hostedMirrorRetirementService.scheduleGraphRemoval(gone)).toBe(true);
+    expect(
+      await adminDb.codeGraphOffboarding.count({ where: { coreWorkspaceId: fx.workspaceId } }),
+    ).toBe(0);
   });
 
   it('retireIfHostedAndUnheld leaves a missing mirror and an imported one alone', async () => {
