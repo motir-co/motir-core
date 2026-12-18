@@ -144,6 +144,7 @@ interface JoinedRow {
    *  mirror is never retired, so this reads null in practice; carried so the
    *  reassembled `GithubRepo` is whole. */
   repoRetiredAt: Date | null;
+  repoCodeGraphOffboardingScheduledAt: Date | null;
   repoCreatedAt: Date | null;
   repoUpdatedAt: Date | null;
 }
@@ -239,6 +240,7 @@ function toNested(r: JoinedRow): ProjectRepoWithRealized {
             defaultBranch: r.repoDefaultBranch!,
             archived: r.repoArchived ?? false,
             retiredAt: r.repoRetiredAt,
+            codeGraphOffboardingScheduledAt: r.repoCodeGraphOffboardingScheduledAt,
             createdAt: r.repoCreatedAt!,
             updatedAt: r.repoUpdatedAt!,
           },
@@ -433,6 +435,7 @@ export const projectRepoRepository = {
         gr."default_branch"    AS "repoDefaultBranch",
         gr."archived"          AS "repoArchived",
         gr."retired_at"        AS "repoRetiredAt",
+        gr."code_graph_offboarding_scheduled_at" AS "repoCodeGraphOffboardingScheduledAt",
         gr."created_at"        AS "repoCreatedAt",
         gr."updated_at"        AS "repoUpdatedAt",
         -- THE INDEX-STATE COLUMNS RIDE ALONG (MOTIR-4724). They are here because

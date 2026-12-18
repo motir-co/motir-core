@@ -8912,6 +8912,16 @@ model GithubRepo {
   /// disconnected, which deletes the row.
   retiredAt      DateTime? @map("retired_at")
 
+  /// WHEN THE REMOVAL OF A RETIRED HOSTED MIRROR'S CODE GRAPH WAS SCHEDULED
+  /// (bug MOTIR-12962). Retiring a Motir-hosted mirror takes its repository out of
+  /// the organisation, so its graph is queued for removal after the retention
+  /// window (`code_graph_offboarding`, reason `repo_disconnected`) exactly as every
+  /// other organisation-level path does. This stamp is what lets a later
+  /// `retire-hosted-mirrors` run find a retired mirror whose scheduling did not land
+  /// (null) without re-queuing, for ever, the ones already done. Null on every
+  /// connected row and on every mirror retired before the fix.
+  codeGraphOffboardingScheduledAt DateTime? @map("code_graph_offboarding_scheduled_at")
+
   /// THE DEFAULT BRANCH'S CURRENT HEAD, as the push webhook last saw it (Story
   /// MOTIR-4669 · MOTIR-4724).
   ///
