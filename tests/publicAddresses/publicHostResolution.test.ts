@@ -112,9 +112,9 @@ describe('normaliseHost — refuses rather than repairs', () => {
 });
 
 describe('the two shapes that RESOLVE', () => {
-  it('a live workspace subdomain answers no_application, and lists no projects', async () => {
+  it('a live workspace subdomain with no default application answers no_application', async () => {
     // The address decision (MOTIR-9790): the bare workspace host belongs to the
-    // default application, and there is no application record yet.
+    // default application; a workspace that has none has nothing to serve.
     await seedSubdomain(host, `acme.${BASE}`);
     const r = await publicAddressesService.resolveHost(`acme.${BASE}`);
     expect(r).toEqual({ kind: 'no_application', workspace: { name: 'Acme' } });
@@ -378,22 +378,250 @@ describe('everything else refuses IDENTICALLY', () => {
     }
   });
 
-  it('a subdomain whose workspace holds NO public project', async () => {
-    // The RLS public arm is what refuses this, not a check in the service —
-    // the row is simply not visible to an unbound read.
-    const priv = await seedTenant('priv', 'PRIV', 'members');
-    await seedSubdomain(priv, `priv.${BASE}`);
-    await expect(publicAddressesService.resolveHost(`priv.${BASE}`)).rejects.toBeInstanceOf(
-      PublicHostNotFoundError,
-    );
-  });
-
   it('OFF-CLOUD, every host — the capability is absent, not hidden', async () => {
     await seedSubdomain(host, `acme.${BASE}`);
     delete process.env['MOTIR_CLOUD'];
     await expect(publicAddressesService.resolveHost(`acme.${BASE}`)).rejects.toBeInstanceOf(
       PublicAddressesUnavailableError,
     );
+  });
+});
+
+describe('the motir.site arm (MOTIR-11284)', () => {
+  const APP_HOST = `shop--acme.${BASE}`;
+
+  async function setDefault(t: Tenant, applicationId: string | null) {
+    await adminDb.workspace.update({
+      where: { id: t.workspaceId },
+      data: { defaultApplicationId: applicationId },
+    });
+  }
+
+  async function bareWithDefault(released = true) {
+    await seedSubdomain(host, `acme.${BASE}`);
+    const app = await seedApplication(host, { released });
+    await setDefault(host, app.id);
+    return app;
+  }
+
+  describe('the bare host', () => {
+    it('answers the default application, with no upstream on the anonymous call', async () => {
+      const app = await bareWithDefault();
+      const r = await publicAddressesService.resolveHost(`acme.${BASE}`);
+      expect(r).toEqual({
+        kind: 'application',
+        workspace: { name: 'Acme' },
+        application: { id: app.id, slug: 'shop' },
+      });
+      expect(r).not.toHaveProperty('upstream');
+      expect(resolveApplicationTarget).not.toHaveBeenCalled();
+    });
+
+    it('the credentialed call carries the upstream', async () => {
+      const app = await bareWithDefault();
+      const r = await publicAddressesService.resolveHost(`acme.${BASE}`, { credentialed: true });
+      expect(r).toEqual({
+        kind: 'application',
+        workspace: { name: 'Acme' },
+        application: { id: app.id, slug: 'shop' },
+        upstream: UPSTREAM,
+      });
+    });
+
+    it('a members-only default is never an upstream, on either call', async () => {
+      storedAccess = 'members_only';
+      const app = await bareWithDefault();
+      for (const credentialed of [false, true]) {
+        const r = await publicAddressesService.resolveHost(`acme.${BASE}`, { credentialed });
+        expect(r).toEqual({
+          kind: 'members_only_application',
+          workspace: { name: 'Acme' },
+          application: { id: app.id, slug: 'shop' },
+          opensAt: APP_HOST,
+        });
+      }
+      expect(resolveApplicationTarget).not.toHaveBeenCalled();
+    });
+
+    it('an unset access is members only', async () => {
+      storedAccess = undefined;
+      await bareWithDefault();
+      const r = await publicAddressesService.resolveHost(`acme.${BASE}`, { credentialed: true });
+      expect(r.kind).toBe('members_only_application');
+      expect(r).not.toHaveProperty('upstream');
+    });
+
+    it('no production release answers no_application', async () => {
+      await bareWithDefault(false);
+      await expect(publicAddressesService.resolveHost(`acme.${BASE}`)).resolves.toEqual({
+        kind: 'no_application',
+        workspace: { name: 'Acme' },
+      });
+    });
+
+    it('a default application of ANOTHER workspace answers no_application', async () => {
+      const other = await seedTenant('other', 'OTH', 'public');
+      const theirs = await seedApplication(other, {
+        released: true,
+        address: `shop--other.${BASE}`,
+      });
+      await seedSubdomain(host, `acme.${BASE}`);
+      await setDefault(host, theirs.id);
+      await expect(
+        publicAddressesService.resolveHost(`acme.${BASE}`, { credentialed: true }),
+      ).resolves.toEqual({ kind: 'no_application', workspace: { name: 'Acme' } });
+      expect(resolveApplicationTarget).not.toHaveBeenCalled();
+    });
+
+    it('a target that no longer serves the release answers no_application', async () => {
+      await bareWithDefault();
+      resolveApplicationTarget.mockResolvedValue(null);
+      await expect(
+        publicAddressesService.resolveHost(`acme.${BASE}`, { credentialed: true }),
+      ).resolves.toEqual({ kind: 'no_application', workspace: { name: 'Acme' } });
+    });
+
+    it('an all-private workspace answers exactly as one with a public project', async () => {
+      const priv = await seedTenant('priv', 'PRIV', 'members');
+      await seedSubdomain(priv, `priv.${BASE}`);
+      const app = await seedApplication(priv, {
+        released: true,
+        address: `shop--priv.${BASE}`,
+      });
+      await setDefault(priv, app.id);
+      const r = await publicAddressesService.resolveHost(`priv.${BASE}`, { credentialed: true });
+      expect(r).toEqual({
+        kind: 'application',
+        workspace: { name: 'priv' },
+        application: { id: app.id, slug: 'shop' },
+        upstream: UPSTREAM,
+      });
+    });
+
+    it('a private workspace with no default still answers no_application, not the 404', async () => {
+      const priv = await seedTenant('priv', 'PRIV', 'members');
+      await seedSubdomain(priv, `priv.${BASE}`);
+      await expect(publicAddressesService.resolveHost(`priv.${BASE}`)).resolves.toEqual({
+        kind: 'no_application',
+        workspace: { name: 'priv' },
+      });
+    });
+  });
+
+  describe('the app--label host', () => {
+    it('answers the application whose stored production address it is', async () => {
+      await seedSubdomain(host, `acme.${BASE}`);
+      const app = await seedApplication(host, { released: true });
+      const r = await publicAddressesService.resolveHost(APP_HOST, { credentialed: true });
+      expect(r).toEqual({
+        kind: 'application',
+        workspace: { name: 'Acme' },
+        application: { id: app.id, slug: 'shop' },
+        upstream: UPSTREAM,
+      });
+      const anon = await publicAddressesService.resolveHost(APP_HOST);
+      expect(anon).not.toHaveProperty('upstream');
+    });
+
+    it('does not need the application to be the default', async () => {
+      await seedSubdomain(host, `acme.${BASE}`);
+      await seedApplication(host, { released: true });
+      await expect(publicAddressesService.resolveHost(APP_HOST)).resolves.toMatchObject({
+        kind: 'application',
+      });
+    });
+
+    it('a members-only application never carries an upstream', async () => {
+      storedAccess = 'members_only';
+      await seedSubdomain(host, `acme.${BASE}`);
+      const app = await seedApplication(host, { released: true });
+      for (const credentialed of [false, true]) {
+        const r = await publicAddressesService.resolveHost(APP_HOST, { credentialed });
+        expect(r).toEqual({
+          kind: 'members_only_application',
+          workspace: { name: 'Acme' },
+          application: { id: app.id, slug: 'shop' },
+          opensAt: APP_HOST,
+        });
+      }
+      expect(resolveApplicationTarget).not.toHaveBeenCalled();
+    });
+
+    it('an unreleased application answers no_application', async () => {
+      await seedSubdomain(host, `acme.${BASE}`);
+      await seedApplication(host, { released: false });
+      await expect(publicAddressesService.resolveHost(APP_HOST)).resolves.toEqual({
+        kind: 'no_application',
+        workspace: { name: 'Acme' },
+      });
+    });
+
+    it('an all-private workspace answers exactly as a public one', async () => {
+      const priv = await seedTenant('priv', 'PRIV', 'members');
+      await seedSubdomain(priv, `priv.${BASE}`);
+      const app = await seedApplication(priv, {
+        released: true,
+        address: `shop--priv.${BASE}`,
+      });
+      await expect(
+        publicAddressesService.resolveHost(`shop--priv.${BASE}`, { credentialed: true }),
+      ).resolves.toEqual({
+        kind: 'application',
+        workspace: { name: 'priv' },
+        application: { id: app.id, slug: 'shop' },
+        upstream: UPSTREAM,
+      });
+    });
+
+    it('a RENAMED label stops answering the old app host', async () => {
+      await publicSubdomainService.claim(host.workspaceId, 'acme', host.ownerId);
+      await seedApplication(host, { released: true });
+      await expect(publicAddressesService.resolveHost(APP_HOST)).resolves.toMatchObject({
+        kind: 'application',
+      });
+      await publicSubdomainService.rename(host.workspaceId, 'newname', host.ownerId);
+      // The stored address still names the old host; the rebuild no longer matches.
+      await expect(publicAddressesService.resolveHost(APP_HOST)).rejects.toBeInstanceOf(
+        PublicHostNotFoundError,
+      );
+    });
+
+    it('a RELEASED label stops answering the old app host', async () => {
+      await seedSubdomain(host, `acme.${BASE}`);
+      await seedApplication(host, { released: true });
+      await adminDb.publicAddress.deleteMany({ where: { workspaceId: host.workspaceId } });
+      await expect(publicAddressesService.resolveHost(APP_HOST)).rejects.toBeInstanceOf(
+        PublicHostNotFoundError,
+      );
+    });
+  });
+
+  describe('everything else under the base is the single not-found', () => {
+    it.each([
+      ['an unknown label', `nobody.${BASE}`],
+      ['an unknown slug under a held label', `nothere--acme.${BASE}`],
+      ['a separator label naming no application', `a--b--c.${BASE}`],
+      ['a multi-label host', `a.b.${BASE}`],
+      ['the app host of a multi-label host', `shop--acme.x.${BASE}`],
+      ['the apex', BASE],
+    ])('%s', async (_name, hostname) => {
+      await seedSubdomain(host, `acme.${BASE}`);
+      await seedApplication(host, { released: true });
+      await expect(publicAddressesService.resolveHost(hostname)).rejects.toBeInstanceOf(
+        PublicHostNotFoundError,
+      );
+    });
+
+    it('a bare host whose row is a legacy alias', async () => {
+      const live = await seedSubdomain(host, `old.${BASE}`);
+      await adminDb.publicAddress.update({
+        where: { id: live.id },
+        data: { kind: 'workspace_subdomain_alias', status: 'alias' },
+      });
+      await expect(publicAddressesService.resolveHost(`old.${BASE}`)).rejects.toBeInstanceOf(
+        PublicHostNotFoundError,
+      );
+    });
   });
 });
 
@@ -607,7 +835,10 @@ function seedCustomDomain(
 }
 
 /** A hosted application of the tenant, with or without a production release. */
-async function seedApplication(t: Tenant, { released }: { released: boolean }) {
+async function seedApplication(
+  t: Tenant,
+  { released, address = 'shop--acme.motir.example' }: { released: boolean; address?: string },
+) {
   const repo = await adminDb.projectRepo.create({
     data: {
       workspaceId: t.workspaceId,
@@ -626,7 +857,7 @@ async function seedApplication(t: Tenant, { released }: { released: boolean }) {
       target: 'fly',
       slug: 'shop',
       productionAppName: 'mh-shop',
-      productionAddress: 'shop--acme.motir.example',
+      productionAddress: address,
       ...(storedAccess ? { access: storedAccess } : {}),
     },
   });

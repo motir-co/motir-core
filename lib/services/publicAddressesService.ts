@@ -1,12 +1,13 @@
 import { isCloud } from '@/lib/billing/availability';
+import { applicationHostForWorkspaceHostname } from '@/lib/hosting/applicationAddress';
 import type { PublicHostResolutionDto, PublicProjectAddressesDto } from '@/lib/dto/publicAddresses';
 import { applicationAccessOf } from '@/lib/publicAddresses/applicationAccess';
 import { resolveApplicationTarget } from '@/lib/publicAddresses/applicationTarget';
 import { PublicAddressesUnavailableError } from '@/lib/publicAddresses/errors';
+import { RESERVED_SEPARATOR } from '@/lib/publicAddresses/reservedNames';
 import { isTenantDomainConfigured, tenantBaseDomain } from '@/lib/publicAddresses/tenantDomain';
 import { publicProjectPath, publicSiteOrigin } from '@/lib/publicProjects/urls';
 import { hostedApplicationRepository } from '@/lib/repositories/hostedApplicationRepository';
-import { projectRepository } from '@/lib/repositories/projectRepository';
 import { publicAddressRepository } from '@/lib/repositories/publicAddressRepository';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { withSystemContext } from '@/lib/workspaces/context';
@@ -66,6 +67,113 @@ export function normaliseHost(raw: string): string | null {
   return withoutPort;
 }
 
+type HostContractApplication = NonNullable<
+  Awaited<ReturnType<typeof hostedApplicationRepository.findForHostContract>>
+>;
+
+/**
+ * The one outcome path for an application a host names — the customer-domain
+ * arm and both motir.site arms answer through it, so the access and upstream
+ * rules cannot drift between them.
+ */
+async function applicationOutcome(
+  workspace: { name: string },
+  application: HostContractApplication | null,
+  workspaceId: string,
+  options: { credentialed: boolean },
+): Promise<PublicHostResolutionDto> {
+  const noApplication = { kind: 'no_application', workspace: { name: workspace.name } } as const;
+
+  // Unbound, someone else's (never, by the FK and the add check — but the
+  // contract does not take that on trust), or no production release yet.
+  if (!application || application.workspaceId !== workspaceId || !application.currentReleaseId) {
+    return noApplication;
+  }
+
+  // ⚠️ A MEMBERS-ONLY APPLICATION IS NEVER SERVED A WAY AROUND ITS GATE
+  // (MOTIR-9819). Fails closed — an absent or unknown setting is members only —
+  // and it carries no upstream on either call.
+  if (applicationAccessOf(application.access) !== 'public') {
+    return {
+      kind: 'members_only_application',
+      workspace: { name: workspace.name },
+      application: { id: application.id, slug: application.slug },
+      opensAt: application.productionAddress,
+    };
+  }
+
+  const answer = {
+    kind: 'application',
+    workspace: { name: workspace.name },
+    application: { id: application.id, slug: application.slug },
+  } as const;
+  if (!options.credentialed) return answer;
+
+  // ⚠️ THE UPSTREAM GOES ONLY TO THE EDGE. Asking the target for it is also
+  // only done for the edge: a Fly upstream wakes on any request.
+  const upstream = await resolveApplicationTarget(application);
+  // A release Motir records but the target no longer serves has nowhere to go.
+  if (!upstream) return noApplication;
+  return { ...answer, upstream };
+}
+
+/**
+ * A host under the tenant base domain: the bare `<label>` host (the workspace's
+ * default application) or `<slug>--<label>` (one application's stored
+ * production address). Both read under the system context, so a workspace whose
+ * projects are all private answers like any other; no project row is read.
+ * Everything else under the base — an unknown label or slug, a multi-label
+ * host, a retired label's old app host — is the contract's single not-found.
+ */
+async function resolveTenantNamespaceHost(
+  host: string,
+  base: string,
+  options: { credentialed: boolean },
+): Promise<PublicHostResolutionDto> {
+  const label = host.slice(0, host.length - base.length - 1);
+  // `a.b.<base>` is no address Motir ever holds.
+  if (!label || label.includes('.')) throw new PublicHostNotFoundError();
+
+  const isApplicationHost = label.includes(RESERVED_SEPARATOR);
+  const resolved = await withSystemContext(async (tx) => {
+    if (!isApplicationHost) {
+      const address = await publicAddressRepository.findByHostnameInTx(host, tx);
+      if (!address || address.kind !== 'workspace_subdomain') return null;
+      const workspace = await workspaceRepository.findByIdInTx(address.workspaceId, tx);
+      if (!workspace) return null;
+      const application = workspace.defaultApplicationId
+        ? await hostedApplicationRepository.findForHostContract(workspace.defaultApplicationId, tx)
+        : null;
+      return { workspace, application };
+    }
+
+    // Resolved by the stored production address, never by parsing the label.
+    const stored = await hostedApplicationRepository.findByProductionAddress(host, tx);
+    if (!stored) return null;
+    // ⚠️ THE HELD-LABEL RULE: the workspace must still hold a live label whose
+    // application host rebuilds exactly this one. A released label has no row;
+    // a renamed one rebuilds a different host — either way the old host is gone.
+    const live = await publicAddressRepository.findLiveSubdomainForWorkspace(
+      stored.workspaceId,
+      tx,
+    );
+    if (!live || applicationHostForWorkspaceHostname(stored.slug, live.hostname) !== host) {
+      return null;
+    }
+    const workspace = await workspaceRepository.findByIdInTx(stored.workspaceId, tx);
+    if (!workspace) return null;
+    const application = await hostedApplicationRepository.findForHostContract(stored.id, tx);
+    return { workspace, application };
+  });
+  if (!resolved) throw new PublicHostNotFoundError();
+  return applicationOutcome(
+    resolved.workspace,
+    resolved.application,
+    resolved.workspace.id,
+    options,
+  );
+}
+
 export const publicAddressesService = {
   /**
    * Resolve a `Host` header to what should be rendered at it.
@@ -89,18 +197,17 @@ export const publicAddressesService = {
       throw new PublicHostNotFoundError();
     }
 
+    // ⚠️ THE motir.site NAMESPACE (MOTIR-11284). Every host under the base domain
+    // resolves through the system read below, never through an exact anonymous
+    // address lookup: a workspace's bare host and its `<app>--<label>` hosts
+    // answer whatever its projects' visibility, and an `app--` host has no
+    // address row of its own to find.
+    if (isTenantDomainConfigured() && host.endsWith(`.${tenantBaseDomain()}`)) {
+      return resolveTenantNamespaceHost(host, tenantBaseDomain(), options);
+    }
+
     const address = await publicAddressRepository.findByHostname(host);
     if (!address) throw new PublicHostNotFoundError();
-
-    if (address.kind === 'workspace_subdomain') {
-      const workspace = await projectRepository.findWorkspaceNameForPublic(address.workspaceId);
-      if (!workspace) throw new PublicHostNotFoundError();
-      // The address decision (MOTIR-9790) gives the bare workspace host to the
-      // workspace's default application. No application record exists yet, so
-      // the only honest answer for a live host is that it has none to serve —
-      // the `application` outcome arrives with the record.
-      return { kind: 'no_application', workspace: { name: workspace } };
-    }
 
     // ⚠️ A RETIRED NAME NEVER ANSWERS (ADR §8 Amendment 3 rule 2). A rename or
     // release deletes the row, so a retired hostname has none — but a
@@ -127,43 +234,7 @@ export const publicAddressesService = {
         : null,
     }));
     if (!workspace) throw new PublicHostNotFoundError();
-    const noApplication = { kind: 'no_application', workspace: { name: workspace.name } } as const;
-
-    // Unbound, someone else's (never, by the FK and the add check — but the
-    // contract does not take that on trust), or no production release yet.
-    if (
-      !application ||
-      application.workspaceId !== address.workspaceId ||
-      !application.currentReleaseId
-    ) {
-      return noApplication;
-    }
-
-    // ⚠️ A MEMBERS-ONLY APPLICATION IS NEVER SERVED ON A CUSTOMER HOST
-    // (MOTIR-9819): the member gate stands only on `motir.site`. Fails closed —
-    // an absent or unknown setting is members only.
-    if (applicationAccessOf(application.access) !== 'public') {
-      return {
-        kind: 'members_only_application',
-        workspace: { name: workspace.name },
-        application: { id: application.id, slug: application.slug },
-        opensAt: application.productionAddress,
-      };
-    }
-
-    const answer = {
-      kind: 'application',
-      workspace: { name: workspace.name },
-      application: { id: application.id, slug: application.slug },
-    } as const;
-    if (!options.credentialed) return answer;
-
-    // ⚠️ THE UPSTREAM GOES ONLY TO THE EDGE. Asking the target for it is also
-    // only done for the edge: a Fly upstream wakes on any request.
-    const upstream = await resolveApplicationTarget(application);
-    // A release Motir records but the target no longer serves has nowhere to go.
-    if (!upstream) return noApplication;
-    return { ...answer, upstream };
+    return applicationOutcome(workspace, application, address.workspaceId, options);
   },
 
   /**
