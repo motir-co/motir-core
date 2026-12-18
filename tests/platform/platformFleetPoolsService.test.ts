@@ -208,7 +208,7 @@ describe('platformFleetPoolsService.listPools', () => {
     const iad2 = await account('ci-iad-2', { granted: 16 });
     // A disabled account and the spare are not part of the pool's capacity.
     await account('ci-iad-off', { granted: 64, state: 'disabled' });
-    const spare = await account('ci-iad-spare', { granted: 200, role: 'spare' });
+    const spare = await account('ci-iad-spare', { granted: 300, role: 'spare' });
     // Three tenants in three workspaces on iad-1 (6 vCPU), two on iad-2 (4 vCPU).
     for (const t of [a, b, c]) await runningJob(t, iad1.id);
     for (const t of [a, b]) await runningJob(t, iad2.id);
@@ -279,7 +279,7 @@ describe('platformFleetPoolsService.listPools', () => {
       {
         name: 'ci-iad-spare',
         state: 'active',
-        grantedVcpu: 200,
+        grantedVcpu: 300,
         grantedReadAt: expect.any(String),
         grantedSpotVcpu: null,
         ready: true,
@@ -320,15 +320,15 @@ describe('platformFleetPoolsService.listPools', () => {
   });
 
   it('a Spot raise on a spare is listed by its code and never stands in for its On-Demand raise (MOTIR-12896)', async () => {
-    const spareShard = await account('ci-spare', { granted: 200, role: 'spare', state: 'active' });
+    const spareShard = await account('ci-spare', { granted: 300, role: 'spare', state: 'active' });
     await adminDb.fleetShard.update({
       where: { id: spareShard.id },
       data: { vcpuSpotQuota: 64 },
     });
     await quotaRequest(spareShard.id, {
       status: 'approved',
-      granted: 200,
-      desired: 200,
+      granted: 300,
+      desired: 300,
       createdAt: ago(2 * DAY),
       closedAt: ago(2 * DAY),
     });
@@ -346,7 +346,7 @@ describe('platformFleetPoolsService.listPools', () => {
       'ci_runner',
     );
     expect(ci.spares).toMatchObject([
-      { name: 'ci-spare', grantedVcpu: 200, grantedSpotVcpu: 64, ready: true },
+      { name: 'ci-spare', grantedVcpu: 300, grantedSpotVcpu: 64, ready: true },
     ]);
     expect(ci.requests.map((r) => [r.quotaCode, r.open]).sort()).toEqual([
       ['L-1216C47A', false],
