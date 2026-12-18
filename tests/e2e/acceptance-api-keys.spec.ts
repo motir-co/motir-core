@@ -477,7 +477,7 @@ test('A platform superadmin suspends an org: its keys are revoked and counted, a
   // Two tenants, each holding one live key in the gateway's fixture.
   const first = await seedBillingOwner(page, OWNER);
   const secondPerson = await createTestPerson({ ...SECOND_OWNER, password: PASSWORD });
-  const second = await organizationsService.createOrganization({
+  const { organization: second } = await organizationsService.createOrganization({
     name: 'Second Co',
     actorUserId: secondPerson.id,
   });

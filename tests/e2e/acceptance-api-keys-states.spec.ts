@@ -194,7 +194,7 @@ test('an owner of two organizations sees only the active one’s balance, purcha
   const first = await adminDb.organization.findUniqueOrThrow({
     where: { id: seed.organizationId },
   });
-  const second = await organizationsService.createOrganization({
+  const { organization: second } = await organizationsService.createOrganization({
     name: 'Second Co',
     actorUserId: seed.ownerId,
   });
