@@ -173,6 +173,9 @@ test.beforeAll(async () => {
     where: { userId_workspaceId: { userId: owner.id, workspaceId: workspace.id } },
     data: { activeProjectId: project.id },
   });
+  // A PUBLIC project, so the owner browses it however the session resolves; the
+  // private-project test below flips it and puts it back.
+  await adminDb.project.update({ where: { id: project.id }, data: projectAccessData('public') });
   ids.workspace = workspace.id;
   ids.project = project.id;
 
