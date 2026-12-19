@@ -58,7 +58,11 @@ function movePoint(x: number, y: number, bottom: boolean, t: number, e: number):
   // The caps blended across the middle; top edge up, bottom edge down.
   const th = 12 + (hL - 12) * (1 - u) ** 2 + (hR - 12) * u ** 2;
   const cap = ((bottom ? 1 : -1) * (th - 12)) / 2;
-  return [round(x + inL * (1 - u) - inR * u), round(y + wave + cap)];
+  // The crests stretched out from the centre line, so the highest one comes to
+  // the avatar circle's edge. Nothing at the two ends: the cap corners are there
+  // already, and further out the circle would cut them.
+  const stretch = 1 + 0.44 * e * Math.sin(Math.PI * u);
+  return [round(x + inL * (1 - u) - inR * u), round(12 + (y + wave + cap - 12) * stretch)];
 }
 
 /** The mark's `d` at `(t, e)`. `e <= 0` is exactly `WAVE_BAND_PATH`. */

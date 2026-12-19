@@ -158,6 +158,8 @@ export function BrandMarkFlow({ flowing, size }: BrandMarkFlowProps) {
 
   // The rest markup is `BrandMark variant="mark" tone="inverted"`'s, node for
   // node; the gradient is appended AFTER the path, so the path is never remounted.
+  // While it flows the wave swells past the 24-unit box, which an `<svg>` clips by
+  // default, so the box is opened and the peaks run out to the circle's edge.
   return (
     <span className="brand-inv">
       <svg
@@ -165,7 +167,7 @@ export function BrandMarkFlow({ flowing, size }: BrandMarkFlowProps) {
         viewBox={WAVE_BAND_VIEW_BOX}
         width={size}
         height={size}
-        className="brand-glyph"
+        className={live ? 'brand-glyph overflow-visible' : 'brand-glyph'}
         aria-hidden="true"
         focusable="false"
       >

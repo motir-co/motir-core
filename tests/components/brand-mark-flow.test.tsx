@@ -125,6 +125,17 @@ describe('flowing', () => {
     expect(queue.size).toBe(0);
   });
 
+  it('opens the glyph box while flowing, so a peak is not cut off at it', () => {
+    const svg = () => document.querySelector('svg')!;
+    const r = render(<BrandMarkFlow flowing size={17} />);
+    frame();
+    frame(200);
+    expect(svg().classList.contains('overflow-visible')).toBe(true);
+    r.rerender(<BrandMarkFlow flowing={false} size={17} />);
+    frame(FLOW_EASE_MS + 1);
+    expect(svg().getAttribute('class')).toBe('brand-glyph');
+  });
+
   it('flows again after it has eased all the way back to rest', () => {
     const r = render(<BrandMarkFlow flowing size={17} />);
     frame();

@@ -9,6 +9,7 @@ import {
   waveBandFlowPath,
   waveHueAt,
 } from '@/components/brand/waveBandFlow';
+import { PLAN_AT_WORK_GLYPH_PX } from '@/components/planning/PlanAtWorkMark';
 
 // MOTIR-9213 — the colour wave flow's pure half (design `design/ai-chat/design-notes.md`
 // § _The Motir mark at work_ › _The motion_). Every frame is a function of `t` and
@@ -91,6 +92,52 @@ describe('the flowing shape', () => {
     // The path starts at the TOP-left point and ends at the BOTTOM-left point.
     const [topY, bottomY] = [n[1]!, n[n.length - 1]!];
     expect(Math.abs(topY - bottomY)).toBeLessThan(0.01);
+  });
+});
+
+/** The points a path's curves pass through, sampled (its control points lie outside). */
+function outline(d: string): [number, number][] {
+  const out: [number, number][] = [];
+  let [x, y] = [0, 0];
+  for (const command of d.match(/[MQL][^MQLZ]*/g) ?? []) {
+    const n = numbers(command);
+    if (command[0] !== 'Q') {
+      [x, y] = [n[0]!, n[1]!];
+      out.push([x, y]);
+      continue;
+    }
+    for (let i = 0; i < n.length; i += 4) {
+      const [cx, cy, ex, ey] = n.slice(i, i + 4) as [number, number, number, number];
+      for (let k = 1; k <= 12; k++) {
+        const u = k / 12;
+        const v = 1 - u;
+        out.push([
+          v * v * x + 2 * u * v * cx + u * u * ex,
+          v * v * y + 2 * u * v * cy + u * u * ey,
+        ]);
+      }
+      [x, y] = [ex, ey];
+    }
+  }
+  return out;
+}
+
+describe('the reach inside the avatar circle', () => {
+  it('the highest crest comes to the circle’s edge, and nothing is cut by it', () => {
+    // The 28 px disc's radius, on the glyph's 24-unit grid.
+    const edge = (28 / 2) * (24 / PLAN_AT_WORK_GLYPH_PX);
+    let reach = 0;
+    // The rounded crests alone, away from the cap corners at the two ends.
+    let crest = 0;
+    for (let t = 0; t < 1500; t += 0.1) {
+      for (const [x, y] of outline(waveBandFlowPath(t, FLOW_ENERGY))) {
+        const r = Math.hypot(x - 12, y - 12);
+        reach = Math.max(reach, r);
+        if (x > 4 && x < 20) crest = Math.max(crest, r);
+      }
+    }
+    expect(reach).toBeLessThanOrEqual(edge);
+    expect(crest).toBeGreaterThan(edge * 0.98);
   });
 });
 
