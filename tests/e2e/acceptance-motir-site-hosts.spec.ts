@@ -163,7 +163,6 @@ test.beforeAll(async () => {
     workspaceId: workspace.id,
     actorUserId: owner.id,
   });
-  await adminDb.project.update({ where: { id: project.id }, data: projectAccessData('public') });
   await adminDb.workspaceMembership.update({
     where: { userId_workspaceId: { userId: owner.id, workspaceId: workspace.id } },
     data: { activeProjectId: project.id },
@@ -315,6 +314,12 @@ test('clearing the default application, or releasing nothing, answers no_applica
 test('a workspace whose every project is private answers exactly as with a public project', async ({
   request,
 }) => {
+  // The baseline is a PUBLIC project; the earlier tests left it at the default,
+  // which the contract never reads.
+  await adminDb.project.updateMany({
+    where: { workspaceId: ids.workspace },
+    data: projectAccessData('public'),
+  });
   const publicAnswers = await askAll(request);
 
   await adminDb.project.updateMany({
