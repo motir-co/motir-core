@@ -6964,7 +6964,8 @@ BOTTOM edge.
 | the middle, blending the caps        | `th = 12 + (hL − 12)·(1 − u)² + (hR − 12)·u²`; each edge moves by `dy₂ = ±(th − 12) / 2` (top `−`, bottom `+`)                                                                                                                                                                             |
 | width breathing, left side in        | `L = 2.6·e · (0.5 + 0.5·sin(1.3·t))` → **0 to 1.95** units                                                                                                                                                                                                                                 |
 | width breathing, right side in       | `R = 2.6·e · (0.5 + 0.5·sin(0.9·t + 2))` → **0 to 1.95** units, **0.9 rad/s**                                                                                                                                                                                                              |
-| the point                            | `x′ = x + L·(1 − u) − R·u`, `y′ = y + dy₁ + dy₂`                                                                                                                                                                                                                                           |
+| crest stretch                        | `s = 1 + 0.44·e·sin(π·u)` about the centre line → up to **1.33×** mid-band, none at the two ends, so the highest crest comes to the circle's edge                                                                                                                                          |
+| the point                            | `x′ = x + L·(1 − u) − R·u`, `y′ = 12 + (y + dy₁ + dy₂ − 12)·s`                                                                                                                                                                                                                             |
 | colour: hue position                 | `c = 0.45·t` hue steps; the three roles in a loop 1 → 2 → 3 → 1 (one loop every **6.7 s**)                                                                                                                                                                                                 |
 | colour: the two gradient stops       | stop 0 at `c`, stop 1 at `c + 1` (a third of the loop ahead); between roles `i` and `i + 1` the stop is `color-mix(in srgb, role(i+1) k%, role(i))` with `k` the smoothstep of the fraction                                                                                                |
 | colour: the gradient axis            | `linearGradient`, `gradientUnits="userSpaceOnUse"`, from `(12 − 12·cos a, 12 − 12·sin a)` to `(12 + 12·cos a, 12 + 12·sin a)`, `a = 0.6·t` (one turn every **10.5 s**)                                                                                                                     |
@@ -7046,6 +7047,11 @@ roles.
 | ------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------- |
 | every Motir avatar in `PlanChangeRail` (28 px disc, `size-7`) | 13 px glyph (46%) | **17 px** glyph (60%), still or flowing; the disc gains `overflow-hidden`, so a swollen cap is clipped by the circle |
 | the Plan with AI orb (`PlanWithAIFab`, 56 px)                 | 26 px glyph (46%) | **34 px** glyph (60%), **still** — it does not flow                                                                  |
+
+**Only the circle bounds the flowing wave, never the glyph's own box.** While it flows the 17 px `<svg>`
+is `overflow: visible`: the wave swells past the 24-unit grid, and an `<svg>` left at its default cuts
+each peak off flat at 17 px. At the flowing energy the highest crest reaches 19.6 units from the centre
+and the circle's edge is at 19.8, so it comes to the border and nothing is cut.
 
 The orb is drawn at its new size in panel 6 only as a size specimen; its fill, glow and pulse are the
 ones `ai-callout-menu.mock.html` specifies and are unchanged. **The orb does not flow**, because it
