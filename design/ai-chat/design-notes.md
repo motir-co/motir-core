@@ -7805,7 +7805,8 @@ panel 1 (the reading state) and panel 7 (the indexing wait, MOTIR-4825). **Delta
 ### The decision: the workspace's own bar, on every screen
 
 The window shows the **same exit bar** on Reading, the indexing wait (queued, in progress, failed) and the
-open workspace: `OverlayExitButton` (`✕ Close  Esc`) then the project name, in the bar the host draws today.
+open workspace: `OverlayExitButton` (`✕ Close  Esc`), top left, in the bar the host draws today. On these two screens the bar
+carries **Close alone**: no project name (review, 2026-12-19: not needed). The workspace's own bar is not changed.
 It is mounted by the overlay, above whichever body is showing, so the control does not move when the body
 changes (Reading → waiting → workspace). The host then keeps its own bar for the workspace body, which is the
 same markup at the same place — the two never show at once.
@@ -7815,7 +7816,6 @@ same markup at the same place — the two never show at once.
 | Exit bar      | `--el-surface` fill, `--el-border-soft` bottom border                                                                | `px-4 py-2` (layout, as the host's bar)                          |
 | Close control | `--el-text-secondary` ink, `--el-surface-soft` hover, `--el-text` hover ink, `--focus-ring-color` ring (all shipped) | `--radius-control`, `--spacing-control-x`, `--spacing-control-y` |
 | `Esc` chip    | `--el-border` border, `--el-text-secondary` ink                                                                      | `--radius-kbd`, `--spacing-kbd-x`, `--spacing-kbd-y`             |
-| Project name  | `--el-text`                                                                                                          | truncates                                                        |
 
 No new colour and no new token. The control is not redrawn or re-skinned; it is the shipped component.
 
