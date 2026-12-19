@@ -82,8 +82,8 @@ async function setup(role: 'owner' | 'admin' | 'member' = 'owner') {
   return { orgId, bearer: await storeGatewayToken(userId) };
 }
 
-const ctx = (orgId: string, keyId?: string) => ({
-  params: Promise.resolve(keyId === undefined ? { orgId } : { orgId, keyId }),
+const ctx = (orgId: string, keyId = '') => ({
+  params: Promise.resolve({ orgId, keyId }),
 });
 const url = (orgId: string, tail = 'keys') =>
   `http://localhost:3000/api/gateway/orgs/${orgId}/${tail}`;

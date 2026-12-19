@@ -173,8 +173,8 @@ async function setup(role: 'owner' | 'admin' | 'member' = 'owner') {
   return { orgId, userId, bearer: await storeGatewayToken(userId) };
 }
 
-const ctx = (orgId: string, keyId?: string) => ({
-  params: Promise.resolve(keyId === undefined ? { orgId } : { orgId, keyId }),
+const ctx = (orgId: string, keyId = '') => ({
+  params: Promise.resolve({ orgId, keyId }),
 });
 const base = (orgId: string) => `http://localhost:3000/api/gateway/orgs/${orgId}`;
 const WIN = 'from=2026-12-01T00:00:00.000Z&to=2026-12-08T00:00:00.000Z&bucket=day';
