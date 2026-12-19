@@ -8,6 +8,8 @@ import {
   ResumeAlreadyStartedError,
   SessionNotFailedError,
 } from '@/lib/planChange/errors';
+import { planTargetLockRepository } from '@/lib/repositories/planTargetLockRepository';
+import { withWorkspaceContext } from '@/lib/workspaces/context';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { workspacesService } from '@/lib/services/workspacesService';
 import { createTestUser, makeWorkItemFixture, type WorkItemFixture } from '../../fixtures';
@@ -281,5 +283,40 @@ describe('the refusals and the races', () => {
     const rejected = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
     expect(rejected).toHaveLength(1);
     expect(rejected[0]?.reason).toBeInstanceOf(PlanSessionEndedError);
+  });
+});
+
+describe('planTargetLockRepository.listHolders', () => {
+  const holders = (sessionIds: string[], planIds: string[]) =>
+    withWorkspaceContext(
+      { userId: fx.ownerId, workspaceId: fx.workspaceId, projectId: fx.projectId },
+      (tx) => planTargetLockRepository.listHolders({ sessionIds, planIds }, tx),
+    );
+
+  it(
+    'names the sessions and plans that hold a live card, and nothing for empty input',
+    T,
+    async () => {
+      const f = await failedSession();
+      const empty = await holders([], []);
+      expect(empty.sessionIds.size + empty.planIds.size).toBe(0);
+
+      const bySession = await holders([f.sessionId], []);
+      expect(bySession.sessionIds.has(f.sessionId)).toBe(true);
+
+      await adminDb.planTargetLock.updateMany({
+        where: { sessionId: f.sessionId },
+        data: { sessionId: null, planId: f.planId! },
+      });
+      const byPlan = await holders([], [f.planId!]);
+      expect(byPlan.planIds.has(f.planId!)).toBe(true);
+    },
+  );
+
+  it('ignores a held card that has been archived', T, async () => {
+    const f = await failedSession();
+    await adminDb.workItem.update({ where: { id: f.card.id }, data: { archivedAt: new Date() } });
+    const out = await holders([f.sessionId], []);
+    expect(out.sessionIds.size).toBe(0);
   });
 });

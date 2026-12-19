@@ -427,6 +427,10 @@ describe('an ENDED session (MOTIR-7642)', () => {
   it.each([
     [{ reason: 'failed' }, 'Closed · the attempt failed · 18:34'],
     [{ reason: 'idle' }, 'Closed · idle · 18:34'],
+    // MOTIR-13020: a person's discard of a failed attempt
+    [{ reason: 'discarded', endedByViewer: true }, 'Discarded by you · 18:34'],
+    [{ reason: 'discarded', endedByName: 'Ada' }, 'Discarded by Ada · 18:34'],
+    [{ reason: 'discarded' }, 'Discarded · 18:34'],
     [{ reason: 'restarted', endedByViewer: true }, 'Closed · you started something new · 18:34'],
     [{ reason: 'restarted', endedByName: 'Ada' }, 'Closed · Ada started something new · 18:34'],
   ] as const)('the end line reads %o → %s, replacing `active`', (over, text) => {
