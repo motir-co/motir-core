@@ -188,9 +188,24 @@ export const githubBranchApprovalService = {
           error: err instanceof Error ? err.message : String(err),
         });
       }
-      await withWorkspaceServiceContext(input.workspaceId, (tx) =>
-        githubBranchApprovalRuleRepository.touchAttempt(ref, now, tx),
-      );
+      await withWorkspaceServiceContext(input.workspaceId, async (tx) => {
+        const moved = await githubBranchApprovalRuleRepository.touchAttempt(ref, now, tx);
+        // Nothing known and nothing answered: write the honest "could not be read" row,
+        // so the attempt is remembered and the branch is not asked again every tick.
+        if (moved === 0) {
+          await githubBranchApprovalRuleRepository.upsertRead(
+            {
+              workspaceId: input.workspaceId,
+              ...ref,
+              state: 'unreadable',
+              requiredCount: null,
+              readAt: now,
+              attemptedAt: now,
+            },
+            tx,
+          );
+        }
+      });
       return 'kept';
     }
 
@@ -246,26 +261,32 @@ export const githubBranchApprovalService = {
   ): Promise<{ examined: number; refreshed: number; kept: number; skipped: number }> {
     const now = opts.now ?? new Date();
     const summary = { examined: 0, refreshed: 0, kept: 0, skipped: 0 };
-    const targets = await withSystemContext((tx) =>
-      githubPullRequestRepository.listOpenDeliveredBranchTargets(
-        // Over-read: most targets are fresh and cost no host call.
-        (opts.batchSize ?? BRANCH_APPROVAL_SWEEP_BATCH) * 10,
-        tx,
-      ),
-    );
-    for (const target of targets) {
-      if (summary.examined >= (opts.batchSize ?? BRANCH_APPROVAL_SWEEP_BATCH)) break;
-      const row = await withWorkspaceServiceContext(target.workspaceId, (tx) =>
-        githubBranchApprovalRuleRepository.findByRepoAndBranch(target, tx),
+    const limit = opts.batchSize ?? BRANCH_APPROVAL_SWEEP_BATCH;
+    let after: { repoId: string; branch: string } | undefined;
+    // Walk every target in a stable order, a page at a time, until the batch is spent:
+    // most targets are fresh and cost no host call, so one page may not reach a stale one.
+    while (summary.examined < limit) {
+      const cursor = after;
+      const targets = await withSystemContext((tx) =>
+        githubPullRequestRepository.listOpenDeliveredBranchTargets(limit * 10, tx, cursor),
       );
-      const fresh = row && now.getTime() - row.attemptedAt.getTime() < BRANCH_APPROVAL_TTL_MS;
-      if (fresh) continue;
-      summary.examined += 1;
-      const outcome = await githubBranchApprovalService.refreshBranch(
-        { workspaceId: target.workspaceId, repoId: target.repoId, branch: target.branch },
-        now,
-      );
-      summary[outcome] += 1;
+      if (targets.length === 0) break;
+      for (const target of targets) {
+        if (summary.examined >= limit) break;
+        const row = await withWorkspaceServiceContext(target.workspaceId, (tx) =>
+          githubBranchApprovalRuleRepository.findByRepoAndBranch(target, tx),
+        );
+        const fresh = row && now.getTime() - row.attemptedAt.getTime() < BRANCH_APPROVAL_TTL_MS;
+        if (fresh) continue;
+        summary.examined += 1;
+        const outcome = await githubBranchApprovalService.refreshBranch(
+          { workspaceId: target.workspaceId, repoId: target.repoId, branch: target.branch },
+          now,
+        );
+        summary[outcome] += 1;
+      }
+      const last = targets[targets.length - 1]!;
+      after = { repoId: last.repoId, branch: last.branch };
     }
     return summary;
   },

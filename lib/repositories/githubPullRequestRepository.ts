@@ -895,10 +895,13 @@ export const githubPullRequestRepository = {
    * The distinct `(repository, target branch)` pairs of OPEN pull requests that deliver a
    * card — what the approval-requirement refresh walks (MOTIR-13012). Cross-tenant, so a
    * system-context read; the repository row carries the tenant and the host address.
+   * Ordered by `(repoId, baseRef)` and paged by `after`, so a caller can walk EVERY
+   * target rather than the same first `take` each pass.
    */
   async listOpenDeliveredBranchTargets(
     take: number,
     tx: Prisma.TransactionClient,
+    after?: { repoId: string; branch: string },
   ): Promise<BranchTarget[]> {
     const rows = await tx.githubPullRequest.findMany({
       where: {
@@ -906,8 +909,17 @@ export const githubPullRequestRepository = {
         state: 'open',
         baseRef: { not: null },
         deliveries: { some: {} },
+        ...(after
+          ? {
+              OR: [
+                { repoId: { gt: after.repoId } },
+                { repoId: after.repoId, baseRef: { gt: after.branch } },
+              ],
+            }
+          : {}),
       },
       distinct: ['repoId', 'baseRef'],
+      orderBy: [{ repoId: 'asc' }, { baseRef: 'asc' }],
       select: {
         repoId: true,
         baseRef: true,

@@ -183,7 +183,7 @@ describe('what Motir stores for a branch', () => {
     expect(row!.attemptedAt).toEqual(minutesAfter(20));
   });
 
-  it('a failure with nothing known writes nothing — absence stays "not read yet"', async () => {
+  it('a failure with nothing known records an unreadable row, so the branch is not re-asked until stale', async () => {
     const { repo } = await delivered([{ number: 1, base: 'main' }]);
     vi.spyOn(github, 'readRequiredApprovals').mockRejectedValue(
       new MergeChangeRequestError('github', 'timeout'),
@@ -193,7 +193,15 @@ describe('what Motir stores for a branch', () => {
       T0,
     );
     expect(outcome).toBe('kept');
-    expect(await ruleRow(repo.id, 'main')).toBeNull();
+    expect(await ruleRow(repo.id, 'main')).toMatchObject({
+      state: 'unreadable',
+      requiredCount: null,
+      attemptedAt: T0,
+    });
+    const read = vi.spyOn(github, 'readRequiredApprovals');
+    read.mockClear();
+    await githubBranchApprovalService.refreshStale({ now: minutesAfter(5) });
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('skips a repository Motir no longer holds, and a provider that cannot read', async () => {
@@ -387,6 +395,17 @@ describe('how a change on GitHub reaches Motir without anyone acting', () => {
     stubRead({ outcome: 'none' });
     const swept = await githubBranchApprovalService.refreshStale({ now: T0, batchSize: 2 });
     expect(swept.examined).toBe(2);
+  });
+
+  it('the sweep reaches branches beyond its first page of targets', async () => {
+    // batchSize 1 pages 10 targets at a time: twelve branches only all get read if the
+    // sweep walks past a page of fresh ones rather than re-reading the same first page.
+    await delivered(Array.from({ length: 12 }, (_, i) => ({ number: i + 1, base: `b${i}` })));
+    const read = stubRead({ outcome: 'none' });
+    for (let i = 0; i < 12; i += 1) {
+      await githubBranchApprovalService.refreshStale({ now: T0, batchSize: 1 });
+    }
+    expect(read).toHaveBeenCalledTimes(12);
   });
 
   it('the refresh job reads exactly the branch its event names', async () => {
