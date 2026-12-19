@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { E2E_GITHUB_WEBHOOK_SECRET } from './tests/e2e/_helpers/github-const';
 import { E2E_AI_TO_CORE_SERVICE_TOKEN } from './tests/e2e/_helpers/billing-push';
+import { E2E_EDGE_CONTRACT_TOKEN } from './tests/e2e/_helpers/edge-contract-token';
 import { E2E_CORE_CALLBACK_SECRET } from './tests/e2e/_helpers/log-bug-as-ai';
 import { NEXT_START_KEEP_ALIVE_FLAG } from './tests/e2e/_helpers/server-keep-alive';
 import {
@@ -638,6 +639,11 @@ const APP_SERVER_ENV = {
   // no claim field when it is unset — the walk would film that instead of
   // the room.
   MOTIR_PUBLIC_TENANT_DOMAIN: 'motir.e2e',
+  // The edge's bearer on the host contract (Story MOTIR-11284 · MOTIR-12979):
+  // without it every caller is anonymous and no `upstream` is ever answered, so
+  // the motir.site walk could not assert the credentialed half of any case. One
+  // literal, shared with the spec that presents it.
+  MOTIR_EDGE_CONTRACT_TOKEN: E2E_EDGE_CONTRACT_TOKEN,
   // The two PORTS the flow crosses that leave this machine: the certificate
   // platform and public DNS. `lib/publicAddresses/providers.ts` binds
   // in-memory versions on this flag — and REFUSES to, whatever the flag
