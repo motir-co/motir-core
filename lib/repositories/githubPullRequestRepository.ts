@@ -892,6 +892,28 @@ export const githubPullRequestRepository = {
   },
 
   /**
+   * The ids of OPEN pull requests into one branch that deliver a card (MOTIR-13013) — the
+   * pull requests whose review a changed required-approvals number may now answer.
+   */
+  async listOpenDeliveredIdsForBranch(
+    ref: { repoId: string; branch: string },
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const rows = await tx.githubPullRequest.findMany({
+      where: {
+        provider: 'github',
+        state: 'open',
+        repoId: ref.repoId,
+        baseRef: ref.branch,
+        deliveries: { some: {} },
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => row.id);
+  },
+
+  /**
    * The distinct `(repository, target branch)` pairs of OPEN pull requests that deliver a
    * card — what the approval-requirement refresh walks (MOTIR-13012). Cross-tenant, so a
    * system-context read; the repository row carries the tenant and the host address.

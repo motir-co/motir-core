@@ -555,6 +555,8 @@ function stateOf(over: Partial<ReviewStateDTO>): ReviewStateDTO {
     identifier: 'ACME-1',
     currentVersion: 'v3',
     marker: null,
+    reviewedBy: null,
+    githubReview: null,
     reviewed: null,
     reviewLine: null,
     recordRef: null,

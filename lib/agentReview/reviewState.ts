@@ -2,6 +2,11 @@ import type { ApprovalGate, ReviewDismissal, ReviewVerdictRecord } from '@/gener
 import { membersOf } from '@/lib/approvalGates/memberVersion';
 import { standingReviewRefusalFrom } from '@/lib/approvalGates/reviewRefusal';
 import { countableReviewsAtHead, type CountableReview } from '@/lib/approvalGates/reviewVerdict';
+import {
+  githubReviewVerdict,
+  type MemberApprovalCount,
+} from '@/lib/approvalGates/githubApprovalCount';
+import type { RequiredApprovalsDto } from '@/lib/dto/github';
 
 // THE REVIEW STATE, DERIVED (Story MOTIR-10327 · MOTIR-10340; `approval-gates.md` §12.1,
 // §12.6, §12.10–§12.15; `design/github/design-notes.md` § 32). Pure: no I/O. The service
@@ -37,6 +42,12 @@ export interface ReviewStateMember {
   authorGithubUserId: string | null;
   /** Every stored GitHub review of the pull request. */
   reviews: readonly CountableReview[];
+  /**
+   * What GitHub requires into the pull request's target branch (MOTIR-13012), from storage.
+   * Optional: absent reads as `unknown`, which — like `none` and `unreadable` — needs ONE
+   * counting approval (MOTIR-13013).
+   */
+  required?: RequiredApprovalsDto;
 }
 
 /** A person, as a review state names them. */
@@ -176,10 +187,48 @@ export interface ReviewLine {
   command: string | null;
 }
 
+/** One pull request of the set, as GitHub reviewed it. */
+export interface GithubReviewMember {
+  repo: string;
+  number: number;
+  headSha: string;
+  /** Each counting approval at the head, one per person, newest first. */
+  approvals: { login: string }[];
+  /** The number the rule uses — never below 1 (`approvalsNeeded`). */
+  required: number;
+  /** What the repository's branch answered, so *none required* reads apart from *unknown*. */
+  requiredState: RequiredApprovalsDto['state'];
+  enough: boolean;
+}
+
+/**
+ * WHAT GITHUB SAYS about the card's pull requests (MOTIR-13013; `approval-gates.md` §12.2,
+ * §12.15): for each, the approvals it has and the number its repository requires. Present
+ * whenever the set has a version; whether it makes the card reviewed is `reviewedBy`.
+ */
+export interface GithubReviewState {
+  /** Every pull request has at least the approvals its repository requires. */
+  enough: boolean;
+  /** Someone requested changes at a current commit — the card is not reviewed. */
+  changesRequested: boolean;
+  members: GithubReviewMember[];
+  /** Everyone whose counting approval the rule rests on, once each, when `enough`. */
+  reviewers: { login: string }[];
+}
+
 /** What one card's review state answers. */
 export interface ReviewState {
   currentVersion: string | null;
   marker: ReviewMarker | null;
+  /**
+   * WHO MADE THE CARD REVIEWED at the current version (MOTIR-13013): the review agent's pass,
+   * else enough GitHub approvals, else null. `reviewed` below stays the AGENT's pass and
+   * the record it links to, as it was; this is the one answer to *is it reviewed, and by
+   * whom*. Null on a finished card, as `reviewed` is.
+   */
+  reviewedBy: 'agent' | 'github' | null;
+  /** The approvals each pull request has and needs; null with no version. */
+  githubReview: GithubReviewState | null;
   reviewed: { reviewer: ReviewReviewer; at: Date; commits: ReviewCommit[] } | null;
   reviewLine: ReviewLine | null;
   /** The answering pass at the current version — the findings and checklist link. */
@@ -290,6 +339,38 @@ function markerOf(
     routedTo: facts.routedTo,
     forViewer: viewerIsRouted,
     command: reviewCommand(facts.identifier),
+  };
+}
+
+function githubReviewOf(
+  members: readonly ReviewStateMember[],
+  version: string | null,
+): GithubReviewState | null {
+  if (version === null || members.length === 0) return null;
+  const verdict = githubReviewVerdict(
+    members.map((m) => ({
+      member: { repo: m.repo, number: m.number, headSha: m.headSha },
+      rows: m.reviews,
+      required: m.required ?? { state: 'unknown' },
+    })),
+  );
+  const memberOf = (count: MemberApprovalCount): GithubReviewMember => ({
+    repo: count.member.repo,
+    number: count.member.number,
+    headSha: count.member.headSha,
+    approvals: count.approvals.map((review) => ({ login: review.reviewerLogin })),
+    required: count.required,
+    requiredState: count.requiredState,
+    enough: count.enough,
+  });
+  return {
+    enough: verdict.verdict === 'reviewed',
+    changesRequested: verdict.verdict === 'changes_requested',
+    members: verdict.members.map(memberOf),
+    reviewers:
+      verdict.verdict === 'reviewed'
+        ? verdict.reviewers.map((review) => ({ login: review.reviewerLogin }))
+        : [],
   };
 }
 
@@ -427,6 +508,19 @@ export function deriveReviewState(facts: ReviewStateFacts): ReviewState {
     }
   }
 
+  const githubReview = githubReviewOf(facts.members, version);
+  const sentBack = standing !== null && standing.kind === 'agent_review';
+  // ⚠️ REVIEWED: the agent's pass, or enough GitHub approvals (MOTIR-13013). A standing agent
+  // send-back holds the card whatever was approved on GitHub — a person dismisses it, and the
+  // approvals already given count at once, because `standing` stops matching.
+  const reviewedBy: ReviewState['reviewedBy'] = facts.finished
+    ? null
+    : pass
+      ? 'agent'
+      : githubReview?.enough && !sentBack
+        ? 'github'
+        : null;
+
   const routedGithubUserId = facts.routedGithubUserId;
   const authorOfEveryPr =
     routedGithubUserId !== null &&
@@ -435,17 +529,22 @@ export function deriveReviewState(facts: ReviewStateFacts): ReviewState {
 
   return {
     currentVersion: version,
-    marker: markerOf(facts, awaiting, viewerIsRouted),
+    // Enough approvals on GitHub answer the review (MOTIR-13013): it is no longer asked for
+    // at these commits, so it shows neither a marker nor a review to run — before the gate
+    // itself has been decided.
+    marker: reviewedBy === 'github' ? null : markerOf(facts, awaiting, viewerIsRouted),
+    reviewedBy,
+    githubReview,
     reviewed: pass && !facts.finished ? { reviewer: pass.reviewer, at: pass.at, commits } : null,
     reviewLine,
     recordRef: pass?.ref ?? null,
-    sentBack: standing !== null && standing.kind === 'agent_review',
+    sentBack,
     sentBackRecord:
       standing !== null && standing.kind === 'agent_review' && standing.recordId !== null
         ? { recordId: standing.recordId, findingsMd: standing.noteMd, at: standing.decidedAt }
         : null,
     reviewToRun:
-      facts.reviewAgentEnabled && awaiting && !facts.reviewRunInFlight
+      facts.reviewAgentEnabled && awaiting && !facts.reviewRunInFlight && reviewedBy !== 'github'
         ? { gateId: awaiting.id, command: reviewCommand(facts.identifier) }
         : null,
     authorOfEveryPr,

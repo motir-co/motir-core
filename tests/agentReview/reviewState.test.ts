@@ -353,3 +353,151 @@ describe('the command', () => {
     expect(reExported).toBe(deriveReviewState);
   });
 });
+
+// ── MOTIR-13013 — enough GitHub approvals make a card reviewed ─────────────────────────────
+describe('deriveReviewState — reviewed on GitHub (MOTIR-13013)', () => {
+  let n = 0;
+  const approval = (over: Partial<ReviewStateFacts['members'][number]['reviews'][number]> = {}) => {
+    n += 1;
+    return {
+      githubReviewId: `gr${n}`,
+      reviewerGithubUserId: `gu${n}`,
+      reviewerLogin: `gl${n}`,
+      state: 'approved' as const,
+      commitSha: 'aaa',
+      reviewerPermission: 'write' as const,
+      submittedAt: new Date(Date.UTC(2026, 11, 18, 9, n)),
+      ...over,
+    };
+  };
+  const withReviews = (
+    reviews: ReturnType<typeof approval>[],
+    required: ReviewStateFacts['members'][number]['required'] = { state: 'required', count: 2 },
+    extra: Partial<ReviewStateFacts> = {},
+  ) =>
+    facts({
+      members: [
+        {
+          repo: 'acme/app',
+          number: 1,
+          headSha: 'aaa',
+          authorGithubUserId: '42',
+          reviews,
+          required,
+        },
+      ],
+      ...extra,
+    });
+
+  it('is reviewed by GitHub with the required number, Review on or off, naming each reviewer', () => {
+    for (const reviewAgentEnabled of [true, false]) {
+      const state = deriveReviewState(
+        withReviews([approval(), approval()], undefined, { reviewAgentEnabled }),
+      );
+      expect(state.reviewedBy).toBe('github');
+      expect(state.githubReview?.enough).toBe(true);
+      expect(state.githubReview?.reviewers).toHaveLength(2);
+      // `reviewed` stays the AGENT's pass.
+      expect(state.reviewed).toBeNull();
+    }
+  });
+
+  it('reports the approvals so far and the number required for each pull request', () => {
+    const state = deriveReviewState(withReviews([approval()]));
+    expect(state.reviewedBy).toBeNull();
+    expect(state.githubReview?.members).toEqual([
+      expect.objectContaining({
+        repo: 'acme/app',
+        number: 1,
+        required: 2,
+        requiredState: 'required',
+        enough: false,
+        approvals: [expect.objectContaining({ login: expect.any(String) })],
+      }),
+    ]);
+  });
+
+  it('needs one approval where the number is unknown, and none is never enough', () => {
+    expect(deriveReviewState(withReviews([approval()], { state: 'unknown' })).reviewedBy).toBe(
+      'github',
+    );
+    // A member that carries no requirement at all reads as unknown.
+    const bare = facts({
+      members: [
+        {
+          repo: 'acme/app',
+          number: 1,
+          headSha: 'aaa',
+          authorGithubUserId: '42',
+          reviews: [approval()],
+        },
+      ],
+    });
+    expect(deriveReviewState(bare).reviewedBy).toBe('github');
+    expect(deriveReviewState(withReviews([], { state: 'none' })).reviewedBy).toBeNull();
+  });
+
+  it('a passing agent review still makes it reviewed on its own, and wins the answer', () => {
+    const state = deriveReviewState(facts({ records: [record()] }));
+    expect(state.reviewedBy).toBe('agent');
+    expect(state.reviewed).not.toBeNull();
+    expect(state.githubReview?.enough).toBe(false);
+    const both = deriveReviewState(
+      withReviews([approval(), approval()], undefined, { records: [record()] }),
+    );
+    expect(both.reviewedBy).toBe('agent');
+  });
+
+  it('is not reviewed when anyone requests changes at the current commit', () => {
+    const state = deriveReviewState(
+      withReviews([approval(), approval(), approval({ state: 'changes_requested' })]),
+    );
+    expect(state.reviewedBy).toBeNull();
+    expect(state.githubReview).toMatchObject({ enough: false, changesRequested: true });
+  });
+
+  it("holds while the review agent's send-back stands, and counts at once when it is dismissed", () => {
+    const sendBack = record({ verdict: 'changes_requested', findingsMd: 'no' });
+    const approved = [approval(), approval()];
+    const held = deriveReviewState(withReviews(approved, undefined, { records: [sendBack] }));
+    expect(held.sentBack).toBe(true);
+    expect(held.reviewedBy).toBeNull();
+    const dismissed = deriveReviewState(
+      withReviews(approved, undefined, {
+        records: [sendBack],
+        dismissals: [
+          {
+            id: 'd1',
+            subjectVersion: V1,
+            reasonMd: 'fine',
+            dismissedById: 'u1',
+            createdAt: T1,
+            dismissedByName: 'Ada',
+          },
+        ],
+      }),
+    );
+    expect(dismissed.sentBack).toBe(false);
+    expect(dismissed.reviewedBy).toBe('github');
+  });
+
+  it('asks no review once GitHub has answered it, and not on a finished card', () => {
+    const waiting = deriveReviewState(
+      withReviews([approval(), approval()], undefined, { agentGates: [gate()] }),
+    );
+    expect(waiting.reviewedBy).toBe('github');
+    expect(waiting.marker).toBeNull();
+    expect(waiting.reviewToRun).toBeNull();
+    const short = deriveReviewState(withReviews([approval()], undefined, { agentGates: [gate()] }));
+    expect(short.marker?.kind).toBe('waiting_for_review');
+    expect(
+      deriveReviewState(withReviews([approval(), approval()], undefined, { finished: true }))
+        .reviewedBy,
+    ).toBeNull();
+  });
+
+  it('has no GitHub review without a version or a member', () => {
+    expect(deriveReviewState(facts({ currentVersion: null })).githubReview).toBeNull();
+    expect(deriveReviewState(facts({ members: [] })).githubReview).toBeNull();
+  });
+});
