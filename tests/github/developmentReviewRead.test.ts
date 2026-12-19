@@ -135,7 +135,7 @@ describe('a row carries its GitHub review (MOTIR-5602)', () => {
     const [row] = await rowsFor(item.id);
     // It says the STATE and nothing about a person (Yue, design review 2026-09-17): a pull
     // request can carry several reviewers, so one identity per row is the wrong cardinality.
-    expect(row!.githubReview).toEqual({ state: 'approved', atCurrentHead: true });
+    expect(row!.githubReview).toEqual({ state: 'approved', atCurrentHead: true, approvals: 1 });
   });
 
   it('marks an approval at an EARLIER commit as stale rather than dropping it', async () => {
@@ -159,7 +159,11 @@ describe('a row carries its GitHub review (MOTIR-5602)', () => {
     });
 
     const [row] = await rowsFor(item.id);
-    expect(row!.githubReview).toEqual({ state: 'changes_requested', atCurrentHead: true });
+    expect(row!.githubReview).toEqual({
+      state: 'changes_requested',
+      atCurrentHead: true,
+      approvals: 1,
+    });
   });
 
   it('is NULL when nothing countable was said', async () => {
@@ -209,7 +213,7 @@ describe('the row names NO reviewer (MOTIR-5602, amended at design review)', () 
     await review(prs[0]!);
 
     const [row] = await rowsFor(item.id);
-    expect(Object.keys(row!.githubReview!).sort()).toEqual(['atCurrentHead', 'state']);
+    expect(Object.keys(row!.githubReview!).sort()).toEqual(['approvals', 'atCurrentHead', 'state']);
   });
 
   it('reads the SAME for two different reviewers on one pull request', async () => {
@@ -219,7 +223,7 @@ describe('the row names NO reviewer (MOTIR-5602, amended at design review)', () 
     await review(prs[0]!, { githubUserId: '9999', login: 'grace-h' });
 
     const [row] = await rowsFor(item.id);
-    expect(row!.githubReview).toEqual({ state: 'approved', atCurrentHead: true });
+    expect(row!.githubReview).toEqual({ state: 'approved', atCurrentHead: true, approvals: 2 });
   });
 });
 

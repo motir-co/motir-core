@@ -18142,12 +18142,24 @@
       "badge": {
         "reviewed": "レビュー済み",
         "reviewedName": "現在のコミットでエージェントがレビュー済み",
+        "namePeople": "{count, plural, other {現在のコミットで GitHub 上の # 人がレビュー済み}}",
+        "nameBoth": "{count, plural, other {現在のコミットでエージェントと GitHub 上の # 人がレビュー済み}}",
         "card": {
           "hosted": "Motir エージェントがレビュー",
           "own": "{name} のエージェントがレビュー",
           "harness": "{harness} · {model}",
           "commits": "対象のコミット",
-          "link": "指摘事項とチェックリスト"
+          "link": "指摘事項とチェックリスト",
+          "peopleHeading": "{count, plural, other {GitHub で # 人が承認}}",
+          "approver": "@{login} · {when}",
+          "list": "{pr} の承認",
+          "requiredMet": "{given, plural, other {# 件の承認}} · 必要数 {required}",
+          "requiredPending": "必要数 {required} のうち {given} · あと {missing} 件必要",
+          "requiredNone": "このリポジトリでは GitHub は承認を必須としていません",
+          "requiredUnknown": "必要な承認数を GitHub から読み取れませんでした",
+          "stillNeeds": "{count, plural, other {GitHub は # 件のプルリクエストでまだ承認を必要としています}}",
+          "noApprovals": "まだ承認はありません",
+          "source": "必要数は GitHub のリポジトリ設定そのものです。"
         }
       },
       "line": {
@@ -18160,7 +18172,25 @@
         "dismissed": "<b>{name} がレビューを却下</b> — “{reason}”",
         "notReviewed": "<b>エージェントのレビューなし</b>",
         "earlier": "以前のコミットで最後にレビュー",
-        "github": "<b>GitHub で承認</b>：{logins}"
+        "githubProgress": "<b>GitHub で承認 {given}/{required} 件{required, plural, other {}}</b>",
+        "githubProgressWho": "· {logins}",
+        "githubMet": "<b>GitHub で承認</b>：{logins} · 必要数 {required} 件のうち {given} 件",
+        "githubMetMore": "<b>GitHub で承認</b>：{logins} · {given} 件承認、必要数 {required} 件",
+        "githubNone": "<b>GitHub は承認を必須としていません</b>",
+        "githubNoneGiven": "<b>GitHub で承認</b>：{logins} · 承認は不要",
+        "githubUnknown": "<b>必要な承認数が不明</b> · GitHub から読み取れませんでした",
+        "githubUnknownGiven": "<b>GitHub で承認</b>：{logins} · 必要な承認数は読み取れませんでした",
+        "githubPrs": "<b>{total} 件のプルリクエストのうち {approved} 件が GitHub で承認済み</b>",
+        "githubPrsNeeds": "· {pr} はあと {missing} 件{missing, plural, other {の承認が必要}}",
+        "githubPrsOthers": "ほか {count, plural, other {# 件のプルリクエスト}}",
+        "githubPrsWho": "· {logins}",
+        "namesMore": "{logins} ほか {count, plural, other {# 人}}",
+        "peopleLabel": "GitHub の承認"
+      },
+      "pr": {
+        "approvals": "{given}/{required}",
+        "approvalsNone": "承認不要",
+        "approvalsUnknown": "不明"
       },
       "view": {
         "title": "指摘事項とチェックリスト",

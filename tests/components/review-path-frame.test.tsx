@@ -63,6 +63,8 @@ function lineOf(over: Partial<ReviewLineDTO>): ReviewLineDTO {
     reviewer: null,
     at: null,
     githubApprovals: [],
+    github: null,
+    reviewedByPeople: false,
     lastReviewedVersion: null,
     lastReviewedRef: null,
     command: null,
@@ -171,11 +173,25 @@ describe('ReviewLine — the four values', () => {
           lastReviewedVersion: 'v1',
           lastReviewedRef: { kind: 'record', id: 'old' },
           command: 'motir review ACME-412',
-          githubApprovals: [
-            { login: 'dana', repo: 'r', number: 1 },
-            { login: 'dana', repo: 'r', number: 2 },
-            { login: 'li', repo: 'r', number: 2 },
-          ],
+          github: {
+            enough: false,
+            changesRequested: false,
+            reviewers: [],
+            members: [
+              {
+                repo: 'acme/r',
+                number: 2,
+                headSha: 'a'.repeat(40),
+                approvals: [
+                  { login: 'dana', at: '2026-11-05T11:00:00Z' },
+                  { login: 'li', at: '2026-11-05T11:30:00Z' },
+                ],
+                required: 3,
+                requiredState: 'required',
+                enough: false,
+              },
+            ],
+          },
         })}
         identifier="ACME-412"
         recordRef={null}
@@ -187,8 +203,9 @@ describe('ReviewLine — the four values', () => {
     ).toBe('/items/ACME-412?activity=all#agent-verdict-old');
     expect(screen.getByTestId('review-command-copy-ACME-412')).toBeTruthy();
     const github = document.querySelector('[data-review-github]') as HTMLElement;
-    expect(github.textContent).toContain('Approved on GitHub');
-    expect(github.textContent).toContain('@dana, @li');
+    expect(github.textContent).toContain('2 of 3 approvals on GitHub');
+    expect(github.textContent).toContain('@dana');
+    expect(github.textContent).toContain('@li');
   });
 
   it('on the Visitor tree both links keep the reader’s own route, on the All tab (MOTIR-10458)', () => {
@@ -557,6 +574,7 @@ function stateOf(over: Partial<ReviewStateDTO>): ReviewStateDTO {
     marker: null,
     reviewedBy: null,
     githubReview: null,
+    reviewedByPeople: false,
     reviewed: null,
     reviewLine: null,
     recordRef: null,
@@ -665,6 +683,7 @@ describe('ApprovalRow — an approve-and-merge row wears its review', () => {
               badge: {
                 identifier: 'ACME-61',
                 marker: null,
+                github: null,
                 reviewed: {
                   reviewer: { kind: 'hosted', model: null },
                   at: '2026-11-05T11:00:00Z',

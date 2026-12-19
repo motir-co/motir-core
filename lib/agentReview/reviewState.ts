@@ -192,8 +192,8 @@ export interface GithubReviewMember {
   repo: string;
   number: number;
   headSha: string;
-  /** Each counting approval at the head, one per person, newest first. */
-  approvals: { login: string }[];
+  /** Each counting approval at the head, one per person, newest first, with when it was given. */
+  approvals: { login: string; at: Date }[];
   /** The number the rule uses — never below 1 (`approvalsNeeded`). */
   required: number;
   /** What the repository's branch answered, so *none required* reads apart from *unknown*. */
@@ -227,6 +227,13 @@ export interface ReviewState {
    * whom*. Null on a finished card, as `reviewed` is.
    */
   reviewedBy: 'agent' | 'github' | null;
+  /**
+   * PEOPLE reviewed the card (MOTIR-13014): every pull request has the approvals its
+   * repository requires at the current commits, no agent send-back stands, and the card is not
+   * finished. Independent of `reviewedBy`, which names ONE reviewer — an agent's pass AND
+   * enough approvals is `reviewedBy: 'agent'` with this true, the Reviewed badge's *both*.
+   */
+  reviewedByPeople: boolean;
   /** The approvals each pull request has and needs; null with no version. */
   githubReview: GithubReviewState | null;
   reviewed: { reviewer: ReviewReviewer; at: Date; commits: ReviewCommit[] } | null;
@@ -358,7 +365,10 @@ function githubReviewOf(
     repo: count.member.repo,
     number: count.member.number,
     headSha: count.member.headSha,
-    approvals: count.approvals.map((review) => ({ login: review.reviewerLogin })),
+    approvals: count.approvals.map((review) => ({
+      login: review.reviewerLogin,
+      at: review.submittedAt,
+    })),
     required: count.required,
     requiredState: count.requiredState,
     enough: count.enough,
@@ -534,6 +544,7 @@ export function deriveReviewState(facts: ReviewStateFacts): ReviewState {
     // itself has been decided.
     marker: reviewedBy === 'github' ? null : markerOf(facts, awaiting, viewerIsRouted),
     reviewedBy,
+    reviewedByPeople: !facts.finished && githubReview?.enough === true && !sentBack,
     githubReview,
     reviewed: pass && !facts.finished ? { reviewer: pass.reviewer, at: pass.at, commits } : null,
     reviewLine,

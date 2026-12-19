@@ -18142,12 +18142,24 @@
       "badge": {
         "reviewed": "Reviewed",
         "reviewedName": "Reviewed by an agent at the current commits",
+        "namePeople": "{count, plural, one {Reviewed by a person on GitHub at the current commits} other {Reviewed by # people on GitHub at the current commits}}",
+        "nameBoth": "{count, plural, one {Reviewed by an agent and a person on GitHub at the current commits} other {Reviewed by an agent and # people on GitHub at the current commits}}",
         "card": {
           "hosted": "Reviewed by Motir agent",
           "own": "Reviewed by {name}'s own agent",
           "harness": "{harness} · {model}",
           "commits": "At these commits",
-          "link": "Findings and checklist"
+          "link": "Findings and checklist",
+          "peopleHeading": "{count, plural, one {Approved on GitHub by a person} other {Approved on GitHub by # people}}",
+          "approver": "@{login} · {when}",
+          "list": "Approvals on {pr}",
+          "requiredMet": "{given, plural, one {# approval} other {# approvals}} · {required} required",
+          "requiredPending": "{given} of {required} required · needs {missing} more",
+          "requiredNone": "GitHub requires no approvals here",
+          "requiredUnknown": "Required number could not be read from GitHub",
+          "stillNeeds": "{count, plural, one {GitHub still requires approvals on # pull request} other {GitHub still requires approvals on # pull requests}}",
+          "noApprovals": "No approvals yet",
+          "source": "The required number is GitHub’s own setting for the repository."
         }
       },
       "line": {
@@ -18160,7 +18172,25 @@
         "dismissed": "<b>Review dismissed by {name}</b> — “{reason}”",
         "notReviewed": "<b>Not reviewed by an agent</b>",
         "earlier": "Last reviewed at an earlier commit",
-        "github": "<b>Approved on GitHub</b> by {logins}"
+        "githubProgress": "<b>{given} of {required} {required, plural, one {approval} other {approvals}} on GitHub</b>",
+        "githubProgressWho": "· {logins}",
+        "githubMet": "<b>Approved on GitHub</b> by {logins} · {given} of {required} required",
+        "githubMetMore": "<b>Approved on GitHub</b> by {logins} · {given} given, {required} required",
+        "githubNone": "<b>GitHub requires no approvals</b>",
+        "githubNoneGiven": "<b>Approved on GitHub</b> by {logins} · none required",
+        "githubUnknown": "<b>Required approvals unknown</b> · could not be read from GitHub",
+        "githubUnknownGiven": "<b>Approved on GitHub</b> by {logins} · required number could not be read",
+        "githubPrs": "<b>{approved} of {total} pull requests approved on GitHub</b>",
+        "githubPrsNeeds": "· {pr} needs {missing} more {missing, plural, one {approval} other {approvals}}",
+        "githubPrsOthers": "and {count, plural, one {# other pull request} other {# other pull requests}}",
+        "githubPrsWho": "· {logins}",
+        "namesMore": "{logins} and {count, plural, one {# more} other {# more}}",
+        "peopleLabel": "GitHub approvals"
+      },
+      "pr": {
+        "approvals": "{given} of {required}",
+        "approvalsNone": "None required",
+        "approvalsUnknown": "Unknown"
       },
       "view": {
         "title": "Findings and checklist",

@@ -325,7 +325,7 @@ describe('2 · every table in LIVE_SIGNAL_TABLES is heard end to end', () => {
     await adminDb.$executeRaw`INSERT INTO "approval_gate" ("id","workspace_id","project_id","work_item_id","kind","subject_id","subject_version","updated_at") VALUES (${rawId('ag')},${w},${p},${merging.id},'pull_request_approval',${merging.id},'moooon/acme#1@sha-a',now())`;
     await adminDb.$executeRaw`INSERT INTO "github_installation" ("id","installation_id","workspace_id","account_login","account_type","updated_at") VALUES (${installation},${rawId('inst')},${w},'moooon','Organization',now())`;
     await adminDb.$executeRaw`INSERT INTO "github_repo" ("id","installation_id","workspace_id","organization_id","repo_id","owner","name","default_branch","updated_at") SELECT ${repo},${installation},ws."id",ws."organizationId",${rawId('repo')},'moooon','acme','main',now() FROM "workspace" ws WHERE ws."id" = ${w}`;
-    await adminDb.$executeRaw`INSERT INTO "github_pull_request" ("id","repo_id","number","state","head_ref","updated_at") VALUES (${pr},${repo},1,'open','subtask/merging',now())`;
+    await adminDb.$executeRaw`INSERT INTO "github_pull_request" ("id","repo_id","number","state","head_ref","base_ref","updated_at") VALUES (${pr},${repo},1,'open','subtask/merging','main',now())`;
 
     // One raw write per table, each with the frame it must produce.
     const writes: Record<
@@ -399,6 +399,16 @@ describe('2 · every table in LIVE_SIGNAL_TABLES is heard end to end', () => {
       github_pull_request_review: {
         run: () =>
           adminDb.$executeRaw`INSERT INTO "github_pull_request_review" ("id","github_review_id","github_pull_request_id","reviewer_github_user_id","reviewer_login","reviewer_type","state","commit_sha","reviewer_permission","submitted_at","updated_at") VALUES (${rawId('gprr')},${rawId('review')},${pr},'77','octo','User','approved','sha-a','write',now(),now())`,
+        frame: movedTab('approvals'),
+      },
+      github_branch_approval_rule: {
+        run: () =>
+          adminDb.$executeRaw`INSERT INTO "github_branch_approval_rule" ("id","workspace_id","repo_id","branch","state","required_count","read_at","attempted_at") VALUES (${rawId('gbar')},${w},${repo},'main','required',2,now(),now())`,
+        frame: movedTab('approvals'),
+      },
+      github_pull_request: {
+        run: () =>
+          adminDb.$executeRaw`UPDATE "github_pull_request" SET "base_ref" = 'release' WHERE "id" = ${pr}`,
         frame: movedTab('approvals'),
       },
       plan_narration_session: {

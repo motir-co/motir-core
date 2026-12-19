@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FolderGit2,
   GitPullRequestArrow,
+  User,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Pill, type PillProps } from '@/components/ui/Pill';
@@ -141,6 +142,46 @@ function GithubReviewChip({ chipKey }: { chipKey: GithubReviewChipKey }) {
   );
 }
 
+/**
+ * THE APPROVALS PILL (MOTIR-13014; design § 36.5): *{given} of {required}* — `success` when the
+ * pull request has what its repository requires, neutral while it is short — *None required*,
+ * or *Unknown* when Motir could not read the setting. It is what makes *on which pull request*
+ * readable when there are several, and the only place a sent-back item shows its approval.
+ * Open pull requests only: a merged one has nothing left to approve.
+ */
+function ApprovalsPill({ pr }: { pr: LinkedPullRequestDto }) {
+  const t = useTranslations('approvalGate.reviewPath.pr');
+  if (pr.state !== 'open') return null;
+  const required = pr.requiredApprovals;
+  const review = pr.githubReview;
+  const given = review?.atCurrentHead && review.state === 'approved' ? (review.approvals ?? 1) : 0;
+  if (required.state === 'none') {
+    return (
+      <Pill data-testid="pr-row-approvals">
+        <User className="h-3 w-3" aria-hidden />
+        {t('approvalsNone')}
+      </Pill>
+    );
+  }
+  if (required.state !== 'required') {
+    return (
+      <Pill data-testid="pr-row-approvals">
+        <CircleQuestionMark className="h-3 w-3" aria-hidden />
+        {t('approvalsUnknown')}
+      </Pill>
+    );
+  }
+  return (
+    <Pill
+      {...(given >= required.count ? { severity: 'success' as const } : {})}
+      data-testid="pr-row-approvals"
+    >
+      <User className="h-3 w-3" aria-hidden />
+      {t('approvals', { given, required: required.count })}
+    </Pill>
+  );
+}
+
 /** *Conflicts with {base}* (MOTIR-5916; § 30's row pill). The `NoBase` form when the row
  *  never recorded its base branch — a guessed `main` would be wrong (§ 30's decision). */
 function ConflictPill({ baseRef }: { baseRef: string | null }) {
@@ -241,6 +282,7 @@ function PullRequestRow({
             {t('development.notOnTrunk')}
           </Pill>
         ) : null}
+        <ApprovalsPill pr={pr} />
         {/* The SECOND pill slot (MOTIR-5484, §20): the CI pill, until an approve-and-merge
             press has something to say about this pull request. */}
         <MergeOutcomeSlot repo={pr.repo} number={pr.number} merged={pr.state === 'merged'}>

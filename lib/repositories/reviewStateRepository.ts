@@ -348,6 +348,15 @@ export const reviewStateRepository = {
           FROM "github_pull_request_review" g
           JOIN "work_item_delivery" gd ON gd."github_pull_request_id" = g."github_pull_request_id"
           WHERE gd."work_item_id" IN (SELECT "id" FROM cards)
+        UNION ALL
+        -- The number of approvals GitHub requires into each pull request's target branch
+        -- (MOTIR-13014): a change to it moves the review line and the badge.
+        SELECT br."read_at"
+          FROM "github_branch_approval_rule" br
+          JOIN "github_pull_request" bp
+            ON bp."repo_id" = br."repo_id" AND bp."base_ref" = br."branch"
+          JOIN "work_item_delivery" bd ON bd."github_pull_request_id" = bp."id"
+          WHERE bd."work_item_id" IN (SELECT "id" FROM cards)
       )
       SELECT count(*)::int AS "count", max("at") AS "latest" FROM reviewed`;
     /* v8 ignore next -- an aggregate with no GROUP BY always answers exactly one row. */
