@@ -7789,3 +7789,71 @@ The other nine locales follow through the normal translation flow.
 - The question card, its readings and reply row, the product-research notes, and the in-run grilling during planning.
 - The plan offer panel and the requirement document themselves.
 - Which code builds which element, or how the server stores the switch.
+
+## ⭐ The Close control while the window reads the project and waits for indexing (2026-12-19 · MOTIR-12924)
+
+**Amends** `planning-workspace.mock.html` sheet 6 (the overlay's exit bar) and `reading-and-handoff.mock.html`
+panel 1 (the reading state) and panel 7 (the indexing wait, MOTIR-4825). **Delta mock:**
+`planning-window--close-on-wait.mock.html`, rendered from the shipped `PlanningReadingState`,
+`PlanningIndexingWait` and `OverlayExitButton`. Bug [MOTIR-12923](motir:cmxs0208i01ho01adjmeihp2t) builds this.
+
+**The finding.** Panel 7 drew the exit as one sentence and no control. The two screens before the workspace
+(Reading, and the indexing wait) render in the dialog body, and the exit bar belongs to
+`PlanningWorkspaceHost`, which does not mount until the wait is over. So until then the dialog has
+`hideClose` and nothing else: a person has Esc, the scrim and Back, and none of them is visible.
+
+### The decision: the workspace's own bar, on every screen
+
+The window shows the **same exit bar** on Reading, the indexing wait (queued, in progress, failed) and the
+open workspace: `OverlayExitButton` (`✕ Close  Esc`) then the project name, in the bar the host draws today.
+It is mounted by the overlay, above whichever body is showing, so the control does not move when the body
+changes (Reading → waiting → workspace). The host then keeps its own bar for the workspace body, which is the
+same markup at the same place — the two never show at once.
+
+| Element       | Colour tokens                                                                                                        | Shape tokens                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Exit bar      | `--el-surface` fill, `--el-border-soft` bottom border                                                                | `px-4 py-2` (layout, as the host's bar)                          |
+| Close control | `--el-text-secondary` ink, `--el-surface-soft` hover, `--el-text` hover ink, `--focus-ring-color` ring (all shipped) | `--radius-control`, `--spacing-control-x`, `--spacing-control-y` |
+| `Esc` chip    | `--el-border` border, `--el-text-secondary` ink                                                                      | `--radius-kbd`, `--spacing-kbd-x`, `--spacing-kbd-y`             |
+| Project name  | `--el-text`                                                                                                          | truncates                                                        |
+
+No new colour and no new token. The control is not redrawn or re-skinned; it is the shipped component.
+
+### Close and the two ways onward, on the failed screen
+
+**Try again** and **Plan anyway** stay in the banner, because they are the ways to carry on planning. **Close** is
+in the bar, because it is the way out. It is not a third button in the banner, so it cannot be read as a sibling of
+the other two, and it is in the same place on every screen. There is no exit sentence on the failed screen:
+indexing did not carry on, and the banner's _Nothing is lost_ already says what leaving costs.
+
+### The exit sentence
+
+Now that a control exists, the sentence points at it instead of standing in for it.
+
+- **Was:** _You can close this and come back — it keeps going without you._
+- **Now:** _You can close this window. Indexing keeps going without you — open Plan with AI again whenever you like._
+
+It keeps its place at the foot of the planner's turn and shows on the queued and in-progress screens only. The
+Close control carries `aria-describedby` pointing at it on those screens, so closing's consequence is read with
+the control. Closing never stops the index and nothing else says so at the moment of leaving; no toast is added.
+Reading has no sentence: the read takes seconds and a close during it loses nothing.
+
+### Narrow screens, and one fault found drawing them
+
+Every screen is drawn at 375px. The bar is unchanged at that width and Close is visible without scrolling (it is
+the first element). The shipped failed banner is not: below `sm` the two buttons take the row and the title is
+cut to _I couldn't…_. The change is that the banner wraps below `sm` and **Try again / Plan anyway** sit under
+the text, indented to it. `--el-danger-on-surface` border and glyph, `--el-danger-surface` fill, `--el-text` title
+and `--el-text-secondary` sub-line are unchanged. Desktop is unchanged.
+
+### Focus, and the entry and return
+
+- **Opening:** focus lands on **Close** on Reading, queued and in progress (first, and only, focusable element).
+- **Failed:** focus is not moved when the screen changes in place. Tab order is **Close → Try again → Plan anyway**,
+  which is the DOM order.
+- **Esc** does what Close does, and the `Esc` chip in the control is how it is learnt, as in the workspace. It is
+  shown at every width, because it is the same component.
+- **Entry and return:** the window opens from **Plan with AI** in the shell or from a work item's **Plan** /
+  **Re-plan**. Close, Esc, the scrim and Back all write the overlay's query parameters away, so the person lands on
+  the page they opened it from, and focus returns to the control that opened it. These screens have nothing
+  pending, so the close guard never asks.
