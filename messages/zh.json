@@ -9177,7 +9177,10 @@
         "declined": "已拒绝 · {time}",
         "approvedBy": "{name} 已批准 · {time}",
         "approvedYou": "你已批准 · {time}",
-        "approved": "已批准 · {time}"
+        "approved": "已批准 · {time}",
+        "discardedYou": "你已放弃 · {time}",
+        "discardedBy": "{name} 已放弃 · {time}",
+        "discarded": "已放弃 · {time}"
       },
       "continuedFrom": "接续 {when} 的对话",
       "continuedFromAria": "打开此对话所接续的对话（{when} 关闭）",
@@ -9654,7 +9657,8 @@
           "idle": "30 分钟无活动 · {when}",
           "restarted": "你开始了新的规划 · {when}"
         },
-        "by": "由 {name} · {when}"
+        "by": "由 {name} · {when}",
+        "discarded": "已放弃"
       },
       "newSession": {
         "gloss": "目前的对话会复制到新会话中。在你输入之前不会发送任何内容。",
@@ -9962,13 +9966,14 @@
     "waiting": {
       "failedHead": "这次尝试停下了",
       "kept": "已写的计划得到保留，它涉及的工作项仍处于规划中。",
-      "holdReason": "请先继续这次失败的尝试。在它等待期间，发送已暂停。",
+      "holdReason": "请先继续或放弃这次失败的尝试。在它等待期间，发送已暂停。",
       "onlyStarter": "只有 {name} 或项目管理员可以继续它。",
       "onlyStarterAnon": "只有发起者或项目管理员可以继续它。",
       "failureLine": "你上一次对这个计划的修改没能完成 · {when}",
       "failureLineAgain": "你上一次的修改再次没能完成 · {when}",
       "failureLinePlanAgain": "这次尝试无法继续 · {when}。你的下一条消息会重新规划。",
-      "failureLinePlanAgainAgain": "这次尝试再次无法继续 · {when}。你的下一条消息会重新规划。"
+      "failureLinePlanAgainAgain": "这次尝试再次无法继续 · {when}。你的下一条消息会重新规划。",
+      "holdReasonNoResume": "在计划继续或被放弃之前，发送已暂停。"
     },
     "providerLimit": {
       "retryingTitle": "正在等待模型服务",
@@ -11672,7 +11677,8 @@
         "turn": "已在同一对话中修订——此条目将消失。",
         "carry": "已带入新的对话——此条目将消失。",
         "decided": "已决定——此条目将消失。",
-        "again": "正在此处重新规划——此条目将消失。"
+        "again": "正在此处重新规划——此条目将消失。",
+        "discarded": "已放弃——此条目将消失。"
       },
       "form": {
         "b": {
@@ -11694,6 +11700,35 @@
       "notPlannedYet": {
         "label": "尚未规划",
         "more": "还有 {count, plural, other {# 个工作项}}尚未规划——打开它查看全部"
+      },
+      "stoppedPill": "已停止",
+      "nothingWritten": "尚未写出内容",
+      "noResume": {
+        "agent": "这个计划由 Motir 之外的智能体撰写，因此 Motir 无法继续它。请在该智能体中继续，或放弃此计划。",
+        "other": "Motir 无法继续这个计划。请放弃它，然后重新规划这项工作。"
+      },
+      "discard": {
+        "cta": "放弃",
+        "aria": "放弃失败的规划会话——{sentence}",
+        "title": "放弃此计划？",
+        "body": "这个计划没有写完。如果放弃，它提出的 {n, plural, other {#}} 个工作项不会被创建。",
+        "bodyEmpty": "这个计划还没写出任何内容就停止了。",
+        "ends": "规划会话将结束，你的待办列表中不会删除任何内容。此操作无法撤销。",
+        "backlog": "你的待办列表中不会删除任何内容。此操作无法撤销。",
+        "holds": "仅为此计划占用的工作项会恢复到之前的状态。",
+        "kept": "此会话中的另一个计划「{title}」会保留。你仍可以打开它并作出决定。",
+        "keep": "保留",
+        "confirm": "放弃计划",
+        "retry": "重试",
+        "error": "未能放弃此计划。没有任何改变。",
+        "notDiscardedTitle": "计划未被放弃",
+        "refused": {
+          "resumed": "这个计划正在重新撰写，因此没有被放弃。打开它可以查看进度或将其停止。",
+          "ended": "此规划会话已经结束，没有可放弃的内容了。"
+        },
+        "close": "关闭",
+        "done": "计划已放弃",
+        "doneDetail": "你的待办列表中没有删除任何内容。"
       }
     }
   },

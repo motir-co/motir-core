@@ -49,6 +49,10 @@ const t = en.workbench.planningSession;
 
 function entry(over: Partial<ToResumePlanningSessionDto> = {}): ToResumePlanningSessionDto {
   return {
+    origin: 'conversation',
+    resumable: true,
+    itemCount: 0,
+    holdsWork: false,
     sessionId: 's1',
     form: 'failed_walk',
     planId: 'p1',
@@ -71,6 +75,7 @@ const mount = (e: ToResumePlanningSessionDto, arrived = false) =>
       held={false}
       onSettled={vi.fn()}
       onResumed={vi.fn()}
+      onDiscarded={vi.fn()}
     />,
   );
 

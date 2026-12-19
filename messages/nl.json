@@ -9186,7 +9186,10 @@
         "declined": "Afgewezen · {time}",
         "approvedBy": "Goedgekeurd door {name} · {time}",
         "approvedYou": "Goedgekeurd door jou · {time}",
-        "approved": "Goedgekeurd · {time}"
+        "approved": "Goedgekeurd · {time}",
+        "discardedYou": "Door jou verworpen · {time}",
+        "discardedBy": "Door {name} verworpen · {time}",
+        "discarded": "Verworpen · {time}"
       },
       "continuedFrom": "Voortgezet uit het gesprek van {when}",
       "continuedFromAria": "Het gesprek openen waarop dit voortbouwt, gesloten {when}",
@@ -9663,7 +9666,8 @@
           "idle": "30 minuten geen activiteit · {when}",
           "restarted": "je bent iets nieuws begonnen · {when}"
         },
-        "by": "door {name} · {when}"
+        "by": "door {name} · {when}",
+        "discarded": "Verworpen"
       },
       "newSession": {
         "gloss": "Je gesprek tot nu toe wordt naar de nieuwe sessie gekopieerd. Er wordt niets verstuurd totdat je schrijft.",
@@ -9971,13 +9975,14 @@
     "waiting": {
       "failedHead": "Deze poging is gestopt",
       "kept": "Het plan tot nu toe is bewaard en de bijbehorende werkitems blijven op ‘In planning’.",
-      "holdReason": "Hervat eerst de mislukte poging. Verzenden is gepauzeerd zolang die wacht.",
+      "holdReason": "Hervat of verwerp eerst de mislukte poging. Verzenden is gepauzeerd zolang die wacht.",
       "onlyStarter": "Alleen {name} of een projectmanager kan dit hervatten.",
       "onlyStarterAnon": "Alleen de persoon die dit startte of een projectmanager kan het hervatten.",
       "failureLine": "Je laatste wijziging aan dit plan kon niet worden doorgevoerd · {when}",
       "failureLineAgain": "Je laatste wijziging kon opnieuw niet worden doorgevoerd · {when}",
       "failureLinePlanAgain": "Deze poging kon niet worden voortgezet · {when}. Je volgende bericht plant opnieuw.",
-      "failureLinePlanAgainAgain": "Deze poging kon opnieuw niet worden voortgezet · {when}. Je volgende bericht plant opnieuw."
+      "failureLinePlanAgainAgain": "Deze poging kon opnieuw niet worden voortgezet · {when}. Je volgende bericht plant opnieuw.",
+      "holdReasonNoResume": "Verzenden is gepauzeerd totdat het plan wordt hervat of verworpen."
     },
     "providerLimit": {
       "retryingTitle": "Wachten op de modelaanbieder",
@@ -11681,7 +11686,8 @@
         "turn": "In hetzelfde gesprek herzien — deze regel verdwijnt.",
         "carry": "Meegenomen naar een nieuw gesprek — deze regel verdwijnt.",
         "decided": "Besloten — deze regel verdwijnt.",
-        "again": "Hier opnieuw gepland — deze regel verdwijnt."
+        "again": "Hier opnieuw gepland — deze regel verdwijnt.",
+        "discarded": "Verworpen — deze regel verdwijnt."
       },
       "form": {
         "b": {
@@ -11703,6 +11709,35 @@
       "notPlannedYet": {
         "label": "Nog niet gepland",
         "more": "en nog {count, plural, one {# item} other {# items}} niet gepland — open het om ze allemaal te zien"
+      },
+      "stoppedPill": "Gestopt",
+      "nothingWritten": "nog niets geschreven",
+      "noResume": {
+        "agent": "Een agent buiten Motir schreef dit plan, dus Motir kan het niet hervatten. Ga ermee verder vanuit die agent, of verwerp het.",
+        "other": "Motir kan dit plan niet hervatten. Verwerp het en plan het werk daarna opnieuw."
+      },
+      "discard": {
+        "cta": "Verwerpen",
+        "aria": "De mislukte planningssessie verwerpen — {sentence}",
+        "title": "Dit plan verwerpen?",
+        "body": "Dit plan is nooit afgemaakt. Als je het verwerpt, {n, plural, one {wordt het # voorgestelde item niet aangemaakt} other {worden de # voorgestelde items niet aangemaakt}}.",
+        "bodyEmpty": "Dit plan is gestopt voordat er iets was geschreven.",
+        "ends": "De planningssessie eindigt en er wordt niets uit je backlog verwijderd. Dit kan niet ongedaan worden gemaakt.",
+        "backlog": "Er wordt niets uit je backlog verwijderd. Dit kan niet ongedaan worden gemaakt.",
+        "holds": "Werkitems die alleen voor dit plan zijn vastgehouden, gaan terug naar hun vorige status.",
+        "kept": "Het andere plan in deze sessie, ‘{title}’, blijft bewaard. Je kunt het nog steeds openen en beslissen.",
+        "keep": "Behouden",
+        "confirm": "Plan verwerpen",
+        "retry": "Opnieuw proberen",
+        "error": "Het plan kon niet worden verworpen. Er is niets gewijzigd.",
+        "notDiscardedTitle": "Plan niet verworpen",
+        "refused": {
+          "resumed": "Dit plan wordt opnieuw geschreven en is daarom niet verworpen. Open het om het te volgen of het daar te stoppen.",
+          "ended": "Deze planningssessie is al afgelopen. Er is niets meer te verwerpen."
+        },
+        "close": "Sluiten",
+        "done": "Plan verworpen",
+        "doneDetail": "Er is niets uit je backlog verwijderd."
       }
     }
   },

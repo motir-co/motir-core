@@ -86,6 +86,13 @@ describe('SessionEndMarker', () => {
     );
     expect(screen.getByTestId('planning-session-end').textContent).toContain('Closed');
   });
+
+  it('a DISCARDED failed attempt reads Discarded (MOTIR-13020)', () => {
+    renderWithIntl(
+      <SessionEndMarker session={{ ...SESSION, endedAt: ENDED_AT, endReason: 'discarded' }} />,
+    );
+    expect(screen.getByTestId('planning-session-end').textContent).toContain('Discarded');
+  });
 });
 
 describe('the copy', () => {

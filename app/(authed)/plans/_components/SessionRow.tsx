@@ -229,6 +229,13 @@ function EndLine({ end }: { end: NonNullable<SessionRowView['end']> }) {
           ? t('end.declinedBy', { name, time })
           : t('end.declined', { time });
       break;
+    case 'discarded':
+      text = end.endedByViewer
+        ? t('end.discardedYou', { time })
+        : name
+          ? t('end.discardedBy', { name, time })
+          : t('end.discarded', { time });
+      break;
     case 'approved':
       text = end.endedByViewer
         ? t('end.approvedYou', { time })

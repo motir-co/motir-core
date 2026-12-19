@@ -43,7 +43,9 @@ interface SessionOpts {
   failed?: boolean;
   awaiting?: boolean;
   ended?: boolean;
-  origin?: 'conversation' | 'guide';
+  origin?: 'conversation' | 'guide' | 'mcp';
+  failedJobId?: string | null;
+  failureResumable?: boolean | null;
   failedAt?: string;
   targetKeys?: string[];
   plan?: {
@@ -69,7 +71,10 @@ async function session(fx: WorkItemFixture, opts: SessionOpts) {
       ...(opts.failed
         ? {
             failedAt: new Date(opts.failedAt ?? '2026-10-09T10:00:00Z'),
-            failedJobId: 'job-x',
+            failedJobId: opts.failedJobId === undefined ? 'job-x' : opts.failedJobId,
+            ...(opts.failureResumable === undefined
+              ? {}
+              : { failureResumable: opts.failureResumable }),
             failureReason: 'rate_limited' as const,
             failureStopPhase: 'author' as const,
             failureStopRef: 'planItem:abc',
@@ -202,6 +207,48 @@ describe('the reader’s failed sessions are the first segment of To resume', ()
 
       expect(page.planningSessions).toHaveLength(1);
       expect(page.planningSessions![0]).toMatchObject({ planId: null, progress: null });
+    },
+  );
+
+  it(
+    'MOTIR-13020: reads origin and whether a failed attempt can be resumed off the list query',
+    T,
+    async () => {
+      const fx = await makeWorkItemFixture();
+      const stalled = await session(fx, {
+        ownerId: fx.ownerId,
+        failed: true,
+        origin: 'mcp',
+        failedJobId: null,
+        workspaceId: fx.workspaceId,
+        failedAt: '2026-10-09T10:00:00Z',
+      });
+      const refused = await session(fx, {
+        ownerId: fx.ownerId,
+        failed: true,
+        failureResumable: false,
+        workspaceId: fx.workspaceId,
+        failedAt: '2026-10-08T10:00:00Z',
+      });
+      const plain = await session(fx, {
+        ownerId: fx.ownerId,
+        failed: true,
+        workspaceId: fx.workspaceId,
+        failedAt: '2026-10-07T10:00:00Z',
+      });
+
+      const page = await homeService.listToResume(hctx(fx));
+      const byId = new Map(page.planningSessions!.map((e) => [e.sessionId, e]));
+
+      expect(byId.get(stalled.sessionId)).toMatchObject({ origin: 'mcp', resumable: false });
+      expect(byId.get(refused.sessionId)).toMatchObject({
+        origin: 'conversation',
+        resumable: false,
+      });
+      expect(byId.get(plain.sessionId)).toMatchObject({
+        origin: 'conversation',
+        resumable: true,
+      });
     },
   );
 

@@ -9180,7 +9180,10 @@
         "declined": "거절됨 · {time}",
         "approvedBy": "{name} 님이 승인함 · {time}",
         "approvedYou": "내가 승인함 · {time}",
-        "approved": "승인됨 · {time}"
+        "approved": "승인됨 · {time}",
+        "discardedYou": "내가 폐기함 · {time}",
+        "discardedBy": "{name}님이 폐기함 · {time}",
+        "discarded": "폐기됨 · {time}"
       },
       "continuedFrom": "{when} 대화에서 이어짐",
       "continuedFromAria": "이 대화가 이어받은 대화 열기({when} 종료됨)",
@@ -9657,7 +9660,8 @@
           "idle": "30분 동안 활동 없음 · {when}",
           "restarted": "새로 시작함 · {when}"
         },
-        "by": "{name} · {when}"
+        "by": "{name} · {when}",
+        "discarded": "폐기됨"
       },
       "newSession": {
         "gloss": "지금까지의 대화가 새 세션으로 복사됩니다. 직접 입력하기 전까지는 아무것도 전송되지 않습니다.",
@@ -9965,13 +9969,14 @@
     "waiting": {
       "failedHead": "이 시도가 중단되었습니다",
       "kept": "지금까지의 계획은 보관되며, 해당 작업 항목은 '계획 중' 상태로 유지됩니다.",
-      "holdReason": "먼저 실패한 시도를 재개하세요. 대기 중에는 전송이 일시 중지됩니다.",
+      "holdReason": "먼저 실패한 시도를 재개하거나 폐기하세요. 대기 중에는 전송이 일시 중지됩니다.",
       "onlyStarter": "{name} 님 또는 프로젝트 관리자만 재개할 수 있습니다.",
       "onlyStarterAnon": "시작한 사람 또는 프로젝트 관리자만 재개할 수 있습니다.",
       "failureLine": "이 계획에 대한 마지막 변경을 반영하지 못했습니다 · {when}",
       "failureLineAgain": "마지막 변경을 다시 반영하지 못했습니다 · {when}",
       "failureLinePlanAgain": "이 시도를 계속하지 못했습니다 · {when}. 다음 메시지로 다시 계획합니다.",
-      "failureLinePlanAgainAgain": "이 시도를 다시 계속하지 못했습니다 · {when}. 다음 메시지로 다시 계획합니다."
+      "failureLinePlanAgainAgain": "이 시도를 다시 계속하지 못했습니다 · {when}. 다음 메시지로 다시 계획합니다.",
+      "holdReasonNoResume": "계획이 재개되거나 폐기될 때까지 전송이 일시 중지됩니다."
     },
     "providerLimit": {
       "retryingTitle": "모델 제공업체를 기다리는 중",
@@ -11675,7 +11680,8 @@
         "turn": "같은 대화에서 수정되었습니다 — 이 항목은 사라집니다.",
         "carry": "새 대화로 이어졌습니다 — 이 항목은 사라집니다.",
         "decided": "결정되었습니다 — 이 항목은 사라집니다.",
-        "again": "여기서 계획을 다시 세우는 중입니다 — 이 항목은 사라집니다."
+        "again": "여기서 계획을 다시 세우는 중입니다 — 이 항목은 사라집니다.",
+        "discarded": "폐기되었습니다 — 이 항목은 사라집니다."
       },
       "form": {
         "b": {
@@ -11697,6 +11703,35 @@
       "notPlannedYet": {
         "label": "아직 계획되지 않음",
         "more": "아직 계획되지 않은 항목이 {count, plural, other {#개}} 더 있습니다. 열어서 모두 확인하세요"
+      },
+      "stoppedPill": "중지됨",
+      "nothingWritten": "아직 작성된 내용 없음",
+      "noResume": {
+        "agent": "Motir 외부의 에이전트가 이 계획을 작성하고 있었으므로 Motir에서는 재개할 수 없습니다. 해당 에이전트에서 계속하거나 폐기하세요.",
+        "other": "Motir에서는 이 계획을 재개할 수 없습니다. 폐기한 뒤 작업을 다시 계획하세요."
+      },
+      "discard": {
+        "cta": "폐기",
+        "aria": "실패한 계획 세션 폐기 — {sentence}",
+        "title": "이 계획을 폐기할까요?",
+        "body": "이 계획은 끝까지 완성되지 않았습니다. 폐기하면 제안된 {n, plural, other {#개의 항목}}이 생성되지 않습니다.",
+        "bodyEmpty": "이 계획은 아무것도 작성되기 전에 중지되었습니다.",
+        "ends": "계획 세션이 종료되며 백로그에서는 아무것도 삭제되지 않습니다. 이 작업은 되돌릴 수 없습니다.",
+        "backlog": "백로그에서는 아무것도 삭제되지 않습니다. 이 작업은 되돌릴 수 없습니다.",
+        "holds": "이 계획을 위해서만 확보된 작업 항목은 이전 상태로 돌아갑니다.",
+        "kept": "이 세션의 다른 계획 「{title}」은(는) 유지됩니다. 계속 열어서 결정할 수 있습니다.",
+        "keep": "유지",
+        "confirm": "계획 폐기",
+        "retry": "다시 시도",
+        "error": "계획을 폐기하지 못했습니다. 변경된 내용은 없습니다.",
+        "notDiscardedTitle": "계획이 폐기되지 않았습니다",
+        "refused": {
+          "resumed": "이 계획은 다시 작성되고 있어 폐기되지 않았습니다. 열어서 진행 상황을 확인하거나 거기서 중지하세요.",
+          "ended": "이 계획 세션은 이미 종료되었습니다. 폐기할 것이 없습니다."
+        },
+        "close": "닫기",
+        "done": "계획이 폐기되었습니다",
+        "doneDetail": "백로그에서는 아무것도 삭제되지 않았습니다."
       }
     }
   },

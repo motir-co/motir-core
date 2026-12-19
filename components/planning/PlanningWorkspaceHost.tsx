@@ -1586,6 +1586,9 @@ function PlanWorkspaceHost({
           // RESUME a failed attempt (MOTIR-7918): its starter or a project manager (panels 3b / 3c).
           // A session of the viewer's own, or one the server did not name a starter for, is theirs.
           onResume={() => void resume()}
+          // DISCARD the failed attempt (Bug MOTIR-13020): the thread is re-read, so the end marker
+          // — or, on a refusal, the notice as it now stands — draws from the server's row.
+          onDiscarded={() => void refreshThread()}
           canResume={state.reopened?.mine !== false || canManage}
           onShowEarlierNarration={() => void showEarlierNarration()}
           {...(onOpenSession ? { onOpenSession } : {})}

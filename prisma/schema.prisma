@@ -7804,6 +7804,8 @@ enum PlanSessionEndReason {
   declined
   /// Its plan was approved.
   approved
+  /// A person discarded a failed attempt from To resume or the overlay (MOTIR-13020).
+  discarded
 
   @@map("plan_session_end_reason")
 }

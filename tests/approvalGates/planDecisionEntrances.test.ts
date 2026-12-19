@@ -165,6 +165,10 @@ describe('THE INVENTORY — while a plan gate is awaiting, only the door writes 
       //   attempt motir-ai cannot resume (MOTIR-9121), which declines it only while it is
       //   `generating` and still bound to the failed job — the same `generating`-only rule.
       'lib/services/planSessionEndService.ts': 3,
+      // A person's DISCARD of a failed walk (MOTIR-13020) beside a plan that waits: it declines
+      // ONLY the walk's own unfinished plans (`generating` / `stopped`, `isUnfinishedWalkStatus`),
+      // never the `planned` / `stale` plan a gate may be asking about.
+      'lib/services/planSessionDiscardService.ts': 1,
       // Four in plansService, each named:
       //   · markPlanned's EMPTY close (`declined` / `discarded`, §11.8 item 1 — no gate);
       //   · the LAST-withdrawal discard (item 3 — it supersedes `plan_discarded` in the
@@ -179,7 +183,7 @@ describe('THE INVENTORY — while a plan gate is awaiting, only the door writes 
       expect(functionBody(plans, body), body).toContain('assertNoAwaitingGateUnlessDeciding(');
     }
     expect(codeOf('lib/services/planSessionEndService.ts')).toMatch(
-      /if \(plan\?\.status === 'generating'\)/,
+      /if \(plan\?\.status === 'generating' \|\| \(reason === 'discarded' && plan\?\.status === 'stopped'\)\)/,
     );
     // Only the handler's seams waive it.
     expect(plans.match(/viaGate:\s*true/g)).toHaveLength(2);

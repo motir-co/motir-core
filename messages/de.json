@@ -9186,7 +9186,10 @@
         "declined": "Abgelehnt · {time}",
         "approvedBy": "Genehmigt von {name} · {time}",
         "approvedYou": "Von Ihnen genehmigt · {time}",
-        "approved": "Genehmigt · {time}"
+        "approved": "Genehmigt · {time}",
+        "discardedYou": "Von Ihnen verworfen · {time}",
+        "discardedBy": "Von {name} verworfen · {time}",
+        "discarded": "Verworfen · {time}"
       },
       "continuedFrom": "Fortsetzung des Gesprächs vom {when}",
       "continuedFromAria": "Das Gespräch öffnen, das hiermit fortgesetzt wird, geschlossen {when}",
@@ -9663,7 +9666,8 @@
           "idle": "30 Minuten keine Aktivität · {when}",
           "restarted": "Sie haben etwas Neues begonnen · {when}"
         },
-        "by": "von {name} · {when}"
+        "by": "von {name} · {when}",
+        "discarded": "Verworfen"
       },
       "newSession": {
         "gloss": "Ihr bisheriges Gespräch wird in die neue Sitzung kopiert. Nichts wird gesendet, bis Sie schreiben.",
@@ -9971,13 +9975,14 @@
     "waiting": {
       "failedHead": "Dieser Versuch wurde angehalten",
       "kept": "Der bisherige Plan bleibt erhalten, und die betroffenen Arbeitselemente bleiben „In Planung“.",
-      "holdReason": "Setzen Sie zuerst den fehlgeschlagenen Versuch fort. Das Senden ist pausiert, solange er wartet.",
+      "holdReason": "Setzen Sie den fehlgeschlagenen Versuch zuerst fort oder verwerfen Sie ihn. Das Senden ist pausiert, solange er wartet.",
       "onlyStarter": "Nur {name} oder ein Projektmanager kann dies fortsetzen.",
       "onlyStarterAnon": "Nur die Person, die dies gestartet hat, oder ein Projektmanager kann es fortsetzen.",
       "failureLine": "Ihre letzte Änderung an diesem Plan konnte nicht vorgenommen werden · {when}",
       "failureLineAgain": "Ihre letzte Änderung konnte erneut nicht vorgenommen werden · {when}",
       "failureLinePlanAgain": "Dieser Versuch konnte nicht fortgesetzt werden · {when}. Ihre nächste Nachricht plant neu.",
-      "failureLinePlanAgainAgain": "Dieser Versuch konnte erneut nicht fortgesetzt werden · {when}. Ihre nächste Nachricht plant neu."
+      "failureLinePlanAgainAgain": "Dieser Versuch konnte erneut nicht fortgesetzt werden · {when}. Ihre nächste Nachricht plant neu.",
+      "holdReasonNoResume": "Das Senden ist pausiert, bis der Plan fortgesetzt oder verworfen wird."
     },
     "providerLimit": {
       "retryingTitle": "Warten auf den Modellanbieter",
@@ -11681,7 +11686,8 @@
         "turn": "In derselben Unterhaltung überarbeitet — dieser Eintrag verschwindet.",
         "carry": "In eine neue Unterhaltung übertragen — dieser Eintrag verschwindet.",
         "decided": "Entschieden — dieser Eintrag verschwindet.",
-        "again": "Wird hier neu geplant — dieser Eintrag verschwindet."
+        "again": "Wird hier neu geplant — dieser Eintrag verschwindet.",
+        "discarded": "Verworfen — dieser Eintrag verschwindet."
       },
       "form": {
         "b": {
@@ -11703,6 +11709,35 @@
       "notPlannedYet": {
         "label": "Noch nicht geplant",
         "more": "und {count, plural, one {# weiteres Element} other {# weitere Elemente}} noch nicht geplant — öffnen Sie es, um alle zu sehen"
+      },
+      "stoppedPill": "Angehalten",
+      "nothingWritten": "noch nichts geschrieben",
+      "noResume": {
+        "agent": "Ein Agent außerhalb von Motir hat diesen Plan geschrieben, deshalb kann Motir ihn nicht fortsetzen. Setzen Sie ihn in diesem Agenten fort oder verwerfen Sie ihn.",
+        "other": "Motir kann diesen Plan nicht fortsetzen. Verwerfen Sie ihn und planen Sie die Arbeit dann neu."
+      },
+      "discard": {
+        "cta": "Verwerfen",
+        "aria": "Fehlgeschlagene Planungssitzung verwerfen — {sentence}",
+        "title": "Diesen Plan verwerfen?",
+        "body": "Dieser Plan wurde nie fertiggestellt. Wenn Sie ihn verwerfen, {n, plural, one {wird das # vorgeschlagene Element} other {werden die # vorgeschlagenen Elemente}} nicht angelegt.",
+        "bodyEmpty": "Dieser Plan wurde angehalten, bevor etwas geschrieben war.",
+        "ends": "Die Planungssitzung endet, und in Ihrem Backlog wird nichts gelöscht. Das lässt sich nicht rückgängig machen.",
+        "backlog": "In Ihrem Backlog wird nichts gelöscht. Das lässt sich nicht rückgängig machen.",
+        "holds": "Arbeitselemente, die nur für diesen Plan reserviert sind, kehren in ihren vorherigen Status zurück.",
+        "kept": "Der andere Plan in dieser Sitzung, „{title}“, bleibt erhalten. Sie können ihn weiterhin öffnen und entscheiden.",
+        "keep": "Behalten",
+        "confirm": "Plan verwerfen",
+        "retry": "Erneut versuchen",
+        "error": "Der Plan konnte nicht verworfen werden. Es hat sich nichts geändert.",
+        "notDiscardedTitle": "Plan nicht verworfen",
+        "refused": {
+          "resumed": "Dieser Plan wird gerade erneut geschrieben und wurde deshalb nicht verworfen. Öffnen Sie ihn, um ihn zu verfolgen oder dort anzuhalten.",
+          "ended": "Diese Planungssitzung ist bereits beendet. Es gibt nichts mehr zu verwerfen."
+        },
+        "close": "Schließen",
+        "done": "Plan verworfen",
+        "doneDetail": "In Ihrem Backlog wurde nichts gelöscht."
       }
     }
   },

@@ -52,6 +52,9 @@ export function toToResumePlanningSessionDto(
   row: {
     id: string;
     targetKeys: readonly string[];
+    origin?: string;
+    failedJobId?: string | null;
+    failureResumable?: boolean | null;
     failedAt?: Date | null;
     failureReason?: string | null;
     failureStopPhase?: PlanWalkPhaseDto | null;
@@ -66,6 +69,7 @@ export function toToResumePlanningSessionDto(
   projectName: string,
   targetTitles: ReadonlyMap<string, string>,
   progress: PlanProgressSnapshot | null,
+  held: { itemCount: number; holdsWork: boolean } = { itemCount: 0, holdsWork: false },
 ): ToResumePlanningSessionDto {
   // A failed-open session that holds nothing undecided is still listed as a failed walk on its
   // latest plan, as MOTIR-7914 does: it is never dropped silently, so `total` stays honest.
@@ -74,6 +78,12 @@ export function toToResumePlanningSessionDto(
   const waiting = resolved?.waitingPlanId ? (plans.get(resolved.waitingPlanId) ?? null) : null;
   return {
     sessionId: row.id,
+    origin: row.origin === 'mcp' ? 'mcp' : 'conversation',
+    // A failed Motir job to continue: an MCP author's silent session has none, and motir-ai may
+    // have said the failed attempt cannot be resumed (Bug MOTIR-13020).
+    resumable: (row.failedJobId ?? null) !== null && row.failureResumable !== false,
+    itemCount: held.itemCount,
+    holdsWork: held.holdsWork,
     form,
     planId: entryPlan?.id ?? null,
     title: entryPlan?.title ?? null,

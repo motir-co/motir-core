@@ -865,14 +865,24 @@ export function WorkbenchList({
     (entry) => entry.sessionId,
   );
   const [resumedSessionIds, setResumedSessionIds] = useState<ReadonlySet<string>>(() => new Set());
+  // A session the person DISCARDED here leaves at once (Bug MOTIR-13020) — unlike a session that
+  // left on its own, it is not held with a reason: the person just said it is gone.
+  const [discardedSessionIds, setDiscardedSessionIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const sessionRows = useMemo(
     () =>
       liveSessions.rows.filter(
         (entry) =>
+          !discardedSessionIds.has(entry.sessionId) &&
           !(liveSessions.heldIds.has(entry.sessionId) && resumedSessionIds.has(entry.sessionId)),
       ),
-    [liveSessions.rows, liveSessions.heldIds, resumedSessionIds],
+    [liveSessions.rows, liveSessions.heldIds, resumedSessionIds, discardedSessionIds],
   );
+  const onSessionDiscarded = (sessionId: string) => {
+    setDiscardedSessionIds((ids) => new Set(ids).add(sessionId));
+    reread();
+  };
   const onSessionResumed = (sessionId: string) => {
     setResumedSessionIds((ids) => new Set(ids).add(sessionId));
     reread();
@@ -960,6 +970,7 @@ export function WorkbenchList({
                 held={liveSessions.heldIds.has(entry.sessionId)}
                 onSettled={reread}
                 onResumed={onSessionResumed}
+                onDiscarded={onSessionDiscarded}
               />
             ))}
           </div>

@@ -153,18 +153,31 @@ export type ResumeEntryForm =
  * continued by the next turn in the overlay, and a session that ended is carried into a new
  * conversation by its next message — a Resume on either would be refused by the server.
  */
-export function entryControlsOf(form: ResumeEntryForm): { resume: boolean; open: true } {
+export function entryControlsOf(
+  form: ResumeEntryForm,
+  /** Whether there is a failed Motir job to continue (`entry.resumable`). */
+  resumable = true,
+): { resume: boolean; discard: boolean; open: true } {
   switch (form) {
+    // Discard is the failed walk's own (Bug MOTIR-13020): the other two forms hold a plan that
+    // waits for a decision, and its Decline is behind Open. A walk with no failed job to continue
+    // draws no Resume either — it would only ever be refused.
     case 'failed_walk':
-      return { resume: true, open: true };
+      return { resume: resumable, discard: true, open: true };
     case 'failed_beside_waiting_plan':
     case 'ended_with_waiting_plan':
-      return { resume: false, open: true };
+      return { resume: false, discard: false, open: true };
     default: {
       const unreachable: never = form;
       return unreachable;
     }
   }
+}
+
+/** The sentence that takes Resume's place on an entry that cannot be resumed (design § 43.2):
+ *  an agent outside Motir was writing it (origin `mcp`), or Motir simply cannot resume it. */
+export function noResumeKeyOf(origin: 'conversation' | 'mcp'): 'noResume.agent' | 'noResume.other' {
+  return origin === 'mcp' ? 'noResume.agent' : 'noResume.other';
 }
 
 /** The waiting plan's state in words (`workbench.planningSession.form.b.*`) — TOTAL. */

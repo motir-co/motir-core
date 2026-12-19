@@ -4,6 +4,7 @@ import zh from '@/messages/zh.json';
 import { OUT_OF_CREDITS_CODE } from '@/lib/planning/planEditsClient';
 import {
   entryControlsOf,
+  noResumeKeyOf,
   leftLineKeyOf,
   nextStepKeyOf,
   waitingPlanStateKeyOf,
@@ -113,9 +114,27 @@ describe('resumeRefusalKeyOf — TOTAL over the resume route’s refusals', () =
 
 describe('situation 2 (MOTIR-7940)', () => {
   it('Resume is offered ONLY on a failed walk; Open on every form', () => {
-    expect(entryControlsOf('failed_walk')).toEqual({ resume: true, open: true });
-    expect(entryControlsOf('failed_beside_waiting_plan')).toEqual({ resume: false, open: true });
-    expect(entryControlsOf('ended_with_waiting_plan')).toEqual({ resume: false, open: true });
+    expect(entryControlsOf('failed_walk')).toEqual({ resume: true, discard: true, open: true });
+    expect(entryControlsOf('failed_beside_waiting_plan')).toEqual({
+      resume: false,
+      discard: false,
+      open: true,
+    });
+    expect(entryControlsOf('ended_with_waiting_plan')).toEqual({
+      resume: false,
+      discard: false,
+      open: true,
+    });
+  });
+
+  it('MOTIR-13020: a failed walk with no failed job offers Discard and no Resume', () => {
+    expect(entryControlsOf('failed_walk', false)).toEqual({
+      resume: false,
+      discard: true,
+      open: true,
+    });
+    expect(noResumeKeyOf('mcp')).toBe('noResume.agent');
+    expect(noResumeKeyOf('conversation')).toBe('noResume.other');
   });
 
   it('the waiting plan’s state and next step are total over planned / stale, with words in both locales', () => {

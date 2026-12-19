@@ -9186,7 +9186,10 @@
         "declined": "Odrzucony · {time}",
         "approvedBy": "Zatwierdzony przez {name} · {time}",
         "approvedYou": "Zatwierdzony przez Ciebie · {time}",
-        "approved": "Zatwierdzony · {time}"
+        "approved": "Zatwierdzony · {time}",
+        "discardedYou": "Odrzucona przez Ciebie · {time}",
+        "discardedBy": "Odrzucona przez {name} · {time}",
+        "discarded": "Odrzucona · {time}"
       },
       "continuedFrom": "Kontynuacja rozmowy z {when}",
       "continuedFromAria": "Otwórz rozmowę, którą kontynuuje ta rozmowa, zamkniętą {when}",
@@ -9663,7 +9666,8 @@
           "idle": "brak aktywności przez 30 minut · {when}",
           "restarted": "rozpoczęto coś nowego (przez Ciebie) · {when}"
         },
-        "by": "przez {name} · {when}"
+        "by": "przez {name} · {when}",
+        "discarded": "Odrzucona"
       },
       "newSession": {
         "gloss": "Dotychczasowa rozmowa zostanie skopiowana do nowej sesji. Nic nie zostanie wysłane, dopóki nie napiszesz.",
@@ -9971,13 +9975,14 @@
     "waiting": {
       "failedHead": "Ta próba została zatrzymana",
       "kept": "Dotychczasowy plan został zachowany, a powiązane elementy robocze pozostają w stanie „Planowanie”.",
-      "holdReason": "Najpierw wznów nieudaną próbę. Wysyłanie jest wstrzymane, dopóki czeka.",
+      "holdReason": "Najpierw wznów nieudaną próbę albo ją odrzuć. Wysyłanie jest wstrzymane, dopóki czeka.",
       "onlyStarter": "Tylko {name} lub kierownik projektu może to wznowić.",
       "onlyStarterAnon": "Tylko osoba, która to rozpoczęła, lub kierownik projektu może to wznowić.",
       "failureLine": "Twoja ostatnia zmiana w tym planie nie mogła zostać wprowadzona · {when}",
       "failureLineAgain": "Twoja ostatnia zmiana znów nie mogła zostać wprowadzona · {when}",
       "failureLinePlanAgain": "Nie udało się kontynuować tej próby · {when}. Twoja następna wiadomość zaplanuje ją od nowa.",
-      "failureLinePlanAgainAgain": "Tej próby znów nie udało się kontynuować · {when}. Twoja następna wiadomość zaplanuje ją od nowa."
+      "failureLinePlanAgainAgain": "Tej próby znów nie udało się kontynuować · {when}. Twoja następna wiadomość zaplanuje ją od nowa.",
+      "holdReasonNoResume": "Wysyłanie jest wstrzymane, dopóki plan nie zostanie wznowiony lub odrzucony."
     },
     "providerLimit": {
       "retryingTitle": "Czekamy na dostawcę modelu",
@@ -11681,7 +11686,8 @@
         "turn": "Poprawiono w tej samej rozmowie — ten wpis zniknie.",
         "carry": "Przeniesiono do nowej rozmowy — ten wpis zniknie.",
         "decided": "Rozstrzygnięto — ten wpis zniknie.",
-        "again": "Planowanie od nowa tutaj — ten wpis zniknie."
+        "again": "Planowanie od nowa tutaj — ten wpis zniknie.",
+        "discarded": "Odrzucona — ten wpis zniknie."
       },
       "form": {
         "b": {
@@ -11703,6 +11709,35 @@
       "notPlannedYet": {
         "label": "Jeszcze niezaplanowane",
         "more": "i {count, plural, one {# kolejny element} few {# kolejne elementy} many {# kolejnych elementów} other {# kolejnego elementu}} jeszcze niezaplanowane — otwórz, aby zobaczyć wszystkie"
+      },
+      "stoppedPill": "Zatrzymana",
+      "nothingWritten": "jeszcze nic nie napisano",
+      "noResume": {
+        "agent": "Ten plan pisał agent spoza Motir, więc Motir nie może go wznowić. Kontynuuj go w tym agencie albo go odrzuć.",
+        "other": "Motir nie może wznowić tego planu. Odrzuć go, a potem zaplanuj pracę od nowa."
+      },
+      "discard": {
+        "cta": "Odrzuć",
+        "aria": "Odrzuć nieudaną sesję planowania — {sentence}",
+        "title": "Odrzucić ten plan?",
+        "body": "Ten plan nigdy nie został dokończony. Jeśli go odrzucisz, {n, plural, one {zaproponowany # element nie zostanie utworzony} few {zaproponowane # elementy nie zostaną utworzone} many {zaproponowanych # elementów nie zostanie utworzonych} other {zaproponowanego # elementu nie zostanie utworzonych}}.",
+        "bodyEmpty": "Ten plan zatrzymał się, zanim cokolwiek zostało napisane.",
+        "ends": "Sesja planowania kończy się, a z Twojego backlogu nic nie jest usuwane. Tej operacji nie można cofnąć.",
+        "backlog": "Z Twojego backlogu nic nie jest usuwane. Tej operacji nie można cofnąć.",
+        "holds": "Elementy pracy zarezerwowane tylko dla tego planu wracają do poprzedniego statusu.",
+        "kept": "Drugi plan w tej sesji, „{title}”, zostaje zachowany. Nadal możesz go otworzyć i podjąć decyzję.",
+        "keep": "Zachowaj",
+        "confirm": "Odrzuć plan",
+        "retry": "Spróbuj ponownie",
+        "error": "Nie udało się odrzucić planu. Nic się nie zmieniło.",
+        "notDiscardedTitle": "Plan nie został odrzucony",
+        "refused": {
+          "resumed": "Ten plan jest ponownie pisany, więc nie został odrzucony. Otwórz go, aby śledzić postęp, lub zatrzymaj go tam.",
+          "ended": "Ta sesja planowania już się zakończyła. Nie ma już czego odrzucać."
+        },
+        "close": "Zamknij",
+        "done": "Plan odrzucony",
+        "doneDetail": "Z Twojego backlogu nic nie zostało usunięte."
       }
     }
   },

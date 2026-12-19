@@ -50,12 +50,17 @@ function FailedWalkBody({ entry }: { entry: Entry }) {
         <span className="text-(--el-text-secondary)">
           {t('because', { reason: t(`reason.${resumeReasonKeyOf(failure.reason)}`) })}
         </span>
-        {progress ? (
+        {progress && progress.proposed > 0 ? (
           <>
             {SEP}
             <span className="text-(--el-text-secondary)">
               {t('written', { n: progress.authored, m: progress.proposed })}
             </span>
+          </>
+        ) : entry.itemCount === 0 ? (
+          <>
+            {SEP}
+            <span className="text-(--el-text-secondary)">{t('nothingWritten')}</span>
           </>
         ) : null}
       </div>

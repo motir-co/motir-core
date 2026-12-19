@@ -413,6 +413,11 @@ export interface PlanChangeRailProps {
    */
   onResume?: () => void;
   /**
+   * The failed attempt was DISCARDED from the notice (Bug MOTIR-13020), or its refusal was read:
+   * re-read the thread so the end marker (or the unchanged notice) draws from the server's row.
+   */
+  onDiscarded?: () => void;
+  /**
    * May THIS viewer resume the session — its starter, or a project manager (design panel 3b /
    * 3c). Absent ⇒ true. False draws the failure line read-only, naming who can.
    */
@@ -514,6 +519,7 @@ export function PlanChangeRail({
   onCarrySend,
   onPlanAgain,
   onResume,
+  onDiscarded,
   canResume = true,
   onSelectProposal,
   onAnswerRunPause,
@@ -2256,6 +2262,22 @@ export function PlanChangeRail({
             canResume={canResume && Boolean(onResume)}
             starterName={state.reopened?.startedBy?.name ?? null}
             onResume={() => onResume?.()}
+            {...(onDiscarded && state.session
+              ? {
+                  discard: {
+                    sessionId: state.session.id,
+                    origin:
+                      state.session.origin === 'mcp' ? ('mcp' as const) : ('conversation' as const),
+                    summary: {
+                      itemCount: (state.liveReview ?? state.review)?.items.length ?? 0,
+                      hasKeptPlan: Boolean(state.session.waitingPlan),
+                      keptPlanTitle: state.session.waitingPlan?.title ?? null,
+                      holdsWork: failure.holdsWork === true,
+                    },
+                    onDone: onDiscarded,
+                  },
+                }
+              : {})}
           />
         ) : null}
         {/* …beside a plan that WAITS (design panel 6): the walk is Resume's, the plan stays reachable. */}

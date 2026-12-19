@@ -186,6 +186,10 @@ describe('the overlay — FailedWaitingNotice', () => {
 
 function entry(over: Partial<ToResumePlanningSessionDto> = {}): ToResumePlanningSessionDto {
   return {
+    origin: 'conversation',
+    resumable: true,
+    itemCount: 0,
+    holdsWork: false,
     sessionId: 's1',
     form: 'failed_walk',
     planId: 'p1',
@@ -208,6 +212,7 @@ const mountEntry = (e: ToResumePlanningSessionDto) =>
       held={false}
       onSettled={vi.fn()}
       onResumed={vi.fn()}
+      onDiscarded={vi.fn()}
     />,
   );
 
