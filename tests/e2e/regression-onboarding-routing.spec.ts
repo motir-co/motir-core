@@ -295,7 +295,9 @@ test('four projects, four destinations', async ({ page, chapter, beat, acceptanc
 
     // …and the EXIT is on screen, because they opened this window to plan and
     // are owed the fact that closing it does not cancel anything.
-    await expect(page.getByTestId('planning-indexing-exit')).toContainText('keeps going without you');
+    await expect(page.getByTestId('planning-indexing-exit')).toContainText(
+      'keeps going without you',
+    );
     await beat();
 
     // ── THE WAIT ENDS ───────────────────────────────────────────────────────
