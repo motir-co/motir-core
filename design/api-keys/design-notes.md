@@ -21,7 +21,7 @@ helper text use `--el-text-secondary` (never `--el-text-muted` or
 | **Access path** — the organization settings rail, Billing group            | `api-keys.mock.html` P1      | An **API keys** row directly after **Billing & plans**, shown only to a member with the billing right. |
 | **Page** — populated, loading, forbidden, signed-out, off-cloud, suspended | `api-keys.mock.html` P2–P7   | One column at the 64rem cap.                                                                           |
 | **Balance · buy · purchases**                                              | `api-keys.mock.html` P8–P11  | US-dollar balance, the fee preview, the refusals, the purchases list.                                  |
-| **Keys** — mint form, one-time secret, key list, revoke                    | `api-keys.mock.html` P12–P15 |                                                                                                        |
+| **Keys** — mint form, one-time secret, key list, revoke                    | `api-keys.mock.html` P12–P15 | The Allowed models section of the mint form is amended in `api-keys--allowed-models.mock.html`.        |
 | **Usage**                                                                  | `api-keys.mock.html` P16     | Per key and per model over a custom date range.                                                        |
 | **Terms elements**                                                         | `api-keys.mock.html` P17     | Links row and the mint-form notice.                                                                    |
 | **Suspend-result line** (admin tenant page)                                | `api-keys.mock.html` P18     | Also indexed in `design/platform-admin/design-notes.md`.                                               |
@@ -90,10 +90,7 @@ them, not an empty list. Try again." with a retry.
 **Mint form** (`Card`, "Create a key"). Fields: Name (1 to 30 characters,
 helper "Shown in your key list."), Expires (optional date, "Leave empty for no
 expiry."), Spending limit (optional dollars, `$` add-on, "US dollars. The key
-stops at this much."), and **Allowed models** (optional checklist of the
-self-serve models, each row showing the model id in monospace and its price per
-1M tokens in and out; "Leave all unchecked to allow every self-serve model.").
-Primary button **Create key**. States: models loading, models unavailable,
+stops at this much."), and **Allowed models** (models grouped by provider, every provider selected when the form opens; see the amendment below, which replaced the flat checklist of P12). Primary button **Create key**. States: models loading, models unavailable,
 validation per field, submitting, and "This organization already has 10 active
 keys, which is the most it can hold. Revoke one to create another." with the
 button disabled.
@@ -188,3 +185,141 @@ At 390px the rail collapses to the shipped mobile pane; tables scroll inside
 their card and the key name and status stay in the first two columns. The dark
 board wraps the populated page in `data-theme="dark"` with the same axes; every
 ink used here clears AA on every dark surface.
+
+## AMENDMENT — Allowed models grouped by provider (MOTIR-13024)
+
+Amends the **Mint form** entry (Element inventory) and panels **P12** and **P19** of
+`api-keys.mock.html`. The delta is drawn in
+**`api-keys--allowed-models.mock.html`**, panels P12a–P12g and P19b, which hold only
+the changed section; the other three fields, the key list and the secret window are
+as in the older mock. Where P12 or P19 draw the flat checklist or its sentence "Leave
+all unchecked to allow every self-serve model", this amendment replaces them. Nothing
+else in the form changes. The mock is rendered by `renderMock` from the shipped
+`Card`, `Input`, `Button`, `Checkbox` and the page's own `Notice`, composed as the
+shipped `MintKeyForm` composes them, on the same axes as the rest of this area
+(`warm-editorial`, `motir`, `motir`; `@motir/design-system` 0.24.1). Model ids,
+providers and prices in the mock are illustrative.
+
+### The section
+
+A `fieldset` with the legend **Allowed models** (no longer "(optional)": the section
+always holds a selection), an intro line, one bordered list of **provider rows**, and
+a summary line.
+
+- **Intro** (`--el-text-secondary`, text-xs): "Every provider starts selected, so a
+  new key can call every model. Clear a provider, or open it and clear single models,
+  to give the key a fixed list instead."
+- **Provider row** (`--spacing-control-x-8` / `--spacing-control-y-8`, rows divided
+  by `--el-border-soft`; the list uses `--radius-card`): a **collapse button**, a
+  **select checkbox** carrying the provider name, and on the right a **count**.
+- **Count** (`--el-text-secondary`, text-xs): "All 3 selected", "2 of 3 selected" or
+  "None selected". It is text, so a collapsed row reads the same without colour.
+- **Expanded body**: the provider's models in a two-column grid (one column on a
+  narrow screen). Each is the shipped checkbox row of the old form: `Checkbox`, the
+  model id in monospace and the price line ("$3.00 in · $15.00 out per 1M tokens").
+  Cards use `--radius-control` and `--el-border-soft`.
+- **Summary line** (`role="status"`, text-xs). All selected: "**All 7 models
+  selected.** This key can use every model, including models added later." Fewer:
+  "**5 of 7 models selected.** This key can use only these models. Models added later
+  are not included, even from a provider you selected in full." These two sentences
+  replace "Leave all unchecked to allow every self-serve model".
+
+**Initial state.** Every provider and model is selected, and **every provider starts
+collapsed**: the form stays short, the default is readable from the rows ("All 3
+selected"), and prices are one click away. A provider the person opens stays open
+until they close it; selecting or clearing never opens or closes a provider.
+
+**Meaning of the selection.** All models selected is an unrestricted key and
+includes models added later, as a key with no list does today. Any smaller selection
+is a fixed list of model ids. The summary states which one the person is making.
+
+### Provider box: three states, never colour alone
+
+| State         | Box                    | Count           | Accessible state                                |
+| ------------- | ---------------------- | --------------- | ----------------------------------------------- |
+| All selected  | accent fill, tick      | All N selected  | `aria-checked="true"`, "all N models allowed"   |
+| Some selected | accent fill, **minus** | K of N selected | `aria-checked="mixed"`, "K of N models allowed" |
+| None selected | empty box              | None selected   | `aria-checked="false"`, "no models allowed"     |
+
+The three differ by glyph (tick, minus, empty) and by the count text as well as by
+fill. Selecting a provider whose box is unchecked or mixed selects all of its
+models; selecting one that is fully checked clears all of them. A model checkbox
+changes only its own model, and the provider box then recomputes.
+
+The shipped `Checkbox` has only checked and unchecked. The mixed box is drawn with
+the same markup and classes and a minus glyph: a **proposed addition to
+`@motir/design-system`** (`Checkbox` gains `indeterminate`, `aria-checked="mixed"`).
+The provider row itself is a **product-local component**.
+
+### Keyboard and screen reader
+
+The collapse control and the select control are two buttons in one row.
+
+- **Collapse button** — the chevron (`ChevronRight` collapsed, `ChevronDown` open),
+  `aria-expanded`, `aria-controls` the model group. Accessible name: "Anthropic
+  models". Enter or Space toggles. It never changes the selection. When a provider
+  closes while focus is inside it, focus moves to that provider's collapse button.
+- **Select checkbox** — the shipped `role="checkbox"` button with the provider
+  name visible beside it. Space or Enter toggles it. Name and state read together,
+  e.g. "Anthropic, 2 of 3 models allowed, mixed". Clicking the visible name toggles
+  it too, as it is inside the button.
+- **Model checkboxes** — named by model id with state words "Allowed" / "Not
+  allowed". A collapsed provider's models are `hidden`, so they are not tab stops.
+- **Tab order**: collapse button, provider checkbox, then (if open) its models, then
+  the next provider. No roving or arrow keys; the controls are plain buttons.
+- The model group is `role="group"`, named "Anthropic models". The summary is
+  `role="status"`, so a change to the selection is announced politely ("5 of 7 models
+  selected. …"); the per-row count updates with it.
+- The section is not a tree and a provider is not a tab: nothing here needs a custom
+  widget role.
+
+### States
+
+| Panel | State                                                                                          |
+| ----- | ---------------------------------------------------------------------------------------------- |
+| P12a  | Default: every provider and model selected, providers collapsed                                |
+| P12b  | A provider expanded, models with ids and prices                                                |
+| P12c  | A provider with some of its models selected, collapsed and expanded, with the "5 of 7" summary |
+| P12d  | A provider cleared ("None selected"), collapsed and expanded                                   |
+| P12e  | Nothing selected: refusal                                                                      |
+| P12f  | The model list is unavailable                                                                  |
+| P12g  | Disabled while the key is being created                                                        |
+| P19b  | Narrow (390px) and dark                                                                        |
+
+**Nothing selected (P12e).** Pressing **Create key** with no model selected creates
+no key and sends nothing. The list is outlined in `--el-danger` (a border is a
+graphic, 3:1), and under it, in `--el-danger-on-surface` with a warning glyph and
+`role="alert"`: "Select at least one model. A key needs at least one model it can
+call, so no key was created." The fieldset is `aria-describedby` the message and the
+summary line is replaced by it. The other fields keep what was typed, nothing is
+reset, and the button stays enabled. Selecting any model clears the message.
+Because everything starts selected, an empty selection can no longer mean "all
+models" and is refused.
+
+**Unavailable (P12f).** The existing yellow `Notice` (`role="status"`) is kept, with
+its sentence now ending "…it will be able to use every model, including models added
+later." No provider is drawn; a key can still be created.
+
+**Disabled (P12g).** While creating, the fieldset is disabled: collapse buttons and
+every box are inert and dimmed (`disabled:opacity-50`), the selection and open
+providers stay as they were, and the button reads "Creating…".
+
+**Narrow and dark (P19b).** At 390px the model grid is one column and the count stays
+on the provider row. Dark wraps the card in `data-theme="dark"` with the same axes;
+only `--el-text`, `--el-text-secondary`, `--el-danger-on-surface` and
+`--el-accent` inks are used, which clear AA on the dark surfaces.
+
+### Data the form needs
+
+Grouping needs each model's provider. `MintModelOption` (`id`, `price`) gains the
+provider's id and display name, and the page sorts the providers alphabetically and
+each provider's models in their existing order. A provider with no self-serve model
+is not drawn.
+
+### Tokens
+
+Colour is `--el-*` only (`--el-accent`, `--el-accent-text`, `--el-border-soft`,
+`--el-border-strong` via `Checkbox`, `--el-danger`, `--el-danger-on-surface`,
+`--el-text`, `--el-text-secondary`, `--el-muted` for the chevron hover,
+`--el-tint-yellow` via `Notice`). Shape is `--radius-card`, `--radius-control`,
+`--spacing-control-x-8/-x-12`, `--spacing-control-y-4/-y-8` and `--spacing-icon-btn`.
