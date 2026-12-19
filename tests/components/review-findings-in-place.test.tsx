@@ -125,6 +125,8 @@ function lineOf(over: Partial<ReviewLineDTO>): ReviewLineDTO {
     reviewer: { kind: 'hosted', model: null },
     at: '2026-11-05T13:34:00Z',
     githubApprovals: [],
+    github: null,
+    reviewedByPeople: false,
     lastReviewedVersion: null,
     lastReviewedRef: null,
     command: null,
@@ -446,6 +448,7 @@ describe('the doors open the review in place, only on the Workbench (§ 42.3, F0
           review={{
             identifier: 'ACME-412',
             marker: null,
+            github: null,
             reviewed: {
               reviewer: { kind: 'hosted', model: null },
               at: '2026-11-05T13:34:00Z',

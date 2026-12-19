@@ -10,6 +10,7 @@ import {
   type ReviewStateRecord,
 } from '@/lib/agentReview/reviewState';
 import { deriveReviewState as reExported } from '@/lib/services/reviewStateService';
+import { toReviewStateDto } from '@/lib/dto/reviewState';
 
 // THE PURE DERIVATION of the review state (Story MOTIR-10327 · MOTIR-10340) — pinned with no
 // database. The read model's real-Postgres suite is `tests/approvalGates/reviewState.test.ts`.
@@ -446,6 +447,38 @@ describe('deriveReviewState — reviewed on GitHub (MOTIR-13013)', () => {
       withReviews([approval(), approval()], undefined, { records: [record()] }),
     );
     expect(both.reviewedBy).toBe('agent');
+  });
+
+  it('people reviewed (MOTIR-13014): enough approvals, alone or beside an agent, never when finished', () => {
+    const enough = [approval(), approval()];
+    const people = deriveReviewState(withReviews(enough));
+    expect(people.reviewedByPeople).toBe(true);
+    expect(people.reviewedBy).toBe('github');
+    // An agent's pass beside them: the badge's `both` — `reviewedBy` names the agent.
+    const both = deriveReviewState(withReviews(enough, undefined, { records: [record()] }));
+    expect(both.reviewedBy).toBe('agent');
+    expect(both.reviewedByPeople).toBe(true);
+    // Short of the number, finished, or sent back: not people-reviewed.
+    expect(deriveReviewState(withReviews([approval()])).reviewedByPeople).toBe(false);
+    expect(
+      deriveReviewState(withReviews(enough, undefined, { finished: true })).reviewedByPeople,
+    ).toBe(false);
+    const sent = record({ verdict: 'changes_requested', findingsMd: 'no' });
+    expect(
+      deriveReviewState(withReviews(enough, undefined, { records: [sent] })).reviewedByPeople,
+    ).toBe(false);
+  });
+
+  it('carries when each approval was given, and its DTO turns the dates into ISO strings', () => {
+    const state = deriveReviewState(withReviews([approval(), approval()]));
+    const approvals = state.githubReview!.members[0]!.approvals;
+    expect(approvals).toHaveLength(2);
+    expect(approvals[0]!.at).toBeInstanceOf(Date);
+    const dto = toReviewStateDto({ id: 'w1', identifier: 'ACME-7' }, state);
+    expect(dto.reviewedByPeople).toBe(true);
+    expect(typeof dto.githubReview!.members[0]!.approvals[0]!.at).toBe('string');
+    expect(dto.reviewLine?.github).toEqual(dto.githubReview);
+    expect(dto.reviewLine?.reviewedByPeople).toBe(true);
   });
 
   it('is not reviewed when anyone requests changes at the current commit', () => {

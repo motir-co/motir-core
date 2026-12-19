@@ -23,7 +23,7 @@ import { ToFixTag, toFixTagId, toFixTagState } from '@/components/workItems/ToFi
 import { formatDurationMinutes } from '@/lib/utils/duration';
 import { formatStoryPoints } from '@/lib/estimation/scales';
 import type { BoardCardDto } from '@/lib/dto/boards';
-import { decisionBesideReview } from '@/lib/dto/reviewState';
+import { decisionBesideReview, reviewedFormOf } from '@/lib/dto/reviewState';
 import { planHoldKey, type PlanHoldDTO } from '@/lib/dto/plans';
 import { shallowPush } from '@/lib/navigation/shallowUrl';
 import { planRowDestination, sessionHoldDestination } from '@/lib/planning/planDestination';
@@ -117,7 +117,7 @@ function cardBlocked(card: BoardCardDto): boolean {
 
 /** Does the card wear a Reviewed badge? */
 function wearsReviewedBadge(card: BoardCardDto): boolean {
-  return Boolean(card.review?.reviewed);
+  return reviewedFormOf(card.review) !== null;
 }
 
 /**

@@ -63,6 +63,7 @@ afterEach(cleanup);
 const REVIEWED: CardReviewDTO = {
   identifier: 'PROD-1',
   marker: null,
+  github: null,
   reviewed: {
     reviewer: { kind: 'hosted', model: null },
     at: '2026-11-05T09:00:00.000Z',
@@ -72,6 +73,7 @@ const REVIEWED: CardReviewDTO = {
 };
 const WAITING_YOURS: CardReviewDTO = {
   identifier: 'PROD-2',
+  github: null,
   marker: {
     kind: 'waiting_for_review',
     routedTo: { id: 'u-me', name: 'Me' },

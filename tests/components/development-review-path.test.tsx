@@ -42,6 +42,8 @@ const NOT_REVIEWED: ReviewLineDTO = {
   reviewer: null,
   at: null,
   githubApprovals: [],
+  github: null,
+  reviewedByPeople: false,
   lastReviewedVersion: null,
   lastReviewedRef: null,
   command: 'motir review ACME-12',

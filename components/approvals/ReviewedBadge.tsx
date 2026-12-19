@@ -15,14 +15,21 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Bot, Check } from 'lucide-react';
+import { Bot, Check, User } from 'lucide-react';
 import { Pill } from '@/components/ui/Pill';
 import { Popover } from '@/components/ui/Popover';
 import { useInPlaceFindings } from '@/components/approvals/ReviewFindingsInPlace';
 import { findingsHrefOf } from '@/lib/agentReview/verdictActivity';
 import { cn } from '@/lib/utils/cn';
 import { useReaderRoutes } from '@/lib/visitor/useReaderRoutes';
-import type { CardReviewDTO, ReviewReviewerDTO } from '@/lib/dto/reviewState';
+import { ReviewedPeople } from '@/components/approvals/ReviewedPeople';
+import {
+  distinctApprovers,
+  reviewedFormOf,
+  type CardReviewDTO,
+  type ReviewedForm,
+  type ReviewReviewerDTO,
+} from '@/lib/dto/reviewState';
 import { useRelativeTime } from '@/lib/hooks/useRelativeTime';
 
 // THE REVIEWED BADGE (Story MOTIR-10327 · MOTIR-10341; `design/github/design-notes.md`
@@ -48,11 +55,21 @@ import { useRelativeTime } from '@/lib/hooks/useRelativeTime';
 // On the board card the badge is NOT interactive — the whole card is one button — so it
 // carries a `title` and the card's own `aria-describedby` names it.
 
-/** The icon pair every form wears: `Bot` with a small check disc at its lower right. */
-export function ReviewedGlyph({ className }: { className?: string }) {
+/**
+ * The icon pair every form wears (§ 32.3, § 36.2): `Bot` — or `User` for people, or both side
+ * by side — with ONE small check disc at its lower right. `aria-hidden`; the words carry it.
+ */
+export function ReviewedGlyph({
+  className,
+  form = 'agent',
+}: {
+  className?: string;
+  form?: ReviewedForm;
+}) {
   return (
-    <span className={cn('relative inline-flex shrink-0', className)} aria-hidden>
-      <Bot className="h-3 w-3" />
+    <span className={cn('relative inline-flex shrink-0 items-center', className)} aria-hidden>
+      {form !== 'people' ? <Bot className="h-3 w-3" /> : null}
+      {form !== 'agent' ? <User className="h-3 w-3" /> : null}
       <span className="absolute -right-1 -bottom-1 inline-flex h-2 w-2 items-center justify-center rounded-full bg-(--el-success) text-(--el-text-inverted) ring-1 ring-(--el-page-bg)">
         <Check className="h-1.5 w-1.5" strokeWidth={4} />
       </span>
@@ -71,49 +88,59 @@ function ReviewedCardBody({
   at,
 }: {
   review: CardReviewDTO;
-  reviewer: ReviewReviewerDTO;
-  at: string;
+  /** Null when only people reviewed: the card then opens on the GitHub approvals. */
+  reviewer: ReviewReviewerDTO | null;
+  at: string | null;
 }) {
   const t = useTranslations('approvalGate.reviewPath.badge.card');
   const tGate = useTranslations('approvalGate');
   const format = useFormatter();
   const relativeTime = useRelativeTime();
   const routes = useReaderRoutes();
-  const when = new Date(at);
+  const when = new Date(at ?? 0);
   // ON THE WORKBENCH the card's link opens the review IN PLACE (MOTIR-10460; § 42.3, F8). The
   // card closes as focus leaves it, so focus returns to the badge that opened it.
   const inPlace = useInPlaceFindings();
   const host = useContext(ReviewedHostContext);
   const recordRef = review.recordRef;
-  const findingsHref = findingsHrefOf(routes.item(review.identifier), review.recordRef);
+  const findingsHref = reviewer
+    ? findingsHrefOf(routes.item(review.identifier), review.recordRef)
+    : null;
   return (
     <>
-      <p className="m-0 font-medium text-(--el-text)">
-        {reviewer.kind === 'hosted'
-          ? t('hosted')
-          : t('own', { name: reviewer.person?.name ?? tGate('theAssignee') })}
-      </p>
-      {reviewer.kind === 'own' ? (
-        <p className="m-0 text-(--el-text-secondary)">
-          {t('harness', { harness: reviewer.harness, model: reviewer.model })}
-        </p>
+      {reviewer && at ? (
+        <>
+          <p className="m-0 font-medium text-(--el-text)">
+            {reviewer.kind === 'hosted'
+              ? t('hosted')
+              : t('own', { name: reviewer.person?.name ?? tGate('theAssignee') })}
+          </p>
+          {reviewer.kind === 'own' ? (
+            <p className="m-0 text-(--el-text-secondary)">
+              {t('harness', { harness: reviewer.harness, model: reviewer.model })}
+            </p>
+          ) : null}
+          <p className="m-0 text-(--el-text-secondary)">
+            <time
+              dateTime={at}
+              title={format.dateTime(when, { dateStyle: 'medium', timeStyle: 'short' })}
+            >
+              {relativeTime(when)}
+            </time>
+          </p>
+          <p className="m-0 mt-1 text-(--el-text-secondary)">{t('commits')}</p>
+          <ul className="m-0 list-none p-0">
+            {(review.reviewed?.commits ?? []).map((c) => (
+              <li key={`${c.repo}#${c.number}`} className="font-mono text-(--el-text-identifier)">
+                {`${c.repo}#${c.number} @ ${shortSha(c.headSha)}`}
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
-      <p className="m-0 text-(--el-text-secondary)">
-        <time
-          dateTime={at}
-          title={format.dateTime(when, { dateStyle: 'medium', timeStyle: 'short' })}
-        >
-          {relativeTime(when)}
-        </time>
-      </p>
-      <p className="m-0 mt-1 text-(--el-text-secondary)">{t('commits')}</p>
-      <ul className="m-0 list-none p-0">
-        {(review.reviewed?.commits ?? []).map((c) => (
-          <li key={`${c.repo}#${c.number}`} className="font-mono text-(--el-text-identifier)">
-            {`${c.repo}#${c.number} @ ${shortSha(c.headSha)}`}
-          </li>
-        ))}
-      </ul>
+      {review.github ? (
+        <ReviewedPeople github={review.github} separated={reviewer !== null} />
+      ) : null}
       {findingsHref ? (
         <Link
           href={findingsHref}
@@ -287,9 +314,12 @@ function useCardInteractions(
 function WithReviewedCard({
   trigger,
   card,
+  wide = false,
 }: {
   trigger: (props: { 'aria-describedby': string | undefined }) => ReactNode;
   card: ReactNode;
+  /** The card carries GitHub approvals, so it is drawn at 22rem instead of 18rem. */
+  wide?: boolean;
 }) {
   const cardId = useId();
   const hostRef = useRef<HTMLSpanElement | null>(null);
@@ -334,7 +364,11 @@ function WithReviewedCard({
                 onCloseAutoFocus={(e) => e.preventDefault()}
                 onFocusOutside={keepIfOnHost}
                 onPointerDownOutside={keepIfOnHost}
-                className="flex max-w-[18rem] flex-col gap-0.5 p-(--spacing-card-padding-12) text-left text-xs whitespace-normal"
+                className={cn(
+                  'flex flex-col gap-0.5 p-(--spacing-card-padding-12) text-left text-xs whitespace-normal',
+                  // § 36.2: a pull-request group is wider than a commit line.
+                  wide ? 'max-w-[22rem]' : 'max-w-[18rem]',
+                )}
               >
                 {card}
               </Popover.Content>
@@ -362,15 +396,31 @@ export function ReviewedBadge({
 }) {
   const t = useTranslations('approvalGate.reviewPath.badge');
 
+  const kind = reviewedFormOf(review);
+  if (!kind) return null;
   const reviewed = review.reviewed;
-  if (!reviewed) return null;
-  const name = t('reviewedName');
-  const card = <ReviewedCardBody review={review} reviewer={reviewed.reviewer} at={reviewed.at} />;
+  // The accessible name says WHO reviewed (§ 36.2): the agent, a person on GitHub, or both.
+  const people = review.github ? distinctApprovers(review.github).length : 0;
+  const name =
+    kind === 'agent'
+      ? t('reviewedName')
+      : kind === 'people'
+        ? t('namePeople', { count: people })
+        : t('nameBoth', { count: people });
+  const card = (
+    <ReviewedCardBody
+      review={review}
+      reviewer={reviewed?.reviewer ?? null}
+      at={reviewed?.at ?? null}
+    />
+  );
+  const wide = review.github !== null;
 
   if (form === 'glyph') {
     return (
       <WithReviewedCard
         card={card}
+        wide={wide}
         trigger={(described) => (
           <span
             id={id}
@@ -378,10 +428,10 @@ export function ReviewedBadge({
             tabIndex={0}
             aria-label={name}
             data-reviewed-badge="reviewed"
-            className="relative z-10 inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-(--el-tint-mint) text-(--el-text-strong) focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none"
+            className="relative z-10 inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-(--el-tint-mint) px-[3px] text-(--el-text-strong) focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none"
             {...described}
           >
-            <ReviewedGlyph />
+            <ReviewedGlyph form={kind} />
           </span>
         )}
       />
@@ -404,10 +454,10 @@ export function ReviewedBadge({
       {...(interactive ? { tabIndex: 0, role: 'note', 'aria-label': name } : {})}
       {...described}
     >
-      <ReviewedGlyph />
+      <ReviewedGlyph form={kind} />
       {t('reviewed')}
     </Pill>
   );
   if (!interactive) return pill();
-  return <WithReviewedCard card={card} trigger={(described) => pill(described)} />;
+  return <WithReviewedCard card={card} wide={wide} trigger={(described) => pill(described)} />;
 }

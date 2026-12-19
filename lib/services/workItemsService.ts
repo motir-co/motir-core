@@ -1886,11 +1886,13 @@ async function readGithubReviewsForRows(
     // The row's CURRENT head, read the way the gate's own version reads it.
     const head = pullRequestHead(row);
 
-    const decided = head ? pickReview(countableReviewsAtHead(rowReviews, head)) : null;
+    const atHead = head ? countableReviewsAtHead(rowReviews, head) : [];
+    const decided = head ? pickReview(atHead) : null;
     if (decided) {
       out.set(row.id, {
         state: decided.state === 'changes_requested' ? 'changes_requested' : 'approved',
         atCurrentHead: true,
+        approvals: atHead.filter((review) => review.state === 'approved').length,
       });
       continue;
     }
@@ -1906,6 +1908,7 @@ async function readGithubReviewsForRows(
       out.set(row.id, {
         state: stale.state === 'changes_requested' ? 'changes_requested' : 'approved',
         atCurrentHead: false,
+        approvals: 0,
       });
     }
   }

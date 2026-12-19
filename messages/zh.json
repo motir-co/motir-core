@@ -18136,12 +18136,24 @@
       "badge": {
         "reviewed": "已审查",
         "reviewedName": "已由智能体在当前提交上审查",
+        "namePeople": "{count, plural, other {已由 # 位 GitHub 审阅者在当前提交上审查}}",
+        "nameBoth": "{count, plural, other {已由智能体和 # 位 GitHub 审阅者在当前提交上审查}}",
         "card": {
           "hosted": "由 Motir 智能体审查",
           "own": "由 {name} 自己的智能体审查",
           "harness": "{harness} · {model}",
           "commits": "审查的提交",
-          "link": "发现和检查清单"
+          "link": "发现和检查清单",
+          "peopleHeading": "{count, plural, other {# 人已在 GitHub 上批准}}",
+          "approver": "@{login} · {when}",
+          "list": "{pr} 上的批准",
+          "requiredMet": "{given, plural, other {# 个批准}} · 要求 {required} 个",
+          "requiredPending": "已有 {given}/{required} 个所需批准 · 还差 {missing} 个",
+          "requiredNone": "GitHub 在此不要求批准",
+          "requiredUnknown": "无法从 GitHub 读取所需批准数",
+          "stillNeeds": "{count, plural, other {GitHub 仍要求 # 个拉取请求获得批准}}",
+          "noApprovals": "尚无批准",
+          "source": "所需数量是 GitHub 对该仓库的设置。"
         }
       },
       "line": {
@@ -18154,7 +18166,25 @@
         "dismissed": "<b>{name} 驳回了审查</b> — “{reason}”",
         "notReviewed": "<b>未经智能体审查</b>",
         "earlier": "上次审查于较早的提交",
-        "github": "<b>已在 GitHub 上批准</b>：{logins}"
+        "githubProgress": "<b>GitHub 上已有 {given}/{required} 个批准{required, plural, other {}}</b>",
+        "githubProgressWho": "· {logins}",
+        "githubMet": "<b>已在 GitHub 上批准</b>：{logins} · 已满足 {given}/{required} 个所需批准",
+        "githubMetMore": "<b>已在 GitHub 上批准</b>：{logins} · 已有 {given} 个，要求 {required} 个",
+        "githubNone": "<b>GitHub 不要求批准</b>",
+        "githubNoneGiven": "<b>已在 GitHub 上批准</b>：{logins} · 无需批准",
+        "githubUnknown": "<b>所需批准数未知</b> · 无法从 GitHub 读取",
+        "githubUnknownGiven": "<b>已在 GitHub 上批准</b>：{logins} · 无法读取所需批准数",
+        "githubPrs": "<b>{approved}/{total} 个拉取请求已在 GitHub 上批准</b>",
+        "githubPrsNeeds": "· {pr} 还需 {missing} 个{missing, plural, other {批准}}",
+        "githubPrsOthers": "，另有 {count, plural, other {# 个拉取请求}}",
+        "githubPrsWho": "· {logins}",
+        "namesMore": "{logins} 等另外 {count, plural, other {#}} 人",
+        "peopleLabel": "GitHub 批准"
+      },
+      "pr": {
+        "approvals": "{given}/{required}",
+        "approvalsNone": "无需批准",
+        "approvalsUnknown": "未知"
       },
       "view": {
         "title": "发现和检查清单",

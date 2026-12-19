@@ -177,6 +177,7 @@ describe('ReviewCommand', () => {
 const REVIEWED: CardReviewDTO = {
   identifier: 'ACME-412',
   marker: null,
+  github: null,
   reviewed: {
     reviewer: {
       kind: 'own',

@@ -18145,12 +18145,24 @@
       "badge": {
         "reviewed": "Przejrzane",
         "reviewedName": "Przejrzane przez agenta przy bieżących commitach",
+        "namePeople": "{count, plural, one {Przejrzane przez # osobę na GitHubie przy bieżących commitach} few {Przejrzane przez # osoby na GitHubie przy bieżących commitach} many {Przejrzane przez # osób na GitHubie przy bieżących commitach} other {Przejrzane przez # osoby na GitHubie przy bieżących commitach}}",
+        "nameBoth": "{count, plural, one {Przejrzane przez agenta i # osobę na GitHubie przy bieżących commitach} few {Przejrzane przez agenta i # osoby na GitHubie przy bieżących commitach} many {Przejrzane przez agenta i # osób na GitHubie przy bieżących commitach} other {Przejrzane przez agenta i # osoby na GitHubie przy bieżących commitach}}",
         "card": {
           "hosted": "Przejrzane przez agenta Motir",
           "own": "Przejrzane przez własnego agenta użytkownika {name}",
           "harness": "{harness} · {model}",
           "commits": "Przy tych commitach",
-          "link": "Uwagi i lista kontrolna"
+          "link": "Uwagi i lista kontrolna",
+          "peopleHeading": "{count, plural, one {Zatwierdzone na GitHubie przez # osobę} few {Zatwierdzone na GitHubie przez # osoby} many {Zatwierdzone na GitHubie przez # osób} other {Zatwierdzone na GitHubie przez # osoby}}",
+          "approver": "@{login} · {when}",
+          "list": "Zatwierdzenia w {pr}",
+          "requiredMet": "{given, plural, one {# zatwierdzenie} few {# zatwierdzenia} many {# zatwierdzeń} other {# zatwierdzenia}} · wymagane: {required}",
+          "requiredPending": "{given} z {required} wymaganych · brakuje {missing}",
+          "requiredNone": "GitHub nie wymaga tu zatwierdzeń",
+          "requiredUnknown": "Nie udało się odczytać z GitHuba wymaganej liczby",
+          "stillNeeds": "{count, plural, one {GitHub nadal wymaga zatwierdzeń w # pull requeście} few {GitHub nadal wymaga zatwierdzeń w # pull requestach} many {GitHub nadal wymaga zatwierdzeń w # pull requestach} other {GitHub nadal wymaga zatwierdzeń w # pull requestach}}",
+          "noApprovals": "Brak zatwierdzeń",
+          "source": "Wymagana liczba to ustawienie GitHuba dla repozytorium."
         }
       },
       "line": {
@@ -18163,7 +18175,25 @@
         "dismissed": "<b>Przegląd odrzucony przez: {name}</b> — „{reason}”",
         "notReviewed": "<b>Bez przeglądu agenta</b>",
         "earlier": "Ostatnio przejrzane przy wcześniejszym commicie",
-        "github": "<b>Zatwierdzone na GitHubie</b> przez {logins}"
+        "githubProgress": "<b>{given} z {required} {required, plural, one {zatwierdzenia} few {zatwierdzeń} many {zatwierdzeń} other {zatwierdzeń}} na GitHubie</b>",
+        "githubProgressWho": "· {logins}",
+        "githubMet": "<b>Zatwierdzone na GitHubie</b> przez {logins} · {given} z {required} wymaganych",
+        "githubMetMore": "<b>Zatwierdzone na GitHubie</b> przez {logins} · udzielono {given}, wymagane {required}",
+        "githubNone": "<b>GitHub nie wymaga zatwierdzeń</b>",
+        "githubNoneGiven": "<b>Zatwierdzone na GitHubie</b> przez {logins} · nic nie jest wymagane",
+        "githubUnknown": "<b>Wymagana liczba zatwierdzeń nieznana</b> · nie udało się jej odczytać z GitHuba",
+        "githubUnknownGiven": "<b>Zatwierdzone na GitHubie</b> przez {logins} · nie udało się odczytać wymaganej liczby",
+        "githubPrs": "<b>{approved} z {total} pull requestów zatwierdzonych na GitHubie</b>",
+        "githubPrsNeeds": "· {pr} potrzebuje jeszcze {missing} {missing, plural, one {zatwierdzenia} few {zatwierdzeń} many {zatwierdzeń} other {zatwierdzeń}}",
+        "githubPrsOthers": "i {count, plural, one {# inny pull request} few {# inne pull requesty} many {# innych pull requestów} other {# innego pull requestu}}",
+        "githubPrsWho": "· {logins}",
+        "namesMore": "{logins} i {count, plural, one {# inny} few {# inne} many {# innych} other {# innego}}",
+        "peopleLabel": "Zatwierdzenia na GitHubie"
+      },
+      "pr": {
+        "approvals": "{given} z {required}",
+        "approvalsNone": "Niewymagane",
+        "approvalsUnknown": "Nieznane"
       },
       "view": {
         "title": "Uwagi i lista kontrolna",

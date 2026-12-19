@@ -18145,12 +18145,24 @@
       "badge": {
         "reviewed": "Revisado",
         "reviewedName": "Revisado por um agente nos commits atuais",
+        "namePeople": "{count, plural, one {Revisado por uma pessoa no GitHub nos commits atuais} other {Revisado por # pessoas no GitHub nos commits atuais}}",
+        "nameBoth": "{count, plural, one {Revisado por um agente e uma pessoa no GitHub nos commits atuais} other {Revisado por um agente e # pessoas no GitHub nos commits atuais}}",
         "card": {
           "hosted": "Revisado pelo agente Motir",
           "own": "Revisado pelo próprio agente de {name}",
           "harness": "{harness} · {model}",
           "commits": "Nestes commits",
-          "link": "Constatações e checklist"
+          "link": "Constatações e checklist",
+          "peopleHeading": "{count, plural, one {Aprovado no GitHub por uma pessoa} other {Aprovado no GitHub por # pessoas}}",
+          "approver": "@{login} · {when}",
+          "list": "Aprovações em {pr}",
+          "requiredMet": "{given, plural, one {# aprovação} other {# aprovações}} · {required} exigidas",
+          "requiredPending": "{given} de {required} exigidas · faltam {missing}",
+          "requiredNone": "O GitHub não exige aprovações aqui",
+          "requiredUnknown": "Não foi possível ler do GitHub o número exigido",
+          "stillNeeds": "{count, plural, one {O GitHub ainda exige aprovações em # pull request} other {O GitHub ainda exige aprovações em # pull requests}}",
+          "noApprovals": "Ainda sem aprovações",
+          "source": "O número exigido é a configuração do próprio GitHub para o repositório."
         }
       },
       "line": {
@@ -18163,7 +18175,25 @@
         "dismissed": "<b>Revisão descartada por {name}</b> — “{reason}”",
         "notReviewed": "<b>Sem revisão de agente</b>",
         "earlier": "Revisado pela última vez em um commit anterior",
-        "github": "<b>Aprovado no GitHub</b> por {logins}"
+        "githubProgress": "<b>{given} de {required} {required, plural, one {aprovação} other {aprovações}} no GitHub</b>",
+        "githubProgressWho": "· {logins}",
+        "githubMet": "<b>Aprovado no GitHub</b> por {logins} · {given} de {required} exigidas",
+        "githubMetMore": "<b>Aprovado no GitHub</b> por {logins} · {given} dadas, {required} exigidas",
+        "githubNone": "<b>O GitHub não exige aprovações</b>",
+        "githubNoneGiven": "<b>Aprovado no GitHub</b> por {logins} · nenhuma exigida",
+        "githubUnknown": "<b>Aprovações exigidas desconhecidas</b> · não foi possível lê-las do GitHub",
+        "githubUnknownGiven": "<b>Aprovado no GitHub</b> por {logins} · não foi possível ler o número exigido",
+        "githubPrs": "<b>{approved} de {total} pull requests aprovados no GitHub</b>",
+        "githubPrsNeeds": "· {pr} precisa de mais {missing} {missing, plural, one {aprovação} other {aprovações}}",
+        "githubPrsOthers": "e {count, plural, one {# outro pull request} other {# outros pull requests}}",
+        "githubPrsWho": "· {logins}",
+        "namesMore": "{logins} e {count, plural, one {# outro} other {# outros}}",
+        "peopleLabel": "Aprovações do GitHub"
+      },
+      "pr": {
+        "approvals": "{given} de {required}",
+        "approvalsNone": "Nenhuma exigida",
+        "approvalsUnknown": "Desconhecido"
       },
       "view": {
         "title": "Constatações e checklist",

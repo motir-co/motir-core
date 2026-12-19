@@ -203,6 +203,12 @@ export interface LinkedPullRequestDto {
   githubReview: {
     state: 'approved' | 'changes_requested';
     atCurrentHead: boolean;
+    /**
+     * How many people's approval counts at the current head (MOTIR-13014; design § 36.5) —
+     * the *given* of the row's *{given} of {required}* pill. 0 for a review at an earlier
+     * commit. Absent on a row read before the count was carried: an approval then counts as one.
+     */
+    approvals?: number;
   } | null;
   /**
    * The branch the pull request TARGETS (MOTIR-5916; design/github § 30). Null on a row
