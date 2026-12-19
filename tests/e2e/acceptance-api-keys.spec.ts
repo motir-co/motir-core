@@ -117,10 +117,11 @@ const PRICE_MODELS = [
   {
     model: 'qwen-turbo',
     unit: 'token',
+    provider: 'qwen',
     usdPerMillionTokens: { input: 0.05, output: 0.2, cacheRead: 0, cacheWrite: 0 },
     windows: [],
   },
-  { model: 'wan-image', unit: 'image', variant: null, usdPerUnit: 0.04 },
+  { model: 'wan-image', unit: 'image', provider: 'z-ai', variant: null, usdPerUnit: 0.04 },
 ];
 
 const TK = en.apiKeys;
@@ -336,13 +337,23 @@ test('An org owner buys API balance, mints keys, reads usage and revokes a key f
     await mint.getByLabel(TK.keys.mint.nameLabel, { exact: true }).fill('ci');
     await mint.getByLabel(TK.keys.mint.expiresLabel).fill(expiresOn);
     await mint.getByLabel(TK.keys.mint.quotaLabel).fill('2');
-    // The picker offers exactly the models the price list returned.
+    // The picker groups the price list's models by provider: every provider starts
+    // selected and collapsed, so only the two provider boxes are in the page.
     const picker = mint.getByRole('group', { name: TK.keys.mint.modelsLegend });
-    await expect(picker.getByRole('checkbox')).toHaveCount(PRICE_MODELS.length);
-    for (const m of PRICE_MODELS) {
-      await expect(picker.getByRole('checkbox', { name: m.model })).toBeVisible();
-    }
-    await picker.getByRole('checkbox', { name: 'qwen-turbo' }).check();
+    const alibaba = picker.getByRole('checkbox', { name: /^Alibaba Cloud,/ });
+    const zai = picker.getByRole('checkbox', { name: /^Z\.ai,/ });
+    await expect(picker.getByRole('checkbox')).toHaveCount(2);
+    await expect(alibaba).toHaveAttribute('aria-checked', 'true');
+    await expect(zai).toHaveAttribute('aria-checked', 'true');
+    // Opening a provider shows its model and changes nothing that is selected.
+    await picker
+      .getByRole('button', { name: fill(TK.keys.mint.groupLabel, { provider: 'Alibaba Cloud' }) })
+      .click();
+    await expect(picker.getByRole('checkbox', { name: /^qwen-turbo,/ })).toBeVisible();
+    await expect(alibaba).toHaveAttribute('aria-checked', 'true');
+    // Clearing a provider clears all of its models: the key is limited to the other.
+    await zai.click();
+    await expect(zai).toHaveAttribute('aria-checked', 'false');
     await beat();
     await mint.getByRole('button', { name: TK.keys.mint.create }).click();
     await expect(page.getByRole('dialog').getByTestId('secret-reveal')).toBeVisible();

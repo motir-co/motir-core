@@ -2,6 +2,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { TriangleAlert } from 'lucide-react';
 import { OrganizationSuspendedError } from '@/lib/organizations/errors';
 import { SELFSERVE_KEY_NAME_MAX_LENGTH } from '@/lib/gateway/selfServeKeyClient';
+import { providerDisplayName } from '@/lib/models/displayNames';
 import { selfServeApiService } from '@/lib/services/selfServeApiService';
 import type { RawPublicSelfServeModel } from '@/lib/ai/motirAiClient';
 import { commonRefusalOf } from '../../settleOrg';
@@ -87,6 +88,9 @@ export async function KeysSection({
   const priceList = models.status === 'fulfilled' ? models.value.models : null;
   const options: MintModelOption[] = (priceList ?? []).map((m) => ({
     id: m.model,
+    // Absent or null from a motir-ai that does not name providers yet: the form then
+    // offers the model in a group of its own instead of dropping it.
+    provider: m.provider ? { id: m.provider, name: providerDisplayName(m.provider) } : null,
     price: priceLine(m, locale, {
       tokens: (input: string, output: string) => t('mint.priceTokens', { input, output }),
       free: t('mint.priceFree'),

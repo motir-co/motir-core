@@ -6,25 +6,44 @@ import { useTranslations } from 'next-intl';
 import { TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
 import { mintSelfServeKeyAction, type MintSelfServeKeyResult } from '../../keysActions';
 import { Notice } from '../Notice';
+import { ModelPicker, ModelSelectionSummary } from './ModelPicker';
+import { modelsForKey } from './modelGroups';
 import { SecretReveal } from './SecretReveal';
 
 // THE MINT FORM (MOTIR-12941 · design/api-keys P12–P14). A name is the only thing a
-// key needs; an expiry date, a spending limit and the models it may call are
-// optional, and leaving them empty means "none". The organization, project and lane
-// are never fields here — the action settles them from the session.
+// key needs; an expiry date and a spending limit are optional, and leaving them empty
+// means "none". The organization, project and lane are never fields here — the action
+// settles them from the session.
+//
+// THE MODELS (MOTIR-13025). Every provider and model starts selected. Everything
+// selected creates an UNRESTRICTED key (no list is sent, so it can use models added
+// later); a smaller selection creates a key limited to exactly those model ids; an
+// EMPTY selection is refused here and sends nothing — it must never become an
+// unrestricted key. When the model list could not be read there is nothing to select
+// and the form still creates an unrestricted key.
 //
 // ⚠️ On a refusal NOTHING is cleared: the person's input stays so they can fix it,
 // and no secret exists. The secret appears only in `SecretReveal`, from this
 // component's state, and is dropped the moment that dialog closes.
 
+export interface MintModelProvider {
+  id: string;
+  /** The provider's people-facing name. */
+  name: string;
+}
+
 export interface MintModelOption {
   id: string;
   /** The price line, already worded for the viewer's locale on the server. */
   price: string;
+  /**
+   * The provider the model is listed under, or null when motir-ai's price list did
+   * not name one (an older deployment): the model is then offered in a group of its own.
+   */
+  provider: MintModelProvider | null;
 }
 
 type Field = 'name' | 'expiresAt' | 'quotaUsd' | 'models';
@@ -44,10 +63,14 @@ export function MintKeyForm({
   const t = useTranslations('apiKeys.keys.mint');
   const router = useRouter();
   const nameId = useId();
+  const modelsErrorId = useId();
   const [name, setName] = useState('');
   const [expiresOn, setExpiresOn] = useState('');
   const [quota, setQuota] = useState('');
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(models.map((m) => m.id)));
+  const [noneSelected, setNoneSelected] = useState(false);
+  // No list was read (or it is empty): nothing to choose from, so the key is unrestricted.
+  const noList = modelsUnavailable || models.length === 0;
   const [pending, setPending] = useState(false);
   const [fieldError, setFieldError] = useState<Field | null>(null);
   const [refusal, setRefusal] = useState<
@@ -57,13 +80,9 @@ export function MintKeyForm({
   >(null);
   const [secret, setSecret] = useState<string | null>(null);
 
-  function toggle(id: string, on: boolean) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  function changeSelection(next: Set<string>) {
+    setSelected(next);
+    setNoneSelected(false);
   }
 
   async function submit(event: FormEvent) {
@@ -83,6 +102,12 @@ export function MintKeyForm({
         return;
       }
     }
+    // Nothing selected is not "every model": no key, nothing sent.
+    if (!noList && !models.some((m) => selected.has(m.id))) {
+      setFieldError(null);
+      setNoneSelected(true);
+      return;
+    }
     setFieldError(null);
     setPending(true);
     let result: MintSelfServeKeyResult;
@@ -91,7 +116,7 @@ export function MintKeyForm({
         name: trimmed,
         expiresOn: expiresOn === '' ? null : expiresOn,
         quotaUsd,
-        models: selected.size === 0 ? null : [...selected],
+        models: noList ? null : modelsForKey(models, selected),
       });
     } catch {
       result = { ok: false, code: 'failed' };
@@ -102,7 +127,8 @@ export function MintKeyForm({
       setName('');
       setExpiresOn('');
       setQuota('');
-      setSelected(new Set());
+      setSelected(new Set(models.map((m) => m.id)));
+      setNoneSelected(false);
       router.refresh();
       return;
     }
@@ -182,37 +208,33 @@ export function MintKeyForm({
             />
           </div>
 
-          <fieldset className="flex flex-col gap-2" disabled={!canMint || pending}>
+          <fieldset
+            className="flex flex-col gap-2"
+            disabled={!canMint || pending}
+            aria-describedby={noneSelected ? modelsErrorId : undefined}
+          >
             <legend className="font-sans text-sm font-medium text-(--el-text)">
               {t('modelsLegend')}
             </legend>
-            {modelsUnavailable ? (
+            {noList ? (
               <Notice tone="yellow" role="status" testId="mint-models-unavailable">
                 {t('modelsUnavailable')}
               </Notice>
             ) : (
               <>
                 <p className="font-sans text-xs text-(--el-text-secondary)">{t('modelsHelp')}</p>
-                <ul className="grid gap-2 md:grid-cols-2">
-                  {models.map((m) => (
-                    <li
-                      key={m.id}
-                      className="flex items-start gap-2 rounded-(--radius-control) border border-(--el-border-soft) px-(--spacing-control-x-8) py-(--spacing-control-y-4)"
-                    >
-                      <Checkbox
-                        checked={selected.has(m.id)}
-                        onChange={(on) => toggle(m.id, on)}
-                        label={m.id}
-                      />
-                      <span className="flex min-w-0 flex-col">
-                        <span className="font-mono text-xs break-all text-(--el-text)">{m.id}</span>
-                        <span className="font-sans text-xs text-(--el-text-secondary)">
-                          {m.price}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <ModelPicker
+                  models={models}
+                  selected={selected}
+                  onChange={changeSelection}
+                  invalid={noneSelected}
+                />
+                <ModelSelectionSummary
+                  selected={models.filter((m) => selected.has(m.id)).length}
+                  total={models.length}
+                  invalid={noneSelected}
+                  errorId={modelsErrorId}
+                />
               </>
             )}
           </fieldset>

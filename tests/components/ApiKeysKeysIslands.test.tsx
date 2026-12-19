@@ -34,9 +34,11 @@ afterEach(() => {
 });
 
 describe('the mint form', () => {
+  const ALPHA = { id: 'alpha', name: 'Alpha' };
   const MODEL_OPTIONS = [
-    { id: 'm-a', price: '$1.00 per image' },
-    { id: 'm-b', price: 'Free' },
+    { id: 'm-a', price: '$1.00 per image', provider: ALPHA },
+    { id: 'm-b', price: 'Free', provider: ALPHA },
+    { id: 'm-c', price: '$2.00 per image', provider: { id: 'beta', name: 'Beta' } },
   ];
 
   function form(props: Partial<React.ComponentProps<typeof MintKeyForm>> = {}) {
@@ -89,7 +91,10 @@ describe('the mint form', () => {
     fireEvent.change(screen.getByLabelText('Spending limit (optional)'), {
       target: { value: '25.5' },
     });
-    fireEvent.click(screen.getByRole('checkbox', { name: /m-b/ }));
+    // Everything starts selected: clear Beta, then one model of Alpha.
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Beta,/ }));
+    openProvider('Alpha');
+    fireEvent.click(screen.getByRole('checkbox', { name: /^m-a,/ }));
     create();
     await screen.findByTestId('secret-value');
     expect(mint).toHaveBeenCalledWith({
@@ -98,6 +103,173 @@ describe('the mint form', () => {
       quotaUsd: 25.5,
       models: ['m-b'],
     });
+  });
+
+  const openProvider = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name: `${name} models` }));
+  const providerBox = (name: string) =>
+    screen.getByRole('checkbox', { name: new RegExp(`^${name},`) });
+
+  it('starts with every provider and every model selected, and every provider collapsed', () => {
+    form();
+    expect(providerBox('Alpha').getAttribute('aria-checked')).toBe('true');
+    expect(providerBox('Beta').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByTestId('mint-provider-count-alpha').textContent).toBe('All 2 selected');
+    expect(screen.getByTestId('mint-provider-count-beta').textContent).toBe('Selected');
+    // collapsed: no model box is in the page, and the buttons say so
+    expect(screen.queryByRole('checkbox', { name: /^m-a,/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Alpha models' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+    expect(screen.getByTestId('mint-models-summary').textContent).toBe(
+      'All 3 models selected. This key can use every model, including models added later.',
+    );
+  });
+
+  it('opens and closes a provider without changing what is selected', () => {
+    form();
+    openProvider('Alpha');
+    const toggle = screen.getByRole('button', { name: 'Alpha models' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-controls')).toBe(
+      screen.getByRole('group', { name: 'Alpha models' }).id,
+    );
+    expect(screen.getByRole('checkbox', { name: 'm-a, Allowed' })).toBeTruthy();
+    expect(screen.getByText('$1.00 per image')).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'm-a, Allowed' }));
+    openProvider('Alpha');
+    expect(screen.queryByRole('checkbox', { name: /^m-a,/ })).toBeNull();
+    // the cleared model stays cleared while collapsed
+    expect(providerBox('Alpha').getAttribute('aria-checked')).toBe('mixed');
+    openProvider('Alpha');
+    expect(screen.getByRole('checkbox', { name: 'm-a, Not allowed' })).toBeTruthy();
+    expect(document.activeElement).not.toBe(null);
+  });
+
+  it('clears a whole provider, then selects it whole again, and a partly selected one is completed', () => {
+    form();
+    fireEvent.click(providerBox('Alpha'));
+    expect(providerBox('Alpha').getAttribute('aria-checked')).toBe('false');
+    expect(providerBox('Alpha').getAttribute('aria-label')).toBe('Alpha, no models allowed');
+    expect(screen.getByTestId('mint-provider-count-alpha').textContent).toBe('None selected');
+    expect(screen.getByTestId('mint-models-summary').textContent).toContain(
+      '1 of 3 models selected.',
+    );
+    fireEvent.click(providerBox('Alpha'));
+    expect(providerBox('Alpha').getAttribute('aria-checked')).toBe('true');
+    openProvider('Alpha');
+    fireEvent.click(screen.getByRole('checkbox', { name: /^m-b,/ }));
+    expect(providerBox('Alpha').getAttribute('aria-checked')).toBe('mixed');
+    expect(providerBox('Alpha').getAttribute('aria-label')).toBe('Alpha, 1 of 2 models allowed');
+    expect(screen.getByTestId('mint-provider-count-alpha').textContent).toBe('1 of 2 selected');
+    fireEvent.click(providerBox('Alpha'));
+    expect(providerBox('Alpha').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('checkbox', { name: 'm-b, Allowed' })).toBeTruthy();
+  });
+
+  it('says what a smaller selection means: only these models, none added later', () => {
+    form();
+    fireEvent.click(providerBox('Beta'));
+    expect(screen.getByTestId('mint-models-summary').textContent).toBe(
+      '2 of 3 models selected. This key can use only these models. Models added later are not included, even from a provider you selected in full.',
+    );
+  });
+
+  it('creates an unrestricted key when everything is selected, and again after a key is made', async () => {
+    mint.mockResolvedValue({ ok: true, secret: 's', keyId: 1, prefix: 'p', name: 'n' });
+    form();
+    fireEvent.change(nameInput(), { target: { value: 'n' } });
+    fireEvent.click(providerBox('Beta'));
+    create();
+    await screen.findByTestId('secret-value');
+    expect(mint).toHaveBeenLastCalledWith(expect.objectContaining({ models: ['m-a', 'm-b'] }));
+    fireEvent.click(screen.getByRole('button', { name: 'I’ve saved it' }));
+    // every provider and model is selected again
+    expect(providerBox('Beta').getAttribute('aria-checked')).toBe('true');
+    expect(providerBox('Alpha').getAttribute('aria-checked')).toBe('true');
+    fireEvent.change(nameInput(), { target: { value: 'again' } });
+    create();
+    await waitFor(() => expect(mint).toHaveBeenCalledTimes(2));
+    expect(mint).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'again', models: null }));
+  });
+
+  it('refuses nothing selected, in the form: no key, nothing sent, what was typed kept', () => {
+    form();
+    fireEvent.change(nameInput(), { target: { value: 'keep-me' } });
+    fireEvent.click(providerBox('Alpha'));
+    fireEvent.click(providerBox('Beta'));
+    create();
+    const alert = screen.getByTestId('mint-models-error');
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toContain('Select at least one model.');
+    expect(
+      screen.getByRole('group', { name: 'Allowed models' }).getAttribute('aria-describedby'),
+    ).toBe(alert.id);
+    expect(screen.getByTestId('mint-model-groups').className).toContain('border-(--el-danger)');
+    expect(screen.queryByTestId('mint-models-summary')).toBeNull();
+    expect(mint).not.toHaveBeenCalled();
+    expect(nameInput().value).toBe('keep-me');
+    expect(screen.getByRole('button', { name: 'Create key' }).hasAttribute('disabled')).toBe(false);
+    // selecting any model clears the message
+    fireEvent.click(providerBox('Beta'));
+    expect(screen.queryByTestId('mint-models-error')).toBeNull();
+    expect(screen.getByTestId('mint-models-summary')).toBeTruthy();
+  });
+
+  it('offers models with no provider in a group of their own, so they can still be seen and picked', async () => {
+    mint.mockResolvedValue({ ok: true, secret: 's', keyId: 1, prefix: 'p', name: 'n' });
+    form({
+      models: [
+        { id: 'old-1', price: 'Free', provider: null },
+        { id: 'old-2', price: 'Free', provider: null },
+      ],
+    });
+    expect(providerBox('Other').getAttribute('aria-checked')).toBe('true');
+    openProvider('Other');
+    fireEvent.click(screen.getByRole('checkbox', { name: /^old-2,/ }));
+    fireEvent.change(nameInput(), { target: { value: 'n' } });
+    create();
+    await screen.findByTestId('secret-value');
+    expect(mint).toHaveBeenCalledWith(expect.objectContaining({ models: ['old-1'] }));
+  });
+
+  it('still creates an unrestricted key when the model list cannot be read', async () => {
+    mint.mockResolvedValue({ ok: true, secret: 's', keyId: 1, prefix: 'p', name: 'n' });
+    form({ models: [], modelsUnavailable: true });
+    expect(screen.getByTestId('mint-models-unavailable').textContent).toContain(
+      'including models added later',
+    );
+    expect(screen.queryByTestId('mint-model-groups')).toBeNull();
+    fireEvent.change(nameInput(), { target: { value: 'n' } });
+    create();
+    await screen.findByTestId('secret-value');
+    expect(mint).toHaveBeenCalledWith(expect.objectContaining({ models: null }));
+  });
+
+  it('treats an empty model list as no list, never as "nothing selected"', async () => {
+    mint.mockResolvedValue({ ok: true, secret: 's', keyId: 1, prefix: 'p', name: 'n' });
+    form({ models: [] });
+    fireEvent.change(nameInput(), { target: { value: 'n' } });
+    create();
+    await screen.findByTestId('secret-value');
+    expect(mint).toHaveBeenCalledWith(expect.objectContaining({ models: null }));
+    expect(screen.queryByTestId('mint-models-error')).toBeNull();
+  });
+
+  it('disables the whole section while the key is being created', async () => {
+    let finish!: (v: unknown) => void;
+    mint.mockReturnValue(new Promise((r) => (finish = r)));
+    form();
+    fireEvent.change(nameInput(), { target: { value: 'n' } });
+    create();
+    // the fieldset is disabled, and a browser disables every control inside it
+    // (happy-dom does not propagate that, so the attribute is what is asserted)
+    expect(screen.getByRole('group', { name: 'Allowed models' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    expect(screen.getByRole('button', { name: 'Alpha models' })).toBeTruthy();
+    finish({ ok: false, code: 'failed' });
+    await screen.findByTestId('mint-refusal');
   });
 
   it('blocks an empty or over-long name and a bad limit without calling the action', () => {

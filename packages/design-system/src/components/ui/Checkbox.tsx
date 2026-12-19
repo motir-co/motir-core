@@ -25,6 +25,15 @@ import { cn } from '../../utils/cn';
  * apart honestly. A permission is held or it is not — and the accessible name
  * says which, so the state never rests on colour alone.
  *
+ * A THIRD DRAWN STATE, FOR A BOX THAT SUMMARISES A SET (MOTIR-13025). A box that
+ * stands for a GROUP of boxes — a provider over its models — is neither held nor
+ * not held when only some of them are. `indeterminate` draws it with the accent
+ * fill and a minus (so it differs from both other states by glyph, not by colour
+ * alone) and answers `aria-checked="mixed"`. It is still a two-way control: a press
+ * calls `onChange(true)` — a mixed group is completed, never cleared — and the
+ * caller owns what that means. The accessible name's state clause is the caller's
+ * `stateLabels.mixed` (default "Partly held").
+ *
  * Controlled, like `Switch`. `disabled` renders a non-interactive box rather
  * than hiding the row — the story's server-refused, non-`enforced` keys must
  * stay legible (and disabled text is the one place `--el-text-faint` is
@@ -72,11 +81,17 @@ export interface CheckboxProps {
    * Optional and defaulted, so every existing call site keeps the wording it
    * has and only a caller with different semantics has to think about it.
    */
-  stateLabels?: { checked: string; unchecked: string };
+  stateLabels?: { checked: string; unchecked: string; mixed?: string };
+  /**
+   * The box summarises a set of which only some are held. Overrides `checked` for
+   * the drawn state, the accessible state (`aria-checked="mixed"`) and the clause.
+   */
+  indeterminate?: boolean;
 }
 
 /** The state clause the accessible name carries — never a colour, always words. */
-export function checkboxStateLabel(checked: boolean): string {
+export function checkboxStateLabel(checked: boolean, indeterminate = false): string {
+  if (indeterminate) return 'Partly held';
   return checked ? 'Held' : 'Not held';
 }
 
@@ -89,18 +104,15 @@ export function Checkbox({
   id,
   className,
   stateLabels,
+  indeterminate = false,
 }: CheckboxProps) {
-  const stateClause = stateLabels
-    ? checked
-      ? stateLabels.checked
-      : stateLabels.unchecked
-    : checkboxStateLabel(checked);
+  const stateClause = stateClauseOf(checked, indeterminate, stateLabels);
   return (
     <button
       type="button"
       role="checkbox"
       id={id}
-      aria-checked={checked}
+      aria-checked={indeterminate ? 'mixed' : checked}
       aria-disabled={disabled || undefined}
       aria-label={`${label}, ${stateClause}`}
       disabled={disabled}
@@ -114,12 +126,13 @@ export function Checkbox({
         aria-hidden
         className={cn(
           'inline-flex size-4 shrink-0 items-center justify-center rounded-(--radius-control) border transition-colors',
-          checked
+          checked || indeterminate
             ? 'border-(--el-accent) bg-(--el-accent) text-(--el-accent-text)'
             : 'border-(--el-border-strong) bg-transparent text-transparent',
         )}
       >
-        {/* The tick. `currentColor` inherits the ink the fill above picked. */}
+        {/* The tick, or the minus of a partly held group. `currentColor` inherits the
+            ink the fill above picked. */}
         <svg
           viewBox="0 0 24 24"
           className="size-3"
@@ -129,10 +142,20 @@ export function Checkbox({
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          <path d="M20 6 9 17l-5-5" />
+          <path d={indeterminate ? 'M5 12h14' : 'M20 6 9 17l-5-5'} />
         </svg>
       </span>
       {labelVisible ? <span className="font-sans text-sm text-(--el-text)">{label}</span> : null}
     </button>
   );
+}
+
+function stateClauseOf(
+  checked: boolean,
+  indeterminate: boolean,
+  stateLabels: CheckboxProps['stateLabels'],
+): string {
+  if (!stateLabels) return checkboxStateLabel(checked, indeterminate);
+  if (indeterminate) return stateLabels.mixed ?? checkboxStateLabel(checked, true);
+  return checked ? stateLabels.checked : stateLabels.unchecked;
 }

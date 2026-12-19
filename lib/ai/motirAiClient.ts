@@ -5751,7 +5751,7 @@ export interface RawPublicSelfServeWindow {
   endMinute: number | null;
   usdPerMillionTokens: RawPublicSelfServeTokenRates;
 }
-export type RawPublicSelfServeModel =
+export type RawPublicSelfServeModel = (
   | {
       model: string;
       unit: 'token';
@@ -5763,7 +5763,14 @@ export type RawPublicSelfServeModel =
       unit: 'image' | 'character' | 'second' | 'free';
       variant?: string | null;
       usdPerUnit: number;
-    };
+    }
+) & {
+  /**
+   * The provider the model is listed under (MOTIR-13025). Absent from a motir-ai that
+   * predates the field, and null for a model its catalog has no row for.
+   */
+  provider?: string | null;
+};
 export interface RawPublicSelfServePrices {
   version: 1;
   currency: 'USD';

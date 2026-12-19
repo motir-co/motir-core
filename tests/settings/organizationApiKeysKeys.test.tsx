@@ -273,11 +273,12 @@ const MODELS = {
     {
       model: 'm-token',
       unit: 'token',
+      provider: 'anthropic',
       usdPerMillionTokens: { input: 3, output: 15 },
       windows: [],
     },
-    { model: 'm-image', unit: 'image', usdPerUnit: 0.04 },
-    { model: 'm-free', unit: 'free', usdPerUnit: 0 },
+    { model: 'm-image', unit: 'image', provider: 'z-ai', usdPerUnit: 0.04 },
+    { model: 'm-free', unit: 'free', provider: 'anthropic', usdPerUnit: 0 },
   ],
 };
 
@@ -298,6 +299,28 @@ describe('the keys section', () => {
     expect(screen.getByRole('button', { name: 'Create key' })).toBeTruthy();
   });
 
+  it('groups the models under their provider’s name, providers by name', async () => {
+    service.listKeys.mockResolvedValue({ keys: [], spendUnavailable: false });
+    service.listModels.mockResolvedValue(MODELS);
+    await renderSection();
+    const rows = screen.getByTestId('mint-model-groups').querySelectorAll(':scope > li');
+    expect([...rows].map((r) => r.getAttribute('data-provider'))).toEqual(['anthropic', 'z-ai']);
+    expect(screen.getByRole('checkbox', { name: 'Anthropic, all 2 models allowed' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Z.ai, its model is allowed' })).toBeTruthy();
+  });
+
+  it('keeps working against a price list that names no provider yet', async () => {
+    service.listKeys.mockResolvedValue({ keys: [], spendUnavailable: false });
+    service.listModels.mockResolvedValue({
+      currency: 'USD',
+      models: MODELS.models.map(({ provider: _provider, ...rest }) => rest),
+    });
+    await renderSection();
+    expect(screen.getByRole('checkbox', { name: 'Other, all 3 models allowed' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Other models' }));
+    expect(screen.getAllByRole('checkbox', { name: /, Allowed$/ })).toHaveLength(3);
+  });
+
   it('prices every model on its own terms in the picker', async () => {
     service.listKeys.mockResolvedValue({ keys: [], spendUnavailable: false });
     service.listModels.mockResolvedValue({
@@ -305,6 +328,9 @@ describe('the keys section', () => {
       models: [...MODELS.models, { model: 'm-token', unit: 'image', usdPerUnit: 1 }],
     });
     await renderSection();
+    for (const name of ['Anthropic models', 'Z.ai models']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+    }
     expect(screen.getByText('$3.00 in · $15.00 out per 1M tokens')).toBeTruthy();
     expect(screen.getByText('$0.04 per image')).toBeTruthy();
     expect(screen.getByText('Free')).toBeTruthy();
