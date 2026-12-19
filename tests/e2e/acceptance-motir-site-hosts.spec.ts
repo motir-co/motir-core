@@ -139,6 +139,12 @@ async function setAccess(page: Page, access: 'public' | 'members_only') {
   expect(await res.json()).toMatchObject({ access });
 }
 
+/** Make Acme the session's workspace: with no cookie it resolves the owner's default one. */
+const pinWorkspace = (page: Page) =>
+  page
+    .context()
+    .addCookies([{ name: 'workspace_id', value: ids.workspace, domain: 'localhost', path: '/' }]);
+
 const setDefaultApplication = (applicationId: string | null) =>
   adminDb.workspace.update({
     where: { id: ids.workspace },
@@ -247,6 +253,7 @@ test('a public application answers on the bare and the app host, with an upstrea
 }) => {
   acceptanceStory('MOTIR-11284');
   await signIn(page, OWNER, PASSWORD);
+  await pinWorkspace(page);
 
   // The stored access starts at its migrated default.
   const before = await askAll(request);
@@ -269,6 +276,7 @@ test('a members-only application, set or left at its default, is never served an
   request,
 }) => {
   await signIn(page, OWNER, PASSWORD);
+  await pinWorkspace(page);
   await setAccess(page, 'members_only');
 
   const answers = await askAll(request);
