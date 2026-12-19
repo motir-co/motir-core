@@ -25,6 +25,8 @@ function row(identifier: string, over: Partial<WorkbenchRowView> = {}): Workbenc
     fix: null,
     canContinueHosted: false,
     canFixHosted: false,
+    canDismissReview: false,
+    reviewVersion: null,
     repairRun: null,
     fixGroupKind: null,
     members: [],

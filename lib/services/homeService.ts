@@ -35,6 +35,7 @@ import { isReviewSentBack } from '@/lib/workItems/reviewSentBack';
 import type { OpenRepairRunDto } from '@/lib/dto/workItemRepair';
 import { toOpenRepairRuns } from '@/lib/mappers/repairRunMappers';
 import { dispatchRunRepository } from '@/lib/repositories/dispatchRunRepository';
+import { readReviewStates } from '@/lib/services/reviewStateService';
 import { gateResumeRepository } from '@/lib/repositories/gateResumeRepository';
 import { describeResumeRun } from '@/lib/services/resumeRunDetailService';
 import {
@@ -504,6 +505,42 @@ async function toResumeSessionEntries(
   return { entries, progressPlans };
 }
 
+/**
+ * The version each sent-back row's review send-back stands at, for the rows the reader may
+ * dismiss it on (MOTIR-12999; `approval-gates.md` §12.15) — keyed by work item id. A row is
+ * absent when no agent send-back stands at the card's current commits (new commits arrived, or
+ * it was dismissed) or the reader is neither the routed person nor may decide any approval.
+ *
+ * ⚠️ ONE `readReviewStates` PER DISTINCT PROJECT among the rows — the read model answers a
+ * whole project's cards in a fixed number of queries — so the To fix page's cost does not grow
+ * with its rows. It is the same model the Development section draws from, so the row and the
+ * item page cannot disagree about who may press.
+ */
+async function readDismissableReviews(
+  ctx: HomeActorContext,
+  rows: readonly HomeWorkItemRowDto[],
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (rows.length === 0) return out;
+  const idsByProject = new Map<string, string[]>();
+  for (const row of rows) {
+    const ids = idsByProject.get(row.project.id) ?? [];
+    ids.push(row.id);
+    idsByProject.set(row.project.id, ids);
+  }
+  await withWorkspaceContext(ctx, async (tx) => {
+    for (const [projectId, ids] of idsByProject) {
+      const states = await readReviewStates(projectId, ids, ctx, tx);
+      for (const [id, state] of states) {
+        if (state.sentBack && state.viewerMayDismiss && state.currentVersion !== null) {
+          out.set(id, state.currentVersion);
+        }
+      }
+    }
+  });
+  return out;
+}
+
 export const homeService = {
   /**
    * THE MEMBERSHIP PREDICATE, in one place — every item in the ACTIVE PROJECT
@@ -713,15 +750,21 @@ export const homeService = {
             ),
             ctx.userId,
           );
+    // WHO MAY DISMISS THE REVIEW (MOTIR-12999): one review-state read per distinct project,
+    // never per row — the same shape as the permission read above.
+    const dismissable = await readDismissableReviews(ctx, sentBack);
     return {
       ...page,
       items: page.items.map((row) => {
         const editableRow = editable.has(row.project.id);
         if (continuable.includes(row) && editableRow) return { ...row, canContinueHosted: true };
         if (sentBack.includes(row)) {
+          const reviewVersion = dismissable.get(row.id) ?? null;
           return {
             ...row,
             canFixHosted: editableRow,
+            canDismissReview: reviewVersion !== null,
+            reviewVersion,
             repairRun: openRepairs.get(row.id) ?? null,
           };
         }

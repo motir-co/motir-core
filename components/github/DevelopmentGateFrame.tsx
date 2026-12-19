@@ -48,7 +48,11 @@ import type { AgentReviewRunRefDto, AgentReviewViewDto } from '@/lib/dto/agentRe
 import type { ApprovedReviewDTO, GateReviewPathDTO, ItemReviewRunDTO } from '@/lib/dto/reviewState';
 import { AuthorNote } from '@/components/approvals/AuthorNote';
 import { ReviewCommand } from '@/components/approvals/ReviewCommand';
-import { GateReviewSentBack, GateReviewSummary } from '@/components/approvals/GateReviewPath';
+import {
+  GateReviewDismiss,
+  GateReviewSentBack,
+  GateReviewSummary,
+} from '@/components/approvals/GateReviewPath';
 import { ApprovalReviewLine } from '@/components/approvals/ApprovalReviewLine';
 import {
   CouldNotRunBand,
@@ -1065,15 +1069,32 @@ export function DevelopmentGateFrame({
         </WaitingForReviewBand>
       )
     ) : gate.state === 'changes_requested' ? (
-      <SentBackBand
-        findingsMd={gate.noteMd}
-        // The frame's gate IS the latest agent review here, so its findings' links are
-        // the view's (MOTIR-10023).
-        findingsRefs={agentReview?.findingsRefs ?? {}}
-        run={agentReview?.run ?? null}
-        decidedAt={gate.decidedAt}
-        count={reviewCount}
-      />
+      <>
+        <SentBackBand
+          findingsMd={gate.noteMd}
+          // The frame's gate IS the latest agent review here, so its findings' links are
+          // the view's (MOTIR-10023).
+          findingsRefs={agentReview?.findingsRefs ?? {}}
+          run={agentReview?.run ?? null}
+          decidedAt={gate.decidedAt}
+          count={reviewCount}
+        />
+        {/* DISMISS THE REVIEW WITH REVIEW ON (MOTIR-12999; § 46, D1): the send-back is this
+            decided gate (Review on, or an older gate the card still leads with), so the control draws
+            from the gate's own version, only while that
+            is the card's CURRENT one and a send-back still stands there — never beside
+            Continue without the review, which belongs to an AWAITING gate. */}
+        {reviewPath?.sentBack &&
+        reviewPath.viewerMayDismiss &&
+        gate.subjectVersion !== null &&
+        gate.subjectVersion === reviewPath.currentVersion ? (
+          <GateReviewDismiss
+            reviewPath={reviewPath}
+            identifier={itemIdentifier}
+            onDismissed={() => (onShowCurrentVersion ?? (() => router.refresh()))()}
+          />
+        ) : null}
+      </>
     ) : gate.state === 'approved' && gate.decidedUnderAuthority !== 'review_agent' ? (
       // The override, as the overlay draws it right after the press (Panel 5): a person
       // continued without the review — never *Passed*.

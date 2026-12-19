@@ -105,6 +105,8 @@ function dto(over: Partial<HomeWorkItemRowDto> & { identifier: string }): HomeWo
     groupHead: null,
     groupMembers: [],
     canFixHosted: false,
+    canDismissReview: false,
+    reviewVersion: null,
     repairRun: null,
     ...over,
   };

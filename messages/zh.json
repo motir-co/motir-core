@@ -11475,6 +11475,11 @@
       },
       "fixingHosted": "<b>{name}</b> 正在 Motir 智能体中修复 · <run>{label}</run>",
       "fixingHostedByYou": "<b>你</b>正在 Motir 智能体中修复 · <run>{label}</run>",
+      "dismissAria": "驳回 {key} 的审查",
+      "dismiss": {
+        "toastTitle": "审查已驳回",
+        "toastBody": "{key} 已离开“待修复”。你将在相同的提交上收到审批请求。"
+      },
       "entry": {
         "carriesRun": "此运行中另有 {count, plural, other {#}} 个工作项",
         "carriesPullRequests": "相同拉取请求上另有 {count, plural, other {#}} 个工作项",
@@ -18203,7 +18208,8 @@
         "already": "此审查已被驳回。显示当前版本即可查看。",
         "notStanding": "此审查已不再有效，因此无需驳回。请显示当前版本。",
         "reread": "显示当前版本",
-        "toFixNote": "你请求的智能体审查将此退回。请修复，或附上理由驳回审查。"
+        "toFixNote": "你请求的智能体审查将此退回。请修复，或附上理由驳回审查。",
+        "toFixNoteOn": "审查智能体将此退回。请修复，或附上理由驳回审查。"
       },
       "authorNote": {
         "title": "GitHub 不允许你批准自己的拉取请求",

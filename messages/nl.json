@@ -11484,6 +11484,11 @@
       },
       "fixingHosted": "Wordt gerepareerd in de Motir-agent door <b>{name}</b> · <run>{label}</run>",
       "fixingHostedByYou": "Wordt gerepareerd in de Motir-agent door <b>jou</b> · <run>{label}</run>",
+      "dismissAria": "Review van {key} afwijzen",
+      "dismiss": {
+        "toastTitle": "Review afgewezen",
+        "toastBody": "{key} is uit Te repareren gegaan. Je goedkeuring wordt gevraagd bij dezelfde commits."
+      },
       "entry": {
         "carriesRun": "{count, plural, one {nog # werkitem in deze run} other {nog # werkitems in deze run}}",
         "carriesPullRequests": "{count, plural, one {nog # werkitem op dezelfde pull request} other {nog # werkitems op dezelfde pull request}}",
@@ -18212,7 +18217,8 @@
         "already": "Deze review is al afgewezen. Toon de huidige versie om hem te zien.",
         "notStanding": "Deze review geldt niet meer, dus er valt niets af te wijzen. Toon de huidige versie.",
         "reread": "Huidige versie tonen",
-        "toFixNote": "Een agent-review waar je om vroeg heeft dit teruggestuurd. Herstel het, of wijs de review af met een reden."
+        "toFixNote": "Een agent-review waar je om vroeg heeft dit teruggestuurd. Herstel het, of wijs de review af met een reden.",
+        "toFixNoteOn": "De review-agent heeft dit teruggestuurd. Herstel het, of wijs de review af met een reden."
       },
       "authorNote": {
         "title": "GitHub laat je je eigen pull requests niet goedkeuren",

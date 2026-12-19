@@ -107,6 +107,10 @@ export interface ReviewStateFacts {
   routedGithubUserId: string | null;
   /** The reader. */
   viewerUserId: string;
+  /** The reader holds `work_item:edit` on the card's project — the floor every dismissal asks. */
+  viewerMayEdit: boolean;
+  /** The reader holds `approval:decide_any` on the card's project (§2's third arm). */
+  viewerMayDecideAny: boolean;
 }
 
 /** Which review answered a version — the link the surfaces open for the findings. */
@@ -193,6 +197,13 @@ export interface ReviewState {
   authorOfEveryPr: boolean;
   routedTo: ReviewStatePerson | null;
   viewerIsRouted: boolean;
+  /**
+   * The reader may dismiss the card's review send-back (`approval-gates.md` §12.15) — the
+   * edit floor, and then the routed person or anyone who may decide any approval: the same
+   * two questions `reviewDismissalService.dismiss` asks, so a surface that draws the control
+   * from this never offers a press the door refuses.
+   */
+  viewerMayDismiss: boolean;
 }
 
 /** The command a person runs to review a card with their own agent. */
@@ -440,5 +451,6 @@ export function deriveReviewState(facts: ReviewStateFacts): ReviewState {
     authorOfEveryPr,
     routedTo: facts.routedTo,
     viewerIsRouted,
+    viewerMayDismiss: facts.viewerMayEdit && (viewerIsRouted || facts.viewerMayDecideAny),
   };
 }

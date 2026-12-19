@@ -11484,6 +11484,11 @@
       },
       "fixingHosted": "Wird von <b>{name}</b> im Motir-Agenten repariert · <run>{label}</run>",
       "fixingHostedByYou": "Wird von <b>Ihnen</b> im Motir-Agenten repariert · <run>{label}</run>",
+      "dismissAria": "Review von {key} verwerfen",
+      "dismiss": {
+        "toastTitle": "Review verworfen",
+        "toastBody": "{key} hat „Zu reparieren“ verlassen. Ihre Freigabe wird bei denselben Commits angefragt."
+      },
       "entry": {
         "carriesRun": "{count, plural, one {# weiteres Arbeitselement in diesem Lauf} other {# weitere Arbeitselemente in diesem Lauf}}",
         "carriesPullRequests": "{count, plural, one {# weiteres Arbeitselement im selben Pull Request} other {# weitere Arbeitselemente im selben Pull Request}}",
@@ -18212,7 +18217,8 @@
         "already": "Dieses Review wurde bereits verworfen. Zeigen Sie die aktuelle Version an, um es zu sehen.",
         "notStanding": "Dieses Review gilt nicht mehr, daher gibt es nichts zu verwerfen. Zeigen Sie die aktuelle Version an.",
         "reread": "Aktuelle Version anzeigen",
-        "toFixNote": "Ein von Ihnen angefordertes Agenten-Review hat dies zurückgeschickt. Beheben Sie es oder verwerfen Sie das Review mit einem Grund."
+        "toFixNote": "Ein von Ihnen angefordertes Agenten-Review hat dies zurückgeschickt. Beheben Sie es oder verwerfen Sie das Review mit einem Grund.",
+        "toFixNoteOn": "Der Review-Agent hat dies zurückgeschickt. Beheben Sie es oder verwerfen Sie das Review mit einem Grund."
       },
       "authorNote": {
         "title": "GitHub lässt Sie Ihre eigenen Pull Requests nicht genehmigen",

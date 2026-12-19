@@ -79,6 +79,10 @@ export interface WorkbenchRowView {
   canContinueHosted: boolean;
   /** The row may offer *Fix on the hosted agent* (MOTIR-6930) — see `HomeWorkItemRowDto`. */
   canFixHosted: boolean;
+  /** The reader may dismiss the row's review send-back (MOTIR-12999) — see `HomeWorkItemRowDto`. */
+  canDismissReview: boolean;
+  /** The version that send-back stands at; set with `canDismissReview`. */
+  reviewVersion: string | null;
   /** The open repair on a sent-back row, or null (MOTIR-6930). */
   repairRun: OpenRepairRunDto | null;
   /**
@@ -204,6 +208,8 @@ export function toWorkbenchRowViews(
           : null,
       canContinueHosted: row.canContinueHosted,
       canFixHosted: row.canFixHosted,
+      canDismissReview: row.canDismissReview,
+      reviewVersion: row.reviewVersion,
       repairRun: row.repairRun,
       fixGroupKind: row.fixGroupKind,
       members: [...row.fixMembers, ...row.resumeMembers].map((m) => view(m, true)),

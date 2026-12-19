@@ -119,6 +119,8 @@ function gatedRun(): HomeWorkItemRowDto {
     resumeRunId: 'run_1',
     resumeMembers: [],
     canFixHosted: false,
+    canDismissReview: false,
+    reviewVersion: null,
     repairRun: null,
     groupHead: null,
     groupMembers: [],

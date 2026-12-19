@@ -102,6 +102,8 @@ export interface ReviewStateDTO {
   routedTo: ReviewStatePersonDTO | null;
   /** The reader is the routed person. */
   viewerIsRouted: boolean;
+  /** The reader may dismiss a standing send-back (§12.15) — {@link ReviewState.viewerMayDismiss}. */
+  viewerMayDismiss: boolean;
   /**
    * A hosted review with NO GATE of the item at its current version (Story MOTIR-11941 ·
    * MOTIR-11952; `approval-gates.md` §12.18) — `in_flight` while it runs, `could_not_run`
@@ -221,6 +223,7 @@ export function toReviewStateDto(
     authorOfEveryPr: state.authorOfEveryPr,
     routedTo: personDto(state.routedTo),
     viewerIsRouted: state.viewerIsRouted,
+    viewerMayDismiss: state.viewerMayDismiss,
     itemReviewRun: itemReviewRun ? { ...itemReviewRun } : null,
     reviewOn,
   };
@@ -321,6 +324,10 @@ export interface GateReviewPathDTO {
   line: ReviewLineDTO | null;
   recordRef: ReviewRecordRefDTO | null;
   viewerIsRouted: boolean;
+  /** {@link ReviewStateDTO.viewerMayDismiss} — who the control under the Sent back band is for. */
+  viewerMayDismiss: boolean;
+  /** An agent send-back stands at {@link currentVersion} — a record (Review off) or a gate (on). */
+  sentBack: boolean;
   authorOfEveryPr: boolean;
   sentBackRecord: ReviewStateDTO['sentBackRecord'];
   /** The project's Review switch — off, the review part offers its doors on the
@@ -338,6 +345,8 @@ export function toGateReviewPathDto(state: ReviewStateDTO): GateReviewPathDTO {
     line: state.reviewLine,
     recordRef: state.recordRef,
     viewerIsRouted: state.viewerIsRouted,
+    viewerMayDismiss: state.viewerMayDismiss,
+    sentBack: state.sentBack,
     authorOfEveryPr: state.authorOfEveryPr,
     sentBackRecord: state.sentBackRecord,
     reviewOn: state.reviewOn,

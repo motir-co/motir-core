@@ -11484,6 +11484,11 @@
       },
       "fixingHosted": "Naprawiane w agencie Motir przez <b>{name}</b> · <run>{label}</run>",
       "fixingHostedByYou": "Naprawiane w agencie Motir przez <b>Ciebie</b> · <run>{label}</run>",
+      "dismissAria": "Odrzuć przegląd elementu {key}",
+      "dismiss": {
+        "toastTitle": "Przegląd odrzucony",
+        "toastBody": "Element {key} opuścił Do naprawy. Twoje zatwierdzenie jest wymagane przy tych samych commitach."
+      },
       "entry": {
         "carriesRun": "{count, plural, one {# kolejny element roboczy w tym uruchomieniu} few {# kolejne elementy robocze w tym uruchomieniu} many {# kolejnych elementów roboczych w tym uruchomieniu} other {# kolejnego elementu roboczego w tym uruchomieniu}}",
         "carriesPullRequests": "{count, plural, one {# kolejny element roboczy w ramach tego samego pull requesta} few {# kolejne elementy robocze w ramach tego samego pull requesta} many {# kolejnych elementów roboczych w ramach tego samego pull requesta} other {# kolejnego elementu roboczego w ramach tego samego pull requesta}}",
@@ -18212,7 +18217,8 @@
         "already": "Ten przegląd został już odrzucony. Pokaż bieżącą wersję, aby go zobaczyć.",
         "notStanding": "Ten przegląd już nie obowiązuje, więc nie ma czego odrzucać. Pokaż bieżącą wersję.",
         "reread": "Pokaż bieżącą wersję",
-        "toFixNote": "Przegląd agenta, o który prosiłeś(-aś), odesłał to. Napraw to albo odrzuć przegląd, podając powód."
+        "toFixNote": "Przegląd agenta, o który prosiłeś(-aś), odesłał to. Napraw to albo odrzuć przegląd, podając powód.",
+        "toFixNoteOn": "Agent przeglądu odesłał to. Napraw to albo odrzuć przegląd, podając powód."
       },
       "authorNote": {
         "title": "GitHub nie pozwala zatwierdzać własnych pull requestów",

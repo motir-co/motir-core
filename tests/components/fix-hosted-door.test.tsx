@@ -756,6 +756,8 @@ function row(
     groupHead: null,
     groupMembers: [],
     canFixHosted: flags.canFixHosted ?? true,
+    canDismissReview: false,
+    reviewVersion: null,
     repairRun: flags.repairRun ?? null,
   };
 }

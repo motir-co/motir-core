@@ -21,6 +21,7 @@ import {
   SentBackFindingsLink,
   sentBackFindingsRefOf,
 } from '@/components/approvals/SentBackFindingsLink';
+import { WorkbenchDismissReview } from './WorkbenchDismissReview';
 import { Pill } from '@/components/ui/Pill';
 import { CommandChip } from '@/components/ui/CommandChip';
 import { cn } from '@/lib/utils/cn';
@@ -263,7 +264,19 @@ export function WorkbenchFixLine({
   onStateMoved,
   canFixHosted = false,
   repairRun = null,
+  canDismissReview = false,
+  reviewVersion = null,
+  onDismissed,
 }: {
+  /**
+   * *DISMISS THE REVIEW* (MOTIR-12999; `design/workbench` § 46): the reader may overrule the
+   * review agent's send-back on this row, and the version it stands at. The server decided
+   * both (`homeService.listToFix`); the row adds only where the control is NOT drawn.
+   */
+  canDismissReview?: boolean;
+  reviewVersion?: string | null;
+  /** The dismissal landed, or the dialog asked to see the current version — re-read the list. */
+  onDismissed?: () => void;
   /**
    * *FIX ON THE HOSTED AGENT* (MOTIR-6930; `design/workbench` § 32 Panel 2): a row a REVIEW
    * sent back whose viewer may run the card hosted (`homeService.listToFix` decided it).
@@ -334,6 +347,19 @@ export function WorkbenchFixLine({
   // offered: neither the command nor the hosted door.
   const fixTarget = reviewSentBack && canFixHosted && !repairRun && !fixing ? itemKey : null;
   const fixPress = useFixHosted(fixTarget, { onStarted, onStateMoved });
+  // § 46: the dismissal stands beside the repairs of a row a review AGENT sent back — never a
+  // person's Request changes, a repair already open, a Fixing row or a held one, and never
+  // for a reader the server did not name.
+  const dismissVersion =
+    canDismissReview &&
+    reviewVersion !== null &&
+    reviewSentBack &&
+    !repairRun &&
+    !fixing &&
+    !held &&
+    detail.gate === 'agent_review'
+      ? reviewVersion
+      : null;
   // § 43.1: a card the review AGENT sent back opens that review's findings and checklist in
   // place. The link stays Fixing, under a hosted repair and on a HELD row (§ 43.3).
   const findingsRef = sentBackFindingsRefOf(reason, detail);
@@ -394,6 +420,14 @@ export function WorkbenchFixLine({
   } else if (command !== null) {
     repairs = (
       <span className="relative z-10 flex flex-wrap items-center justify-end gap-2">
+        {/* § 46: Dismiss the review leads the slot, the other way out beside the repairs. */}
+        {dismissVersion ? (
+          <WorkbenchDismissReview
+            itemKey={itemKey}
+            subjectVersion={dismissVersion}
+            onDismissed={() => onDismissed?.()}
+          />
+        ) : null}
         {/* § 31: Continue hosted leads; the command keeps the right edge. § 32: so does
          *Fix on the hosted agent* on a row a review sent back (MOTIR-6930). */}
         {fixTarget ? (

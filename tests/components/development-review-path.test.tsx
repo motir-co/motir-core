@@ -54,6 +54,8 @@ function path(over: Partial<GateReviewPathDTO> = {}): GateReviewPathDTO {
     line: NOT_REVIEWED,
     recordRef: null,
     viewerIsRouted: false,
+    viewerMayDismiss: false,
+    sentBack: false,
     authorOfEveryPr: false,
     sentBackRecord: null,
     reviewOn: true,
@@ -126,6 +128,8 @@ describe('the review line and the author note', () => {
 describe('the gate-off send-back and Dismiss the review', () => {
   const SENT_BACK = path({
     viewerIsRouted: true,
+    viewerMayDismiss: true,
+    sentBack: true,
     sentBackRecord: {
       recordId: 'rec-1',
       findingsMd: '- `lib/export.ts:12` drops the header row.',
@@ -157,7 +161,10 @@ describe('the gate-off send-back and Dismiss the review', () => {
   });
 
   it('a reader who is not the routed person sees the band and no Dismiss', () => {
-    renderFrame({ gate: WITHDRAWN, reviewPath: { ...SENT_BACK, viewerIsRouted: false } });
+    renderFrame({
+      gate: WITHDRAWN,
+      reviewPath: { ...SENT_BACK, viewerIsRouted: false, viewerMayDismiss: false },
+    });
     expect(screen.getByText('drops the header row.', { exact: false })).toBeTruthy();
     expect(screen.queryByTestId('dismiss-review')).toBeNull();
   });
@@ -274,6 +281,7 @@ describe('the review line on a story run’s acceptance frame (MOTIR-10533)', ()
       mergeSubjectVersion: VERSION,
       reviewPath: path({
         viewerIsRouted: true,
+        viewerMayDismiss: true,
         line: null,
         sentBackRecord: {
           recordId: 'rec-1',
@@ -392,5 +400,75 @@ describe('the review doors with review off (MOTIR-11948; § 33.4 Panels 4f, 4c�
     cleanup();
     renderFrame({ gate: AWAITING, reviewPath: off() });
     expect(line()).not.toBeNull();
+  });
+});
+
+// ── DISMISS THE REVIEW WITH REVIEW ON (MOTIR-12999; § 46, mock D1) ──────────────────────
+//
+// With Review on the send-back is the DECIDED `agent_review` gate the frame leads with, not a
+// record, so the control draws from the gate's own version — and only while that is the
+// card's current one and a send-back stands there, for a reader the server named.
+
+describe('Dismiss the review under the Sent back band with Review on', () => {
+  const GATE_SENT_BACK: ApprovalGateDTO = {
+    ...AWAITING,
+    kind: 'agent_review',
+    state: 'changes_requested',
+    noteMd: '- `lib/export.ts:12` drops the header row.',
+    decidedAt: '2026-11-05T10:00:00.000Z',
+    decidedUnderAuthority: 'review_agent',
+  };
+  const ON = path({ reviewOn: true, sentBack: true, viewerMayDismiss: true });
+
+  it('draws it with the Review-on line, and submits at the gate’s own version', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderFrame({ gate: GATE_SENT_BACK, reviewPath: ON });
+    expect(screen.getByText('drops the header row.', { exact: false })).toBeTruthy();
+    expect(screen.getByText(dismiss.toFixNoteOn)).toBeTruthy();
+    expect(screen.queryByText(dismiss.toFixNote)).toBeNull();
+    // Never beside Continue without the review (an awaiting gate's override).
+    expect(screen.queryByRole('button', { name: /continue without the review/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: dismiss.button }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Out of scope.' } });
+    await act(async () => {
+      fireEvent.submit(screen.getByRole('textbox').closest('form')!);
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/work-items/ACME-12/review-dismissal',
+      expect.objectContaining({
+        body: JSON.stringify({ subjectVersion: VERSION, reason: 'Out of scope.' }),
+      }),
+    );
+    await waitFor(() => expect(refreshSpy).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('dismiss-review')).toBeNull();
+  });
+
+  it('a reader who may edit but may not dismiss sees the band and no control', () => {
+    renderFrame({ gate: GATE_SENT_BACK, reviewPath: { ...ON, viewerMayDismiss: false } });
+    expect(screen.getByText('drops the header row.', { exact: false })).toBeTruthy();
+    expect(screen.queryByTestId('dismiss-review')).toBeNull();
+  });
+
+  it('is absent once the review is dismissed (no send-back stands)', () => {
+    renderFrame({ gate: GATE_SENT_BACK, reviewPath: { ...ON, sentBack: false } });
+    expect(screen.queryByTestId('dismiss-review')).toBeNull();
+  });
+
+  it('is absent when new commits arrived — the gate is about older commits', () => {
+    renderFrame({
+      gate: GATE_SENT_BACK,
+      reviewPath: { ...ON, currentVersion: 'moooon/x#1@b' },
+    });
+    expect(screen.queryByTestId('dismiss-review')).toBeNull();
+  });
+
+  it('is absent while the review awaits its verdict — that gate offers Continue without the review instead', () => {
+    renderFrame({
+      gate: { ...GATE_SENT_BACK, state: 'awaiting', decidedAt: null, noteMd: null },
+      reviewPath: ON,
+    });
+    expect(screen.queryByTestId('dismiss-review')).toBeNull();
   });
 });

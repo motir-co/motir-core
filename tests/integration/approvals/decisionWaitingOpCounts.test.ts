@@ -134,7 +134,7 @@ const GATE_BATCHES = ['approvalGate.findMany', 'approvalGate.findMany', 'approva
 /**
  * What the review state read model adds to a board read, all per CALL (MOTIR-10341): its
  * own access reads, the subtree and card reads, then one batch each of deliveries, gates,
- * records, dismissals and people. None grows with the rows (the tests below).
+ * records, dismissals and people, then the permissions read. None grows with the rows (the tests below).
  */
 const REVIEW_READS = [
   'project.findUnique',
@@ -147,6 +147,10 @@ const REVIEW_READS = [
   'reviewVerdictRecord.findMany',
   'reviewDismissal.findMany',
   'user.findMany',
+  // MOTIR-12999: the reader's permissions (who may dismiss, §12.15), read once per call.
+  'project.findUnique',
+  'workspaceMembership.findUnique',
+  'projectMembership.findUnique',
 ];
 
 async function listOps() {
@@ -182,7 +186,7 @@ describe('the operation count does not grow with rows', () => {
     expect(large.ops.filter((op) => op.startsWith('approvalGate.'))).toEqual(GATE_BATCHES);
   });
 
-  it('the BOARD read against its PRE-STORY count — the marker adds a FIXED six reads and the review read ten, whatever the rows', async () => {
+  it('the BOARD read against its PRE-STORY count — the marker adds a FIXED six reads and the review read thirteen, whatever the rows', async () => {
     // ⚠️ MEASURED, and it falsifies the story's "the board's query count is
     // literally unchanged". This fixture (N tasks, every third gated, no story in
     // review) was run against `origin/main` at `de31060f1`, before this story:

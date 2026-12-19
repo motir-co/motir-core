@@ -106,6 +106,8 @@ function card(identifier: string, over: Partial<HomeWorkItemRowDto> = {}): HomeW
     groupHead: null,
     groupMembers: [],
     canFixHosted: false,
+    canDismissReview: false,
+    reviewVersion: null,
     repairRun: null,
     ...over,
   };

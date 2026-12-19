@@ -120,6 +120,8 @@ function stuck(
     groupHead: null,
     groupMembers: [],
     canFixHosted: false,
+    canDismissReview: false,
+    reviewVersion: null,
     repairRun: null,
   };
 }

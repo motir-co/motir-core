@@ -148,6 +148,8 @@ function workbenchRow(status: string): HomeWorkItemRowDto {
     fixReason: null,
     fixDetail: null,
     canFixHosted: false,
+    canDismissReview: false,
+    reviewVersion: null,
     repairRun: null,
     fixGroupKind: null,
     fixMembers: [],

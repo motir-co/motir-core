@@ -11484,6 +11484,11 @@
       },
       "fixingHosted": "En cours de correction dans l'agent Motir par <b>{name}</b> · <run>{label}</run>",
       "fixingHostedByYou": "En cours de correction dans l'agent Motir par <b>vous</b> · <run>{label}</run>",
+      "dismissAria": "Écarter la revue de {key}",
+      "dismiss": {
+        "toastTitle": "Revue écartée",
+        "toastBody": "{key} a quitté À corriger. Votre approbation est demandée sur les mêmes commits."
+      },
       "entry": {
         "carriesRun": "{count, plural, one {# autre élément de travail dans cette exécution} other {# autres éléments de travail dans cette exécution}}",
         "carriesPullRequests": "{count, plural, one {# autre élément de travail sur la même pull request} other {# autres éléments de travail sur la même pull request}}",
@@ -18212,7 +18217,8 @@
         "already": "Cette revue a déjà été écartée. Affichez la version actuelle pour la voir.",
         "notStanding": "Cette revue ne tient plus, il n’y a donc rien à écarter. Affichez la version actuelle.",
         "reread": "Afficher la version actuelle",
-        "toFixNote": "Une revue par agent que vous avez sollicitée a renvoyé ceci. Corrigez-le, ou écartez la revue avec un motif."
+        "toFixNote": "Une revue par agent que vous avez sollicitée a renvoyé ceci. Corrigez-le, ou écartez la revue avec un motif.",
+        "toFixNoteOn": "L’agent de revue a renvoyé ceci. Corrigez-le, ou écartez la revue avec un motif."
       },
       "authorNote": {
         "title": "GitHub ne vous laisse pas approuver vos propres pull requests",
