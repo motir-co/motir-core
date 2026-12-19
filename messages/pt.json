@@ -9186,7 +9186,10 @@
         "declined": "Recusado · {time}",
         "approvedBy": "Aprovado por {name} · {time}",
         "approvedYou": "Aprovado por você · {time}",
-        "approved": "Aprovado · {time}"
+        "approved": "Aprovado · {time}",
+        "discardedYou": "Descartada por você · {time}",
+        "discardedBy": "Descartada por {name} · {time}",
+        "discarded": "Descartada · {time}"
       },
       "continuedFrom": "Continuação da conversa de {when}",
       "continuedFromAria": "Abrir a conversa que esta continua, encerrada {when}",
@@ -9663,7 +9666,8 @@
           "idle": "sem atividade por 30 minutos · {when}",
           "restarted": "você começou algo novo · {when}"
         },
-        "by": "por {name} · {when}"
+        "by": "por {name} · {when}",
+        "discarded": "Descartada"
       },
       "newSession": {
         "gloss": "Sua conversa até aqui é copiada para a nova sessão. Nada é enviado até você escrever.",
@@ -9971,13 +9975,14 @@
     "waiting": {
       "failedHead": "Esta tentativa parou",
       "kept": "O plano feito até aqui foi mantido e os itens de trabalho afetados continuam em “Em planejamento”.",
-      "holdReason": "Retome primeiro a tentativa que falhou. O envio fica em pausa enquanto ela espera.",
+      "holdReason": "Retome ou descarte primeiro a tentativa que falhou. O envio fica em pausa enquanto ela espera.",
       "onlyStarter": "Somente {name} ou um gerente do projeto pode retomá-la.",
       "onlyStarterAnon": "Somente quem a iniciou ou um gerente do projeto pode retomá-la.",
       "failureLine": "Sua última alteração neste plano não pôde ser feita · {when}",
       "failureLineAgain": "Sua última alteração não pôde ser feita de novo · {when}",
       "failureLinePlanAgain": "Não foi possível continuar esta tentativa · {when}. Sua próxima mensagem planeja de novo.",
-      "failureLinePlanAgainAgain": "Esta tentativa não pôde ser continuada de novo · {when}. Sua próxima mensagem planeja de novo."
+      "failureLinePlanAgainAgain": "Esta tentativa não pôde ser continuada de novo · {when}. Sua próxima mensagem planeja de novo.",
+      "holdReasonNoResume": "O envio fica em pausa até o plano ser retomado ou descartado."
     },
     "providerLimit": {
       "retryingTitle": "Aguardando o provedor do modelo",
@@ -11676,7 +11681,8 @@
         "turn": "Revisado na mesma conversa — esta entrada vai sumir.",
         "carry": "Levado para uma nova conversa — esta entrada vai sumir.",
         "decided": "Decidido — esta entrada vai sumir.",
-        "again": "Replanejando aqui — esta entrada vai sumir."
+        "again": "Replanejando aqui — esta entrada vai sumir.",
+        "discarded": "Descartada — esta entrada vai sumir."
       },
       "form": {
         "b": {
@@ -11698,6 +11704,35 @@
       "notPlannedYet": {
         "label": "Ainda não planejado",
         "more": "e mais {count, plural, one {# item} other {# itens}} ainda não planejados — abra para ver todos"
+      },
+      "stoppedPill": "Parada",
+      "nothingWritten": "nada escrito ainda",
+      "noResume": {
+        "agent": "Um agente de fora do Motir estava escrevendo este plano, então o Motir não pode retomá-lo. Continue-o nesse agente ou descarte-o.",
+        "other": "O Motir não pode retomar este plano. Descarte-o e depois planeje o trabalho de novo."
+      },
+      "discard": {
+        "cta": "Descartar",
+        "aria": "Descartar a sessão de planejamento que falhou — {sentence}",
+        "title": "Descartar este plano?",
+        "body": "Este plano nunca foi concluído. Se você descartá-lo, {n, plural, one {o # item que ele propunha não será criado} other {os # itens que ele propunha não serão criados}}.",
+        "bodyEmpty": "Este plano parou antes de qualquer coisa ser escrita.",
+        "ends": "A sessão de planejamento termina e nada é excluído do seu backlog. Isso não pode ser desfeito.",
+        "backlog": "Nada é excluído do seu backlog. Isso não pode ser desfeito.",
+        "holds": "Os itens de trabalho reservados só para este plano voltam ao status que tinham antes.",
+        "kept": "O outro plano desta sessão, “{title}”, é mantido. Você ainda pode abri-lo e decidir.",
+        "keep": "Manter",
+        "confirm": "Descartar plano",
+        "retry": "Tentar de novo",
+        "error": "Não foi possível descartar o plano. Nada mudou.",
+        "notDiscardedTitle": "Plano não descartado",
+        "refused": {
+          "resumed": "Este plano está sendo escrito de novo, então não foi descartado. Abra-o para acompanhar ou pare-o por lá.",
+          "ended": "Esta sessão de planejamento já terminou. Não há mais nada a descartar."
+        },
+        "close": "Fechar",
+        "done": "Plano descartado",
+        "doneDetail": "Nada foi excluído do seu backlog."
       }
     }
   },

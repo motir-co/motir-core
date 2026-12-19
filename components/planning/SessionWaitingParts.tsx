@@ -3,7 +3,13 @@
 import { useFormatter, useTranslations } from 'next-intl';
 import { Hourglass, TriangleAlert } from 'lucide-react';
 
+import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/Toast';
+import {
+  DiscardPlanSessionDialog,
+  type DiscardPlanSessionSummary,
+} from '@/components/planning/DiscardPlanSessionDialog';
 import { Pill } from '@/components/ui/Pill';
 import { Spinner } from '@/components/ui/Spinner';
 import { providerLimitView } from '@/lib/planChange/providerLimitView';
@@ -52,6 +58,7 @@ export function FailedWaitingNotice({
   canResume,
   starterName,
   onResume,
+  discard,
 }: {
   failure: PlanSessionFailureDto;
   failedAgain: boolean;
@@ -60,8 +67,25 @@ export function FailedWaitingNotice({
   canResume: boolean;
   starterName: string | null;
   onResume: () => void;
+  /**
+   * DISCARD the failed attempt (Bug MOTIR-13020; design § 43.1): for exactly who may resume, so
+   * it rides `canResume`. Absent where the surface cannot discard (a hand-built thread).
+   */
+  discard?: {
+    sessionId: string;
+    /** The agent outside Motir that was writing the plan, or any other session. */
+    origin: 'conversation' | 'mcp';
+    summary: DiscardPlanSessionSummary;
+    /** The discard landed (or its refusal was read): re-read the thread behind the notice. */
+    onDone: () => void;
+  };
 }) {
   const t = useTranslations('workbench.planningSession');
+  const tDiscard = useTranslations('workbench.planningSession.discard');
+  const { toast } = useToast();
+  const [discarding, setDiscarding] = useState(false);
+  // No failed Motir job to continue: Resume is not drawn, it would only be refused (criterion 9).
+  const resumeJob = failure.hasResumableJob !== false;
   const tw = useTranslations('planningWorkspace.waiting');
   const tl = useTranslations('planningWorkspace.providerLimit');
   const format = useFormatter();
@@ -82,7 +106,9 @@ export function FailedWaitingNotice({
         <Hourglass className="size-4 flex-none text-(--el-icon-muted)" aria-hidden />
         <p className="text-sm font-semibold text-(--el-text-strong)">{tw('failedHead')}</p>
         {failedAgain && !resuming ? <Pill tone="neutral">{t('second')}</Pill> : null}
-        <Pill tone="awaiting">{resuming ? t('resuming') : t('waitingToResume')}</Pill>
+        <Pill tone={resumeJob ? 'awaiting' : 'neutral'}>
+          {!resumeJob ? t('stoppedPill') : resuming ? t('resuming') : t('waitingToResume')}
+        </Pill>
       </div>
       <p className="text-xs leading-relaxed text-(--el-text-secondary)">
         <span>{t('stoppedAt')} </span>
@@ -112,7 +138,13 @@ export function FailedWaitingNotice({
         data-testid={providerLimit ? 'provider-limit-kept' : undefined}
         className="text-xs leading-relaxed text-(--el-text-secondary)"
       >
-        {providerLimit ? tl('walkKept') : tw('kept')}
+        {!resumeJob
+          ? discard?.origin === 'mcp'
+            ? t('noResume.agent')
+            : t('noResume.other')
+          : providerLimit
+            ? tl('walkKept')
+            : tw('kept')}
       </p>
       {showRefusal ? (
         <p role="alert" className="text-xs text-(--el-text)">
@@ -122,17 +154,34 @@ export function FailedWaitingNotice({
       {canResume ? (
         !sessionGone ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              disabled={resuming}
-              onClick={onResume}
-              data-testid="planning-resume"
-            >
-              {resuming ? t('resuming') : t('resume')}
-            </Button>
-            <span className="text-xs text-(--el-text-secondary)">{tw('holdReason')}</span>
+            {resumeJob ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={resuming}
+                onClick={onResume}
+                data-testid="planning-resume"
+              >
+                {resuming ? t('resuming') : t('resume')}
+              </Button>
+            ) : null}
+            {discard ? (
+              <Button
+                type="button"
+                // Ghost beside Resume; outlined when it is the only action (design § 43.1).
+                variant={resumeJob ? 'ghost' : 'secondary'}
+                size="sm"
+                disabled={resuming}
+                onClick={() => setDiscarding(true)}
+                data-testid="planning-discard"
+              >
+                {tDiscard('cta')}
+              </Button>
+            ) : null}
+            <span className="text-xs text-(--el-text-secondary)">
+              {resumeJob ? tw('holdReason') : tw('holdReasonNoResume')}
+            </span>
           </div>
         ) : null
       ) : (
@@ -140,6 +189,27 @@ export function FailedWaitingNotice({
           {starterName ? tw('onlyStarter', { name: starterName }) : tw('onlyStarterAnon')}
         </p>
       )}
+      {discard && canResume ? (
+        <DiscardPlanSessionDialog
+          open={discarding}
+          sessionId={discard.sessionId}
+          summary={discard.summary}
+          onClose={() => setDiscarding(false)}
+          onDiscarded={() => {
+            setDiscarding(false);
+            toast({
+              variant: 'success',
+              title: tDiscard('done'),
+              description: tDiscard('doneDetail'),
+            });
+            discard.onDone();
+          }}
+          onRefusedClosed={() => {
+            setDiscarding(false);
+            discard.onDone();
+          }}
+        />
+      ) : null}
     </section>
   );
 }

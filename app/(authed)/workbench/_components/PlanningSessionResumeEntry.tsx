@@ -11,12 +11,15 @@ import { PlanOverlayDoor } from '@/components/planning/PlanOverlayDoor';
 import { planSentenceOf } from '@/lib/planning/planSentence';
 import { PlanEditsClientError } from '@/lib/planning/planEditsClient';
 import { resumePlanSession } from '@/lib/planning/planChangeClient';
+import { useToast } from '@/components/ui/Toast';
+import { DiscardPlanSessionDialog } from '@/components/planning/DiscardPlanSessionDialog';
 import { usePeekRowClick } from '@/app/(authed)/items/_components/IssueQuickView';
 import { useRelativeLabel } from '@/components/approvals/useRelativeLabel';
 import { useReaderRoutes } from '@/lib/visitor/useReaderRoutes';
 import type { ToResumePlanningSessionDto } from '@/lib/dto/home';
 import {
   entryControlsOf,
+  noResumeKeyOf,
   refusalEndsWaiting,
   resumeRefusalKeyOf,
   type ResumeRefusalKey,
@@ -59,6 +62,7 @@ export function PlanningSessionResumeEntry({
   held,
   onSettled,
   onResumed,
+  onDiscarded,
 }: {
   entry: ToResumePlanningSessionDto;
   arrived: boolean;
@@ -68,6 +72,8 @@ export function PlanningSessionResumeEntry({
   onSettled: () => void;
   /** Called when the attempt has started: the list re-reads, and drops the row once the read does. */
   onResumed: (sessionId: string) => void;
+  /** Called when the person discarded the session: the entry leaves at once and the list re-reads. */
+  onDiscarded: (sessionId: string) => void;
 }) {
   const routes = useReaderRoutes();
   const locale = useLocale();
@@ -84,12 +90,22 @@ export function PlanningSessionResumeEntry({
   const [resumedFor, setResumedFor] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Exclude<ResumeRefusalKey, 'alreadyStarted'> | null>(null);
   const inFlight = useRef(false);
+  const { toast } = useToast();
+  const tDiscard = useTranslations('workbench.planningSession.discard');
+  const [discarding, setDiscarding] = useState(false);
 
-  const canResume = entryControlsOf(entry.form).resume;
+  const controls = entryControlsOf(entry.form, entry.resumable);
+  const canResume = controls.resume;
+  // A failed walk with nothing to continue: no Resume, and one sentence in its place (design § 43.2).
+  const cannotResume = entry.form === 'failed_walk' && !entry.resumable;
+
   const resuming = failedAt !== null && resumedFor === failedAt;
   const failedAgain =
     failedAt !== null && firstSeenFailedAt !== null && failedAt > firstSeenFailedAt;
   const sessionGone = refusal !== null && refusalEndsWaiting(refusal);
+  // The list dropped a failed walk that was not resumed here: it left elsewhere (a Discard in
+  // another tab is the case the design draws, § 43.4), so it keeps only Open.
+  const leftElsewhere = held && !resuming && entry.form === 'failed_walk';
 
   async function onResume() {
     if (inFlight.current || resuming || failedAt === null) return;
@@ -210,7 +226,9 @@ export function PlanningSessionResumeEntry({
             // CALM, not Closed's warning peach: the plan is waiting, not lost (design § 38).
             <Pill tone="neutral">{t('form.c.chip')}</Pill>
           ) : (
-            <Pill tone="awaiting">{resuming ? t('resuming') : t('waitingToResume')}</Pill>
+            <Pill tone={cannotResume ? 'neutral' : 'awaiting'}>
+              {cannotResume ? t('stoppedPill') : resuming ? t('resuming') : t('waitingToResume')}
+            </Pill>
           )}
           {failedAt && entry.form === 'failed_walk' ? (
             <span
@@ -222,7 +240,7 @@ export function PlanningSessionResumeEntry({
           ) : null}
         </div>
         <div role="cell" className="flex shrink-0 items-center gap-2">
-          {canResume && !sessionGone ? (
+          {canResume && !sessionGone && !leftElsewhere ? (
             <Button
               type="button"
               variant="primary"
@@ -232,6 +250,19 @@ export function PlanningSessionResumeEntry({
               data-testid="to-resume-session-resume"
             >
               {resuming ? t('resuming') : t('resume')}
+            </Button>
+          ) : null}
+          {controls.discard && !sessionGone && !leftElsewhere ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={resuming}
+              onClick={() => setDiscarding(true)}
+              data-testid="to-resume-session-discard"
+              aria-label={t('discard.aria', { sentence: sentenceText })}
+            >
+              {t('discard.cta')}
             </Button>
           ) : null}
           <PlanOverlayDoor
@@ -249,9 +280,28 @@ export function PlanningSessionResumeEntry({
 
       <PlanningSessionFormBody entry={entry} />
 
+      {cannotResume ? (
+        <p
+          data-testid="to-resume-no-resume"
+          data-origin={entry.origin}
+          className="text-xs text-(--el-text-secondary)"
+        >
+          {t(noResumeKeyOf(entry.origin))}
+        </p>
+      ) : null}
+
       {leftLine !== null ? (
         <p role="status" className="text-xs text-(--el-text-secondary)">
           {t(`left.${leftLine}`)}
+        </p>
+      ) : null}
+      {leftElsewhere ? (
+        <p
+          role="status"
+          data-testid="to-resume-left-discarded"
+          className="text-xs text-(--el-text-secondary)"
+        >
+          {t('left.discarded')}
         </p>
       ) : null}
       {resuming ? (
@@ -263,6 +313,32 @@ export function PlanningSessionResumeEntry({
         <p role="alert" className="text-xs text-(--el-text)">
           <span className="font-medium">{t('couldNot')}</span> {t(`refusal.${refusal}`)}
         </p>
+      ) : null}
+      {controls.discard ? (
+        <DiscardPlanSessionDialog
+          open={discarding}
+          sessionId={entry.sessionId}
+          summary={{
+            itemCount: entry.itemCount,
+            hasKeptPlan: entry.waitingPlan !== null,
+            keptPlanTitle: entry.waitingPlan?.title ?? entry.projectName,
+            holdsWork: entry.holdsWork,
+          }}
+          onClose={() => setDiscarding(false)}
+          onDiscarded={() => {
+            setDiscarding(false);
+            toast({
+              variant: 'success',
+              title: tDiscard('done'),
+              description: tDiscard('doneDetail'),
+            });
+            onDiscarded(entry.sessionId);
+          }}
+          onRefusedClosed={() => {
+            setDiscarding(false);
+            onSettled();
+          }}
+        />
       ) : null}
     </div>
   );

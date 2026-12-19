@@ -9186,7 +9186,10 @@
         "declined": "Rifiutato · {time}",
         "approvedBy": "Approvato da {name} · {time}",
         "approvedYou": "Approvato da te · {time}",
-        "approved": "Approvato · {time}"
+        "approved": "Approvato · {time}",
+        "discardedYou": "Scartata da te · {time}",
+        "discardedBy": "Scartata da {name} · {time}",
+        "discarded": "Scartata · {time}"
       },
       "continuedFrom": "Continuazione della conversazione del {when}",
       "continuedFromAria": "Apri la conversazione di cui questa è la continuazione, chiusa {when}",
@@ -9663,7 +9666,8 @@
           "idle": "nessuna attività per 30 minuti · {when}",
           "restarted": "hai avviato qualcosa di nuovo · {when}"
         },
-        "by": "da {name} · {when}"
+        "by": "da {name} · {when}",
+        "discarded": "Scartata"
       },
       "newSession": {
         "gloss": "La conversazione finora viene copiata nella nuova sessione. Non viene inviato nulla finché non scrivi.",
@@ -9971,13 +9975,14 @@
     "waiting": {
       "failedHead": "Questo tentativo si è interrotto",
       "kept": "Il piano scritto finora è conservato e gli elementi di lavoro coinvolti restano «In pianificazione».",
-      "holdReason": "Riprendi prima il tentativo non riuscito. L’invio è sospeso finché è in attesa.",
+      "holdReason": "Riprendi o scarta prima il tentativo non riuscito. L’invio è sospeso finché è in attesa.",
       "onlyStarter": "Solo {name} o un responsabile del progetto può riprenderlo.",
       "onlyStarterAnon": "Solo la persona che l’ha avviato o un responsabile del progetto può riprenderlo.",
       "failureLine": "Non è stato possibile applicare la tua ultima modifica a questo piano · {when}",
       "failureLineAgain": "La tua ultima modifica non è stata applicata di nuovo · {when}",
       "failureLinePlanAgain": "Non è stato possibile continuare questo tentativo · {when}. Il tuo prossimo messaggio lo pianifica di nuovo.",
-      "failureLinePlanAgainAgain": "Questo tentativo non è stato continuato di nuovo · {when}. Il tuo prossimo messaggio lo pianifica di nuovo."
+      "failureLinePlanAgainAgain": "Questo tentativo non è stato continuato di nuovo · {when}. Il tuo prossimo messaggio lo pianifica di nuovo.",
+      "holdReasonNoResume": "L’invio è sospeso finché il piano non riprende o viene scartato."
     },
     "providerLimit": {
       "retryingTitle": "In attesa del fornitore del modello",
@@ -11676,7 +11681,8 @@
         "turn": "Rivisto nella stessa conversazione — questa voce scompare.",
         "carry": "Portato in una nuova conversazione — questa voce scompare.",
         "decided": "Deciso — questa voce scompare.",
-        "again": "Ripianificazione qui — questa voce scompare."
+        "again": "Ripianificazione qui — questa voce scompare.",
+        "discarded": "Scartata — questa voce scompare."
       },
       "form": {
         "b": {
@@ -11698,6 +11704,35 @@
       "notPlannedYet": {
         "label": "Non ancora pianificati",
         "more": "e {count, plural, one {# altro elemento} other {altri # elementi}} non ancora pianificati — aprila per vederli tutti"
+      },
+      "stoppedPill": "Interrotta",
+      "nothingWritten": "ancora niente di scritto",
+      "noResume": {
+        "agent": "Un agente esterno a Motir stava scrivendo questo piano, quindi Motir non può riprenderlo. Continualo da quell’agente oppure scartalo.",
+        "other": "Motir non può riprendere questo piano. Scartalo, poi pianifica di nuovo il lavoro."
+      },
+      "discard": {
+        "cta": "Scarta",
+        "aria": "Scarta la sessione di pianificazione non riuscita — {sentence}",
+        "title": "Scartare questo piano?",
+        "body": "Questo piano non è mai stato completato. Se lo scarti, {n, plural, one {l’elemento # che proponeva non viene creato} other {i # elementi che proponeva non vengono creati}}.",
+        "bodyEmpty": "Questo piano si è interrotto prima che venisse scritto qualcosa.",
+        "ends": "La sessione di pianificazione termina e nel tuo backlog non viene eliminato nulla. L’operazione non può essere annullata.",
+        "backlog": "Nel tuo backlog non viene eliminato nulla. L’operazione non può essere annullata.",
+        "holds": "Gli elementi di lavoro riservati solo a questo piano tornano allo stato che avevano prima.",
+        "kept": "L’altro piano di questa sessione, «{title}», viene mantenuto. Puoi ancora aprirlo e decidere.",
+        "keep": "Mantieni",
+        "confirm": "Scarta il piano",
+        "retry": "Riprova",
+        "error": "Non è stato possibile scartare il piano. Non è cambiato nulla.",
+        "notDiscardedTitle": "Piano non scartato",
+        "refused": {
+          "resumed": "Questo piano viene scritto di nuovo, quindi non è stato scartato. Aprilo per seguirlo o fermarlo da lì.",
+          "ended": "Questa sessione di pianificazione è già terminata. Non c’è più nulla da scartare."
+        },
+        "close": "Chiudi",
+        "done": "Piano scartato",
+        "doneDetail": "Nel tuo backlog non è stato eliminato nulla."
       }
     }
   },

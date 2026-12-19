@@ -80,6 +80,7 @@ import type {
   ResumableSessionDto,
 } from '@/lib/dto/planChange';
 import { planRepository } from '@/lib/repositories/planRepository';
+import { planTargetLockRepository } from '@/lib/repositories/planTargetLockRepository';
 import { planRevisionRepository } from '@/lib/repositories/planRevisionRepository';
 import { planRevisionsService } from '@/lib/services/planRevisionsService';
 import { plansService } from '@/lib/services/plansService';
@@ -215,13 +216,22 @@ async function failedWaitingShape(
   tx?: Prisma.TransactionClient,
 ): Promise<{
   resumable: boolean;
+  /** The session or one of its undecided plans holds work items (what a Discard gives back). */
+  holdsWork: boolean;
   waitingPlan: { planId: string; title: string | null; status: 'planned' | 'stale' } | null;
 }> {
   const read = async (t: Prisma.TransactionClient) => {
     const rows = await planRepository.listUndecidedBySession(row.id, t);
-    return Promise.all(rows.map(async (p) => ({ ...p, status: await turnStatusOf(p, t) })));
+    const withStatus = await Promise.all(
+      rows.map(async (p) => ({ ...p, status: await turnStatusOf(p, t) })),
+    );
+    const holders = await planTargetLockRepository.listHolders(
+      { sessionIds: [row.id], planIds: rows.map((p) => p.id) },
+      t,
+    );
+    return { plans: withStatus, holdsWork: holders.sessionIds.size + holders.planIds.size > 0 };
   };
-  const plans = tx
+  const { plans, holdsWork } = tx
     ? await read(tx)
     : await withWorkspaceServiceContext(pctx.workspaceId, (t) => read(t));
   const resumable =
@@ -235,6 +245,7 @@ async function failedWaitingShape(
   const waiting = plans.find((p) => p.status === 'planned' || p.status === 'stale');
   return {
     resumable,
+    holdsWork,
     waitingPlan: waiting
       ? {
           planId: waiting.id,
@@ -383,7 +394,12 @@ async function toDto(
   const dto = shape
     ? {
         ...base,
-        failure: { ...base.failure!, resumable: shape.resumable },
+        failure: {
+          ...base.failure!,
+          resumable: shape.resumable,
+          hasResumableJob: row.failedJobId !== null && row.failureResumable !== false,
+          holdsWork: shape.holdsWork,
+        },
         failedWaiting: shape.resumable ? ('resume' as const) : ('reply' as const),
         waitingPlan: shape.waitingPlan,
       }

@@ -238,6 +238,15 @@ export interface HomePageDto {
  */
 export interface ToResumePlanningSessionDto {
   sessionId: string;
+  /** Which door started the session (`conversation`, or an outside agent's `mcp`) — it words
+   *  the entry that cannot be resumed (Bug MOTIR-13020). */
+  origin: 'conversation' | 'mcp';
+  /** Whether there is a failed Motir job to continue. False ⇒ the entry draws no Resume. */
+  resumable: boolean;
+  /** How many items the entry's own plan proposed so far (0: no plan, or nothing written). */
+  itemCount: number;
+  /** Whether the entry's plan or its session holds work items, which a discard gives back. */
+  holdsWork: boolean;
   /** WHICH of the three forms this entry is (MOTIR-7939; decision MOTIR-7906): a failed walk
    *  to Resume, a failure beside a plan that waits for approval, or a session that ended
    *  `failed` before MOTIR-7905 and still holds one. Derived, never stored. */

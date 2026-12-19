@@ -8,6 +8,11 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock('@/lib/navigation/shallowUrl', () => ({ shallowPush: vi.fn(), shallowReplace: vi.fn() }));
+const { discardPlanSession } = vi.hoisted(() => ({ discardPlanSession: vi.fn() }));
+vi.mock('@/lib/planning/planChangeClient', async (orig) => ({
+  ...(await orig<typeof import('@/lib/planning/planChangeClient')>()),
+  discardPlanSession,
+}));
 
 import { renderWithIntl } from '../helpers/renderWithIntl';
 import en from '@/messages/en.json';
@@ -344,5 +349,57 @@ describe('the waiting parts on their own (branches the rail’s sheets do not re
       />,
     );
     expect(screen.getByRole('link').textContent).toBe('…');
+  });
+});
+
+describe('MOTIR-13020: Discard behind Open', () => {
+  const onDiscarded = vi.fn();
+  function renderWithDiscard(
+    failure: PlanSessionFailureDto,
+    origin: 'conversation' | 'mcp' = 'conversation',
+  ) {
+    const merged = { ...BASE, session: session([turn(0, 'Add an export.')], { failure, origin }) };
+    return renderWithIntl(
+      <PlanChangeRail
+        launch={LAUNCH}
+        projectName="Acme"
+        state={merged}
+        index={indexPlanReview(merged.review)}
+        targets={[]}
+        {...handlers}
+        onRetry={onRetry}
+        onResume={onResume}
+        onDiscarded={onDiscarded}
+      />,
+      { locale: 'en', messages: en },
+    );
+  }
+
+  it('offers Discard beside Resume, and confirming discards and calls onDiscarded', async () => {
+    discardPlanSession.mockResolvedValue({ sessionId: 's1', outcome: 'ended' });
+    renderWithDiscard({ ...FAILURE, holdsWork: true });
+    expect(screen.getByTestId('planning-resume')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('planning-discard'));
+    expect(screen.getByTestId('discard-session-holds')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('discard-session-confirm'));
+    await vi.waitFor(() => expect(onDiscarded).toHaveBeenCalledTimes(1));
+    expect(discardPlanSession).toHaveBeenCalledWith('s1');
+  });
+
+  it('keeping it closes the dialog and discards nothing', () => {
+    renderWithDiscard(FAILURE);
+    fireEvent.click(screen.getByTestId('planning-discard'));
+    fireEvent.click(screen.getByTestId('discard-session-keep'));
+    expect(discardPlanSession).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('discard-session-dialog')).toBeNull();
+  });
+
+  it('with no failed job there is no Resume, the pill is Stopped, and Discard is the action', () => {
+    renderWithDiscard({ ...FAILURE, hasResumableJob: false }, 'mcp');
+    const block = screen.getByTestId('planning-failed-waiting');
+    expect(within(block).queryByTestId('planning-resume')).toBeNull();
+    expect(within(block).getByText(t.stoppedPill)).toBeTruthy();
+    expect(within(block).getByTestId('planning-discard')).toBeTruthy();
+    expect(within(block).getByText(t.noResume.agent)).toBeTruthy();
   });
 });

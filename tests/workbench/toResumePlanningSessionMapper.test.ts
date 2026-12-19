@@ -165,3 +165,39 @@ describe('toToResumePlanningSessionDto', () => {
     expect(dto.planId).toBeNull();
   });
 });
+
+describe('MOTIR-13020: origin, resumable and what is held', () => {
+  const dto = (extra: Record<string, unknown>, held?: { itemCount: number; holdsWork: boolean }) =>
+    toToResumePlanningSessionDto(
+      { ...failed, ...extra },
+      { form: 'failed_walk', entryPlanId: 'g1', waitingPlanId: null },
+      plans,
+      'Acme',
+      titles,
+      progress,
+      held,
+    );
+
+  it('a failed job makes it resumable, an MCP author with none does not', () => {
+    expect(dto({ origin: 'conversation', failedJobId: 'job-1' })).toMatchObject({
+      origin: 'conversation',
+      resumable: true,
+    });
+    expect(dto({ origin: 'mcp', failedJobId: null })).toMatchObject({
+      origin: 'mcp',
+      resumable: false,
+    });
+  });
+
+  it('a failure marked not resumable is not resumable even with a job', () => {
+    expect(dto({ failedJobId: 'job-1', failureResumable: false }).resumable).toBe(false);
+  });
+
+  it('carries the item count and whether work is held, zeros by default', () => {
+    expect(dto({})).toMatchObject({ itemCount: 0, holdsWork: false });
+    expect(dto({}, { itemCount: 4, holdsWork: true })).toMatchObject({
+      itemCount: 4,
+      holdsWork: true,
+    });
+  });
+});

@@ -343,6 +343,23 @@ export async function resumePlanSession(
   );
 }
 
+/**
+ * DISCARD a failed planning session (Bug MOTIR-13020): the person's own ending of the failed
+ * attempt. `ended` — the session is over; `cleared` — it stays open for a plan that waits.
+ * Refusals arrive as a {@link PlanEditsClientError} with the stable code
+ * (`RESUME_ALREADY_STARTED`, `PLAN_SESSION_ENDED`, `NOT_SESSION_OWNER`, …).
+ */
+export async function discardPlanSession(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<{ sessionId: string; outcome: 'ended' | 'cleared' }> {
+  return post<{ sessionId: string; outcome: 'ended' | 'cleared' }>(
+    '/api/ai/plan-change/session/discard',
+    { sessionId },
+    signal,
+  );
+}
+
 /** The job a `RESUME_ALREADY_STARTED` refusal names, or null for any other error. */
 export function resumeAlreadyStartedJobId(err: unknown): string | null {
   if (!(err instanceof PlanEditsClientError) || err.code !== 'RESUME_ALREADY_STARTED') return null;

@@ -225,6 +225,31 @@ export const planTargetLockRepository = {
     return new Map(rows.map((row) => [row.planId as string, row._count._all]));
   },
 
+  /**
+   * Which of these sessions and plans hold at least one lease on a live work item (Bug
+   * MOTIR-13020) — one query for a page of To resume entries, so a discard's confirmation can
+   * say that held items go back. Returns the session ids and the plan ids that hold.
+   */
+  async listHolders(
+    args: { sessionIds: readonly string[]; planIds: readonly string[] },
+    tx: Prisma.TransactionClient,
+  ): Promise<{ sessionIds: Set<string>; planIds: Set<string> }> {
+    if (args.sessionIds.length === 0 && args.planIds.length === 0) {
+      return { sessionIds: new Set(), planIds: new Set() };
+    }
+    const rows = await tx.planTargetLock.findMany({
+      where: {
+        workItem: { archivedAt: null },
+        OR: [{ sessionId: { in: [...args.sessionIds] } }, { planId: { in: [...args.planIds] } }],
+      },
+      select: { sessionId: true, planId: true },
+    });
+    return {
+      sessionIds: new Set(rows.flatMap((r) => (r.sessionId ? [r.sessionId] : []))),
+      planIds: new Set(rows.flatMap((r) => (r.planId ? [r.planId] : []))),
+    };
+  },
+
   async update(
     id: string,
     data: Prisma.PlanTargetLockUncheckedUpdateInput,

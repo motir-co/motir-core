@@ -12,11 +12,12 @@ import type { WorkflowDto } from '@/lib/dto/workflows';
 // `design/workbench/design-notes.md` § 37.2). The entry and its four states, its two actions,
 // and the tab's composition: sessions first, then gated runs, ONE pager, ONE empty state.
 
-const { push, refresh, shallowPush, resumePlanSession } = vi.hoisted(() => ({
+const { push, refresh, shallowPush, resumePlanSession, discardPlanSession } = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
   shallowPush: vi.fn(),
   resumePlanSession: vi.fn(),
+  discardPlanSession: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn(), prefetch: vi.fn(), refresh }),
@@ -24,7 +25,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('tab=to-resume'),
 }));
 vi.mock('@/lib/navigation/shallowUrl', () => ({ shallowPush, shallowReplace: vi.fn() }));
-vi.mock('@/lib/planning/planChangeClient', () => ({ resumePlanSession }));
+vi.mock('@/lib/planning/planChangeClient', () => ({ resumePlanSession, discardPlanSession }));
 vi.mock('@/lib/planning/planReviewClient', () => ({ fetchPlanReview: vi.fn() }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => (
@@ -49,6 +50,10 @@ const t = en.workbench.planningSession;
 
 function session(over: Partial<ToResumePlanningSessionDto> = {}): ToResumePlanningSessionDto {
   return {
+    origin: 'conversation',
+    resumable: true,
+    itemCount: 0,
+    holdsWork: false,
     sessionId: 'sess-1',
     form: 'failed_walk',
     planId: 'plan-1',
@@ -176,7 +181,7 @@ describe('the entry — what it shows', () => {
   });
 
   it('omits *N of M written* when progress is null', () => {
-    mount([session({ progress: null })]);
+    mount([session({ progress: null, itemCount: 3 })]);
     expect(within(entryOf()).queryByText(/written/)).toBeNull();
   });
 
@@ -431,5 +436,80 @@ describe('zh', () => {
     expect(within(row).getByRole('button', { name: '继续' })).toBeTruthy();
     expect(row.textContent).not.toMatch(/Resume|Open|written|because/);
     expect(zh.workbench.tabs.toApprove).not.toContain('待审批');
+  });
+});
+
+describe('MOTIR-13020: discarding a failed walk', () => {
+  const click = async (el: HTMLElement) => {
+    await act(async () => {
+      fireEvent.click(el);
+    });
+  };
+
+  it('offers Discard on a failed walk, and not on a waiting-plan form', () => {
+    mount([
+      session({ sessionId: 'a' }),
+      session({ sessionId: 'b', form: 'failed_beside_waiting_plan' }),
+    ]);
+    expect(within(entryOf('a')).getByTestId('to-resume-session-discard')).toBeTruthy();
+    expect(within(entryOf('b')).queryByTestId('to-resume-session-discard')).toBeNull();
+  });
+
+  it('cancelling the confirmation changes nothing', async () => {
+    mount([session()]);
+    await click(within(entryOf()).getByTestId('to-resume-session-discard'));
+    expect(screen.getByTestId('discard-session-dialog')).toBeTruthy();
+    await click(screen.getByTestId('discard-session-keep'));
+    expect(discardPlanSession).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('discard-session-dialog')).toBeNull();
+    expect(within(entryOf()).getByTestId('to-resume-session-discard')).toBeTruthy();
+  });
+
+  it('confirming discards, hides the entry and re-reads the list', async () => {
+    discardPlanSession.mockResolvedValue({ sessionId: 'sess-1', outcome: 'ended' });
+    mount([session()]);
+    await click(within(entryOf()).getByTestId('to-resume-session-discard'));
+    await click(screen.getByTestId('discard-session-confirm'));
+    expect(discardPlanSession).toHaveBeenCalledWith('sess-1');
+    expect(screen.queryByTestId('to-resume-session-sess-1')).toBeNull();
+    expect(reread).toHaveBeenCalled();
+  });
+
+  it('a failure keeps the dialog with a retry; a refusal says why and closes on Close', async () => {
+    discardPlanSession.mockRejectedValueOnce(new Error('boom'));
+    mount([session()]);
+    await click(within(entryOf()).getByTestId('to-resume-session-discard'));
+    await click(screen.getByTestId('discard-session-confirm'));
+    expect(screen.getByTestId('discard-session-error')).toBeTruthy();
+
+    discardPlanSession.mockRejectedValueOnce(new PlanEditsClientError(409, 'PLAN_SESSION_ENDED'));
+    await click(screen.getByTestId('discard-session-confirm'));
+    expect(screen.getByTestId('discard-session-refused')).toBeTruthy();
+    await click(screen.getByTestId('discard-session-refused-close'));
+    expect(screen.queryByTestId('discard-session-dialog')).toBeNull();
+  });
+
+  it('with no failed job there is no Resume, the pill is Stopped, and Discard remains', () => {
+    mount([session({ resumable: false, origin: 'mcp' })]);
+    const e = entryOf();
+    expect(within(e).queryByTestId('to-resume-session-resume')).toBeNull();
+    expect(within(e).getByTestId('to-resume-no-resume')).toBeTruthy();
+    expect(within(e).getByTestId('to-resume-session-discard')).toBeTruthy();
+  });
+});
+
+describe('MOTIR-13020: discardRefusalOf', () => {
+  it('maps the door’s codes to the two refusals and ignores the rest', async () => {
+    const { discardRefusalOf } = await import('@/components/planning/DiscardPlanSessionDialog');
+    expect(discardRefusalOf('RESUME_ALREADY_STARTED')).toBe('resumed');
+    for (const c of [
+      'PLAN_SESSION_ENDED',
+      'SESSION_ENDED',
+      'SESSION_NOT_FAILED',
+      'PLAN_SESSION_NOT_FOUND',
+    ])
+      expect(discardRefusalOf(c)).toBe('ended');
+    expect(discardRefusalOf('X')).toBeNull();
+    expect(discardRefusalOf(null)).toBeNull();
   });
 });

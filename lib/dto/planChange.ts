@@ -381,7 +381,7 @@ export interface PlanChangeSessionDto {
    * from a stream error, so a reload shows the same end.
    */
   endedAt?: string | null;
-  endReason?: 'failed' | 'idle' | 'restarted' | 'declined' | 'approved' | null;
+  endReason?: 'failed' | 'idle' | 'restarted' | 'declined' | 'approved' | 'discarded' | null;
   /** Who ended it — filled by the by-id read; null when Motir ended it. */
   endedBy?: { id: string; name: string } | null;
   /**
@@ -452,6 +452,16 @@ export interface PlanSessionFailureDto {
    * by (MOTIR-7905 · MOTIR-7918 / MOTIR-7941).
    */
   resumable?: boolean;
+  /**
+   * Whether there is a failed Motir job to CONTINUE (Bug MOTIR-13020): an MCP author's session
+   * that went silent has none, and neither has an attempt motir-ai said it cannot resume. When
+   * false the overlay draws no Resume — it would only ever be refused — and says what to do
+   * instead. Absent ⇒ true.
+   */
+  hasResumableJob?: boolean;
+  /** Whether the session or one of its undecided plans holds work items — what a Discard
+   *  gives back, named in its confirmation. Absent ⇒ false. */
+  holdsWork?: boolean;
   failedAt: string;
   reason: PlanSessionFailureReasonDto;
   stopPhase: PlanWalkPhaseDto | null;

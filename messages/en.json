@@ -9183,7 +9183,10 @@
         "declined": "Declined · {time}",
         "approvedBy": "Approved by {name} · {time}",
         "approvedYou": "Approved by you · {time}",
-        "approved": "Approved · {time}"
+        "approved": "Approved · {time}",
+        "discardedYou": "Discarded by you · {time}",
+        "discardedBy": "Discarded by {name} · {time}",
+        "discarded": "Discarded · {time}"
       },
       "continuedFrom": "Continued from the {when} conversation",
       "continuedFromAria": "Open the conversation this one continues, closed {when}",
@@ -9660,7 +9663,8 @@
           "idle": "no activity for 30 minutes · {when}",
           "restarted": "you started something new · {when}"
         },
-        "by": "by {name} · {when}"
+        "by": "by {name} · {when}",
+        "discarded": "Discarded"
       },
       "newSession": {
         "gloss": "Your conversation so far is copied into the new session. Nothing is sent until you write.",
@@ -9968,13 +9972,14 @@
     "waiting": {
       "failedHead": "This attempt stopped",
       "kept": "The plan so far is kept, and the work items it covers stay at Planning.",
-      "holdReason": "Resume the failed attempt first. Sending is paused while it waits.",
+      "holdReason": "Resume or discard the failed attempt first. Sending is paused while it waits.",
       "onlyStarter": "Only {name} or a project manager can resume this.",
       "onlyStarterAnon": "Only the person who started this or a project manager can resume it.",
       "failureLine": "Your last change to this plan could not be made · {when}",
       "failureLineAgain": "Your last change could not be made again · {when}",
       "failureLinePlanAgain": "This attempt could not be continued · {when}. Your next message plans it again.",
-      "failureLinePlanAgainAgain": "This attempt could not be continued again · {when}. Your next message plans it again."
+      "failureLinePlanAgainAgain": "This attempt could not be continued again · {when}. Your next message plans it again.",
+      "holdReasonNoResume": "Sending is paused until the plan continues or is discarded."
     },
     "providerLimit": {
       "retryingTitle": "Waiting on the model provider",
@@ -11673,7 +11678,8 @@
         "turn": "Revised in the same conversation — this entry is gone.",
         "carry": "Carried into a new conversation — this entry is gone.",
         "decided": "Decided — this entry is gone.",
-        "again": "Planning it again here — this entry is gone."
+        "again": "Planning it again here — this entry is gone.",
+        "discarded": "Discarded — this entry is gone."
       },
       "form": {
         "b": {
@@ -11695,6 +11701,35 @@
       "notPlannedYet": {
         "label": "Not planned yet",
         "more": "and {count, plural, one {# more item} other {# more items}} not planned yet — open it to see them all"
+      },
+      "stoppedPill": "Stopped",
+      "nothingWritten": "nothing written yet",
+      "noResume": {
+        "agent": "An agent outside Motir was writing this plan, so Motir can't resume it. Continue it from that agent, or discard it.",
+        "other": "Motir can't resume this plan. Discard it, then plan the work again."
+      },
+      "discard": {
+        "cta": "Discard",
+        "aria": "Discard the failed planning session — {sentence}",
+        "title": "Discard this plan?",
+        "body": "This plan was never finished. If you discard it, {n, plural, one {the # item it proposed is} other {the # items it proposed are}} not created.",
+        "bodyEmpty": "This plan stopped before anything was written.",
+        "ends": "The planning session ends, and nothing in your backlog is deleted. This can't be undone.",
+        "backlog": "Nothing in your backlog is deleted. This can't be undone.",
+        "holds": "Work items held only for this plan go back to the status they had before.",
+        "kept": "The other plan in this session, “{title}”, is kept. You can still open and decide it.",
+        "keep": "Keep it",
+        "confirm": "Discard plan",
+        "retry": "Try again",
+        "error": "The plan could not be discarded. Nothing has changed.",
+        "notDiscardedTitle": "Plan not discarded",
+        "refused": {
+          "resumed": "This plan is being written again, so it was not discarded. Open it to follow it, or stop it there.",
+          "ended": "This planning session has already ended. There is nothing left to discard."
+        },
+        "close": "Close",
+        "done": "Plan discarded",
+        "doneDetail": "Nothing in your backlog was deleted."
       }
     }
   },

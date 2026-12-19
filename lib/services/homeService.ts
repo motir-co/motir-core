@@ -18,7 +18,9 @@ import {
 import { watcherRepository } from '@/lib/repositories/watcherRepository';
 import { planChangeSessionRepository } from '@/lib/repositories/planChangeSessionRepository';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
+import { planItemRepository } from '@/lib/repositories/planItemRepository';
 import { planRepository } from '@/lib/repositories/planRepository';
+import { planTargetLockRepository } from '@/lib/repositories/planTargetLockRepository';
 import { projectAccessService, type AccessActorContext } from '@/lib/services/projectAccessService';
 import { workflowsService } from '@/lib/services/workflowsService';
 import { toGateResumeAttemptDto, toHomeWorkItemRowDto } from '@/lib/mappers/homeMappers';
@@ -474,6 +476,16 @@ async function toResumeSessionEntries(
     bySession.set(plan.sessionId, [...(bySession.get(plan.sessionId) ?? []), plan]);
   }
   const plansById = new Map(undecided.map((plan) => [plan.id, plan]));
+  // What a Discard's confirmation names (Bug MOTIR-13020): how many items each plan proposed and
+  // whether the plan or its session holds work items — two batched reads for the whole page.
+  const itemCounts = await planItemRepository.countByPlanIds(
+    undecided.map((plan) => plan.id),
+    tx,
+  );
+  const holders = await planTargetLockRepository.listHolders(
+    { sessionIds: rows.map((row) => row.id), planIds: undecided.map((plan) => plan.id) },
+    tx,
+  );
   const progressPlans: typeof undecided = [];
   // PROGRESS IS FILLED IN AFTER THE TRANSACTION (see `listToResume`): `snapshotsForPlans` opens
   // its own context, and a second pooled connection taken while this one is held is the
@@ -499,6 +511,12 @@ async function toResumeSessionEntries(
       projects.get(row.projectId) ?? '',
       titles,
       null,
+      {
+        itemCount: resolved ? (itemCounts.get(resolved.entryPlanId) ?? 0) : 0,
+        holdsWork:
+          holders.sessionIds.has(row.id) ||
+          (bySession.get(row.id) ?? []).some((plan) => holders.planIds.has(plan.id)),
+      },
     );
   });
   return { entries, progressPlans };

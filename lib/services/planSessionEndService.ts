@@ -87,6 +87,7 @@ const OPERATION_OWNS_RELEASE: ReadonlySet<PlanSessionEndReason> = new Set([
   'failed',
   'idle',
   'restarted',
+  'discarded',
 ]);
 
 /**
@@ -194,8 +195,10 @@ export async function endSessionWithin(
 
   if (latestPlanId) {
     const plan = await planRepository.findById(latestPlanId, workspaceId, tx);
-    if (plan?.status === 'generating') {
-      const byPerson = reason === 'restarted' && by.endedById !== null;
+    // A person's DISCARD (MOTIR-13020) also gives up a `stopped` walk: its plan never finished
+    // being written, so it is declined `discarded` like a `generating` one.
+    if (plan?.status === 'generating' || (reason === 'discarded' && plan?.status === 'stopped')) {
+      const byPerson = (reason === 'restarted' || reason === 'discarded') && by.endedById !== null;
       await planRepository.update(
         plan.id,
         {

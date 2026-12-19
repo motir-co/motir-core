@@ -9186,7 +9186,10 @@
         "declined": "Rechazado · {time}",
         "approvedBy": "Aprobado por {name} · {time}",
         "approvedYou": "Aprobado por ti · {time}",
-        "approved": "Aprobado · {time}"
+        "approved": "Aprobado · {time}",
+        "discardedYou": "Descartada por ti · {time}",
+        "discardedBy": "Descartada por {name} · {time}",
+        "discarded": "Descartada · {time}"
       },
       "continuedFrom": "Continuación de la conversación de {when}",
       "continuedFromAria": "Abrir la conversación que esta continúa, cerrada {when}",
@@ -9663,7 +9666,8 @@
           "idle": "sin actividad durante 30 minutos · {when}",
           "restarted": "empezaste algo nuevo · {when}"
         },
-        "by": "por {name} · {when}"
+        "by": "por {name} · {when}",
+        "discarded": "Descartada"
       },
       "newSession": {
         "gloss": "Tu conversación hasta ahora se copia en la nueva sesión. No se envía nada hasta que escribas.",
@@ -9971,13 +9975,14 @@
     "waiting": {
       "failedHead": "Este intento se detuvo",
       "kept": "El plan hecho hasta ahora se conserva y los elementos de trabajo afectados siguen «En planificación».",
-      "holdReason": "Reanuda primero el intento fallido. El envío está en pausa mientras espera.",
+      "holdReason": "Reanuda o descarta primero el intento fallido. El envío está en pausa mientras espera.",
       "onlyStarter": "Solo {name} o un responsable del proyecto puede reanudarlo.",
       "onlyStarterAnon": "Solo la persona que lo inició o un responsable del proyecto puede reanudarlo.",
       "failureLine": "No se pudo hacer tu último cambio en este plan · {when}",
       "failureLineAgain": "Tu último cambio no se pudo hacer de nuevo · {when}",
       "failureLinePlanAgain": "No se pudo continuar este intento · {when}. Tu próximo mensaje lo vuelve a planificar.",
-      "failureLinePlanAgainAgain": "Este intento no se pudo continuar de nuevo · {when}. Tu próximo mensaje lo vuelve a planificar."
+      "failureLinePlanAgainAgain": "Este intento no se pudo continuar de nuevo · {when}. Tu próximo mensaje lo vuelve a planificar.",
+      "holdReasonNoResume": "El envío está en pausa hasta que el plan continúe o se descarte."
     },
     "providerLimit": {
       "retryingTitle": "Esperando al proveedor del modelo",
@@ -11676,7 +11681,8 @@
         "turn": "Revisado en la misma conversación — esta entrada desaparece.",
         "carry": "Llevado a una conversación nueva — esta entrada desaparece.",
         "decided": "Decidido — esta entrada desaparece.",
-        "again": "Replanificando aquí — esta entrada desaparece."
+        "again": "Replanificando aquí — esta entrada desaparece.",
+        "discarded": "Descartada — esta entrada desaparece."
       },
       "form": {
         "b": {
@@ -11698,6 +11704,35 @@
       "notPlannedYet": {
         "label": "Aún sin planificar",
         "more": "y {count, plural, one {# elemento más} other {# elementos más}} aún sin planificar — ábrela para verlos todos"
+      },
+      "stoppedPill": "Detenida",
+      "nothingWritten": "todavía no se ha escrito nada",
+      "noResume": {
+        "agent": "Un agente ajeno a Motir estaba escribiendo este plan, así que Motir no puede reanudarlo. Continúalo desde ese agente o descártalo.",
+        "other": "Motir no puede reanudar este plan. Descártalo y vuelve a planificar el trabajo."
+      },
+      "discard": {
+        "cta": "Descartar",
+        "aria": "Descartar la sesión de planificación fallida — {sentence}",
+        "title": "¿Descartar este plan?",
+        "body": "Este plan nunca se terminó. Si lo descartas, {n, plural, one {el # elemento que proponía no se creará} other {los # elementos que proponía no se crearán}}.",
+        "bodyEmpty": "Este plan se detuvo antes de que se escribiera nada.",
+        "ends": "La sesión de planificación termina y no se elimina nada de tu backlog. Esta acción no se puede deshacer.",
+        "backlog": "No se elimina nada de tu backlog. Esta acción no se puede deshacer.",
+        "holds": "Los elementos de trabajo reservados solo para este plan vuelven al estado que tenían antes.",
+        "kept": "El otro plan de esta sesión, «{title}», se conserva. Todavía puedes abrirlo y decidir sobre él.",
+        "keep": "Conservar",
+        "confirm": "Descartar plan",
+        "retry": "Reintentar",
+        "error": "No se pudo descartar el plan. No ha cambiado nada.",
+        "notDiscardedTitle": "Plan no descartado",
+        "refused": {
+          "resumed": "Este plan se está escribiendo de nuevo, así que no se descartó. Ábrelo para seguirlo o detenerlo allí.",
+          "ended": "Esta sesión de planificación ya terminó. No queda nada que descartar."
+        },
+        "close": "Cerrar",
+        "done": "Plan descartado",
+        "doneDetail": "No se eliminó nada de tu backlog."
       }
     }
   },

@@ -70,6 +70,7 @@ export const PLAN_SESSION_END_REASON_VALUES = [
   'restarted',
   'declined',
   'approved',
+  'discarded',
 ] as const;
 
 export type PlanSessionEndReasonDto = (typeof PLAN_SESSION_END_REASON_VALUES)[number];

@@ -9186,7 +9186,10 @@
         "declined": "Refusé · {time}",
         "approvedBy": "Approuvé par {name} · {time}",
         "approvedYou": "Approuvé par vous · {time}",
-        "approved": "Approuvé · {time}"
+        "approved": "Approuvé · {time}",
+        "discardedYou": "Abandonnée par vous · {time}",
+        "discardedBy": "Abandonnée par {name} · {time}",
+        "discarded": "Abandonnée · {time}"
       },
       "continuedFrom": "Suite de la conversation du {when}",
       "continuedFromAria": "Ouvrir la conversation que celle-ci prolonge, fermée {when}",
@@ -9663,7 +9666,8 @@
           "idle": "aucune activité pendant 30 minutes · {when}",
           "restarted": "vous avez démarré autre chose · {when}"
         },
-        "by": "par {name} · {when}"
+        "by": "par {name} · {when}",
+        "discarded": "Abandonnée"
       },
       "newSession": {
         "gloss": "Votre conversation jusqu'ici est copiée dans la nouvelle session. Rien n'est envoyé tant que vous n'écrivez pas.",
@@ -9971,13 +9975,14 @@
     "waiting": {
       "failedHead": "Cette tentative s’est arrêtée",
       "kept": "Le plan réalisé jusqu’ici est conservé et les éléments de travail concernés restent « En planification ».",
-      "holdReason": "Reprenez d’abord la tentative en échec. L’envoi est suspendu tant qu’elle attend.",
+      "holdReason": "Reprenez ou abandonnez d’abord la tentative en échec. L’envoi est suspendu tant qu’elle attend.",
       "onlyStarter": "Seul·e {name} ou un responsable de projet peut la reprendre.",
       "onlyStarterAnon": "Seule la personne qui l’a démarrée ou un responsable de projet peut la reprendre.",
       "failureLine": "Votre dernière modification de ce plan n’a pas pu être effectuée · {when}",
       "failureLineAgain": "Votre dernière modification n’a de nouveau pas pu être effectuée · {when}",
       "failureLinePlanAgain": "Cette tentative n’a pas pu être poursuivie · {when}. Votre prochain message relance la planification.",
-      "failureLinePlanAgainAgain": "Cette tentative n’a de nouveau pas pu être poursuivie · {when}. Votre prochain message relance la planification."
+      "failureLinePlanAgainAgain": "Cette tentative n’a de nouveau pas pu être poursuivie · {when}. Votre prochain message relance la planification.",
+      "holdReasonNoResume": "L’envoi est suspendu jusqu’à ce que le plan reprenne ou soit abandonné."
     },
     "providerLimit": {
       "retryingTitle": "En attente du fournisseur de modèle",
@@ -11676,7 +11681,8 @@
         "turn": "Révisé dans la même conversation — cette entrée disparaît.",
         "carry": "Reporté dans une nouvelle conversation — cette entrée disparaît.",
         "decided": "Décidé — cette entrée disparaît.",
-        "again": "Replanification ici — cette entrée disparaît."
+        "again": "Replanification ici — cette entrée disparaît.",
+        "discarded": "Abandonnée — cette entrée disparaît."
       },
       "form": {
         "b": {
@@ -11698,6 +11704,35 @@
       "notPlannedYet": {
         "label": "Pas encore planifié",
         "more": "et {count, plural, one {# autre élément} other {# autres éléments}} pas encore planifiés — ouvrez-la pour les voir tous"
+      },
+      "stoppedPill": "Arrêtée",
+      "nothingWritten": "rien n’est encore rédigé",
+      "noResume": {
+        "agent": "Un agent extérieur à Motir rédigeait ce plan, donc Motir ne peut pas le reprendre. Reprenez-le depuis cet agent, ou abandonnez-le.",
+        "other": "Motir ne peut pas reprendre ce plan. Abandonnez-le, puis planifiez de nouveau le travail."
+      },
+      "discard": {
+        "cta": "Abandonner",
+        "aria": "Abandonner la session de planification en échec — {sentence}",
+        "title": "Abandonner ce plan ?",
+        "body": "Ce plan n’a jamais été terminé. Si vous l’abandonnez, {n, plural, one {l’élément # qu’il proposait ne sera pas créé} other {les # éléments qu’il proposait ne seront pas créés}}.",
+        "bodyEmpty": "Ce plan s’est arrêté avant que quoi que ce soit ne soit rédigé.",
+        "ends": "La session de planification se termine et rien n’est supprimé de votre backlog. Cette action est irréversible.",
+        "backlog": "Rien n’est supprimé de votre backlog. Cette action est irréversible.",
+        "holds": "Les éléments de travail réservés uniquement pour ce plan reprennent le statut qu’ils avaient auparavant.",
+        "kept": "L’autre plan de cette session, « {title} », est conservé. Vous pouvez toujours l’ouvrir et vous prononcer.",
+        "keep": "Le garder",
+        "confirm": "Abandonner le plan",
+        "retry": "Réessayer",
+        "error": "Le plan n’a pas pu être abandonné. Rien n’a changé.",
+        "notDiscardedTitle": "Plan non abandonné",
+        "refused": {
+          "resumed": "Ce plan est de nouveau en cours de rédaction, il n’a donc pas été abandonné. Ouvrez-le pour le suivre ou l’arrêter depuis là.",
+          "ended": "Cette session de planification est déjà terminée. Il n’y a plus rien à abandonner."
+        },
+        "close": "Fermer",
+        "done": "Plan abandonné",
+        "doneDetail": "Rien n’a été supprimé de votre backlog."
       }
     }
   },

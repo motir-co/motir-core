@@ -56,6 +56,10 @@ const FAILURE = {
 
 function base(over: Partial<ToResumePlanningSessionDto>): ToResumePlanningSessionDto {
   return {
+    origin: 'conversation',
+    resumable: true,
+    itemCount: 0,
+    holdsWork: false,
     sessionId: 'sess-1',
     form: 'failed_beside_waiting_plan',
     planId: 'plan-w',

@@ -54,6 +54,10 @@ function EndChip({ reason }: { reason: EndReason }) {
       return <Pill tone="neutral">{ts('end.closed')}</Pill>;
     case 'declined':
       return <Pill severity="danger">{ts('end.declined')}</Pill>;
+    // A failed attempt a person threw away (Bug MOTIR-13020): nobody reviewed it, so it is
+    // neither Declined nor Motir's Closed.
+    case 'discarded':
+      return <Pill tone="neutral">{ts('end.discarded')}</Pill>;
     case 'approved':
       return <Pill severity="success">{ts('end.approved')}</Pill>;
   }
