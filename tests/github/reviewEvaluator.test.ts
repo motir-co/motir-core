@@ -7,7 +7,7 @@ import { githubPullRequestReviewRepository } from '@/lib/repositories/githubPull
 import { usersService } from '@/lib/services/usersService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
-import * as syncedMergeRunner from '@/lib/services/syncedMergeRunner';
+import * as pullRequestMergeService from '@/lib/services/pullRequestMergeService';
 import {
   evaluateAfterRaise,
   evaluateForPullRequest,
@@ -23,7 +23,7 @@ import { countDelegateCalls } from '../helpers/countDelegateCalls';
 //
 // The pure rule is covered in `tests/approvalGates/reviewVerdict.test.ts`. What is here is
 // everything that needs a database: WHICH gate is decided, whose reviews are read, the
-// hand-off to the merge step, and the two terminal refusals arriving as outcomes.
+// that an approval decides and merges NOTHING (MOTIR-13001), and the two terminal refusals arriving as outcomes.
 
 const HEAD_WEB = '9840d00ea1b2c3d4e5f60718293a4b5c6d7e8f90';
 const HEAD_API = '1111111111111111111111111111111111111111';
@@ -37,7 +37,7 @@ beforeEach(async () => {
   await truncateAuthTables();
   await adminDb.$executeRawUnsafe('TRUNCATE TABLE "approval_gate" RESTART IDENTITY CASCADE');
   fx = await makeWorkItemFixture();
-  mergeSpy = vi.spyOn(syncedMergeRunner, 'runSyncedMerge').mockResolvedValue();
+  mergeSpy = vi.spyOn(pullRequestMergeService, 'mergeApprovedSetMembers').mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -181,7 +181,7 @@ const statusOf = (id: string) =>
   adminDb.workItem.findUniqueOrThrow({ where: { id } }).then((i) => i.status);
 
 describe('the SET decides, not one member (MOTIR-5597)', () => {
-  it('stays awaiting after one member, and approves after the second', async () => {
+  it('stays awaiting after one member, and after the second: an approval decides nothing', async () => {
     const { item, gate, members } = await scenario({ withGate: true });
 
     await recordReview(members.web);
@@ -192,30 +192,35 @@ describe('the SET decides, not one member (MOTIR-5597)', () => {
 
     await recordReview(members.api, { login: 'second-reviewer', githubUserId: '9999' });
     const second = await evaluateForPullRequest(members.api.pullRequestId, fx.workspaceId);
-    expect(second.map((e) => e.outcome)).toEqual(['decided_approved']);
+    expect(second.map((e) => e.outcome)).toEqual(['approved_on_github']);
 
+    // MOTIR-13001: the approve-and-merge question stays open for a person, the card is not
+    // moved, and nothing is merged.
     const row = await gateRow(gate!.id);
-    expect(row.state).toBe('approved');
-    expect(row.decisionSource).toBe('github');
-    expect(row.decidedUnderAuthority).toBe('github_review');
-    // The decider is the review that COMPLETED the set.
-    expect(row.decidedByLabel).toBe('@second-reviewer');
-    // The note names every member's counting review.
-    expect(row.noteMd).toContain('approved by @ada-l');
-    expect(row.noteMd).toContain('approved by @second-reviewer');
-    expect(await statusOf(item.id)).toBe('approved');
+    expect(row.state).toBe('awaiting');
+    expect(row.decisionSource).toBeNull();
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(mergeSpy).not.toHaveBeenCalled();
+    // The reviews stay recorded.
+    expect(
+      await adminDb.githubPullRequestReview.count({
+        where: {
+          githubPullRequestId: { in: [members.web.pullRequestId, members.api.pullRequestId] },
+        },
+      }),
+    ).toBe(2);
   });
 
-  it('hands the merge step the gate and its members EXACTLY ONCE on approval', async () => {
+  it('never merges when every member is approved, however often it is evaluated', async () => {
     const { gate, members } = await scenario({ withGate: true });
     await recordReview(members.web);
     await recordReview(members.api);
-    await evaluateForWorkItem((await gateRow(gate!.id)).workItemId!, fx.workspaceId);
+    const workItemId = (await gateRow(gate!.id)).workItemId!;
+    await evaluateForWorkItem(workItemId, fx.workspaceId);
+    await evaluateForWorkItem(workItemId, fx.workspaceId);
 
-    expect(mergeSpy).toHaveBeenCalledTimes(1);
-    const request = mergeSpy.mock.calls[0]![0] as { gateId: string; members: unknown[] };
-    expect(request.gateId).toBe(gate!.id);
-    expect(request.members).toHaveLength(2);
+    expect(mergeSpy).not.toHaveBeenCalled();
+    expect((await gateRow(gate!.id)).state).toBe('awaiting');
   });
 
   it('requests changes on the first member that does not approve, and merges nothing', async () => {
@@ -312,7 +317,11 @@ describe('FIRST DECISION STANDS, as an OUTCOME rather than a throw (MOTIR-5597)'
   it('reports already_decided and leaves the row untouched', async () => {
     const { gate, members } = await scenario({ withGate: true });
     await recordReview(members.web);
-    await recordReview(members.api);
+    await recordReview(members.api, {
+      state: 'changes_requested',
+      login: 'objector',
+      githubUserId: '777',
+    });
     const workItemId = (await gateRow(gate!.id)).workItemId!;
     await evaluateForWorkItem(workItemId, fx.workspaceId);
     const before = await gateRow(gate!.id);
@@ -345,7 +354,7 @@ describe('FIRST DECISION STANDS, as an OUTCOME rather than a throw (MOTIR-5597)'
 });
 
 describe('A GATE RAISED AFTER THE REVIEWS ARRIVED (MOTIR-5597, decision 8)', () => {
-  it('applies reviews recorded before the gate existed, with no second review event', async () => {
+  it('leaves an approval recorded before the gate existed undecided, with no second review event', async () => {
     // Reviews are recorded whether or not a gate exists, so this is the reviewer who
     // approved while CI was still running.
     const { item, members } = await scenario({ withGate: false });
@@ -369,9 +378,9 @@ describe('A GATE RAISED AFTER THE REVIEWS ARRIVED (MOTIR-5597, decision 8)', () 
 
     await evaluateAfterRaise(item.id, fx.workspaceId);
 
-    expect((await gateRow(gate.id)).state).toBe('approved');
-    expect(await statusOf(item.id)).toBe('approved');
-    expect(mergeSpy).toHaveBeenCalledTimes(1);
+    expect((await gateRow(gate.id)).state).toBe('awaiting');
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(mergeSpy).not.toHaveBeenCalled();
   });
 
   it('NEVER fails its caller — a throw inside the evaluation is swallowed and logged', async () => {
@@ -393,10 +402,8 @@ describe('A GATE RAISED AFTER THE REVIEWS ARRIVED (MOTIR-5597, decision 8)', () 
 });
 
 describe('TWO REVIEWS AT ONCE (MOTIR-5597)', () => {
-  it('decides once, hands off once, and never leaves the gate awaiting', async () => {
+  it('decides nothing, merges nothing, and leaves the gate awaiting', async () => {
     const { gate, members } = await scenario({ withGate: true });
-    // Both rows are committed before either evaluation runs — the ordinary case, since each
-    // delivery records its own review first. Whichever evaluation runs second sees both.
     await recordReview(members.web);
     await recordReview(members.api, { login: 'second-reviewer', githubUserId: '9999' });
 
@@ -405,12 +412,12 @@ describe('TWO REVIEWS AT ONCE (MOTIR-5597)', () => {
       evaluateForPullRequest(members.api.pullRequestId, fx.workspaceId),
     ]);
 
-    const outcomes = [...a, ...b].map((e) => e.outcome);
-    // Exactly one decides; the other meets the door's lock and reports it as an outcome.
-    expect(outcomes.filter((o) => o === 'decided_approved')).toHaveLength(1);
-    expect(outcomes.every((o) => o !== 'pending')).toBe(true);
-    expect((await gateRow(gate!.id)).state).toBe('approved');
-    expect(mergeSpy).toHaveBeenCalledTimes(1);
+    expect([...a, ...b].map((e) => e.outcome)).toEqual([
+      'approved_on_github',
+      'approved_on_github',
+    ]);
+    expect((await gateRow(gate!.id)).state).toBe('awaiting');
+    expect(mergeSpy).not.toHaveBeenCalled();
   });
 });
 
@@ -441,10 +448,14 @@ describe('a review on a CHILD’s pull request decides the RUN TARGET (MOTIR-559
     });
 
     await recordReview(members.web);
-    await recordReview(members.api);
+    await recordReview(members.api, {
+      state: 'changes_requested',
+      login: 'objector',
+      githubUserId: '777',
+    });
     await evaluateForPullRequest(members.web.pullRequestId, fx.workspaceId);
 
-    expect((await gateRow(gate!.id)).state).toBe('approved');
+    expect((await gateRow(gate!.id)).state).toBe('changes_requested');
     const childGates = await adminDb.approvalGate.findMany({ where: { workItemId: child.id } });
     expect(childGates).toHaveLength(0);
   });
@@ -457,7 +468,11 @@ describe('the two arms that only run when something moves underneath (MOTIR-5600
     // evaluation tries again — the decision is deferred, never guessed at.
     const { item, gate, members } = await scenario({ withGate: true });
     await recordReview(members.web);
-    await recordReview(members.api);
+    await recordReview(members.api, {
+      state: 'changes_requested',
+      login: 'objector',
+      githubUserId: '777',
+    });
     await adminDb.workspaceMembership.deleteMany({
       where: { workspaceId: fx.workspaceId, workspaceRole: 'manager' },
     });
@@ -474,7 +489,11 @@ describe('the two arms that only run when something moves underneath (MOTIR-5600
     // answer on this path — the delivery is acked and nothing is retried for ever.
     const { item, members } = await scenario({ withGate: true });
     await recordReview(members.web);
-    await recordReview(members.api);
+    await recordReview(members.api, {
+      state: 'changes_requested',
+      login: 'objector',
+      githubUserId: '777',
+    });
     vi.spyOn(approvalGatesService.approvalGatesService, 'decide').mockRejectedValue(
       new ApprovalGateSupersededError('gate-gone'),
     );
@@ -486,7 +505,7 @@ describe('the two arms that only run when something moves underneath (MOTIR-5600
   });
 });
 
-describe('an UNMAPPED reviewer still decides (MOTIR-5597, decision 3)', () => {
+describe('an UNMAPPED reviewer still requests changes (MOTIR-5597, decision 3)', () => {
   it('records the login and writes the status as the workspace owner', async () => {
     const { item, gate, members } = await scenario({ withGate: true });
     await usersService.createUser({
@@ -494,14 +513,18 @@ describe('an UNMAPPED reviewer still decides (MOTIR-5597, decision 3)', () => {
       password: PASSWORD,
       name: 'Nobody',
     });
-    await recordReview(members.web, { login: 'octo-reviewer', githubUserId: '55555' });
-    await recordReview(members.api, { login: 'octo-reviewer', githubUserId: '55555' });
+    await recordReview(members.web);
+    await recordReview(members.api, {
+      state: 'changes_requested',
+      login: 'octo-reviewer',
+      githubUserId: '55555',
+    });
 
     await evaluateForWorkItem(item.id, fx.workspaceId);
 
     const row = await gateRow(gate!.id);
     expect(row.decidedById).toBeNull();
     expect(row.decidedByLabel).toBe('@octo-reviewer');
-    expect(await statusOf(item.id)).toBe('approved');
+    expect(row.state).toBe('changes_requested');
   });
 });

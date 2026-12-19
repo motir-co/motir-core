@@ -336,7 +336,7 @@ describe('the merge follows ONLY the decision', () => {
 
     const result = await evaluateForWorkItem(item.id, fx.workspaceId);
 
-    expect(result.outcome).toBe('held_by_decision');
+    expect(result.outcome).toBe('approved_on_github');
     expect(host).not.toHaveBeenCalled();
   });
 

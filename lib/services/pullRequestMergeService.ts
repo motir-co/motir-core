@@ -1021,12 +1021,10 @@ async function approvePrimaryAndMerge(
  * STEP 2 OF THE PRESS, ON ITS OWN — merge or enqueue every member of a gate that has just
  * been approved, in the set's canonical order.
  *
- * ⚠️ EXPORTED FOR THE SYNCED PATH (Story MOTIR-4910 · MOTIR-5608; ADR §8 FOURTH AMENDMENT,
- * decision 6), and exported rather than re-implemented ON PURPOSE. A GitHub approval decides
- * the same gate a press decides, so it must merge the same way: same `expectedHeadSha`
- * check, same refusal union, same `recordMotirMerge` outcome on each pull request. A second
- * implementation would be a second set of answers to *what happened to this pull request?*,
- * and the Development frame reads only one.
+ * ⚠️ EXPORTED, NOT RE-IMPLEMENTED. The press's own step 2 is the one answer to *what happened
+ * to this pull request?* that the Development frame reads. A GitHub approval no longer
+ * calls it (MOTIR-13001, ADR §8 TENTH AMENDMENT): only a person's press, or the automatic
+ * merge, reaches a merge.
  *
  * ⚠️ CALL IT ONLY AFTER THE DECISION HAS COMMITTED. It merges into somebody else's
  * repository; inside the deciding transaction it would hold the gate's row lock across a

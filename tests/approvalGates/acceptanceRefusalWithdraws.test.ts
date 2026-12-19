@@ -378,7 +378,7 @@ describe('…and HOLDS it until a newer receipt is approved', () => {
 
     const evaluated = await evaluateForWorkItem(story.id, fx.workspaceId);
 
-    expect(evaluated.outcome).toBe('held_by_acceptance');
+    expect(evaluated.outcome).toBe('approved_on_github');
     expect(merge).not.toHaveBeenCalled();
   });
 

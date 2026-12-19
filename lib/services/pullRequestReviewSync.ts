@@ -1,6 +1,5 @@
 import { DECIDED_WITHOUT_A_READER } from '@/lib/approvalGates/stamp';
 import {
-  countingReviewNote,
   parseDeliverySetVersion,
   setVerdict,
   type CountableReview,
@@ -21,9 +20,6 @@ import { withWorkspaceContext } from '@/lib/workspaces/context';
 import type { Prisma } from '@/generated/prisma/client';
 import { approvalGatesService } from './approvalGatesService';
 import { resolveRunTargetFor } from './runTarget';
-import { runSyncedMerge } from './syncedMergeRunner';
-import { acceptanceResultHoldsMerge, designResultHoldsMerge } from './mergeGates';
-import { decisionHoldsMerge } from '@/lib/approvalGates/decisionApprovalHandler';
 
 // A REVIEW DECIDES THE SET (Story MOTIR-4910 · MOTIR-5597;
 // `docs/decisions/approval-gates.md` §8 FOURTH AMENDMENT, decisions 1, 2, 3 and 8).
@@ -36,9 +32,9 @@ import { decisionHoldsMerge } from '@/lib/approvalGates/decisionApprovalHandler'
 // A card's two members can be approved simultaneously, and each delivery is evaluated after
 // its OWN review row has committed. So whichever evaluation runs second reads both rows and
 // sees the complete set; the one that ran first saw an incomplete set and correctly returned
-// `pending`. If they overlap exactly, both may compute `approved` — and the DOOR's row lock
-// settles it: one decides, the other meets `ApprovalGateAlreadyDecidedError` and reports
-// `already_decided`. The gate is decided once and the merge is handed off once.
+// `pending`. If they overlap exactly, both may compute `changes_requested` — and the DOOR's
+// row lock settles it: one decides, the other meets `ApprovalGateAlreadyDecidedError` and
+// reports `already_decided`. An approval decides nothing here (MOTIR-13001).
 //
 // The defeat condition worth testing is therefore not the lock (which is the door's) but
 // the READ: an evaluation that read reviews BEFORE its own row committed would see an
@@ -53,7 +49,6 @@ const KIND = 'pull_request_approval' as const;
 
 /** What one gate's evaluation concluded. */
 export type ReviewEvaluationOutcome =
-  | 'decided_approved'
   | 'decided_changes_requested'
   | 'pending'
   /** The card has no awaiting approve-to-merge gate — the ordinary state before CI is green,
@@ -63,19 +58,10 @@ export type ReviewEvaluationOutcome =
   | 'already_decided'
   /** The set changed under the question, so it was withdrawn. */
   | 'superseded'
-  /** Every member is approved on GitHub, and the card carries a design result nobody has
-   *  approved (Bug MOTIR-5762; `design-result.md` AMENDMENT 6 Q1). The reviews stay
-   *  recorded and the merge gate stays open: the design's own press merges the set, or a
-   *  later evaluation applies the reviews once the design is approved alone. */
-  | 'held_by_design'
-  /** Every member is approved on GitHub, and the card is a DECISION card whose decision
-   *  nobody has accepted yet (MOTIR-5677; `approval-gates.md` §8's FIFTH AMENDMENT,
-   *  clause 5). The reviews stay recorded; the decision's own press merges the set, and
-   *  nobody is asked twice. */
-  | 'held_by_decision'
-  /** A story run's refused acceptance holds the merge until a newer video is approved
-   *  (MOTIR-6503). */
-  | 'held_by_acceptance';
+  /** Every member is approved on GitHub at its current head. The approval stays recorded and
+   *  nothing else happens: it neither answers the approve-and-merge question nor merges
+   *  (MOTIR-13001). */
+  | 'approved_on_github';
 
 export interface ReviewEvaluation {
   workItemId: string;
@@ -183,7 +169,7 @@ async function resolveActors(
   return owner ? { writerUserId: owner.userId } : null;
 }
 
-/** Decide one gate from its set's reviews, and hand an approval to the merge step. */
+/** Decide one gate from its set's reviews: a request for changes is applied; an approval is only recorded. */
 async function evaluateOne(workItemId: string, workspaceId: string): Promise<ReviewEvaluation> {
   const systemCtx: Ctx = { userId: '', workspaceId };
 
@@ -193,35 +179,24 @@ async function evaluateOne(workItemId: string, workspaceId: string): Promise<Rev
     const set = await readGateReviewSet(workItemId, tx);
     if (!set) return null;
     const verdict = setVerdict(set.members);
-    if (verdict.verdict === 'pending') return { set, verdict, actors: null, held: false as const };
-    // ⚠️ AN APPROVAL ON GITHUB DOES NOT MERGE OVER AN UNANSWERED DESIGN (Bug MOTIR-5762).
-    // The design is the PRIMARY question and the merge follows it; deciding the merge gate
-    // from reviews alone would merge a design nobody approved. A request for changes is
-    // still applied — it merges nothing.
-    if (verdict.verdict === 'approved' && (await designResultHoldsMerge(workItemId, tx))) {
-      return { set, verdict, actors: null, held: 'held_by_design' as const };
+    if (verdict.verdict === 'pending') {
+      return { set, verdict, actors: null, approvedOnGithub: false as const };
     }
-    // ⚠️ …NOR A DECISION NOBODY ACCEPTED (MOTIR-5677) — the same rule for the other primary
-    // kind. The approve-to-merge gate's own `approve` would refuse it under the door's lock;
-    // asking here first turns that into an outcome rather than a thrown error on a webhook.
+    // ⚠️ AN APPROVAL ON GITHUB DECIDES NOTHING (MOTIR-13001; `approval-gates.md` §8's
+    // TENTH AMENDMENT). It is recorded, and the approve-and-merge question is answered only by
+    // a person's press in Motir (or, in an `auto` project, never asked). So an approved set
+    // returns here without a decision, a status write or a merge; a request for changes
+    // below is still applied.
     if (verdict.verdict === 'approved') {
-      const item = await workItemRepository.findById(workItemId, tx);
-      if (item && (await decisionHoldsMerge(item, tx))) {
-        return { set, verdict, actors: null, held: 'held_by_decision' as const };
-      }
-    }
-    // ⚠️ …NOR THE CODE A REVIEWER SENT BACK FROM ITS ACCEPTANCE VIDEO (MOTIR-6503) — the
-    // same hold, read before the door would refuse it under its lock.
-    if (verdict.verdict === 'approved' && (await acceptanceResultHoldsMerge(workItemId, tx))) {
-      return { set, verdict, actors: null, held: 'held_by_acceptance' as const };
+      return { set, verdict, actors: null, approvedOnGithub: true as const };
     }
     const actors = await resolveActors(verdict.decider.reviewerGithubUserId, set.workspaceId, tx);
-    return { set, verdict, actors, held: false as const };
+    return { set, verdict, actors, approvedOnGithub: false as const };
   });
 
   if (!read) return { workItemId, gateId: null, outcome: 'no_awaiting_gate' };
-  const { set, verdict, actors, held } = read;
-  if (held) return { workItemId, gateId: set.gateId, outcome: held };
+  const { set, verdict, actors, approvedOnGithub } = read;
+  if (approvedOnGithub) return { workItemId, gateId: set.gateId, outcome: 'approved_on_github' };
   if (verdict.verdict === 'pending') {
     return { workItemId, gateId: set.gateId, outcome: 'pending' };
   }
@@ -231,16 +206,13 @@ async function evaluateOne(workItemId: string, workspaceId: string): Promise<Rev
     return { workItemId, gateId: set.gateId, outcome: 'pending' };
   }
 
-  const decision = verdict.verdict === 'approved' ? 'approve' : 'request_changes';
+  const decision = 'request_changes';
   // ⚠️ A REFUSAL SAYS WHY — and on GitHub, what the reviewer WROTE is the why (ADR §10b,
   // MOTIR-6074). The deciding review's body becomes the gate's reason; a review with no
   // text records NULL, which a surface reads as *no reason given on GitHub*. This path is
   // never refused for an empty reason: the door keys that rule on a source somebody
   // PRESSED, and nobody pressed this in Motir.
-  const noteMd =
-    verdict.verdict === 'approved'
-      ? countingReviewNote(verdict.counting)
-      : (set.bodies.get(verdict.decider.githubReviewId) ?? null);
+  const noteMd = set.bodies.get(verdict.decider.githubReviewId) ?? null;
   const ctx: Ctx = { userId: actors.writerUserId, workspaceId: set.workspaceId };
 
   try {
@@ -269,18 +241,6 @@ async function evaluateOne(workItemId: string, workspaceId: string): Promise<Rev
     throw err;
   }
 
-  if (verdict.verdict === 'approved') {
-    // ⚠️ AFTER THE DECISION COMMITS, never inside it (decision 6). The approval stands
-    // whatever the host says about any member.
-    await runSyncedMerge({
-      gateId: set.gateId,
-      workItemId,
-      workspaceId: set.workspaceId,
-      actorUserId: actors.writerUserId,
-      members: set.members.map((m) => m.member),
-    });
-    return { workItemId, gateId: set.gateId, outcome: 'decided_approved' };
-  }
   return { workItemId, gateId: set.gateId, outcome: 'decided_changes_requested' };
 }
 

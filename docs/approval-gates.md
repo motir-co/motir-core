@@ -569,17 +569,17 @@ video is recorded and approved.
 
 ## Approving on GitHub
 
-If your team reviews code on GitHub, you do not have to approve a second time in
-Motir. **Approving every one of a card's pull requests on GitHub approves the card**,
-and — because approving is the instruction to merge — those pull requests then merge,
-or join their repository's merge queue, exactly as if someone had pressed _Approve
-and merge_ here.
+If your team reviews code on GitHub, those approvals are recorded in Motir and shown
+on the work item. **Approving a card's pull requests on GitHub does not approve the
+card and does not merge anything.** Whether the pull requests merge is decided only by
+your project's merge setting: when the project asks a person before merging, someone
+presses _Approve and merge_ in Motir and the card keeps waiting under _Waiting on you_
+until they do; when the project merges automatically, Motir merges as it always has.
 
 **Every one of them, at the commit that would be merged.** A card can deliver several
-pull requests, and the question Motir asks is about all of them together. So one
-approval out of two changes nothing yet: the card keeps waiting, and the row you
-approved shows **Approved** so you can see where it has got to. The moment the last
-one is approved, the card moves to **Approved** and the merges start.
+pull requests. The row you approved shows **Approved**, and the card shows
+_Approved on GitHub by_ once the approvals cover all of them, so you can see where
+it has got to. None of this moves the card or starts a merge.
 
 **Which approvals count** — the same ones GitHub itself counts:
 
@@ -589,7 +589,7 @@ one is approved, the card moves to **Approved** and the merges start.
   _Approved an earlier commit_ rather than silently ignoring it;
 - the review has not been dismissed, and a comment-only review is not an approval.
 
-**Requesting changes on GitHub** is an answer too: it decides the card's question,
+**Requesting changes on GitHub** is still an answer: it decides the card's question,
 records who asked and that it happened on GitHub, and merges nothing. The card stays
 in review. **What the reviewer wrote in the review is kept as the reason**, and a
 review with no text reads _No reason given on GitHub_ — Motir never refuses a GitHub
@@ -597,7 +597,7 @@ review for having no reason, because nobody pressed anything in Motir.
 
 **A reviewer who has no Motir account.** This is ordinary on a repository Motir
 hosts, and the record says so plainly rather than leaving a blank: it names their
-GitHub handle and adds **Not a Motir member**. The approval counts exactly the same
+GitHub handle and adds **Not a Motir member**. Their approval is recorded exactly the same
 — what changes is only how much Motir can tell you about who they are.
 
 **Motir never writes to your review history.** It posts no review, no comment and no

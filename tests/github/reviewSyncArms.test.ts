@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@/generated/prisma/client';
 
 import { githubPullRequestReviewRepository } from '@/lib/repositories/githubPullRequestReviewRepository';
-import { runSyncedMerge } from '@/lib/services/syncedMergeRunner';
-import * as mergeService from '@/lib/services/pullRequestMergeService';
 
 // THE ARMS BETWEEN THE CHILDREN (Story MOTIR-4910 · MOTIR-5600 §1).
 //
@@ -109,60 +107,5 @@ describe('the upsert LOSES the unique race (MOTIR-5600 §1)', () => {
     await expect(
       githubPullRequestReviewRepository.upsertByGithubReviewId(INPUT, tx),
     ).rejects.toThrow(/gh-race-1 vanished/);
-  });
-});
-
-describe('the merge after a synced approval NEVER throws (MOTIR-5600 §1)', () => {
-  it('swallows and LOGS a failure — the decision has already committed', async () => {
-    const boom = new Error('the host fell over');
-    const shared = vi.spyOn(mergeService, 'mergeApprovedSetMembers').mockRejectedValue(boom);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    // ⚠️ A THROW HERE COULD ONLY TURN A PARTIAL MERGE INTO AN UNHANDLED REJECTION IN A
-    // WEBHOOK HANDLER. By this point a reviewer's decision is committed and the card reads
-    // Approved; nothing this function does can unwind that.
-    await expect(
-      runSyncedMerge({
-        gateId: 'gate-1',
-        workItemId: 'item-1',
-        workspaceId: 'ws-1',
-        actorUserId: 'user-1',
-        members: [{ subjectVersion: 'o/n#1@abc', repo: 'o/n', number: 1, headSha: 'abc' }],
-      }),
-    ).resolves.toBeUndefined();
-
-    expect(shared).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('syncedMergeRunner'),
-      expect.objectContaining({ gateId: 'gate-1' }),
-    );
-  });
-
-  it('LOGS a host refusal without treating it as a failure', async () => {
-    vi.spyOn(mergeService, 'mergeApprovedSetMembers').mockResolvedValue([
-      {
-        subjectVersion: 'o/n#1@abc',
-        pullRequestId: 'pr-1',
-        outcome: 'refused',
-        refusal: { tag: 'MERGE_CONFLICT' },
-      },
-      { subjectVersion: 'o/n#2@def', pullRequestId: 'pr-2', outcome: 'merged' },
-    ] as never);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    await runSyncedMerge({
-      gateId: 'gate-2',
-      workItemId: 'item-2',
-      workspaceId: 'ws-1',
-      actorUserId: 'user-1',
-      members: [],
-    });
-
-    // The approval stands and the refused member is retried from the frame — so this is
-    // visibility, not an error path.
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('refused by the host'),
-      expect.objectContaining({ refused: ['o/n#1@abc'] }),
-    );
   });
 });

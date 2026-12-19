@@ -4293,7 +4293,7 @@ record holds then, and why a null FK would be the wrong answer.
 > **4. What this does NOT decide:** the GitHub-sync door's merge, which is
 > MOTIR-5608's under MOTIR-4910 and the same principle applied to a third door.
 
-> ### §8 — FOURTH AMENDMENT (MOTIR-5590, 2026-09-17): what a GitHub REVIEW decides — every member approved at its current head by a writer decides the card's ONE gate, and the merge follows
+> ### §8 — FOURTH AMENDMENT (MOTIR-5590, 2026-09-17): what a GitHub REVIEW decides — every member approved at its current head by a writer ~~decides the card's ONE gate, and the merge follows~~ **(⚠️ SUPERSEDED by §8's TENTH AMENDMENT for approvals: a GitHub approval decides nothing and merges nothing; a request for changes still decides)**
 >
 > **What was OPEN.** §8's second amendment (MOTIR-5609) made the
 > approve-to-merge gate ONE PER CARD and struck row 4b's two-gate rationale, but
@@ -4310,10 +4310,10 @@ record holds then, and why a null FK would be the wrong answer.
 > and none of them revives `pull_request_merge`. It strikes nothing in §2, §4's
 > merge seam, §6c retention, or MOTIR-4909's raise and withdraw rules.
 >
-> **1. THE SET RULE** (rung 2: the gate's own `subjectVersion`). The gate is
+> **1. THE SET RULE** (rung 2: the gate's own `subjectVersion`). **⚠️ SUPERSEDED by §8's TENTH AMENDMENT: a complete set of approvals no longer decides the gate; only the changes-requested half of this clause stands.** ~~The gate is
 > decided `approved` only when EVERY member of the set named in its
 > `subjectVersion` has a countable approving review at the head that version
-> names. **One member's approval decides nothing**, because the row would then
+> names.~~ **One member's approval decides nothing**, because the row would then
 > claim commits nobody approved. `subjectVersion` is each member as
 > `owner/name#number@headSha`, sorted and comma-joined
 > (`deliverySetVersion`, `lib/approvalGates/deliverySetVersion.ts`) — MOTIR-5479's
@@ -4394,7 +4394,9 @@ ApprovalGateAuthority` is `assignee | reporter | admin`,
 > row keeps them apart: `decidedById` answers who said yes, and the transition's
 > actor answers who had standing to write a status from a webhook.
 >
-> **6. ⚠️ THE MERGE FOLLOWS THE DECISION** (rung 3: MOTIR-5609's model; rung 2:
+> **⚠️ SUPERSEDED by §8's TENTH AMENDMENT (MOTIR-13001, 2026-12-18): a GitHub approval merges nothing.**
+>
+> ~~**6. ⚠️ THE MERGE FOLLOWS THE DECISION** (rung 3: MOTIR-5609's model; rung 2:
 > MOTIR-5479's press, §8 row 4a). Because approving the gate IS the instruction to
 > merge, a synced approval runs the **SAME merge-or-enqueue the press runs, per
 > member, AFTER the decision's transaction commits**, recording each outcome on
@@ -4405,7 +4407,7 @@ ApprovalGateAuthority` is `assignee | reporter | admin`,
 > decision 6 says. **A synced approval and a press differ in WHO decided and in
 > nothing else.** There is no state in which a card is approved from GitHub and
 > its pull requests are left with no question and no merge — that state was the
-> old two-gate model's, and it is gone.
+> old two-gate model's, and it is gone.~~
 >
 > **7. FIRST DECISION STANDS.** A countable review for a gate already `approved`,
 > `changes_requested` or `superseded` overwrites nothing — the database refuses it
@@ -4413,7 +4415,7 @@ ApprovalGateAuthority` is `assignee | reporter | admin`,
 > The delivery's outcome names what it found rather than failing: a second
 > reviewer approving after the set was complete is normal, not an error.
 >
-> **8. A GATE RAISED AFTER THE REVIEWS ARRIVED.** Reviews are recorded **whether
+> **8. A GATE RAISED AFTER THE REVIEWS ARRIVED.** **⚠️ SUPERSEDED by §8's TENTH AMENDMENT for approvals: they are recorded and applied to nothing.** Reviews are recorded **whether
 > or not a gate exists** — the row is a fact about GitHub, not about Motir's
 > workflow. When a gate is later raised (`raisePullRequestApprovalGate`,
 > `lib/services/pullRequestApprovalGates.ts`), the recorded reviews are evaluated
@@ -5142,6 +5144,48 @@ repositories produce no preview has two paths rather than three, and says so.
 >   the file resolver stays.
 > - **Read-only pages.** Only the approved version is frozen; the page stays
 >   editable.
+
+> ### §8 — TENTH AMENDMENT (MOTIR-13001, 2026-12-18), DECIDED BY THE REQUESTER (Yue, 2026-12-18): an approval on GitHub APPROVES NOTHING and MERGES NOTHING — the project's merge setting alone decides whether a person is asked before merging
+>
+> **What was OPEN.** §8's FOURTH AMENDMENT made a full set of GitHub approvals the
+> answer to the approve-and-merge question, and the merge followed. In a project that
+> asks a person before merging that took the question away from the person: a review
+> given on GitHub merged the work. The requester decided that an approval on GitHub
+> means the work item is **reviewed**, not that it should **merge**.
+>
+> **1. A GITHUB APPROVAL DECIDES NOTHING.** When every member of the gate's set has a
+> countable approving review at its current head, the review sync records the
+> approval and stops. It does not decide the card's `pull_request_approval` gate, it
+> writes no status (the card is not moved to `approved`), and it starts no merge. The
+> evaluation reports the outcome `approved_on_github`. This holds however the approval
+> arrived: before CI was green, while the agent's review was awaited, before the
+> agent's send-back was dismissed, or after the design, decision or acceptance holds
+> lifted. The reviews stay recorded, and the _Approved on GitHub by {name}_ line is
+> read from them as it was.
+>
+> **2. THE MERGE SETTING ALONE DECIDES WHO IS ASKED.** `Project.prMergeMode` `manual`:
+> the gate stays awaiting under _Waiting on you_ until a person presses _Approve and
+> merge_ in Motir, which records the person who pressed. `auto`: no gate is ever raised
+> (§7a) and Motir merges as it does, unchanged; a GitHub approval neither causes nor
+> delays that merge.
+>
+> **3. REQUEST CHANGES STAYS.** A countable changes-requested review on GitHub still
+> decides the gate `changes_requested`, with the reviewer's text as the reason, exactly
+> as clause 1 of the FOURTH AMENDMENT and §10b say. It merges nothing.
+>
+> **4. WHAT THIS STRIKES.** The FOURTH AMENDMENT's clause 1 sentence that a full set of
+> approvals decides the gate `approved`, its clause 6 (_the merge follows the decision_
+> for a synced approval), the half of clause 8 that applies recorded approvals when a
+> gate is raised, and the title's _and the merge follows_ are struck below with a note
+> pointing here. Clauses 2, 3 (for a request for changes), 4, 5, 7, 9, 10 and 11 stand.
+> The `held_by_design` / `held_by_decision` / `held_by_acceptance` outcomes of the
+> review sync are retired with it: an approval is never held, because it never acts.
+>
+> **5. NOT CHANGED.** Items already approved or merged by a GitHub approval keep their
+> records, and the records still read as they did. How automatic merging works and the
+> _Approve and merge_ press are not touched. Marking an item _reviewed_ from GitHub
+> approvals, reading how many approvals GitHub requires, and showing either belong to
+> separate cards (MOTIR-13013 and its design MOTIR-13011).
 
 > ### 9 — AMENDMENT: HOW TO TEST is per RUN (MOTIR-4906 re-plan, 2026-09-13), DECIDED BY THE REQUESTER (Yue, 2026-09-13)
 >
