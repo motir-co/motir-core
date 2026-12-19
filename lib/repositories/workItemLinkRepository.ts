@@ -258,12 +258,20 @@ export const workItemLinkRepository = {
     workItemId: string,
     tx?: Prisma.TransactionClient,
   ): Promise<
-    Array<{ id: string; status: string; projectId: string; sessionBranch: string | null }>
+    Array<{
+      id: string;
+      status: string;
+      projectId: string;
+      sessionBranch: string | null;
+      parentId: string | null;
+    }>
   > {
     const rows = await (tx ?? dbRead).workItemLink.findMany({
       where: { fromId: workItemId, kind: 'is_blocked_by', toItem: { archivedAt: null } },
       select: {
-        toItem: { select: { id: true, status: true, projectId: true, sessionBranch: true } },
+        toItem: {
+          select: { id: true, status: true, projectId: true, sessionBranch: true, parentId: true },
+        },
       },
     });
     return rows.map((r) => ({
@@ -271,6 +279,7 @@ export const workItemLinkRepository = {
       status: r.toItem.status,
       projectId: r.toItem.projectId,
       sessionBranch: r.toItem.sessionBranch,
+      parentId: r.toItem.parentId,
     }));
   },
 

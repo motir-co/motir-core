@@ -424,6 +424,58 @@ describe('RAISE — the CLI’s dispatch-run routes (§2)', () => {
     expect(await gatesOf(waiting.id)).toHaveLength(0);
   });
 
+  it('a LATER run raises it for a blocker an earlier run left Implemented in an open PR; none without the PR (MOTIR-13016)', async () => {
+    const story = await workItemsService.createWorkItem(
+      { projectId: fx().projectId, kind: 'story', title: 'The story' },
+      fx().ctx,
+    );
+    const child = (title: string) =>
+      workItemsService.createWorkItem(
+        { projectId: fx().projectId, kind: 'subtask', parentId: story.id, title, type: 'code' },
+        fx().ctx,
+      );
+    const withPr = await child('Built, in the story PR');
+    const bare = await child('Implemented, no PR');
+    const manual = await manualCard();
+    const waiting = await manualCard();
+    for (const [from, to] of [
+      [manual, withPr],
+      [waiting, bare],
+    ] as const) {
+      await workItemsService.linkWorkItems(
+        { fromId: from.id, toId: to.id, kind: 'is_blocked_by' },
+        fx().ctx,
+      );
+    }
+    for (const id of [withPr.id, bare.id]) {
+      await workItemsService.updateStatus(id, 'in_progress', fx().ctx);
+      await workItemsService.updateStatus(id, 'implemented', fx().ctx);
+    }
+    // A parent run links the story's pull request to the PARENT, never to a child.
+    const repo = await connectRepairRepo(fx(), 'story-pr-repo');
+    await deliveredPr(fx(), story.id, repo, { headRef: 'story/run' });
+
+    // A fresh run: neither sibling is one of ITS legs, so only the open PR counts.
+    const runId = await openedRun(
+      [manual, waiting].map((c) => ({ key: c.identifier, disposition: 'queued' })),
+      'auto',
+    );
+    const skip = (key: string) => ({
+      kind: 'card_skipped',
+      workItemKey: key,
+      disposition: 'skipped',
+      skipReason: 'needs_human',
+    });
+    expect((await appendEvents(runId, [skip(manual.identifier)])).status).toBe(200);
+    expect((await gatesOf(manual.id)).map((g) => g.state)).toEqual(['awaiting']);
+
+    // The same status on a story with no open pull request is not enough — and a parent
+    // with a delivery does not cover a blocker whose status is not Implemented.
+    await adminDb.workItem.update({ where: { id: bare.id }, data: { status: 'in_progress' } });
+    expect((await appendEvents(runId, [skip(waiting.identifier)])).status).toBe(200);
+    expect(await gatesOf(waiting.id)).toHaveLength(0);
+  });
+
   it('a Done card, a card that is not manual, and any other skip reason raise none', async () => {
     const finished = await manualCard();
     await workItemsService.updateStatus(finished.id, 'in_progress', fx().ctx);
