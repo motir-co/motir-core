@@ -22,6 +22,7 @@ vi.mock('@/lib/ai/motirAiClient', async (importOriginal) => ({
 }));
 
 const { planSessionResumeService } = await import('@/lib/services/planSessionResumeService');
+const { planSessionDiscardService } = await import('@/lib/services/planSessionDiscardService');
 const { planChangeSessionsService } = await import('@/lib/services/planChangeSessionsService');
 
 // Bug MOTIR-8127 — the generating-plan poll's conditional read, and THE AUDIT that makes it safe.
@@ -267,6 +268,39 @@ const DOORS: Door[] = [
         workspaceId: fx.workspaceId,
         endedById: fx.ctx.userId,
       });
+    },
+  },
+  {
+    // A person discarding a FAILED walk (Bug MOTIR-13020): the session ends and the generating
+    // plan it was writing is declined, so a poll must learn the plan is decided.
+    name: 'planSessionDiscardService.discard',
+    before: async ({ fx, planId }) => {
+      const session = await adminDb.planChangeSession.create({
+        data: {
+          workspaceId: fx.workspaceId,
+          projectId: fx.projectId,
+          createdById: fx.ctx.userId,
+          scopeKey: '',
+          targetKeys: [],
+          lastJobId: 'job-failed',
+          failedAt: new Date(),
+          failedJobId: 'job-failed',
+          failureReason: 'internal',
+        },
+      });
+      await adminDb.plan.update({ where: { id: planId }, data: { sessionId: session.id } });
+    },
+    run: async ({ fx, planId }) => {
+      const plan = await adminDb.plan.findUniqueOrThrow({ where: { id: planId } });
+      return planSessionDiscardService.discard(
+        {
+          userId: fx.ctx.userId,
+          workspaceId: fx.workspaceId,
+          projectId: fx.projectId,
+          project: fx.project,
+        },
+        plan.sessionId!,
+      );
     },
   },
   {
