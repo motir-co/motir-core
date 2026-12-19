@@ -9611,7 +9611,7 @@
       "subRunning": "Der Code wird gelesen, damit der Plan darauf aufbauen kann",
       "chipQueued": "Eingereiht",
       "chipRunning": "In Arbeit",
-      "exit": "Sie können dies schließen und später zurückkehren – es läuft ohne Sie weiter.",
+      "exit": "Sie können dieses Fenster schließen. Die Indexierung läuft ohne Sie weiter – öffnen Sie „Mit KI planen“ einfach wieder, wann Sie möchten.",
       "failedTitle": "{repos} konnte nicht indexiert werden",
       "failedSub": "Nichts ist verloren – wir können es erneut versuchen oder ohne den Code planen",
       "retry": "Erneut versuchen",

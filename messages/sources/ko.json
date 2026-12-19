@@ -7643,7 +7643,7 @@
   "planningWorkspace.indexing.subRunning": "Reading the code so the plan can start from it",
   "planningWorkspace.indexing.chipQueued": "Queued",
   "planningWorkspace.indexing.chipRunning": "In progress",
-  "planningWorkspace.indexing.exit": "You can close this and come back — it keeps going without you.",
+  "planningWorkspace.indexing.exit": "You can close this window. Indexing keeps going without you — open Plan with AI again whenever you like.",
   "planningWorkspace.indexing.failedTitle": "I couldn't index {repos}",
   "planningWorkspace.indexing.failedSub": "Nothing is lost — we can try again, or plan without the code",
   "planningWorkspace.indexing.retry": "Try again",

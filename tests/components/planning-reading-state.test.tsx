@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { renderWithIntl as render } from '../helpers/renderWithIntl';
 import {
   PlanningReadingState,
@@ -47,7 +47,7 @@ afterEach(cleanup);
 
 describe('AC1 · it NAMES what it is reading', () => {
   it('names every connected repository and the committed work-item count', () => {
-    render(<PlanningReadingState substrate={RICH} />);
+    render(<PlanningReadingState substrate={RICH} onClose={() => {}} />);
     expect(screen.getByText('acme/widgets')).toBeTruthy();
     expect(screen.getByText('acme/widgets-api')).toBeTruthy();
     expect(screen.getByText('214 work items')).toBeTruthy();
@@ -64,6 +64,7 @@ describe('AC1 · it NAMES what it is reading', () => {
           repositories: [{ ref: 'acme/widgets', indexed: false }],
           repositoryConnected: true,
         })}
+        onClose={() => {}}
       />,
     );
     expect(screen.getByText('acme/widgets')).toBeTruthy();
@@ -81,6 +82,7 @@ describe('AC1 · it NAMES what it is reading', () => {
           repositoryConnected: true,
           repositoryIndexed: true,
         })}
+        onClose={() => {}}
       />,
     );
     expect(screen.getByText('acme/widgets')).toBeTruthy();
@@ -91,7 +93,7 @@ describe('AC1 · it NAMES what it is reading', () => {
 
 describe('AC2 · the THIN substrate is a SENTENCE, never an empty list', () => {
   it('says what is here, and says it is normal', () => {
-    render(<PlanningReadingState substrate={substrate()} />);
+    render(<PlanningReadingState substrate={substrate()} onClose={() => {}} />);
     // A different heading, because there is nothing to read.
     expect(screen.getByRole('heading', { name: 'Having a look at your project' })).toBeTruthy();
     expect(screen.getByText(/no repository connected here yet, and no work items/i)).toBeTruthy();
@@ -103,7 +105,9 @@ describe('AC2 · the THIN substrate is a SENTENCE, never an empty list', () => {
     // Three rows with `none` beside each is a report card, handed to a user in
     // the seconds before they are moved somewhere — which turns the move into a
     // verdict on them.
-    const { container } = render(<PlanningReadingState substrate={substrate()} />);
+    const { container } = render(
+      <PlanningReadingState substrate={substrate()} onClose={() => {}} />,
+    );
     expect(container.querySelector('ul')).toBeNull();
     expect(container.querySelector('li')).toBeNull();
     expect(screen.queryByText('Reading')).toBeNull();
@@ -129,6 +133,7 @@ describe('AC7 · the CAP is drawn honestly, in BOTH directions at the boundary',
           itemCount: ONBOARDING_SUBSTRATE_ITEM_CAP,
           itemCountTruncated: true,
         })}
+        onClose={() => {}}
       />,
     );
     expect(screen.getByText('200+ work items')).toBeTruthy();
@@ -147,6 +152,7 @@ describe('AC7 · the CAP is drawn honestly, in BOTH directions at the boundary',
           itemCount: ONBOARDING_SUBSTRATE_ITEM_CAP,
           itemCountTruncated: false,
         })}
+        onClose={() => {}}
       />,
     );
     expect(screen.getByText('200 work items')).toBeTruthy();
@@ -161,7 +167,7 @@ describe('it is a STATEMENT OF ACTIVITY, not a progress bar', () => {
     // A bar has a track, a fill and therefore a claim about how far along it is,
     // and it would have to keep that claim while a model call sits in the middle
     // of it.
-    const { container } = render(<PlanningReadingState substrate={RICH} />);
+    const { container } = render(<PlanningReadingState substrate={RICH} onClose={() => {}} />);
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(container.querySelector('progress')).toBeNull();
     expect(container.querySelector('[role="meter"]')).toBeNull();
@@ -169,12 +175,12 @@ describe('it is a STATEMENT OF ACTIVITY, not a progress bar', () => {
   });
 
   it('announces POLITELY — what changes here is a statement', () => {
-    const { container } = render(<PlanningReadingState substrate={RICH} />);
+    const { container } = render(<PlanningReadingState substrate={RICH} onClose={() => {}} />);
     expect(container.querySelector('[aria-live="polite"]')).toBeTruthy();
   });
 
   it('promises only what is true', () => {
-    render(<PlanningReadingState substrate={RICH} />);
+    render(<PlanningReadingState substrate={RICH} onClose={() => {}} />);
     expect(screen.getByText('This usually takes a few seconds.')).toBeTruthy();
   });
 });
@@ -222,5 +228,23 @@ describe('AC3 · it composes the design’s tokens, and invents no colour or sha
     // sub-line sits on exactly that surface.
     expect(src).not.toMatch(/--el-text-muted/);
     expect(src).not.toMatch(/--el-text-faint/);
+  });
+});
+
+describe('THE EXIT — a visible Close while Motir reads the project (MOTIR-12923)', () => {
+  it('shows Close first in the tab order, and pressing it calls onClose', () => {
+    const onClose = vi.fn();
+    render(<PlanningReadingState substrate={RICH} onClose={onClose} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]!.textContent).toContain('Close');
+    expect(screen.getByText('Esc')).toBeTruthy();
+    fireEvent.click(buttons[0]!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows it for the thin substrate too', () => {
+    render(<PlanningReadingState substrate={substrate()} onClose={() => {}} />);
+    expect(screen.getByTestId('overlay-exit')).toBeTruthy();
   });
 });

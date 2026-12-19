@@ -9611,7 +9611,7 @@
       "subRunning": "Czytanie kodu, aby plan mógł się od niego zacząć",
       "chipQueued": "W kolejce",
       "chipRunning": "W toku",
-      "exit": "Możesz to zamknąć i wrócić później — proces trwa dalej bez Ciebie.",
+      "exit": "Możesz zamknąć to okno. Indeksowanie trwa dalej bez Ciebie — otwórz „Zaplanuj z AI” ponownie, kiedy chcesz.",
       "failedTitle": "Nie udało mi się zindeksować: {repos}",
       "failedSub": "Nic nie zostało utracone — możemy spróbować ponownie albo planować bez kodu",
       "retry": "Spróbuj ponownie",

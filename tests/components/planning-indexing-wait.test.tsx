@@ -19,6 +19,7 @@ const props = {
   repositories: ['acme/widgets'],
   message: "You've connected acme/widgets but I haven't read it yet — I'm building its index now.",
   phase: 'running' as const,
+  onClose: () => {},
 };
 
 describe('TWO ELEMENTS, and neither is the other’s caption', () => {
@@ -81,7 +82,9 @@ describe('QUEUED and RUNNING differ in the tail and the sub-line, never the titl
 describe('THE EXIT — the person opened this window to plan', () => {
   it('says the work continues without them', () => {
     render(<PlanningIndexingWait {...props} />);
-    expect(screen.getByTestId('planning-indexing-exit').textContent).toContain('come back');
+    expect(screen.getByTestId('planning-indexing-exit').textContent).toContain(
+      'keeps going without you',
+    );
   });
 });
 
@@ -137,5 +140,57 @@ describe('it names EVERY repository being waited on', () => {
     const banner = screen.getByTestId('planning-indexing-banner');
     expect(banner.textContent).toContain('acme/widgets');
     expect(banner.textContent).toContain('acme/api');
+  });
+});
+
+describe('THE EXIT — a visible Close on every phase (MOTIR-12923)', () => {
+  it.each(['queued', 'running', 'failed'] as const)(
+    '%s shows Close and it calls onClose',
+    (phase) => {
+      const onClose = vi.fn();
+      render(
+        <PlanningIndexingWait
+          {...props}
+          phase={phase}
+          onClose={onClose}
+          onRetry={vi.fn()}
+          onPlanAnyway={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Close/ }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('Close is first in the tab order, before Try again and Plan anyway', () => {
+    render(
+      <PlanningIndexingWait {...props} phase="failed" onRetry={vi.fn()} onPlanAnyway={vi.fn()} />,
+    );
+    const names = screen.getAllByRole('button').map((b) => b.textContent ?? '');
+    expect(names[0]).toContain('Close');
+    expect(names[1]).toContain('Try again');
+    expect(names[2]).toContain('Plan anyway');
+  });
+
+  it('the exit sentence says what closing does, and DESCRIBES the control', () => {
+    render(<PlanningIndexingWait {...props} />);
+    const exit = screen.getByTestId('planning-indexing-exit');
+    expect(exit.textContent).toBe(
+      'You can close this window. Indexing keeps going without you — open Plan with AI again whenever you like.',
+    );
+    expect(screen.getByTestId('overlay-exit').getAttribute('aria-describedby')).toBe(exit.id);
+  });
+
+  it('a failed wait has no exit sentence, so the control describes nothing', () => {
+    render(<PlanningIndexingWait {...props} phase="failed" />);
+    expect(screen.getByTestId('overlay-exit').getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('below sm the failed banner wraps and the actions sit under the text', () => {
+    render(<PlanningIndexingWait {...props} phase="failed" />);
+    const banner = screen.getByTestId('planning-indexing-banner');
+    expect(banner.className).toContain('flex-wrap');
+    expect(banner.innerHTML).toContain('w-full');
+    expect(banner.innerHTML).toContain('sm:w-auto');
   });
 });

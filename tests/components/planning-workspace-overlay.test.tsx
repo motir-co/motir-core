@@ -803,6 +803,21 @@ describe('the READING state — what the window says while a session decides (MO
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('MOTIR-12923 · Close is on screen and Escape closes, from the reading state', async () => {
+    openAt('filter=type%3Acode&plan=project&planFrom=project');
+    mount({ substrate: rich });
+    await act(async () => {});
+
+    expect(screen.getByTestId('planning-reading-state')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('overlay-exit'));
+    expect(shallowPush).toHaveBeenCalledWith('/backlog?filter=type%3Acode');
+
+    shallowPush.mockClear();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await act(async () => {});
+    expect(shallowPush).toHaveBeenCalledWith('/backlog?filter=type%3Acode');
+  });
+
   it('an ANCHORED launch shows the reading state without waiting on the anchor read', async () => {
     // A never-onboarded project has no plan to anchor to and nothing on the
     // canvas to scope, so waiting on `fetchPlanningAnchor` would put a skeleton
@@ -849,6 +864,22 @@ describe('THE WAIT — an unindexed repository holds the window (MOTIR-4829)', (
     expect(screen.queryByTestId('host')).toBeNull();
     // …and nothing has moved.
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('MOTIR-12923 · Close is on screen and Escape closes, from the indexing wait', async () => {
+    resolveOnboardingRouting.mockResolvedValue(waitVerdict);
+    openAt('filter=type%3Acode&plan=project&planFrom=project');
+    mount({ substrate: unindexed });
+    await act(async () => {});
+
+    expect(screen.getByTestId('planning-indexing-banner')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('overlay-exit'));
+    expect(shallowPush).toHaveBeenCalledWith('/backlog?filter=type%3Acode');
+
+    shallowPush.mockClear();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await act(async () => {});
+    expect(shallowPush).toHaveBeenCalledWith('/backlog?filter=type%3Acode');
   });
 
   it('names the UNINDEXED repository, not every connected one', async () => {
