@@ -124,6 +124,24 @@ export interface LinkedPullRequestReaderAccessDto {
   invitationUrl: string | null;
 }
 
+/**
+ * How many approvals GitHub requires before a pull request may merge into its target
+ * branch (MOTIR-13012). FOUR states and no fifth, because the cards that read this must
+ * tell them apart:
+ *
+ * - `required` — the host asks for `count` (at least 1) approvals;
+ * - `none` — the host asks for NO approvals. A fact, not an absence;
+ * - `unreadable` — the host refused the read (a permission the App lacks, a branch or
+ *   repository that is gone). NOT `none`: nobody knows;
+ * - `unknown` — not read YET (a new pull request, or a repository never asked), or the
+ *   target branch is not recorded. A read is already on its way; NOT `none` either.
+ */
+export type RequiredApprovalsDto =
+  | { state: 'required'; count: number }
+  | { state: 'none' }
+  | { state: 'unreadable' }
+  | { state: 'unknown' };
+
 export interface LinkedPullRequestDto {
   /**
    * Motir's own id for the pull-request row (MOTIR-5005) — what the REMOVE
@@ -192,6 +210,13 @@ export interface LinkedPullRequestDto {
    * never a guessed `main`.
    */
   baseRef: string | null;
+  /**
+   * HOW MANY APPROVALS THE HOST REQUIRES into `baseRef` (MOTIR-13012) — cached per
+   * `(repository, branch)`, so it is read from storage and never waits on GitHub. REQUIRED,
+   * not optional: *not read yet* is its own value (`unknown`), so the producer forgetting
+   * to answer cannot read as "none required".
+   */
+  requiredApprovals: RequiredApprovalsDto;
   /**
    * The host reports this pull request CONFLICTED with its base at its current head
    * (MOTIR-5913's stored reading, read by `lib/github/mergeability.ts`'s one rule). What

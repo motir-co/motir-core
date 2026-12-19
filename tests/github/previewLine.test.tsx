@@ -126,6 +126,7 @@ describe('the row draws the line under its meta line', () => {
       githubReview: null,
       preview: p,
       readerAccess: null,
+      requiredApprovals: { state: 'unknown' },
       baseRef: 'main',
       conflicted: false,
     };

@@ -69,6 +69,7 @@ const OPEN_PR: LinkedPullRequestDto = {
   githubReview: null,
   preview: null,
   readerAccess: null,
+  requiredApprovals: { state: 'unknown' },
   baseRef: 'main',
   conflicted: false,
 };

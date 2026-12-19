@@ -112,6 +112,7 @@ import { pullRequestBaseMoved } from './definitions/pullRequestBaseMoved';
 import { productionMergeRelease } from './definitions/productionMergeRelease';
 import { productionConfigRedeploy } from './definitions/productionConfigRedeploy';
 import { releaseDeploymentStatus } from './definitions/releaseDeploymentStatus';
+import { githubBranchApprovalsRefresh } from './definitions/githubBranchApprovalsRefresh';
 import { pullRequestHeadMoved } from './definitions/pullRequestHeadMoved';
 import {
   monitorConnectionPoll,
@@ -264,6 +265,7 @@ export const jobDefinitions = [
   pullRequestBaseMoved,
   // The head-push re-read beside it (MOTIR-7063): a push onto a base already moved.
   pullRequestHeadMoved,
+  githubBranchApprovalsRefresh,
   // A merge starts a production release (Story MOTIR-9797 · MOTIR-10031).
   productionMergeRelease,
   // A production config change redeploys the live release (MOTIR-10032).

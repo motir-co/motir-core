@@ -765,6 +765,15 @@ export const githubRepoRepository = {
     return tx.githubRepo.findUnique({ where: { id } });
   },
 
+  /** One repository with the installation its host address needs (MOTIR-13012) — the
+   *  approval-requirement refresh reads the branch through that installation. */
+  async findWithInstallation(
+    id: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<(GithubRepo & { installation: GithubInstallation }) | null> {
+    return tx.githubRepo.findUnique({ where: { id }, include: { installation: true } });
+  },
+
   /** THE ORGANISATION'S whole repository inventory (Story MOTIR-4669 · MOTIR-4678)
    *  — every repo connected to `organizationId`, ACROSS every workspace of that
    *  org. This is the read the `Add repository` picker's first segment is built

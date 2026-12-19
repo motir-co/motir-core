@@ -33,6 +33,8 @@ import type {
   ReleaseContainment,
   ReleaseContainsMergeInput,
   MergeChangeRequestInput,
+  ReadRequiredApprovalsInput,
+  RequiredApprovalsRead,
   MergeChangeRequestResult,
   NormalizedDeploymentStatus,
   NormalizedMergeGroupAttempt,
@@ -483,6 +485,19 @@ export interface GitProvider {
    * entry point maps the refusal codes onto the gate's refusal union.
    */
   mergeChangeRequest?(input: MergeChangeRequestInput): Promise<MergeChangeRequestResult>;
+
+  /**
+   * READ how many approvals the host requires before a change request into `branch` may
+   * merge (MOTIR-13012) — the highest number across every kind of rule the host keeps.
+   *
+   * ⚠️ OPTIONAL, like {@link mergeChangeRequest}: a host with no such rule model (GitLab
+   * ships no merge path) does not implement it, and a caller no-ops without it.
+   *
+   * ⚠️ A REFUSAL IS AN ANSWER (`unreadable`), A NON-ANSWER THROWS
+   * (`MergeChangeRequestError`: a timeout, a throttle, an unreachable host), so a caller
+   * can keep a number it already knew through a failure instead of overwriting it.
+   */
+  readRequiredApprovals?(input: ReadRequiredApprovalsInput): Promise<RequiredApprovalsRead>;
 
   /**
    * READ whether one change request can merge into its base right now (MOTIR-5913,

@@ -52,6 +52,7 @@ function pr(over: Partial<LinkedPullRequestDto> = {}): LinkedPullRequestDto {
     githubReview: null,
     preview: preview('ready'),
     readerAccess: null,
+    requiredApprovals: { state: 'unknown' },
     baseRef: 'main',
     conflicted: false,
     ...over,
@@ -258,6 +259,7 @@ describe('the same row on the three hosts', () => {
     url: 'https://github.com/acme/shop-api/pull/88',
     preview: null,
     readerAccess: null,
+    requiredApprovals: { state: 'unknown' },
   });
 
   function snapshot() {

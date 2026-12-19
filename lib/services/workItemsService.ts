@@ -1,3 +1,8 @@
+import {
+  approvalOccasion,
+  branchApprovalKey,
+  githubBranchApprovalService,
+} from './githubBranchApprovalService';
 import { isWorkspaceOrgClosing } from '@/lib/organizations/closingGuard';
 import { designEvidenceService } from '@/lib/services/designEvidenceService';
 import { TREE_LEVEL_MAX_TAKE } from '@/lib/planning/levelCaps';
@@ -7632,7 +7637,7 @@ export const workItemsService = {
     workItemId: string,
     ctx: ServiceContext,
   ): Promise<LinkedPullRequestDto[]> {
-    const { rows, reviews, previews, projectId } = await withWorkspaceServiceContext(
+    const { rows, reviews, previews, projectId, approvals } = await withWorkspaceServiceContext(
       ctx.workspaceId,
       async (tx) => {
         const rows = await githubPullRequestRepository.listByWorkItemWithContext(workItemId, tx);
@@ -7640,8 +7645,16 @@ export const workItemsService = {
         const previews = await readPreviewsForPullRequests(rows, tx);
         const projectId =
           rows.length > 0 ? await workItemRepository.findProjectIdById(workItemId, tx) : null;
-        return { rows, reviews, previews, projectId };
+        // The STORED approval requirement of each target branch — never the host
+        // (MOTIR-13012); what is missing or stale is asked for below, after this read.
+        const approvals = await githubBranchApprovalService.readForRows(rows, tx);
+        return { rows, reviews, previews, projectId, approvals };
       },
+    );
+    await githubBranchApprovalService.requestRefreshes(
+      ctx.workspaceId,
+      approvals.due,
+      approvalOccasion(),
     );
     // The READER's access to each row's repository (MOTIR-12115), once for the card and
     // outside the row read's transaction — it reads in its own workspace contexts.
@@ -7657,6 +7670,11 @@ export const workItemsService = {
         reviews.get(row.id) ?? null,
         previews.get(previewKey(row.repoId, row.number)) ?? null,
         access.get(`${row.repo.owner}/${row.repo.name}`.toLowerCase()) ?? null,
+        row.baseRef === null
+          ? { state: 'unknown' }
+          : (approvals.byBranch.get(branchApprovalKey(row.repoId, row.baseRef)) ?? {
+              state: 'unknown',
+            }),
       ),
     );
   },

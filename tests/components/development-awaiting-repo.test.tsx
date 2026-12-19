@@ -35,6 +35,7 @@ const merged: LinkedPullRequestDto = {
   githubReview: null,
   preview: null,
   readerAccess: null,
+  requiredApprovals: { state: 'unknown' },
   baseRef: 'main',
   conflicted: false,
 };
@@ -141,6 +142,7 @@ const openPr: LinkedPullRequestDto = {
   githubReview: null,
   preview: null,
   readerAccess: null,
+  requiredApprovals: { state: 'unknown' },
   baseRef: 'main',
   conflicted: false,
 };

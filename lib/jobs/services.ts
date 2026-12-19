@@ -2,6 +2,7 @@ import { reviewBotPostService } from '@/lib/services/reviewBotPostService';
 import { dispatchRunSweepService } from '@/lib/services/dispatchRunSweepService';
 import { hostedRunService } from '@/lib/services/hostedRunService';
 import { pullRequestReconcileService } from '@/lib/services/pullRequestReconcileService';
+import { githubBranchApprovalService } from '@/lib/services/githubBranchApprovalService';
 import { githubWebhookInboxService } from '@/lib/services/githubWebhookInboxService';
 import { pullRequestAutoMergeService } from '@/lib/services/pullRequestAutoMergeService';
 import { designAutoRerunService } from '@/lib/services/designAutoRerunService';
@@ -269,6 +270,7 @@ export const jobServices = {
   // The GitHub webhook inbox (Bug MOTIR-10425): processes each delivery the webhook
   // route persisted, and the sweep that re-enqueues a lost one and prunes the rest.
   githubWebhookInbox: githubWebhookInboxService,
+  githubBranchApproval: githubBranchApprovalService,
   pullRequestAutoMerge: pullRequestAutoMergeService,
   // Motir's App bot on the pull request (Story MOTIR-10327 · MOTIR-10335).
   reviewBotPost: reviewBotPostService,

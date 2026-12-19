@@ -1829,6 +1829,7 @@ model Workspace {
   hostedApplicationExports         HostedApplicationExport[]         @relation("HostedApplicationExportWorkspace")
   hostedApplicationExportDownloads HostedApplicationExportDownload[] @relation("HostedApplicationExportDownloadWorkspace")
   hostedApplicationNotices         HostedApplicationNotice[]         @relation("HostedApplicationNoticeWorkspace")
+  githubBranchApprovalRules        GithubBranchApprovalRule[]
   hostedReleases                   HostedRelease[]
   hostedApplicationHealths         HostedApplicationHealth[]
   hostedApplicationEvents          HostedApplicationEvent[]
@@ -9060,6 +9061,7 @@ model GithubRepo {
   organization                Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   pullRequests                GithubPullRequest[]
   mergeQueueAttempts          GithubMergeQueueAttempt[]
+  branchApprovalRules         GithubBranchApprovalRule[]
   /// Metered CI runs on this repo (Story MOTIR-1775 · MOTIR-1896). SetNull, like
   /// `ProjectRepo.githubRepoId`: disconnecting the repo must not delete the
   /// record that Motir paid for its compute. The row keeps `repoOwner`/`repoName`
@@ -13588,6 +13590,57 @@ enum HostedApplicationNoticeKind {
   stopped
 
   @@map("hosted_application_notice_kind")
+}
+
+/// How many approvals GitHub requires before a pull request into ONE branch of ONE
+/// repository may merge (MOTIR-13012) — the cached answer of two reads, the branch's
+/// rulesets (`GET /rules/branches/{branch}`) and its classic branch protection
+/// (GraphQL `refUpdateRule`), the HIGHEST number of the two.
+///
+/// Keyed by `(repo_id, branch)`, so every pull request into the same branch shares one
+/// row and one read; a pull request whose target changes simply asks about the other
+/// row. Written only by `githubBranchApprovalService`, never on a page read.
+///
+/// `state` is the whole point: `none` ("GitHub requires no approvals") and `unreadable`
+/// ("the host would not or could not say") are different facts and are never one value.
+/// A row that has never been conclusively read is simply absent. A transient failure
+/// (a throttle, a timeout, a 5xx) keeps the last conclusive `state` / `required_count`
+/// and only moves `attempted_at`; a definite refusal (a permission or a vanished repo)
+/// is what writes `unreadable`.
+///
+/// RLS: `github_branch_approval_rule_active_workspace` (FOR ALL); system code writes
+/// it under `withWorkspaceServiceContext`, taking the id from the repository row.
+model GithubBranchApprovalRule {
+  id            String                        @id @default(cuid())
+  workspaceId   String                        @map("workspace_id")
+  repoId        String                        @map("repo_id")
+  /// The branch name as the pull request's `base_ref` spells it.
+  branch        String
+  state         GithubBranchApprovalState
+  /// The required number when `state` is `required`; null for `none` and `unreadable`.
+  requiredCount Int?                          @map("required_count")
+  /// When a read last ANSWERED (conclusively or by a definite refusal).
+  readAt        DateTime                      @map("read_at")
+  /// When Motir last TRIED, answered or not — what staleness is measured from, so a
+  /// host that keeps failing is not asked on every page read.
+  attemptedAt   DateTime                      @map("attempted_at")
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repo      GithubRepo @relation(fields: [repoId], references: [id], onDelete: Cascade)
+
+  @@unique([repoId, branch])
+  @@index([workspaceId])
+  @@index([attemptedAt])
+  @@map("github_branch_approval_rule")
+}
+
+/// What a `github_branch_approval_rule` row says (MOTIR-13012).
+enum GithubBranchApprovalState {
+  required
+  none
+  unreadable
+
+  @@map("github_branch_approval_state")
 }
 
 /// One release of a commit on a hosted application. A config redeploy of the

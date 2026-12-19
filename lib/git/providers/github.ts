@@ -67,6 +67,8 @@ import type {
   ChangeRequestMergeability,
   ChangeRequestMergeabilityInput,
   MergeChangeRequestInput,
+  ReadRequiredApprovalsInput,
+  RequiredApprovalsRead,
   MergeChangeRequestResult,
   MergeRefusal,
   NormalizedDeploymentStatus,
@@ -454,6 +456,110 @@ function githubMergeGraphql(
   });
 }
 
+// ── THE REQUIRED-APPROVAL READ (MOTIR-13012) ────────────────────────────────────
+// GitHub keeps the number in two places and both can apply to one branch, so it is two
+// reads and the HIGHEST answer wins:
+//   - rulesets: `GET /rules/branches/{branch}` — every active rule that applies, a
+//     `pull_request` rule carrying `required_approving_review_count` (`metadata: read`,
+//     which every App holds);
+//   - classic branch protection: GraphQL `refUpdateRule.requiredApprovingReviewCount`,
+//     because the REST read needs `administration`, which the user-facing App does not
+//     hold. It is documented as the rules enforced on the VIEWER; that it answers for an
+//     installation token is unconfirmed, so a GraphQL error or a permission refusal reads
+//     as `unreadable`, never as "none".
+
+const REQUIRED_APPROVALS_QUERY = `query($owner: String!, $name: String!, $ref: String!) {
+  repository(owner: $owner, name: $name) {
+    ref(qualifiedName: $ref) { refUpdateRule { requiredApprovingReviewCount } }
+  }
+}`;
+
+/** The highest `required_approving_review_count` over a rules answer; 0 when no
+ *  `pull_request` rule applies. */
+function rulesetApprovalCount(rules: unknown): number {
+  if (!Array.isArray(rules)) return 0;
+  let highest = 0;
+  for (const rule of rules) {
+    const entry = objectOf(rule);
+    if (entry?.['type'] !== 'pull_request') continue;
+    const count = objectOf(entry['parameters'])?.['required_approving_review_count'];
+    if (typeof count === 'number' && count > highest) highest = count;
+  }
+  return highest;
+}
+
+type ApprovalSourceRead =
+  | { kind: 'count'; count: number }
+  | { kind: 'unreadable'; reason: 'permission' | 'not_found' };
+
+/** The ruleset half. Throws only for a non-answer (`throwIfThrottled`, a 5xx). */
+async function readRulesetApprovals(
+  site: GithubCallSite,
+  repoUrl: string,
+  headers: Record<string, string>,
+  branch: string,
+): Promise<ApprovalSourceRead> {
+  const res = await githubMergeFetch(
+    site,
+    `${repoUrl}/rules/branches/${encodeURIComponent(branch)}`,
+    { method: 'GET', headers },
+  );
+  throwIfThrottled(res);
+  if (res.status === 403) return { kind: 'unreadable', reason: 'permission' };
+  if (res.status === 404) return { kind: 'unreadable', reason: 'not_found' };
+  if (!res.ok) {
+    throw new MergeChangeRequestError('github', 'unexpected_status', { status: res.status });
+  }
+  return { kind: 'count', count: rulesetApprovalCount(await res.json().catch(() => null)) };
+}
+
+/** The classic-protection half, through GraphQL. */
+async function readProtectionApprovals(
+  site: GithubCallSite,
+  headers: Record<string, string>,
+  input: ReadRequiredApprovalsInput,
+): Promise<ApprovalSourceRead> {
+  const res = await githubMergeGraphql(site, headers, REQUIRED_APPROVALS_QUERY, {
+    owner: input.owner,
+    name: input.name,
+    ref: `refs/heads/${input.branch}`,
+  });
+  throwIfThrottled(res);
+  if (res.status === 401 || res.status === 403) return { kind: 'unreadable', reason: 'permission' };
+  if (!res.ok) {
+    throw new MergeChangeRequestError('github', 'unexpected_status', { status: res.status });
+  }
+  const body = await mergeBodyOf(res);
+  const errors = body?.['errors'];
+  if (Array.isArray(errors) && errors.length > 0) {
+    const types = errors.map((e) => objectOf(e)?.['type']);
+    if (types.includes('RATE_LIMITED')) {
+      throw new MergeChangeRequestError('github', 'rate_limited', { status: 200 });
+    }
+    return {
+      kind: 'unreadable',
+      reason: types.includes('NOT_FOUND') ? 'not_found' : 'permission',
+    };
+  }
+  const repository = objectOf(objectOf(body?.['data'])?.['repository']);
+  if (!repository) return { kind: 'unreadable', reason: 'not_found' };
+  const rule = objectOf(objectOf(repository['ref'])?.['refUpdateRule']);
+  const count = rule?.['requiredApprovingReviewCount'];
+  // No rule enforced on this branch for the reader: the host's own answer for "none".
+  return { kind: 'count', count: typeof count === 'number' ? count : 0 };
+}
+
+/** Both halves, and the highest number wins; one half that cannot be read makes the whole
+ *  `unreadable`, because the unread half may hold the higher number. */
+function combineApprovalReads(reads: readonly ApprovalSourceRead[]): RequiredApprovalsRead {
+  let highest = 0;
+  for (const read of reads) {
+    if (read.kind === 'unreadable') return { outcome: 'unreadable', reason: read.reason };
+    if (read.count > highest) highest = read.count;
+  }
+  return highest > 0 ? { outcome: 'required', count: highest } : { outcome: 'none' };
+}
+
 /**
  * ENQUEUE a pull request onto its base branch's merge queue (MOTIR-5516) with
  * `enqueuePullRequest`, pinned to the head the decision saw (`expectedHeadOid`), and
@@ -743,6 +849,21 @@ export const githubProvider: GitProvider = {
     const location = res.headers.get('location');
     if (!location) throw new RepoTarballUrlMissingLocationError(res.status);
     return location;
+  },
+
+  /**
+   * READ how many approvals GitHub requires into one branch (MOTIR-13012) — rulesets and
+   * classic branch protection, the highest number winning. Both reads share ONE
+   * installation token and are bounded like a merge call. See the block above
+   * {@link readRulesetApprovals} for what each half reads and why.
+   */
+  async readRequiredApprovals(input: ReadRequiredApprovalsInput): Promise<RequiredApprovalsRead> {
+    const { repoUrl, headers, site } = await githubMergeContext(input, 'branchApprovalRequirement');
+    const ruleset = await readRulesetApprovals(site, repoUrl, headers, input.branch);
+    // A ruleset half that is refused already decides the answer: skip the second call.
+    if (ruleset.kind === 'unreadable') return combineApprovalReads([ruleset]);
+    const protection = await readProtectionApprovals(site, headers, input);
+    return combineApprovalReads([ruleset, protection]);
   },
 
   /**
