@@ -18174,12 +18174,24 @@
       "badge": {
         "reviewed": "리뷰됨",
         "reviewedName": "현재 커밋에서 에이전트가 리뷰함",
+        "namePeople": "{count, plural, other {현재 커밋에서 GitHub의 #명이 리뷰함}}",
+        "nameBoth": "{count, plural, other {현재 커밋에서 에이전트와 GitHub의 #명이 리뷰함}}",
         "card": {
           "hosted": "Motir 에이전트가 리뷰함",
           "own": "{name}의 에이전트가 리뷰함",
           "harness": "{harness} · {model}",
           "commits": "리뷰한 커밋",
-          "link": "발견 사항 및 체크리스트"
+          "link": "발견 사항 및 체크리스트",
+          "peopleHeading": "{count, plural, other {GitHub에서 #명이 승인}}",
+          "approver": "@{login} · {when}",
+          "list": "{pr}의 승인",
+          "requiredMet": "{given, plural, other {승인 #개}} · 필요 {required}개",
+          "requiredPending": "필요 {required}개 중 {given}개 · {missing}개 더 필요",
+          "requiredNone": "여기서는 GitHub가 승인을 요구하지 않음",
+          "requiredUnknown": "필요한 승인 수를 GitHub에서 읽을 수 없음",
+          "stillNeeds": "{count, plural, other {GitHub가 풀 리퀘스트 #개에서 아직 승인을 요구함}}",
+          "noApprovals": "아직 승인 없음",
+          "source": "필요한 수는 GitHub의 저장소 설정 그대로입니다."
         }
       },
       "line": {
@@ -18192,7 +18204,25 @@
         "dismissed": "<b>{name}이(가) 리뷰를 기각함</b> — “{reason}”",
         "notReviewed": "<b>에이전트 리뷰 없음</b>",
         "earlier": "이전 커밋에서 마지막으로 리뷰됨",
-        "github": "<b>GitHub에서 승인</b>: {logins}"
+        "githubProgress": "<b>GitHub 승인 {given}/{required}개{required, plural, other {}}</b>",
+        "githubProgressWho": "· {logins}",
+        "githubMet": "<b>GitHub에서 승인</b>: {logins} · 필요 {required}개 중 {given}개",
+        "githubMetMore": "<b>GitHub에서 승인</b>: {logins} · {given}개 승인, 필요 {required}개",
+        "githubNone": "<b>GitHub가 승인을 요구하지 않음</b>",
+        "githubNoneGiven": "<b>GitHub에서 승인</b>: {logins} · 필요 없음",
+        "githubUnknown": "<b>필요한 승인 수를 알 수 없음</b> · GitHub에서 읽을 수 없음",
+        "githubUnknownGiven": "<b>GitHub에서 승인</b>: {logins} · 필요한 승인 수를 읽을 수 없음",
+        "githubPrs": "<b>풀 리퀘스트 {total}개 중 {approved}개가 GitHub에서 승인됨</b>",
+        "githubPrsNeeds": "· {pr}에 {missing}개{missing, plural, other { 더 필요}}",
+        "githubPrsOthers": "그 외 {count, plural, other {풀 리퀘스트 #개}}",
+        "githubPrsWho": "· {logins}",
+        "namesMore": "{logins} 외 {count, plural, other {#명}}",
+        "peopleLabel": "GitHub 승인"
+      },
+      "pr": {
+        "approvals": "{given}/{required}",
+        "approvalsNone": "필요 없음",
+        "approvalsUnknown": "알 수 없음"
       },
       "view": {
         "title": "발견 사항 및 체크리스트",

@@ -18180,12 +18180,24 @@
       "badge": {
         "reviewed": "Geprüft",
         "reviewedName": "Von einem Agenten bei den aktuellen Commits geprüft",
+        "namePeople": "{count, plural, one {Von einer Person auf GitHub bei den aktuellen Commits geprüft} other {Von # Personen auf GitHub bei den aktuellen Commits geprüft}}",
+        "nameBoth": "{count, plural, one {Von einem Agenten und einer Person auf GitHub bei den aktuellen Commits geprüft} other {Von einem Agenten und # Personen auf GitHub bei den aktuellen Commits geprüft}}",
         "card": {
           "hosted": "Geprüft vom Motir-Agenten",
           "own": "Geprüft vom eigenen Agenten von {name}",
           "harness": "{harness} · {model}",
           "commits": "Bei diesen Commits",
-          "link": "Befunde und Checkliste"
+          "link": "Befunde und Checkliste",
+          "peopleHeading": "{count, plural, one {Auf GitHub von einer Person genehmigt} other {Auf GitHub von # Personen genehmigt}}",
+          "approver": "@{login} · {when}",
+          "list": "Genehmigungen für {pr}",
+          "requiredMet": "{given, plural, one {# Genehmigung} other {# Genehmigungen}} · {required} erforderlich",
+          "requiredPending": "{given} von {required} erforderlich · es fehlen noch {missing}",
+          "requiredNone": "GitHub verlangt hier keine Genehmigungen",
+          "requiredUnknown": "Die erforderliche Anzahl konnte nicht von GitHub gelesen werden",
+          "stillNeeds": "{count, plural, one {GitHub verlangt noch Genehmigungen für # Pull Request} other {GitHub verlangt noch Genehmigungen für # Pull Requests}}",
+          "noApprovals": "Noch keine Genehmigungen",
+          "source": "Die erforderliche Anzahl ist die eigene Einstellung von GitHub für das Repository."
         }
       },
       "line": {
@@ -18198,7 +18210,25 @@
         "dismissed": "<b>Review verworfen von {name}</b> — „{reason}“",
         "notReviewed": "<b>Nicht von einem Agenten geprüft</b>",
         "earlier": "Zuletzt bei einem früheren Commit geprüft",
-        "github": "<b>Auf GitHub genehmigt</b> von {logins}"
+        "githubProgress": "<b>{given} von {required} {required, plural, one {Genehmigung} other {Genehmigungen}} auf GitHub</b>",
+        "githubProgressWho": "· {logins}",
+        "githubMet": "<b>Auf GitHub genehmigt</b> von {logins} · {given} von {required} erforderlich",
+        "githubMetMore": "<b>Auf GitHub genehmigt</b> von {logins} · {given} erteilt, {required} erforderlich",
+        "githubNone": "<b>GitHub verlangt keine Genehmigungen</b>",
+        "githubNoneGiven": "<b>Auf GitHub genehmigt</b> von {logins} · keine erforderlich",
+        "githubUnknown": "<b>Erforderliche Genehmigungen unbekannt</b> · konnten nicht von GitHub gelesen werden",
+        "githubUnknownGiven": "<b>Auf GitHub genehmigt</b> von {logins} · erforderliche Anzahl konnte nicht gelesen werden",
+        "githubPrs": "<b>{approved} von {total} Pull Requests auf GitHub genehmigt</b>",
+        "githubPrsNeeds": "· {pr} braucht noch {missing} {missing, plural, one {Genehmigung} other {Genehmigungen}}",
+        "githubPrsOthers": "und {count, plural, one {# weiterer Pull Request} other {# weitere Pull Requests}}",
+        "githubPrsWho": "· {logins}",
+        "namesMore": "{logins} und {count, plural, one {# weitere} other {# weitere}}",
+        "peopleLabel": "GitHub-Genehmigungen"
+      },
+      "pr": {
+        "approvals": "{given} von {required}",
+        "approvalsNone": "Keine erforderlich",
+        "approvalsUnknown": "Unbekannt"
       },
       "view": {
         "title": "Befunde und Checkliste",

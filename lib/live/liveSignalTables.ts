@@ -36,6 +36,13 @@ export const LIVE_SIGNAL_TABLES = {
     'the review of the To approve rows (reviewStateRepository.watermarkReviewsOfCards)',
   github_pull_request_review:
     'the review of the To approve rows (reviewStateRepository.watermarkReviewsOfCards)',
+  // The number of approvals GitHub requires, drawn on the review line and the badge (MOTIR-13014;
+  // `20261219130000_live_signal_branch_approval_rule`).
+  github_branch_approval_rule:
+    'the review of the To approve rows (reviewStateRepository.watermarkReviewsOfCards)',
+  // A pull request moved to another target branch reads another rule (a change of `base_ref` only).
+  github_pull_request:
+    'the review of the To approve rows (reviewStateRepository.watermarkReviewsOfCards)',
 } as const satisfies Record<string, string>;
 
 export type LiveSignalTable = keyof typeof LIVE_SIGNAL_TABLES;

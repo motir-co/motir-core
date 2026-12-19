@@ -346,6 +346,8 @@ describe('the item page To fix banner (§ 43.1, § 43.3)', () => {
       reviewer: { kind: 'hosted', model: null },
       at: '2026-11-05T13:34:00Z',
       githubApprovals: [],
+      github: null,
+      reviewedByPeople: false,
       lastReviewedVersion: null,
       lastReviewedRef: null,
       command: null,

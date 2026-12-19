@@ -74,9 +74,31 @@ export interface ReviewLineDTO {
   lastReviewedRef: ReviewRecordRefDTO | null;
   /** For `not_reviewed`: `motir review <KEY>`. */
   command: string | null;
+  /**
+   * What GitHub says about the pull requests at this version — the approvals each has and the
+   * number its repository requires (MOTIR-13014; design § 36.3), so the line's GitHub segment
+   * reads *none required* apart from *could not be read*. Null with no pull request.
+   */
+  github: GithubReviewDTO | null;
+  /** People reviewed the card at this version ({@link ReviewStateDTO.reviewedByPeople}). */
+  reviewedByPeople: boolean;
 }
 
-export type GithubReviewDTO = GithubReviewState;
+/** One counting GitHub approval, with when it was given (ISO-8601). */
+export interface GithubApprovalDTO {
+  login: string;
+  at: string;
+}
+
+/** One pull request as GitHub reviewed it — the wire form of `GithubReviewMember`. */
+export type GithubReviewMemberDTO = Omit<GithubReviewState['members'][number], 'approvals'> & {
+  approvals: GithubApprovalDTO[];
+};
+
+/** {@link GithubReviewState} on the wire — its dates are ISO strings. */
+export type GithubReviewDTO = Omit<GithubReviewState, 'members'> & {
+  members: GithubReviewMemberDTO[];
+};
 
 export interface ReviewStateDTO {
   workItemId: string;
@@ -90,6 +112,12 @@ export interface ReviewStateDTO {
    * finished card. `reviewed` below stays the agent's pass.
    */
   reviewedBy: 'agent' | 'github' | null;
+  /**
+   * PEOPLE reviewed the card at the current version (MOTIR-13014; design § 36.1): every pull
+   * request has the GitHub approvals its repository requires. True beside `reviewedBy:
+   * 'agent'` when both reviewed — the badge's *both* form.
+   */
+  reviewedByPeople: boolean;
   /** For each pull request, the GitHub approvals it has and the number it requires. */
   githubReview: GithubReviewDTO | null;
   /** The Reviewed state — only at the current version, never on a Done card. */
@@ -186,7 +214,23 @@ function markerDto(marker: ReviewMarker | null): ReviewMarkerDTO | null {
   }
 }
 
-function lineDto(line: ReviewLine | null): ReviewLineDTO | null {
+function githubDto(github: GithubReviewState | null): GithubReviewDTO | null {
+  if (!github) return null;
+  return {
+    ...github,
+    members: github.members.map((m) => ({
+      ...m,
+      approvals: m.approvals.map((a) => ({ login: a.login, at: a.at.toISOString() })),
+    })),
+    reviewers: github.reviewers.map((r) => ({ ...r })),
+  };
+}
+
+function lineDto(
+  line: ReviewLine | null,
+  github: GithubReviewDTO | null,
+  reviewedByPeople: boolean,
+): ReviewLineDTO | null {
   if (!line) return null;
   return {
     value: line.value,
@@ -198,6 +242,8 @@ function lineDto(line: ReviewLine | null): ReviewLineDTO | null {
     lastReviewedVersion: line.lastReviewedVersion,
     lastReviewedRef: refDto(line.lastReviewedRef),
     command: line.command,
+    github,
+    reviewedByPeople,
   };
 }
 
@@ -212,22 +258,15 @@ export function toReviewStateDto(
   itemReviewRun: ReviewStateDTO['itemReviewRun'] = null,
   reviewOn = true,
 ): ReviewStateDTO {
+  const github = githubDto(state.githubReview);
   return {
     workItemId: card.id,
     identifier: card.identifier,
     currentVersion: state.currentVersion,
     marker: markerDto(state.marker),
     reviewedBy: state.reviewedBy,
-    githubReview: state.githubReview
-      ? {
-          ...state.githubReview,
-          members: state.githubReview.members.map((m) => ({
-            ...m,
-            approvals: m.approvals.map((a) => ({ ...a })),
-          })),
-          reviewers: state.githubReview.reviewers.map((r) => ({ ...r })),
-        }
-      : null,
+    reviewedByPeople: state.reviewedByPeople,
+    githubReview: github,
     reviewed: state.reviewed
       ? {
           reviewer: reviewerDto(state.reviewed.reviewer),
@@ -235,7 +274,7 @@ export function toReviewStateDto(
           commits: state.reviewed.commits.map((c) => ({ ...c })),
         }
       : null,
-    reviewLine: lineDto(state.reviewLine),
+    reviewLine: lineDto(state.reviewLine, github, state.reviewedByPeople),
     recordRef: refDto(state.recordRef),
     sentBack: state.sentBack,
     sentBackRecord: state.sentBackRecord
@@ -301,6 +340,42 @@ export interface CardReviewDTO {
   marker: ReviewMarkerDTO | null;
   reviewed: ReviewStateDTO['reviewed'];
   recordRef: ReviewRecordRefDTO | null;
+  /**
+   * What GitHub's reviewers add to the Reviewed badge (MOTIR-13014; design § 36.2): present
+   * only on a card that wears the badge, so a board or list carries no more per card than it
+   * did. `byPeople` is the badge's *people* half; the members are the hover card's approvals
+   * and the required number of each pull request.
+   */
+  github: CardGithubReviewDTO | null;
+}
+
+export interface CardGithubReviewDTO {
+  /** People reviewed the card at its current commits — the badge is *people* or *both*. */
+  byPeople: boolean;
+  members: GithubReviewMemberDTO[];
+}
+
+/** The three forms of the Reviewed badge (design § 36.2). */
+export type ReviewedForm = 'agent' | 'people' | 'both';
+
+/**
+ * WHICH Reviewed badge a card wears, or null for none — the ONE rule every surface reads
+ * (§ 36.1): the agent's pass is `reviewed`; people reviewing is `github.byPeople`.
+ */
+export function reviewedFormOf(
+  review: Pick<CardReviewDTO, 'reviewed' | 'github'> | null | undefined,
+): ReviewedForm | null {
+  if (!review) return null;
+  const agent = review.reviewed !== null;
+  const people = review.github?.byPeople === true;
+  if (agent && people) return 'both';
+  if (agent) return 'agent';
+  return people ? 'people' : null;
+}
+
+/** How many different people approved across the pull requests — the badge name's count. */
+export function distinctApprovers(github: Pick<CardGithubReviewDTO, 'members'>): string[] {
+  return [...new Set(github.members.flatMap((m) => m.approvals.map((a) => a.login)))];
 }
 
 /**
@@ -326,12 +401,18 @@ export type CardReviewMap = Record<string, CardReviewDTO>;
 
 /** The surfaces' slice of a review state; null when it draws nothing. */
 export function toCardReviewDto(state: ReviewStateDTO): CardReviewDTO | null {
-  if (!state.marker && !state.reviewed) return null;
+  if (!state.marker && !state.reviewed && !state.reviewedByPeople) return null;
+  const wearsBadge = state.reviewed !== null || state.reviewedByPeople;
   return {
     identifier: state.identifier,
     marker: state.marker,
     reviewed: state.reviewed,
     recordRef: state.recordRef,
+    // Only a card that wears the badge carries the approvals behind it.
+    github:
+      wearsBadge && state.githubReview
+        ? { byPeople: state.reviewedByPeople, members: state.githubReview.members }
+        : null,
   };
 }
 
@@ -417,6 +498,6 @@ export function toApprovalRowReviewDto(state: ReviewStateDTO): ApprovalRowReview
   return {
     line: state.reviewLine,
     recordRef: state.recordRef,
-    badge: card?.reviewed ? { ...card, marker: null } : null,
+    badge: card && reviewedFormOf(card) ? { ...card, marker: null } : null,
   };
 }

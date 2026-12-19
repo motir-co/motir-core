@@ -18180,12 +18180,24 @@
       "badge": {
         "reviewed": "Examiné",
         "reviewedName": "Examiné par un agent aux commits actuels",
+        "namePeople": "{count, plural, one {Examiné par une personne sur GitHub aux commits actuels} other {Examiné par # personnes sur GitHub aux commits actuels}}",
+        "nameBoth": "{count, plural, one {Examiné par un agent et une personne sur GitHub aux commits actuels} other {Examiné par un agent et # personnes sur GitHub aux commits actuels}}",
         "card": {
           "hosted": "Examiné par l’agent Motir",
           "own": "Examiné par l’agent de {name}",
           "harness": "{harness} · {model}",
           "commits": "À ces commits",
-          "link": "Constats et liste de contrôle"
+          "link": "Constats et liste de contrôle",
+          "peopleHeading": "{count, plural, one {Approuvé sur GitHub par une personne} other {Approuvé sur GitHub par # personnes}}",
+          "approver": "@{login} · {when}",
+          "list": "Approbations sur {pr}",
+          "requiredMet": "{given, plural, one {# approbation} other {# approbations}} · {required} requises",
+          "requiredPending": "{given} sur {required} requises · il en manque {missing}",
+          "requiredNone": "GitHub n’exige aucune approbation ici",
+          "requiredUnknown": "Le nombre requis n’a pas pu être lu depuis GitHub",
+          "stillNeeds": "{count, plural, one {GitHub exige encore des approbations sur # pull request} other {GitHub exige encore des approbations sur # pull requests}}",
+          "noApprovals": "Aucune approbation pour l’instant",
+          "source": "Le nombre requis est le paramètre propre à GitHub pour le dépôt."
         }
       },
       "line": {
@@ -18198,7 +18210,25 @@
         "dismissed": "<b>Revue écartée par {name}</b> — « {reason} »",
         "notReviewed": "<b>Non examiné par un agent</b>",
         "earlier": "Dernière revue à un commit antérieur",
-        "github": "<b>Approuvé sur GitHub</b> par {logins}"
+        "githubProgress": "<b>{given} sur {required} {required, plural, one {approbation} other {approbations}} sur GitHub</b>",
+        "githubProgressWho": "· {logins}",
+        "githubMet": "<b>Approuvé sur GitHub</b> par {logins} · {given} sur {required} requises",
+        "githubMetMore": "<b>Approuvé sur GitHub</b> par {logins} · {given} données, {required} requises",
+        "githubNone": "<b>GitHub n’exige aucune approbation</b>",
+        "githubNoneGiven": "<b>Approuvé sur GitHub</b> par {logins} · aucune requise",
+        "githubUnknown": "<b>Approbations requises inconnues</b> · lecture impossible depuis GitHub",
+        "githubUnknownGiven": "<b>Approuvé sur GitHub</b> par {logins} · le nombre requis n’a pas pu être lu",
+        "githubPrs": "<b>{approved} sur {total} pull requests approuvés sur GitHub</b>",
+        "githubPrsNeeds": "· {pr} a encore besoin de {missing} {missing, plural, one {approbation} other {approbations}}",
+        "githubPrsOthers": "et {count, plural, one {# autre pull request} other {# autres pull requests}}",
+        "githubPrsWho": "· {logins}",
+        "namesMore": "{logins} et {count, plural, one {# autre} other {# autres}}",
+        "peopleLabel": "Approbations GitHub"
+      },
+      "pr": {
+        "approvals": "{given} sur {required}",
+        "approvalsNone": "Aucune requise",
+        "approvalsUnknown": "Inconnu"
       },
       "view": {
         "title": "Constats et liste de contrôle",

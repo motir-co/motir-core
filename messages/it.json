@@ -18180,12 +18180,24 @@
       "badge": {
         "reviewed": "Revisionato",
         "reviewedName": "Revisionato da un agente ai commit attuali",
+        "namePeople": "{count, plural, one {Revisionato da una persona su GitHub ai commit attuali} other {Revisionato da # persone su GitHub ai commit attuali}}",
+        "nameBoth": "{count, plural, one {Revisionato da un agente e da una persona su GitHub ai commit attuali} other {Revisionato da un agente e da # persone su GitHub ai commit attuali}}",
         "card": {
           "hosted": "Revisionato dall’agente Motir",
           "own": "Revisionato dall'agente di {name}",
           "harness": "{harness} · {model}",
           "commits": "A questi commit",
-          "link": "Rilievi e checklist"
+          "link": "Rilievi e checklist",
+          "peopleHeading": "{count, plural, one {Approvato su GitHub da una persona} other {Approvato su GitHub da # persone}}",
+          "approver": "@{login} · {when}",
+          "list": "Approvazioni su {pr}",
+          "requiredMet": "{given, plural, one {# approvazione} other {# approvazioni}} · {required} richieste",
+          "requiredPending": "{given} di {required} richieste · ne mancano {missing}",
+          "requiredNone": "GitHub qui non richiede approvazioni",
+          "requiredUnknown": "Impossibile leggere da GitHub il numero richiesto",
+          "stillNeeds": "{count, plural, one {GitHub richiede ancora approvazioni su # pull request} other {GitHub richiede ancora approvazioni su # pull request}}",
+          "noApprovals": "Ancora nessuna approvazione",
+          "source": "Il numero richiesto è l'impostazione di GitHub per il repository."
         }
       },
       "line": {
@@ -18198,7 +18210,25 @@
         "dismissed": "<b>Revisione respinta da {name}</b> — «{reason}»",
         "notReviewed": "<b>Non revisionato da un agente</b>",
         "earlier": "Ultima revisione a un commit precedente",
-        "github": "<b>Approvato su GitHub</b> da {logins}"
+        "githubProgress": "<b>{given} di {required} {required, plural, one {approvazione} other {approvazioni}} su GitHub</b>",
+        "githubProgressWho": "· {logins}",
+        "githubMet": "<b>Approvato su GitHub</b> da {logins} · {given} di {required} richieste",
+        "githubMetMore": "<b>Approvato su GitHub</b> da {logins} · {given} date, {required} richieste",
+        "githubNone": "<b>GitHub non richiede approvazioni</b>",
+        "githubNoneGiven": "<b>Approvato su GitHub</b> da {logins} · nessuna richiesta",
+        "githubUnknown": "<b>Approvazioni richieste sconosciute</b> · impossibile leggerle da GitHub",
+        "githubUnknownGiven": "<b>Approvato su GitHub</b> da {logins} · impossibile leggere il numero richiesto",
+        "githubPrs": "<b>{approved} di {total} pull request approvate su GitHub</b>",
+        "githubPrsNeeds": "· {pr} ha ancora bisogno di {missing} {missing, plural, one {approvazione} other {approvazioni}}",
+        "githubPrsOthers": "e {count, plural, one {# altra pull request} other {# altre pull request}}",
+        "githubPrsWho": "· {logins}",
+        "namesMore": "{logins} e {count, plural, one {# altro} other {# altri}}",
+        "peopleLabel": "Approvazioni GitHub"
+      },
+      "pr": {
+        "approvals": "{given} di {required}",
+        "approvalsNone": "Nessuna richiesta",
+        "approvalsUnknown": "Sconosciuto"
       },
       "view": {
         "title": "Rilievi e checklist",

@@ -287,7 +287,7 @@ describe('§2 seam — delivery → row → verdict → door → status → MERG
     const byNumber = new Map(rows.map((r) => [r.number, r.githubReview]));
     // #11 was approved at its current head; #12 has no review at all. The row and the gate
     // read the same rule (`countableReviewsAtHead`), so they cannot disagree.
-    expect(byNumber.get(11)).toEqual({ state: 'approved', atCurrentHead: true });
+    expect(byNumber.get(11)).toEqual({ state: 'approved', atCurrentHead: true, approvals: 1 });
     expect(byNumber.get(12)).toBeNull();
     // ...and the gate is still awaiting, which is the same fact from the other side.
     expect((await gateOf(item.id)).state).toBe('awaiting');

@@ -38,7 +38,7 @@ beforeEach(async () => {
   writer = new Client({ connectionString: currentWorkerAdminUrl() });
   await Promise.all([listener.connect(), writer.connect()]);
   // The pull request a delivery links and a GitHub review hangs off (Bug MOTIR-10504).
-  // Neither `github_installation`, `github_repo` nor `github_pull_request` is heard, so
+  // Neither `github_installation`, `github_repo` nor an INSERT of `github_pull_request` is heard, so
   // this set-up emits nothing into the case below.
   await writer.query(
     `INSERT INTO "github_installation" ("id","installation_id","workspace_id","account_login","account_type","updated_at")
@@ -52,8 +52,8 @@ beforeEach(async () => {
     [fx.workspaceId],
   );
   await writer.query(
-    `INSERT INTO "github_pull_request" ("id","repo_id","number","state","head_ref","updated_at")
-     VALUES ('gpr-ls-1','gr-ls-1',1,'open','subtask/PROD-9001',now())`,
+    `INSERT INTO "github_pull_request" ("id","repo_id","number","state","head_ref","base_ref","updated_at")
+     VALUES ('gpr-ls-1','gr-ls-1',1,'open','subtask/PROD-9001','main',now())`,
   );
   received = [];
   listener.on('notification', (msg) => {
@@ -179,6 +179,16 @@ function rowSpecs(f: WorkItemFixture) {
       expected: signal(w, p, null),
     },
     {
+      table: 'github_branch_approval_rule',
+      id: 'gbar-ls-1',
+      insert: sql(
+        `INSERT INTO "github_branch_approval_rule" ("id","workspace_id","repo_id","branch","state","required_count","read_at","attempted_at")
+         VALUES ('gbar-ls-1',$1,'gr-ls-1','main','required',2,now(),now())`,
+        [w],
+      ),
+      expected: signal(w, p, null),
+    },
+    {
       table: 'github_pull_request_review',
       id: 'gprr-ls-1',
       insert: sql(
@@ -248,7 +258,13 @@ describe('live-signal triggers', () => {
     'hear a raw INSERT, UPDATE and DELETE on every covered table, with the right ids',
     async () => {
       const specs = rowSpecs(fx);
-      expect(specs.map((s) => s.table).sort()).toEqual(Object.keys(LIVE_SIGNAL_TABLES).sort());
+      // `github_pull_request` is heard on a change of `base_ref` alone (MOTIR-13014), so no
+      // plain INSERT / id-UPDATE / DELETE spec fits it: its own case below pins it.
+      expect(specs.map((s) => s.table).sort()).toEqual(
+        Object.keys(LIVE_SIGNAL_TABLES)
+          .filter((table) => table !== 'github_pull_request')
+          .sort(),
+      );
 
       for (const spec of specs) {
         expect(await emittedBy(spec.insert), `${spec.table} INSERT`).toEqual([spec.expected]);
@@ -354,6 +370,54 @@ describe('live-signal triggers', () => {
         `SELECT count(*)::int AS n FROM "work_item_delivery" WHERE "work_item_id" = 'wi-ls-2'`,
       );
       expect(left.rows[0].n).toBe(0);
+    },
+    DB_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'tell the cards delivering into a branch when its required-approvals rule changes, or a pull request is retargeted (MOTIR-13014)',
+    async () => {
+      const specs = rowSpecs(fx);
+      const byTable = (table: string) => specs.find((spec) => spec.table === table)!;
+      await emittedBy(byTable('work_item').insert);
+
+      // No card delivers the pull request yet: the rule reaches no row.
+      expect(await emittedBy(byTable('github_branch_approval_rule').insert)).toEqual([]);
+      await emittedBy(byTable('work_item_delivery').insert);
+
+      // A changed number, then a withdrawn rule, are heard by the delivering card's project.
+      const changed = await emittedBy(
+        sql(
+          `UPDATE "github_branch_approval_rule" SET "required_count" = 3 WHERE "id" = 'gbar-ls-1'`,
+        ),
+      );
+      expect(changed).toEqual([signal(fx.workspaceId, fx.projectId, null)]);
+      const removed = await emittedBy(
+        sql(`DELETE FROM "github_branch_approval_rule" WHERE "id" = 'gbar-ls-1'`),
+      );
+      expect(removed).toEqual([signal(fx.workspaceId, fx.projectId, null)]);
+
+      // A rule on a branch no delivered pull request targets is heard by no one.
+      const other = await emittedBy(
+        sql(
+          `INSERT INTO "github_branch_approval_rule" ("id","workspace_id","repo_id","branch","state","read_at","attempted_at")
+           VALUES ('gbar-ls-2',$1,'gr-ls-1','release','none',now(),now())`,
+          [fx.workspaceId],
+        ),
+      );
+      expect(other).toEqual([]);
+
+      // Retargeting the pull request is heard; any other edit of it is not.
+      expect(
+        await emittedBy(
+          sql(`UPDATE "github_pull_request" SET "base_ref" = 'release' WHERE "id" = 'gpr-ls-1'`),
+        ),
+      ).toEqual([signal(fx.workspaceId, fx.projectId, null)]);
+      expect(
+        await emittedBy(
+          sql(`UPDATE "github_pull_request" SET "title" = 'Renamed' WHERE "id" = 'gpr-ls-1'`),
+        ),
+      ).toEqual([]);
     },
     DB_TEST_TIMEOUT_MS,
   );

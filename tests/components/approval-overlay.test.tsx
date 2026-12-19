@@ -1471,6 +1471,8 @@ describe('the review path on a story run’s acceptance (MOTIR-10533)', () => {
     reviewer: null,
     at: null,
     githubApprovals: [],
+    github: null,
+    reviewedByPeople: false,
     lastReviewedVersion: null,
     lastReviewedRef: null,
     command: 'motir review GATE-1',

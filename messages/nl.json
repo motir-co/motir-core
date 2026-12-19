@@ -18180,12 +18180,24 @@
       "badge": {
         "reviewed": "Beoordeeld",
         "reviewedName": "Beoordeeld door een agent bij de huidige commits",
+        "namePeople": "{count, plural, one {Beoordeeld door een persoon op GitHub bij de huidige commits} other {Beoordeeld door # personen op GitHub bij de huidige commits}}",
+        "nameBoth": "{count, plural, one {Beoordeeld door een agent en een persoon op GitHub bij de huidige commits} other {Beoordeeld door een agent en # personen op GitHub bij de huidige commits}}",
         "card": {
           "hosted": "Beoordeeld door Motir-agent",
           "own": "Beoordeeld door de eigen agent van {name}",
           "harness": "{harness} · {model}",
           "commits": "Bij deze commits",
-          "link": "Bevindingen en checklist"
+          "link": "Bevindingen en checklist",
+          "peopleHeading": "{count, plural, one {Op GitHub goedgekeurd door een persoon} other {Op GitHub goedgekeurd door # personen}}",
+          "approver": "@{login} · {when}",
+          "list": "Goedkeuringen op {pr}",
+          "requiredMet": "{given, plural, one {# goedkeuring} other {# goedkeuringen}} · {required} vereist",
+          "requiredPending": "{given} van {required} vereist · nog {missing} nodig",
+          "requiredNone": "GitHub vereist hier geen goedkeuringen",
+          "requiredUnknown": "Het vereiste aantal kon niet van GitHub worden gelezen",
+          "stillNeeds": "{count, plural, one {GitHub vereist nog goedkeuringen op # pull request} other {GitHub vereist nog goedkeuringen op # pull requests}}",
+          "noApprovals": "Nog geen goedkeuringen",
+          "source": "Het vereiste aantal is de eigen instelling van GitHub voor de repository."
         }
       },
       "line": {
@@ -18198,7 +18210,25 @@
         "dismissed": "<b>Review afgewezen door {name}</b> — ‘{reason}’",
         "notReviewed": "<b>Niet beoordeeld door een agent</b>",
         "earlier": "Laatst beoordeeld bij een eerdere commit",
-        "github": "<b>Goedgekeurd op GitHub</b> door {logins}"
+        "githubProgress": "<b>{given} van {required} {required, plural, one {goedkeuring} other {goedkeuringen}} op GitHub</b>",
+        "githubProgressWho": "· {logins}",
+        "githubMet": "<b>Goedgekeurd op GitHub</b> door {logins} · {given} van {required} vereist",
+        "githubMetMore": "<b>Goedgekeurd op GitHub</b> door {logins} · {given} gegeven, {required} vereist",
+        "githubNone": "<b>GitHub vereist geen goedkeuringen</b>",
+        "githubNoneGiven": "<b>Goedgekeurd op GitHub</b> door {logins} · geen vereist",
+        "githubUnknown": "<b>Vereiste goedkeuringen onbekend</b> · kon niet van GitHub worden gelezen",
+        "githubUnknownGiven": "<b>Goedgekeurd op GitHub</b> door {logins} · vereist aantal kon niet worden gelezen",
+        "githubPrs": "<b>{approved} van {total} pull requests goedgekeurd op GitHub</b>",
+        "githubPrsNeeds": "· {pr} heeft nog {missing} {missing, plural, one {goedkeuring} other {goedkeuringen}} nodig",
+        "githubPrsOthers": "en {count, plural, one {# andere pull request} other {# andere pull requests}}",
+        "githubPrsWho": "· {logins}",
+        "namesMore": "{logins} en {count, plural, one {# andere} other {# anderen}}",
+        "peopleLabel": "GitHub-goedkeuringen"
+      },
+      "pr": {
+        "approvals": "{given} van {required}",
+        "approvalsNone": "Geen vereist",
+        "approvalsUnknown": "Onbekend"
       },
       "view": {
         "title": "Bevindingen en checklist",
