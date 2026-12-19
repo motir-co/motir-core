@@ -126,7 +126,16 @@ async function setAccess(page: Page, access: 'public' | 'members_only') {
     `/api/projects/${PROJECT_KEY}/repositories/${ids.repo}/production/access`,
     { data: { access } },
   );
-  expect(res.status(), await res.text()).toBe(200);
+  if (res.status() !== 200) {
+    // Say what the same actor sees of the row, so a refusal names its layer.
+    const list = await page.request.get(`/api/projects/${PROJECT_KEY}/repositories`);
+    const read = await page.request.get(
+      `/api/projects/${PROJECT_KEY}/repositories/${ids.repo}/production/access`,
+    );
+    throw new Error(
+      `access PUT ${res.status()} ${await res.text()} · list ${list.status()} ${(await list.text()).slice(0, 600)} · GET ${read.status()} ${await read.text()}`,
+    );
+  }
   expect(await res.json()).toMatchObject({ access });
 }
 
