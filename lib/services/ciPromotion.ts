@@ -842,10 +842,14 @@ async function settleMergesForCard(
   // The question the caller is really asking is *does this card hold an unanswered
   // merge question now*, and that is a property of the card rather than of this
   // function's history.
+  //
+  // ⚠️ THE REVIEW THAT STANDS IN FRONT OF IT COUNTS TOO (MOTIR-13013). With Review on, the
+  // card holds an `agent_review` gate instead, and approvals GitHub already holds answer
+  // it exactly as they answer the merge question's evaluation.
   await raisePullRequestApprovalGate(item, tx);
   const raisedApprovalGate = (
     await approvalGateRepository.findAwaitingByWorkItem(item.id, tx)
-  ).some((gate) => gate.kind === 'pull_request_approval');
+  ).some((gate) => gate.kind === 'pull_request_approval' || gate.kind === 'agent_review');
   return { autoMerges, raisedApprovalGate };
 }
 

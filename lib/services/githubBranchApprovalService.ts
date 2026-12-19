@@ -209,25 +209,47 @@ export const githubBranchApprovalService = {
       return 'kept';
     }
 
-    await withWorkspaceServiceContext(input.workspaceId, (tx) =>
-      githubBranchApprovalRuleRepository.upsertRead(
+    const state =
+      read.outcome === 'required' ? 'required' : read.outcome === 'none' ? 'none' : 'unreadable';
+    const requiredCount = read.outcome === 'required' ? read.count : null;
+    const changed = await withWorkspaceServiceContext(input.workspaceId, async (tx) => {
+      const before = await githubBranchApprovalRuleRepository.findByRepoAndBranch(ref, tx);
+      await githubBranchApprovalRuleRepository.upsertRead(
         {
           workspaceId: input.workspaceId,
           ...ref,
-          state:
-            read.outcome === 'required'
-              ? 'required'
-              : read.outcome === 'none'
-                ? 'none'
-                : 'unreadable',
-          requiredCount: read.outcome === 'required' ? read.count : null,
+          state,
+          requiredCount,
           readAt: now,
           attemptedAt: now,
         },
         tx,
-      ),
-    );
+      );
+      return !before || before.state !== state || before.requiredCount !== requiredCount;
+    });
+    if (changed) await githubBranchApprovalService.reevaluateReviews(input.workspaceId, ref);
     return 'refreshed';
+  },
+
+  /**
+   * THE NUMBER CHANGED (MOTIR-13013): a review gate waiting on approvals GitHub already
+   * gave may now be answered — fewer are required — and the review state follows by itself,
+   * since it reads the stored number. Run once per CHANGED branch, after its row committed;
+   * best-effort, because the sweep and the next review event evaluate again.
+   */
+  async reevaluateReviews(workspaceId: string, ref: BranchTargetRef): Promise<void> {
+    try {
+      const ids = await withWorkspaceServiceContext(workspaceId, (tx) =>
+        githubPullRequestRepository.listOpenDeliveredIdsForBranch(ref, tx),
+      );
+      // Lazy: the evaluator reads this service for the number, so a static import cycles.
+      const { evaluateForPullRequest } = await import('./pullRequestReviewSync');
+      for (const id of ids) await evaluateForPullRequest(id, workspaceId);
+    } catch (err) {
+      console.warn('[githubBranchApprovalService] re-evaluating reviews failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   },
 
   /**

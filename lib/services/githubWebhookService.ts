@@ -192,6 +192,7 @@ export type GithubWebhookResult =
       event: 'pull_request_review';
       outcome:
         | 'approved_on_github'
+        | 'review_answered_on_github'
         | 'decided_changes_requested'
         | 'pending'
         | 'no_awaiting_gate'
@@ -663,6 +664,7 @@ export const githubWebhookService = {
       const ranked = [
         'decided_changes_requested',
         'approved_on_github',
+        'review_answered_on_github',
         'superseded',
         'already_decided',
         'pending',

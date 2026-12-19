@@ -1,5 +1,6 @@
 import type {
   ReviewLine,
+  GithubReviewState,
   ReviewMarker,
   ReviewRecordRef,
   ReviewReviewer,
@@ -75,12 +76,22 @@ export interface ReviewLineDTO {
   command: string | null;
 }
 
+export type GithubReviewDTO = GithubReviewState;
+
 export interface ReviewStateDTO {
   workItemId: string;
   identifier: string;
   /** The version every answer is about; null for an empty set or an unknown head. */
   currentVersion: string | null;
   marker: ReviewMarkerDTO | null;
+  /**
+   * Who made the card reviewed at the current version (MOTIR-13013): `agent` (a passing
+   * review) or `github` (enough approvals on every pull request), else null — and null on a
+   * finished card. `reviewed` below stays the agent's pass.
+   */
+  reviewedBy: 'agent' | 'github' | null;
+  /** For each pull request, the GitHub approvals it has and the number it requires. */
+  githubReview: GithubReviewDTO | null;
   /** The Reviewed state — only at the current version, never on a Done card. */
   reviewed: {
     reviewer: ReviewReviewerDTO;
@@ -206,6 +217,17 @@ export function toReviewStateDto(
     identifier: card.identifier,
     currentVersion: state.currentVersion,
     marker: markerDto(state.marker),
+    reviewedBy: state.reviewedBy,
+    githubReview: state.githubReview
+      ? {
+          ...state.githubReview,
+          members: state.githubReview.members.map((m) => ({
+            ...m,
+            approvals: m.approvals.map((a) => ({ ...a })),
+          })),
+          reviewers: state.githubReview.reviewers.map((r) => ({ ...r })),
+        }
+      : null,
     reviewed: state.reviewed
       ? {
           reviewer: reviewerDto(state.reviewed.reviewer),

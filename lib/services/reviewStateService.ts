@@ -22,6 +22,7 @@ import {
 } from '@/lib/dto/reviewState';
 import { dispatchRunLabel } from '@/lib/howToTest/author';
 import { githubPullRequestReviewRepository } from '@/lib/repositories/githubPullRequestReviewRepository';
+import type { RequiredApprovalsDto } from '@/lib/dto/github';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import {
   reviewStateRepository,
@@ -30,6 +31,10 @@ import {
   type ReviewStatePersonRow,
 } from '@/lib/repositories/reviewStateRepository';
 import type { WorkItemDeliveryWithChecks } from '@/lib/repositories/workItemDeliveryRepository';
+import {
+  branchApprovalKey,
+  githubBranchApprovalService,
+} from '@/lib/services/githubBranchApprovalService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { workflowsService } from '@/lib/services/workflowsService';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
@@ -80,6 +85,7 @@ function groupBy<T>(rows: readonly T[], key: (row: T) => string | null): Map<str
 function setOf(
   deliveries: readonly WorkItemDeliveryWithChecks[],
   reviewsByPr: Map<string, ReviewStateMember['reviews']>,
+  requiredByBranch: ReadonlyMap<string, RequiredApprovalsDto>,
 ): { version: string | null; members: ReviewStateMember[] } {
   const members: ReviewStateMember[] = [];
   const versions: (string | null)[] = [];
@@ -104,6 +110,14 @@ function setOf(
       headSha: member.headSha,
       authorGithubUserId: delivery.pullRequest.authorGithubUserId,
       reviews: reviewsByPr.get(delivery.githubPullRequestId) ?? [],
+      // What GitHub requires into the pull request's target branch (MOTIR-13012), read from
+      // storage — never from the host. Not read yet is `unknown`, which needs one approval.
+      required:
+        delivery.pullRequest.baseRef === null
+          ? { state: 'unknown' }
+          : (requiredByBranch.get(
+              branchApprovalKey(delivery.pullRequest.repoId, delivery.pullRequest.baseRef),
+            ) ?? { state: 'unknown' }),
     });
   }
   return { version: deliverySetVersion(versions), members };
@@ -183,9 +197,31 @@ export async function readReviewStates(
   );
   const recordsByCard = groupBy(records, (r) => r.workItemId);
   const dismissalsByCard = groupBy(dismissals, (d) => d.workItemId);
+  // THE NUMBER GITHUB REQUIRES, per target branch — ONE batch read of stored rows for the
+  // whole page (`githubBranchApprovalService.readForRows`). It never asks the host, so a
+  // changed setting is followed as soon as the stored row is, with no new approval.
+  const { byBranch: requiredByBranch } = await githubBranchApprovalService.readForRows(
+    deliveries.flatMap((d) =>
+      (d.pullRequest as unknown) === null
+        ? []
+        : [
+            {
+              repoId: d.pullRequest.repoId,
+              baseRef: d.pullRequest.baseRef,
+              state: d.pullRequest.state,
+              merged: d.pullRequest.merged,
+            },
+          ],
+    ),
+    tx,
+  );
   const setByCard = new Map(
     cards.map(
-      (card) => [card.id, setOf(deliveriesByCard.get(card.id) ?? [], reviewsByPr)] as const,
+      (card) =>
+        [
+          card.id,
+          setOf(deliveriesByCard.get(card.id) ?? [], reviewsByPr, requiredByBranch),
+        ] as const,
     ),
   );
 

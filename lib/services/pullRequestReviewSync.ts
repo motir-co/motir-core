@@ -1,5 +1,11 @@
 import { DECIDED_WITHOUT_A_READER } from '@/lib/approvalGates/stamp';
 import {
+  githubReviewNote,
+  githubReviewVerdict,
+  type MemberApprovalInput,
+} from '@/lib/approvalGates/githubApprovalCount';
+import { githubBranchApprovalService, branchApprovalKey } from './githubBranchApprovalService';
+import {
   parseDeliverySetVersion,
   setVerdict,
   type CountableReview,
@@ -46,6 +52,7 @@ import { resolveRunTargetFor } from './runTarget';
 // that already exists.
 
 const KIND = 'pull_request_approval' as const;
+const REVIEW_KIND = 'agent_review' as const;
 
 /** What one gate's evaluation concluded. */
 export type ReviewEvaluationOutcome =
@@ -61,7 +68,11 @@ export type ReviewEvaluationOutcome =
   /** Every member is approved on GitHub at its current head. The approval stays recorded and
    *  nothing else happens: it neither answers the approve-and-merge question nor merges
    *  (MOTIR-13001). */
-  | 'approved_on_github';
+  | 'approved_on_github'
+  /** The card's `agent_review` gate was awaiting and enough GitHub approvals answered it
+   *  (MOTIR-13013): the review is no longer asked for at those commits, and the approve-and-
+   *  merge question is raised the way a passed review raises it. It approves nothing itself. */
+  | 'review_answered_on_github';
 
 export interface ReviewEvaluation {
   workItemId: string;
@@ -144,6 +155,113 @@ async function readGateReviewSet(
     memberPullRequestIds: pairs.map((p) => p.pullRequestId),
     bodies: new Map(rows.map((row) => [row.githubReviewId, row.body])),
   };
+}
+
+/**
+ * THE REVIEW GATE ANSWERED BY GITHUB (MOTIR-13013; `approval-gates.md` §12.2, §12.15).
+ *
+ * With the project's Review on, an awaiting `agent_review` gate asks for a review before the
+ * merge question. GitHub approval means the item is reviewed, and the repository's own
+ * required-approvals setting says when: once EVERY member of the gate's set has the number of
+ * counting approvals its repository requires, the gate is approved — under the authority
+ * `github_review`, with a note naming every reviewer — and the door raises the ordinary flow
+ * for the same version, exactly as after any passed review. The approvals may have been given
+ * before CI was green or before the review was asked for: the reviews are stored whether or
+ * not a gate exists, and this reads them when the gate does.
+ *
+ * ⚠️ IT DECIDES NOTHING ELSE. A request for changes on GitHub is `evaluateOne`'s, and an
+ * approval never merges (MOTIR-13001). A gate that is not awaiting is somebody's answer
+ * already — in particular a review agent's send-back stands until a person dismisses it.
+ */
+async function answerReviewFromGithub(
+  workItemId: string,
+  workspaceId: string,
+): Promise<ReviewEvaluation | null> {
+  const systemCtx: Ctx = { userId: '', workspaceId };
+  const read = await withWorkspaceContext(systemCtx, async (tx) => {
+    const gate = (await approvalGateRepository.findAwaitingByWorkItem(workItemId, tx)).find(
+      (row) => row.kind === REVIEW_KIND,
+    );
+    if (!gate) return null;
+    const asked = parseDeliverySetVersion(gate.subjectVersion);
+    if (asked.length === 0) return null;
+    const deliveries = await workItemDeliveryRepository.listByWorkItemWithChecks(workItemId, tx);
+    const byKey = new Map(
+      deliveries.map((d) => [`${d.repo.owner}/${d.repo.name}#${d.pullRequest.number}`, d]),
+    );
+    const matched: { member: DeliverySetMember; delivery: (typeof deliveries)[number] }[] = [];
+    for (const member of asked) {
+      const delivery = byKey.get(`${member.repo}#${member.number}`);
+      if (!delivery) return null;
+      matched.push({ member, delivery });
+    }
+    const rows = await githubPullRequestReviewRepository.listForPullRequests(
+      matched.map((m) => m.delivery.githubPullRequestId),
+      tx,
+    );
+    const { byBranch } = await githubBranchApprovalService.readForRows(
+      matched.map(({ delivery }) => ({
+        repoId: delivery.pullRequest.repoId,
+        baseRef: delivery.pullRequest.baseRef,
+        state: delivery.pullRequest.state,
+        merged: delivery.pullRequest.merged,
+      })),
+      tx,
+    );
+    const inputs: MemberApprovalInput[] = matched.map(({ member, delivery }) => ({
+      member,
+      rows: rows.filter((row) => row.githubPullRequestId === delivery.githubPullRequestId),
+      required:
+        delivery.pullRequest.baseRef === null
+          ? { state: 'unknown' }
+          : (byBranch.get(
+              branchApprovalKey(delivery.pullRequest.repoId, delivery.pullRequest.baseRef),
+            ) ?? {
+              state: 'unknown',
+            }),
+    }));
+    const verdict = githubReviewVerdict(inputs);
+    if (verdict.verdict !== 'reviewed') return { gateId: gate.id, answer: null };
+    const decider = verdict.reviewers[0]!;
+    const actors = await resolveActors(decider.reviewerGithubUserId, gate.workspaceId, tx);
+    return { gateId: gate.id, answer: { verdict, decider, actors } };
+  });
+
+  if (!read) return null;
+  if (!read.answer || !read.answer.actors) {
+    return { workItemId, gateId: read.gateId, outcome: 'pending' };
+  }
+  const { verdict, decider, actors } = read.answer;
+  const ctx: Ctx = { userId: actors.writerUserId, workspaceId };
+  try {
+    await approvalGatesService.decide(
+      {
+        gateId: read.gateId,
+        decision: 'approve',
+        // The reason a review is waved through must be given (§12.3); here it names every
+        // reviewer and the commits they approved.
+        noteMd: githubReviewNote(verdict),
+        source: 'github',
+        stamp: DECIDED_WITHOUT_A_READER,
+      },
+      ctx,
+      {
+        synced: {
+          reviewerGithubUserId: decider.reviewerGithubUserId,
+          reviewerLogin: decider.reviewerLogin,
+        },
+      },
+    );
+  } catch (err) {
+    if (err instanceof ApprovalGateAlreadyDecidedError) {
+      return { workItemId, gateId: read.gateId, outcome: 'already_decided' };
+    }
+    if (err instanceof ApprovalGateSupersededError) {
+      return { workItemId, gateId: read.gateId, outcome: 'superseded' };
+    }
+    throw err;
+  }
+  return { workItemId, gateId: read.gateId, outcome: 'review_answered_on_github' };
 }
 
 /** Who Motir records as the DECIDER, and who it writes the status AS (decisions 3 and 5). */
@@ -271,6 +389,12 @@ export async function evaluateForPullRequest(
 
   const evaluations: ReviewEvaluation[] = [];
   for (const workItemId of targets) {
+    // The review gate first: with Review on, a card waits on it, not on the merge gate.
+    const answered = await answerReviewFromGithub(workItemId, workspaceId);
+    if (answered) {
+      evaluations.push(answered);
+      continue;
+    }
     evaluations.push(await evaluateOne(workItemId, workspaceId));
   }
   return evaluations;
@@ -287,6 +411,9 @@ export async function evaluateForWorkItem(
   workItemId: string,
   workspaceId: string,
 ): Promise<ReviewEvaluation> {
+  const answered = await answerReviewFromGithub(workItemId, workspaceId);
+  // A card waiting on its review has no merge gate to evaluate, so this is its whole answer.
+  if (answered) return answered;
   return evaluateOne(workItemId, workspaceId);
 }
 

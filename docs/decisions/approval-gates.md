@@ -6344,13 +6344,78 @@ this version has passed or been overridden.
   when the review passes, the same way `settleAfterPrimaryApproval` settles a
   primary approved before its set was green. So no code merges unreviewed,
   whichever gate a person pressed.
-- **A GitHub review never decides `agent_review`.** §8's FOURTH AMENDMENT's
+- ~~**A GitHub review never decides `agent_review`.** §8's FOURTH AMENDMENT's
   review sync decides `pull_request_approval` only. A GitHub approval given
   while the agent is reviewing is RECORDED, as every review is (MOTIR-5597,
   decision 8), and it is applied to the approve-and-merge gate when a pass
   raises that gate (`evaluateAfterRaise`). A GitHub approval of a head the agent
   then sends back applies to nothing: the fix moves the head, and a review
-  counts only at the current commit.
+  counts only at the current commit.~~ **⚠️ REVERSED (MOTIR-13013, 2026-12-18,
+  DECIDED BY THE REQUESTER, Yue): a GitHub approval means the work item is
+  REVIEWED, and the repository's own required-approvals setting says when — see
+  §12.2b.** What stands from the struck text: every review is recorded whether
+  or not a gate exists, and a review counts only at the current commit.
+
+#### 12.2b GITHUB APPROVALS MAKE A WORK ITEM REVIEWED — DECIDED BY THE REQUESTER (Yue, 2026-12-18), mechanics by the planner (MOTIR-13013)
+
+_Approval on GitHub means a work item is reviewed, and the repository's own
+setting for required approvals decides when._ This reverses the struck rule
+above. §8's TENTH AMENDMENT already decided that an approval **merges nothing
+and approves nothing**; this clause decides what it **does** say: that the
+code was reviewed.
+
+- **THE RULE** (`lib/approvalGates/githubApprovalCount.ts`, one pure function
+  for the review state and for the review gate). A work item is reviewed when
+  **every pull request of its set has at least as many counting approvals as its
+  repository requires** — each pull request judged by the number of ITS target
+  branch (MOTIR-13012's `requiredApprovals`). The Review setting
+  (`Project.reviewAgentEnabled`) on or off makes no difference to whether an
+  approval counts; it decides only whether a review is **asked for** (§12.2).
+- **THE NUMBER.** `required(count)` uses the count. Where GitHub requires none
+  (`none`), the number could not be read (`unreadable`) or has not been read yet
+  (`unknown`), **one** counting approval on that pull request is enough. **No
+  approval is never enough.**
+- **WHAT COUNTS is unchanged** (`countableReviewsAtHead`, §8's FOURTH AMENDMENT
+  decision 2): each reviewer's latest review at the pull request's current head,
+  from someone who can write; a withdrawn or dismissed approval, one for an
+  older commit, and one from a reader do not count. A reviewer is one row, so
+  **several approvals from one person count once.** The item stops being reviewed
+  when a withdrawal or a new push leaves too few.
+- **THE NUMBER IS READ, NEVER STORED WITH THE ANSWER.** The review state reads the
+  stored branch rule each time, so when the requirement changes on GitHub the
+  state follows it **without a new approval**. A changed rule also re-evaluates
+  the open pull requests into that branch (`reevaluateReviews`), so a review
+  gate waiting on approvals already given is answered then.
+- **CHANGES REQUESTED WINS.** One reviewer asking for changes at a current
+  commit leaves the item not reviewed, however many others approved; the
+  changes-requested half of §8's FOURTH AMENDMENT is as it was.
+- **THE REVIEW AGENT'S SEND-BACK STANDS** over GitHub approvals. While it
+  stands the item is **not** reviewed and stays on To fix; a person **dismisses**
+  it with a reason (§12.15), and the approvals already given **count at once**,
+  because the send-back no longer matches the version. A passing agent review
+  still makes the item reviewed **on its own**, and **does not count towards**
+  the number GitHub requires.
+- **THE REVIEW STATE SAYS SO.** `ReviewState.reviewedBy` is `agent`, `github` or
+  null — the one answer to _is it reviewed, and by whom_ — and
+  `ReviewState.githubReview` gives, for each pull request, the counting
+  approvals, the number required and whether that is enough, and every
+  reviewer. `reviewed` keeps meaning the agent's pass, so the surfaces that read
+  it read what they did (showing the reviewers and the number is MOTIR-13014's).
+  A container or story reads its own set the same way; a part reviewed on
+  GitHub is reviewed as far as that part's pull requests go.
+- **WITH THE REVIEW SETTING ON, ENOUGH APPROVALS ANSWER THE REQUEST.** An
+  awaiting `agent_review` gate whose set has enough counting approvals is
+  **approved** (`approvalGatesService.decide`, `source: github`, authority
+  `github_review`), with a note that **names every reviewer**, the commits and the
+  count. It is not asked for again at those commits, and the door raises the
+  approve-and-merge question for the same version exactly as after any passed
+  review (§12.4). It merges nothing and answers nothing else. Approvals given
+  **before CI was green or before the review was asked for** count the same way:
+  the post-raise evaluation (`evaluateAfterRaise`) reads them when the gate
+  appears, and the card shows no _waiting for review_ marker meanwhile.
+- **NOT CHANGED.** Merging and approving (§8's TENTH AMENDMENT), a setting for the
+  number of reviewers (GitHub's is the only one), waiting for every person asked
+  to review, and which GitHub reviews count.
 
 **THE TRIGGER DIFF, written out** (the lesson on collapsing two approvals —
 compare the two gates' triggers before putting one in front of the other):
@@ -6391,8 +6456,10 @@ without it, on the record.
   although it is not a refusal: waving a review past is the decision that most
   needs its reason). The row then says _a person continued without the review,
   and why_ — never that the agent passed it.
-- **Nobody else.** No other door decides the kind; a GitHub review does not
-  (12.2) — and since 2026-11-04 neither does a review Motir's own bot posted
+- **Nobody else.** No other door decides the kind; ~~a GitHub review does not
+  (12.2)~~ **(⚠️ a GitHub review does, once the number its repository requires
+  is reached — §12.2b: the gate is approved under `github_review`, with every
+  reviewer named)** — and since 2026-11-04 neither does a review Motir's own bot posted
   (§8's FOURTH AMENDMENT point 2, amended). The verdict door of §12.11 is the
   agent's second door, not a third decider.
 
@@ -6675,6 +6742,12 @@ either source, with the gate on or off:
   **raises the approve-and-merge gate at the same version** through the one
   reconcile path (`reconcileGatesFor`), so the card is back on To approve. The
   review line reads _Review dismissed by <name>_ with the reason.
+- **GITHUB APPROVALS COUNT AT ONCE WHEN IT IS DISMISSED (MOTIR-13013, §12.2b).** A
+  standing send-back holds the item as not reviewed **whatever was approved on
+  GitHub**; approvals do not overrule it, a person's dismissal does. When it is
+  dismissed, the approvals already given at that version count immediately — no
+  new approval is needed — because the review state reads the reviews, not a
+  stored answer.
 - **Its counterpart is 12.3's _Continue without the review_**, which acts on an
   AWAITING `agent_review` gate. Dismiss acts on a DECIDED send-back. Neither is
   offered where the other applies.
