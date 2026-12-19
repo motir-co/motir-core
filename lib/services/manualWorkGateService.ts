@@ -4,6 +4,7 @@ import { isManualReadyItem } from '@/lib/dto/ready';
 import { isOpenBlocker } from '@/lib/workItems/blockerReadiness';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
 import { projectRepository } from '@/lib/repositories/projectRepository';
+import { workItemDeliveryRepository } from '@/lib/repositories/workItemDeliveryRepository';
 import { workItemLinkRepository } from '@/lib/repositories/workItemLinkRepository';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { workflowsRepository } from '@/lib/repositories/workflowsRepository';
@@ -51,6 +52,24 @@ const ASKED_BY_THEIR_OWN_KIND: ReadonlySet<string> = new Set(['choice', 'decisio
 /** The status a card waits in when it waits on something else first — the move that
  *  withdraws the gate as `not_ready` (§6), so a raise refuses a card standing in it. */
 const NOT_READY_STATUS_KEY = 'blocked';
+const IMPLEMENTED_STATUS_KEY = 'implemented';
+
+/**
+ * A blocker an EARLIER run built: it stands at `implemented` and its code is in an OPEN
+ * pull request — its own, or its parent's, since a parent run links the story's pull
+ * request to the parent and never to a child. It waits on a merge, not on work, so the
+ * person can start (MOTIR-13016).
+ */
+async function isImplementedAwaitingMerge(
+  blocker: { id: string; status: string; parentId: string | null },
+  tx: Prisma.TransactionClient,
+): Promise<boolean> {
+  if (blocker.status !== IMPLEMENTED_STATUS_KEY) return false;
+  for (const id of blocker.parentId ? [blocker.id, blocker.parentId] : [blocker.id]) {
+    if ((await workItemDeliveryRepository.countOpenByWorkItem(id, tx)) > 0) return true;
+  }
+  return false;
+}
 
 /** Why a raise wrote nothing — enough for a caller to log and a test to assert. */
 export type ManualWorkRaiseSkip =
@@ -174,9 +193,14 @@ export const manualWorkGateService = {
         item.workspaceId,
         tx,
       );
-      const open = blockers.some(
-        (blocker) => !committedInRun.has(blocker.id) && isOpenBlocker(blocker, terminalByProject),
-      );
+      let open = false;
+      for (const blocker of blockers) {
+        if (!isOpenBlocker(blocker, terminalByProject)) continue;
+        if (committedInRun.has(blocker.id)) continue;
+        if (await isImplementedAwaitingMerge(blocker, tx)) continue;
+        open = true;
+        break;
+      }
       if (open) {
         return skip('not_ready', item);
       }
