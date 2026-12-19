@@ -81,6 +81,60 @@ describe('the two states each render their stated accessible name', () => {
   });
 });
 
+describe('the indeterminate state (MOTIR-13025)', () => {
+  it('answers aria-checked="mixed" and says so in its name, by default and by caller', () => {
+    const { rerender } = render(
+      <Checkbox checked={false} indeterminate onChange={noop} label="A" />,
+    );
+    const box = screen.getByRole('checkbox');
+    expect(box.getAttribute('aria-checked')).toBe('mixed');
+    expect(box.getAttribute('aria-label')).toBe('A, Partly held');
+    expect(checkboxStateLabel(false, true)).toBe('Partly held');
+
+    rerender(
+      <Checkbox
+        checked={false}
+        indeterminate
+        onChange={noop}
+        label="A"
+        stateLabels={{ checked: 'all', unchecked: 'none', mixed: '2 of 3' }}
+      />,
+    );
+    expect(screen.getByRole('checkbox').getAttribute('aria-label')).toBe('A, 2 of 3');
+    // A caller with its own vocabulary and no mixed clause still gets a wording.
+    rerender(
+      <Checkbox
+        checked={false}
+        indeterminate
+        onChange={noop}
+        label="A"
+        stateLabels={{ checked: 'all', unchecked: 'none' }}
+      />,
+    );
+    expect(screen.getByRole('checkbox').getAttribute('aria-label')).toBe('A, Partly held');
+  });
+
+  it('is drawn with the accent fill and a minus, not the tick, so colour is not the only cue', () => {
+    const { container, rerender } = render(
+      <Checkbox checked={false} indeterminate onChange={noop} label="A" />,
+    );
+    const box = container.querySelector('span[aria-hidden]')!;
+    expect(box.className).toContain('bg-(--el-accent)');
+    expect(box.querySelector('path')!.getAttribute('d')).toBe('M5 12h14');
+    rerender(<Checkbox checked onChange={noop} label="A" />);
+    expect(container.querySelector('span[aria-hidden] path')!.getAttribute('d')).toBe(
+      'M20 6 9 17l-5-5',
+    );
+  });
+
+  it('a press completes the group — onChange(true) — and never clears it', () => {
+    const onChange = vi.fn();
+    render(<Checkbox checked={false} indeterminate onChange={onChange} label="A" />);
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+});
+
 describe('interaction', () => {
   it('round-trips through the CONTROLLED prop — it does not own its own state', () => {
     const onChange = vi.fn();
