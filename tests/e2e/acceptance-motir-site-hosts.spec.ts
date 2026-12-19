@@ -59,7 +59,8 @@ const BARE = `${LABEL}.${BASE}`;
 const SLUG = 'shop';
 const APP_HOST = `${SLUG}--${LABEL}.${BASE}`;
 const CUSTOMER = 'shop.customer.test';
-const PROJECT_KEY = 'ROADMAP';
+// A project identifier is 3-5 characters; a longer one is clamped, so name it as stored.
+const PROJECT_KEY = 'ROADM';
 
 const ids = { workspace: '', project: '', repo: '', application: '', release: '', appRef: '' };
 
