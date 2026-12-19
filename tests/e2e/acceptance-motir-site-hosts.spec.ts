@@ -9,6 +9,7 @@ import { workspacesService } from '@/lib/services/workspacesService';
 import { projectsService } from '@/lib/services/projectsService';
 import { projectAccessData } from '@/tests/helpers/projectAccess';
 import { seedMotirRepository } from '@/tests/helpers/motirRepository';
+import { setWorkspaceRoleFor } from '@/tests/helpers/workspaceRoleFixtures';
 
 /*
  * THE HOST CONTRACT'S motir.site WALK, ON THE MERGED STACK
@@ -51,6 +52,7 @@ test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 const PASSWORD = 'Sup3rSecret!Pass';
 const OWNER = 'hosts-owner@motir.test';
+const ADMIN = 'hosts-admin@motir.test';
 const BASE = 'motir.e2e';
 const LABEL = 'acme';
 const BARE = `${LABEL}.${BASE}`;
@@ -179,6 +181,24 @@ test.beforeAll(async () => {
   ids.workspace = workspace.id;
   ids.project = project.id;
 
+  // The project's administrator, who switches the application's access. A
+  // workspace ADMIN, never the owner, as the environment and production seeds do:
+  // the access route reads the project as that person would.
+  const admin = await usersService.createUser({
+    email: ADMIN,
+    password: PASSWORD,
+    name: 'Ana Admin',
+  });
+  await workspacesService.addMember({ userId: admin.id, workspaceId: workspace.id });
+  await adminDb.projectMembership.create({
+    data: { userId: admin.id, projectId: project.id, workspaceId: workspace.id },
+  });
+  await setWorkspaceRoleFor(admin.id, workspace.id, 'admin');
+  await adminDb.workspaceMembership.update({
+    where: { userId_workspaceId: { userId: admin.id, workspaceId: workspace.id } },
+    data: { activeProjectId: project.id },
+  });
+
   // The workspace may hold a motir.site name only with a repository Motir created.
   const repo = await seedMotirRepository({
     workspaceId: workspace.id,
@@ -255,7 +275,7 @@ test('a public application answers on the bare and the app host, with an upstrea
   acceptanceStory,
 }) => {
   acceptanceStory('MOTIR-11284');
-  await signIn(page, OWNER, PASSWORD);
+  await signIn(page, ADMIN, PASSWORD);
   await pinWorkspace(page);
 
   // The stored access starts at its migrated default.
@@ -278,7 +298,7 @@ test('a members-only application, set or left at its default, is never served an
   page,
   request,
 }) => {
-  await signIn(page, OWNER, PASSWORD);
+  await signIn(page, ADMIN, PASSWORD);
   await pinWorkspace(page);
   await setAccess(page, 'members_only');
 
