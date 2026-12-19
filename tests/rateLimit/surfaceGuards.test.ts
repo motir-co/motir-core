@@ -921,6 +921,9 @@ describe('the routes are actually WIRED to the guards', () => {
     // holds — database writes only, no model job (AMENDMENT 3, A3.3).
     'app/api/ai/plan-change/session/restart/route.ts',
     'app/api/ai/plan-change/session/route.ts',
+    // DISCARDING a failed planning session (Bug MOTIR-13020) ends it and frees its cards —
+    // database writes only, no model job.
+    'app/api/ai/plan-change/session/discard/route.ts',
     // The planner's mid-run PAUSE: reads and answers one row, and the answer
     // is a mailbox turn on a job already running — no model job (MOTIR-8007).
     'app/api/ai/plan-change/session/run-pause/route.ts',
