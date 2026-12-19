@@ -9611,7 +9611,7 @@
       "subRunning": "Lecture du code pour que le plan puisse s'en inspirer",
       "chipQueued": "En file d'attente",
       "chipRunning": "En cours",
-      "exit": "Vous pouvez fermer cette fenêtre et revenir plus tard — l'opération se poursuit sans vous.",
+      "exit": "Vous pouvez fermer cette fenêtre. L’indexation se poursuit sans vous — rouvrez « Planifier avec l’IA » quand vous voulez.",
       "failedTitle": "Je n'ai pas pu indexer {repos}",
       "failedSub": "Rien n'est perdu — nous pouvons réessayer, ou planifier sans le code",
       "retry": "Réessayer",

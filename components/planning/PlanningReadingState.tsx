@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { BookOpenText, ListTree } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { OnboardingSubstrate } from '@/lib/dto/onboardingSubstrate';
+import { PlanningWaitBar } from '@/components/planning/PlanningWaitBar';
 
 // THE READING STATE (MOTIR-4768, story MOTIR-4753) — what the plan window says
 // while a session is deciding whether this project can be planned at all.
@@ -50,6 +51,8 @@ import type { OnboardingSubstrate } from '@/lib/dto/onboardingSubstrate';
 export interface PlanningReadingStateProps {
   /** What the project already has — the values named on screen. */
   substrate: OnboardingSubstrate;
+  /** The overlay's `requestClose` — the window's one close (MOTIR-12923). */
+  onClose: () => void;
 }
 
 /**
@@ -66,82 +69,87 @@ export function substrateHasSomethingToName(substrate: OnboardingSubstrate): boo
   return substrate.repositories.length > 0 || substrate.itemCount > 0;
 }
 
-export function PlanningReadingState({ substrate }: PlanningReadingStateProps) {
+export function PlanningReadingState({ substrate, onClose }: PlanningReadingStateProps) {
   const t = useTranslations('planningWorkspace.reading');
   const rich = substrateHasSomethingToName(substrate);
 
   return (
-    <div
-      className="flex h-full w-full items-center justify-center p-(--spacing-card-padding)"
-      // A LIVE REGION, not a progress bar: what changes here is a STATEMENT, and
-      // `polite` is what announces one without interrupting.
-      aria-live="polite"
-    >
+    <div className="flex h-full w-full flex-col">
+      {/* THE EXIT (MOTIR-12923) — the window hides the dialog's own close, so
+          this screen carries the workspace's bar, first in the tab order. */}
+      <PlanningWaitBar onClose={onClose} />
       <div
-        className={cn(
-          'w-full max-w-[32.5rem] rounded-(--radius-card) border border-(--el-border)',
-          'bg-(--el-card) p-(--spacing-card-padding) shadow-(--shadow-subtle)',
-        )}
-        data-testid="planning-reading-state"
+        className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-(--spacing-card-padding)"
+        // A LIVE REGION, not a progress bar: what changes here is a STATEMENT, and
+        // `polite` is what announces one without interrupting.
+        aria-live="polite"
       >
-        <p className="text-xs font-semibold tracking-wide text-(--el-text-eyebrow) uppercase">
-          {t('eyebrow')}
-        </p>
-        <h2 className="mt-1.5 text-xl font-semibold text-(--el-text)">
-          {rich ? t('title') : t('titleThin')}
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-(--el-text-secondary)">
-          {rich ? t('lede') : t('ledeThin')}
-        </p>
+        <div
+          className={cn(
+            'w-full max-w-[32.5rem] rounded-(--radius-card) border border-(--el-border)',
+            'bg-(--el-card) p-(--spacing-card-padding) shadow-(--shadow-subtle)',
+          )}
+          data-testid="planning-reading-state"
+        >
+          <p className="text-xs font-semibold tracking-wide text-(--el-text-eyebrow) uppercase">
+            {t('eyebrow')}
+          </p>
+          <h2 className="mt-1.5 text-xl font-semibold text-(--el-text)">
+            {rich ? t('title') : t('titleThin')}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-(--el-text-secondary)">
+            {rich ? t('lede') : t('ledeThin')}
+          </p>
 
-        {/* ⚠️ THE THIN CASE RENDERS NO LIST AT ALL — not an empty one. Three rows
+          {/* ⚠️ THE THIN CASE RENDERS NO LIST AT ALL — not an empty one. Three rows
             saying `none` is a report card, handed to a user in the seconds before
             they are moved somewhere, which turns the move into a verdict on them.
             The sentence above states the same fact and carries a clause the list
             cannot: *that's normal, and it's the next thing we'll fix*. */}
-        {rich ? (
-          <ul className="mt-4 flex flex-col gap-2">
-            {substrate.repositories.map((repo) => (
-              <SourceRow
-                key={repo.ref}
-                icon={<BookOpenText className="size-3.5" aria-hidden />}
-                name={repo.ref}
-                sub={repo.indexed ? t('repoIndexed') : t('repoConnecting')}
-                chip={t('chip')}
-              />
-            ))}
-            {substrate.itemCount > 0 ? (
-              <SourceRow
-                icon={<ListTree className="size-3.5" aria-hidden />}
-                // ⚠️ `200+`, NEVER AN EXACT `200`. `itemCountTruncated` says the
-                // read STOPPED at the cap, so the count is a FLOOR — and it is
-                // the number the planner's judgement is about to rest on.
-                // Rendering it as exact would be the surface making a claim the
-                // read explicitly refused to make.
-                name={
-                  substrate.itemCountTruncated
-                    ? t('itemsCapped', { count: substrate.itemCount })
-                    : t('items', { count: substrate.itemCount })
-                }
-                sub={
-                  substrate.itemCountTruncated
-                    ? t('itemsCappedSub', { count: substrate.itemCount })
-                    : t('itemsSub')
-                }
-                chip={t('chip')}
-              />
-            ) : null}
-          </ul>
-        ) : null}
+          {rich ? (
+            <ul className="mt-4 flex flex-col gap-2">
+              {substrate.repositories.map((repo) => (
+                <SourceRow
+                  key={repo.ref}
+                  icon={<BookOpenText className="size-3.5" aria-hidden />}
+                  name={repo.ref}
+                  sub={repo.indexed ? t('repoIndexed') : t('repoConnecting')}
+                  chip={t('chip')}
+                />
+              ))}
+              {substrate.itemCount > 0 ? (
+                <SourceRow
+                  icon={<ListTree className="size-3.5" aria-hidden />}
+                  // ⚠️ `200+`, NEVER AN EXACT `200`. `itemCountTruncated` says the
+                  // read STOPPED at the cap, so the count is a FLOOR — and it is
+                  // the number the planner's judgement is about to rest on.
+                  // Rendering it as exact would be the surface making a claim the
+                  // read explicitly refused to make.
+                  name={
+                    substrate.itemCountTruncated
+                      ? t('itemsCapped', { count: substrate.itemCount })
+                      : t('items', { count: substrate.itemCount })
+                  }
+                  sub={
+                    substrate.itemCountTruncated
+                      ? t('itemsCappedSub', { count: substrate.itemCount })
+                      : t('itemsSub')
+                  }
+                  chip={t('chip')}
+                />
+              ) : null}
+            </ul>
+          ) : null}
 
-        <p className="mt-4 flex items-center gap-2 text-xs text-(--el-text-secondary)">
-          <span className="inline-flex flex-none gap-1" aria-hidden>
-            <i className="size-1.5 rounded-(--radius-badge) bg-(--el-accent)" />
-            <i className="size-1.5 rounded-(--radius-badge) bg-(--el-accent) opacity-60" />
-            <i className="size-1.5 rounded-(--radius-badge) bg-(--el-accent) opacity-30" />
-          </span>
-          {rich ? t('activity') : t('activityThin')}
-        </p>
+          <p className="mt-4 flex items-center gap-2 text-xs text-(--el-text-secondary)">
+            <span className="inline-flex flex-none gap-1" aria-hidden>
+              <i className="size-1.5 rounded-(--radius-badge) bg-(--el-accent)" />
+              <i className="size-1.5 rounded-(--radius-badge) bg-(--el-accent) opacity-60" />
+              <i className="size-1.5 rounded-(--radius-badge) bg-(--el-accent) opacity-30" />
+            </span>
+            {rich ? t('activity') : t('activityThin')}
+          </p>
+        </div>
       </div>
     </div>
   );

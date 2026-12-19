@@ -9611,7 +9611,7 @@
       "subRunning": "Lettura del codice, così il piano può partire da lì",
       "chipQueued": "In coda",
       "chipRunning": "In corso",
-      "exit": "Puoi chiudere e tornare più tardi: continua anche senza di te.",
+      "exit": "Puoi chiudere questa finestra. L’indicizzazione continua anche senza di te: riapri «Pianifica con l’AI» quando vuoi.",
       "failedTitle": "Non sono riuscito a indicizzare {repos}",
       "failedSub": "Non è andato perso nulla: possiamo riprovare oppure pianificare senza il codice",
       "retry": "Riprova",

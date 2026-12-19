@@ -9608,7 +9608,7 @@
       "subRunning": "Reading the code so the plan can start from it",
       "chipQueued": "Queued",
       "chipRunning": "In progress",
-      "exit": "You can close this and come back — it keeps going without you.",
+      "exit": "You can close this window. Indexing keeps going without you — open Plan with AI again whenever you like.",
       "failedTitle": "I couldn't index {repos}",
       "failedSub": "Nothing is lost — we can try again, or plan without the code",
       "retry": "Try again",

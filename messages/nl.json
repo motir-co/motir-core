@@ -9611,7 +9611,7 @@
       "subRunning": "De code lezen zodat het plan daarvan kan uitgaan",
       "chipQueued": "In wachtrij",
       "chipRunning": "Bezig",
-      "exit": "Je kunt dit sluiten en later terugkomen — het gaat zonder jou door.",
+      "exit": "Je kunt dit venster sluiten. Het indexeren gaat zonder jou door — open „Plannen met AI” gewoon weer wanneer je wilt.",
       "failedTitle": "Ik kon {repos} niet indexeren",
       "failedSub": "Er is niets verloren — we kunnen het opnieuw proberen, of plannen zonder de code",
       "retry": "Opnieuw proberen",

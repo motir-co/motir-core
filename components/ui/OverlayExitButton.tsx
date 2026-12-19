@@ -24,17 +24,21 @@ export function OverlayExitButton({
   label,
   escLabel,
   escHint = 'always',
+  describedBy,
 }: {
   onClose: () => void;
   label: string;
   escLabel: string;
   escHint?: 'always' | 'md';
+  /** The id of a sentence that says what closing does — read with the control. */
+  describedBy?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClose}
       data-testid="overlay-exit"
+      aria-describedby={describedBy}
       className={OVERLAY_EXIT_CONTROL}
     >
       <X className="h-4 w-4 shrink-0" aria-hidden />

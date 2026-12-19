@@ -1,9 +1,11 @@
 'use client';
 
+import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@/components/ui/Button';
+import { PlanningWaitBar } from '@/components/planning/PlanningWaitBar';
 
 // THE WINDOW SHOWS THE WAIT (Story MOTIR-4753 · MOTIR-4829) — a repository is
 // connected, its code graph does not exist yet, and Motir is building one.
@@ -54,6 +56,11 @@ export interface PlanningIndexingWaitProps {
   /** The planner's own turn. Rendered verbatim; this component writes no copy for it. */
   message: string;
   phase: IndexingWaitPhase;
+  /**
+   * The overlay's `requestClose` — the window's one close (MOTIR-12923). The bar
+   * above the banner calls it on every phase, `failed` included.
+   */
+  onClose: () => void;
   /** Re-enqueue. Present only on `failed`. */
   onRetry?: () => void;
   /**
@@ -68,6 +75,7 @@ export function PlanningIndexingWait({
   repositories,
   message,
   phase,
+  onClose,
   onRetry,
   onPlanAnyway,
 }: PlanningIndexingWaitProps) {
@@ -79,101 +87,113 @@ export function PlanningIndexingWait({
   // are where the distinction earns its keep — they are what tells somebody who
   // came back whether anything has moved.
   const named = repositories.join(', ');
+  // The exit sentence DESCRIBES the Close control (MOTIR-12923), so a screen
+  // reader hears the assurance on the control itself.
+  const exitId = useId();
 
   return (
-    <div
-      className="flex h-full w-full flex-col items-center justify-center gap-4 p-(--spacing-card-padding)"
-      aria-live="polite"
-    >
-      {/* ── THE BANNER — the STATE ─────────────────────────────────────────── */}
+    <div className="flex h-full w-full flex-col">
+      {/* THE EXIT — the dialog's own close is hidden, and this screen is drawn
+          instead of the workspace that carries the bar, so it carries one too. */}
+      <PlanningWaitBar onClose={onClose} describedBy={failed ? undefined : exitId} />
       <div
-        role="status"
-        data-testid="planning-indexing-banner"
-        data-phase={phase}
-        className={cn(
-          'flex w-full max-w-[32.5rem] items-center gap-3 rounded-(--radius-card)',
-          'px-(--spacing-control-x) py-(--spacing-control-y)',
-          failed
-            ? 'border border-(--el-danger-on-surface) bg-(--el-danger-surface)'
-            : 'border border-(--el-border-soft) bg-(--el-tint-sky)',
-        )}
+        className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-auto p-(--spacing-card-padding)"
+        aria-live="polite"
       >
-        <span className="flex-none" aria-hidden>
-          {failed ? (
-            // ⚠️ THE HUE IS IN THE GLYPH AND THE BORDER, AND THE LABEL STAYS ON
-            // `--el-text` — the composition `CLAUDE.md` prefers for a big danger
-            // label, since graphics need only 3:1. `--el-danger-text` is NOT
-            // legal here: it is the ink FOR a `--el-danger` FILL and measures
-            // 1.00–1.04:1 on a light page in all ten palettes.
-            <TriangleAlert className="size-4.5 text-(--el-danger-on-surface)" />
-          ) : (
-            <span className="inline-flex gap-1">
-              <i className="size-1.5 rounded-(--radius-badge) bg-(--el-text-secondary)" />
-              <i className="size-1.5 rounded-(--radius-badge) bg-(--el-text-secondary) opacity-60" />
-              <i className="size-1.5 rounded-(--radius-badge) bg-(--el-text-secondary) opacity-30" />
-            </span>
+        {/* ── THE BANNER — the STATE ─────────────────────────────────────────── */}
+        <div
+          role="status"
+          data-testid="planning-indexing-banner"
+          data-phase={phase}
+          className={cn(
+            // ⚠️ WRAPS BELOW `sm` (MOTIR-12924): the failed banner's two buttons took
+            // the row and cut the title to *I couldn't…*, so on a phone the actions
+            // drop under the text, indented to it. Desktop is untouched.
+            'flex w-full max-w-[32.5rem] flex-wrap items-center gap-x-3 gap-y-2 rounded-(--radius-card)',
+            'px-(--spacing-control-x) py-(--spacing-control-y)',
+            failed
+              ? 'border border-(--el-danger-on-surface) bg-(--el-danger-surface)'
+              : 'border border-(--el-border-soft) bg-(--el-tint-sky)',
           )}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span
-            className={cn(
-              'truncate text-sm font-semibold',
-              failed ? 'text-(--el-text)' : 'text-(--el-text-strong)',
+        >
+          <span className="flex-none" aria-hidden>
+            {failed ? (
+              // ⚠️ THE HUE IS IN THE GLYPH AND THE BORDER, AND THE LABEL STAYS ON
+              // `--el-text` — the composition `CLAUDE.md` prefers for a big danger
+              // label, since graphics need only 3:1. `--el-danger-text` is NOT
+              // legal here: it is the ink FOR a `--el-danger` FILL and measures
+              // 1.00–1.04:1 on a light page in all ten palettes.
+              <TriangleAlert className="size-4.5 text-(--el-danger-on-surface)" />
+            ) : (
+              <span className="inline-flex gap-1">
+                <i className="size-1.5 rounded-(--radius-badge) bg-(--el-text-secondary)" />
+                <i className="size-1.5 rounded-(--radius-badge) bg-(--el-text-secondary) opacity-60" />
+                <i className="size-1.5 rounded-(--radius-badge) bg-(--el-text-secondary) opacity-30" />
+              </span>
             )}
-          >
-            {failed ? t('failedTitle', { repos: named }) : t('title', { repos: named })}
           </span>
-          {/* `--el-text-secondary`, which clears AA on every surface in both
+          <span className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
+            <span
+              className={cn(
+                'text-sm font-semibold sm:truncate',
+                failed ? 'text-(--el-text)' : 'text-(--el-text-strong)',
+              )}
+            >
+              {failed ? t('failedTitle', { repos: named }) : t('title', { repos: named })}
+            </span>
+            {/* `--el-text-secondary`, which clears AA on every surface in both
               themes — `--el-text-muted`'s 4.54:1 was measured on the white page
               and this is a tint. */}
-          <span className="text-xs leading-snug text-(--el-text-secondary)">
-            {failed ? t('failedSub') : phase === 'queued' ? t('subQueued') : t('subRunning')}
+            <span className="text-xs leading-snug text-(--el-text-secondary)">
+              {failed ? t('failedSub') : phase === 'queued' ? t('subQueued') : t('subRunning')}
+            </span>
           </span>
-        </span>
-        {failed ? (
-          // ⚠️ TWO WAYS ONWARD, because a card whose only control is Close is the
-          // one thing the asset's *must not look like* panel forbids.
-          <span className="flex flex-none gap-2">
-            <Button size="sm" onClick={onRetry}>
-              {t('retry')}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={onPlanAnyway}>
-              {t('planAnyway')}
-            </Button>
-          </span>
-        ) : (
-          <span className="flex-none rounded-(--radius-badge) bg-(--el-tint-sky) px-(--spacing-chip-x) py-(--spacing-chip-y) text-xs font-semibold text-(--el-text-strong)">
-            {phase === 'queued' ? t('chipQueued') : t('chipRunning')}
-          </span>
-        )}
-      </div>
+          {failed ? (
+            // ⚠️ TWO WAYS ONWARD, because a card whose only control is Close is the
+            // one thing the asset's *must not look like* panel forbids.
+            <span className="flex w-full flex-none gap-2 pl-[1.875rem] sm:w-auto sm:pl-0">
+              <Button size="sm" onClick={onRetry}>
+                {t('retry')}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={onPlanAnyway}>
+                {t('planAnyway')}
+              </Button>
+            </span>
+          ) : (
+            <span className="flex-none rounded-(--radius-badge) bg-(--el-tint-sky) px-(--spacing-chip-x) py-(--spacing-chip-y) text-xs font-semibold text-(--el-text-strong)">
+              {phase === 'queued' ? t('chipQueued') : t('chipRunning')}
+            </span>
+          )}
+        </div>
 
-      {/* ── THE TURN — the REASON, in the planner's own words ───────────────── */}
-      <div
-        data-testid="planning-indexing-turn"
-        className={cn(
-          'w-full max-w-[32.5rem] rounded-(--radius-card) border border-(--el-border)',
-          'bg-(--el-card) p-(--spacing-card-padding) shadow-(--shadow-subtle)',
-        )}
-      >
-        <p className="text-xs font-semibold tracking-wide text-(--el-text-eyebrow) uppercase">
-          {t('eyebrow')}
-        </p>
-        {/* ⚠️ VERBATIM. This is the verdict's `message` — the planner speaking
+        {/* ── THE TURN — the REASON, in the planner's own words ───────────────── */}
+        <div
+          data-testid="planning-indexing-turn"
+          className={cn(
+            'w-full max-w-[32.5rem] rounded-(--radius-card) border border-(--el-border)',
+            'bg-(--el-card) p-(--spacing-card-padding) shadow-(--shadow-subtle)',
+          )}
+        >
+          <p className="text-xs font-semibold tracking-wide text-(--el-text-eyebrow) uppercase">
+            {t('eyebrow')}
+          </p>
+          {/* ⚠️ VERBATIM. This is the verdict's `message` — the planner speaking
             about a project it has just looked at — and nothing here rewrites,
             truncates or wraps it in copy of Motir's own. */}
-        <p className="mt-2 text-sm leading-relaxed text-(--el-text)">{message}</p>
-        {/* ⚠️ THE EXIT, drawn because the person opened this window to plan. The
+          <p className="mt-2 text-sm leading-relaxed text-(--el-text)">{message}</p>
+          {/* ⚠️ THE EXIT, drawn because the person opened this window to plan. The
             work continues without them, and they are told so rather than left to
             guess whether closing cancels it. */}
-        {!failed ? (
-          <p
-            className="mt-3 text-xs text-(--el-text-secondary)"
-            data-testid="planning-indexing-exit"
-          >
-            {t('exit')}
-          </p>
-        ) : null}
+          {!failed ? (
+            <p
+              className="mt-3 text-xs text-(--el-text-secondary)"
+              id={exitId}
+              data-testid="planning-indexing-exit"
+            >
+              {t('exit')}
+            </p>
+          ) : null}
+        </div>
       </div>
     </div>
   );

@@ -71,9 +71,11 @@ import {
 // `rounded-none border-0 p-0` is the EDGE-TO-EDGE composition the design
 // measured and chose over an inset (it would cost the canvas 48px in each axis
 // at every viewport, on the surface with the most canvas need); `hideClose`
-// suppresses the dialog's own corner ✕, because the host renders its Close
+// suppresses the dialog's own corner ✕, because the window renders its Close
 // top-left and two Closes in one dialog is a question the reader should never be
-// asked.
+// asked. THE HOST IS NOT THE ONLY SCREEN THAT DRAWS IT (MOTIR-12923): the reading
+// state and the indexing wait are drawn INSTEAD of the host, so each carries the
+// same bar (`PlanningWaitBar`) wired to `requestClose`.
 //
 // ⚠️ THE ORB SITS BEHIND THE SCRIM, and it needs no code. `PlanWithAIFab` is
 // `fixed … z-40`; `Dialog.Overlay` is `fixed inset-0 z-40` and is PORTALLED, so
@@ -806,6 +808,7 @@ export function PlanningWorkspaceOverlay({
             repositories={substrate.repositories.filter((r) => !r.indexed).map((r) => r.ref)}
             message={waitVerdict?.message ?? ''}
             phase={waitPhase}
+            onClose={requestClose}
             // ⚠️ RE-ENQUEUE BY RE-ASKING. The routing dispatch is what triggers a
             // first index (MOTIR-4826), so *Try again* is the same call this
             // window already makes — no second door, and no client-side opinion
@@ -843,7 +846,7 @@ export function PlanningWorkspaceOverlay({
           //
           // It comes down when the verdict lands, above: either the user is being
           // moved, or `routed === 'clear'` and this is an ordinary workspace.
-          <PlanningReadingState substrate={substrate} />
+          <PlanningReadingState substrate={substrate} onClose={requestClose} />
         ) : waitingForSeed || waitingForAnchor ? (
           <PlanningWorkspaceSkeleton />
         ) : (
