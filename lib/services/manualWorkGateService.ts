@@ -131,12 +131,18 @@ export const manualWorkGateService = {
    *
    * @param run the run that reached the card — its starter (`DispatchRun.createdById`)
    *   is who an UNASSIGNED card is assigned to.
+   * @param committedInRun ids of the cards THIS run built and settled `implemented` /
+   *   `integrated`. A parent run's code sibling is Implemented, never Done (the merge
+   *   closes it), yet the runbook reaches its manual dependent "once every blocker is
+   *   committed in this run or already done" — so such a blocker is satisfied for this
+   *   raise, though still open to every other reader of readiness (MOTIR-13016).
    */
   async raise(
     workItemId: string,
     run: { createdById: string | null },
     workspaceId: string,
     tx: Prisma.TransactionClient,
+    committedInRun: ReadonlySet<string> = new Set(),
   ): Promise<ManualWorkRaise> {
     const skip = (skipped: ManualWorkRaiseSkip, item?: WorkItem): ManualWorkRaise => ({
       raised: false,
@@ -168,7 +174,10 @@ export const manualWorkGateService = {
         item.workspaceId,
         tx,
       );
-      if (blockers.some((blocker) => isOpenBlocker(blocker, terminalByProject))) {
+      const open = blockers.some(
+        (blocker) => !committedInRun.has(blocker.id) && isOpenBlocker(blocker, terminalByProject),
+      );
+      if (open) {
         return skip('not_ready', item);
       }
     }

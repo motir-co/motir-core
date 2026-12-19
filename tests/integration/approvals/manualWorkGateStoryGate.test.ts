@@ -377,6 +377,53 @@ describe('RAISE — the CLI’s dispatch-run routes (§2)', () => {
     expect(await queueIds()).toEqual([gates[0]!.id]);
   });
 
+  it('a manual card blocked by a sibling THIS run implemented raises; one blocked by open work does not (MOTIR-13016)', async () => {
+    const built = await codedCard();
+    const other = await codedCard();
+    const manual = await manualCard();
+    const waiting = await manualCard();
+    for (const [from, to] of [
+      [manual, built],
+      [waiting, other],
+    ] as const) {
+      await workItemsService.linkWorkItems(
+        { fromId: from.id, toId: to.id, kind: 'is_blocked_by' },
+        fx().ctx,
+      );
+    }
+    await workItemsService.updateStatus(built.id, 'in_progress', fx().ctx);
+    await workItemsService.updateStatus(built.id, 'implemented', fx().ctx);
+
+    const runId = await openedRun(
+      [built, other, manual, waiting].map((c) => ({ key: c.identifier, disposition: 'queued' })),
+      'auto',
+    );
+    const settle = (key: string) => ({
+      kind: 'card_settled',
+      workItemKey: key,
+      disposition: 'implemented',
+    });
+    const skip = (key: string) => ({
+      kind: 'card_skipped',
+      workItemKey: key,
+      disposition: 'skipped',
+      skipReason: 'needs_human',
+    });
+
+    // Reported before the sibling settles: the blocker is not yet this run's build.
+    expect((await appendEvents(runId, [skip(manual.identifier)])).status).toBe(200);
+    expect(await gatesOf(manual.id)).toHaveLength(0);
+
+    // Once the run settled it Implemented, the same report raises the gate.
+    expect((await appendEvents(runId, [settle(built.identifier)])).status).toBe(200);
+    expect((await appendEvents(runId, [skip(manual.identifier)])).status).toBe(200);
+    expect((await gatesOf(manual.id)).map((g) => g.state)).toEqual(['awaiting']);
+
+    // A blocker the run never built still holds the gate back.
+    expect((await appendEvents(runId, [skip(waiting.identifier)])).status).toBe(200);
+    expect(await gatesOf(waiting.id)).toHaveLength(0);
+  });
+
   it('a Done card, a card that is not manual, and any other skip reason raise none', async () => {
     const finished = await manualCard();
     await workItemsService.updateStatus(finished.id, 'in_progress', fx().ctx);
