@@ -280,6 +280,6 @@ describe('the refusals and the races', () => {
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const rejected = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
     expect(rejected).toHaveLength(1);
-    expect(rejected[0].reason).toBeInstanceOf(PlanSessionEndedError);
+    expect(rejected[0]?.reason).toBeInstanceOf(PlanSessionEndedError);
   });
 });

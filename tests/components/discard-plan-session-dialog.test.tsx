@@ -15,7 +15,18 @@ const { DiscardPlanSessionDialog } = await import('@/components/planning/Discard
 const { PlanEditsClientError } = await import('@/lib/planning/planEditsClient');
 const t = en.workbench.planningSession.discard;
 
-const SUMMARY = { itemCount: 3, keptPlanTitle: null, hasKeptPlan: false, holdsWork: false };
+type Summary = {
+  itemCount: number;
+  keptPlanTitle: string | null;
+  hasKeptPlan: boolean;
+  holdsWork: boolean;
+};
+const SUMMARY: Summary = {
+  itemCount: 3,
+  keptPlanTitle: null,
+  hasKeptPlan: false,
+  holdsWork: false,
+};
 
 function mount(summary = SUMMARY) {
   const cbs = { onClose: vi.fn(), onDiscarded: vi.fn(), onRefusedClosed: vi.fn() };
