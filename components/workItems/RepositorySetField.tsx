@@ -5,7 +5,7 @@ import type { ComponentType } from 'react';
 import { Pill } from '@/components/ui/Pill';
 import type { RepoDelivery, RepoDeliveryState } from '@/lib/workItems/repoDelivery';
 import type { WorkItemDeliveryDto } from '@/lib/dto/github';
-import { reachedTrunk } from '@/lib/github/trunkReach';
+import { reachedTrunk } from '@/lib/workItems/trunkReach';
 import { deliverySetShortfall } from '@/lib/workItems/deliverySet';
 
 // EVERY repository a work item ships in, with each one's DELIVERY state (Story

@@ -10,7 +10,7 @@ import {
   User,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { reachedTrunk } from '@/lib/github/trunkReach';
+import { reachedTrunk } from '@/lib/workItems/trunkReach';
 import { Pill, type PillProps } from '@/components/ui/Pill';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { EmptyState } from '@/components/ui/EmptyState';
