@@ -6,6 +6,8 @@ Asset: [`build-directly-progress-and-app-page.mock.html`](./build-directly-progr
 
 ## 0. The answer in one line
 
+**Revision 3 (after review).** The progress page now uses the whole screen with no narrow centred column, and the live preview is the main part: it takes the width and height, with the stages, activity, time and credit moved into a slim rail beside it. The app page does the same: the band spans the page and the app frame fills everything under it. Panels 1 to 20 are redrawn at full width; section 4 and the app page section describe the layout.
+
 **Revision 2 (after review).** The first version was drawn without looking at how comparable builders show a build. This revision starts from that (section 14) and changes the design in five ways: a **live preview** now sits beside the progress, an **activity** list says in plain words what is being written, each finished stage shows **what it cost**, there is a **Stop build** control and a **check-in at 80% of the budget** (Keep building or Finish up), and the no-credit state covers a member who cannot top up and a free allowance that resets. Panels 19 and 20 are new; panels 1 to 10 were redrawn.
 
 Three surfaces, one flow. A **progress page** that reads as alive without a spinner (stage list, elapsed time against a stated target, a running credit figure), an **app page** whose header band carries an unremovable use-case label, the credit cost against its budget, and an expiry only where the rule allows, and **four stopped states** that each say why, what to do next, and what was already made.
@@ -44,7 +46,7 @@ The choice screen itself is drawn by its own design; Panel 0 draws only the conf
 
 ## 4. The progress page (Panels 1 to 7, 12)
 
-**Layout.** Breadcrumb, `h1`, the use-case pill and a state pill at the trailing edge, then the idea in quotes. Two columns from `lg` up: the **Stages** card (about 62%) and a stack of two cards, **Time** and **Credit cost**. Under the stack, one quiet line says the person may leave.
+**Layout (revision 3: the page fills the screen and the preview is the main part).** There is no centred column and no maximum width. The page spans the full width and height of the window. A full-width header holds the breadcrumb, the `h1`, the idea in quotes, and at the trailing edge Stop build, the use-case pill and the state pill. Under it two regions: the **preview**, which takes all the width left over and grows to the bottom of the window (never under 32rem tall), and a fixed **status rail** 24rem wide on `lg` and up, holding Time, Credit cost, the Stages with Activity, and the line saying the person may leave. Any banner (stalled, stopped, check-in) sits above the preview, inside the main region. Below `lg` the rail drops under the preview.
 
 **The seven stages, in order, always all drawn:**
 
@@ -62,7 +64,7 @@ Each stage has a marker and a one-line detail. Markers carry state by **shape an
 
 **Alive without a spinner.** Four signals, none of them a spinner: the **preview** taking shape, the elapsed time in a large mono figure that ticks, the **Activity** list whose first line starts _Now:_ and names what is being written ("Writing the Approvals screen"), and the line _Updated 4 seconds ago. Refreshes every 5 seconds_. The credit figure moves with the build, and each finished stage shows what it cost (`41 credits`), so the total is never a surprise.
 
-**The preview** (Panel 19) is a card at the top of the right column. Before the screens start (stage 5) it says _The preview appears once the screens start (stage 5)._ While assembling it shows the app in a wireframe with the screen being written drawn dashed, an _Updating_ pill and the line _Live preview. It updates as each screen is written._ When complete it shows the finished app with a _Current_ pill. After a stop it keeps the last preview with a _Last seen_ pill and the line _The last preview before the build stopped. Not the finished app._ It is only ever a picture of the app, never a control.
+**The preview** (Panel 19) is the main part of the page: a browser-style card with the app address, filling the main region. Before the screens start (stage 5) it says _The preview appears once the screens start (stage 5)._ While assembling it shows the app in a wireframe with the screen being written drawn dashed, an _Updating_ pill and the line _Live preview. It updates as each screen is written._ When complete it shows the finished app with a _Current_ pill. After a stop it keeps the last preview with a _Last seen_ pill and the line _The last preview before the build stopped. Not the finished app._ It is only ever a picture of the app, never a control.
 
 **Stop build** is a secondary `Button` at the head of the page while the build is queued, running or stalled. It asks once (Panel 20): _The build stops at the end of the stage it is on. The stages already finished and what they cost are kept. You can pick it up again from the repositories list._
 
@@ -96,7 +98,7 @@ The expired tombstone is a card on its own page, never the app. An internal tool
 
 ## 6. The app page (Panels 13 to 16, 18)
 
-A header band above the app. The band is a `Card` with three rows.
+A header band above the app, spanning the full page width with no centred column (revision 3). The band has three rows. Under it the app frame, a browser-style card with Reload and Open in a new tab, fills the rest of the window in width and height.
 
 **Row 1.** The **use-case label** (the shipped `Pill`; persistent and unremovable: it has no close control and no menu), a link-styled disclosure **What “Internal tool” means** / **What “MVP” means** that opens one line below the row, the app name, the address as a code chip, and at the trailing edge the **reserved places**.
 
