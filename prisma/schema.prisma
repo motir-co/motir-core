@@ -14505,6 +14505,7 @@ enum OrganizationErasureStep {
   git
   workspaces
   ai
+  gateway
   tombstone
 
   @@map("organization_erasure_step")
