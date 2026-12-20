@@ -3365,7 +3365,17 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
               type: 'string',
               description: 'The result’s outcome code: `found`, `ok`, `not_found`, `too_large`, …',
             },
-            lines: { type: 'integer', minimum: 0, description: 'Lines a read returned.' },
+            lines: {
+              type: 'integer',
+              minimum: 0,
+              description:
+                'Lines a read returned. For a `read_file` cut at the cap, the lines the model was shown, not the range asked for.',
+            },
+            cut: {
+              type: 'boolean',
+              description:
+                'Send `true` when a `read_file` was cut at the cap, so `lines` is what was shown. Leave it out for an uncut read.',
+            },
             hits: { type: 'integer', minimum: 0, description: 'Matches a search returned.' },
             detail: {
               type: 'string',

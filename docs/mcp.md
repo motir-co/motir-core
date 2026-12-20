@@ -5403,11 +5403,13 @@ report_plan_step({ planId, sessionKey: "author-3", narration: ["Splitting the ex
 **Record the session's code reads (MOTIR-10122).** Send `codeReads` (instead of
 `step`, and with no `target`) with the reads the session made, in the order it made
 them — at most 50 per call. Each is `{ tool, repo?, path?, startLine?, endLine?,
-askedRef?, query?, regex?, commits: [{ repo?, sha, dirty? }], outcome, lines?, hits?,
+askedRef?, query?, regex?, commits: [{ repo?, sha, dirty? }], outcome, lines?, cut?, hits?,
 detail? }`: what it asked, the commits it was read at, and how much came back,
 **never the code** (a read carrying `text` or `content` is refused, and every
 string is capped). `sha` is a RESOLVED commit id — 7 to 64 hex characters, never a
 branch name; a read whose ref resolved to nothing carries `commits: []`. A
+`read_file` cut at its character cap sends `cut: true` and the lines actually shown as `lines`
+(MOTIR-13063), so a log never reads a cut file as fully seen; an uncut read sends neither. A
 `code_grep` read sends `regex` — `true` when its pattern was searched as a regular
 expression, `false` when literally (MOTIR-10546): `code_grep` matches literally by
 default, so a literal `a|b` that found nothing says nothing about `a` or `b`, and

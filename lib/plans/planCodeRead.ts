@@ -57,6 +57,8 @@ export interface PlanCodeReadFields {
   commits: PlanCodeReadCommit[];
   outcome: string;
   lines: number | null;
+  /** True when a `read_file` was cut at the cap, so `lines` is what was shown (MOTIR-13063); null when not said. */
+  cut: boolean | null;
   hits: number | null;
   detail: string | null;
 }
@@ -172,6 +174,7 @@ export function parsePlanCodeRead(raw: unknown, at = 'codeReads[0]'): PlanCodeRe
     commits: parseCommits(r.commits, at),
     outcome: requiredText(r, 'outcome', OUTCOME, at),
     lines: optionalCount(r, 'lines', at, 0),
+    cut: optionalFlag(r, 'cut', at),
     hits: optionalCount(r, 'hits', at, 0),
     detail: optionalText(r, 'detail', at),
   };

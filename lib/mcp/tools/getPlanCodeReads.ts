@@ -66,7 +66,7 @@ function at(r: PlanCodeReadDto): string {
 /** What came back. */
 function came(r: PlanCodeReadDto): string {
   const counts = [
-    r.lines !== null ? `${r.lines} lines` : null,
+    r.lines !== null ? `${r.lines} lines${r.cut ? ' shown, read cut' : ''}` : null,
     r.hits !== null ? `${r.hits} hits` : null,
   ].filter(Boolean);
   const detail = r.detail !== null ? ` — ${r.detail}` : '';

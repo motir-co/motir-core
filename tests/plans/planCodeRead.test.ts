@@ -42,6 +42,7 @@ describe('parsePlanCodeRead', () => {
       commits: [{ sha: SHA.toLowerCase() }, { repo: 'web', sha: SHA.toLowerCase(), dirty: true }],
       outcome: 'found',
       lines: null,
+      cut: null,
       hits: null,
       detail: null,
     });
@@ -62,7 +63,16 @@ describe('parsePlanCodeRead', () => {
     expect(parsePlanCodeRead({ ...grep, regex: null }).regex).toBeNull();
   });
 
+  it('keeps a cut read_file flag, and reads an absent or null one as null (MOTIR-13063)', () => {
+    const read = { tool: 'read_file', outcome: 'found', lines: 244 };
+    expect(parsePlanCodeRead({ ...read, cut: true }).cut).toBe(true);
+    expect(parsePlanCodeRead({ ...read, cut: false }).cut).toBe(false);
+    expect(parsePlanCodeRead(read).cut).toBeNull();
+    expect(parsePlanCodeRead({ ...read, cut: null }).cut).toBeNull();
+  });
+
   it.each([
+    ['a non-boolean cut', { ...base, cut: 'yes' }, /\.cut must be a boolean/],
     ['a non-object read', 'nope', /must be an object\./],
     ['an array read', [], /must be an object\./],
     ['file text', { ...base, text: 'x' }, /never the code/],
@@ -123,6 +133,7 @@ function dto(over: Partial<PlanCodeReadDto>): PlanCodeReadDto {
     commits: [],
     outcome: 'ok',
     lines: null,
+    cut: null,
     hits: null,
     detail: null,
     createdAt: '2026-10-30T00:00:00.000Z',
@@ -171,6 +182,21 @@ describe('summarizePlanCodeReads', () => {
     );
     expect(text).toContain('#2 code_grep lib "A|B" (regex) · at no commit resolved · ok (20 hits)');
     expect(text).toContain('#3 code_grep "A|B" · at no commit resolved · ok');
+  });
+
+  it('says a read was cut and that its lines are the ones shown (MOTIR-13063)', () => {
+    const text = summarizePlanCodeReads({
+      planId: 'p',
+      reads: [
+        dto({ tool: 'read_file', path: 'a.md', outcome: 'found', lines: 244, cut: true }),
+        dto({ seq: 2, tool: 'read_file', path: 'b.md', outcome: 'found', lines: 12 }),
+      ],
+      sessions: [],
+      nextAfterSeq: null,
+    });
+    expect(text).toContain('found (244 lines shown, read cut)');
+    expect(text).toContain('#2 read_file a.md'.replace('a.md', 'b.md'));
+    expect(text).toContain('found (12 lines)');
   });
 
   it('an empty middle page says "on this page"', () => {
