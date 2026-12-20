@@ -958,3 +958,74 @@ page load because the textarea has `autoFocus`.
 pending, light | dark · 3 `/onboarding` carried idea, light and dark, 1280 px (unchanged, no Import
 project) · 4 `/onboarding/migrate` first screen, light and dark, 1280 px · 5 "Start from an idea
 instead" at rest, hover and focus-visible, light | dark · 6 narrow 390 px, both pages, light | dark.
+
+## 2026-12-20 — the choice after an idea: build it directly or make a plan (MOTIR-9818)
+
+**Amends:** § _2026-10-11 — the vibe layout_ and § _2026-10-21 — onboarding refinements_ above: what
+**Start** does. Those mocks are records and are not edited. **Delta mock:**
+[`onboarding-entrance--build-or-plan.mock.html`](./onboarding-entrance--build-or-plan.mock.html). Story
+MOTIR-8360 (builds this screen, `blocked_by` this card). The surface lives in this area because it is a
+step of the onboarding entrance, not a new page, so it is drawn in this area, the entrance's own.
+
+**Design system — files read:** `package.json`, `app/globals.css`, `app/layout.tsx`,
+`packages/design-system` (`Button`, `Segmented`, `Card` tokens, `renderMock`),
+`components/onboarding/OnboardingEntrance.tsx`, `components/onboarding/layout/OnboardingHero.tsx`,
+`components/onboarding/layout/OnboardingBrandBar.tsx`, `components/i18n/AuthLanguageControl.tsx`,
+`app/(onboarding)/layout.tsx`, `messages/en.json` (`onboarding.entrance.*`). **Verdict: ON MOTIR DESIGN —
+branch (a).** Axes: `warm-editorial` · `motir` · `motir`. Built with `renderMock`. The page is the real
+`OnboardingHero` (`compact`) with its real brand bar and language control; the cards are the shipped
+card recipe (`data-surface="card"`, `--el-card`, `--radius-card`, `--spacing-card-padding`); the use-case
+picker is the package's `Segmented` (`fill`); every button is the package `Button`. Waves are not drawn
+(canvas does not render on the card), as in the sibling entrance mocks.
+
+### Where it sits
+
+On `/onboarding`, **Start** no longer goes straight to the discovery chat. It records the idea and
+swaps the hero's control for this step, in the same page. The hero is the `compact` variant the wizard
+screens use after their first step (h1 56 px), so both choices stay above the fold. The discovery chat
+starts only when **Make a plan** is chosen. **Edit idea** returns to the idea box with its text intact.
+How an anonymous visitor reaches the screen is not decided here (`app/(onboarding)/layout.tsx` sends a
+visitor without a session to sign-in today), and nothing here changes that.
+
+### Elements (the names MOTIR-8360 claims)
+
+| Element                    | What it is                                                                                                                                                                     | Colour (`--el-*`)                                                                                                             | Shape                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Idea recap**             | Card with an eyebrow "Your idea", the idea text (16 px) and a ghost **Edit idea** `sm` button                                                                                  | `--el-card`, `--el-border`, text `--el-text`, eyebrow `--el-text-secondary`                                                   | `--radius-card`, `--spacing-card-padding`, `--shadow-subtle`                                                                   |
+| **Build-directly choice**  | Card. Header is one button (`aria-expanded`, `aria-controls`): lavender glyph tile, serif title, summary, chevron. Opening it reveals the picker and Build button              | `--el-card`; border `--el-border`, `--el-border-strong` when open; tile `--el-tint-lavender`                                  | `--radius-card`, `--radius-control` tile                                                                                       |
+| **Use-case picker**        | Eyebrow "What is it for?" and the `Segmented` `fill` control: **Internal tool** · **MVP**. Nothing is pressed until a pick. Anonymous: **MVP** alone plus a 13 px note         | package `Segmented` tokens; note `--el-text-secondary`                                                                        | package shape                                                                                                                  |
+| **Plan choice**            | Card: sky glyph tile, serif title, summary, explanation, **Make a plan** primary button                                                                                        | tile `--el-tint-sky`                                                                                                          | as above                                                                                                                       |
+| **Explanation disclosure** | A button (`aria-expanded`, `aria-controls`) with a help glyph, label and chevron, and a labelled `role="region"` body. **Closed on load.** One per choice and one per use case | button ink `--el-text-strong`, hover `--el-muted`, glyph `--el-icon-muted`; region `--el-surface`, body `--el-text-secondary` | button `--radius-control`, `--height-control-32`, `--spacing-control-x-6`; region `--radius-card`, `--spacing-card-padding-12` |
+| **Cost line**              | Inside an open explanation: clock glyph and "Takes about N minutes and uses about M credits." Numbers are placeholders (measurement story)                                     | `--el-text-strong`                                                                                                            | none                                                                                                                           |
+| **Expiry line**            | Inside the MVP explanation, anonymous and free viewers only: hourglass and the shorter expiry and lower cap. Placeholders (MOTIR-8365 owns values)                             | fill `--el-tint-yellow`, ink `--el-text-strong`                                                                               | `--radius-control`, `--spacing-control-x-8`, `--spacing-control-y-4`                                                           |
+| **Blocked notice**         | In the Build-directly card when credit is none or the budget is used up: warning glyph, reason, link **Add credit** / **Change the budget**                                    | fill `--el-tint-peach`, ink `--el-text-strong`, glyph `--el-warning`, border `--el-border-soft`                               | `--radius-card`, `--spacing-card-padding-12`                                                                                   |
+| **Record error**           | `role="alert"` peach note under the cards: "We couldn't save your choice. Nothing was started. Your idea is unchanged." and a secondary **Retry** `sm`                         | as the Blocked notice                                                                                                         | as above                                                                                                                       |
+
+The two choice buttons are both the ink primary `md`: the cards are alternatives of equal weight and the
+person presses exactly one. Focus: every toggle takes the package's 2 px `--focus-ring-color` outline,
+2 px offset (panel 3 draws each).
+
+### Copy (en; keys `onboarding.choice.*` when built)
+
+Heading "How should we start?"; lede "Build it right away, or make a plan first."; "Your idea"; "Edit
+idea"; "Build it directly" / "Motir builds a first running version in a new repository. No plan step.";
+"How does this work?"; "What is it for?"; "Internal tool"; "MVP"; "Internal tool: what is this?"; "MVP:
+what is this?"; "Choose Internal tool or MVP to continue."; "Build internal tool"; "Build MVP"; "Make a
+plan" / "Motir asks a few questions, then writes a plan for you to review before anything is built.".
+The zh rendering (panel 10) shows the same strings translated. The word "Prototype" (and its zh
+equivalent) appears nowhere.
+
+### States, by panel
+
+1 default, free member, light and dark, 1280 px · 2 Build directly opened: nothing picked (Build
+disabled, a line says why), Internal tool picked, MVP picked · 3 each explanation open with its focus
+ring · 4 anonymous: MVP only, Internal tool absent not disabled, MVP explanation with the Expiry line ·
+5 Expiry line: free member shows it, free Internal tool and paid member never do · 6 no credit and
+budget used up: Blocked notice, picker and Build disabled (`aria-describedby` the notice), Make a plan
+enabled · 7 submitting: the pressed button is `loading`, the other card is dimmed and every control in
+it disabled · 8 Record error with Retry, idea recap unchanged · 9 narrow 390 px, default and open ·
+10 zh default.
+
+**Not drawn, owned elsewhere:** build progress and the labelled page (MOTIR-8369), the MVP's entity list
+and switch-to-plan control (MOTIR-8370), the change request on a running internal tool, and every
+expiry or cap value (MOTIR-8365).
