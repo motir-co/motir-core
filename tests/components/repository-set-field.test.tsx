@@ -62,6 +62,7 @@ function delivery(
     },
     baseRef,
     defaultBranch,
+    trunkViaPullRequest: null,
     queueExit: null,
     mergeRefusal: null,
   };

@@ -95,6 +95,8 @@ export interface LinkedChangeRequestCompletionFact {
   repoDefaultBranch: string;
   merged: boolean;
   baseRef: string | null;
+  /** The pull request whose trunk merge carried this one there (MOTIR-13056); null when none. */
+  trunkViaPullRequest: number | null;
   /** Still OPEN on the host — neither merged nor closed (MOTIR-8811: an open
    *  change request of the item's own keeps a repository from reading as
    *  delivered by a child, because the item's own work there has not landed). */
@@ -238,6 +240,64 @@ export const githubPullRequestRepository = {
       select: { id: true, number: true },
       orderBy: { number: 'asc' },
     });
+  },
+
+  /**
+   * Every MERGED pull request of one repository that recorded a base branch, reduced to
+   * what the stacked-merge walk reads (MOTIR-13056). The candidates a merge onto the
+   * trunk may have carried: a pull request merged into another's head branch.
+   */
+  async listMergedStackCandidates(
+    repoId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<
+    Array<{
+      id: string;
+      number: number;
+      headRef: string;
+      baseRef: string | null;
+      mergedAt: Date | null;
+      trunkViaPullRequest: number | null;
+    }>
+  > {
+    return tx.githubPullRequest.findMany({
+      where: { repoId, merged: true, baseRef: { not: null } },
+      select: {
+        id: true,
+        number: true,
+        headRef: true,
+        baseRef: true,
+        mergedAt: true,
+        trunkViaPullRequest: true,
+      },
+      orderBy: { number: 'asc' },
+    });
+  },
+
+  /** Every repository id holding a merged pull request onto a non-trunk base that has not
+   *  been carried — the repositories a repair has anything to look at in (MOTIR-13056). */
+  async listRepoIdsWithUncarriedStackedMerge(tx: Prisma.TransactionClient): Promise<string[]> {
+    const rows = await tx.githubPullRequest.findMany({
+      where: { merged: true, baseRef: { not: null }, trunkViaPullRequest: null },
+      select: { repoId: true },
+      distinct: ['repoId'],
+    });
+    return rows.map((r) => r.repoId);
+  },
+
+  /** Stamp the pull requests a trunk merge carried (MOTIR-13056). Only rows still unset
+   *  take it, so a second settle writes nothing. Returns how many rows it wrote. */
+  async setTrunkViaPullRequest(
+    ids: readonly string[],
+    viaNumber: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await tx.githubPullRequest.updateMany({
+      where: { id: { in: [...ids] }, trunkViaPullRequest: null },
+      data: { trunkViaPullRequest: viaNumber },
+    });
+    return result.count;
   },
 
   /** One PR by its `(repo, number)` identity, or null. */

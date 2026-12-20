@@ -202,6 +202,7 @@ export function toWorkItemDeliveryDto(
     ),
     defaultBranch: row.repo.defaultBranch,
     baseRef: row.pullRequest.baseRef,
+    trunkViaPullRequest: row.pullRequest.trunkViaPullRequest,
     queueExit:
       standingExit === null
         ? null

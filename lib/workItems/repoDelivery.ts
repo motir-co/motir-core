@@ -1,3 +1,4 @@
+import { reachedTrunk } from '@/lib/github/trunkReach';
 import type { LinkedChangeRequestCompletionFact } from '@/lib/repositories/githubPullRequestRepository';
 import { repoNameKey } from './repoName';
 
@@ -185,8 +186,12 @@ export function classifyRepoDelivery(
     const key = repo.toLowerCase();
     const inRepo = linked.filter((f) => f.repoName.toLowerCase() === key);
     const merged = inRepo.filter((f) => f.merged);
-    const state: RepoDeliveryState = merged.some(
-      (f) => f.baseRef !== null && f.baseRef === f.repoDefaultBranch,
+    const state: RepoDeliveryState = merged.some((f) =>
+      reachedTrunk({
+        baseRef: f.baseRef,
+        defaultBranch: f.repoDefaultBranch,
+        trunkViaPullRequest: f.trunkViaPullRequest,
+      }),
     )
       ? 'delivered'
       : merged.some((f) => f.baseRef === null)

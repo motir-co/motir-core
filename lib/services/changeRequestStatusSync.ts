@@ -30,6 +30,8 @@ import {
   type ChangeRequestWorkItemSet,
 } from './changeRequestWorkItems';
 import { workspaceMembershipRepository } from '@/lib/repositories/workspaceMembershipRepository';
+import { stackedTrunkService } from './stackedTrunkService';
+import { reachedTrunk } from '@/lib/github/trunkReach';
 import { commentsService } from './commentsService';
 import { workflowsService } from './workflowsService';
 import { workItemsService } from './workItemsService';
@@ -254,7 +256,7 @@ export async function syncChangeRequestStatus(
   lifecycle: ChangeRequestLifecycle | null,
   resolveContext: (tx: Prisma.TransactionClient) => Promise<ChangeRequestContextResolution>,
 ): Promise<ChangeRequestSyncResult> {
-  const effects: SyncEffects = { becameReady: null };
+  const effects: SyncEffects = { becameReady: null, carriedPullRequestIds: [] };
   const result = await syncOnce(cr, lifecycle, resolveContext, effects);
 
   // ⚠️ A DRAFT MARKED READY RE-ASKS THE MERGE QUESTION (MOTIR-5699). A draft is not a
@@ -280,12 +282,28 @@ export async function syncChangeRequestStatus(
       },
     );
   }
+  // ⚠️ THE STACKED MERGES THIS ONE CARRIED (MOTIR-13056). Each was held as "merged onto a
+  // branch that is not the trunk"; the stamp written in the resolve transaction says it has
+  // reached it, so its cards get the ordinary completion decision again, through the same
+  // door a delivery uses. AFTER the sync and per pull request, and a fault is logged, never
+  // thrown: the merge is recorded, and a throw would have the host redeliver it for ever.
+  for (const carriedId of effects.carriedPullRequestIds) {
+    await resyncMergedPullRequest(carriedId).catch((err: unknown) => {
+      console.error('[changeRequestStatusSync] stacked merge re-decision failed', {
+        pullRequestId: carriedId,
+        error: err instanceof Error ? err.message : 'unknown',
+      });
+    });
+  }
   return result;
 }
 
 /** What {@link syncOnce} learned that the caller acts on after it has returned. */
 interface SyncEffects {
   becameReady: { changeRequestId: string; workspaceId: string; actorUserId: string } | null;
+  /** Merged pull requests this merge carried onto the trunk from a branch it was stacked on
+   *  (MOTIR-13056) — their cards' completion is decided again once this sync has committed. */
+  carriedPullRequestIds: string[];
 }
 
 async function syncOnce(
@@ -410,14 +428,33 @@ async function syncOnce(
       // retired the flag — an upsert that does not name the surviving column
       // leaves whatever the row already holds.
     };
-    let prId: string;
+    let upserted: Awaited<ReturnType<typeof githubPullRequestRepository.upsert>>;
     try {
-      prId = (await githubPullRequestRepository.upsert(prRow, tx)).id;
+      upserted = await githubPullRequestRepository.upsert(prRow, tx);
     } catch (err) {
       if (!isUniqueViolation(err)) throw err;
       // Converge: the concurrent winner wrote the same (repo, number); update to
       // reflect this delivery's state so the row is never left stale.
-      prId = (await githubPullRequestRepository.upsert(prRow, tx)).id;
+      upserted = await githubPullRequestRepository.upsert(prRow, tx);
+    }
+    const prId = upserted.id;
+
+    // MOTIR-13056 — a merge onto the TRUNK carries whatever was merged into its head branch
+    // before it. Written on the FIRST recording of the merge only: a redelivery arrives after
+    // later merges into the same branch, which are stranded and must stay so. Under the row
+    // lock taken above, in the transaction that records the merge, so the stamp and the merge
+    // commit together or not at all.
+    const firstMergeOntoTrunk =
+      cr.state === 'closed' &&
+      cr.merged &&
+      cr.baseRef === repo.defaultBranch &&
+      !(existingPr?.state === 'closed' && existingPr.merged === true);
+    if (firstMergeOntoTrunk) {
+      effects.carriedPullRequestIds = await stackedTrunkService.settleCarriedBy(
+        { repoId: repo.id, number: cr.number, headRef: cr.headRef, mergedAt: null },
+        { mode: 'live' },
+        tx,
+      );
     }
 
     // A CLOSED pull request — merged or not — is a merge question nobody can answer
@@ -482,7 +519,16 @@ async function syncOnce(
     // and must behave identically. Only a `done` delivery can complete, so this is
     // meaningless for any other lifecycle. PULL-REQUEST scoped — it is a fact
     // about this merge, so it holds every card the merge delivers alike.
-    const mergedIntoNonDefaultBase = lifecycle === 'done' && cr.baseRef !== repo.defaultBranch;
+    //
+    // MOTIR-13056 — unless a merge onto the trunk has since carried it there from this base
+    // branch (`trunk_via_pull_request`): the same rule the pill and the delivery-set gate read.
+    const mergedIntoNonDefaultBase =
+      lifecycle === 'done' &&
+      !reachedTrunk({
+        baseRef: cr.baseRef,
+        defaultBranch: repo.defaultBranch,
+        trunkViaPullRequest: upserted.trunkViaPullRequest,
+      });
 
     // ── THE TWO ITEM-SCOPED GATES, now evaluated PER DELIVERED CARD ──────────
     //
@@ -1568,6 +1614,57 @@ export async function resyncLinkedPullRequest(
       // The LINKER is not the pull request's author, and this argument names the
       // author. Passing null takes the documented owner-fallback attribution
       // rather than crediting the wrong person for opening the branch.
+      authorBoundUserId: null,
+    };
+  });
+}
+
+/**
+ * Decide again the cards of a MERGED pull request that a later merge carried onto the trunk
+ * (MOTIR-13056) — the ordinary merge delivery, replayed from the stored row.
+ *
+ * Stateless like {@link resyncLinkedPullRequest}: a stored row stands in for the payload. The
+ * merge is already recorded, so `mergeAlreadyRecorded` is true and no hold note is posted
+ * twice; a card another delivery still holds stays held, and completes when that one merges
+ * (the gate reads this row as landed now). Returns null for a row that is not a merged pull
+ * request with a stamp: there is nothing to decide again.
+ */
+export async function resyncMergedPullRequest(
+  githubPullRequestId: string,
+): Promise<ChangeRequestSyncResult | null> {
+  const subject = await withSystemContext(async (tx: Prisma.TransactionClient) =>
+    githubPullRequestRepository.findByIdWithInstallation(githubPullRequestId, tx),
+  );
+  if (
+    !subject ||
+    subject.state !== 'closed' ||
+    !subject.merged ||
+    subject.baseRef === null ||
+    subject.trunkViaPullRequest === null
+  )
+    return null;
+
+  const cr: NormalizedChangeRequest = {
+    providerRepoId: subject.repo.repoId,
+    number: subject.number,
+    state: 'closed',
+    merged: true,
+    headRef: subject.headRef,
+    baseRef: subject.baseRef,
+    title: subject.title,
+    draft: false,
+    headSha: subject.headSha,
+    author: null,
+  };
+  const lifecycle = getGitProvider(subject.repo.provider as GitProviderId).changeRequestLifecycle(
+    cr,
+  );
+  return syncChangeRequestStatus(cr, lifecycle, async (tx) => {
+    await bindWorkspaceContext(tx, subject.repo.workspaceId);
+    return {
+      kind: 'resolved',
+      installation: subject.repo.installation,
+      repo: subject.repo,
       authorBoundUserId: null,
     };
   });
