@@ -24,6 +24,16 @@ vi.mock('@/lib/ai/motirAiClient', async (orig) => ({
   reopenOrg: ai.reopenOrg,
 }));
 
+const gw = vi.hoisted(() => ({
+  configured: false,
+  erase: vi.fn(async (_id: string) => ({ keysDeleted: 0 })),
+}));
+vi.mock('@/lib/gateway/orgErasureClient', async (orig) => ({
+  ...(await orig<typeof import('@/lib/gateway/orgErasureClient')>()),
+  isGatewayConfigured: () => gw.configured,
+  eraseGatewayOrganization: gw.erase,
+}));
+
 const { db } = await import('@/lib/db');
 const { truncateAuthTables, truncateJobRuns } = await import('../helpers/db');
 const { createTestUser, TEST_PASSWORD } = await import('../fixtures/userFixtures');
@@ -356,6 +366,24 @@ describe('an interrupted run resumes from the step it reached', () => {
 });
 
 describe('the gateway step (MOTIR-13062)', () => {
+  it('the live bag skips the step with no MOTIR_GATEWAY_URL and calls the gateway with one', async () => {
+    gw.erase.mockClear();
+    gw.configured = false;
+    const first = await scheduleDue(org);
+    const skipped = await organizationErasureSweepService.runDue(new Date());
+    expect(skipped).toMatchObject({ erased: 1, failed: 0 });
+    expect(gw.erase).not.toHaveBeenCalled();
+    expect((await requestRow(first)).status).toBe('erased');
+
+    gw.configured = true;
+    const other = await makeOrg();
+    await scheduleDue(other);
+    const called = await organizationErasureSweepService.runDue(new Date());
+    expect(called).toMatchObject({ erased: 1, failed: 0 });
+    expect(gw.erase).toHaveBeenCalledWith(other.organizationId);
+    gw.configured = false;
+  });
+
   it('a gateway failure stops the org at `ai` with lastError, and the next run retries only the gateway', async () => {
     const requestId = await scheduleDue(org);
     const failing = fakeDeps({
