@@ -88,6 +88,29 @@ cited and reused, not redrawn as a new table style.
 
 `--el-danger-text` is not used anywhere (it is ink for a danger fill only).
 
+## Access (panels 1b and 1c)
+
+**Address.** The panel has no page of its own. Its address is the labelled page's address plus `?panel=structure`, so
+reload, back and a shared link reopen it, and closing the drawer removes the parameter. On an internal tool the
+parameter is ignored.
+
+**Routes in.** Every route ends on the labelled MVP page, then one click on **What was built**: (1) the build's row in
+the project's repositories list (**Open MVP**; **Watch progress** while it is still generating, when the panel is not
+reachable); (2) **Open MVP** on the completed progress state. A plan card never leads into the panel; the row's chip
+leads out to the card.
+
+**Who.** Opening the panel needs only what opening the labelled page needs; using the switch needs the right to
+create a plan in the project. The running MVP is public by address and is not governed here.
+
+| Who                                                  | Panel                                                                    | Switch                                           |
+| ---------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------ |
+| Owner or admin of the project                        | Opens                                                                    | Offered, any state                               |
+| Other member                                         | Opens, readable                                                          | Disabled: only owners and admins can make a plan |
+| Anonymous person who built it (same browser session) | Opens                                                                    | Disabled: sign in first                          |
+| Signed-out visitor with a copied address             | Not shown; after signing in as a member it reopens at `?panel=structure` | Not shown                                        |
+| Signed in, not a member                              | Not shown, no row read; the page's own no-access state answers           | Not shown                                        |
+| Anyone, on an internal tool                          | Not offered                                                              | Not offered                                      |
+
 ## Scope notes
 
 - **Nothing of the labelled page is redrawn.** Panel 1 and panel 8 outline the band in dashed boxes labelled with

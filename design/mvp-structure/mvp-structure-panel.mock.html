@@ -411,6 +411,15 @@
         .mt-2 {
           margin-top: calc(var(--spacing) * 2);
         }
+        .mt-3 {
+          margin-top: calc(var(--spacing) * 3);
+        }
+        .mt-4 {
+          margin-top: calc(var(--spacing) * 4);
+        }
+        .mt-10 {
+          margin-top: calc(var(--spacing) * 10);
+        }
         .mb-\(--spacing-md\) {
           margin-bottom: var(--spacing-md);
         }
@@ -435,6 +444,9 @@
         .grid {
           display: grid;
         }
+        .hidden {
+          display: none;
+        }
         .inline-block {
           display: inline-block;
         }
@@ -448,6 +460,10 @@
         .size-4 {
           width: calc(var(--spacing) * 4);
           height: calc(var(--spacing) * 4);
+        }
+        .size-5 {
+          width: calc(var(--spacing) * 5);
+          height: calc(var(--spacing) * 5);
         }
         .size-6 {
           width: calc(var(--spacing) * 6);
@@ -507,6 +523,9 @@
         .max-w-\[760px\] {
           max-width: 760px;
         }
+        .max-w-\[1000px\] {
+          max-width: 1000px;
+        }
         .max-w-full {
           max-width: 100%;
         }
@@ -516,11 +535,17 @@
         .min-w-0 {
           min-width: calc(var(--spacing) * 0);
         }
+        .min-w-\[640px\] {
+          min-width: 640px;
+        }
         .flex-1 {
           flex: 1;
         }
         .shrink-0 {
           flex-shrink: 0;
+        }
+        .basis-56 {
+          flex-basis: calc(var(--spacing) * 56);
         }
         .animate-pulse {
           animation: var(--animate-pulse);
@@ -542,6 +567,9 @@
         }
         .items-start {
           align-items: flex-start;
+        }
+        .items-stretch {
+          align-items: stretch;
         }
         .justify-center {
           justify-content: center;
@@ -583,10 +611,16 @@
             margin-block-end: calc(calc(var(--spacing) * 3) * calc(1 - var(--tw-space-y-reverse)));
           }
         }
+        .self-start {
+          align-self: flex-start;
+        }
         .truncate {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
+        }
+        .overflow-x-auto {
+          overflow-x: auto;
         }
         .overflow-y-auto {
           overflow-y: auto;
@@ -734,6 +768,9 @@
         .px-\(--spacing-control-x\) {
           padding-inline: var(--spacing-control-x);
         }
+        .px-\(--spacing-control-x-8\) {
+          padding-inline: var(--spacing-control-x-8);
+        }
         .px-\(--spacing-control-x-12\) {
           padding-inline: var(--spacing-control-x-12);
         }
@@ -758,11 +795,20 @@
         .py-1 {
           padding-block: calc(var(--spacing) * 1);
         }
+        .py-2 {
+          padding-block: calc(var(--spacing) * 2);
+        }
+        .pr-4 {
+          padding-right: calc(var(--spacing) * 4);
+        }
         .text-center {
           text-align: center;
         }
         .text-left {
           text-align: left;
+        }
+        .align-top {
+          vertical-align: top;
         }
         .font-mono {
           font-family: var(--font-mono);
@@ -1001,6 +1047,11 @@
             opacity: 50%;
           }
         }
+        .lg\:block {
+          @media (width >= 64rem) {
+            display: block;
+          }
+        }
         .lg\:grid-cols-2 {
           @media (width >= 64rem) {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1014,6 +1065,11 @@
         .lg\:grid-cols-\[1fr_480px\] {
           @media (width >= 64rem) {
             grid-template-columns: 1fr 480px;
+          }
+        }
+        .lg\:flex-row {
+          @media (width >= 64rem) {
+            flex-direction: row;
           }
         }
       }
@@ -7067,6 +7123,1073 @@
       </section>
       <section
         class="flex flex-col gap-3"
+        aria-label="1b · Access — how a person gets to the page and the panel, and its address"
+      >
+        <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
+          1b · Access — how a person gets to the page and the panel, and its address
+        </h2>
+        <div
+          class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
+        >
+          <div>
+            <div>
+              <p class="mb-3 max-w-[760px] text-sm text-(--el-text-secondary)">
+                The panel has no page of its own. Its address is
+                <b
+                  >the labelled page’s address with
+                  <span class="font-mono text-(--el-text)">?panel=structure</span></b
+                >, so reload, back and a shared link all reopen it; closing the drawer removes the
+                parameter. Every route below ends on the labelled MVP page, then one click on
+                <b>What was built</b>.
+              </p>
+              <div class="flex flex-col items-stretch gap-3 lg:flex-row">
+                <div
+                  class="flex min-w-0 flex-1 basis-56 flex-col gap-2 rounded-(--radius-card) border border-(--el-border) bg-(--el-surface) p-(--spacing-card-padding-12)"
+                >
+                  <span
+                    class="inline-flex size-6 items-center justify-center rounded-full bg-(--el-accent) text-xs font-semibold text-(--el-accent-text)"
+                    >1</span
+                  >
+                  <div class="text-sm font-semibold text-(--el-text)">
+                    From the project’s overview
+                  </div>
+                  <div class="text-xs text-(--el-text-secondary)">
+                    The build’s row in the project’s repositories list
+                  </div>
+                  <div
+                    class="flex items-center gap-2 rounded-(--radius-control) border border-(--el-border-soft) bg-(--el-surface-soft) px-(--spacing-control-x-8) py-(--spacing-control-y-4)"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      class="lucide lucide-folder-git2 lucide-folder-git-2 size-4 shrink-0 text-(--el-text-secondary)"
+                      aria-hidden="true"
+                    >
+                      <path d="M18 19a5 5 0 0 1-5-5v8"></path>
+                      <path
+                        d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
+                      ></path>
+                      <circle cx="13" cy="12" r="2"></circle>
+                      <circle cx="20" cy="19" r="2"></circle></svg
+                    ><span class="min-w-0 flex-1 truncate text-sm text-(--el-text)"
+                      >Climbing gym bookings</span
+                    ><span
+                      class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-chip-bg) text-(--el-text-secondary) border-(--el-chip-border)"
+                      >MVP</span
+                    ><button
+                      type="button"
+                      data-variant="ghost"
+                      class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
+                    >
+                      <span>Open MVP</span>
+                    </button>
+                  </div>
+                </div>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-arrow-right mt-10 hidden size-5 shrink-0 self-start text-(--el-text-secondary) lg:block"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14"></path>
+                  <path d="m12 5 7 7-7 7"></path>
+                </svg>
+                <div
+                  class="flex min-w-0 flex-1 basis-56 flex-col gap-2 rounded-(--radius-card) border border-(--el-border) bg-(--el-surface) p-(--spacing-card-padding-12)"
+                >
+                  <span
+                    class="inline-flex size-6 items-center justify-center rounded-full bg-(--el-accent) text-xs font-semibold text-(--el-accent-text)"
+                    >2</span
+                  >
+                  <div class="text-sm font-semibold text-(--el-text)">
+                    Or from progress, when generation finishes
+                  </div>
+                  <div class="text-xs text-(--el-text-secondary)">
+                    Below the stage list, on the completed state
+                  </div>
+                  <button
+                    type="button"
+                    data-variant="primary"
+                    class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-(--el-accent) text-(--el-accent-text) hover:opacity-90 h-(--height-btn-sm) px-3 text-xs"
+                  >
+                    <span>Open MVP</span
+                    ><span aria-hidden="true" class="inline-flex"
+                      ><svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="lucide lucide-arrow-right size-4"
+                        aria-hidden="true"
+                      >
+                        <path d="M5 12h14"></path>
+                        <path d="m12 5 7 7-7 7"></path></svg
+                    ></span>
+                  </button>
+                </div>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-arrow-right mt-10 hidden size-5 shrink-0 self-start text-(--el-text-secondary) lg:block"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14"></path>
+                  <path d="m12 5 7 7-7 7"></path>
+                </svg>
+                <div
+                  class="flex min-w-0 flex-1 basis-56 flex-col gap-2 rounded-(--radius-card) border border-(--el-border) bg-(--el-surface) p-(--spacing-card-padding-12)"
+                >
+                  <span
+                    class="inline-flex size-6 items-center justify-center rounded-full bg-(--el-accent) text-xs font-semibold text-(--el-accent-text)"
+                    >3</span
+                  >
+                  <div class="text-sm font-semibold text-(--el-text)">The labelled MVP page</div>
+                  <div class="text-xs text-(--el-text-secondary)">
+                    Header band, switch-to-plan slot
+                  </div>
+                  <button
+                    type="button"
+                    data-variant="secondary"
+                    class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) border border-(--el-button-border) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
+                  >
+                    <span aria-hidden="true" class="inline-flex"
+                      ><svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="lucide lucide-list-tree size-4"
+                        aria-hidden="true"
+                      >
+                        <path d="M8 5h13"></path>
+                        <path d="M13 12h8"></path>
+                        <path d="M13 19h8"></path>
+                        <path d="M3 10a2 2 0 0 0 2 2h3"></path>
+                        <path d="M3 5v12a2 2 0 0 0 2 2h3"></path></svg></span
+                    ><span
+                      >What was built <span class="ml-1 text-(--el-text-secondary)">12</span></span
+                    >
+                  </button>
+                </div>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-arrow-right mt-10 hidden size-5 shrink-0 self-start text-(--el-text-secondary) lg:block"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14"></path>
+                  <path d="m12 5 7 7-7 7"></path>
+                </svg>
+                <div
+                  class="flex min-w-0 flex-1 basis-56 flex-col gap-2 rounded-(--radius-card) border border-(--el-border) bg-(--el-surface) p-(--spacing-card-padding-12)"
+                >
+                  <span
+                    class="inline-flex size-6 items-center justify-center rounded-full bg-(--el-accent) text-xs font-semibold text-(--el-accent-text)"
+                    >4</span
+                  >
+                  <div class="text-sm font-semibold text-(--el-text)">The structure panel</div>
+                  <div class="text-xs text-(--el-text-secondary)">
+                    Side drawer, address ends ?panel=structure
+                  </div>
+                  <span class="font-mono text-xs text-(--el-text)">…/mvp-page?panel=structure</span>
+                </div>
+              </div>
+              <p class="mt-3 max-w-[760px] text-sm text-(--el-text-secondary)">
+                While an MVP is still being generated, the overview row says
+                <b>Watch progress</b> and the panel is not reachable; it opens in its empty state
+                once the page exists. A plan card links back the other way: its chip in a row opens
+                the card, and the card’s own page is reached from there, not from this panel.
+              </p>
+              <div class="mt-4 max-w-[760px]">
+                <div
+                  class="flex items-center gap-2 rounded-(--radius-control) border border-(--el-border-soft) bg-(--el-surface-soft) px-(--spacing-control-x-8) py-(--spacing-control-y-4)"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-folder-git2 lucide-folder-git-2 size-4 shrink-0 text-(--el-text-secondary)"
+                    aria-hidden="true"
+                  >
+                    <path d="M18 19a5 5 0 0 1-5-5v8"></path>
+                    <path
+                      d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"
+                    ></path>
+                    <circle cx="13" cy="12" r="2"></circle>
+                    <circle cx="20" cy="19" r="2"></circle></svg
+                  ><span class="min-w-0 flex-1 truncate text-sm text-(--el-text)"
+                    >Climbing gym bookings</span
+                  ><span
+                    class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-chip-bg) text-(--el-text-secondary) border-(--el-chip-border)"
+                    >MVP</span
+                  ><button
+                    type="button"
+                    data-variant="ghost"
+                    class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
+                  >
+                    <span>Watch progress</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section
+        class="flex flex-col gap-3"
+        aria-label="1c · Access — who can open the panel and who can use the switch"
+      >
+        <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
+          1c · Access — who can open the panel and who can use the switch
+        </h2>
+        <div
+          class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
+        >
+          <div>
+            <div>
+              <p class="mb-3 max-w-[760px] text-sm text-(--el-text-secondary)">
+                Opening the panel needs only what opening the labelled page needs. Using the switch
+                needs the right to create a plan in the project. The running MVP itself is public by
+                address and is not governed by this table; this governs the panel in Motir.
+              </p>
+              <div
+                class="rounded-(--radius-card) border border-(--el-border) p-(--spacing-card-padding) transition-shadow duration-(--transition-duration) bg-(--el-card) max-w-[1000px] overflow-x-auto"
+                data-tilt=""
+                data-surface="card"
+              >
+                <div>
+                  <table class="w-full min-w-[640px]">
+                    <thead>
+                      <tr
+                        class="border-b border-(--el-border) text-left text-xs font-semibold uppercase tracking-wide text-(--el-text-secondary)"
+                      >
+                        <th class="py-2 pr-4">Who</th>
+                        <th class="py-2 pr-4">Reaches the page by</th>
+                        <th class="py-2 pr-4">The panel</th>
+                        <th class="py-2">The switch</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr class="border-b border-(--el-border-soft) align-top last:border-b-0">
+                        <th
+                          scope="row"
+                          class="py-2 pr-4 text-left text-sm font-semibold text-(--el-text)"
+                        >
+                          Owner or admin of the project
+                        </th>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">
+                          Overview row, progress, or the page’s link
+                        </td>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">
+                          Opens, full list
+                        </td>
+                        <td class="py-2 text-sm text-(--el-text-secondary)">
+                          Offered, in any of its states
+                        </td>
+                      </tr>
+                      <tr class="border-b border-(--el-border-soft) align-top last:border-b-0">
+                        <th
+                          scope="row"
+                          class="py-2 pr-4 text-left text-sm font-semibold text-(--el-text)"
+                        >
+                          Other member of the project
+                        </th>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">
+                          The same routes
+                        </td>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">
+                          Opens, full list and plan links
+                        </td>
+                        <td class="py-2 text-sm text-(--el-text-secondary)">
+                          Disabled: only owners and admins can make a plan
+                        </td>
+                      </tr>
+                      <tr class="border-b border-(--el-border-soft) align-top last:border-b-0">
+                        <th
+                          scope="row"
+                          class="py-2 pr-4 text-left text-sm font-semibold text-(--el-text)"
+                        >
+                          Anonymous person who built it
+                        </th>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">
+                          The page they were sent to, in the same browser session
+                        </td>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">
+                          Opens, full list
+                        </td>
+                        <td class="py-2 text-sm text-(--el-text-secondary)">
+                          Disabled: sign in first, with what signing in changes
+                        </td>
+                      </tr>
+                      <tr class="border-b border-(--el-border-soft) align-top last:border-b-0">
+                        <th
+                          scope="row"
+                          class="py-2 pr-4 text-left text-sm font-semibold text-(--el-text)"
+                        >
+                          Signed-out visitor with a copied address
+                        </th>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">
+                          The page’s own sign-in gate
+                        </td>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">
+                          Not shown. After signing in as a member it reopens at ?panel=structure
+                        </td>
+                        <td class="py-2 text-sm text-(--el-text-secondary)">Not shown</td>
+                      </tr>
+                      <tr class="border-b border-(--el-border-soft) align-top last:border-b-0">
+                        <th
+                          scope="row"
+                          class="py-2 pr-4 text-left text-sm font-semibold text-(--el-text)"
+                        >
+                          Signed in, not a member
+                        </th>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">
+                          The page’s own no-access state
+                        </td>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">
+                          Not shown, and the list is never revealed
+                        </td>
+                        <td class="py-2 text-sm text-(--el-text-secondary)">Not shown</td>
+                      </tr>
+                      <tr class="border-b border-(--el-border-soft) align-top last:border-b-0">
+                        <th
+                          scope="row"
+                          class="py-2 pr-4 text-left text-sm font-semibold text-(--el-text)"
+                        >
+                          Anyone, on an internal tool
+                        </th>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">The page</td>
+                        <td class="py-2 pr-4 text-sm text-(--el-text-secondary)">Not offered</td>
+                        <td class="py-2 text-sm text-(--el-text-secondary)">Not offered</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="mt-4 grid items-start gap-4 lg:grid-cols-2">
+                <div>
+                  <p class="mb-3 max-w-[760px] text-sm text-(--el-text-secondary)">
+                    <b>Member who cannot make a plan.</b> The list and its plan links are readable;
+                    the switch is disabled and says who can use it.
+                  </p>
+                  <div
+                    class="rounded-(--radius-card) border border-(--el-border) p-(--spacing-card-padding) transition-shadow duration-(--transition-duration) bg-(--el-card) w-full max-w-[480px] !p-0"
+                    data-tilt=""
+                    data-surface="card"
+                  >
+                    <div>
+                      <div
+                        class="flex items-center gap-2 border-b border-(--el-border-soft) px-(--spacing-card-padding-12) py-(--spacing-control-y-8)"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          class="lucide lucide-list-tree size-4 text-(--el-text-secondary)"
+                          aria-hidden="true"
+                        >
+                          <path d="M8 5h13"></path>
+                          <path d="M13 12h8"></path>
+                          <path d="M13 19h8"></path>
+                          <path d="M3 10a2 2 0 0 0 2 2h3"></path>
+                          <path d="M3 5v12a2 2 0 0 0 2 2h3"></path>
+                        </svg>
+                        <h3 class="text-sm font-semibold text-(--el-text)">What was built</h3>
+                        <span class="text-xs text-(--el-text-secondary)"
+                          >3 entities · 3 screens</span
+                        ><button
+                          type="button"
+                          aria-label="Close"
+                          class="ml-auto inline-flex size-6 items-center justify-center rounded-(--radius-control) text-(--el-text-secondary) hover:bg-(--el-surface)"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            class="lucide lucide-x size-4"
+                            aria-hidden="true"
+                          >
+                            <path d="M18 6 6 18"></path>
+                            <path d="m6 6 12 12"></path>
+                          </svg>
+                        </button>
+                      </div>
+                      <div
+                        class="border-b border-(--el-border-soft) bg-(--el-surface-soft) px-(--spacing-card-padding-12) py-(--spacing-control-y-8)"
+                      >
+                        <div class="flex flex-col gap-2">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              data-variant="primary"
+                              class="inline-flex items-center justify-center gap-2 font-sans text-sm font-medium leading-none whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-(--el-accent) text-(--el-accent-text) hover:opacity-90 h-(--height-btn-md) px-(--spacing-btn-x)"
+                              disabled=""
+                            >
+                              <span>Make a plan for this project</span></button
+                            ><button
+                              type="button"
+                              data-variant="ghost"
+                              class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
+                              aria-expanded="false"
+                            >
+                              <span aria-hidden="true" class="inline-flex"
+                                ><svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="24"
+                                  height="24"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  class="lucide lucide-info size-4"
+                                  aria-hidden="true"
+                                >
+                                  <circle cx="12" cy="12" r="10"></circle>
+                                  <path d="M12 16v-4"></path>
+                                  <path d="M12 8h.01"></path></svg></span
+                              ><span>What changes</span>
+                            </button>
+                          </div>
+                          <div class="flex items-start gap-2 text-sm text-(--el-text-secondary)">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="24"
+                              height="24"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              class="lucide lucide-lock mt-0.5 size-4 shrink-0"
+                              aria-hidden="true"
+                            >
+                              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
+                              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                            </svg>
+                            <div>
+                              <b class="text-(--el-text)"
+                                >Only owners and admins can make a plan.</b
+                              >
+                              You can read what was built and open any plan card you can see. Ask an
+                              owner or admin of this project to make the plan.
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        class="flex items-center gap-2 bg-(--el-surface-soft) px-(--spacing-control-x-12) py-(--spacing-control-y-4)"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          class="lucide lucide-chevron-down size-4 text-(--el-text-secondary)"
+                          aria-hidden="true"
+                        >
+                          <path d="m6 9 6 6 6-6"></path></svg
+                        ><span
+                          class="text-xs font-semibold uppercase tracking-wide text-(--el-text-secondary)"
+                          >Entities</span
+                        ><span
+                          class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-chip-bg) text-(--el-text-secondary) border-(--el-chip-border)"
+                          >3</span
+                        ><span class="ml-auto"></span>
+                      </div>
+                      <ul>
+                        <li
+                          class="flex items-center gap-3 border-b border-(--el-border-soft) px-(--spacing-control-x-12) py-(--spacing-control-y-8) last:border-b-0"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            class="lucide lucide-database size-4 shrink-0 text-(--el-text-secondary)"
+                            aria-hidden="true"
+                          >
+                            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                            <path d="M3 5V19A9 3 0 0 0 21 19V5"></path>
+                            <path d="M3 12A9 3 0 0 0 21 12"></path>
+                          </svg>
+                          <div class="min-w-0 flex-1">
+                            <div class="truncate text-sm font-medium text-(--el-text)">Member</div>
+                            <div class="truncate text-xs text-(--el-text-secondary)">6 fields</div>
+                          </div>
+                          <div class="flex min-w-0 max-w-[58%] shrink-0 flex-col items-end gap-1">
+                            <span class="wi-chip-host min-w-0"
+                              ><span class="wi-chip max-w-full"
+                                ><svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="24"
+                                  height="24"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  class="lucide lucide-square-check-big text-(--el-type-task) wi-type-icon shrink-0"
+                                  aria-hidden="true"
+                                >
+                                  <path
+                                    d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344"
+                                  ></path>
+                                  <path d="m9 11 3 3L22 4"></path></svg
+                                ><span class="wi-key">GYM-4</span
+                                ><span class="wi-title min-w-0 truncate"
+                                  >Member records and sign-in</span
+                                ><span class="wi-dot s-done" aria-hidden="true"></span></span></span
+                            ><span
+                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                              ><svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                class="lucide lucide-check size-3"
+                                aria-hidden="true"
+                              >
+                                <path d="M20 6 9 17l-5-5"></path></svg
+                              >Linked</span
+                            >
+                          </div>
+                        </li>
+                        <li
+                          class="flex items-center gap-3 border-b border-(--el-border-soft) px-(--spacing-control-x-12) py-(--spacing-control-y-8) last:border-b-0"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            class="lucide lucide-database size-4 shrink-0 text-(--el-text-secondary)"
+                            aria-hidden="true"
+                          >
+                            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                            <path d="M3 5V19A9 3 0 0 0 21 19V5"></path>
+                            <path d="M3 12A9 3 0 0 0 21 12"></path>
+                          </svg>
+                          <div class="min-w-0 flex-1">
+                            <div class="truncate text-sm font-medium text-(--el-text)">Class</div>
+                            <div class="truncate text-xs text-(--el-text-secondary)">8 fields</div>
+                          </div>
+                          <div class="flex min-w-0 max-w-[58%] shrink-0 flex-col items-end gap-1">
+                            <span class="wi-chip-host min-w-0"
+                              ><span class="wi-chip max-w-full"
+                                ><svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="24"
+                                  height="24"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  class="lucide lucide-square-check-big text-(--el-type-task) wi-type-icon shrink-0"
+                                  aria-hidden="true"
+                                >
+                                  <path
+                                    d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344"
+                                  ></path>
+                                  <path d="m9 11 3 3L22 4"></path></svg
+                                ><span class="wi-key">GYM-5</span
+                                ><span class="wi-title min-w-0 truncate">Class schedule data</span
+                                ><span
+                                  class="wi-dot s-inprogress"
+                                  aria-hidden="true"
+                                ></span></span></span
+                            ><span
+                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                              ><svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                class="lucide lucide-check size-3"
+                                aria-hidden="true"
+                              >
+                                <path d="M20 6 9 17l-5-5"></path></svg
+                              >Linked</span
+                            >
+                          </div>
+                        </li>
+                        <li
+                          class="flex items-center gap-3 border-b border-(--el-border-soft) px-(--spacing-control-x-12) py-(--spacing-control-y-8) last:border-b-0"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            class="lucide lucide-database size-4 shrink-0 text-(--el-text-secondary)"
+                            aria-hidden="true"
+                          >
+                            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                            <path d="M3 5V19A9 3 0 0 0 21 19V5"></path>
+                            <path d="M3 12A9 3 0 0 0 21 12"></path>
+                          </svg>
+                          <div class="min-w-0 flex-1">
+                            <div class="truncate text-sm font-medium text-(--el-text)">Booking</div>
+                            <div class="truncate text-xs text-(--el-text-secondary)">5 fields</div>
+                          </div>
+                          <div class="flex min-w-0 max-w-[58%] shrink-0 flex-col items-end gap-1">
+                            <span class="wi-chip-host min-w-0"
+                              ><span class="wi-chip max-w-full"
+                                ><svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="24"
+                                  height="24"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  class="lucide lucide-square-check-big text-(--el-type-task) wi-type-icon shrink-0"
+                                  aria-hidden="true"
+                                >
+                                  <path
+                                    d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344"
+                                  ></path>
+                                  <path d="m9 11 3 3L22 4"></path></svg
+                                ><span class="wi-key">GYM-6</span
+                                ><span class="wi-title min-w-0 truncate"
+                                  >Bookings and cancellations</span
+                                ><span class="wi-dot s-todo" aria-hidden="true"></span></span></span
+                            ><span
+                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                              ><svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                class="lucide lucide-check size-3"
+                                aria-hidden="true"
+                              >
+                                <path d="M20 6 9 17l-5-5"></path></svg
+                              >Linked</span
+                            >
+                          </div>
+                        </li>
+                      </ul>
+                      <div
+                        class="flex items-center gap-2 bg-(--el-surface-soft) px-(--spacing-control-x-12) py-(--spacing-control-y-4)"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          class="lucide lucide-chevron-down size-4 text-(--el-text-secondary)"
+                          aria-hidden="true"
+                        >
+                          <path d="m6 9 6 6 6-6"></path></svg
+                        ><span
+                          class="text-xs font-semibold uppercase tracking-wide text-(--el-text-secondary)"
+                          >Screens</span
+                        ><span
+                          class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-chip-bg) text-(--el-text-secondary) border-(--el-chip-border)"
+                          >3</span
+                        ><span class="ml-auto"></span>
+                      </div>
+                      <ul>
+                        <li
+                          class="flex items-center gap-3 border-b border-(--el-border-soft) px-(--spacing-control-x-12) py-(--spacing-control-y-8) last:border-b-0"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            class="lucide lucide-app-window size-4 shrink-0 text-(--el-text-secondary)"
+                            aria-hidden="true"
+                          >
+                            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                            <path d="M10 4v4"></path>
+                            <path d="M2 8h20"></path>
+                            <path d="M6 4v4"></path>
+                          </svg>
+                          <div class="min-w-0 flex-1">
+                            <div class="truncate text-sm font-medium text-(--el-text)">
+                              Timetable
+                            </div>
+                            <div class="truncate text-xs text-(--el-text-secondary) font-mono">
+                              /classes
+                            </div>
+                          </div>
+                          <div class="flex min-w-0 max-w-[58%] shrink-0 flex-col items-end gap-1">
+                            <span class="wi-chip-host min-w-0"
+                              ><span class="wi-chip max-w-full"
+                                ><svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="24"
+                                  height="24"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  class="lucide lucide-book-open text-(--el-type-story) wi-type-icon shrink-0"
+                                  aria-hidden="true"
+                                >
+                                  <path d="M12 7v14"></path>
+                                  <path
+                                    d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
+                                  ></path></svg
+                                ><span class="wi-key">GYM-9</span
+                                ><span class="wi-title min-w-0 truncate"
+                                  >Browse the weekly timetable</span
+                                ><span
+                                  class="wi-dot s-inprogress"
+                                  aria-hidden="true"
+                                ></span></span></span
+                            ><span
+                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                              ><svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                class="lucide lucide-check size-3"
+                                aria-hidden="true"
+                              >
+                                <path d="M20 6 9 17l-5-5"></path></svg
+                              >Linked</span
+                            >
+                          </div>
+                        </li>
+                        <li
+                          class="flex items-center gap-3 border-b border-(--el-border-soft) px-(--spacing-control-x-12) py-(--spacing-control-y-8) last:border-b-0"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            class="lucide lucide-app-window size-4 shrink-0 text-(--el-text-secondary)"
+                            aria-hidden="true"
+                          >
+                            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                            <path d="M10 4v4"></path>
+                            <path d="M2 8h20"></path>
+                            <path d="M6 4v4"></path>
+                          </svg>
+                          <div class="min-w-0 flex-1">
+                            <div class="truncate text-sm font-medium text-(--el-text)">
+                              Class detail
+                            </div>
+                            <div class="truncate text-xs text-(--el-text-secondary) font-mono">
+                              /classes/[id]
+                            </div>
+                          </div>
+                          <div class="flex min-w-0 max-w-[58%] shrink-0 flex-col items-end gap-1">
+                            <span class="wi-chip-host min-w-0"
+                              ><span class="wi-chip max-w-full"
+                                ><svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="24"
+                                  height="24"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  class="lucide lucide-book-open text-(--el-type-story) wi-type-icon shrink-0"
+                                  aria-hidden="true"
+                                >
+                                  <path d="M12 7v14"></path>
+                                  <path
+                                    d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
+                                  ></path></svg
+                                ><span class="wi-key">GYM-10</span
+                                ><span class="wi-title min-w-0 truncate"
+                                  >See a class and book a place</span
+                                ><span class="wi-dot s-todo" aria-hidden="true"></span></span></span
+                            ><span
+                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                              ><svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                class="lucide lucide-check size-3"
+                                aria-hidden="true"
+                              >
+                                <path d="M20 6 9 17l-5-5"></path></svg
+                              >Linked</span
+                            >
+                          </div>
+                        </li>
+                        <li
+                          class="flex items-center gap-3 border-b border-(--el-border-soft) px-(--spacing-control-x-12) py-(--spacing-control-y-8) last:border-b-0"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            class="lucide lucide-app-window size-4 shrink-0 text-(--el-text-secondary)"
+                            aria-hidden="true"
+                          >
+                            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                            <path d="M10 4v4"></path>
+                            <path d="M2 8h20"></path>
+                            <path d="M6 4v4"></path>
+                          </svg>
+                          <div class="min-w-0 flex-1">
+                            <div class="truncate text-sm font-medium text-(--el-text)">
+                              My bookings
+                            </div>
+                            <div class="truncate text-xs text-(--el-text-secondary) font-mono">
+                              /me/bookings
+                            </div>
+                          </div>
+                          <div class="flex min-w-0 max-w-[58%] shrink-0 flex-col items-end gap-1">
+                            <span class="wi-chip-host min-w-0"
+                              ><span class="wi-chip max-w-full"
+                                ><svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="24"
+                                  height="24"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  class="lucide lucide-book-open text-(--el-type-story) wi-type-icon shrink-0"
+                                  aria-hidden="true"
+                                >
+                                  <path d="M12 7v14"></path>
+                                  <path
+                                    d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
+                                  ></path></svg
+                                ><span class="wi-key">GYM-11</span
+                                ><span class="wi-title min-w-0 truncate"
+                                  >Review and cancel my bookings</span
+                                ><span class="wi-dot s-todo" aria-hidden="true"></span></span></span
+                            ><span
+                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                              ><svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                class="lucide lucide-check size-3"
+                                aria-hidden="true"
+                              >
+                                <path d="M20 6 9 17l-5-5"></path></svg
+                              >Linked</span
+                            >
+                          </div>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <p class="mb-3 max-w-[760px] text-sm text-(--el-text-secondary)">
+                    <b>Signed in, not a member (or an address that no longer resolves).</b> The
+                    page’s own gate answers; the panel is never drawn and no row is read. Drawn as a
+                    pointer to that state, not redrawn.
+                  </p>
+                  <div
+                    class="rounded-(--radius-card) border border-(--el-border) p-(--spacing-card-padding) transition-shadow duration-(--transition-duration) bg-(--el-card) max-w-[480px]"
+                    data-tilt=""
+                    data-surface="card"
+                  >
+                    <div>
+                      <div
+                        class="rounded-(--radius-card) border border-(--el-border) p-(--spacing-card-padding) transition-shadow duration-(--transition-duration) bg-(--el-card) flex flex-col items-center text-center"
+                        data-tilt=""
+                        data-surface="card"
+                      >
+                        <div>
+                          <div
+                            class="text-(--el-icon-muted) mb-(--spacing-md) inline-flex h-12 w-12 items-center justify-center"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="24"
+                              height="24"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              class="lucide lucide-inbox h-12 w-12"
+                              aria-hidden="true"
+                            >
+                              <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline>
+                              <path
+                                d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
+                              ></path>
+                            </svg>
+                          </div>
+                          <h2 class="font-serif text-xl text-(--el-text)">
+                            You don’t have access to this MVP
+                          </h2>
+                          <p
+                            class="text-(--el-text-subtitle) mt-(--spacing-sm) max-w-prose font-sans text-sm"
+                          >
+                            Ask an owner of the project to add you. The list of what was built stays
+                            private to its members.
+                          </p>
+                          <div class="mt-(--spacing-md)">
+                            <button
+                              type="button"
+                              data-variant="secondary"
+                              class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) border border-(--el-button-border) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
+                            >
+                              <span>Back to my projects</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section
+        class="flex flex-col gap-3"
         aria-label="2 · Populated — every row links to its plan card (the plan exists)"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
@@ -11176,10 +12299,11 @@
             <div>
               <p class="mb-3 max-w-[760px] text-sm text-(--el-text-secondary)">
                 On a page whose use case is <b>internal tool</b>, the switch-to-plan slot is absent.
-                There is no <b>What was built</b> button and no <b>Make a plan</b> control; the band
-                holds only what the labelled-page design and the change-and-access design place
-                there. An internal tool is kept and changed by asking, never switched to a plan, so
-                nothing in this design applies to it.
+                There is no <b>What was built</b> button and no <b>Make a plan</b> control, and a
+                <span class="font-mono text-(--el-text)">?panel=structure</span> address is ignored.
+                The band holds only what the labelled-page design and the change-and-access design
+                place there. An internal tool is kept and changed by asking, never switched to a
+                plan.
               </p>
               <div
                 class="rounded-(--radius-card) border border-(--el-border) bg-(--el-surface-soft) p-(--spacing-card-padding-12)"
@@ -11226,8 +12350,8 @@
               <div>
                 <p class="text-sm text-(--el-text-secondary)">
                   Only an anonymous or free MVP expires. Once it is gone, the panel is not reachable
-                  and the page’s entry shows the expired state drawn by the labelled-page design. A
-                  paid MVP does not expire and has no expired state. This design adds nothing to it.
+                  and its address shows the expired state drawn by the labelled-page design. A paid
+                  MVP does not expire and has no expired state. This design adds nothing to it.
                 </p>
               </div>
             </div>
