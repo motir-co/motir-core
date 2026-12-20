@@ -90,6 +90,13 @@ cited and reused, not redrawn as a new table style.
 
 ## Access (panels 1b and 1c)
 
+**Where the labelled MVP page is.** It is a page of the Motir app, in the authed shell under the project, at
+`/builds/<build>`, with the breadcrumb **Project settings › Repositories › the build's name** (panel 1 draws the
+address bar, breadcrumb and heading above the band). It is a proposed address, chosen here because the
+labelled-page design places the page in the authed content region and in the Repositories list but names no route;
+a build is not an admin settings page, so it lives outside the admin-guarded settings area and any member can open
+it. The building story owns the final route and keeps the `?panel=structure` convention below.
+
 **Address.** The panel has no page of its own. Its address is the labelled page's address plus `?panel=structure`, so
 reload, back and a shared link reopen it, and closing the drawer removes the parameter. On an internal tool the
 parameter is ignored.
