@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   deliverySetShortfall,
   hasDeliverySetShortfall,
+  hasLandedDelivery,
   type DeliveryMember,
 } from '@/lib/workItems/deliverySet';
 
@@ -28,6 +29,7 @@ function member(over: Partial<DeliveryMember> = {}): DeliveryMember {
     state: 'open',
     baseRef: 'main',
     defaultBranch: 'main',
+    trunkViaPullRequest: null,
     ...over,
   };
 }
@@ -145,5 +147,26 @@ describe('the empty set still ABSTAINS — nearly every card in the tree', () =>
 
     expect(shortfall).toEqual({ outstanding: [], strandedBase: [], unknownBase: [] });
     expect(hasDeliverySetShortfall(shortfall)).toBe(false);
+  });
+});
+
+describe('a merge onto a side branch that a trunk merge carried (MOTIR-13056)', () => {
+  it('is LANDED: it holds nothing and counts as the card’s landed delivery', () => {
+    const carried = member({
+      number: 242,
+      state: 'merged',
+      baseRef: 'side',
+      trunkViaPullRequest: 241,
+    });
+
+    expect(hasDeliverySetShortfall(deliverySetShortfall([carried]))).toBe(false);
+    expect(hasLandedDelivery([carried])).toBe(true);
+  });
+
+  it('still HOLDS when nothing carried it: the stranded merge keeps its hold', () => {
+    const stranded = member({ number: 242, state: 'merged', baseRef: 'side' });
+
+    expect(deliverySetShortfall([stranded]).strandedBase).toEqual(['moooon/motir-core#242']);
+    expect(hasLandedDelivery([stranded])).toBe(false);
   });
 });

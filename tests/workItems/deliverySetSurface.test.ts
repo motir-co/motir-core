@@ -57,6 +57,7 @@ function delivery(
     pullRequest: pr(repoLabel, number, prOver),
     baseRef: 'main',
     defaultBranch: 'main',
+    trunkViaPullRequest: null,
     queueExit: null,
     mergeRefusal: null,
     ...rest,
@@ -127,6 +128,19 @@ describe('the glyph reads DELIVERED only when neither gate holds', () => {
     );
 
     expect(amended[0]?.state).toBe('awaiting');
+  });
+
+  it('does not weaken a merge onto a side branch that a trunk merge carried (MOTIR-13056)', () => {
+    const carried = delivery('moooon/motir-core', 1, {
+      pr: { state: 'merged' },
+      baseRef: 'release/1.4',
+      trunkViaPullRequest: 241,
+    });
+
+    expect(amendRepoDeliveryWithSet([repo('motir-core', 'delivered')], [carried])[0]?.state).toBe(
+      'delivered',
+    );
+    expect(mergePullRequestRows([], [carried])[0]?.strandedBase).toBeNull();
   });
 
   it('NEVER promotes — a repository the classifier held stays held', () => {

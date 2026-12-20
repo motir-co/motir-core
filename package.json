@@ -35,6 +35,7 @@
     "db:backfill:pull-requests": "tsx --tsconfig tsconfig.node.json scripts/backfill-historical-pull-requests.ts",
     "codegraph:report-open-pull-requests": "tsx --tsconfig tsconfig.node.json scripts/data-script-main.ts report-open-pull-requests",
     "db:backfill:pr-base-ref": "tsx --tsconfig tsconfig.node.json scripts/backfill-pull-request-base-ref.ts",
+    "db:backfill:stacked-trunk": "tsx --tsconfig tsconfig.node.json scripts/backfill-stacked-pull-request-trunk.ts",
     "db:backfill:ci-state": "tsx --tsconfig tsconfig.node.json scripts/data-script-main.ts backfill-ci-state",
     "db:backfill:fix-reason": "tsx --tsconfig tsconfig.node.json scripts/data-script-main.ts backfill-fix-reason",
     "db:rewrite:stored-asset-urls": "tsx --tsconfig tsconfig.node.json scripts/rewrite-stored-asset-urls.ts",

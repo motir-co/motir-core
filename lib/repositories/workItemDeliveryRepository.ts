@@ -322,7 +322,9 @@ export const workItemDeliveryRepository = {
       where: { workItemId },
       select: {
         repo: { select: { name: true, defaultBranch: true } },
-        pullRequest: { select: { merged: true, baseRef: true, state: true } },
+        pullRequest: {
+          select: { merged: true, baseRef: true, state: true, trunkViaPullRequest: true },
+        },
       },
       orderBy: { createdAt: 'asc' },
     });
@@ -331,6 +333,7 @@ export const workItemDeliveryRepository = {
       repoDefaultBranch: r.repo.defaultBranch,
       merged: r.pullRequest.merged,
       baseRef: r.pullRequest.baseRef,
+      trunkViaPullRequest: r.pullRequest.trunkViaPullRequest,
       open: !r.pullRequest.merged && r.pullRequest.state === 'open',
     }));
   },

@@ -2,6 +2,7 @@ import type { WorkItemDeliveryDto } from '@/lib/dto/github';
 import type { PrCiState } from '@/lib/github/prCiState';
 import type { RepoDelivery, RepoDeliveryState } from './repoDelivery';
 import { repoNameKey } from './repoName';
+import { reachedTrunk } from '@/lib/workItems/trunkReach';
 
 /**
  * The DELIVERY SET's shortfall — which of a card's deliveries have not landed
@@ -58,6 +59,9 @@ export interface DeliveryMember {
   baseRef: string | null;
   /** That repository's OWN default branch. */
   defaultBranch: string;
+  /** The pull request whose trunk merge carried this merge there from its base branch
+   *  (MOTIR-13056) — which makes a merge onto a side branch a LANDED one. */
+  trunkViaPullRequest: number | null;
 }
 
 /**
@@ -82,7 +86,13 @@ export function deliveryMemberState(row: {
  *  shape `workItemDeliveryRepository.listByWorkItem` returns. */
 export interface StoredDeliveryRow {
   repo: { owner: string; name: string; defaultBranch: string };
-  pullRequest: { number: number; state: string; merged: boolean; baseRef: string | null };
+  pullRequest: {
+    number: number;
+    state: string;
+    merged: boolean;
+    baseRef: string | null;
+    trunkViaPullRequest: number | null;
+  };
 }
 
 /**
@@ -104,6 +114,7 @@ export function deliveryMembersOf(rows: readonly StoredDeliveryRow[]): DeliveryM
     state: deliveryMemberState(d.pullRequest),
     baseRef: d.pullRequest.baseRef,
     defaultBranch: d.repo.defaultBranch,
+    trunkViaPullRequest: d.pullRequest.trunkViaPullRequest,
   }));
 }
 
@@ -120,9 +131,7 @@ export function deliveryMembersOf(rows: readonly StoredDeliveryRow[]): DeliveryM
  * re-check keeps asking the repository set.
  */
 export function hasLandedDelivery(members: readonly DeliveryMember[]): boolean {
-  return members.some(
-    (m) => m.state === 'merged' && m.baseRef !== null && m.baseRef === m.defaultBranch,
-  );
+  return members.some((m) => m.state === 'merged' && reachedTrunk(m));
 }
 
 export interface DeliverySetShortfall {
@@ -179,7 +188,7 @@ export function deliverySetShortfall(members: readonly DeliveryMember[]): Delive
       unknownBase.push(label(m));
       continue;
     }
-    if (m.baseRef !== m.defaultBranch) {
+    if (!reachedTrunk(m)) {
       strandedBase.push(label(m));
     }
   }
@@ -267,6 +276,7 @@ export function amendRepoDeliveryWithSet(
         state: d.pullRequest.state,
         baseRef: d.baseRef,
         defaultBranch: d.defaultBranch,
+        trunkViaPullRequest: d.trunkViaPullRequest,
       })),
     );
     if (!hasDeliverySetShortfall(shortfall)) return row;
