@@ -3,7 +3,7 @@ import {
   reachedTrunk,
   stackedMergesCarriedBy,
   type StackedPullRequest,
-} from '@/lib/github/trunkReach';
+} from '@/lib/workItems/trunkReach';
 
 // MOTIR-13056 — a merge into another pull request's head branch has reached the trunk once that
 // pull request merges onto it. The walk is pure; the writer and the readers are covered where

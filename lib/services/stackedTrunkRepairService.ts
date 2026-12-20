@@ -1,4 +1,4 @@
-import { stackedMergesCarriedBy, type StackedPullRequest } from '@/lib/github/trunkReach';
+import { stackedMergesCarriedBy, type StackedPullRequest } from '@/lib/workItems/trunkReach';
 import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { bindWorkspaceContext, withSystemContext } from '@/lib/workspaces/context';

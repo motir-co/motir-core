@@ -2,7 +2,7 @@ import type { WorkItemDeliveryDto } from '@/lib/dto/github';
 import type { PrCiState } from '@/lib/github/prCiState';
 import type { RepoDelivery, RepoDeliveryState } from './repoDelivery';
 import { repoNameKey } from './repoName';
-import { reachedTrunk } from '@/lib/github/trunkReach';
+import { reachedTrunk } from '@/lib/workItems/trunkReach';
 
 /**
  * The DELIVERY SET's shortfall — which of a card's deliveries have not landed

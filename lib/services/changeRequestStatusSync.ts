@@ -31,7 +31,7 @@ import {
 } from './changeRequestWorkItems';
 import { workspaceMembershipRepository } from '@/lib/repositories/workspaceMembershipRepository';
 import { stackedTrunkService } from './stackedTrunkService';
-import { reachedTrunk } from '@/lib/github/trunkReach';
+import { reachedTrunk } from '@/lib/workItems/trunkReach';
 import { commentsService } from './commentsService';
 import { workflowsService } from './workflowsService';
 import { workItemsService } from './workItemsService';

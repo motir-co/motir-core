@@ -1,4 +1,4 @@
-import { reachedTrunk } from '@/lib/github/trunkReach';
+import { reachedTrunk } from '@/lib/workItems/trunkReach';
 import type { LinkedChangeRequestCompletionFact } from '@/lib/repositories/githubPullRequestRepository';
 import { repoNameKey } from './repoName';
 

@@ -1,5 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
-import { stackedMergesCarriedBy, type StackWalkOptions } from '@/lib/github/trunkReach';
+import { stackedMergesCarriedBy, type StackWalkOptions } from '@/lib/workItems/trunkReach';
 import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
 
 // STACKED MERGES REACH THE TRUNK WITH THE PULL REQUEST THEY WERE STACKED ON (MOTIR-13056).
@@ -12,7 +12,7 @@ import { githubPullRequestRepository } from '@/lib/repositories/githubPullReques
 // the default branch, the merged pull requests stacked under it (and under those) are stamped
 // with its number (`github_pull_request.trunk_via_pull_request`), read through `reachedTrunk()`.
 //
-// The pure walk is `lib/github/trunkReach.ts`. A pull request merged into a branch AFTER that
+// The pure walk is `lib/workItems/trunkReach.ts`. A pull request merged into a branch AFTER that
 // branch had already merged is not stacked under anything that is still to merge, so it is not
 // returned by the walk and stays stranded (the MOTIR-1873 case).
 
