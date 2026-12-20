@@ -57,6 +57,76 @@ export function truncationMarker(shown: number, total: number): string {
   );
 }
 
+/**
+ * What ONE `read_file` shows of a file (MOTIR-13063) — motir-ai `windowFileText`, line for line.
+ * Whole lines up to {@link READ_FILE_CONTENT_CAP} characters, from the asked range's first line, plus
+ * the facts about what was left out. A read the cap does not reach comes back whole, `cut: false`.
+ *
+ * ⚠️ THE CUT IS AT A LINE BOUNDARY AND THE HEADING NAMES THE LINES SHOWN, never the lines asked for.
+ * The one exception is a SINGLE line longer than the cap, which is cut inside itself and said to be.
+ * The notice STATES FACTS — the lines shown, the file's line count, the `startLine` the unseen part
+ * begins at — and never tells the model to read on: part of a file is often all a session needs.
+ */
+export interface FileWindow {
+  body: string;
+  from: number;
+  to: number;
+  total: number;
+  cut: boolean;
+  notice: string;
+}
+
+export function windowFileText(text: string, startLine?: number, endLine?: number): FileWindow {
+  const lines = text.split('\n');
+  const total = lines.length;
+  const from = Math.max(1, Math.min(startLine ?? 1, total));
+  const asked = Math.max(from, Math.min(endLine ?? total, total));
+  let end = from - 1;
+  let used = 0;
+  while (end < asked) {
+    const next = used + (end >= from ? 1 : 0) + lines[end]!.length;
+    if (next > READ_FILE_CONTENT_CAP) break;
+    used = next;
+    end += 1;
+  }
+  if (end === asked) {
+    return {
+      body: lines.slice(from - 1, asked).join('\n'),
+      from,
+      to: asked,
+      total,
+      cut: false,
+      notice: '',
+    };
+  }
+  const unseen = (first: number): string =>
+    first > asked
+      ? ' No later line of the range asked for remains.'
+      : ` Lines ${first}-${asked} are not shown; they start at startLine ${first}.`;
+  const tail = ' Do not conclude anything from the absence of something you have not seen.';
+  if (end < from) {
+    const line = lines[from - 1]!;
+    return {
+      body: line.slice(0, READ_FILE_CONTENT_CAP),
+      from,
+      to: from,
+      total,
+      cut: true,
+      notice:
+        `\n\n… [TRUNCATED — Line ${from} of ${total} is shown cut to its first ${READ_FILE_CONTENT_CAP} of ${line.length} characters; the rest of that line is not shown.` +
+        `${unseen(from + 1)}${tail}]`,
+    };
+  }
+  return {
+    body: lines.slice(from - 1, end).join('\n'),
+    from,
+    to: end,
+    total,
+    cut: true,
+    notice: `\n\n… [TRUNCATED — Lines ${from}-${end} of ${total} are shown.${unseen(end + 1)}${tail}]`,
+  };
+}
+
 /** A 1-based inclusive line range, clamped to the file — motir-ai `sliceLines`. */
 export function sliceLines(
   text: string,
@@ -172,15 +242,13 @@ export function renderReadFile(
       // so the summary and `blobSha` never disagree.
       const blobSha = result.commitSha ? result.blobSha : undefined;
       const read = blobSha ? `${where} (blob ${blobSha})` : where;
-      const sliced = sliceLines(result.text, range.startLine, range.endLine);
-      const body = sliced ? sliced.text : result.text;
-      const head = sliced
-        ? `${read}, lines ${sliced.from}-${sliced.to} of ${sliced.total}:`
-        : `${read} (${result.bytes} bytes):`;
-      const truncated = body.length > READ_FILE_CONTENT_CAP;
-      const shown = truncated
-        ? `${body.slice(0, READ_FILE_CONTENT_CAP)}${truncationMarker(READ_FILE_CONTENT_CAP, body.length)}`
-        : body;
+      const asked = range.startLine !== undefined || range.endLine !== undefined;
+      const win = windowFileText(result.text, range.startLine, range.endLine);
+      const head =
+        asked || win.cut
+          ? `${read}, lines ${win.from}-${win.to} of ${win.total}:`
+          : `${read} (${result.bytes} bytes):`;
+      const shown = `${win.body}${win.notice}`;
       return {
         summary: `${head}\n\n${shown}`,
         structured: {
@@ -191,8 +259,8 @@ export function renderReadFile(
           commitSha: result.commitSha ?? null,
           blobSha: blobSha ?? null,
           bytes: result.bytes,
-          lines: sliced ? { from: sliced.from, to: sliced.to, total: sliced.total } : null,
-          truncated,
+          lines: asked || win.cut ? { from: win.from, to: win.to, total: win.total } : null,
+          truncated: win.cut,
           text: shown,
         },
       };

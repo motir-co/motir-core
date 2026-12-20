@@ -177,6 +177,7 @@ export function toPlanCodeReadDto(row: PlanCodeRead): PlanCodeReadDto {
     commits: Array.isArray(row.commits) ? (row.commits as PlanCodeReadDto['commits']) : [],
     outcome: row.outcome,
     lines: row.lines,
+    cut: row.cut,
     hits: row.hits,
     detail: row.detail,
     createdAt: row.createdAt.toISOString(),

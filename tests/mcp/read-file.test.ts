@@ -12,6 +12,7 @@ import { EXEMPT_TOOLS } from '@/lib/mcp/payloads/exemptions';
 import { PERMISSION_NOT_GRANTED_CODE } from '@/lib/mcp/permissionGate';
 import {
   READ_FILE_CONTENT_CAP,
+  windowFileText,
   READ_FILE_TOOL_NAME,
   atRef,
   renderReadFile,
@@ -280,10 +281,27 @@ describe('read_file — the read', () => {
     const text = out['text'] as string;
     expect(out['truncated']).toBe(true);
     expect(text.startsWith('a'.repeat(READ_FILE_CONTENT_CAP))).toBe(true);
+    // One line over the cap (MOTIR-13063): cut inside itself, said to be, no later line named.
     expect(text.slice(READ_FILE_CONTENT_CAP)).toContain(
-      `the first ${READ_FILE_CONTENT_CAP} of ${body.length} characters`,
+      `Line 1 of 1 is shown cut to its first ${READ_FILE_CONTENT_CAP} of ${body.length} characters`,
     );
-    expect(text).toMatch(/Re-read with startLine \/ endLine to reach the rest\.\]$/);
+    expect(text).toMatch(/absence of something you have not seen\.\]$/);
+    expect(text).not.toMatch(/read on|re-read/i);
+  });
+
+  it('a multi-line file is cut at a line boundary, headed with the lines shown, and names the next startLine (MOTIR-13063)', async () => {
+    const lines = Array.from({ length: 506 }, (_, i) => `L${i + 1}`.padEnd(99, '.'));
+    reply = () => new Response(lines.join('\n'), { status: 200 });
+    const res = await callTool(fx.ctx, args({ startLine: 245 }));
+    const out = outcomeOf(res);
+    const w = windowFileText(lines.join('\n'), 245);
+    expect(out['truncated']).toBe(true);
+    expect(out['lines']).toEqual({ from: 245, to: w.to, total: 506 });
+    expect(summaryOf(res)).toContain(`lines 245-${w.to} of 506:`);
+    expect(summaryOf(res)).not.toContain('lines 245-506');
+    expect(out['text'] as string).toContain(
+      `Lines ${w.to + 1}-506 are not shown; they start at startLine ${w.to + 1}.`,
+    );
   });
 
   // MOTIR-10143 — a file over the 1 MB whole-file limit is read BY RANGE. The
@@ -323,8 +341,10 @@ describe('read_file — the read', () => {
     it('a range still honours the output cap and says it was cut', async () => {
       const out = outcomeOf(await callTool(fx.ctx, args({ startLine: 1, endLine: 5_000 })));
       expect(out['truncated']).toBe(true);
-      expect(out['text'] as string).toMatch(
-        /Re-read with startLine \/ endLine to reach the rest\.\]$/,
+      const to = (out['lines'] as { to: number }).to;
+      expect(to).toBeLessThan(5_000);
+      expect(out['text'] as string).toContain(
+        `Lines ${to + 1}-5000 are not shown; they start at startLine ${to + 1}.`,
       );
     });
 
@@ -898,5 +918,68 @@ describe('read_file — the blob id at the tool door (MOTIR-11533)', () => {
     for (const leak of [TOKEN, 'download_url', 'api.github.com', 'raw.githubusercontent.com']) {
       expect(serialized).not.toContain(leak);
     }
+  });
+});
+
+describe('windowFileText (MOTIR-13063) — the same answers as motir-ai', () => {
+  const file = (n: number) =>
+    Array.from({ length: n }, (_, i) => `L${String(i + 1).padStart(4, '0')}`.padEnd(99, '.')).join(
+      '\n',
+    );
+
+  it('returns a read under the cap whole and uncut', () => {
+    expect(windowFileText(file(10))).toMatchObject({
+      from: 1,
+      to: 10,
+      total: 10,
+      cut: false,
+      notice: '',
+    });
+  });
+
+  it('cuts at a line boundary, names the shown lines, the count and the next startLine, and never says to read on', () => {
+    const w = windowFileText(file(506));
+    expect(w.body.length).toBeLessThanOrEqual(READ_FILE_CONTENT_CAP);
+    expect(w.body.split('\n')).toHaveLength(w.to);
+    expect(w.notice).toContain(`Lines 1-${w.to} of 506 are shown.`);
+    expect(w.notice).toContain(
+      `Lines ${w.to + 1}-506 are not shown; they start at startLine ${w.to + 1}.`,
+    );
+    expect(w.notice).not.toMatch(/read on|re-read|read the rest/i);
+  });
+
+  it('following each named startLine in turn returns the whole file, no line missing or repeated', () => {
+    const whole = file(1500);
+    const seen: string[] = [];
+    let start = 1;
+    for (;;) {
+      const w = windowFileText(whole, start);
+      seen.push(...w.body.split('\n'));
+      if (!w.cut) break;
+      start = w.to + 1;
+    }
+    expect(seen.join('\n')).toBe(whole);
+  });
+
+  it('cuts inside a range and names the remainder of the range', () => {
+    const w = windowFileText(file(506), 245, 500);
+    expect(w.from).toBe(245);
+    expect(w.notice).toContain(
+      `Lines ${w.to + 1}-500 are not shown; they start at startLine ${w.to + 1}.`,
+    );
+    expect(windowFileText(file(506), 10, 20)).toMatchObject({ from: 10, to: 20, cut: false });
+  });
+
+  it('cuts one over-long line, says so and names the next line; a last or range-final line names none', () => {
+    const w = windowFileText(`${'x'.repeat(READ_FILE_CONTENT_CAP + 10)}\nsecond\nthird`);
+    expect(w).toMatchObject({ from: 1, to: 1, total: 3, cut: true });
+    expect(w.body).toHaveLength(READ_FILE_CONTENT_CAP);
+    expect(w.notice).toContain('Lines 2-3 are not shown; they start at startLine 2.');
+    expect(windowFileText(`a\n${'y'.repeat(READ_FILE_CONTENT_CAP + 1)}`, 2).notice).toContain(
+      'No later line of the range asked for remains.',
+    );
+    expect(windowFileText(`${'z'.repeat(READ_FILE_CONTENT_CAP + 1)}\nnext`, 1, 1).notice).toContain(
+      'No later line of the range asked for remains.',
+    );
   });
 });
