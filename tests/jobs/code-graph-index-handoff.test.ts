@@ -9,6 +9,7 @@ import { isJobRunDefer } from '@/lib/jobs/engine/defer';
 import {
   handoffOverdue,
   INDEX_HANDOFF_DEADLINE_MS,
+  INDEX_HANDOFF_MAX_WAIT_MS,
   INDEX_HANDOFF_POLL_INTERVAL_MS,
   INDEX_HANDOFF_QUEUED_POLL_INTERVAL_MS,
   IndexHandoffFailedError,
@@ -28,6 +29,7 @@ import {
   HANDOFF_HEAD,
   HANDOFF_OLDER,
   handoffWorld,
+  maintenanceAt,
   publishedAt,
   queuedAt,
   runningAt,
@@ -528,6 +530,138 @@ describe('the run settles on the HANDED commit', () => {
         expect(handoffOverdue(job(startedAt), handed, overdue - 1)).toBe(false);
         expect(handoffOverdue(job(startedAt), handed, overdue)).toBe(true);
       }
+    });
+  });
+
+  describe('a maintenance job shown as in progress (MOTIR-13074)', () => {
+    const HANDED_AT = new Date('2026-11-22T10:00:00.000Z');
+    const handed = { commitSha: HANDOFF_HEAD, handedAt: HANDED_AT.toISOString() };
+    const NEWER = 'f00d'.padEnd(40, '3');
+    /** Published after the handoff: the repository is indexed at a newer head. */
+    const newerPublished = { commit: NEWER, publishedAt: '2026-11-22T10:05:00.000Z' };
+    const withJob = (shown: ReturnType<typeof queuedAt>, fields: Record<string, unknown> = {}) =>
+      statusAnswer({
+        inProgressJob: (shown as { inProgressJob: unknown }).inProgressJob,
+        ...fields,
+      }) as never;
+    const MAINTENANCE: [string, 'queued' | 'running'][] = [
+      ['release', 'queued'],
+      ['release', 'running'],
+      ['ingest_scip_upload', 'queued'],
+      ['compact', 'running'],
+      ['reap_scip_upload_objects', 'queued'],
+    ];
+
+    it.each(MAINTENANCE)(
+      'settledOutcome: a newer commit published after the handoff settles superseded beside a %s job (%s)',
+      (kind, state) => {
+        expect(
+          settledOutcome(
+            withJob(maintenanceAt(kind, state), {
+              state: 'indexed',
+              indexedCommit: newerPublished,
+            }),
+            handed,
+          ),
+        ).toEqual({ kind: 'superseded', publishedCommit: NEWER });
+      },
+    );
+
+    it('settledOutcome: a maintenance job with nothing published after the handoff stays pending', () => {
+      expect(settledOutcome(withJob(maintenanceAt()), handed)).toEqual({ kind: 'pending' });
+      expect(
+        settledOutcome(
+          withJob(maintenanceAt(), {
+            state: 'indexed',
+            indexedCommit: { ...newerPublished, publishedAt: '2026-11-22T09:00:00.000Z' },
+          }),
+          handed,
+        ),
+      ).toEqual({ kind: 'pending' });
+    });
+
+    it('settledOutcome: an INDEXING job of another commit still keeps the run waiting', () => {
+      for (const kind of ['first_index', 'push', 'refresh']) {
+        const job = (runningAt(NEWER) as { inProgressJob: object }).inProgressJob;
+        expect(
+          settledOutcome(
+            statusAnswer({
+              state: 'indexed',
+              indexedCommit: newerPublished,
+              inProgressJob: { ...job, kind },
+            }) as never,
+            handed,
+          ),
+        ).toEqual({ kind: 'pending' });
+      }
+    });
+
+    it('handoffOverdue: a maintenance job may hide the handed one in the queue, so it is not overdue before the bound', () => {
+      const atDeadline = HANDED_AT.getTime() + INDEX_HANDOFF_DEADLINE_MS;
+      for (const [kind, state] of MAINTENANCE) {
+        expect(handoffOverdue(maintenanceAt(kind, state) as never, handed, atDeadline)).toBe(false);
+      }
+    });
+
+    it('handoffOverdue: every wait is overdue at the absolute bound, whatever the status shows', () => {
+      const bound = HANDED_AT.getTime() + INDEX_HANDOFF_MAX_WAIT_MS;
+      const shown = [
+        maintenanceAt(),
+        maintenanceAt('ingest_scip_upload', 'running'),
+        queuedAt(HANDOFF_HEAD),
+        runningAt(HANDOFF_OLDER),
+        // The handed commit's own job, started late enough that the 30-minute
+        // deadline after its start lies beyond the bound.
+        runningAt(HANDOFF_HEAD, new Date(bound - 60_000).toISOString()),
+      ];
+      for (const status of shown) {
+        expect(handoffOverdue(status as never, handed, bound - 1)).toBe(false);
+        expect(handoffOverdue(status as never, handed, bound)).toBe(true);
+      }
+    });
+
+    it('the bound outlasts the source address plus a full deadline for a job started at its last moment', () => {
+      expect(INDEX_HANDOFF_MAX_WAIT_MS).toBe(24 * 60 * 60_000 + INDEX_HANDOFF_DEADLINE_MS);
+    });
+
+    it('a refresh overtaken while a release stays queued settles superseded and clears the indexing pointer', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: HANDED_AT });
+      const driver = await passDriver(codeGraphRefresh, 'handoff-maintenance-superseded');
+      handoffWorld.statuses = [maintenanceAt()];
+      expect(await driver.pass()).toEqual({ kind: 'deferred' });
+      expect((await repoRow()).indexingRunId).not.toBeNull();
+
+      vi.setSystemTime(new Date(HANDED_AT.getTime() + 10 * 60_000));
+      handoffWorld.statuses = [
+        withJob(maintenanceAt(), { state: 'indexed', indexedCommit: newerPublished }),
+      ];
+      expect(await driver.pass()).toMatchObject({
+        kind: 'done',
+        result: { indexed: true, supersededBy: NEWER },
+      });
+      const row = await repoRow();
+      expect(row.indexedHeadSha).toBe(NEWER);
+      expect(row.indexingRunId).toBeNull();
+    });
+
+    it('a refresh that never settles ends timed_out at the bound instead of polling for ever', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: HANDED_AT });
+      const driver = await passDriver(codeGraphRefresh, 'handoff-maintenance-bound');
+      handoffWorld.statuses = [maintenanceAt()];
+      expect(await driver.pass()).toEqual({ kind: 'deferred' });
+
+      vi.setSystemTime(new Date(HANDED_AT.getTime() + INDEX_HANDOFF_MAX_WAIT_MS - 1));
+      handoffWorld.statuses = [maintenanceAt('ingest_scip_upload')];
+      expect(await driver.pass()).toEqual({ kind: 'deferred' });
+
+      vi.setSystemTime(new Date(HANDED_AT.getTime() + INDEX_HANDOFF_MAX_WAIT_MS));
+      handoffWorld.statuses = [maintenanceAt('ingest_scip_upload')];
+      const ended = await driver.pass();
+      expect(ended.kind).toBe('threw');
+      const { error } = ended as unknown as { error: IndexHandoffFailedError };
+      expect(error).toBeInstanceOf(IndexHandoffFailedError);
+      expect(error.reason).toBe('timed_out');
+      expect(error.message).toContain('hours of the handoff');
     });
   });
 
