@@ -24,6 +24,16 @@ vi.mock('@/lib/ai/motirAiClient', async (orig) => ({
   reopenOrg: ai.reopenOrg,
 }));
 
+const gw = vi.hoisted(() => ({
+  configured: false,
+  erase: vi.fn(async (_id: string) => ({ keysDeleted: 0 })),
+}));
+vi.mock('@/lib/gateway/orgErasureClient', async (orig) => ({
+  ...(await orig<typeof import('@/lib/gateway/orgErasureClient')>()),
+  isGatewayConfigured: () => gw.configured,
+  eraseGatewayOrganization: gw.erase,
+}));
+
 const { db } = await import('@/lib/db');
 const { truncateAuthTables, truncateJobRuns } = await import('../helpers/db');
 const { createTestUser, TEST_PASSWORD } = await import('../fixtures/userFixtures');
@@ -111,6 +121,7 @@ function baseDeps() {
   return {
     offboardGit: vi.fn(async (_id: string): Promise<unknown> => ({})),
     offboardAi: vi.fn(async (_id: string): Promise<unknown> => ({ erased: true })),
+    offboardGateway: vi.fn(async (_id: string): Promise<unknown> => ({})),
     markClosing: vi.fn(async (_id: string, _dueAt: Date): Promise<unknown> => ({})),
     deleteWorkspace: vi.fn(
       (input: Parameters<Deps['deleteWorkspace']>[0]): Promise<void> =>
@@ -195,6 +206,12 @@ describe('a due organization is erased to a tombstone holding only its billing r
     expect(deps.offboardGit).toHaveBeenCalledWith(org.organizationId);
     expect(deps.offboardAi).toHaveBeenCalledTimes(1);
     expect(deps.offboardAi).toHaveBeenCalledWith(org.organizationId);
+    // The gateway forgets the org AFTER motir-ai has taken its last usage events.
+    expect(deps.offboardGateway).toHaveBeenCalledTimes(1);
+    expect(deps.offboardGateway).toHaveBeenCalledWith(org.organizationId);
+    expect(deps.offboardAi.mock.invocationCallOrder[0]).toBeLessThan(
+      deps.offboardGateway.mock.invocationCallOrder[0]!,
+    );
     // Git FIRST (§6.1): the repository list cascades with the workspaces.
     expect(deps.offboardGit.mock.invocationCallOrder[0]).toBeLessThan(
       deps.deleteWorkspace.mock.invocationCallOrder[0]!,
@@ -282,6 +299,7 @@ describe('a due organization is erased to a tombstone holding only its billing r
     expect(summary).toMatchObject({ scanned: 0, erased: 0 });
     expect(again.offboardGit).not.toHaveBeenCalled();
     expect(again.offboardAi).not.toHaveBeenCalled();
+    expect(again.offboardGateway).not.toHaveBeenCalled();
     expect(again.notifyErased).not.toHaveBeenCalled();
   });
 });
@@ -344,6 +362,69 @@ describe('an interrupted run resumes from the step it reached', () => {
     expect(retry.deleteWorkspace).not.toHaveBeenCalled();
     expect(retry.offboardAi).toHaveBeenCalledTimes(1);
     expect(await requestRow(requestId)).toMatchObject({ status: 'erased', lastError: null });
+  });
+});
+
+describe('the gateway step (MOTIR-13062)', () => {
+  it('the live bag skips the step with no MOTIR_GATEWAY_URL and calls the gateway with one', async () => {
+    gw.erase.mockClear();
+    gw.configured = false;
+    const first = await scheduleDue(org);
+    const skipped = await organizationErasureSweepService.runDue(new Date());
+    expect(skipped).toMatchObject({ erased: 1, failed: 0 });
+    expect(gw.erase).not.toHaveBeenCalled();
+    expect((await requestRow(first)).status).toBe('erased');
+
+    gw.configured = true;
+    const other = await makeOrg();
+    await scheduleDue(other);
+    const called = await organizationErasureSweepService.runDue(new Date());
+    expect(called).toMatchObject({ erased: 1, failed: 0 });
+    expect(gw.erase).toHaveBeenCalledWith(other.organizationId);
+    gw.configured = false;
+  });
+
+  it('a gateway failure stops the org at `ai` with lastError, and the next run retries only the gateway', async () => {
+    const requestId = await scheduleDue(org);
+    const failing = fakeDeps({
+      offboardGateway: vi.fn(async () => {
+        throw new Error('409 org_usage_undelivered');
+      }),
+    });
+    const first = await organizationErasureSweepService.runDue(new Date(), failing);
+
+    expect(first).toMatchObject({ erased: 0, failed: 1 });
+    expect(first.failures).toEqual([
+      expect.objectContaining({ requestId, step: 'gateway', error: '409 org_usage_undelivered' }),
+    ]);
+    expect(await requestRow(requestId)).toMatchObject({ status: 'erasing', erasureStep: 'ai' });
+    expect((await requestRow(requestId)).lastError).toContain('org_usage_undelivered');
+    // The org is still named and recoverable: the tombstone has not run.
+    expect((await orgRow(org.organizationId)).name).toBe(ORG_NAME);
+    expect(failing.notifyErased).not.toHaveBeenCalled();
+
+    const retry = fakeDeps();
+    const second = await organizationErasureSweepService.runDue(new Date(), retry);
+    expect(second).toMatchObject({ resumed: 1, erased: 1, failed: 0 });
+    expect(retry.offboardGit).not.toHaveBeenCalled();
+    expect(retry.deleteWorkspace).not.toHaveBeenCalled();
+    expect(retry.offboardAi).not.toHaveBeenCalled();
+    expect(retry.offboardGateway).toHaveBeenCalledTimes(1);
+    expect(await requestRow(requestId)).toMatchObject({ status: 'erased', lastError: null });
+  });
+
+  it('an org stuck at the `ai` step by an earlier release still gets the gateway step', async () => {
+    const requestId = await scheduleDue(org);
+    await adminDb.organizationDeletionRequest.update({
+      where: { id: requestId },
+      data: { status: 'erasing', erasureStep: 'ai' },
+    });
+    await adminDb.workspace.deleteMany({ where: { organizationId: org.organizationId } });
+    const deps = fakeDeps();
+    await organizationErasureSweepService.runDue(new Date(), deps);
+    expect(deps.offboardGateway).toHaveBeenCalledWith(org.organizationId);
+    expect(deps.offboardAi).not.toHaveBeenCalled();
+    expect((await requestRow(requestId)).status).toBe('erased');
   });
 });
 
