@@ -1,0 +1,209 @@
+# Build directly — design notes
+
+Design reference for the `build-directly` UI area: what a person sees from the moment they choose **Build directly** (with **Internal tool** or **MVP** picked) after typing an idea, until they hold a running app or a stopped build.
+
+Asset: [`build-directly-progress-and-app-page.mock.html`](./build-directly-progress-and-app-page.mock.html). It is rendered from the real shipped parts (`Button`, `Pill`, `ErrorState`, `SectionLabel`) with `renderMock`, on the default style, palette and type axes. Panels are numbered 0 to 18 in the mock and cited below as **Panel N**.
+
+## 0. The answer in one line
+
+Three surfaces, one flow. A **progress page** that reads as alive without a spinner (stage list, elapsed time against a stated target, a running credit figure), an **app page** whose header band carries an unremovable use-case label, the credit cost against its budget, and an expiry only where the rule allows, and **four stopped states** that each say why, what to do next, and what was already made.
+
+The old name for a direct build appears nowhere on any surface, in English or Chinese. The two use cases are named **Internal tool** and **MVP**.
+
+## 1. The two use cases and the one rule that shapes the page
+
+| Use case                           | Kept?                      | Who can open it by default  | Expires?                |
+| ---------------------------------- | -------------------------- | --------------------------- | ----------------------- |
+| **Internal tool**                  | Yes, and it keeps changing | Members of the project only | **Never**               |
+| **MVP, anonymous** (not signed in) | No                         | Anyone with the address     | **Yes, after 24 hours** |
+| **MVP, free**                      | No                         | Anyone with the address     | **Yes, after 7 days**   |
+| **MVP, paid**                      | Yes                        | Anyone with the address     | **Never**               |
+
+The expiry rule is drawn exactly once, in the band: an expiry line exists **only** on an anonymous or free MVP (Panel 14). An internal tool and a paid MVP show no expiry line, no countdown and no keep-it action (Panels 13, 14, 18). The tombstone is therefore drawn for an MVP only (Panel 11). The durations and the credit figures drawn (10 minutes, 3 minutes, 600 credits, 80%) are the figures the mock needs in order to show the states; they are read from configuration by the surface that builds this, and the design fixes where they appear, not their values.
+
+## 2. Drawn against SHIPPED reality
+
+- **The page frame** is the shipped authed content region: a breadcrumb line, a serif `h1`, then cards on `--el-card`. Nothing about the shell is redrawn.
+- **The overview entry** composes the shipped repository list row (`FolderGit2`-style row inside a `SectionLabel` card, as in the project's Repositories room), with the build as its own row beside the existing repository row (Panel 17). It does not add a new section to the shipped room.
+- **Pills** are the shipped `Pill`: `severity="info"` for **Internal tool**, `tone="private"` for **MVP**, `status="in-progress"` for **Building**, `severity="warning"` for stopped and slow states, `severity="success"` for ready and live, `severity="danger"` for failed, `tone="archived"` for expired.
+- **Errors** use the shipped `ErrorState` (read failed, app unreachable). **Callouts** reuse the tinted-card recipe of the shipped approval and warning callouts.
+- **No hosting, gateway or member-gate screens are drawn.** The address the app opens at, the credit refusal and the members-only gate are other surfaces' facts; this design only shows their results.
+
+## 3. Placement and the access path
+
+| #   | Door                                  | Where it sits                                                                                                                                                                        | Label                                                                                                                                                                     |
+| --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Choice screen confirm → progress      | The confirm control at the foot of the choice screen, right-aligned beside the line "Takes about 10 minutes. Creates a new repository in Motir. Spends up to 600 credits." (Panel 0) | **Build it directly** (primary `Button`, trailing arrow)                                                                                                                  |
+| 2   | Progress → app page                   | Below the stage list on the completed state (Panel 6)                                                                                                                                | **Open internal tool** or **Open MVP** (primary `Button`, trailing arrow), with the address as a caption beside it                                                        |
+| 3   | Overview entry → progress or app page | A row in the project's repositories list, after the existing repository rows (Panel 17)                                                                                              | Trailing ghost `Button`: **Watch progress** while building, **Open internal tool** / **Open MVP** when live, **See why** when stopped, **See what happened** when expired |
+| 4   | Expired address → tombstone           | The expired MVP's address shows the tombstone, never the app. Its overview row becomes the expired entry (Panels 11, 17)                                                             | **Expired** pill; primary action **Start again from an idea**                                                                                                             |
+
+The choice screen itself is drawn by its own design; Panel 0 draws only the confirm control and the transition.
+
+## 4. The progress page (Panels 1 to 7, 12)
+
+**Layout.** Breadcrumb, `h1`, the use-case pill and a state pill at the trailing edge, then the idea in quotes. Two columns from `lg` up: the **Stages** card (about 62%) and a stack of two cards, **Time** and **Credit cost**. Under the stack, one quiet line says the person may leave.
+
+**The seven stages, in order, always all drawn:**
+
+1. New repository created in Motir and added to the project
+2. Starter copied
+3. Pipeline left off
+4. Entities and schema
+5. Screens
+6. Domain logic and AI-backed actions
+7. Deploy to motir.site
+
+Each stage has a marker and a one-line detail. Markers carry state by **shape and text, never colour alone**: done (check in a mint disc), active (ring with a filled centre), waiting (empty ring), failed (cross in a rose disc), stopped (pause glyph in a peach disc). The active stage has `aria-current="step"`.
+
+**When the project already holds a repository the organisation brought**, stage 1's detail says plainly: _A new repository, acme/expense-approvals, is created next to acme/acme-web. acme/acme-web is not touched._ (Panel 2). With no repository in the project, it names only the new repository (Panel 3).
+
+**Alive without a spinner.** Three signals, none of them a spinner: the elapsed time in a large mono figure that ticks, the active stage's own detail changing ("3 of 5 screens written"), and the line _Updated 4 seconds ago. Refreshes every 5 seconds_. The credit figure moves with the build.
+
+**State by state**
+
+| State                   | What changes                                                                                                                                                                                                                       | Panel |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Queued                  | Every marker waiting, elapsed starts, credit 0, title _Getting your internal tool ready to build_                                                                                                                                  | 1     |
+| Running                 | Done markers up to the active stage; the active stage shows live detail                                                                                                                                                            | 2, 3  |
+| Stalled                 | After **3 minutes** with no stage change: state pill _Taking longer than usual_, the time bar turns to the warning fill, and a callout says what is being worked on and that credit is still being counted. It does not say failed | 4     |
+| Reduced motion          | The ring does not pulse, figures update in place, and the refresh line says motion is off                                                                                                                                          | 5     |
+| Completed               | All markers done, pill _Ready_, one primary action to open the app                                                                                                                                                                 | 6     |
+| Leaving and coming back | The list row shows _Building · stage 4 of 7_; returning shows a calm note saying where it is now                                                                                                                                   | 7     |
+| Loading                 | A skeleton of the title and five stage rows                                                                                                                                                                                        | 12    |
+| Error                   | `ErrorState`: _We can’t read this build’s progress_ with a retry. It states that credit is unchanged by the error                                                                                                                  | 12    |
+
+## 5. The stopped states (Panels 8 to 11)
+
+Each stopped state says **why** in plain words, offers the **next action**, and shows **what was already generated and spent**. A stopped page stops refreshing and says so.
+
+| State                                            | Heading                                                                            | Why (plain words)                                                                                                                               | Next action                                                                                            | Made so far                                                                                                           |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| **No credit** (refused before or during the run) | Your organisation has no credit left, or, when not signed in, **Sign in to build** | The build stopped before a named stage because there is no credit to run it; a visitor who is not signed in has used the allowance for visitors | **Top up credit** (signed in), **Sign in** (not signed in), plus **Back to the idea**                  | The stages done so far and credit spent; "Nothing yet. The build was refused before it started" when refused up front |
+| **Budget exhausted mid-run**                     | The budget for this build is used up                                               | It stopped at a stage boundary, before the named stage, at the cap                                                                              | **Raise the budget and continue**, **Open what was made**                                              | The partial result and the cost so far                                                                                |
+| **Generation failed**                            | Writing the screens did not finish (names the failing stage)                       | The generator could not finish that stage                                                                                                       | **Try this stage again**, **Back to the idea**; the credit cost of the failed attempt is stated        | Stages kept; a retry starts at the failed stage                                                                       |
+| **Expired** (anonymous or free MVP only)         | This MVP has expired                                                               | The time the MVP is kept for is up, with the exact duration                                                                                     | **Start again from an idea**; **Sign in to keep the next one** (anonymous) or **Choose a plan** (free) | Address, stages generated, credits spent                                                                              |
+
+The expired tombstone is a card on its own page, never the app. An internal tool and a paid MVP have no expired state.
+
+## 6. The app page (Panels 13 to 16, 18)
+
+A header band above the app. The band is a `Card` with three rows.
+
+**Row 1.** The **use-case label** (the shipped `Pill`; persistent and unremovable: it has no close control and no menu), a link-styled disclosure **What “Internal tool” means** / **What “MVP” means** that opens one line below the row, the app name, the address as a code chip, and at the trailing edge the **reserved places**.
+
+**Row 2 (disclosure, when open).** Internal tool: _Kept by your team and changed by asking. Only members of this project can open it unless you open it up. It never expires._ MVP: _A first version to show or test an idea. Tests are not generated and the pipeline is off. It can become a planned project._
+
+**Row 3.** On the left **Credit cost**: label, `spent / cap credits · percent`, a meter, and a source line saying where the cap comes from (_Cap set by your Pro plan, per build_ / _Cap set by the free allowance, per build_ / _Cap set by the allowance for visitors who are not signed in_). On the right, **only on an anonymous or free MVP**: **Expires in 23 h 41 min** with the keep-it action (**Sign in to keep it** / **Choose a plan to keep it**) and a line on what happens at the end.
+
+**The reserved places.** The band does not need redrawing when they are filled, because their positions are fixed here. Each is drawn only as an empty, labelled, dashed slot:
+
+| Slot                    | Position                                     | Shown on           |
+| ----------------------- | -------------------------------------------- | ------------------ |
+| **Switch-to-plan slot** | place A, first at the trailing edge of row 1 | MVP only           |
+| **Change-request slot** | place A (the same position)                  | Internal tool only |
+| **Access slot**         | place B, immediately after place A           | Both               |
+
+Nothing of what happens inside a slot is drawn: no menu, no states.
+
+**State by state**
+
+| State                | What changes                                                                                                                               | Panel |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| Internal tool        | Label, credit, change-request slot, access slot; no expiry                                                                                 | 13    |
+| MVP anonymous / free | As above, plus the expiry block and keep-it action; switch-to-plan slot                                                                    | 14    |
+| MVP paid             | No expiry block                                                                                                                            | 14    |
+| Near budget          | At **80%** of the cap the meter takes the warning fill and a line says new changes may stop at the cap                                     | 15    |
+| Budget exhausted     | The meter takes the danger fill and a line says the app keeps running but will not change or generate more                                 | 15    |
+| Loading              | The name and the credit block are skeletons, the frame says _Opening …_                                                                    | 16    |
+| App unreachable      | The band stays; only the frame shows `ErrorState` _We can’t reach this app right now_ with a retry, and says code and credit are unchanged | 16    |
+
+## 7. Surface by state
+
+| Surface        | Empty                                                                                                                  | Loading                                                                     | Error                                                                     | Other states drawn                                                                             |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Progress page  | Queued: all stages waiting, credit 0 (Panel 1)                                                                         | Skeleton title and five rows (Panel 12)                                     | `ErrorState`, can’t read progress (Panel 12)                              | Running, stalled, reduced motion, completed, failed, no credit, budget exhausted (Panels 2–10) |
+| App page       | The frame before the app has drawn anything: the placeholder in the frame (Panel 13)                                   | Skeleton band and _Opening …_ frame (Panel 16)                              | App unreachable, band kept (Panel 16)                                     | Internal tool, MVP × 3, near budget, budget exhausted (Panels 13–15)                           |
+| Overview entry | _Nothing built directly yet. Describe an idea to build an internal tool or an MVP._ (Panel 17)                         | Skeleton row (Panel 17)                                                     | _Couldn’t load the builds in this project._ with **Try again** (Panel 17) | Built, building, stopped, expired (Panel 17)                                                   |
+| Tombstone      | Not applicable as an empty state: it is the empty state of an expired address; drawn for anonymous and free (Panel 11) | The progress skeleton is reused while the address is resolved (Panel 12)    | The same _can’t read_ `ErrorState` is reused (Panel 12)                   | Anonymous and free variants (Panel 11)                                                         |
+| Reserved slots | Every slot is empty by design (Panel 18)                                                                               | Not applicable: a slot has no content of its own here, so it has no loading | Not applicable: a slot has no content of its own here, so it has no error | Per-use-case presence (Panel 18)                                                               |
+
+## 8. Primitives
+
+`Button` (primary, secondary, ghost; sizes `sm` and `md`; leading and trailing icons), `Pill` (`severity`, `status`, `tone`), `ErrorState`, `SectionLabel`, and the shipped card surface (`data-surface="card"`). Local compositions: stage list, meter, callout, band, slot, tombstone, repository row. Icons are `lucide-react`.
+
+## 9. Token roles
+
+Colour is `--el-*` only. Shape is the element-semantic shape tokens only.
+
+| Element                        | Role                                                                                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Page ink, headings             | `--el-text`; captions and secondary copy `--el-text-secondary` (never muted or faint on a surface)                                                                                   |
+| Cards                          | fill `--el-card`, border `--el-border`, shadow `--shadow-card`, radius `--radius-card`, padding `--spacing-card-padding`                                                             |
+| Stage marker, done             | fill `--el-tint-mint`, ink `--el-text-strong`                                                                                                                                        |
+| Stage marker, active           | ring `--el-accent`, centre `--el-accent`                                                                                                                                             |
+| Stage marker, waiting          | ring `--el-border-strong`                                                                                                                                                            |
+| Stage marker, failed / stopped | fill `--el-tint-rose` / `--el-tint-peach`, ink `--el-text-strong`                                                                                                                    |
+| Stage connector                | `--el-border`                                                                                                                                                                        |
+| Meters                         | track `--el-muted`; fill `--el-accent`, near budget `--el-warning`, exhausted `--el-danger`; radius `--radius-badge`                                                                 |
+| Warning / info callout         | fill `--el-tint-peach` / `--el-tint-sky`, ink `--el-text-strong`, border `--el-border-soft`                                                                                          |
+| Danger callout                 | fill `--el-danger-surface`, ink `--el-danger-surface-text`                                                                                                                           |
+| Danger line on a surface       | `--el-danger-on-surface`                                                                                                                                                             |
+| Address chip                   | fill `--el-code-bg`, ink `--el-code-text`, radius `--radius-control`                                                                                                                 |
+| Disclosure link                | `--el-link`, pressed `--el-link-pressed`, height `--height-control-28`                                                                                                               |
+| Disclosure body                | fill `--el-surface-soft`, ink `--el-text`                                                                                                                                            |
+| Reserved slot                  | dashed border `--el-border-strong`, height `--height-control-32`, padding `--spacing-control-x-8`, radius `--radius-control`, ink `--el-text-secondary` with the name in `--el-text` |
+| App frame placeholder          | fill `--el-surface`, blocks `--el-muted`                                                                                                                                             |
+| List row                       | radius `--radius-control`, padding `--spacing-control-x` and `--spacing-control-y`                                                                                                   |
+
+## 10. Copy (en and zh)
+
+The strings that carry meaning, in both languages. Everything else follows the same pattern.
+
+| Key                    | en                                                                                                                         | zh                                                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| useCase.internal       | Internal tool                                                                                                              | 内部工具                                                                                   |
+| useCase.mvp            | MVP                                                                                                                        | MVP                                                                                        |
+| useCase.internal.means | Kept by your team and changed by asking. Only members of this project can open it unless you open it up. It never expires. | 由你的团队长期使用，通过提出需求来修改。除非你开放，否则只有本项目成员能打开。它永不过期。 |
+| useCase.mvp.means      | A first version to show or test an idea. Tests are not generated and the pipeline is off. It can become a planned project. | 用来展示或验证想法的第一个版本。不生成测试，流水线关闭。可以转为有计划的项目。             |
+| stopped.noCredit.title | Your organisation has no credit left                                                                                       | 你的组织已没有额度                                                                         |
+| stopped.signIn.title   | Sign in to build                                                                                                           | 登录后再构建                                                                               |
+| stopped.budget.title   | The budget for this build is used up                                                                                       | 本次构建的预算已用完                                                                       |
+| stopped.failed.title   | Writing the screens did not finish                                                                                         | 屏幕页面没有写完                                                                           |
+| stopped.expired.title  | This MVP has expired                                                                                                       | 这个 MVP 已过期                                                                            |
+| credit.label           | Credit cost                                                                                                                | 额度消耗                                                                                   |
+| credit.value           | {spent} / {cap} credits                                                                                                    | {spent} / {cap} 额度                                                                       |
+| expiry.label           | Expires in {time}                                                                                                          | 将在 {time} 后过期                                                                         |
+| expiry.keep.anonymous  | Sign in to keep it                                                                                                         | 登录以保留                                                                                 |
+| expiry.keep.free       | Choose a plan to keep it                                                                                                   | 选择套餐以保留                                                                             |
+| progress.title.running | Building your {useCase}                                                                                                    | 正在构建你的{useCase}                                                                      |
+| progress.stage.1       | New repository created in Motir and added to the project                                                                   | 已在 Motir 创建新仓库并加入项目                                                            |
+| progress.stage.2       | Starter copied                                                                                                             | 已复制起始模板                                                                             |
+| progress.stage.3       | Pipeline left off                                                                                                          | 流水线保持关闭                                                                             |
+| progress.stage.4       | Entities and schema                                                                                                        | 实体和数据结构                                                                             |
+| progress.stage.5       | Screens                                                                                                                    | 屏幕页面                                                                                   |
+| progress.stage.6       | Domain logic and AI-backed actions                                                                                         | 业务逻辑和 AI 操作                                                                         |
+| progress.stage.7       | Deploy to motir.site                                                                                                       | 部署到 motir.site                                                                          |
+| progress.existingRepo  | A new repository, {new}, is created next to {existing}. {existing} is not touched.                                         | 在 {existing} 旁边新建仓库 {new}，{existing} 不会被改动。                                  |
+| progress.leave         | You can leave this page. The build keeps going, and you will find it in the project’s repositories list.                   | 你可以离开此页，构建会继续，之后可在项目的仓库列表中找到。                                 |
+| cta.confirm            | Build it directly                                                                                                          | 直接构建                                                                                   |
+| cta.open.internal      | Open internal tool                                                                                                         | 打开内部工具                                                                               |
+| cta.open.mvp           | Open MVP                                                                                                                   | 打开 MVP                                                                                   |
+
+## 11. Accessibility
+
+- The use-case label is text in a pill, not colour: it reads _Internal tool_ or _MVP_ to a screen reader. The disclosure button has `aria-expanded`.
+- Every meter is `role="progressbar"` with `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and a label that says the figures; the figures are also printed.
+- Stage markers are `role="img"` with a label (_Done_, _In progress_, _Waiting_, _Failed_, _Stopped_). The list is an ordered list named _Build stages_; the active stage has `aria-current="step"`.
+- State changes are announced politely (`role="status"`); a failure uses `role="alert"`. The progress page does not move focus when it polls.
+- Under `prefers-reduced-motion` nothing pulses, spins or counts up; the refresh line says so.
+- Every interactive control meets the shipped control heights; the reserved slots are not focusable until a design fills them.
+- Ink on every surface is `--el-text`, `--el-text-secondary` or `--el-text-strong`; danger text on a surface is `--el-danger-on-surface`.
+
+## 12. Page state after a mutation
+
+Retry, top up, raise the budget, keep-it and start-again all change the build or its credit. After each, the page refetches the build and its credit and re-renders in the state the server answers; it does not assume success. A retry returns to the running state with the stage that failed active. Leaving the page never ends the build.
+
+## 13. Out of scope here
+
+The choice screen itself; the entity and screen list of an MVP and the control that switches it to a plan (the switch-to-plan slot is placed, its states are not drawn); the change-request entry's states and the access setting's states (their slots are placed, their contents are not drawn); the generated app's own screens; the credit refusal's mechanics, the budget's limits and the member gate's own screens; hosting internals and addresses.
