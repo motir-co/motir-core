@@ -24,7 +24,7 @@ import { projectKeyField } from './sprintRef';
 // and resolves `repo` against THAT PROJECT's set before any provider call.
 //
 // ⚠️ MIRRORED, NOT IMPORTED — the twin is motir-ai `src/llm/codeReadTools.ts`
-// (`FILE_CONTENT_CAP`, `truncationMarker`, `sliceLines`, `renderReadResult`).
+// (`FILE_CONTENT_CAP`, `truncationMarker`, `renderReadResult`; `sliceLines` is replaced by `windowFileText`).
 // motir-ai is another repository, so the cap, the marker's wording, the
 // line-range semantics and the outcome sentences are COPIED, and a change to one
 // is a change to both: the point of the tool is that both planners see the same
@@ -125,20 +125,6 @@ export function windowFileText(text: string, startLine?: number, endLine?: numbe
     cut: true,
     notice: `\n\n… [TRUNCATED — Lines ${from}-${end} of ${total} are shown.${unseen(end + 1)}${tail}]`,
   };
-}
-
-/** A 1-based inclusive line range, clamped to the file — motir-ai `sliceLines`. */
-export function sliceLines(
-  text: string,
-  startLine?: number,
-  endLine?: number,
-): { text: string; from: number; to: number; total: number } | null {
-  const lines = text.split('\n');
-  const total = lines.length;
-  if (startLine === undefined && endLine === undefined) return null;
-  const from = Math.max(1, Math.min(startLine ?? 1, total));
-  const to = Math.max(from, Math.min(endLine ?? total, total));
-  return { text: lines.slice(from - 1, to).join('\n'), from, to, total };
 }
 
 /**

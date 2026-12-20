@@ -12,6 +12,7 @@ import { EXEMPT_TOOLS } from '@/lib/mcp/payloads/exemptions';
 import { PERMISSION_NOT_GRANTED_CODE } from '@/lib/mcp/permissionGate';
 import {
   READ_FILE_CONTENT_CAP,
+  truncationMarker,
   windowFileText,
   READ_FILE_TOOL_NAME,
   atRef,
@@ -981,5 +982,11 @@ describe('windowFileText (MOTIR-13063) — the same answers as motir-ai', () => 
     expect(windowFileText(`${'z'.repeat(READ_FILE_CONTENT_CAP + 1)}\nnext`, 1, 1).notice).toContain(
       'No later line of the range asked for remains.',
     );
+  });
+});
+
+describe('truncationMarker — still the marker of read_dependency_source', () => {
+  it('names the character counts', () => {
+    expect(truncationMarker(24_000, 30_000)).toContain('the first 24000 of 30000 characters');
   });
 });
