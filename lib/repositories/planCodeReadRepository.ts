@@ -16,6 +16,7 @@ export interface PlanCodeReadCreateRow {
   commits: Prisma.InputJsonValue;
   outcome: string;
   lines: number | null;
+  cut: boolean | null;
   hits: number | null;
   detail: string | null;
   createdAt: Date;

@@ -1472,7 +1472,22 @@ const reportPlanStepInputSchema = {
         outcome: z
           .string()
           .describe('The result’s outcome code: `found`, `ok`, `not_found`, `too_large`, …'),
-        lines: z.number().int().min(0).optional().describe('Lines a read returned.'),
+        lines: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe(
+            'Lines a read returned. For a `read_file` cut at the cap, the lines the model was ' +
+              'shown, not the range asked for.',
+          ),
+        cut: z
+          .boolean()
+          .optional()
+          .describe(
+            'Send `true` when a `read_file` was cut at the cap, so `lines` is what was shown. ' +
+              'Leave it out for an uncut read.',
+          ),
         hits: z.number().int().min(0).optional().describe('Matches a search returned.'),
         detail: z
           .string()
