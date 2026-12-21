@@ -959,13 +959,13 @@ pending, light | dark · 3 `/onboarding` carried idea, light and dark, 1280 px (
 project) · 4 `/onboarding/migrate` first screen, light and dark, 1280 px · 5 "Start from an idea
 instead" at rest, hover and focus-visible, light | dark · 6 narrow 390 px, both pages, light | dark.
 
-## 2026-12-20 — the choice after an idea: build it directly or make a plan (MOTIR-9818)
+## Choice after an idea — the default option
 
 **Amends:** § _2026-10-11 — the vibe layout_ and § _2026-10-21 — onboarding refinements_ above: what
 **Start** does. Those mocks are records and are not edited. **Delta mock:**
-[`onboarding-entrance--build-or-plan.mock.html`](./onboarding-entrance--build-or-plan.mock.html). Story
-MOTIR-8360 (builds this screen, `blocked_by` this card). The surface lives in this area because it is a
-step of the onboarding entrance, not a new page, so it is drawn in this area, the entrance's own.
+[`onboarding-entrance--choice-after-idea.mock.html`](./onboarding-entrance--choice-after-idea.mock.html).
+The choice is a step of the onboarding entrance, not a new page, so it is drawn in this area, the
+entrance's own.
 
 **Design system — files read:** `package.json`, `app/globals.css`, `app/layout.tsx`,
 `packages/design-system` (`Button`, `Segmented`, `Card` tokens, `renderMock`),
@@ -982,50 +982,107 @@ picker is the package's `Segmented` (`fill`); every button is the package `Butto
 
 On `/onboarding`, **Start** no longer goes straight to the discovery chat. It records the idea and
 swaps the hero's control for this step, in the same page. The hero is the `compact` variant the wizard
-screens use after their first step (h1 56 px), so both choices stay above the fold. The discovery chat
-starts only when **Make a plan** is chosen. **Edit idea** returns to the idea box with its text intact.
-How an anonymous visitor reaches the screen is not decided here (`app/(onboarding)/layout.tsx` sends a
-visitor without a session to sign-in today), and nothing here changes that.
+screens use after their first step, so both choices stay above the fold. The discovery chat starts only
+when **Make a plan** is confirmed. **Edit idea** returns to the idea box with its text intact. How an
+anonymous visitor reaches the screen is not decided here (`app/(onboarding)/layout.tsx` sends a visitor
+without a session to sign-in today), and nothing here changes that.
 
-### Elements (the names MOTIR-8360 claims)
+### The default
 
-| Element                    | What it is                                                                                                                                                                     | Colour (`--el-*`)                                                                                                             | Shape                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **Idea recap**             | Card with an eyebrow "Your idea", the idea text (16 px) and a ghost **Edit idea** `sm` button                                                                                  | `--el-card`, `--el-border`, text `--el-text`, eyebrow `--el-text-secondary`                                                   | `--radius-card`, `--spacing-card-padding`, `--shadow-subtle`                                                                   |
-| **Build-directly choice**  | Card. Header is one button (`aria-expanded`, `aria-controls`): lavender glyph tile, serif title, summary, chevron. Opening it reveals the picker and Build button              | `--el-card`; border `--el-border`, `--el-border-strong` when open; tile `--el-tint-lavender`                                  | `--radius-card`, `--radius-control` tile                                                                                       |
-| **Use-case picker**        | Eyebrow "What is it for?" and the `Segmented` `fill` control: **Internal tool** · **MVP**. Nothing is pressed until a pick. Anonymous: **MVP** alone plus a 13 px note         | package `Segmented` tokens; note `--el-text-secondary`                                                                        | package shape                                                                                                                  |
-| **Plan choice**            | Card: sky glyph tile, serif title, summary, explanation, **Make a plan** primary button                                                                                        | tile `--el-tint-sky`                                                                                                          | as above                                                                                                                       |
-| **Explanation disclosure** | A button (`aria-expanded`, `aria-controls`) with a help glyph, label and chevron, and a labelled `role="region"` body. **Closed on load.** One per choice and one per use case | button ink `--el-text-strong`, hover `--el-muted`, glyph `--el-icon-muted`; region `--el-surface`, body `--el-text-secondary` | button `--radius-control`, `--height-control-32`, `--spacing-control-x-6`; region `--radius-card`, `--spacing-card-padding-12` |
-| **Cost line**              | Inside an open explanation: clock glyph and "Takes about N minutes and uses about M credits." Numbers are placeholders (measurement story)                                     | `--el-text-strong`                                                                                                            | none                                                                                                                           |
-| **Expiry line**            | Inside the MVP explanation, anonymous and free viewers only: hourglass and the shorter expiry and lower cap. Placeholders (MOTIR-8365 owns values)                             | fill `--el-tint-yellow`, ink `--el-text-strong`                                                                               | `--radius-control`, `--spacing-control-x-8`, `--spacing-control-y-4`                                                           |
-| **Blocked notice**         | In the Build-directly card when credit is none or the budget is used up: warning glyph, reason, link **Add credit** / **Change the budget**                                    | fill `--el-tint-peach`, ink `--el-text-strong`, glyph `--el-warning`, border `--el-border-soft`                               | `--radius-card`, `--spacing-card-padding-12`                                                                                   |
-| **Record error**           | `role="alert"` peach note under the cards: "We couldn't save your choice. Nothing was started. Your idea is unchanged." and a secondary **Retry** `sm`                         | as the Blocked notice                                                                                                         | as above                                                                                                                       |
+Motir leads with a recommendation: one of the two top-level choices carries the **Default marker**.
 
-The two choice buttons are both the ink primary `md`: the cards are alternatives of equal weight and the
-person presses exactly one. Focus: every toggle takes the package's 2 px `--focus-ring-color` outline,
-2 px offset (panel 3 draws each).
+- An idea for the person's own use, or for an internal tool (worked example: "A booking page for my
+  dog-walking business"), makes **Build it directly** the default.
+- An idea that reads as a product for many separate customers or businesses, multi-tenant (worked
+  example: "A booking platform that dog-walking businesses use to take bookings from their own
+  customers"), makes **Make a plan** the default.
 
-### Copy (en; keys `onboarding.choice.*` when built)
+**The default is a recommendation only.** The other choice stays one action away, the person's pick is
+what is recorded, nothing proceeds without the person's confirmation, and a person who picks the other
+choice is respected: the marker stays on the choice Motir recommended and never moves to the pick. This
+design draws how the default looks and decides nothing about where it comes from.
 
-Heading "How should we start?"; lede "Build it right away, or make a plan first."; "Your idea"; "Edit
-idea"; "Build it directly" / "Motir builds a first running version in a new repository. No plan step.";
-"How does this work?"; "What is it for?"; "Internal tool"; "MVP"; "Internal tool: what is this?"; "MVP:
-what is this?"; "Choose Internal tool or MVP to continue."; "Build internal tool"; "Build MVP"; "Make a
-plan" / "Motir asks a few questions, then writes a plan for you to review before anything is built.".
-The zh rendering (panel 10) shows the same strings translated. The word "Prototype" (and its zh
-equivalent) appears nowhere.
+Dominant treatment (the recommended choice): it leads the column; a 2 px `--el-accent-on-surface`
+border; the elevated shadow (`--shadow-elevated`); a 30 px serif title; the primary button; the marker
+chip above the title. The other choice: a 1 px `--el-border` border, `--shadow-subtle`, a 22 px title, a
+secondary button. With no default (fallback) both cards take the neutral treatment: 1 px border, 22 px
+title, two primary buttons, no marker, Build first.
 
-### States, by panel
+**Default marker:** a chip, `--el-accent` fill, `--el-accent-text` ink, mono 11 px uppercase with a
+sparkle glyph (`aria-hidden`), `--radius-badge`, `--spacing-chip-x-8` / `--spacing-chip-y`. Its text is
+"Recommended" (en) / "推荐" (zh). It is the `aria-describedby` target of the recommended card (a
+`role="group"` named by its title), so the recommendation is announced and is not carried by colour or
+position alone. It sits on the two top-level choices only; the Use-case picker's options never carry it.
 
-1 default, free member, light and dark, 1280 px · 2 Build directly opened: nothing picked (Build
-disabled, a line says why), Internal tool picked, MVP picked · 3 each explanation open with its focus
-ring · 4 anonymous: MVP only, Internal tool absent not disabled, MVP explanation with the Expiry line ·
-5 Expiry line: free member shows it, free Internal tool and paid member never do · 6 no credit and
-budget used up: Blocked notice, picker and Build disabled (`aria-describedby` the notice), Make a plan
-enabled · 7 submitting: the pressed button is `loading`, the other card is dimmed and every control in
-it disabled · 8 Record error with Retry, idea recap unchanged · 9 narrow 390 px, default and open ·
-10 zh default.
+### Elements
 
-**Not drawn, owned elsewhere:** build progress and the labelled page (MOTIR-8369), the MVP's entity list
-and switch-to-plan control (MOTIR-8370), the change request on a running internal tool, and every
-expiry or cap value (MOTIR-8365).
+| Element                    | What it is                                                                                                                                                                 | Colour (`--el-*`)                                                                                    | Shape                                                                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Idea recap**             | Card with an eyebrow "Your idea", the idea text (16 px) and a ghost **Edit idea** `sm` button                                                                              | `--el-card`, `--el-border`, text `--el-text`, eyebrow `--el-text-secondary`                          | `--radius-card`, `--spacing-card-padding`, `--shadow-subtle`                                                                   |
+| **Build-directly choice**  | Card: optional marker, lavender glyph tile, serif title, summary, explanation, then **Choose how to build**, which reveals the picker and the Build button                 | `--el-card`; tile `--el-tint-lavender`; border by treatment (above)                                  | `--radius-card`, `--radius-control` tile                                                                                       |
+| **Use-case picker**        | Eyebrow "What is it for?" and the `Segmented` `fill` control: **Internal tool** · **MVP**. Nothing is pressed until a pick. Anonymous: **MVP** alone and a note            | package `Segmented` tokens; note `--el-text-secondary`                                               | package shape                                                                                                                  |
+| **Plan choice**            | Card: optional marker, sky glyph tile, serif title, summary, explanation, **Make a plan** button                                                                           | tile `--el-tint-sky`                                                                                 | as above                                                                                                                       |
+| **Explanation disclosure** | A button (`aria-expanded`, `aria-controls`) with a help glyph, label and chevron, and a labelled `role="region"` body. **Closed on load.** One per choice and per use case | button ink `--el-text-strong`, hover `--el-muted`; region `--el-surface`, body `--el-text-secondary` | button `--radius-control`, `--height-control-32`, `--spacing-control-x-6`; region `--radius-card`, `--spacing-card-padding-12` |
+| **Default marker**         | The "Recommended" chip above                                                                                                                                               | `--el-accent`, `--el-accent-text`                                                                    | `--radius-badge`                                                                                                               |
+| **Cost line**              | Inside an open explanation: clock glyph and "Takes about N minutes and uses about M credits." Numbers are placeholders                                                     | `--el-text-strong`                                                                                   | none                                                                                                                           |
+| **Expiry line**            | Inside the MVP explanation, anonymous and free viewers only: hourglass and the shorter expiry and lower cap. Placeholders                                                  | fill `--el-tint-yellow`, ink `--el-text-strong`                                                      | `--radius-control`, `--spacing-control-x-8`, `--spacing-control-y-4`                                                           |
+| **Blocked notice**         | In the Build-directly card when credit is none or the budget is used up: warning glyph, reason, link **Add credit** / **Change the budget**                                | fill `--el-tint-peach`, ink `--el-text-strong`, glyph `--el-warning`, `--el-border-soft`             | `--radius-card`, `--spacing-card-padding-12`                                                                                   |
+| **Record error**           | `role="alert"` peach note under the cards: "We couldn't save your choice. Nothing was started. Your idea is unchanged." and a secondary **Retry** `sm`                     | as the Blocked notice                                                                                | as above                                                                                                                       |
+
+Focus: every toggle takes the package's 2 px `--focus-ring-color` outline, 2 px offset (panel 6 draws
+each).
+
+### Surface by state
+
+Columns: Idea recap · Build-directly choice · Use-case picker · Plan choice · Default marker.
+
+| State (panel)                              | Idea recap        | Build-directly choice                                 | Use-case picker                                    | Plan choice                         | Default marker                |
+| ------------------------------------------ | ----------------- | ----------------------------------------------------- | -------------------------------------------------- | ----------------------------------- | ----------------------------- |
+| Default → Build it directly (1)            | own-use idea      | leads, dominant, primary button                       | hidden until Choose how to build                   | quiet, secondary button, selectable | on Build-directly choice      |
+| Default → Make a plan (2)                  | multi-tenant idea | quiet, secondary button, one action away              | hidden until Choose how to build                   | leads, dominant, primary button     | on Plan choice                |
+| Default overridden (3)                     | unchanged         | chosen state when picked, else inert while Plan pends | revealed when Build is picked                      | pending when picked, else quiet     | stays on the recommended one  |
+| No default yet (4)                         | unchanged         | equal, primary button                                 | hidden until Choose how to build                   | equal, primary button               | absent                        |
+| Build opened, nothing / Internal / MVP (5) | unchanged         | strong border, Build disabled until a pick            | shown, no marker on either option                  | quiet                               | on Build-directly choice      |
+| Explanations open (6)                      | unchanged         | region open, Cost line, focus ring                    | one region per use case, Cost line                 | region open, Cost line, focus ring  | on the recommended choice     |
+| Anonymous (7)                              | unchanged         | as default                                            | MVP only, one-line note, Internal absent           | as default                          | on the recommended choice     |
+| Expiry line (8)                            | unchanged         | as default                                            | MVP region shows the line; Internal and paid never | as default                          | on Build-directly choice      |
+| No credit / budget used up (9)             | unchanged         | Blocked notice, button and picker disabled            | disabled                                           | enabled                             | stays on the recommended one  |
+| Submitting (10)                            | unchanged         | pending, or inert when Plan pends                     | disabled                                           | pending, or inert when Build pends  | stays on the recommended one  |
+| Record error (11)                          | same idea text    | enabled, picked use case kept                         | kept                                               | enabled                             | stays on the recommended one  |
+| Narrow 390 px (12)                         | wraps             | one column, footer wraps                              | full width                                         | one column                          | one short chip, no truncation |
+| zh, both defaults (13, 14)                 | zh idea text      | zh copy                                               | zh labels                                          | zh copy                             | 推荐                          |
+
+### Copy
+
+| String                          | en                                                                                                                                                                                                                | zh                                                                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Heading                         | How should we start?                                                                                                                                                                                              | 我们怎么开始？                                                                                                                        |
+| Lede                            | Build it right away, or make a plan first.                                                                                                                                                                        | 可以立刻构建，也可以先做一份计划。                                                                                                    |
+| Idea recap label / button       | Your idea / Edit idea                                                                                                                                                                                             | 你的想法 / 编辑想法                                                                                                                   |
+| Default marker                  | Recommended                                                                                                                                                                                                       | 推荐                                                                                                                                  |
+| Build-directly title / summary  | Build it directly / Motir builds a first running version in a new repository. No plan step.                                                                                                                       | 直接构建 / Motir 会在新的仓库里构建第一个可运行的版本，不需要计划步骤。                                                               |
+| Explanation toggle              | How does this work?                                                                                                                                                                                               | 这是怎么运作的？                                                                                                                      |
+| Build-directly explanation      | Motir creates a new Motir repository on motir.site and builds your idea in it straight away. You can keep changing it afterwards by asking Motir.                                                                 | Motir 会在 motir.site 上创建一个新的 Motir 仓库，并立刻在其中构建你的想法。之后你可以随时请 Motir 继续修改。                          |
+| Choose how to build             | Choose how to build                                                                                                                                                                                               | 选择构建方式                                                                                                                          |
+| Use-case picker label / options | What is it for? / Internal tool · MVP                                                                                                                                                                             | 用来做什么？ / 内部工具 · MVP                                                                                                         |
+| Anonymous note                  | Internal tools need a signed-in member of a project.                                                                                                                                                              | 内部工具需要项目的已登录成员。                                                                                                        |
+| Use-case toggles                | Internal tool: what is this? / MVP: what is this?                                                                                                                                                                 | 内部工具：这是什么？ / MVP：这是什么？                                                                                                |
+| Internal tool explanation       | A tool your team keeps and keeps changing. Only members of your project can open it, and it does not expire.                                                                                                      | 团队长期使用并不断修改的工具。只有你项目的成员可以打开它，而且不会过期。                                                              |
+| MVP explanation                 | A first version of a product to show or test. Anyone with the link can open it, and you can switch it to a plan later.                                                                                            | 用于展示或测试的产品第一版。任何拿到链接的人都可以打开，之后你可以把它改为计划。                                                      |
+| Cost line                       | Takes about N minutes and uses about M credits. (placeholders)                                                                                                                                                    | 大约需要 N 分钟，消耗约 M 个额度。                                                                                                    |
+| Expiry line, anonymous          | Expires after 24 hours and is limited to 1 screen. Sign in to keep it longer. (placeholders)                                                                                                                      | 24 小时后过期，且只能有 1 个页面。登录后可保留更久。                                                                                  |
+| Expiry line, free               | Expires after 7 days and is limited to 3 screens. Paid projects do not expire. (placeholders)                                                                                                                     | 7 天后过期，且最多 3 个页面。付费项目不会过期。                                                                                       |
+| Nothing picked                  | Choose Internal tool or MVP to continue.                                                                                                                                                                          | 请选择内部工具或 MVP 以继续。                                                                                                         |
+| Build buttons                   | Build internal tool / Build MVP                                                                                                                                                                                   | 构建内部工具 / 构建 MVP                                                                                                               |
+| Plan title / summary / button   | Make a plan / Motir asks a few questions, then writes a plan for you to review before anything is built. / Make a plan                                                                                            | 制定计划 / Motir 会先问几个问题，再写出一份计划，由你审阅后才开始构建。 / 制定计划                                                    |
+| Plan explanation                | Motir interviews you about the idea, then drafts the whole plan: stories, tasks and designs, on the same starter. Nothing is built until you approve the plan.                                                    | Motir 会就想法向你提问，然后在同一个起步项目上起草完整的计划：故事、任务和设计。在你批准计划之前不会构建任何内容。                    |
+| Blocked notice, no credit       | Building directly is unavailable: your workspace has no credit left. Add credit                                                                                                                                   | 暂时无法直接构建：你的工作区没有剩余额度。充值额度                                                                                    |
+| Blocked notice, budget          | Building directly is unavailable: this month's AI budget is used up. Change the budget                                                                                                                            | 暂时无法直接构建：本月的 AI 预算已用完。调整预算                                                                                      |
+| Record error                    | We couldn't save your choice. Nothing was started. Your idea is unchanged. Retry                                                                                                                                  | 无法保存你的选择。没有启动任何内容，你的想法保持不变。重试                                                                            |
+| Worked-example ideas            | A booking page for my dog-walking business. Clients pick a time, pay a deposit and get a reminder the day before. / A booking platform that dog-walking businesses use to take bookings from their own customers. | 为我的遛狗生意做一个预约页面。客户选择时间、支付定金，并在前一天收到提醒。 / 一个供遛狗商家使用的预约平台，让他们接收自己客户的预约。 |
+
+### Not drawn
+
+Build progress and the labelled built page, the change request on a running internal tool, the MVP's
+entity list and switch-to-plan control, and every expiry or cap value (the numbers here are
+placeholders).
