@@ -4,11 +4,11 @@
 `app/globals.css` (imports `@motir/design-system/theme.css`): **both checks hold, so this is on Motir
 Design.** The mock is drawn at the defaults the shipped settings mocks use: `warm-editorial` · `motir`
 · `motir`, light theme, and is **rendered with `renderMock`** from the package's parts (`Button`,
-`buttonVariants`, `Card`, `Pill`, `EmptyState`, `ErrorState`, `Spinner`). Tailwind is compiled over the
+`buttonVariants`, `Card`, `EmptyState`, `ErrorState`, `Spinner`). Tailwind is compiled over the
 markup with the package's `theme.css`, so every colour, radius, padding and height in it is a token the
 style and palette axes flip.
 
-**Surface.** `hosted-apps.mock.html` (14 panels, cited below as **Panel N**). One new area, one new
+**Surface.** `hosted-apps.mock.html` (13 panels, cited below as **Panel N**). One new area, one new
 surface; no mock draws a project settings room for built apps yet, so this is a full mock, not a delta.
 
 **Drawn against.** The shipped project settings shell: `lib/settings/projectSettingsNav.ts` (the rail
@@ -21,8 +21,11 @@ member-view hosting surface is added to the settings rail).
 
 **Reads.** The published design of the build-directly progress and app page
 (its notes and mock, at the commit it was published from: 66ebca887d9f): the labelled
-internal-tool or MVP page, its header band and reserved slots, and the stopped states. This design
+app page, its header band and reserved slots, and the stopped states. This design
 **withdraws one thing from it** and changes nothing else (see _What was replaced_).
+
+**Revision 2026-12-21 (second).** The internal tool / MVP pill is removed: Motir does not categorize
+hosted apps, so a row is the app's name and the control, and the two one-app panels became one.
 
 **Revision 2026-12-21.** The lede and the empty-state line first said the apps were "built directly
 from an idea". In a regular project that is untrue: these are simply the apps Motir hosts for the
@@ -55,17 +58,15 @@ access setting; this room lists running apps and links to their pages, and decid
 
 **The room belongs to a regular project only.** A build-directly project holds one app: it lands on that
 app's page and reaches it from its own navigation (drawn by its own design), so it has **no Apps rail
-entry** and the room's address answers the **Apps not-found state** (Panel 11). Most Apps rooms
-therefore belong to a build-directly project that was turned into a regular one. **The use case on the
-pill is derived by Motir from the idea; it is never asked** — no string on this surface asks whether an
-app is an internal tool or an MVP.
+entry** and the room's address answers the **Apps not-found state** (Panel 10). Most Apps rooms
+therefore belong to a build-directly project that was turned into a regular one. **Apps are not categorized: no row, pill or string on this surface sorts an app into a kind** (no internal tool / MVP split).
 
 ## The entry path
 
 **Settings rail → Apps rail entry → Apps room → an App row's Open app page control → that app's page in
 Motir.** Panel 1 draws the whole path with its labels and positions: the rail with the entry active, the
 list, the control focused on the first row, and — below, named and not redrawn — the app's page. The
-app's page is the labelled internal-tool or MVP page of the published build-directly design; its band,
+app's page is the app page of the published build-directly design; its band,
 credit, expiry and stopped states and its reserved slots are drawn there and by their own designs.
 
 ## Elements (named once each)
@@ -73,12 +74,10 @@ credit, expiry and stopped states and its reserved slots are drawn there and by 
 - **Apps rail entry** — the Apps row in the project settings rail, directly after Production (Panels 1, 2).
 - **Apps header** — the serif title **Apps** and a one-line lede (the shipped settings header markup).
 - **Apps list** — the card holding one **App row** per app, as a semantic list, one page of rows at a time.
-- **App row** — the app's name, the **Use-case pill** and the **Open app page control**, in that order,
+- **App row** — the app's name and the **Open app page control**,
   the control at the trailing edge.
-- **Use-case pill** — the shipped `Pill`: _Internal tool_ (`severity="info"`) or _MVP_ (`tone="private"`),
-  the mapping the build-directly design fixes. It reads as text; colour is never the only signal.
 - **Open app page control** — the trailing secondary small button-styled link that opens the app's page
-  in Motir. It is **identical** on an internal tool's row and on an MVP's row.
+  in Motir. It is the same on every row.
 - **No apps yet state** — the shipped `EmptyState`: heading, one line, and the **Start from an idea action**.
 - **Start from an idea action** — the empty state's primary button, opening the onboarding entrance,
   where an idea is described and the build-or-plan choice is made.
@@ -98,17 +97,16 @@ three live on the app's page.
 | 1   | Entry path                             | Rail with Apps active after Production; the list; Open app page focused; the app's page named below, not redrawn |
 | 2   | Access path, member                    | Rail for a member who can browse: Environment, Production, Apps — the same Apps room                             |
 | 3   | No apps yet                            | Header, the empty state, **Start from an idea**; no rows, no Show more apps                                      |
-| 4   | One app — an internal tool             | One row, pill _Internal tool_                                                                                    |
-| 5   | One app — an MVP                       | One row, pill _MVP_; the same control                                                                            |
-| 6   | Several apps                           | Both pills in one list, in the order the room's read returns                                                     |
-| 7   | Many apps                              | A page of ten rows and **Show more apps** under the list                                                         |
-| 8   | Many apps, last page                   | Every row, the control absent                                                                                    |
-| 9   | Loading                                | Header paints first; skeleton in the list area; status line; no rows, no empty state                             |
-| 10  | Read error                             | `ErrorState` with **Try again**, header kept; never the empty state                                              |
-| 11  | Not found                              | Rail without Apps; the address answers the not-found state                                                       |
-| 12  | Keyboard                               | The Open app page control is the row's only link; a visible focus ring                                           |
-| 13  | Chinese — list                         | The room, rail entry, pills and control in zh, to check line lengths                                             |
-| 14  | Chinese — empty, error, Show more apps | The three non-list states in zh                                                                                  |
+| 4   | One app                                | One row: the app's name and the Open app page control                                                            |
+| 5   | Several apps                           | Several rows in the order the room's read returns                                                                |
+| 6   | Many apps                              | A page of ten rows and **Show more apps** under the list                                                         |
+| 7   | Many apps, last page                   | Every row, the control absent                                                                                    |
+| 8   | Loading                                | Header paints first; skeleton in the list area; status line; no rows, no empty state                             |
+| 9   | Read error                             | `ErrorState` with **Try again**, header kept; never the empty state                                              |
+| 10  | Not found                              | Rail without Apps; the address answers the not-found state                                                       |
+| 11  | Keyboard                               | The Open app page control is the row's only link; a visible focus ring                                           |
+| 12  | Chinese — list                         | The room, rail entry and control in zh, to check line lengths                                                    |
+| 13  | Chinese — empty, error, Show more apps | The three non-list states in zh                                                                                  |
 
 The list never grows unbounded: it shows a page of rows and **Show more apps** extends it by one page,
 the shape the shipped release-history list uses. The mock draws a page of ten; the page size is the
@@ -121,8 +119,7 @@ building story's to fix. On the last page the control is absent.
 | Apps rail entry        | Present, active               | Present, active                                                                   | Present, active                   | Present, active      | Absent; no row to activate               |
 | Apps header            | Drawn                         | Drawn                                                                             | Drawn first                       | Drawn                | Not drawn; the not-found state stands in |
 | Apps list              | Not drawn                     | One card, one row per app                                                         | Not drawn; the skeleton stands in | Not drawn            | Not drawn                                |
-| App row                | Not drawn                     | Name, pill, control                                                               | Not drawn                         | Not drawn            | Not drawn                                |
-| Use-case pill          | Not drawn                     | _Internal tool_ or _MVP_                                                          | Not drawn                         | Not drawn            | Not drawn                                |
+| App row                | Not drawn                     | Name, control                                                                     | Not drawn                         | Not drawn            | Not drawn                                |
 | Open app page control  | Not drawn                     | One per row, name in its accessible name                                          | Not drawn                         | Not drawn            | Not drawn                                |
 | No apps yet state      | Drawn with Start from an idea | Not drawn                                                                         | Not drawn                         | Not drawn            | Not drawn                                |
 | Show more apps control | Not drawn                     | Present while more apps exist; absent on the last page and with one or a few rows | Not drawn                         | Not drawn            | Not drawn                                |
@@ -153,8 +150,6 @@ generating, failed, stopped or expired is not a row here.
 | -------------------- | ----------------------------------------------------- | -------------------------------------- |
 | `nav.apps` / `title` | Apps                                                  | 应用                                   |
 | `lede`               | The apps Motir hosts for this project.                | Motir 为此项目托管的应用。             |
-| `pill.internal`      | Internal tool                                         | 内部工具                               |
-| `pill.mvp`           | MVP                                                   | MVP                                    |
 | `row.open`           | Open app page                                         | 打开应用页                             |
 | `row.openAria`       | Open app page for {name}                              | 打开{name}的应用页                     |
 | `list.label`         | Apps                                                  | 应用                                   |
@@ -183,7 +178,6 @@ which this design does not touch; the Apps entry, the room and its entry path ne
 | Page title / lede      | shipped settings header markup                 | `--el-text` / `--el-text-secondary`                                  | —                                                                              |
 | Apps list              | `Card` holding a `<ul>`                        | package; row rules `--el-border-soft`                                | package; row `py-(--spacing-control-y-8)`                                      |
 | App name               | text                                           | `--el-text`                                                          | —                                                                              |
-| Use-case pill          | `Pill severity="info"` / `Pill tone="private"` | package                                                              | `--radius-badge`                                                               |
 | Open app page control  | link carrying `buttonVariants` secondary small | package                                                              | package                                                                        |
 | Show more apps control | `Button variant="secondary" size="sm"`         | package                                                              | package                                                                        |
 | Empty state            | `EmptyState` with a primary `Button`           | package                                                              | package                                                                        |
@@ -195,15 +189,14 @@ Every caption and lede sits in `--el-text-secondary`, which clears AA on the pag
 `--el-text-muted` and `--el-text-faint` are not used, and `--el-danger-text` is not used.
 
 **Parts the package lacks.** None proposed for `@motir/design-system`. Product-local: the settings rail
-row (already shipped) and the app row (a composition of text, `Pill` and a button-styled link).
+row (already shipped) and the app row (a composition of text and a button-styled link).
 
 ## Accessibility contract
 
 - **List.** The apps are a semantic list (`<ul>` labelled _Apps_), one item per app.
-- **Pill.** The use case reads as text — _Internal tool_ or _MVP_ — never as colour alone.
 - **Control.** The **Open app page control** is the row's only link; the row is not one big link. Its
   accessible name includes the app's name (_Open app page for Studio bookings_), so two rows never offer
-  two identically named controls. Focus is visible (Panel 12).
+  two identically named controls. Focus is visible (Panel 11).
 - **Loading and error.** The loading status line is `role="status"` and the list container is
   `aria-busy`; the error state is `role="alert"`; neither renders as the empty state.
 - **Motion.** Nothing animates under reduced motion; the skeleton does not pulse.
@@ -214,7 +207,7 @@ row (already shipped) and the app row (a composition of text, `Pill` and a butto
 Lovable's dashboard documentation (Dashboard overview, docs.lovable.dev/introduction/dashboard-overview,
 read December 2026) records that a person's projects appear as a list and that **Show more** extends the
 list when more match. This design takes the Show more control for the many-apps state and leaves out the
-card grid and any filter: the requirement asks for a list of apps with a use-case label and a control
+card grid and any filter: the requirement asks for a list of apps with a control
 that opens the app's page, and the shipped settings rooms draw rows in a card.
 
 ## Assumptions
