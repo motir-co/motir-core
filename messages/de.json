@@ -8213,6 +8213,10 @@
         }
       }
     },
+    "createProjectQuestion": {
+      "prompt": "Was möchten Sie bauen?",
+      "skip": "Überspringen – Projekt selbst erstellen"
+    },
     "import": {
       "title": "Bestehendes Projekt importieren",
       "body": "Das Verbinden eines Repositorys und der Import Ihrer Arbeit aus Jira, Linear oder Plane kommen bald. Bis dahin können Sie ein neues Projekt aus Ihrer Idee starten.",

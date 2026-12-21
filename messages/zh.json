@@ -8204,6 +8204,10 @@
         }
       }
     },
+    "createProjectQuestion": {
+      "prompt": "你想构建什么？",
+      "skip": "跳过——我自己创建项目"
+    },
     "import": {
       "title": "导入现有项目",
       "body": "连接代码仓库并从 Jira、Linear 或 Plane 导入你的工作项即将推出。目前，你可以从你的想法开始一个新项目。",

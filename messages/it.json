@@ -8213,6 +8213,10 @@
         }
       }
     },
+    "createProjectQuestion": {
+      "prompt": "Cosa vuoi costruire?",
+      "skip": "Salta: creo io il progetto"
+    },
     "import": {
       "title": "Importa un progetto esistente",
       "body": "Il collegamento di un repository e l’importazione del tuo lavoro da Jira, Linear o Plane arriveranno presto. Per ora puoi avviare un nuovo progetto partendo dalla tua idea.",

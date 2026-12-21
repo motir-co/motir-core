@@ -8213,6 +8213,10 @@
         }
       }
     },
+    "createProjectQuestion": {
+      "prompt": "Co chcesz zbudować?",
+      "skip": "Pomiń — utworzę projekt sam"
+    },
     "import": {
       "title": "Importuj istniejący projekt",
       "body": "Łączenie repozytorium i import pracy z Jira, Linear lub Plane pojawi się wkrótce. Na razie możesz rozpocząć nowy projekt od swojego pomysłu.",

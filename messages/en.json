@@ -8210,6 +8210,10 @@
         }
       }
     },
+    "createProjectQuestion": {
+      "prompt": "What do you want to build?",
+      "skip": "Skip — create a project myself"
+    },
     "import": {
       "title": "Import an existing project",
       "body": "Connecting a repository and importing your work from Jira, Linear or Plane is coming soon. For now, you can start a new project from your idea.",

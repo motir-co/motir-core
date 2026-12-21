@@ -8213,6 +8213,10 @@
         }
       }
     },
+    "createProjectQuestion": {
+      "prompt": "O que você quer construir?",
+      "skip": "Pular — criar um projeto por conta própria"
+    },
     "import": {
       "title": "Importar um projeto existente",
       "body": "Conectar um repositório e importar seu trabalho do Jira, Linear ou Plane chega em breve. Por enquanto, você pode começar um novo projeto a partir da sua ideia.",

@@ -6574,6 +6574,8 @@
   "onboarding.choice.blocked.noCredit.body": "There's no credit available for a direct build. You can still make a plan.",
   "onboarding.choice.blocked.exhausted.heading": "Your budget is used up",
   "onboarding.choice.blocked.exhausted.body": "Building directly needs budget you don't have left. You can still make a plan.",
+  "onboarding.createProjectQuestion.prompt": "What do you want to build?",
+  "onboarding.createProjectQuestion.skip": "Skip — create a project myself",
   "onboarding.import.title": "Import an existing project",
   "onboarding.import.body": "Connecting a repository and importing your work from Jira, Linear or Plane is coming soon. For now, you can start a new project from your idea.",
   "onboarding.import.back": "Back to start",

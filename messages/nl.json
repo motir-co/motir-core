@@ -8213,6 +8213,10 @@
         }
       }
     },
+    "createProjectQuestion": {
+      "prompt": "Wat wil je bouwen?",
+      "skip": "Overslaan — zelf een project maken"
+    },
     "import": {
       "title": "Een bestaand project importeren",
       "body": "Een repository koppelen en je werk uit Jira, Linear of Plane importeren komt binnenkort. Voorlopig kun je een nieuw project beginnen vanuit je idee.",
