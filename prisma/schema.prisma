@@ -5932,9 +5932,12 @@ enum ApprovalGateSupersedeCause {
   /// Blocked, or gained a `blocked_by` on unfinished work — so nobody can do the work
   /// it asks for (MOTIR-8670; `docs/decisions/manual-work-gate.md` §6, amended).
   not_ready
-  /// A `manual_work` gate's card was re-planned — parked or moved to Planning, or a plan
-  /// approval rewrote its title or body — so the card the run reached is not the card
-  /// as planned (MOTIR-8670; `docs/decisions/manual-work-gate.md` §6, amended).
+  /// A gate's card was re-planned — parked or moved to Planning, or a plan approval
+  /// rewrote its title, body or repository — so the card the question was asked about is
+  /// not the card as planned. Written for a `manual_work` gate (MOTIR-8670;
+  /// `docs/decisions/manual-work-gate.md` §6, amended) and, since MOTIR-13135, for EVERY
+  /// kind awaiting on a re-scoped card: the design, decision, acceptance, merge and
+  /// review questions too. The old subject is not asked again; a new one is.
   replanned
 
   /// The person SENT A TURN on the planning session a `planning_session` gate asked

@@ -110,6 +110,9 @@ export interface ExistingGate {
    *  only a decision made BEFORE it). Optional so a caller with no decision in hand
    *  need not spell one. */
   decidedAt?: Date | null;
+  /** Why a `superseded` gate was withdrawn (MOTIR-13135) — a `replanned` one stays
+   *  withdrawn over the same subject. Optional; absent reads as no cause. */
+  supersededCause?: string | null;
   /** WHAT A REFUSAL MEANT — `revise` / `re_plan` on a Motir-pressed design or story-run
    *  acceptance refusal, else null (MOTIR-6501). The acceptance merge hold reads it: a
    *  refusal carrying a verdict holds the story's merge, a verdict-less one (GitHub, or a
@@ -361,6 +364,27 @@ export function unlandedOutcomeOutranksApproval(
 ): boolean {
   if (!outcome) return false;
   return !approvalDecidedAt || outcome.at.getTime() >= approvalDecidedAt.getTime();
+}
+
+/**
+ * Was this gate withdrawn by a RE-PLAN over the very subject a question would ask
+ * about now (MOTIR-13135)? A plan that re-scoped the card took the question off it;
+ * the subject it asked about is still the card's current result, so without this the
+ * next reconcile (a move to Implemented or later) would raise it again for work the
+ * plan replaced. A NEW subject — a design published after, a receipt, a push that
+ * moves the commits — is a different id or version and is asked as new.
+ */
+function withdrawnByReplan(
+  gate: ExistingGate | null,
+  subjectId: string,
+  subjectVersion: string | null,
+  versionIdentifies: boolean,
+): boolean {
+  if (gate === null || gate.state !== 'superseded' || gate.supersededCause !== 'replanned') {
+    return false;
+  }
+  if (gate.subjectId !== subjectId) return false;
+  return versionIdentifies ? gate.subjectVersion === subjectVersion : true;
 }
 
 function alreadyDecided(
@@ -710,7 +734,8 @@ export function resolveGateSet(input: GateSetInput): GateSet {
   if (
     !designHeld &&
     evidence !== null &&
-    !alreadyDecided(input.latestDesignGate, evidence.id, evidence.commitSha, false)
+    !alreadyDecided(input.latestDesignGate, evidence.id, evidence.commitSha, false) &&
+    !withdrawnByReplan(input.latestDesignGate, evidence.id, evidence.commitSha, false)
   ) {
     awaited.push({
       kind: 'design_result',
@@ -728,7 +753,8 @@ export function resolveGateSet(input: GateSetInput): GateSet {
   if (
     !primariesHeldByReview &&
     decision?.identity &&
-    !alreadyDecided(decision.latestGate, input.workItemId, decisionVersion, true)
+    !alreadyDecided(decision.latestGate, input.workItemId, decisionVersion, true) &&
+    !withdrawnByReplan(decision.latestGate, input.workItemId, decisionVersion, true)
   ) {
     awaited.push({
       kind: 'decision_approval',
@@ -773,7 +799,9 @@ export function resolveGateSet(input: GateSetInput): GateSet {
     );
   const answered =
     !reaskedByEjection &&
-    (carriedByPrimary || alreadyDecided(input.latestMergeGate, input.workItemId, version, true));
+    (carriedByPrimary ||
+      alreadyDecided(input.latestMergeGate, input.workItemId, version, true) ||
+      withdrawnByReplan(input.latestMergeGate, input.workItemId, version, true));
   // ⚠️ A member that has already MERGED is SETTLED, not blocking — whatever made it merge
   // (MOTIR-5901; §4 SECOND AMENDMENT, decision 4's amendment). MOTIR-5805 read it this way
   // for an ejection only, and everywhere else a merged member kept the set unaskable for
@@ -844,7 +872,8 @@ export function resolveGateSet(input: GateSetInput): GateSet {
     !primariesHeldByReview &&
     receipt !== null &&
     acceptanceTimely &&
-    !alreadyDecided(input.latestAcceptanceGate, receipt.id, receipt.commitSha, false)
+    !alreadyDecided(input.latestAcceptanceGate, receipt.id, receipt.commitSha, false) &&
+    !withdrawnByReplan(input.latestAcceptanceGate, receipt.id, receipt.commitSha, false)
   ) {
     awaited.push({
       kind: 'acceptance_result',

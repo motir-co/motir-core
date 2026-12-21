@@ -334,6 +334,7 @@ import {
 } from '@/lib/approvalGates/stamp';
 import { planSubjectVersion } from '@/lib/approvalGates/planApprovalDigest';
 import { withdrawQuestionsOnArchive } from '@/lib/approvalGates/withdrawOnArchive';
+import { withdrawQuestionsOnRescope } from '@/lib/approvalGates/withdrawOnRescope';
 import {
   asPlanStatusRefusal,
   decideThroughDoor,
@@ -5242,12 +5243,21 @@ async function applyModify(
   planId: string,
 ): Promise<{ reparent: ReparentMove | null; rescoped: boolean; askedQuestion: AskedQuestion }> {
   if (!item.workItemId) throw new PlanItemTargetMissingError('(unset)');
+  const patch = (item.patch ?? {}) as unknown as PlanItemPatch;
+  // ⚠️ THE GATES ARE LOCKED BEFORE THE CARD'S ROW (MOTIR-13135) — the decide door's
+  // order — so an approval pressed while this plan is approved either lands first or
+  // waits, and then meets a withdrawn question rather than closing the re-scoped card.
+  // Taken only when the patch can re-scope; the read is unlocked and the verdict is
+  // re-derived from the locked row below.
+  const earlyCurrent = await workItemRepository.findById(item.workItemId, tx);
+  const mayRescope =
+    !!earlyCurrent && !isMarkOnlyPatch(patch) && patchRescopes(patch, earlyCurrent);
+  if (mayRescope) await withdrawQuestionsOnRescope(item.workItemId, tx);
   const locked = await workItemRepository.lockById(item.workItemId, tx);
   if (!locked) throw new PlanItemTargetMissingError(item.workItemId);
   const current = await workItemRepository.findById(item.workItemId, tx);
   if (!current) throw new PlanItemTargetMissingError(item.workItemId);
 
-  const patch = (item.patch ?? {}) as unknown as PlanItemPatch;
   const update: WorkItemUpdateInput = {};
   // Holds per-field { from, to } cells AND the `links` edge-change cell
   // ({ added, removed }) — the work-item revision diff is a heterogeneous map.
@@ -5633,15 +5643,19 @@ async function applyModify(
     await workItemRepository.update(item.workItemId, update, tx);
   }
 
-  // ⚠️ A RE-SCOPE TAKES THE MANUAL-WORK QUESTION OFF THE CARD (MOTIR-8670;
+  // ⚠️ A RE-SCOPE TAKES EVERY QUESTION OFF THE CARD (MOTIR-13135; the manual-work
+  // one first, MOTIR-8670;
   // `manual-work-gate.md` §6, amended). A run raised it about the card it reached;
   // this approve has just changed what the card asks for — its title, its body (the
   // stamp's `criteria`) or where it ships — so Waiting on you would ask the person to
   // mark done work nobody has described to them. Usually the append's park already
   // withdrew it; this catches a target the append could not park (no edge into
   // Planning, or one already sitting there). The next run to reach the card re-asks.
-  if (rescoped) {
-    await manualWorkGateService.withdrawOnReplan(item.workItemId, tx);
+  // The gates were locked and withdrawn at the top, before the row lock; the
+  // withdrawal is repeated here only for a patch whose re-scope the unlocked read
+  // above could not see (a concurrent edit landed first), still under that order.
+  if (rescoped && !mayRescope) {
+    await withdrawQuestionsOnRescope(item.workItemId, tx);
   }
 
   // Edge changes: add/remove `is_blocked_by` links (the target is the `from`).

@@ -1058,3 +1058,71 @@ describe('resolveGateSet — MOTIR-6971: the merge question is asked ONLY at `in
     expect(set.awaited.map((gate) => gate.kind)).toEqual(['design_result']);
   });
 });
+
+describe('resolveGateSet — a question a re-plan withdrew is not asked over the same subject (MOTIR-13135)', () => {
+  const replanned = (subjectId: string, subjectVersion: string | null): ExistingGate => ({
+    state: 'superseded',
+    subjectId,
+    subjectVersion,
+    supersededCause: 'replanned',
+  });
+
+  it('does not re-raise the design question over the design the re-plan withdrew', () => {
+    const set = resolveGateSet(
+      input({
+        currentDesignEvidence: { id: 'ev_1', commitSha: 'c1' },
+        latestDesignGate: replanned('ev_1', 'c1'),
+      }),
+    );
+    expect(set.awaited).toEqual([]);
+  });
+
+  it('asks about a NEW design, which is a different subject', () => {
+    const set = resolveGateSet(
+      input({
+        currentDesignEvidence: { id: 'ev_2', commitSha: 'c2' },
+        latestDesignGate: replanned('ev_1', 'c1'),
+      }),
+    );
+    expect(set.awaited.map((g) => g.kind)).toEqual(['design_result']);
+  });
+
+  it('still asks when the gate was superseded for another cause', () => {
+    const set = resolveGateSet(
+      input({
+        currentDesignEvidence: { id: 'ev_1', commitSha: 'c1' },
+        latestDesignGate: { ...replanned('ev_1', 'c1'), supersededCause: 'pulled_back' },
+      }),
+    );
+    expect(set.awaited.map((g) => g.kind)).toEqual(['design_result']);
+  });
+
+  it('does not re-raise a withdrawn acceptance question over the same receipt', () => {
+    const set = resolveGateSet(
+      input({
+        currentReceipt: { id: 'rc_1', commitSha: 'c1' },
+        latestAcceptanceGate: replanned('rc_1', 'c1'),
+        subtreeSettled: true,
+      }),
+    );
+    expect(set.awaited.map((g) => g.kind)).not.toContain('acceptance_result');
+  });
+
+  it('does not re-raise a withdrawn merge question over the same commits, and asks over new ones', () => {
+    const same = resolveGateSet(
+      input({
+        members: GREEN_ONE,
+        latestMergeGate: replanned(WORK_ITEM, deliverySetVersion(['moooon/motir-core#10@aaa1'])),
+      }),
+    );
+    expect(same.awaited).toEqual([]);
+
+    const pushed = resolveGateSet(
+      input({
+        members: [member('moooon/motir-core#10@bbb9')],
+        latestMergeGate: replanned(WORK_ITEM, deliverySetVersion(['moooon/motir-core#10@aaa1'])),
+      }),
+    );
+    expect(pushed.awaited.map((g) => g.kind)).toEqual(['pull_request_approval']);
+  });
+});

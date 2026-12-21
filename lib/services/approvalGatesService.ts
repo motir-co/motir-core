@@ -935,6 +935,13 @@ async function visitorDeciderNames(
   return (id) => (id === null ? null : (byId.get(id) ?? personName(null)));
 }
 
+/** The kinds whose `subjectId` names an immutable result row, so a withdrawn question
+ *  over it can be remembered by subject alone (MOTIR-13135). */
+const SUBJECT_IDENTIFIED_KINDS: ReadonlySet<string> = new Set([
+  'design_result',
+  'acceptance_result',
+]);
+
 export const approvalGatesService = {
   /**
    * The gate of one KIND the approval FRAME renders, WHATEVER STATE IT IS IN,
@@ -1404,6 +1411,16 @@ export const approvalGatesService = {
         continue;
       }
       if (await approvalGateRepository.hasLiveGateForSubject(item.id, kind, subjectId, tx)) {
+        continue;
+      }
+      // ⚠️ A QUESTION A RE-PLAN WITHDREW IS NOT RE-ASKED OVER THE SAME SUBJECT
+      // (MOTIR-13135). The design (or receipt) is still the card's current result, so
+      // walking the card back into review would otherwise raise the very question the
+      // plan took off it. A NEW result is a new subject id and is asked.
+      if (
+        SUBJECT_IDENTIFIED_KINDS.has(kind) &&
+        (await approvalGateRepository.hasReplannedGateForSubject(item.id, kind, subjectId, tx))
+      ) {
         continue;
       }
       const inserted = await approvalGateRepository.createAwaitingIfAbsent(
