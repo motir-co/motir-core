@@ -69,6 +69,7 @@ export interface PersonalDataSection {
 /** The Prisma delegates this file reads — narrowed so a typo is a type error. */
 export type PersonalDataDelegate =
   | 'user'
+  | 'onboardingChoice'
   | 'account'
   | 'session'
   | 'passkey'

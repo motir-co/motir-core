@@ -20,10 +20,14 @@ import { renderWithIntl } from '../helpers/renderWithIntl';
 // control has its own suite, `auth-language-control.test.tsx`). (getByRole /
 // getByText THROW when absent, so the query itself is the assertion — the repo
 // has no jest-dom matchers.)
-const { startPlanningAction } = vi.hoisted(() => ({
+const { startPlanningAction, recordChoiceAction } = vi.hoisted(() => ({
   startPlanningAction: vi.fn(async (_form: FormData) => {}),
+  recordChoiceAction: vi.fn(async (_form: FormData) => undefined),
 }));
-vi.mock('@/app/(onboarding)/onboarding/actions', () => ({ startPlanningAction }));
+vi.mock('@/app/(onboarding)/onboarding/actions', () => ({
+  startPlanningAction,
+  recordChoiceAction,
+}));
 vi.mock('@/lib/i18n/actions', () => ({ setLocale: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
@@ -170,27 +174,40 @@ describe('OnboardingEntrance', () => {
     expect(startPlanningAction).toHaveBeenCalledTimes(2);
   });
 
-  it('renders the carried-over panel: pre-filled idea, Continue CTA, NO import row', () => {
+  it('renders the carried-over panel: the choice step, NO idea box, NO import row', () => {
     const idea = 'A leave-tracking app for a 20-person startup.';
     renderWithIntl(<OnboardingEntrance carriedIdea={idea} />);
 
     screen.getByRole('heading', { level: 1, name: 'Ready when you are' });
     screen.getByText('Carried over from your idea');
+    screen.getByText(idea);
 
     // The explainer link shows in the carried-over panel too.
     expect(screen.getByRole('link', { name: /see how motir works/i }).getAttribute('target')).toBe(
       '_blank',
     );
 
-    // The preserved idea pre-fills the box.
-    expect(ideaBox().value).toBe(idea);
-
-    // The CTA becomes "Continue with this idea".
-    screen.getByRole('button', { name: /continue with this idea/i });
+    // The idea box and its Continue control give way to the two choices.
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /continue with this idea/i })).toBeNull();
+    screen.getByRole('button', { name: 'Build it directly' });
+    screen.getByRole('button', { name: 'Make a plan' });
 
     // Arriving with an idea in hand = starting fresh: the import row is dropped.
     expect(screen.queryByText('Already have a project?')).toBeNull();
     expect(screen.queryByRole('link', { name: /import project/i })).toBeNull();
     expect(screen.queryByText('OR')).toBeNull();
+  });
+
+  it('hands the recommendation and the refusal to the choice step', () => {
+    renderWithIntl(
+      <OnboardingEntrance
+        carriedIdea="A booking page for my dog-walking business"
+        recommendation="build_directly"
+        blocked={{ code: 'no_credit', message: 'Add credit to continue.' }}
+      />,
+    );
+    screen.getByRole('link', { name: 'Make a plan' });
+    screen.getByText('Add credit to continue.');
   });
 });

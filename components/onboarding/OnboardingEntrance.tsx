@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils/cn';
 import { startPlanningAction } from '@/app/(onboarding)/onboarding/actions';
 import { AuthLanguageControl } from '@/components/i18n/AuthLanguageControl';
 import { OnboardingHero } from '@/components/onboarding/layout';
+import { OnboardingChoiceStep } from '@/components/onboarding/OnboardingChoiceStep';
 
 // The onboarding ENTRANCE — the fork the user lands on at `/onboarding`
 // (Subtask 7.22.4 / MOTIR-1462, designed by MOTIR-1461 in
@@ -58,7 +59,11 @@ export interface OnboardingEntranceProps {
   blocked?: { code: string; message: string } | null;
 }
 
-export function OnboardingEntrance({ carriedIdea }: OnboardingEntranceProps) {
+export function OnboardingEntrance({
+  carriedIdea,
+  recommendation = null,
+  blocked = null,
+}: OnboardingEntranceProps) {
   const t = useTranslations('onboarding.entrance');
   const formRef = useRef<HTMLFormElement>(null);
   const carried = carriedIdea != null && carriedIdea.length > 0;
@@ -91,21 +96,31 @@ export function OnboardingEntrance({ carriedIdea }: OnboardingEntranceProps) {
             </a>
           }
         >
-          {/* PRIMARY — the idea box. A form posting to the server action, so it
+          {carried ? (
+            // A carried idea means the person has already written one: they now
+            // choose how to begin (MOTIR-8360) instead of re-submitting the box.
+            <OnboardingChoiceStep
+              ideaText={carriedIdea}
+              recommendation={recommendation}
+              blocked={blocked}
+            />
+          ) : (
+            /* PRIMARY — the idea box. A form posting to the server action, so it
               works without JS (progressive enhancement); the action seeds the
               idea and redirects to the discovery chat. No focus ring on the
               card (MOTIR-8934 Change 2): the autoFocus'd box lit up on load. The
               only cue is the border stepping to `--el-border-strong` while the
               TEXTAREA has focus — keyed on it, not on focus-within, because the
-              import row's link sits inside the same form. */}
-          <form
-            action={startPlanningAction}
-            ref={formRef}
-            data-surface="card"
-            className="grid w-full gap-2.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) p-(--spacing-card-padding) text-left shadow-(--shadow-elevated) has-[textarea:focus]:border-(--el-border-strong)"
-          >
-            <IdeaFields carried={carried} carriedIdea={carriedIdea} formRef={formRef} />
-          </form>
+              import row's link sits inside the same form. */
+            <form
+              action={startPlanningAction}
+              ref={formRef}
+              data-surface="card"
+              className="grid w-full gap-2.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) p-(--spacing-card-padding) text-left shadow-(--shadow-elevated) has-[textarea:focus]:border-(--el-border-strong)"
+            >
+              <IdeaFields carried={carried} carriedIdea={carriedIdea} formRef={formRef} />
+            </form>
+          )}
         </OnboardingHero>
       </main>
     </div>
