@@ -24,12 +24,18 @@ member-view hosting surface is added to the settings rail).
 internal-tool or MVP page, its header band and reserved slots, and the stopped states. This design
 **withdraws one thing from it** and changes nothing else (see _What was replaced_).
 
+**Revision 2026-12-21.** The lede and the empty-state line first said the apps were "built directly
+from an idea". In a regular project that is untrue: these are simply the apps Motir hosts for the
+project. The copy now says that, in English and Chinese; nothing else changed.
+
 ## Where it lives, and why it is its own room
 
 A built app was reachable only per Motir repository: the Production room is selected by a repository
 row and the way in crosses the project's repositories room. A person who built an app from an idea
-should find it from Motir itself. So **Apps is its own project settings room**, listing every built app
-of the project, with no repository picked and none named:
+should find it from Motir itself. An app here is simply **an app Motir hosts for the project**, however
+it came to be (the room's copy never says it came from an idea, because in a regular project that is
+not the point). So **Apps is its own project settings room**, listing every Motir-hosted app of the
+project, with no repository picked and none named:
 
 | Registry field   | Value                                                                                                                                 |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -143,26 +149,26 @@ generating, failed, stopped or expired is not a row here.
 
 ## Copy (message keys under `settings.apps`)
 
-| Key                  | English                                                      | 中文                                     |
-| -------------------- | ------------------------------------------------------------ | ---------------------------------------- |
-| `nav.apps` / `title` | Apps                                                         | 应用                                     |
-| `lede`               | The apps you built directly from an idea.                    | 你从想法直接构建的应用。                 |
-| `pill.internal`      | Internal tool                                                | 内部工具                                 |
-| `pill.mvp`           | MVP                                                          | MVP                                      |
-| `row.open`           | Open app page                                                | 打开应用页                               |
-| `row.openAria`       | Open app page for {name}                                     | 打开{name}的应用页                       |
-| `list.label`         | Apps                                                         | 应用                                     |
-| `empty.title`        | No apps yet                                                  | 还没有应用                               |
-| `empty.body`         | Build an app directly from an idea, and it will appear here. | 从一个想法直接构建应用，它会出现在这里。 |
-| `empty.action`       | Start from an idea                                           | 从想法开始                               |
-| `error.title`        | We couldn’t load your apps                                   | 无法加载应用                             |
-| `error.body`         | Nothing was changed. Try again in a moment.                  | 没有任何改动。请稍后再试。               |
-| `error.retry`        | Try again                                                    | 重试                                     |
-| `showMore`           | Show more apps                                               | 显示更多应用                             |
-| `loading.status`     | Loading apps…                                                | 正在加载应用…                            |
-| `notFound.title`     | Page not found                                               | 找不到页面                               |
-| `notFound.body`      | This settings page is not available for this project.        | 此项目没有这个设置页。                   |
-| `notFound.back`      | Back to project settings                                     | 返回项目设置                             |
+| Key                  | English                                               | 中文                                   |
+| -------------------- | ----------------------------------------------------- | -------------------------------------- |
+| `nav.apps` / `title` | Apps                                                  | 应用                                   |
+| `lede`               | The apps Motir hosts for this project.                | Motir 为此项目托管的应用。             |
+| `pill.internal`      | Internal tool                                         | 内部工具                               |
+| `pill.mvp`           | MVP                                                   | MVP                                    |
+| `row.open`           | Open app page                                         | 打开应用页                             |
+| `row.openAria`       | Open app page for {name}                              | 打开{name}的应用页                     |
+| `list.label`         | Apps                                                  | 应用                                   |
+| `empty.title`        | No apps yet                                           | 还没有应用                             |
+| `empty.body`         | An app Motir hosts for this project will appear here. | Motir 为此项目托管的应用会出现在这里。 |
+| `empty.action`       | Start from an idea                                    | 从想法开始                             |
+| `error.title`        | We couldn’t load your apps                            | 无法加载应用                           |
+| `error.body`         | Nothing was changed. Try again in a moment.           | 没有任何改动。请稍后再试。             |
+| `error.retry`        | Try again                                             | 重试                                   |
+| `showMore`           | Show more apps                                        | 显示更多应用                           |
+| `loading.status`     | Loading apps…                                         | 正在加载应用…                          |
+| `notFound.title`     | Page not found                                        | 找不到页面                             |
+| `notFound.body`      | This settings page is not available for this project. | 此项目没有这个设置页。                 |
+| `notFound.back`      | Back to project settings                              | 返回项目设置                           |
 
 The room's strings land in `messages/en.json` and `messages/zh.json` together. No drawn string, in
 English or Chinese, names a repository or a retired word for an early build. The word "repository"
