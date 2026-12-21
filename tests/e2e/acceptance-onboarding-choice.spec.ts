@@ -74,10 +74,17 @@ async function expectNoMarkers(page: Page) {
 const rows = () => adminDb.onboardingChoice.findMany({ orderBy: { createdAt: 'asc' } });
 
 async function counts() {
+  // Jobs are counted in THIS person's workspace only: the ledger is shared with
+  // every other spec and the platform's own system jobs, which keep running.
+  const user = await adminDb.user.findFirstOrThrow({ where: { email: EMAIL } });
+  const memberships = await adminDb.workspaceMembership.findMany({
+    where: { userId: user.id },
+    select: { workspaceId: true },
+  });
   const [projects, repos, jobs, tokens] = await Promise.all([
     adminDb.project.count(),
     adminDb.projectRepo.count(),
-    adminDb.jobRun.count(),
+    adminDb.jobRun.count({ where: { workspaceId: { in: memberships.map((m) => m.workspaceId) } } }),
     adminDb.apiToken.count(),
   ]);
   return { projects, repos, jobs, tokens };
