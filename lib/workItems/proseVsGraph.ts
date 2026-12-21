@@ -408,8 +408,13 @@ export function firstPostMergeCriterion(md: string | null | undefined): PostMerg
 }
 
 /**
- * Whether a card is EXEMPT from the ordering check — `type: 'deploy'` or
- * `executor: 'human'`.
+ * Whether a card is EXEMPT from the ordering check — `type: 'deploy'`,
+ * `type: 'design'` or `executor: 'human'`.
+ *
+ * A design is approved from its mock and notes, so it has no state that exists
+ * only after its own merge; a phrase like "as the published band drew them"
+ * there points at an earlier design (MOTIR-13132). Both planners already
+ * exempt it (MOTIR-9207).
  *
  * ⚠️ This is the rule's own remedy read back as a predicate, NOT a noise filter
  * and NOT a threshold. Gate 14 says post-merge criteria belong on a `deploy` /
@@ -424,7 +429,7 @@ export function isOrderingCheckExempt(
   type: string | null | undefined,
   executor: string | null | undefined,
 ): boolean {
-  return type === 'deploy' || executor === 'human';
+  return type === 'deploy' || type === 'design' || executor === 'human';
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
