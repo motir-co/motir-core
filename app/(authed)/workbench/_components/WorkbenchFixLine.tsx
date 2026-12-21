@@ -343,19 +343,21 @@ export function WorkbenchFixLine({
   // precedence is the design's — a held row is a receipt, the hosted repair's line says who
   // is fixing it, and a dead run is never Fixing — so the tag draws only past all three.
   const fixing = detail.fixing && !held && !dead && !hostedRepair;
-  // While its checks run `motir fix` refuses the card (`ci_running`), so no repair is
-  // offered: neither the command nor the hosted door.
-  const fixTarget = reviewSentBack && canFixHosted && !repairRun && !fixing ? itemKey : null;
+  // While its checks run and nothing is red `motir fix` refuses the card (`ci_running`), so no
+  // repair is offered: neither the command nor the hosted door. A card another pull request or
+  // a standing refusal still holds (MOTIR-13112) is claimable, and keeps its repairs.
+  const withdrawn = fixing && !detail.repairableWhileFixing;
+  const fixTarget = reviewSentBack && canFixHosted && !repairRun && !withdrawn ? itemKey : null;
   const fixPress = useFixHosted(fixTarget, { onStarted, onStateMoved });
   // § 46: the dismissal stands beside the repairs of a row a review AGENT sent back — never a
-  // person's Request changes, a repair already open, a Fixing row or a held one, and never
+  // person's Request changes, a repair already open, a row whose repairs are withdrawn or a held one, and never
   // for a reader the server did not name.
   const dismissVersion =
     canDismissReview &&
     reviewVersion !== null &&
     reviewSentBack &&
     !repairRun &&
-    !fixing &&
+    !withdrawn &&
     !held &&
     detail.gate === 'agent_review'
       ? reviewVersion
@@ -407,7 +409,7 @@ export function WorkbenchFixLine({
         })}
       </p>
     );
-  } else if (fixing) {
+  } else if (withdrawn) {
     // § 40.1 point 3: the command's slot holds one sentence while the checks run.
     repairs = (
       <p

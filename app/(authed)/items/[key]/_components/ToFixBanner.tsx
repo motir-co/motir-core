@@ -248,7 +248,11 @@ export function ToFixBanner({
 
   // FIXING (MOTIR-10309; design § 40.3): a fix was pushed and its checks are running. A
   // dead run's banner and a running hosted repair's line win, as on the Workbench row.
-  if (fixDetail.fixing && !isDeadRun && !hostedRepair) {
+  // ⚠️ NOT when the card is still repairable (MOTIR-13112): another pull request is red, or a
+  // refusal stands, so *This clears when they pass* would be untrue. That card keeps the stuck
+  // banner and its command, and wears the tag beside its reason.
+  const fixing = fixDetail.fixing && !isDeadRun && !hostedRepair;
+  if (fixing && !fixDetail.repairableWhileFixing) {
     return (
       <div
         role="status"
@@ -330,6 +334,7 @@ export function ToFixBanner({
       role="status"
       data-testid="to-fix-banner"
       data-to-fix={reason}
+      data-fixing={fixing ? 'true' : undefined}
       className="flex items-start gap-3 rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-danger-surface) px-(--spacing-card-padding-12) py-(--spacing-card-padding-12)"
     >
       {/* The tag's own disc — the banner and the tag are recognisably one signal. */}
@@ -340,6 +345,11 @@ export function ToFixBanner({
         <Wrench className="h-3 w-3 shrink-0" aria-hidden />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {fixing ? (
+          <span className="flex">
+            <FixingTag />
+          </span>
+        ) : null}
         <p className="m-0 font-sans text-sm font-semibold text-(--el-danger-surface-text)">
           {sentence}
         </p>
