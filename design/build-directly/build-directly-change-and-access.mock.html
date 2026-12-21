@@ -493,6 +493,9 @@
         .resize-y {
           resize: vertical;
         }
+        .grid-cols-1 {
+          grid-template-columns: repeat(1, minmax(0, 1fr));
+        }
         .grid-cols-3 {
           grid-template-columns: repeat(3, minmax(0, 1fr));
         }
@@ -974,6 +977,11 @@
         .disabled\:opacity-50 {
           &:disabled {
             opacity: 50%;
+          }
+        }
+        .xl\:grid-cols-2 {
+          @media (width >= 80rem) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
           }
         }
       }
@@ -6576,10 +6584,10 @@
       </h1>
       <section
         class="flex flex-col gap-3"
-        aria-label="1 · Where they sit: an Internal tool page, the Change request panel open at place A"
+        aria-label="1 · Where it sits: the Changes page of the project, an Internal tool"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          1 · Where they sit: an Internal tool page, the Change request panel open at place A
+          1 · Where it sits: the Changes page of the project, an Internal tool
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -6590,42 +6598,125 @@
             >
               <div class="flex flex-col gap-4">
                 <p class="max-w-[56rem] text-sm leading-relaxed text-(--el-text-secondary)">
-                  <b class="font-semibold text-(--el-text)">Place A</b> (the change-request slot)
-                  now holds the entry
-                  <b class="font-semibold text-(--el-text)">Ask for a change</b>; the Change request
-                  panel opens under it. <b class="font-semibold text-(--el-text)">Place B</b> (the
-                  access slot) holds the
-                  <b class="font-semibold text-(--el-text)">Access badge</b> and the button
-                  <b class="font-semibold text-(--el-text)">Change access</b>. Above the panel,
-                  first, sits the place for the switch-to-plan offer. The use-case label here is
+                  Asking for a change is a page of the
+                  <b class="font-semibold text-(--el-text)">project</b>, not of the built app. It is
+                  the project’s<b class="font-semibold text-(--el-text)">Changes</b> page, reached
+                  from the project’s own navigation beside the app’s entry (in a regular project,
+                  from the app’s entry in the hosted-apps room). The
+                  <b class="font-semibold text-(--el-text)">Change request panel</b> stands on the
+                  left, with the place for the switch-to-plan offer above it, and the<b
+                    class="font-semibold text-(--el-text)"
+                  >
+                    Change history</b
+                  >
+                  on the right. The label here is
                   <b class="font-semibold text-(--el-text)">Internal tool</b>: a label, never a
-                  question. Everything else in the band and the app frame is the earlier design’s
-                  and is not drawn.
+                  question. The navigation itself is another design’s and is not drawn.
                 </p>
                 <div
-                  class="relative flex w-full flex-col overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg)"
+                  class="flex w-full flex-col gap-4 rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-4"
                 >
-                  <div class="border-b border-(--el-border) bg-(--el-card)">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                      <span
-                        class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
-                        >Internal tool</span
-                      >
-                      <h3 class="font-serif text-lg text-(--el-text)">Expense approvals</h3>
-                      <code
-                        class="rounded-(--radius-control) bg-(--el-code-bg) px-(--spacing-chip-x) py-(--spacing-chip-y) font-mono text-xs text-(--el-code-text)"
-                        >expense-approvals.motir.site</code
-                      >
+                  <p class="text-xs text-(--el-text-secondary)">
+                    Project · Expense approvals · Changes
+                  </p>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <h3 class="font-serif text-2xl text-(--el-text)">
+                      Changes to Expense approvals
+                    </h3>
+                    <span
+                      class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
+                      >Internal tool</span
+                    ><code
+                      class="rounded-(--radius-control) bg-(--el-code-bg) px-(--spacing-chip-x) py-(--spacing-chip-y) font-mono text-xs text-(--el-code-text)"
+                      >expense-approvals.motir.site</code
+                    ><button
+                      type="button"
+                      data-variant="ghost"
+                      class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
+                    >
+                      <span>Open the app</span
+                      ><span aria-hidden="true" class="inline-flex"
+                        ><svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          class="lucide lucide-external-link size-3.5"
+                          aria-hidden="true"
+                        >
+                          <path d="M15 3h6v6"></path>
+                          <path d="M10 14 21 3"></path>
+                          <path
+                            d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                          ></path></svg
+                      ></span>
+                    </button>
+                  </div>
+                  <div class="grid gap-4 grid-cols-1 xl:grid-cols-2">
+                    <section
+                      aria-label="Ask for a change"
+                      class="rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card) p-(--spacing-card-padding) flex w-full flex-col gap-3"
+                    >
                       <div
-                        class="flex flex-wrap items-center gap-2 ml-auto"
-                        aria-label="App actions"
+                        data-slot="Switch-to-plan offer"
+                        class="flex items-start gap-2 rounded-(--radius-control) border border-dashed border-(--el-border-strong) px-(--spacing-control-x-8) py-(--spacing-control-y-4) text-xs text-(--el-text-secondary)"
                       >
-                        <button
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          class="lucide lucide-arrow-up mt-0.5 size-3.5 shrink-0"
+                          aria-hidden="true"
+                        >
+                          <path d="m5 12 7-7 7 7"></path>
+                          <path d="M12 19V5"></path></svg
+                        ><span
+                          ><span class="font-medium text-(--el-text)">Switch-to-plan offer</span> ·
+                          Its control and states are drawn by the plan-handoff design.</span
+                        >
+                      </div>
+                      <div class="flex flex-col gap-1">
+                        <h3 class="font-serif text-lg text-(--el-text)">Ask for a change</h3>
+                        <p class="text-sm text-(--el-text-secondary)">
+                          Describe what should be different. A change is written into this app and
+                          deployed again.
+                        </p>
+                      </div>
+                      <div class="flex flex-col gap-1.5">
+                        <label for="_R_8f86_" class="font-sans text-sm font-medium text-(--el-text)"
+                          >Describe the change</label
+                        ><textarea
+                          id="_R_8f86_"
+                          rows="4"
+                          aria-describedby="_R_8f86_-helper"
+                          class="w-full rounded-(--radius-input) border bg-(--el-page-bg) resize-y px-(--spacing-input-x) py-(--spacing-input-y) font-sans text-sm text-(--el-text) placeholder:text-(--el-text-muted) transition-colors focus:outline-none focus:ring-2 focus:ring-(--focus-ring-color) focus:ring-offset-2 focus:ring-offset-background border-(--el-border-strong) disabled:cursor-not-allowed disabled:opacity-50"
+                          placeholder="For example: add a reason field to the reject button"
+                        >
+Add a reason field to the reject button, and show the reason in the approvals list.</textarea
+                        >
+                        <p id="_R_8f86_-helper" class="text-(--el-text-helper) font-sans text-xs">
+                          Plain words are fine. Nothing is planned first: the change goes straight
+                          into the app.
+                        </p>
+                      </div>
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs text-(--el-text-secondary)"
+                          >83 / 2000 · Uses credit from this app’s budget</span
+                        ><button
                           type="button"
-                          data-variant="secondary"
-                          class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) border border-(--el-button-border) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                          aria-expanded="true"
-                          data-slot="Change request place A"
+                          data-variant="primary"
+                          class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-(--el-accent) text-(--el-accent-text) hover:opacity-90 h-(--height-btn-sm) px-3 text-xs"
                         >
                           <span aria-hidden="true" class="inline-flex"
                             ><svg
@@ -6638,159 +6729,122 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-message-square-plus size-3.5"
+                              class="lucide lucide-send size-3.5"
                               aria-hidden="true"
                             >
                               <path
-                                d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"
+                                d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"
                               ></path>
-                              <path d="M12 8v6"></path>
-                              <path d="M9 11h6"></path></svg></span
-                          ><span>Ask for a change</span></button
-                        ><span class="inline-flex items-center gap-1" data-slot="Access place B"
-                          ><span
-                            class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-chip-bg) text-(--el-text-secondary) border-(--el-chip-border)"
-                            ><svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="24"
-                              height="24"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="2"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              class="lucide lucide-lock size-3"
-                              aria-hidden="true"
-                            >
-                              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
-                              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg
-                            >Members only</span
-                          ><button
-                            type="button"
-                            data-variant="ghost"
-                            class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                            aria-expanded="false"
-                          >
-                            <span>Change access</span>
-                          </button></span
-                        >
+                              <path d="m21.854 2.147-10.94 10.939"></path></svg></span
+                          ><span>Send change</span>
+                        </button>
                       </div>
-                    </div>
-                    <p
-                      class="border-t border-(--el-border-soft) bg-(--el-surface-soft) px-4 py-2 text-xs text-(--el-text-secondary)"
+                    </section>
+                    <section
+                      aria-label="Change history"
+                      class="rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card) p-(--spacing-card-padding) flex w-full flex-col gap-3"
                     >
-                      The rest of the header band (credit cost, expiry, the line saying what the
-                      label means) and the app frame are the earlier design’s. They are not redrawn
-                      here.
-                    </p>
-                  </div>
-                  <div class="relative min-h-[26rem] bg-(--el-surface-soft) p-4">
-                    <div class="flex flex-col gap-3 opacity-60" aria-hidden="true">
-                      <div class="rounded-(--radius-control) bg-(--el-muted) h-8 w-1/3"></div>
-                      <div class="grid grid-cols-3 gap-4">
-                        <div class="rounded-(--radius-control) bg-(--el-muted) h-20"></div>
-                        <div class="rounded-(--radius-control) bg-(--el-muted) h-20"></div>
-                        <div class="rounded-(--radius-control) bg-(--el-muted) h-20"></div>
-                      </div>
-                      <div class="rounded-(--radius-control) bg-(--el-muted) h-10 w-full"></div>
-                      <div class="rounded-(--radius-control) bg-(--el-muted) h-10 w-full"></div>
-                    </div>
-                    <div class="absolute top-2 z-10 right-2">
-                      <div class="flex justify-end">
-                        <div class="w-full max-w-[30rem]">
-                          <section
-                            aria-label="Ask for a change"
-                            class="rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card) p-(--spacing-card-padding) flex w-full flex-col gap-3"
-                          >
-                            <div
-                              data-slot="Switch-to-plan offer"
-                              class="flex items-start gap-2 rounded-(--radius-control) border border-dashed border-(--el-border-strong) px-(--spacing-control-x-8) py-(--spacing-control-y-4) text-xs text-(--el-text-secondary)"
+                      <h3 class="flex items-center gap-2 font-serif text-lg text-(--el-text)">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          class="lucide lucide-history size-4"
+                          aria-hidden="true"
+                        >
+                          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                          <path d="M3 3v5h5"></path>
+                          <path d="M12 7v5l4 2"></path>
+                        </svg>
+                        Change history
+                      </h3>
+                      <ul class="flex flex-col divide-y divide-(--el-border-soft)">
+                        <li
+                          class="flex flex-col gap-1 px-(--spacing-control-x-4) py-(--spacing-control-y-8)"
+                        >
+                          <div class="flex items-start justify-between gap-2">
+                            <span class="text-sm font-medium text-(--el-text)"
+                              >Add a reason field to the reject button</span
+                            ><span
+                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                              >Redeployed</span
                             >
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                class="lucide lucide-arrow-up mt-0.5 size-3.5 shrink-0"
-                                aria-hidden="true"
-                              >
-                                <path d="m5 12 7-7 7 7"></path>
-                                <path d="M12 19V5"></path></svg
-                              ><span
-                                ><span class="font-medium text-(--el-text)"
-                                  >Switch-to-plan offer</span
-                                >
-                                · Its control and states are drawn by the plan-handoff design.</span
-                              >
-                            </div>
-                            <div class="flex flex-col gap-1">
-                              <h3 class="font-serif text-lg text-(--el-text)">Ask for a change</h3>
-                              <p class="text-sm text-(--el-text-secondary)">
-                                Describe what should be different. A change is written into this app
-                                and deployed again.
-                              </p>
-                            </div>
-                            <div class="flex flex-col gap-1.5">
-                              <label
-                                for="_R_8l86_"
-                                class="font-sans text-sm font-medium text-(--el-text)"
-                                >Describe the change</label
-                              ><textarea
-                                id="_R_8l86_"
-                                rows="4"
-                                aria-describedby="_R_8l86_-helper"
-                                class="w-full rounded-(--radius-input) border bg-(--el-page-bg) resize-y px-(--spacing-input-x) py-(--spacing-input-y) font-sans text-sm text-(--el-text) placeholder:text-(--el-text-muted) transition-colors focus:outline-none focus:ring-2 focus:ring-(--focus-ring-color) focus:ring-offset-2 focus:ring-offset-background border-(--el-border-strong) disabled:cursor-not-allowed disabled:opacity-50"
-                                placeholder="For example: add a reason field to the reject button"
-                              >
-Add a reason field to the reject button, and show the reason in the approvals list.</textarea
-                              >
-                              <p
-                                id="_R_8l86_-helper"
-                                class="text-(--el-text-helper) font-sans text-xs"
-                              >
-                                Plain words are fine. Nothing is planned first: the change goes
-                                straight into the app.
-                              </p>
-                            </div>
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                              <span class="text-xs text-(--el-text-secondary)"
-                                >83 / 2000 · Uses credit from this app’s budget</span
-                              ><button
-                                type="button"
-                                data-variant="primary"
-                                class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-(--el-accent) text-(--el-accent-text) hover:opacity-90 h-(--height-btn-sm) px-3 text-xs"
-                              >
-                                <span aria-hidden="true" class="inline-flex"
-                                  ><svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    class="lucide lucide-send size-3.5"
-                                    aria-hidden="true"
-                                  >
-                                    <path
-                                      d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"
-                                    ></path>
-                                    <path d="m21.854 2.147-10.94 10.939"></path></svg></span
-                                ><span>Send change</span>
-                              </button>
-                            </div>
-                          </section>
-                        </div>
-                      </div>
-                    </div>
+                          </div>
+                          <div
+                            class="flex flex-wrap items-center justify-between gap-2 text-xs text-(--el-text-secondary)"
+                          >
+                            <span>Asked by Dana Wu · 21 Dec, 10:12</span
+                            ><span class="font-mono">18 credits</span>
+                          </div>
+                        </li>
+                        <li
+                          class="flex flex-col gap-1 px-(--spacing-control-x-4) py-(--spacing-control-y-8)"
+                        >
+                          <div class="flex items-start justify-between gap-2">
+                            <span class="text-sm font-medium text-(--el-text)"
+                              >Show the approver’s name on each row</span
+                            ><span
+                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-rose) text-(--el-text-strong) border-transparent"
+                              >Failed</span
+                            >
+                          </div>
+                          <div
+                            class="flex flex-wrap items-center justify-between gap-2 text-xs text-(--el-text-secondary)"
+                          >
+                            <span>Asked by Sam Ortiz · 20 Dec, 16:40</span
+                            ><span class="font-mono">16 credits</span>
+                          </div>
+                          <span class="text-xs text-(--el-danger-on-surface)"
+                            >Writing the screens did not finish.</span
+                          >
+                        </li>
+                        <li
+                          class="flex flex-col gap-1 px-(--spacing-control-x-4) py-(--spacing-control-y-8)"
+                        >
+                          <div class="flex items-start justify-between gap-2">
+                            <span class="text-sm font-medium text-(--el-text)"
+                              >Let people sign in with their company account</span
+                            ><span
+                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-peach) text-(--el-text-strong) border-transparent"
+                              >Refused</span
+                            >
+                          </div>
+                          <div
+                            class="flex flex-wrap items-center justify-between gap-2 text-xs text-(--el-text-secondary)"
+                          >
+                            <span>Asked by Dana Wu · 19 Dec, 09:05</span
+                            ><span class="font-mono">0 credits</span>
+                          </div>
+                          <span class="text-xs text-(--el-text-secondary)"
+                            >Needs work a direct change can’t do. Nothing was written.</span
+                          >
+                        </li>
+                        <li
+                          class="flex flex-col gap-1 px-(--spacing-control-x-4) py-(--spacing-control-y-8)"
+                        >
+                          <div class="flex items-start justify-between gap-2">
+                            <span class="text-sm font-medium text-(--el-text)"
+                              >Sort the list by amount, largest first</span
+                            ><span
+                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
+                              >Redeployed</span
+                            >
+                          </div>
+                          <div
+                            class="flex flex-wrap items-center justify-between gap-2 text-xs text-(--el-text-secondary)"
+                          >
+                            <span>Asked by Dana Wu · 18 Dec, 14:22</span
+                            ><span class="font-mono">11 credits</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </section>
                   </div>
                 </div>
               </div>
@@ -6800,10 +6854,10 @@ Add a reason field to the reject button, and show the reason in the approvals li
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="2 · Where they sit: an MVP page, the Access setting open at place B"
+        aria-label="2 · Where it sits: an MVP’s app page, the Access setting open at place B"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          2 · Where they sit: an MVP page, the Access setting open at place B
+          2 · Where it sits: an MVP’s app page, the Access setting open at place B
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -6814,11 +6868,14 @@ Add a reason field to the reject button, and show the reason in the approvals li
             >
               <div class="flex flex-col gap-4">
                 <p class="max-w-[56rem] text-sm leading-relaxed text-(--el-text-secondary)">
-                  The same two places on an <b class="font-semibold text-(--el-text)">MVP</b> page,
-                  with the same switch-to-plan offer position above the Change request panel. The
-                  access default on an MVP is <b class="font-semibold text-(--el-text)">Public</b>,
-                  so the badge reads Public; the Access setting opens under place B. No panel here
-                  asks which use case the app is.
+                  The app’s page keeps only the access side: the
+                  <b class="font-semibold text-(--el-text)">Access badge</b> and
+                  <b class="font-semibold text-(--el-text)">Change access</b> in place B, with the
+                  Access setting opening under it. On an
+                  <b class="font-semibold text-(--el-text)">MVP</b> the access default is
+                  <b class="font-semibold text-(--el-text)">Public</b>, so the badge reads Public.
+                  Nothing on the app’s page asks for a change, and no panel asks which use case the
+                  app is.
                 </p>
                 <div
                   class="relative flex w-full flex-col overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg)"
@@ -6838,34 +6895,7 @@ Add a reason field to the reject button, and show the reason in the approvals li
                         class="flex flex-wrap items-center gap-2 ml-auto"
                         aria-label="App actions"
                       >
-                        <button
-                          type="button"
-                          data-variant="ghost"
-                          class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                          aria-expanded="false"
-                          data-slot="Change request place A"
-                        >
-                          <span aria-hidden="true" class="inline-flex"
-                            ><svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="24"
-                              height="24"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="2"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              class="lucide lucide-message-square-plus size-3.5"
-                              aria-hidden="true"
-                            >
-                              <path
-                                d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"
-                              ></path>
-                              <path d="M12 8v6"></path>
-                              <path d="M9 11h6"></path></svg></span
-                          ><span>Ask for a change</span></button
-                        ><span class="inline-flex items-center gap-1" data-slot="Access place B"
+                        <span class="inline-flex items-center gap-1" data-slot="Access place B"
                           ><span
                             class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-mint) text-(--el-text-strong) border-transparent"
                             ><svg
@@ -6900,8 +6930,8 @@ Add a reason field to the reject button, and show the reason in the approvals li
                       class="border-t border-(--el-border-soft) bg-(--el-surface-soft) px-4 py-2 text-xs text-(--el-text-secondary)"
                     >
                       The rest of the header band (credit cost, expiry, the line saying what the
-                      label means) and the app frame are the earlier design’s. They are not redrawn
-                      here.
+                      label means, place A) and the app frame are the earlier design’s. They are not
+                      redrawn here.
                     </p>
                   </div>
                   <div class="relative min-h-[26rem] bg-(--el-surface-soft) p-4">
@@ -10883,8 +10913,8 @@ Add a reason field to the reject button, and show the reason in the approvals li
             >
               <div class="flex flex-col gap-4">
                 <p class="max-w-[56rem] text-sm leading-relaxed text-(--el-text-secondary)">
-                  At a narrow width the two places wrap under the address, and the panel and the
-                  dialog use the full width.
+                  At a narrow width the Changes page is one column, the access place wraps under the
+                  address, and the panel and the dialog use the full width.
                 </p>
                 <div class="flex flex-wrap items-start gap-6">
                   <div class="flex flex-col gap-2 w-full max-w-[22rem]">
@@ -10893,26 +10923,116 @@ Add a reason field to the reject button, and show the reason in the approvals li
                       >Change request panel</span
                     >
                     <div
-                      class="relative flex w-full flex-col overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg)"
+                      class="flex w-full flex-col gap-4 rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-4"
                     >
-                      <div class="border-b border-(--el-border) bg-(--el-card)">
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                          <span
-                            class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
-                            >Internal tool</span
+                      <p class="text-xs text-(--el-text-secondary)">
+                        Project · Expense approvals · Changes
+                      </p>
+                      <div class="flex flex-wrap items-center gap-3">
+                        <h3 class="font-serif text-2xl text-(--el-text)">
+                          Changes to Expense approvals
+                        </h3>
+                        <span
+                          class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
+                          >Internal tool</span
+                        ><code
+                          class="rounded-(--radius-control) bg-(--el-code-bg) px-(--spacing-chip-x) py-(--spacing-chip-y) font-mono text-xs text-(--el-code-text)"
+                          >expense-approvals.motir.site</code
+                        ><button
+                          type="button"
+                          data-variant="ghost"
+                          class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
+                        >
+                          <span>Open the app</span
+                          ><span aria-hidden="true" class="inline-flex"
+                            ><svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="24"
+                              height="24"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              class="lucide lucide-external-link size-3.5"
+                              aria-hidden="true"
+                            >
+                              <path d="M15 3h6v6"></path>
+                              <path d="M10 14 21 3"></path>
+                              <path
+                                d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                              ></path></svg
+                          ></span>
+                        </button>
+                      </div>
+                      <div class="grid gap-4 grid-cols-1">
+                        <section
+                          aria-label="Ask for a change"
+                          class="rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card) p-(--spacing-card-padding) flex w-full flex-col gap-3"
+                        >
+                          <div
+                            data-slot="Switch-to-plan offer"
+                            class="flex items-start gap-2 rounded-(--radius-control) border border-dashed border-(--el-border-strong) px-(--spacing-control-x-8) py-(--spacing-control-y-4) text-xs text-(--el-text-secondary)"
                           >
-                          <h3 class="font-serif text-lg text-(--el-text)">Expense approvals</h3>
-                          <code
-                            class="rounded-(--radius-control) bg-(--el-code-bg) px-(--spacing-chip-x) py-(--spacing-chip-y) font-mono text-xs text-(--el-code-text)"
-                            >expense-approvals.motir.site</code
-                          >
-                          <div class="flex flex-wrap items-center gap-2" aria-label="App actions">
-                            <button
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="24"
+                              height="24"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              class="lucide lucide-arrow-up mt-0.5 size-3.5 shrink-0"
+                              aria-hidden="true"
+                            >
+                              <path d="m5 12 7-7 7 7"></path>
+                              <path d="M12 19V5"></path></svg
+                            ><span
+                              ><span class="font-medium text-(--el-text)"
+                                >Switch-to-plan offer</span
+                              >
+                              · Its control and states are drawn by the plan-handoff design.</span
+                            >
+                          </div>
+                          <div class="flex flex-col gap-1">
+                            <h3 class="font-serif text-lg text-(--el-text)">Ask for a change</h3>
+                            <p class="text-sm text-(--el-text-secondary)">
+                              Describe what should be different. A change is written into this app
+                              and deployed again.
+                            </p>
+                          </div>
+                          <div class="flex flex-col gap-1.5">
+                            <label
+                              for="_R_13j9u_"
+                              class="font-sans text-sm font-medium text-(--el-text)"
+                              >Describe the change</label
+                            ><textarea
+                              id="_R_13j9u_"
+                              rows="4"
+                              aria-describedby="_R_13j9u_-helper"
+                              class="w-full rounded-(--radius-input) border bg-(--el-page-bg) resize-y px-(--spacing-input-x) py-(--spacing-input-y) font-sans text-sm text-(--el-text) placeholder:text-(--el-text-muted) transition-colors focus:outline-none focus:ring-2 focus:ring-(--focus-ring-color) focus:ring-offset-2 focus:ring-offset-background border-(--el-border-strong) disabled:cursor-not-allowed disabled:opacity-50"
+                              placeholder="For example: add a reason field to the reject button"
+                            >
+Add a reason field to the reject button, and show the reason in the approvals list.</textarea
+                            >
+                            <p
+                              id="_R_13j9u_-helper"
+                              class="text-(--el-text-helper) font-sans text-xs"
+                            >
+                              Plain words are fine. Nothing is planned first: the change goes
+                              straight into the app.
+                            </p>
+                          </div>
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs text-(--el-text-secondary)"
+                              >83 / 2000 · Uses credit from this app’s budget</span
+                            ><button
                               type="button"
-                              data-variant="secondary"
-                              class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) border border-(--el-button-border) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                              aria-expanded="true"
-                              data-slot="Change request place A"
+                              data-variant="primary"
+                              class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-(--el-accent) text-(--el-accent-text) hover:opacity-90 h-(--height-btn-sm) px-3 text-xs"
                             >
                               <span aria-hidden="true" class="inline-flex"
                                 ><svg
@@ -10925,162 +11045,17 @@ Add a reason field to the reject button, and show the reason in the approvals li
                                   stroke-width="2"
                                   stroke-linecap="round"
                                   stroke-linejoin="round"
-                                  class="lucide lucide-message-square-plus size-3.5"
+                                  class="lucide lucide-send size-3.5"
                                   aria-hidden="true"
                                 >
                                   <path
-                                    d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"
+                                    d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"
                                   ></path>
-                                  <path d="M12 8v6"></path>
-                                  <path d="M9 11h6"></path></svg></span
-                              ><span>Ask for a change</span></button
-                            ><span class="inline-flex items-center gap-1" data-slot="Access place B"
-                              ><span
-                                class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-chip-bg) text-(--el-text-secondary) border-(--el-chip-border)"
-                                ><svg
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  width="24"
-                                  height="24"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  stroke-width="2"
-                                  stroke-linecap="round"
-                                  stroke-linejoin="round"
-                                  class="lucide lucide-lock size-3"
-                                  aria-hidden="true"
-                                >
-                                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
-                                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg
-                                >Members only</span
-                              ><button
-                                type="button"
-                                data-variant="ghost"
-                                class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                                aria-expanded="false"
-                              >
-                                <span>Change access</span>
-                              </button></span
-                            >
+                                  <path d="m21.854 2.147-10.94 10.939"></path></svg></span
+                              ><span>Send change</span>
+                            </button>
                           </div>
-                        </div>
-                        <p
-                          class="border-t border-(--el-border-soft) bg-(--el-surface-soft) px-4 py-2 text-xs text-(--el-text-secondary)"
-                        >
-                          The rest of the header band (credit cost, expiry, the line saying what the
-                          label means) and the app frame are the earlier design’s. They are not
-                          redrawn here.
-                        </p>
-                      </div>
-                      <div class="relative min-h-[26rem] bg-(--el-surface-soft) p-4">
-                        <div class="flex flex-col gap-3 opacity-60" aria-hidden="true">
-                          <div class="rounded-(--radius-control) bg-(--el-muted) h-8 w-1/3"></div>
-                          <div class="grid grid-cols-3 gap-4">
-                            <div class="rounded-(--radius-control) bg-(--el-muted) h-20"></div>
-                            <div class="rounded-(--radius-control) bg-(--el-muted) h-20"></div>
-                            <div class="rounded-(--radius-control) bg-(--el-muted) h-20"></div>
-                          </div>
-                          <div class="rounded-(--radius-control) bg-(--el-muted) h-10 w-full"></div>
-                          <div class="rounded-(--radius-control) bg-(--el-muted) h-10 w-full"></div>
-                        </div>
-                        <div class="absolute top-2 z-10 right-2 left-2">
-                          <div class="flex">
-                            <div class="w-full">
-                              <section
-                                aria-label="Ask for a change"
-                                class="rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card) p-(--spacing-card-padding) flex w-full flex-col gap-3"
-                              >
-                                <div
-                                  data-slot="Switch-to-plan offer"
-                                  class="flex items-start gap-2 rounded-(--radius-control) border border-dashed border-(--el-border-strong) px-(--spacing-control-x-8) py-(--spacing-control-y-4) text-xs text-(--el-text-secondary)"
-                                >
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    class="lucide lucide-arrow-up mt-0.5 size-3.5 shrink-0"
-                                    aria-hidden="true"
-                                  >
-                                    <path d="m5 12 7-7 7 7"></path>
-                                    <path d="M12 19V5"></path></svg
-                                  ><span
-                                    ><span class="font-medium text-(--el-text)"
-                                      >Switch-to-plan offer</span
-                                    >
-                                    · Its control and states are drawn by the plan-handoff
-                                    design.</span
-                                  >
-                                </div>
-                                <div class="flex flex-col gap-1">
-                                  <h3 class="font-serif text-lg text-(--el-text)">
-                                    Ask for a change
-                                  </h3>
-                                  <p class="text-sm text-(--el-text-secondary)">
-                                    Describe what should be different. A change is written into this
-                                    app and deployed again.
-                                  </p>
-                                </div>
-                                <div class="flex flex-col gap-1.5">
-                                  <label
-                                    for="_R_4aj9u_"
-                                    class="font-sans text-sm font-medium text-(--el-text)"
-                                    >Describe the change</label
-                                  ><textarea
-                                    id="_R_4aj9u_"
-                                    rows="4"
-                                    aria-describedby="_R_4aj9u_-helper"
-                                    class="w-full rounded-(--radius-input) border bg-(--el-page-bg) resize-y px-(--spacing-input-x) py-(--spacing-input-y) font-sans text-sm text-(--el-text) placeholder:text-(--el-text-muted) transition-colors focus:outline-none focus:ring-2 focus:ring-(--focus-ring-color) focus:ring-offset-2 focus:ring-offset-background border-(--el-border-strong) disabled:cursor-not-allowed disabled:opacity-50"
-                                    placeholder="For example: add a reason field to the reject button"
-                                  >
-Add a reason field to the reject button, and show the reason in the approvals list.</textarea
-                                  >
-                                  <p
-                                    id="_R_4aj9u_-helper"
-                                    class="text-(--el-text-helper) font-sans text-xs"
-                                  >
-                                    Plain words are fine. Nothing is planned first: the change goes
-                                    straight into the app.
-                                  </p>
-                                </div>
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                  <span class="text-xs text-(--el-text-secondary)"
-                                    >83 / 2000 · Uses credit from this app’s budget</span
-                                  ><button
-                                    type="button"
-                                    data-variant="primary"
-                                    class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-(--el-accent) text-(--el-accent-text) hover:opacity-90 h-(--height-btn-sm) px-3 text-xs"
-                                  >
-                                    <span aria-hidden="true" class="inline-flex"
-                                      ><svg
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        width="24"
-                                        height="24"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-width="2"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        class="lucide lucide-send size-3.5"
-                                        aria-hidden="true"
-                                      >
-                                        <path
-                                          d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"
-                                        ></path>
-                                        <path d="m21.854 2.147-10.94 10.939"></path></svg></span
-                                    ><span>Send change</span>
-                                  </button>
-                                </div>
-                              </section>
-                            </div>
-                          </div>
-                        </div>
+                        </section>
                       </div>
                     </div>
                   </div>
@@ -11104,34 +11079,7 @@ Add a reason field to the reject button, and show the reason in the approvals li
                             >expense-approvals.motir.site</code
                           >
                           <div class="flex flex-wrap items-center gap-2" aria-label="App actions">
-                            <button
-                              type="button"
-                              data-variant="ghost"
-                              class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                              aria-expanded="false"
-                              data-slot="Change request place A"
-                            >
-                              <span aria-hidden="true" class="inline-flex"
-                                ><svg
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  width="24"
-                                  height="24"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  stroke-width="2"
-                                  stroke-linecap="round"
-                                  stroke-linejoin="round"
-                                  class="lucide lucide-message-square-plus size-3.5"
-                                  aria-hidden="true"
-                                >
-                                  <path
-                                    d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"
-                                  ></path>
-                                  <path d="M12 8v6"></path>
-                                  <path d="M9 11h6"></path></svg></span
-                              ><span>Ask for a change</span></button
-                            ><span class="inline-flex items-center gap-1" data-slot="Access place B"
+                            <span class="inline-flex items-center gap-1" data-slot="Access place B"
                               ><span
                                 class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-chip-bg) text-(--el-text-secondary) border-(--el-chip-border)"
                                 ><svg
@@ -11165,8 +11113,8 @@ Add a reason field to the reject button, and show the reason in the approvals li
                           class="border-t border-(--el-border-soft) bg-(--el-surface-soft) px-4 py-2 text-xs text-(--el-text-secondary)"
                         >
                           The rest of the header band (credit cost, expiry, the line saying what the
-                          label means) and the app frame are the earlier design’s. They are not
-                          redrawn here.
+                          label means, place A) and the app frame are the earlier design’s. They are
+                          not redrawn here.
                         </p>
                       </div>
                       <div class="relative min-h-[26rem] bg-(--el-surface-soft) p-4">
@@ -11533,6 +11481,370 @@ Add a reason field to the reject button, and show the reason in the approvals li
                           <path d="M2 12h20"></path></svg
                         >公开</span
                       >
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section
+        class="flex flex-col gap-3"
+        aria-label="17 · Both app states: an MVP’s Changes page, and an Internal tool’s app page with the Access setting"
+      >
+        <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
+          17 · Both app states: an MVP’s Changes page, and an Internal tool’s app page with the
+          Access setting
+        </h2>
+        <div
+          class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
+        >
+          <div class="flex flex-col gap-4">
+            <div
+              class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
+            >
+              <div class="flex flex-col gap-4">
+                <p class="max-w-[56rem] text-sm leading-relaxed text-(--el-text-secondary)">
+                  The Changes page reads the same on an MVP (label
+                  <b class="font-semibold text-(--el-text)">MVP</b>, the offer place above the
+                  panel). On an Internal tool’s app page the badge reads
+                  <b class="font-semibold text-(--el-text)">Members only</b> and the Access setting
+                  opens under place B.
+                </p>
+                <div
+                  class="flex w-full flex-col gap-4 rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-4"
+                >
+                  <p class="text-xs text-(--el-text-secondary)">
+                    Project · Expense approvals · Changes
+                  </p>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <h3 class="font-serif text-2xl text-(--el-text)">
+                      Changes to Expense approvals
+                    </h3>
+                    <span
+                      class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-privacy-private) text-(--el-text-strong) border-transparent"
+                      >MVP</span
+                    ><code
+                      class="rounded-(--radius-control) bg-(--el-code-bg) px-(--spacing-chip-x) py-(--spacing-chip-y) font-mono text-xs text-(--el-code-text)"
+                      >expense-approvals.motir.site</code
+                    ><button
+                      type="button"
+                      data-variant="ghost"
+                      class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
+                    >
+                      <span>Open the app</span
+                      ><span aria-hidden="true" class="inline-flex"
+                        ><svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          class="lucide lucide-external-link size-3.5"
+                          aria-hidden="true"
+                        >
+                          <path d="M15 3h6v6"></path>
+                          <path d="M10 14 21 3"></path>
+                          <path
+                            d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                          ></path></svg
+                      ></span>
+                    </button>
+                  </div>
+                  <div class="grid gap-4 grid-cols-1 xl:grid-cols-2">
+                    <section
+                      aria-label="Ask for a change"
+                      class="rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card) p-(--spacing-card-padding) flex w-full flex-col gap-3"
+                    >
+                      <div
+                        data-slot="Switch-to-plan offer"
+                        class="flex items-start gap-2 rounded-(--radius-control) border border-dashed border-(--el-border-strong) px-(--spacing-control-x-8) py-(--spacing-control-y-4) text-xs text-(--el-text-secondary)"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          class="lucide lucide-arrow-up mt-0.5 size-3.5 shrink-0"
+                          aria-hidden="true"
+                        >
+                          <path d="m5 12 7-7 7 7"></path>
+                          <path d="M12 19V5"></path></svg
+                        ><span
+                          ><span class="font-medium text-(--el-text)">Switch-to-plan offer</span> ·
+                          Its control and states are drawn by the plan-handoff design.</span
+                        >
+                      </div>
+                      <div class="flex flex-col gap-1">
+                        <h3 class="font-serif text-lg text-(--el-text)">Ask for a change</h3>
+                        <p class="text-sm text-(--el-text-secondary)">
+                          Describe what should be different. A change is written into this app and
+                          deployed again.
+                        </p>
+                      </div>
+                      <div class="flex flex-col gap-1.5">
+                        <label for="_R_8fa6_" class="font-sans text-sm font-medium text-(--el-text)"
+                          >Describe the change</label
+                        ><textarea
+                          id="_R_8fa6_"
+                          rows="4"
+                          aria-describedby="_R_8fa6_-helper"
+                          class="w-full rounded-(--radius-input) border bg-(--el-page-bg) resize-y px-(--spacing-input-x) py-(--spacing-input-y) font-sans text-sm text-(--el-text) placeholder:text-(--el-text-muted) transition-colors focus:outline-none focus:ring-2 focus:ring-(--focus-ring-color) focus:ring-offset-2 focus:ring-offset-background border-(--el-border-strong) disabled:cursor-not-allowed disabled:opacity-50"
+                          placeholder="For example: add a reason field to the reject button"
+                        ></textarea>
+                        <p id="_R_8fa6_-helper" class="text-(--el-text-helper) font-sans text-xs">
+                          Plain words are fine. Nothing is planned first: the change goes straight
+                          into the app.
+                        </p>
+                      </div>
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs text-(--el-text-secondary)"
+                          >Uses credit from this app’s budget</span
+                        ><button
+                          type="button"
+                          data-variant="primary"
+                          class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-(--el-accent) text-(--el-accent-text) hover:opacity-90 h-(--height-btn-sm) px-3 text-xs"
+                          disabled=""
+                        >
+                          <span aria-hidden="true" class="inline-flex"
+                            ><svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="24"
+                              height="24"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              class="lucide lucide-send size-3.5"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"
+                              ></path>
+                              <path d="m21.854 2.147-10.94 10.939"></path></svg></span
+                          ><span>Send change</span>
+                        </button>
+                      </div>
+                    </section>
+                    <section
+                      aria-label="Change history"
+                      class="rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card) p-(--spacing-card-padding) flex w-full flex-col gap-3"
+                    >
+                      <h3 class="flex items-center gap-2 font-serif text-lg text-(--el-text)">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          class="lucide lucide-history size-4"
+                          aria-hidden="true"
+                        >
+                          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                          <path d="M3 3v5h5"></path>
+                          <path d="M12 7v5l4 2"></path>
+                        </svg>
+                        Change history
+                      </h3>
+                      <p
+                        class="rounded-(--radius-control) bg-(--el-surface-soft) px-(--spacing-control-x-8) py-3 text-sm text-(--el-text)"
+                      >
+                        No changes yet. Changes you ask for are listed here, with who asked and what
+                        each cost.
+                      </p>
+                    </section>
+                  </div>
+                </div>
+                <div
+                  class="relative flex w-full flex-col overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg)"
+                >
+                  <div class="border-b border-(--el-border) bg-(--el-card)">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                      <span
+                        class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
+                        >Internal tool</span
+                      >
+                      <h3 class="font-serif text-lg text-(--el-text)">Expense approvals</h3>
+                      <code
+                        class="rounded-(--radius-control) bg-(--el-code-bg) px-(--spacing-chip-x) py-(--spacing-chip-y) font-mono text-xs text-(--el-code-text)"
+                        >expense-approvals.motir.site</code
+                      >
+                      <div
+                        class="flex flex-wrap items-center gap-2 ml-auto"
+                        aria-label="App actions"
+                      >
+                        <span class="inline-flex items-center gap-1" data-slot="Access place B"
+                          ><span
+                            class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-chip-bg) text-(--el-text-secondary) border-(--el-chip-border)"
+                            ><svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="24"
+                              height="24"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              class="lucide lucide-lock size-3"
+                              aria-hidden="true"
+                            >
+                              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
+                              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg
+                            >Members only</span
+                          ><button
+                            type="button"
+                            data-variant="secondary"
+                            class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) border border-(--el-button-border) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
+                            aria-expanded="true"
+                          >
+                            <span>Change access</span>
+                          </button></span
+                        >
+                      </div>
+                    </div>
+                    <p
+                      class="border-t border-(--el-border-soft) bg-(--el-surface-soft) px-4 py-2 text-xs text-(--el-text-secondary)"
+                    >
+                      The rest of the header band (credit cost, expiry, the line saying what the
+                      label means, place A) and the app frame are the earlier design’s. They are not
+                      redrawn here.
+                    </p>
+                  </div>
+                  <div class="relative min-h-[26rem] bg-(--el-surface-soft) p-4">
+                    <div class="flex flex-col gap-3 opacity-60" aria-hidden="true">
+                      <div class="rounded-(--radius-control) bg-(--el-muted) h-8 w-1/3"></div>
+                      <div class="grid grid-cols-3 gap-4">
+                        <div class="rounded-(--radius-control) bg-(--el-muted) h-20"></div>
+                        <div class="rounded-(--radius-control) bg-(--el-muted) h-20"></div>
+                        <div class="rounded-(--radius-control) bg-(--el-muted) h-20"></div>
+                      </div>
+                      <div class="rounded-(--radius-control) bg-(--el-muted) h-10 w-full"></div>
+                      <div class="rounded-(--radius-control) bg-(--el-muted) h-10 w-full"></div>
+                    </div>
+                    <div class="absolute top-2 z-10 right-2">
+                      <div class="flex justify-end">
+                        <div class="w-full max-w-[30rem]">
+                          <section
+                            aria-label="Who can open this app"
+                            class="rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card) p-(--spacing-card-padding) flex w-full flex-col gap-3"
+                          >
+                            <div class="flex flex-col gap-1">
+                              <h3 class="font-serif text-lg text-(--el-text)">
+                                Who can open this app
+                              </h3>
+                              <p class="text-sm text-(--el-text-secondary)">
+                                This decides who can open the app at its address.
+                              </p>
+                              <code
+                                class="self-start rounded-(--radius-control) bg-(--el-code-bg) px-(--spacing-chip-x) py-(--spacing-chip-y) font-mono text-xs text-(--el-code-text)"
+                                >expense-approvals.motir.site</code
+                              >
+                            </div>
+                            <div
+                              role="radiogroup"
+                              aria-label="Who can open this app"
+                              class="flex flex-col gap-2"
+                            >
+                              <div
+                                role="radio"
+                                aria-checked="true"
+                                tabindex="0"
+                                class="flex items-start gap-3 rounded-(--radius-control) border px-(--spacing-control-x-12) py-(--spacing-control-y-8) border-(--el-accent) bg-(--el-surface-soft)"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full ring-1 ring-(--el-accent)"
+                                  ><span class="size-2 rounded-full bg-(--el-accent)"></span></span
+                                ><span class="flex flex-col gap-0.5"
+                                  ><span
+                                    class="flex items-center gap-1.5 text-sm font-medium text-(--el-text)"
+                                    ><svg
+                                      xmlns="http://www.w3.org/2000/svg"
+                                      width="24"
+                                      height="24"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-width="2"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      class="lucide lucide-lock size-3.5"
+                                      aria-hidden="true"
+                                    >
+                                      <rect
+                                        width="18"
+                                        height="11"
+                                        x="3"
+                                        y="11"
+                                        rx="2"
+                                        ry="2"
+                                      ></rect>
+                                      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg
+                                    >Members only</span
+                                  ><span class="text-xs text-(--el-text-secondary)"
+                                    >Signed-in members of this project. Anyone else is asked to sign
+                                    in.</span
+                                  ></span
+                                >
+                              </div>
+                              <div
+                                role="radio"
+                                aria-checked="false"
+                                tabindex="0"
+                                class="flex items-start gap-3 rounded-(--radius-control) border px-(--spacing-control-x-12) py-(--spacing-control-y-8) border-(--el-border) bg-(--el-card)"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full ring-1 ring-(--el-border-strong)"
+                                ></span
+                                ><span class="flex flex-col gap-0.5"
+                                  ><span
+                                    class="flex items-center gap-1.5 text-sm font-medium text-(--el-text)"
+                                    ><svg
+                                      xmlns="http://www.w3.org/2000/svg"
+                                      width="24"
+                                      height="24"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-width="2"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      class="lucide lucide-globe size-3.5"
+                                      aria-hidden="true"
+                                    >
+                                      <circle cx="12" cy="12" r="10"></circle>
+                                      <path
+                                        d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"
+                                      ></path>
+                                      <path d="M2 12h20"></path></svg
+                                    >Public</span
+                                  ><span class="text-xs text-(--el-text-secondary)"
+                                    >Anyone with the link. No sign-in needed.</span
+                                  ></span
+                                >
+                              </div>
+                            </div>
+                          </section>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
