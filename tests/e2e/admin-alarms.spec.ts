@@ -61,7 +61,7 @@ test('a platform admin is told in the bell, opens the page from it, and sees the
   await row.getByRole('link').click();
   await page.waitForURL(/\/admin\/alarms\?alarm=/);
   await expect(page.getByRole('heading', { name: am.title, level: 1 })).toBeVisible();
-  const firing = page.getByTestId('alarms-firing');
+  const firing = page.getByRole('main').getByTestId('alarms-firing');
   await expect(firing).toContainText(WORDS);
   await expect(firing.locator('[aria-current]')).toHaveCount(1);
   // The rail signals it, with words a screen reader reads.
@@ -70,9 +70,9 @@ test('a platform admin is told in the bell, opens the page from it, and sees the
   // It ends: the alarm leaves Firing now for Past alarms, and the page says so.
   await platformAlarmService.record(change('off', new Date()));
   await page.reload();
-  await expect(page.getByTestId('alarms-all-clear')).toBeVisible();
-  await expect(page.getByTestId('alarms-firing')).toHaveCount(0);
-  await expect(page.getByTestId('alarms-past')).toContainText(WORDS);
+  await expect(page.getByRole('main').getByTestId('alarms-all-clear')).toBeVisible();
+  await expect(page.getByRole('main').getByTestId('alarms-firing')).toHaveCount(0);
+  await expect(page.getByRole('main').getByTestId('alarms-past')).toContainText(WORDS);
 });
 
 test('a person who is not staff gets the not-found and no alarm notification', async ({ page }) => {
