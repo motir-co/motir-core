@@ -52,6 +52,10 @@ export interface OnboardingEntranceProps {
   /** The idea preserved across the auth redirect (the motir.co hero → MOTIR-1458
    *  cookie), pre-filled into the box. `null` renders the default panel. */
   carriedIdea: string | null;
+  /** Motir's recommendation from the idea text; `null` shows equal choices. */
+  recommendation?: 'build_directly' | 'plan' | null;
+  /** The build path's refusal, shown beside Build it directly. */
+  blocked?: { code: string; message: string } | null;
 }
 
 export function OnboardingEntrance({ carriedIdea }: OnboardingEntranceProps) {

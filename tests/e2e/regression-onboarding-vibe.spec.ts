@@ -199,6 +199,9 @@ for (const run of RUNS) {
         } else {
           await page.getByRole('button', { name: t('onboarding.entrance.startCta') }).click();
         }
+        // The idea stops at the choice step first (MOTIR-8360).
+        await page.waitForURL((url) => url.pathname === '/onboarding');
+        await page.getByRole('button', { name: t('onboarding.choice.plan') }).click();
         await page.waitForURL('**/onboarding/discovery');
         const bar = page.getByRole('banner', { name: t('onboarding.chat.topbarLabel') });
         await expectLockup(bar, `discovery (${run.label})`);
