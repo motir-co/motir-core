@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { clearPendingIdea, setPendingIdea } from '@/lib/onboarding/pendingIdea';
 import { getActiveProject } from '@/lib/projects';
+import { ONBOARDING_ENTRY_PATH } from '@/lib/navigation/landing';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
 import { EmptyOnboardingIdeaError, InvalidOnboardingChoiceError } from '@/lib/onboarding/errors';
 
@@ -32,7 +33,7 @@ export async function startPlanningAction(formData: FormData): Promise<void> {
   // An idea in hand goes to the choice step (MOTIR-8360): the entrance re-renders
   // with the carried idea and asks Build it directly or Make a plan. An empty box
   // still opens the discovery chat, which asks the first question.
-  redirect(idea.trim() ? '/onboarding' : '/onboarding/discovery');
+  redirect(idea.trim() ? ONBOARDING_ENTRY_PATH : '/onboarding/discovery');
 }
 
 /** What `recordChoiceAction` returns when it does NOT redirect. */
