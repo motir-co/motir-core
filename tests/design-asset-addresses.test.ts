@@ -255,6 +255,16 @@ function sweep(): Finding[] {
 // it finds is its own card), and MOTIR-2340 then corrected the assets and
 // deleted the rows. A stale address belongs in a fix, never in this table.
 const KNOWN: { file: string; address: string; why: string }[] = [
+  {
+    file: 'design/platform-admin/console--alarms.mock.html',
+    address: '/admin/alarms',
+    why: 'Forward-looking: the MOTIR-13114 design names the Alarms page address before MOTIR-13116 builds the route. It deletes itself when `app/(admin)/admin/alarms/page.tsx` lands.',
+  },
+  {
+    file: 'design/platform-admin/design-notes.md',
+    address: '/admin/alarms',
+    why: 'Forward-looking: the MOTIR-13114 design names the Alarms page address before MOTIR-13116 builds the route. It deletes itself when `app/(admin)/admin/alarms/page.tsx` lands.',
+  },
   // ── ✅ RETIRED 2026-10-30 (MOTIR-9529) — the workspace Custom domains room's
   //  forward-looking row stopped applying when its page landed, and was deleted.
   // ── ✅ RETIRED 2026-10-28 (MOTIR-9514) — the workspace address room's

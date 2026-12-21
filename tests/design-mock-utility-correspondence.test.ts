@@ -838,6 +838,10 @@ const BARE_VAR = /^var\(\s*(--[a-z0-9-]+)\s*\)$/;
 export const UTILITY_PROPERTIES: Record<string, readonly string[]> = {
   bg: ['background-color'],
   border: ['border-color'],
+  // `border-l` and `outline` arrived with MOTIR-13114's Alarms mock: the firing row's rail
+  // (the shipped `Td rail`'s own form) and the ringed row an alarm link lands on.
+  'border-l': ['border-left-color'],
+  outline: ['outline-color'],
   decoration: ['text-decoration-color'],
   divide: ['border-color'],
   duration: ['transition-duration', '--tw-duration'],
