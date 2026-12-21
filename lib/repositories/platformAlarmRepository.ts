@@ -95,4 +95,58 @@ export const platformAlarmRepository = {
       take: limit,
     });
   },
+
+  /** How many alarms are on right now. */
+  async countOpen(tx: Prisma.TransactionClient): Promise<number> {
+    return tx.platformAlarm.count({ where: { endedAt: null } });
+  },
+
+  /** How many alarms have ended. */
+  async countEnded(tx: Prisma.TransactionClient): Promise<number> {
+    return tx.platformAlarm.count({ where: { endedAt: { not: null } } });
+  },
+
+  /**
+   * One window of ended alarms, newest end first, resuming strictly AFTER
+   * `after` (an ended alarm's `(endedAt, id)`) — keyset paging, so an alarm that
+   * ends while the list is open shifts nothing already loaded.
+   */
+  async listEndedAfter(
+    after: { endedAt: Date; id: string } | null,
+    limit: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<PlatformAlarm[]> {
+    return tx.platformAlarm.findMany({
+      where: {
+        endedAt: { not: null },
+        ...(after
+          ? {
+              OR: [
+                { endedAt: { lt: after.endedAt } },
+                { endedAt: after.endedAt, id: { lt: after.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ endedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+  },
+
+  async findById(id: string, tx: Prisma.TransactionClient): Promise<PlatformAlarm | null> {
+    return tx.platformAlarm.findUnique({ where: { id } });
+  },
+
+  /** How many ended alarms come at or before this one in the newest-end-first order. */
+  async countEndedAtOrNewerThan(
+    row: { endedAt: Date; id: string },
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    return tx.platformAlarm.count({
+      where: {
+        endedAt: { not: null },
+        OR: [{ endedAt: { gt: row.endedAt } }, { endedAt: row.endedAt, id: { gte: row.id } }],
+      },
+    });
+  },
 };

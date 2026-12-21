@@ -6654,12 +6654,18 @@
       "pageMentioned": "<s>{actor}</s>님이 <s>{page}</s>에서 나를 멘션했습니다",
       "pageReplied": "<s>{actor}</s>님이 <s>{page}</s>의 스레드에 답글을 남겼습니다",
       "productionCreditsExhausted": "{count, plural, other {<s>{apps}</s>이(가) 프로덕션에서 실행 중인 동안 조직의 크레딧이 0 미만이 되었습니다}}",
-      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s>이(가) 프로덕션에서 상태 확인에 실패하고 있습니다} other {<s>{repository}</s>이(가) 프로덕션에서 충돌했습니다}}"
+      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s>이(가) 프로덕션에서 상태 확인에 실패하고 있습니다} other {<s>{repository}</s>이(가) 프로덕션에서 충돌했습니다}}",
+      "alarmStarted": "<s>{alarm}</s> 알람이 발생했습니다",
+      "alarmReminded": "<s>{alarm}</s> 알람이 계속 발생 중입니다",
+      "alarmEnded": "<s>{alarm}</s> 알람이 종료되었습니다"
     },
     "excerpt": {
       "agentHibernatedByAdmin": "조직 관리자가 {time}에 중지했습니다. 파일은 보존되며, 에이전트에서 깨울 수 있습니다.",
       "productionCreditsExhausted": "{date}부터 항상 켜짐 앱은 유휴 시 일시 중지됩니다",
-      "productionAppCrashed": "{reason} · {project}"
+      "productionAppCrashed": "{reason} · {project}",
+      "alarmStarted": "{date} {time}부터",
+      "alarmReminded": "{duration} 동안 · {date} {time}부터",
+      "alarmEnded": "{duration} 지속 · {date} {time}에 종료"
     },
     "appsMore": "{count, plural, other {외 #개}}"
   },
@@ -11789,7 +11795,9 @@
       "navJobs": "작업",
       "navCredentials": "자격 증명",
       "navStarters": "스타터",
-      "navFleetStatus": "플릿 상태"
+      "navFleetStatus": "플릿 상태",
+      "navAlarms": "알람",
+      "alarmsFiring": "{count, plural, other {알람 #개 발생 중}}"
     },
     "nav": {
       "overview": "개요",
@@ -16063,6 +16071,138 @@
           "body": "테넌트 계정 읽기가 응답하지 않아 계정이 표시되지 않습니다. 이 중 어느 것도 0이 아닙니다. 위의 풀과 이 페이지의 나머지 부분에는 영향이 없습니다. 다시 시도하려면 새로 고치십시오."
         },
         "readOnly": "읽기 전용입니다. 여기서는 상향을 요청하지 않습니다. 각 요청은 테넌트 계정 부트스트랩이 합니다."
+      }
+    },
+    "alarms": {
+      "eyebrow": "운영 · 알람",
+      "title": "알람",
+      "subtitle": "모든 운영 알람입니다. 프로덕션이 알람 토픽으로 발생시킨 알람과 공급자 용량 경고를 보여 줍니다. 발생 중인 알람이 먼저, 지난 알람이 그다음에 나옵니다. 읽기 전용이며, 여기서는 알람을 확인 처리하거나 음소거하거나 변경할 수 없습니다.",
+      "readAt": "{time} UTC에 읽음",
+      "summary": {
+        "firing": "{count}개 발생 중",
+        "none": "발생 중 없음",
+        "noRecord": "기록 없음",
+        "unread": "읽지 못함"
+      },
+      "firing": {
+        "title": "지금 발생 중",
+        "subtitle": "알람이 계속되는 동안 {hours}시간마다 알림 벨로 관리자에게 다시 알려 드립니다."
+      },
+      "past": {
+        "title": "지난 알람",
+        "subtitle": "종료 시각 기준으로 최신순입니다.",
+        "count": "{count}개 종료"
+      },
+      "source": {
+        "production": "프로덕션 알람",
+        "capacity": "공급자 용량"
+      },
+      "status": {
+        "firing": "발생 중",
+        "ended": "종료됨"
+      },
+      "fact": {
+        "since": "시작",
+        "lasting": "지속 시간",
+        "reminded": "마지막 알림",
+        "notReminded": "아직 알림 없음",
+        "started": "시작",
+        "ended": "종료",
+        "lasted": "지속",
+        "name": "알람 이름",
+        "reason": "알람이 알린 이유"
+      },
+      "col": {
+        "alarm": "알람",
+        "status": "상태",
+        "started": "시작 (UTC)",
+        "ended": "종료 (UTC)",
+        "lasted": "지속 시간"
+      },
+      "duration": "{days, plural, other {#일}} {hours}시간",
+      "durationHours": "{hours}시간 {minutes}분",
+      "durationMinutes": "{minutes}분",
+      "durationShort": "1분 미만",
+      "unknown": {
+        "badge": "쉬운 설명이 아직 없습니다",
+        "note": "Motir에 이 알람의 쉬운 설명이 아직 없어서 프로덕션이 보낸 그대로 표시합니다. 아래의 이름과 이유는 알람이 알린 내용 그대로입니다."
+      },
+      "capacity": {
+        "title": "{model}: {limit}이(가) 경고 비율 초과",
+        "meaning": "{provider}은(는) {model}의 {limit}을(를) 제한합니다. Motir는 {max} 중 {observed}을(를) 사용했으며({percent} %), 경고 비율 {share} %를 넘었습니다. 이 모델에서의 이후 작업은 느려지거나 거부될 수 있습니다.",
+        "open": "공급자 용량 열기",
+        "limit": {
+          "max_concurrency": "동시 실행 수",
+          "rpm": "분당 요청 수",
+          "input_tpm": "분당 입력 토큰 수",
+          "output_tpm": "분당 출력 토큰 수",
+          "tpm": "분당 토큰 수",
+          "tpd": "일일 토큰 수"
+        }
+      },
+      "empty": {
+        "noneFiring": {
+          "title": "발생 중인 알람이 없습니다",
+          "body": "마지막 알람은 {date} {time} UTC에 종료되었으며 {duration} 동안 지속되었습니다."
+        },
+        "noPast": {
+          "title": "아직 종료된 알람이 없습니다",
+          "body": "알람이 정상으로 돌아오면 여기로 이동합니다."
+        },
+        "noRecord": {
+          "title": "기록된 알람이 없습니다",
+          "body": "알람은 프로덕션이 발생시킨 순간부터 여기에 표시됩니다. 이 페이지가 생기기 전의 알람은 표시되지 않으며, 관리자에게 이메일로만 전달되었습니다."
+        }
+      },
+      "error": {
+        "title": "알람을 읽을 수 없습니다",
+        "body": "빈 목록은 발생 중인 알람이 없다는 뜻으로 읽힐 수 있어 아무것도 표시하지 않습니다. 다시 시도해 주세요. 계속 실패하면 알람 이메일과 모니터링 보드를 확인해 주세요.",
+        "retry": "다시 시도"
+      },
+      "paging": {
+        "showing": "지난 알람 {total}개 중 {shown}개 표시 중",
+        "more": "이전 알람 {count}개 더 보기"
+      },
+      "loading": "알람을 불러오는 중",
+      "known": {
+        "memory": {
+          "title": "{service}의 메모리가 부족합니다",
+          "meaning": "작업이 메모리 한도에 가까워 하나가 종료되었다가 다시 시작될 수 있습니다. 그전에 최근 배포와 메모리 사용량을 확인해 주세요."
+        },
+        "cpu": {
+          "title": "{service}의 CPU가 최대로 사용되고 있습니다",
+          "meaning": "작업이 몇 분 연속으로 CPU를 거의 다 사용하고 있어 요청이 느려질 수 있습니다."
+        },
+        "steal": {
+          "title": "{service}의 CPU를 호스트가 빼앗고 있습니다",
+          "meaning": "아래의 머신이 5분 연속으로 CPU 시간을 빼앗고 있어 작업이 멈출 수 있습니다. 보통은 지나가지만 계속 반복되면 작업을 옮겨 주세요."
+        },
+        "eventLoopBlock": {
+          "title": "{service}이(가) 2초 이상 멈췄습니다",
+          "meaning": "메인 루프가 오래 막혀 그 시점에 처리 중이던 모든 요청이 지연되었습니다."
+        },
+        "graphReadLatency": {
+          "title": "코드 그래프 읽기가 느립니다",
+          "meaning": "10분 동안 가장 느린 5 %의 읽기가 300밀리초보다 오래 걸려, 플래너와 에이전트가 코드를 더 오래 기다립니다."
+        },
+        "graphMemory": {
+          "title": "코드 그래프가 메모리를 많이 사용하고 있습니다",
+          "meaning": "그래프 머신 하나가 10분 동안 메모리의 80 %를 넘은 상태입니다. 가득 차면 읽기가 실패하기 시작할 수 있습니다."
+        },
+        "pushWait": {
+          "title": "코드 그래프로의 푸시 대기가 너무 깁니다",
+          "meaning": "연결된 저장소로의 푸시가 인덱싱되기 전에 코드 그래프 대기열에서 예상보다 오래 기다리고 있습니다. 해소되기 전까지 해당 저장소의 코드 읽기는 이전 커밋의 내용을 돌려줄 수 있습니다. 코드 그래프 워커와 대기열을 확인해 주세요."
+        }
+      },
+      "service": {
+        "web": "Web",
+        "worker": "Worker",
+        "relay": "Relay",
+        "aiConversation": "AI 대화",
+        "aiPlanning": "AI 계획",
+        "gateway": "게이트웨이",
+        "gatewayRun": "게이트웨이 실행",
+        "codegraph": "코드 그래프"
       }
     }
   },

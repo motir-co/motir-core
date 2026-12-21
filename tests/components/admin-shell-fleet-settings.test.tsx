@@ -40,6 +40,7 @@ const LABELS = {
   navStarters: en.platformAdmin.shell.navStarters,
   navRunModels: 'Motir agent models',
   navModelServing: 'Model serving',
+  navAlarms: 'Alarms',
   navAuditLog: 'Audit log',
   staffMarkTitle: 'Platform staff',
   staffMarkSubtitle: 'All reads audited',
@@ -73,7 +74,9 @@ describe('the Fleet settings row', () => {
     const names = within(rail)
       .getAllByRole('link')
       .map((link) => link.textContent?.trim());
-    expect(names[names.indexOf(LABELS.navMonitoring) + 1]).toBe(LABELS.navJobs);
+    // Alarms (MOTIR-13116) sits directly after Monitoring, then Jobs.
+    expect(names[names.indexOf(LABELS.navMonitoring) + 1]).toBe(LABELS.navAlarms);
+    expect(names[names.indexOf(LABELS.navAlarms) + 1]).toBe(LABELS.navJobs);
     // Credentials (MOTIR-9408) sits between Jobs and the superadmin rows.
     expect(names[names.indexOf(LABELS.navJobs) + 1]).toBe(LABELS.navCredentials);
     expect(names[names.indexOf(LABELS.navCredentials) + 1]).toBe(LABELS.navFleetSettings);

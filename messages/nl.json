@@ -6654,12 +6654,18 @@
       "pageMentioned": "<s>{actor}</s> heeft je vermeld op <s>{page}</s>",
       "pageReplied": "<s>{actor}</s> heeft gereageerd in een thread op <s>{page}</s>",
       "productionCreditsExhausted": "De credits van je organisatie staan onder nul terwijl {count, plural, one {<s>{apps}</s> in productie draait} other {<s>{apps}</s> in productie draaien}}",
-      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> slaagt in productie niet voor de statuscontrole} other {<s>{repository}</s> is in productie gecrasht}}"
+      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> slaagt in productie niet voor de statuscontrole} other {<s>{repository}</s> is in productie gecrasht}}",
+      "alarmStarted": "<s>{alarm}</s> is actief",
+      "alarmReminded": "<s>{alarm}</s> is nog steeds actief",
+      "alarmEnded": "<s>{alarm}</s> is beëindigd"
     },
     "excerpt": {
       "agentHibernatedByAdmin": "Een beheerder van de organisatie heeft hem om {time} gestopt. Zijn bestanden blijven bewaard; wek hem via Agents.",
       "productionCreditsExhausted": "Vanaf {date} pauzeren altijd-aan-apps bij inactiviteit",
-      "productionAppCrashed": "{reason} · {project}"
+      "productionAppCrashed": "{reason} · {project}",
+      "alarmStarted": "Sinds {date}, {time}",
+      "alarmReminded": "Al {duration} · sinds {date}, {time}",
+      "alarmEnded": "Duurde {duration} · beëindigd op {date}, {time}"
     },
     "appsMore": "{count, plural, one {nog #} other {nog #}}"
   },
@@ -11795,7 +11801,9 @@
       "navJobs": "Taken",
       "navCredentials": "Inloggegevens",
       "navStarters": "Starters",
-      "navFleetStatus": "Vlootstatus"
+      "navFleetStatus": "Vlootstatus",
+      "navAlarms": "Alarmen",
+      "alarmsFiring": "{count, plural, one {# alarm actief} other {# alarmen actief}}"
     },
     "nav": {
       "overview": "Overzicht",
@@ -16069,6 +16077,138 @@
           "body": "Het lezen van de tenantaccounts gaf geen antwoord, dus er wordt geen account vermeld; niets daarvan is nul. De pools hierboven en de rest van deze pagina worden niet beïnvloed. Laad de pagina opnieuw om het nog eens te proberen."
         },
         "readOnly": "Alleen-lezen. Hier wordt geen verhoging ingediend: de bootstrap van het tenantaccount dient elke verhoging in."
+      }
+    },
+    "alarms": {
+      "eyebrow": "Operaties · Alarmen",
+      "title": "Alarmen",
+      "subtitle": "Alle operationele alarmen: die productie op het alarmtopic afgeeft en de capaciteitswaarschuwingen van providers. Actieve alarmen staan eerst, daarna de afgelopen. Alleen lezen: hier bevestig, demp of wijzig je geen alarm.",
+      "readAt": "Gelezen om {time} UTC",
+      "summary": {
+        "firing": "{count} actief",
+        "none": "Geen actief",
+        "noRecord": "Geen vastgelegd",
+        "unread": "Niet gelezen"
+      },
+      "firing": {
+        "title": "Nu actief",
+        "subtitle": "Beheerders krijgen elke {hours} uur een herinnering in de meldingsbel zolang een alarm aanblijft."
+      },
+      "past": {
+        "title": "Afgelopen alarmen",
+        "subtitle": "Nieuwste eerst, op het moment waarop elk alarm eindigde.",
+        "count": "{count} beëindigd"
+      },
+      "source": {
+        "production": "Productiealarm",
+        "capacity": "Providercapaciteit"
+      },
+      "status": {
+        "firing": "Actief",
+        "ended": "Beëindigd"
+      },
+      "fact": {
+        "since": "Sinds",
+        "lasting": "Duurt al",
+        "reminded": "Laatst herinnerd",
+        "notReminded": "Nog niet herinnerd",
+        "started": "Gestart",
+        "ended": "Beëindigd",
+        "lasted": "Duur",
+        "name": "Alarmnaam",
+        "reason": "Opgegeven reden"
+      },
+      "col": {
+        "alarm": "Alarm",
+        "status": "Status",
+        "started": "Gestart (UTC)",
+        "ended": "Beëindigd (UTC)",
+        "lasted": "Duur"
+      },
+      "duration": "{days, plural, one {# dag} other {# dagen}} {hours} u",
+      "durationHours": "{hours} u {minutes} min",
+      "durationMinutes": "{minutes} min",
+      "durationShort": "minder dan 1 min",
+      "unknown": {
+        "badge": "Nog geen uitleg in gewone taal",
+        "note": "Motir heeft nog geen uitleg in gewone taal voor dit alarm, dus het wordt getoond zoals productie het stuurde. De naam en reden hieronder zijn precies wat het alarm zei."
+      },
+      "capacity": {
+        "title": "{model}: {limit} boven het waarschuwingsaandeel",
+        "meaning": "{provider} beperkt {limit} voor {model}. Motir heeft {observed} van {max} gebruikt ({percent} %), boven het waarschuwingsaandeel van {share} %. Verder werk met dit model kan vertraagd of geweigerd worden.",
+        "open": "Providercapaciteit openen",
+        "limit": {
+          "max_concurrency": "gelijktijdigheid",
+          "rpm": "verzoeken per minuut",
+          "input_tpm": "invoertokens per minuut",
+          "output_tpm": "uitvoertokens per minuut",
+          "tpm": "tokens per minuut",
+          "tpd": "tokens per dag"
+        }
+      },
+      "empty": {
+        "noneFiring": {
+          "title": "Er is geen alarm actief",
+          "body": "Het laatste alarm eindigde op {date}, {time} UTC, na {duration}."
+        },
+        "noPast": {
+          "title": "Er is nog geen alarm beëindigd",
+          "body": "Een alarm komt hier terecht zodra het weer normaal is."
+        },
+        "noRecord": {
+          "title": "Er is geen alarm vastgelegd",
+          "body": "Een alarm verschijnt hier vanaf het moment dat productie het afgeeft. Alarmen van vóór deze pagina staan er niet bij; die bereikten beheerders alleen per e-mail."
+        }
+      },
+      "error": {
+        "title": "De alarmen konden niet worden gelezen",
+        "body": "Er wordt niets getoond, omdat een lege lijst zou lezen als geen alarm actief. Probeer het opnieuw; blijft het mislukken, lees dan de alarm-e-mails en het Monitoring-bord.",
+        "retry": "Opnieuw proberen"
+      },
+      "paging": {
+        "showing": "{shown} van {total} afgelopen alarmen getoond",
+        "more": "{count} oudere tonen"
+      },
+      "loading": "Alarmen laden",
+      "known": {
+        "memory": {
+          "title": "{service} heeft weinig geheugen",
+          "meaning": "De taken zitten dicht tegen hun geheugenlimiet, dus een taak kan worden beëindigd en herstart. Kijk naar recente deploys en geheugengebruik voordat dat gebeurt."
+        },
+        "cpu": {
+          "title": "{service} draait op volle CPU",
+          "meaning": "De taken hebben meerdere minuten achter elkaar bijna hun hele CPU gebruikt, dus verzoeken kunnen traag zijn."
+        },
+        "steal": {
+          "title": "{service} verliest CPU aan de host",
+          "meaning": "De machine eronder neemt al vijf minuten achter elkaar CPU-tijd af, wat werk kan laten vastlopen. Meestal gaat het over; komt het steeds terug, verplaats dan de taak."
+        },
+        "eventLoopBlock": {
+          "title": "{service} liep 2 seconden of langer vast",
+          "meaning": "De hoofdlus was lang genoeg geblokkeerd om elk verzoek op te houden dat op dat moment werd afgehandeld."
+        },
+        "graphReadLatency": {
+          "title": "Leesacties van de codegraaf zijn traag",
+          "meaning": "Code lezen uit de graaf duurde bij de traagste 5 % van de leesacties over tien minuten langer dan 300 milliseconden, dus planners en agents wachten langer op code."
+        },
+        "graphMemory": {
+          "title": "De codegraaf gebruikt veel geheugen",
+          "meaning": "Een graafmachine zit al tien minuten boven 80 % van zijn geheugen. Leesacties kunnen gaan mislukken als het vol raakt."
+        },
+        "pushWait": {
+          "title": "Pushes naar de codegraaf wachten te lang",
+          "meaning": "Een push naar een gekoppelde repository wacht langer dan verwacht in de wachtrij van de codegraaf voordat hij wordt geïndexeerd. Tot dat is opgelost kan het lezen van de code van die repository een oudere commit teruggeven. Controleer de workers van de codegraaf en de wachtrij."
+        }
+      },
+      "service": {
+        "web": "Web",
+        "worker": "Worker",
+        "relay": "Relay",
+        "aiConversation": "AI-gesprek",
+        "aiPlanning": "AI-planning",
+        "gateway": "Gateway",
+        "gatewayRun": "Gateway-run",
+        "codegraph": "Codegraaf"
       }
     }
   },

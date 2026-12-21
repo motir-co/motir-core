@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { toPlatformOperatorDTO } from '@/lib/mappers/platformMappers';
 import { requirePlatformStaffPage } from '@/lib/platform/pageGate';
 import { platformAuditService } from '@/lib/services/platformAuditService';
+import { platformAlarmReadService } from '@/lib/services/platformAlarmReadService';
 import { assertTwoFactorCompliance } from '@/lib/auth/twoFactorGate';
 import { AdminShell } from './_components/AdminShell';
 
@@ -37,6 +38,22 @@ import { AdminShell } from './_components/AdminShell';
  * platform-scoped service method (§2's two-layer rule). This gate protects the
  * PAGES; it is not the only assertion.
  */
+/**
+ * How many alarms are firing, for the rail's badge (MOTIR-13116). An alarm list
+ * that cannot be read is `null` — no badge — never zero: a console that cannot
+ * look must not look calm. The read never stops the console from rendering.
+ */
+async function readAlarmsFiring(): Promise<number | null> {
+  try {
+    return await platformAlarmReadService.countFiring();
+  } catch (err) {
+    console.error('[admin] the firing alarm count could not be read', {
+      detail: err instanceof Error ? err.message.slice(0, 300) : 'unknown',
+    });
+    return null;
+  }
+}
+
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const principal = await requirePlatformStaffPage();
 
@@ -59,10 +76,12 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   });
 
   const t = await getTranslations('platformAdmin');
+  const alarmsFiring = await readAlarmsFiring();
 
   return (
     <AdminShell
       operator={toPlatformOperatorDTO(principal)}
+      alarmsFiring={alarmsFiring}
       labels={{
         brand: t('shell.brand'),
         area: t('shell.area'),
@@ -74,6 +93,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         navTenants: t('nav.tenants'),
         navUsers: t('nav.users'),
         navMonitoring: t('nav.monitoring'),
+        navAlarms: t('shell.navAlarms'),
         navJobs: t('shell.navJobs'),
         navCredentials: t('shell.navCredentials'),
         navFleetSettings: t('shell.navFleetSettings'),

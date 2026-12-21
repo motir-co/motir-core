@@ -24,6 +24,8 @@ import type {
   NotificationsPageDTO,
   UnreadByCategoryDTO,
 } from '@/lib/dto/notifications';
+import type { PlatformAlarmNotificationWireDTO } from '@/lib/dto/platformAlarms';
+import { AlarmNotificationRow } from './AlarmNotificationRow';
 import { NotificationRow } from './NotificationRow';
 
 // The notification drawer / feed (Subtask 5.7.5), per
@@ -75,6 +77,9 @@ export function NotificationDrawer({
     watching: 0,
   }));
   const [rows, setRows] = useState<NotificationDTO[] | null>(null);
+  // A platform staff member's alarm notifications (MOTIR-13116): one row per alarm, drawn
+  // above the ordinary rows of the Direct tab. Empty for everyone else.
+  const [alarmRows, setAlarmRows] = useState<PlatformAlarmNotificationWireDTO[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [totalCount, setTotalCount] = useState(0);
   const [listError, setListError] = useState(false);
@@ -116,6 +121,7 @@ export function NotificationDrawer({
         const page = await fetchPage(cursor, cat);
         if (!mounted.current) return;
         setRows((cur) => (cursor && cur ? [...cur, ...page.notifications] : page.notifications));
+        if (!cursor) setAlarmRows(page.alarms ?? []);
         setNextCursor(page.nextCursor);
         setTotalCount(page.totalCount);
         setListError(false);
@@ -144,6 +150,7 @@ export function NotificationDrawer({
       .then((page) => {
         if (cancelled || !mounted.current) return;
         setRows(page.notifications);
+        setAlarmRows(page.alarms ?? []);
         setNextCursor(page.nextCursor);
         setTotalCount(page.totalCount);
         setListError(false);
@@ -202,6 +209,45 @@ export function NotificationDrawer({
     [onCountChange, toast, t],
   );
 
+  // Optimistically mark ONE alarm notification read (MOTIR-13116). The alarm table has
+  // its own door, so the counts come down by this one row rather than from the response;
+  // bumping `countSeq` drops any list response still in flight with the older counts.
+  const markAlarmRead = useCallback(
+    async (n: PlatformAlarmNotificationWireDTO) => {
+      if (n.readAt !== null) return;
+      ++countSeq.current;
+      const stamp = new Date().toISOString();
+      const setReadAt = (readAt: string | null) =>
+        setAlarmRows((cur) => cur.map((r) => (r.id === n.id ? { ...r, readAt } : r)));
+      setReadAt(stamp);
+      setUnreadByCat((cur) => ({ ...cur, direct: Math.max(0, cur.direct - 1) }));
+      onCountChange(Math.max(0, unreadCount - 1));
+      try {
+        const res = await fetch('/api/platform/alarms/notifications', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: [n.id] }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+      } catch {
+        if (!mounted.current) return;
+        setReadAt(null);
+        setUnreadByCat((cur) => ({ ...cur, direct: cur.direct + 1 }));
+        onCountChange(unreadCount);
+        toast({ variant: 'error', title: t('error.title') });
+      }
+    },
+    [onCountChange, unreadCount, toast, t],
+  );
+
+  const activateAlarm = useCallback(
+    (n: PlatformAlarmNotificationWireDTO) => {
+      void markAlarmRead(n);
+      onNavigate();
+    },
+    [markAlarmRead, onNavigate],
+  );
+
   // Open a row: mark it read AND let the deep-link navigate (the drawer closes
   // on navigation via onNavigate). markRead fires-and-reconciles in the
   // background; the bell stays mounted to receive the count.
@@ -221,6 +267,7 @@ export function NotificationDrawer({
     const seq = ++countSeq.current;
     const stamp = new Date().toISOString();
     setRows((cur) => cur?.map((r) => (r.readAt ? r : { ...r, readAt: stamp })) ?? cur);
+    setAlarmRows((cur) => cur.map((r) => (r.readAt ? r : { ...r, readAt: stamp })));
     try {
       const res = await fetch('/api/notifications/mark-all-read', { method: 'POST' });
       if (!res.ok) throw new Error(String(res.status));
@@ -331,7 +378,7 @@ export function NotificationDrawer({
             </div>
           ))}
         </div>
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && alarmRows.length === 0 ? (
         <div className="flex flex-col items-center gap-1.5 px-7 py-11 text-center">
           <Inbox className="mb-1.5 h-10 w-10 text-(--el-text-faint)" aria-hidden />
           <h3 className="text-[15px] font-semibold text-(--el-text)">{t('empty.title')}</h3>
@@ -340,6 +387,16 @@ export function NotificationDrawer({
       ) : (
         <>
           <div className="flex max-h-[432px] flex-col overflow-y-auto">
+            {category === 'direct'
+              ? alarmRows.map((n) => (
+                  <AlarmNotificationRow
+                    key={n.id}
+                    notification={n}
+                    onActivate={activateAlarm}
+                    onMarkRead={markAlarmRead}
+                  />
+                ))
+              : null}
             {rows.map((n) => (
               <NotificationRow
                 key={n.id}

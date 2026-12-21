@@ -39,6 +39,7 @@ const LABELS = {
   navStarters: 'Starters',
   navRunModels: 'Motir agent models',
   navModelServing: 'Model serving',
+  navAlarms: 'Alarms',
   navAuditLog: 'Audit log',
   staffMarkTitle: 'Platform staff',
   staffMarkSubtitle: 'All reads audited',

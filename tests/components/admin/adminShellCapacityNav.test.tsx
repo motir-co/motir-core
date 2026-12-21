@@ -41,6 +41,7 @@ const LABELS = {
   navStarters: shell.navStarters,
   navRunModels: shell.navRunModels,
   navModelServing: shell.navModelServing,
+  navAlarms: 'Alarms',
   navAuditLog: en.platformAdmin.nav.auditLog,
   staffMarkTitle: 'Platform staff',
   staffMarkSubtitle: 'All reads audited',

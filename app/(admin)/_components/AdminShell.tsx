@@ -1,6 +1,7 @@
 'use client';
 
-import { type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -27,6 +28,7 @@ import {
   Wallet,
   Workflow,
   Route,
+  Siren,
 } from 'lucide-react';
 import { Sidebar, type SidebarSection } from '@/components/ui/Sidebar';
 import type { PlatformOperatorDTO } from '@/lib/dto/platform';
@@ -66,6 +68,8 @@ export interface AdminShellLabels {
   navTenants: string;
   navUsers: string;
   navMonitoring: string;
+  /** Operations → Alarms (MOTIR-13116), visible to every staff role. */
+  navAlarms: string;
   /** Operations → Jobs (MOTIR-9987), visible to every staff role. */
   navJobs: string;
   /** Operations → Credentials (MOTIR-9408), visible to every staff role. */
@@ -100,11 +104,18 @@ export interface AdminShellLabels {
 export interface AdminShellProps {
   operator: PlatformOperatorDTO;
   labels: AdminShellLabels;
+  /**
+   * How many alarms are firing as the layout read it (MOTIR-13116), or `null`
+   * when they could not be read — then the Alarms row carries no badge at all,
+   * never a "0". The shell keeps it current as staff move between pages.
+   */
+  alarmsFiring?: number | null;
   children: ReactNode;
 }
 
-export function AdminShell({ operator, labels, children }: AdminShellProps) {
+export function AdminShell({ operator, labels, alarmsFiring = null, children }: AdminShellProps) {
   const pathname = usePathname();
+  const firing = useFiringAlarms(alarmsFiring, pathname);
 
   // The rail's two groups, exactly as the asset draws them.
   //
@@ -187,8 +198,18 @@ export function AdminShell({ operator, labels, children }: AdminShellProps) {
           href: '/admin/monitoring',
           active: pathname === '/admin/monitoring',
         },
+        // Every operational alarm, firing first (MOTIR-13116, design MOTIR-13114,
+        // `platform-admin` AMENDMENT 2026-12-21 § Alarms): directly after
+        // Monitoring, for every staff role. The row carries the firing count.
+        {
+          icon: <Siren />,
+          label: labels.navAlarms,
+          href: '/admin/alarms',
+          active: pathname === '/admin/alarms',
+          badge: firing !== null && firing > 0 ? <AlarmsFiringBadge count={firing} /> : undefined,
+        },
         // The platform job ledger (MOTIR-9987, design `platform-admin`
-        // AMENDMENT 2026-10-28 § Jobs): directly after Monitoring, for every
+        // AMENDMENT 2026-10-28 § Jobs): after Alarms, which sits after Monitoring, for every
         // staff role, lit on the page and below it.
         {
           icon: <Workflow />,
@@ -381,6 +402,51 @@ export function AdminShell({ operator, labels, children }: AdminShellProps) {
         </main>
       </div>
     </div>
+  );
+}
+
+/**
+ * The count of firing alarms, kept current across console pages (MOTIR-13116).
+ * The `(admin)` layout is not re-rendered when staff move between its pages, so the
+ * value it read would go stale; moving to another page asks again. A failed ask keeps
+ * what is shown, and an alarm that could not be read at all (`null`) shows no badge.
+ */
+function useFiringAlarms(initial: number | null, pathname: string): number | null {
+  const [firing, setFiring] = useState(initial);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    let cancelled = false;
+    void fetch('/api/platform/alarms/firing')
+      .then((res) => (res.ok ? (res.json() as Promise<{ firing: number }>) : null))
+      .then((body) => {
+        if (!cancelled && body && typeof body.firing === 'number') setFiring(body.firing);
+      })
+      .catch(() => {
+        // Keep what is shown; the next page change asks again.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+  return firing;
+}
+
+/**
+ * The danger-filled count on the Alarms row. The number and the visually hidden
+ * words carry it; the colour is the third cue. `--el-danger-text` is legal here
+ * because the chip is its own `--el-danger` fill.
+ */
+function AlarmsFiringBadge({ count }: { count: number }) {
+  const t = useTranslations('platformAdmin.shell');
+  return (
+    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-(--radius-badge) bg-(--el-danger) px-(--spacing-chip-x-4) font-sans text-[11px] leading-none font-semibold text-(--el-danger-text)">
+      <span aria-hidden>{count}</span>
+      <span className="sr-only">{t('alarmsFiring', { count })}</span>
+    </span>
   );
 }
 

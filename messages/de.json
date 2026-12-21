@@ -6654,12 +6654,18 @@
       "pageMentioned": "<s>{actor}</s> hat Sie in <s>{page}</s> erwähnt",
       "pageReplied": "<s>{actor}</s> hat auf <s>{page}</s> in einem Thread geantwortet",
       "productionCreditsExhausted": "Die Credits Ihrer Organisation sind unter null, während {count, plural, one {<s>{apps}</s> in Produktion läuft} other {<s>{apps}</s> in Produktion laufen}}",
-      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> besteht in der Produktion seine Zustandsprüfung nicht} other {<s>{repository}</s> ist in der Produktion abgestürzt}}"
+      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> besteht in der Produktion seine Zustandsprüfung nicht} other {<s>{repository}</s> ist in der Produktion abgestürzt}}",
+      "alarmStarted": "<s>{alarm}</s> ist aktiv",
+      "alarmReminded": "<s>{alarm}</s> ist weiterhin aktiv",
+      "alarmEnded": "<s>{alarm}</s> ist beendet"
     },
     "excerpt": {
       "agentHibernatedByAdmin": "Ein Admin der Organisation hat ihn um {time} gestoppt. Seine Dateien bleiben erhalten; wecken Sie ihn unter Agenten auf.",
       "productionCreditsExhausted": "Ab {date} pausieren dauerhaft aktive Apps bei Inaktivität",
-      "productionAppCrashed": "{reason} · {project}"
+      "productionAppCrashed": "{reason} · {project}",
+      "alarmStarted": "Seit {date}, {time}",
+      "alarmReminded": "Seit {duration} · seit {date}, {time}",
+      "alarmEnded": "Dauer {duration} · beendet am {date}, {time}"
     },
     "appsMore": "{count, plural, one {# weitere} other {# weitere}}"
   },
@@ -11795,7 +11801,9 @@
       "navJobs": "Aufträge",
       "navCredentials": "Zugangsdaten",
       "navStarters": "Starter",
-      "navFleetStatus": "Flottenstatus"
+      "navFleetStatus": "Flottenstatus",
+      "navAlarms": "Alarme",
+      "alarmsFiring": "{count, plural, one {# Alarm aktiv} other {# Alarme aktiv}}"
     },
     "nav": {
       "overview": "Übersicht",
@@ -16069,6 +16077,138 @@
           "body": "Das Lesen der Mandantenkonten hat nicht geantwortet, daher wird kein Konto aufgeführt – nichts davon ist null. Die Pools oben und der Rest dieser Seite sind nicht betroffen. Laden Sie die Seite neu, um es erneut zu versuchen."
         },
         "readOnly": "Nur lesend. Hier wird keine Anhebung eingereicht: Der Bootstrap des Mandantenkontos reicht jede einzelne ein."
+      }
+    },
+    "alarms": {
+      "eyebrow": "Betrieb · Alarme",
+      "title": "Alarme",
+      "subtitle": "Alle Betriebsalarme: die, die die Produktion auf ihrem Alarm-Topic auslöst, und die Kapazitätswarnungen der Anbieter. Aktive Alarme stehen zuerst, danach die vergangenen. Nur lesend: Hier lässt sich kein Alarm bestätigen, stummschalten oder ändern.",
+      "readAt": "Gelesen um {time} UTC",
+      "summary": {
+        "firing": "{count} aktiv",
+        "none": "Keiner aktiv",
+        "noRecord": "Keiner erfasst",
+        "unread": "Nicht gelesen"
+      },
+      "firing": {
+        "title": "Jetzt aktiv",
+        "subtitle": "Admins werden im Benachrichtigungs-Glöckchen alle {hours} Stunden erinnert, solange ein Alarm anhält."
+      },
+      "past": {
+        "title": "Vergangene Alarme",
+        "subtitle": "Neueste zuerst, nach dem Zeitpunkt ihres Endes.",
+        "count": "{count} beendet"
+      },
+      "source": {
+        "production": "Produktionsalarm",
+        "capacity": "Anbieterkapazität"
+      },
+      "status": {
+        "firing": "Aktiv",
+        "ended": "Beendet"
+      },
+      "fact": {
+        "since": "Seit",
+        "lasting": "Dauert bereits",
+        "reminded": "Zuletzt erinnert",
+        "notReminded": "Noch nicht erinnert",
+        "started": "Gestartet",
+        "ended": "Beendet",
+        "lasted": "Dauer",
+        "name": "Alarmname",
+        "reason": "Genannter Grund"
+      },
+      "col": {
+        "alarm": "Alarm",
+        "status": "Status",
+        "started": "Gestartet (UTC)",
+        "ended": "Beendet (UTC)",
+        "lasted": "Dauer"
+      },
+      "duration": "{days, plural, one {# Tag} other {# Tage}} {hours} Std.",
+      "durationHours": "{hours} Std. {minutes} Min.",
+      "durationMinutes": "{minutes} Min.",
+      "durationShort": "unter 1 Min.",
+      "unknown": {
+        "badge": "Noch kein Klartext",
+        "note": "Für diesen Alarm hat Motir noch keinen Klartext und zeigt ihn so, wie die Produktion ihn gesendet hat. Name und Grund unten sind genau das, was der Alarm gemeldet hat."
+      },
+      "capacity": {
+        "title": "{model}: {limit} über dem Warnanteil",
+        "meaning": "{provider} begrenzt {limit} für {model}. Motir hat {observed} von {max} genutzt ({percent} %), über dem Warnanteil von {share} %. Weitere Arbeit mit diesem Modell kann verlangsamt oder abgelehnt werden.",
+        "open": "Anbieterkapazität öffnen",
+        "limit": {
+          "max_concurrency": "Parallelität",
+          "rpm": "Anfragen pro Minute",
+          "input_tpm": "Eingabe-Tokens pro Minute",
+          "output_tpm": "Ausgabe-Tokens pro Minute",
+          "tpm": "Tokens pro Minute",
+          "tpd": "Tokens pro Tag"
+        }
+      },
+      "empty": {
+        "noneFiring": {
+          "title": "Kein Alarm ist aktiv",
+          "body": "Der letzte Alarm endete am {date}, {time} UTC, nach {duration}."
+        },
+        "noPast": {
+          "title": "Noch kein Alarm beendet",
+          "body": "Ein Alarm erscheint hier, sobald er wieder normal ist."
+        },
+        "noRecord": {
+          "title": "Kein Alarm erfasst",
+          "body": "Ein Alarm erscheint hier ab dem Moment, in dem die Produktion ihn auslöst. Alarme vor dem Start dieser Seite sind nicht aufgeführt; sie haben die Admins nur per E-Mail erreicht."
+        }
+      },
+      "error": {
+        "title": "Die Alarme konnten nicht gelesen werden",
+        "body": "Es wird nichts aufgeführt, weil eine leere Liste wie „kein Alarm aktiv“ wirken würde. Versuchen Sie es erneut; schlägt es weiter fehl, lesen Sie die Alarm-E-Mails und das Monitoring-Board.",
+        "retry": "Erneut versuchen"
+      },
+      "paging": {
+        "showing": "{shown} von {total} vergangenen Alarmen werden angezeigt",
+        "more": "{count} ältere anzeigen"
+      },
+      "loading": "Alarme werden geladen",
+      "known": {
+        "memory": {
+          "title": "{service} hat wenig Arbeitsspeicher",
+          "meaning": "Die Tasks sind nahe an ihrer Speichergrenze, daher kann einer beendet und neu gestartet werden. Prüfen Sie aktuelle Deployments und die Speichernutzung, bevor das passiert."
+        },
+        "cpu": {
+          "title": "{service} läuft mit voller CPU-Last",
+          "meaning": "Die Tasks haben mehrere Minuten in Folge fast ihre gesamte CPU genutzt, daher können Anfragen langsam sein."
+        },
+        "steal": {
+          "title": "{service} verliert CPU an den Host",
+          "meaning": "Die darunterliegende Maschine entzieht seit fünf Minuten in Folge CPU-Zeit, was Arbeit einfrieren kann. Meist geht das vorbei; kehrt es immer wieder, verschieben Sie den Task."
+        },
+        "eventLoopBlock": {
+          "title": "{service} hat 2 Sekunden oder länger gehangen",
+          "meaning": "Die Hauptschleife war lange genug blockiert, um jede Anfrage aufzuhalten, die sie gerade bearbeitete."
+        },
+        "graphReadLatency": {
+          "title": "Lesezugriffe auf den Code-Graphen sind langsam",
+          "meaning": "Das Lesen von Code aus dem Graphen dauerte bei den langsamsten 5 % der Lesezugriffe über zehn Minuten länger als 300 Millisekunden, sodass Planer und Agenten länger auf Code warten."
+        },
+        "graphMemory": {
+          "title": "Der Code-Graph belegt viel Arbeitsspeicher",
+          "meaning": "Eine Graph-Maschine liegt seit zehn Minuten über 80 % ihres Arbeitsspeichers. Lesezugriffe können fehlschlagen, wenn er voll wird."
+        },
+        "pushWait": {
+          "title": "Pushes in den Code-Graphen warten zu lange",
+          "meaning": "Ein Push in ein verbundenes Repository wartet länger als erwartet in der Code-Graph-Warteschlange, bevor er indiziert wird. Bis das behoben ist, kann das Lesen des Codes dieses Repositorys einen älteren Commit liefern. Prüfen Sie die Code-Graph-Worker und die Warteschlange."
+        }
+      },
+      "service": {
+        "web": "Web",
+        "worker": "Worker",
+        "relay": "Relay",
+        "aiConversation": "KI-Konversation",
+        "aiPlanning": "KI-Planung",
+        "gateway": "Gateway",
+        "gatewayRun": "Gateway-Lauf",
+        "codegraph": "Code-Graph"
       }
     }
   },

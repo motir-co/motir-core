@@ -4,6 +4,8 @@ import {
   presentAlarms,
   toPlatformAlarmDTO,
   toPlatformAlarmNotificationDTO,
+  toPlatformAlarmNotificationWireDTO,
+  toCapacityRaisedAlertWireDTO,
 } from '@/lib/mappers/platformAlarmMappers';
 
 // The alarm DTO mappers (MOTIR-13115): a row this build does not know is dropped,
@@ -65,5 +67,30 @@ describe('toPlatformAlarmNotificationDTO', () => {
   it('drops an unknown kind or an unknown alarm source', () => {
     expect(toPlatformAlarmNotificationDTO(row('shouted'))).toBeNull();
     expect(toPlatformAlarmNotificationDTO(row('started', 'nope'))).toBeNull();
+  });
+});
+
+describe('the wire mappers', () => {
+  it('turns every date into an ISO string for a client component', () => {
+    const dto = toPlatformAlarmNotificationDTO({
+      id: 'n1',
+      alarmId: 'a1',
+      recipientUserId: 'u1',
+      kind: 'ended',
+      notifiedAt: at,
+      readAt: null,
+      alarm: alarm(),
+    });
+    const wire = toPlatformAlarmNotificationWireDTO(dto!);
+    expect(wire.notifiedAt).toBe(dto!.notifiedAt.toISOString());
+    expect(wire.readAt).toBeNull();
+    expect(wire.alarm.startedAt).toBe(dto!.alarm.startedAt.toISOString());
+    const read = toPlatformAlarmNotificationWireDTO({ ...dto!, readAt: at });
+    expect(read.readAt).toBe(at.toISOString());
+  });
+
+  it('serialises a raised capacity alert’s time', () => {
+    const wire = toCapacityRaisedAlertWireDTO({ raisedAt: at } as never);
+    expect(wire.raisedAt).toBe(at.toISOString());
   });
 });

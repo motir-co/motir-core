@@ -1,5 +1,12 @@
 import type { PlatformAlarm } from '@/generated/prisma/client';
-import type { PlatformAlarmDTO, PlatformAlarmNotificationDTO } from '@/lib/dto/platformAlarms';
+import type { CapacityRaisedAlertDTO } from '@/lib/dto/capacityAlerts';
+import type {
+  CapacityRaisedAlertWireDTO,
+  PlatformAlarmDTO,
+  PlatformAlarmNotificationDTO,
+  PlatformAlarmNotificationWireDTO,
+  PlatformAlarmWireDTO,
+} from '@/lib/dto/platformAlarms';
 import { isAlarmNotificationKind, isAlarmSource } from '@/lib/platformAlarms/vocabulary';
 import type { PlatformAlarmNotificationWithAlarm } from '@/lib/repositories/platformAlarmNotificationRepository';
 
@@ -28,4 +35,35 @@ export function toPlatformAlarmNotificationDTO(
 
 export function presentAlarms(rows: readonly PlatformAlarm[]): PlatformAlarmDTO[] {
   return rows.map(toPlatformAlarmDTO).filter((dto): dto is PlatformAlarmDTO => dto !== null);
+}
+
+/** An alarm DTO → the shape a client component or the bell takes (ISO strings). */
+export function toPlatformAlarmWireDTO(alarm: PlatformAlarmDTO): PlatformAlarmWireDTO {
+  return {
+    id: alarm.id,
+    source: alarm.source,
+    name: alarm.name,
+    summary: alarm.summary,
+    startedAt: alarm.startedAt.toISOString(),
+    endedAt: alarm.endedAt?.toISOString() ?? null,
+    lastRemindedAt: alarm.lastRemindedAt?.toISOString() ?? null,
+  };
+}
+
+export function toCapacityRaisedAlertWireDTO(
+  alert: CapacityRaisedAlertDTO,
+): CapacityRaisedAlertWireDTO {
+  return { ...alert, raisedAt: alert.raisedAt.toISOString() };
+}
+
+export function toPlatformAlarmNotificationWireDTO(
+  notification: PlatformAlarmNotificationDTO,
+): PlatformAlarmNotificationWireDTO {
+  return {
+    id: notification.id,
+    kind: notification.kind,
+    notifiedAt: notification.notifiedAt.toISOString(),
+    readAt: notification.readAt?.toISOString() ?? null,
+    alarm: toPlatformAlarmWireDTO(notification.alarm),
+  };
 }
