@@ -19476,6 +19476,9 @@
     "eyebrow": "組織 · 請求",
     "title": "API キー",
     "lead": "API 残高を購入し、ご自身のコード用のキーを作成して、各キーとモデルの利用額を確認できます。",
+    "termsNotice": "キーを作成すると、<terms>Motir モデル API 利用規約</terms>に同意したものとみなされます。",
+    "termsLink": "モデル API 利用規約",
+    "developerPageLink": "開発者向けページ",
     "forbidden": {
       "title": "API キーへのアクセス権がありません",
       "description": "API 残高の購入とキーの管理ができるのは、組織のオーナーと管理者だけです。必要な場合はオーナーまたは管理者に依頼してください。"

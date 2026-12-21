@@ -19479,6 +19479,9 @@
     "eyebrow": "Organisatie · Facturering",
     "title": "API-sleutels",
     "lead": "Koop API-saldo, maak sleutels voor je eigen code en zie wat elke sleutel en elk model uitgeeft.",
+    "termsNotice": "Door een sleutel aan te maken ga je akkoord met de <terms>Motir-voorwaarden voor de model-API</terms>.",
+    "termsLink": "Voorwaarden voor de model-API",
+    "developerPageLink": "Ontwikkelaarspagina",
     "forbidden": {
       "title": "Je hebt geen toegang tot API-sleutels",
       "description": "Alleen eigenaren en beheerders van de organisatie kunnen API-saldo kopen en sleutels beheren. Vraag het een eigenaar of beheerder als je dat nodig hebt."
