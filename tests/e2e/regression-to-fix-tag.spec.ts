@@ -251,11 +251,13 @@ test.describe('A stuck work item looks stuck wherever it is listed', () => {
     await signIn(page, seed.ownerEmail, seed.password);
 
     // ── Seeding, through the real seams ──
-    // The queued card is where a run leaves it: Implemented, pull request open, its build
-    // still running when the merge queue throws it out.
+    // The queued card is where a run leaves it: Implemented, pull request open, its own
+    // checks GREEN — that is what let it into the queue — when the merge queue throws it out.
+    // (Its checks were left running here until MOTIR-13112, which tags a card with any CI
+    // running Fixing: a card whose CI is undecided is not yet "failed in the merge queue".)
     await workItemsService.updateStatus(queue.id, 'implemented', ctx);
     await openPr(page, queue, 'queue');
-    await checks(page, queue, 'queue', null);
+    await checks(page, queue, 'queue', 'success');
     await queueFails(page, 'queue');
 
     // The conflicted card went GREEN at In Progress. CI's promotion reads the host before
