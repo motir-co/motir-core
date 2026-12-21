@@ -325,6 +325,9 @@
         }
       }
       @layer utilities {
+        .row-span-2 {
+          grid-row: span 2 / span 2;
+        }
         .m-auto {
           margin: auto;
         }
@@ -407,11 +410,11 @@
         .h-full {
           height: 100%;
         }
-        .min-h-\[5\.5rem\] {
-          min-height: 5.5rem;
+        .min-h-\[7rem\] {
+          min-height: 7rem;
         }
-        .min-h-\[9rem\] {
-          min-height: 9rem;
+        .min-h-\[15rem\] {
+          min-height: 15rem;
         }
         .min-h-\[26rem\] {
           min-height: 26rem;
@@ -6522,8 +6525,8 @@
                 regular project’s app needs beyond Open app is not settled, so this design draws
                 nothing new for it. The App row keeps its one control, Open app (formerly Open app
                 page), which opens the built app’s page. That page now shows the running app alone
-                (panel 13). The app’s own surface and its four places are drawn for a build-directly
-                project only.
+                (panel 13). The app’s own surface and its three places are drawn for a
+                build-directly project only.
               </p>
               <div class="flex flex-col items-stretch gap-3 lg:flex-row">
                 <div
@@ -7086,37 +7089,27 @@
                         role="region"
                         aria-label="Structure-panel place"
                         data-place="Structure-panel place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                       >
                         <span class="font-medium text-(--el-text)">1 · Structure-panel place</span
-                        ><span>main column, first</span>
+                        ><span>main column, spanning both rows</span>
                       </div>
                       <div
                         role="region"
                         aria-label="Switch-to-plan place"
                         data-place="Switch-to-plan place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                       >
                         <span class="font-medium text-(--el-text)">2 · Switch-to-plan place</span
                         ><span>side column, first</span>
                       </div>
                       <div
                         role="region"
-                        aria-label="Change-conversation place"
-                        data-place="Change-conversation place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                      >
-                        <span class="font-medium text-(--el-text)"
-                          >3 · Change-conversation place</span
-                        ><span>main column, second</span>
-                      </div>
-                      <div
-                        role="region"
                         aria-label="Access place"
                         data-place="Access place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                       >
-                        <span class="font-medium text-(--el-text)">4 · Access place</span
+                        <span class="font-medium text-(--el-text)">3 · Access place</span
                         ><span>side column, second</span>
                       </div>
                     </div>
@@ -7284,37 +7277,27 @@
                         role="region"
                         aria-label="Structure-panel place"
                         data-place="Structure-panel place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                       >
                         <span class="font-medium text-(--el-text)">1 · Structure-panel place</span
-                        ><span>main column, first</span>
+                        ><span>main column, spanning both rows</span>
                       </div>
                       <div
                         role="region"
                         aria-label="Switch-to-plan place"
                         data-place="Switch-to-plan place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                       >
                         <span class="font-medium text-(--el-text)">2 · Switch-to-plan place</span
                         ><span>side column, first</span>
                       </div>
                       <div
                         role="region"
-                        aria-label="Change-conversation place"
-                        data-place="Change-conversation place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                      >
-                        <span class="font-medium text-(--el-text)"
-                          >3 · Change-conversation place</span
-                        ><span>main column, second</span>
-                      </div>
-                      <div
-                        role="region"
                         aria-label="Access place"
                         data-place="Access place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                       >
-                        <span class="font-medium text-(--el-text)">4 · Access place</span
+                        <span class="font-medium text-(--el-text)">3 · Access place</span
                         ><span>side column, second</span>
                       </div>
                     </div>
@@ -7490,17 +7473,17 @@
                             role="region"
                             aria-label="Structure-panel place"
                             data-place="Structure-panel place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                           >
                             <span class="font-medium text-(--el-text)"
                               >1 · Structure-panel place</span
-                            ><span>main column, first</span>
+                            ><span>main column, spanning both rows</span>
                           </div>
                           <div
                             role="region"
                             aria-label="Switch-to-plan place"
                             data-place="Switch-to-plan place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                           >
                             <span class="font-medium text-(--el-text)"
                               >2 · Switch-to-plan place</span
@@ -7508,21 +7491,11 @@
                           </div>
                           <div
                             role="region"
-                            aria-label="Change-conversation place"
-                            data-place="Change-conversation place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                          >
-                            <span class="font-medium text-(--el-text)"
-                              >3 · Change-conversation place</span
-                            ><span>main column, second</span>
-                          </div>
-                          <div
-                            role="region"
                             aria-label="Access place"
                             data-place="Access place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                           >
-                            <span class="font-medium text-(--el-text)">4 · Access place</span
+                            <span class="font-medium text-(--el-text)">3 · Access place</span
                             ><span>side column, second</span>
                           </div>
                         </div>
@@ -7649,17 +7622,17 @@
                             role="region"
                             aria-label="Structure-panel place"
                             data-place="Structure-panel place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                           >
                             <span class="font-medium text-(--el-text)"
                               >1 · Structure-panel place</span
-                            ><span>main column, first</span>
+                            ><span>main column, spanning both rows</span>
                           </div>
                           <div
                             role="region"
                             aria-label="Switch-to-plan place"
                             data-place="Switch-to-plan place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                           >
                             <span class="font-medium text-(--el-text)"
                               >2 · Switch-to-plan place</span
@@ -7667,21 +7640,11 @@
                           </div>
                           <div
                             role="region"
-                            aria-label="Change-conversation place"
-                            data-place="Change-conversation place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                          >
-                            <span class="font-medium text-(--el-text)"
-                              >3 · Change-conversation place</span
-                            ><span>main column, second</span>
-                          </div>
-                          <div
-                            role="region"
                             aria-label="Access place"
                             data-place="Access place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                           >
-                            <span class="font-medium text-(--el-text)">4 · Access place</span
+                            <span class="font-medium text-(--el-text)">3 · Access place</span
                             ><span>side column, second</span>
                           </div>
                         </div>
@@ -7820,37 +7783,27 @@
                         role="region"
                         aria-label="Structure-panel place"
                         data-place="Structure-panel place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                       >
                         <span class="font-medium text-(--el-text)">1 · Structure-panel place</span
-                        ><span>main column, first</span>
+                        ><span>main column, spanning both rows</span>
                       </div>
                       <div
                         role="region"
                         aria-label="Switch-to-plan place"
                         data-place="Switch-to-plan place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                       >
                         <span class="font-medium text-(--el-text)">2 · Switch-to-plan place</span
                         ><span>side column, first</span>
                       </div>
                       <div
                         role="region"
-                        aria-label="Change-conversation place"
-                        data-place="Change-conversation place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                      >
-                        <span class="font-medium text-(--el-text)"
-                          >3 · Change-conversation place</span
-                        ><span>main column, second</span>
-                      </div>
-                      <div
-                        role="region"
                         aria-label="Access place"
                         data-place="Access place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                       >
-                        <span class="font-medium text-(--el-text)">4 · Access place</span
+                        <span class="font-medium text-(--el-text)">3 · Access place</span
                         ><span>side column, second</span>
                       </div>
                     </div>
@@ -8015,17 +7968,17 @@
                             role="region"
                             aria-label="Structure-panel place"
                             data-place="Structure-panel place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                           >
                             <span class="font-medium text-(--el-text)"
                               >1 · Structure-panel place</span
-                            ><span>main column, first</span>
+                            ><span>main column, spanning both rows</span>
                           </div>
                           <div
                             role="region"
                             aria-label="Switch-to-plan place"
                             data-place="Switch-to-plan place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                           >
                             <span class="font-medium text-(--el-text)"
                               >2 · Switch-to-plan place</span
@@ -8033,21 +7986,11 @@
                           </div>
                           <div
                             role="region"
-                            aria-label="Change-conversation place"
-                            data-place="Change-conversation place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                          >
-                            <span class="font-medium text-(--el-text)"
-                              >3 · Change-conversation place</span
-                            ><span>main column, second</span>
-                          </div>
-                          <div
-                            role="region"
                             aria-label="Access place"
                             data-place="Access place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                           >
-                            <span class="font-medium text-(--el-text)">4 · Access place</span
+                            <span class="font-medium text-(--el-text)">3 · Access place</span
                             ><span>side column, second</span>
                           </div>
                         </div>
@@ -8234,17 +8177,17 @@
                             role="region"
                             aria-label="Structure-panel place"
                             data-place="Structure-panel place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                           >
                             <span class="font-medium text-(--el-text)"
                               >1 · Structure-panel place</span
-                            ><span>main column, first</span>
+                            ><span>main column, spanning both rows</span>
                           </div>
                           <div
                             role="region"
                             aria-label="Switch-to-plan place"
                             data-place="Switch-to-plan place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                           >
                             <span class="font-medium text-(--el-text)"
                               >2 · Switch-to-plan place</span
@@ -8252,21 +8195,11 @@
                           </div>
                           <div
                             role="region"
-                            aria-label="Change-conversation place"
-                            data-place="Change-conversation place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                          >
-                            <span class="font-medium text-(--el-text)"
-                              >3 · Change-conversation place</span
-                            ><span>main column, second</span>
-                          </div>
-                          <div
-                            role="region"
                             aria-label="Access place"
                             data-place="Access place"
-                            class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                            class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                           >
-                            <span class="font-medium text-(--el-text)">4 · Access place</span
+                            <span class="font-medium text-(--el-text)">3 · Access place</span
                             ><span>side column, second</span>
                           </div>
                         </div>
@@ -8281,10 +8214,10 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="8 · Surface · loading — header, credit block and four places are skeletons, with a status line"
+        aria-label="8 · Surface · loading — header, credit block and three places are skeletons, with a status line"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          8 · Surface · loading — header, credit block and four places are skeletons, with a status
+          8 · Surface · loading — header, credit block and three places are skeletons, with a status
           line
         </h2>
         <div
@@ -8394,28 +8327,21 @@
                     </div>
                     <div class="grid grid-cols-[2fr_1fr] gap-4">
                       <div
-                        class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[9rem]"
+                        class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) row-span-2 min-h-[15rem]"
                       >
                         <span
                           class="block h-4 w-1/3 rounded-(--radius-control) bg-(--el-muted)"
                         ></span>
                       </div>
                       <div
-                        class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[9rem]"
+                        class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[7rem]"
                       >
                         <span
                           class="block h-4 w-1/3 rounded-(--radius-control) bg-(--el-muted)"
                         ></span>
                       </div>
                       <div
-                        class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[5.5rem]"
-                      >
-                        <span
-                          class="block h-4 w-1/3 rounded-(--radius-control) bg-(--el-muted)"
-                        ></span>
-                      </div>
-                      <div
-                        class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[5.5rem]"
+                        class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[7rem]"
                       >
                         <span
                           class="block h-4 w-1/3 rounded-(--radius-control) bg-(--el-muted)"
@@ -8705,10 +8631,10 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="11 · The four places, named once each, at their fixed positions — empty by design"
+        aria-label="11 · The three places, named once each, at their fixed positions — empty by design"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          11 · The four places, named once each, at their fixed positions — empty by design
+          11 · The three places, named once each, at their fixed positions — empty by design
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -8718,7 +8644,9 @@
               <p class="mb-3 max-w-[56rem] text-sm text-(--el-text-secondary)">
                 Each place is an empty, labelled region with no control, no menu and no state of its
                 own. Positions are fixed so the surface does not need redrawing when a place is
-                filled: a two-column grid, main column twice the width of the side column.
+                filled: a two-column grid, main column twice the width of the side column, the
+                structure place spanning both rows. The conversation for changing the app is not on
+                this surface: it lives on the build page and is not drawn here.
               </p>
               <div class="max-w-[56rem]">
                 <div class="grid grid-cols-[2fr_1fr] gap-4">
@@ -8726,36 +8654,27 @@
                     role="region"
                     aria-label="Structure-panel place"
                     data-place="Structure-panel place"
-                    class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                    class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                   >
                     <span class="font-medium text-(--el-text)">1 · Structure-panel place</span
-                    ><span>main column, first</span>
+                    ><span>main column, spanning both rows</span>
                   </div>
                   <div
                     role="region"
                     aria-label="Switch-to-plan place"
                     data-place="Switch-to-plan place"
-                    class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                    class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                   >
                     <span class="font-medium text-(--el-text)">2 · Switch-to-plan place</span
                     ><span>side column, first</span>
                   </div>
                   <div
                     role="region"
-                    aria-label="Change-conversation place"
-                    data-place="Change-conversation place"
-                    class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                  >
-                    <span class="font-medium text-(--el-text)">3 · Change-conversation place</span
-                    ><span>main column, second</span>
-                  </div>
-                  <div
-                    role="region"
                     aria-label="Access place"
                     data-place="Access place"
-                    class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                    class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                   >
-                    <span class="font-medium text-(--el-text)">4 · Access place</span
+                    <span class="font-medium text-(--el-text)">3 · Access place</span
                     ><span>side column, second</span>
                   </div>
                 </div>
@@ -8771,36 +8690,27 @@
                     role="region"
                     aria-label="Structure-panel place"
                     data-place="Structure-panel place"
-                    class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                    class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                   >
                     <span class="font-medium text-(--el-text)">1 · Structure-panel place</span
-                    ><span>main column, first</span>
+                    ><span>main column, spanning both rows</span>
                   </div>
                   <div
                     role="region"
                     aria-label="Switch-to-plan place"
                     data-place="Switch-to-plan place"
-                    class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                    class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                   >
                     <span class="font-medium text-(--el-text)">2 · Switch-to-plan place</span
                     ><span>side column, first</span>
                   </div>
                   <div
                     role="region"
-                    aria-label="Change-conversation place"
-                    data-place="Change-conversation place"
-                    class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                  >
-                    <span class="font-medium text-(--el-text)">3 · Change-conversation place</span
-                    ><span>main column, second</span>
-                  </div>
-                  <div
-                    role="region"
                     aria-label="Access place"
                     data-place="Access place"
-                    class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                    class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                   >
-                    <span class="font-medium text-(--el-text)">4 · Access place</span
+                    <span class="font-medium text-(--el-text)">3 · Access place</span
                     ><span>side column, second</span>
                   </div>
                 </div>
@@ -8925,37 +8835,27 @@
                           role="region"
                           aria-label="Structure-panel place"
                           data-place="Structure-panel place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
                           <span class="font-medium text-(--el-text)">1 · Structure-panel place</span
-                          ><span>main column, first</span>
+                          ><span>main column, spanning both rows</span>
                         </div>
                         <div
                           role="region"
                           aria-label="Switch-to-plan place"
                           data-place="Switch-to-plan place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
                           <span class="font-medium text-(--el-text)">2 · Switch-to-plan place</span
                           ><span>side column, first</span>
                         </div>
                         <div
                           role="region"
-                          aria-label="Change-conversation place"
-                          data-place="Change-conversation place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                        >
-                          <span class="font-medium text-(--el-text)"
-                            >3 · Change-conversation place</span
-                          ><span>main column, second</span>
-                        </div>
-                        <div
-                          role="region"
                           aria-label="Access place"
                           data-place="Access place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
-                          <span class="font-medium text-(--el-text)">4 · Access place</span
+                          <span class="font-medium text-(--el-text)">3 · Access place</span
                           ><span>side column, second</span>
                         </div>
                       </div>
@@ -9051,7 +8951,7 @@
             <div class="flex flex-col gap-3">
               <p class="mb-3 max-w-[56rem] text-sm text-(--el-text-secondary)">
                 No header band: no label, no app name, no address chip. No credit block, no expiry
-                block, no reserved slot and no place. No control or link leads to any of the four
+                block, no reserved slot and no place. No control or link leads to any of the three
                 places. What remains is the page frame and the app frame with the app’s address,
                 Reload and Open in a new tab.
               </p>
@@ -9629,36 +9529,27 @@
                         role="region"
                         aria-label="结构面板位"
                         data-place="Structure-panel place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                       >
                         <span class="font-medium text-(--el-text)">1 · 结构面板位</span
-                        ><span>主栏，第一个</span>
+                        ><span>主栏，跨两行</span>
                       </div>
                       <div
                         role="region"
                         aria-label="切换到计划位"
                         data-place="Switch-to-plan place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                       >
                         <span class="font-medium text-(--el-text)">2 · 切换到计划位</span
                         ><span>侧栏，第一个</span>
                       </div>
                       <div
                         role="region"
-                        aria-label="修改对话位"
-                        data-place="Change-conversation place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                      >
-                        <span class="font-medium text-(--el-text)">3 · 修改对话位</span
-                        ><span>主栏，第二个</span>
-                      </div>
-                      <div
-                        role="region"
                         aria-label="访问设置位"
                         data-place="Access place"
-                        class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                        class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                       >
-                        <span class="font-medium text-(--el-text)">4 · 访问设置位</span
+                        <span class="font-medium text-(--el-text)">3 · 访问设置位</span
                         ><span>侧栏，第二个</span>
                       </div>
                     </div>
@@ -10545,28 +10436,21 @@
                       </div>
                       <div class="grid grid-cols-[2fr_1fr] gap-4">
                         <div
-                          class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[9rem]"
+                          class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) row-span-2 min-h-[15rem]"
                         >
                           <span
                             class="block h-4 w-1/3 rounded-(--radius-control) bg-(--el-muted)"
                           ></span>
                         </div>
                         <div
-                          class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[9rem]"
+                          class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[7rem]"
                         >
                           <span
                             class="block h-4 w-1/3 rounded-(--radius-control) bg-(--el-muted)"
                           ></span>
                         </div>
                         <div
-                          class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[5.5rem]"
-                        >
-                          <span
-                            class="block h-4 w-1/3 rounded-(--radius-control) bg-(--el-muted)"
-                          ></span>
-                        </div>
-                        <div
-                          class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[5.5rem]"
+                          class="rounded-(--radius-card) border border-(--el-border-soft) bg-(--el-surface-soft) p-(--spacing-card-padding-12) min-h-[7rem]"
                         >
                           <span
                             class="block h-4 w-1/3 rounded-(--radius-control) bg-(--el-muted)"
@@ -10946,36 +10830,27 @@
                           role="region"
                           aria-label="结构面板位"
                           data-place="Structure-panel place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                         >
                           <span class="font-medium text-(--el-text)">1 · 结构面板位</span
-                          ><span>主栏，第一个</span>
+                          ><span>主栏，跨两行</span>
                         </div>
                         <div
                           role="region"
                           aria-label="切换到计划位"
                           data-place="Switch-to-plan place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
                           <span class="font-medium text-(--el-text)">2 · 切换到计划位</span
                           ><span>侧栏，第一个</span>
                         </div>
                         <div
                           role="region"
-                          aria-label="修改对话位"
-                          data-place="Change-conversation place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                        >
-                          <span class="font-medium text-(--el-text)">3 · 修改对话位</span
-                          ><span>主栏，第二个</span>
-                        </div>
-                        <div
-                          role="region"
                           aria-label="访问设置位"
                           data-place="Access place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
-                          <span class="font-medium text-(--el-text)">4 · 访问设置位</span
+                          <span class="font-medium text-(--el-text)">3 · 访问设置位</span
                           ><span>侧栏，第二个</span>
                         </div>
                       </div>
@@ -11117,36 +10992,27 @@
                           role="region"
                           aria-label="结构面板位"
                           data-place="Structure-panel place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                         >
                           <span class="font-medium text-(--el-text)">1 · 结构面板位</span
-                          ><span>主栏，第一个</span>
+                          ><span>主栏，跨两行</span>
                         </div>
                         <div
                           role="region"
                           aria-label="切换到计划位"
                           data-place="Switch-to-plan place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
                           <span class="font-medium text-(--el-text)">2 · 切换到计划位</span
                           ><span>侧栏，第一个</span>
                         </div>
                         <div
                           role="region"
-                          aria-label="修改对话位"
-                          data-place="Change-conversation place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                        >
-                          <span class="font-medium text-(--el-text)">3 · 修改对话位</span
-                          ><span>主栏，第二个</span>
-                        </div>
-                        <div
-                          role="region"
                           aria-label="访问设置位"
                           data-place="Access place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
-                          <span class="font-medium text-(--el-text)">4 · 访问设置位</span
+                          <span class="font-medium text-(--el-text)">3 · 访问设置位</span
                           ><span>侧栏，第二个</span>
                         </div>
                       </div>
@@ -11323,36 +11189,27 @@
                           role="region"
                           aria-label="结构面板位"
                           data-place="Structure-panel place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) row-span-2 min-h-[15rem]"
                         >
                           <span class="font-medium text-(--el-text)">1 · 结构面板位</span
-                          ><span>主栏，第一个</span>
+                          ><span>主栏，跨两行</span>
                         </div>
                         <div
                           role="region"
                           aria-label="切换到计划位"
                           data-place="Switch-to-plan place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
                           <span class="font-medium text-(--el-text)">2 · 切换到计划位</span
                           ><span>侧栏，第一个</span>
                         </div>
                         <div
                           role="region"
-                          aria-label="修改对话位"
-                          data-place="Change-conversation place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                        >
-                          <span class="font-medium text-(--el-text)">3 · 修改对话位</span
-                          ><span>主栏，第二个</span>
-                        </div>
-                        <div
-                          role="region"
                           aria-label="访问设置位"
                           data-place="Access place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
-                          <span class="font-medium text-(--el-text)">4 · 访问设置位</span
+                          <span class="font-medium text-(--el-text)">3 · 访问设置位</span
                           ><span>侧栏，第二个</span>
                         </div>
                       </div>
@@ -11440,36 +11297,27 @@
                           role="region"
                           aria-label="结构面板位"
                           data-place="Structure-panel place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
                           <span class="font-medium text-(--el-text)">1 · 结构面板位</span
-                          ><span>主栏，第一个</span>
+                          ><span>主栏，跨两行</span>
                         </div>
                         <div
                           role="region"
                           aria-label="切换到计划位"
                           data-place="Switch-to-plan place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[9rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
                           <span class="font-medium text-(--el-text)">2 · 切换到计划位</span
                           ><span>侧栏，第一个</span>
                         </div>
                         <div
                           role="region"
-                          aria-label="修改对话位"
-                          data-place="Change-conversation place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
-                        >
-                          <span class="font-medium text-(--el-text)">3 · 修改对话位</span
-                          ><span>主栏，第二个</span>
-                        </div>
-                        <div
-                          role="region"
                           aria-label="访问设置位"
                           data-place="Access place"
-                          class="flex flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary) min-h-[5.5rem]"
+                          class="flex min-h-[7rem] flex-col items-start gap-1 rounded-(--radius-card) border border-dashed border-(--el-border-strong) p-(--spacing-card-padding-12) text-xs text-(--el-text-secondary)"
                         >
-                          <span class="font-medium text-(--el-text)">4 · 访问设置位</span
+                          <span class="font-medium text-(--el-text)">3 · 访问设置位</span
                           ><span>侧栏，第二个</span>
                         </div>
                       </div>
