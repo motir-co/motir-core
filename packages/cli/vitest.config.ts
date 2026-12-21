@@ -222,6 +222,14 @@ export default defineConfig({
         'src/generation/starterExtensions/glob.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/starterExtensions/pathGuard.ts': { branches: 90, functions: 90, lines: 90 },
 
+        // Story MOTIR-8361 · MOTIR-13151 — the stated entry point of a generation
+        // run's rules: the derived-use-case decision, the pack loader and the
+        // typed errors. A wrong or defaulted branch here silently plans a build
+        // under the wrong rules, so each file is named.
+        'src/generation/errors.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/loadGenerationRules.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/rulePackLoader.ts': { branches: 90, functions: 90, lines: 90 },
+
         // UNGATED, deliberately — each is proven end-to-end instead, by the
         // story suite that runs the real binary (`tests/cli/cli-story.test.ts`):
         //   • src/index.ts   — the bin entrypoint: `process.exit` + the
