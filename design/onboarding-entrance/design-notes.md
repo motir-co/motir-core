@@ -958,3 +958,141 @@ page load because the textarea has `autoFocus`.
 pending, light | dark · 3 `/onboarding` carried idea, light and dark, 1280 px (unchanged, no Import
 project) · 4 `/onboarding/migrate` first screen, light and dark, 1280 px · 5 "Start from an idea
 instead" at rest, hover and focus-visible, light | dark · 6 narrow 390 px, both pages, light | dark.
+
+## Choice after an idea — build it directly or make a plan
+
+**Amends:** § _2026-10-11 — the vibe layout_ and § _2026-10-21 — onboarding refinements_ (what the carried-idea
+panel does after an idea has arrived). Those mocks are records and are not edited. **Delta mocks:**
+[`onboarding-entrance--choice-after-idea.mock.html`](./onboarding-entrance--choice-after-idea.mock.html) (the step
+on the entrance) and [`create-project-question.mock.html`](./create-project-question.mock.html) (the same step
+asked in a dialog after the project dropdown's **Create project** row). The step is not a new page: it replaces the
+hero's idea control on the existing entrance once an idea has arrived.
+
+**Design system — files read:** `package.json`, `app/globals.css`, `packages/design-system` (`Button`, `Textarea`,
+`Spinner`, `Modal` recipe, `renderMock`), `components/onboarding/OnboardingEntrance.tsx`,
+`components/onboarding/layout/OnboardingHero.tsx`, `components/onboarding/layout/OnboardingBrandBar.tsx`,
+`components/i18n/AuthLanguageControl.tsx`, `app/(authed)/_components/ProjectSwitcher.tsx`, `messages/en.json`
+(`onboarding.entrance.*`, `shell.project.create`). **Verdict: ON MOTIR DESIGN — branch (a).** Axes:
+`warm-editorial` · `motir` · `motir`. Built with `renderMock` over the real parts: the real `OnboardingHero`
+(`compact`) with its brand bar and language control, the package `Button`, `Textarea` and `Spinner`. The modal is
+the shipped `Modal` content recipe drawn in flow, because the real one portals after mount and a static render
+shows nothing. Waves are not drawn (canvas), as in the sibling entrance mocks.
+
+### What the screen is
+
+Two choices, **Build it directly** and **Make a plan**. Motir leads with one of them, and the lead is carried by
+**treatment alone**: the leading choice is a primary Button; the other is a one-line text link directly under it.
+Nothing is tagged — no tag, badge, chip, pill, dot, strip, icon badge, and no visible or hidden text naming a
+preference. There is no question about the kind of app: nothing asks what the idea is for. (Requirement: the leading choice takes the Primary choice treatment and the other sits one line away as the
+Secondary choice line, with nothing marking it; and nothing on the screen asks what kind of app the idea is.)
+
+- An idea for the person's own use or for a tool its own team keeps (worked example: "A booking page for my dog-walking
+  business") leads with **Build it directly**.
+- An idea for many separate customers or businesses (worked example: "A booking platform that dog-walking
+  businesses use to take bookings from their own customers") leads with **Make a plan**.
+
+Neither control is disabled in either lead state; both are one action away, and the person's pick is what is
+recorded. This design draws how the lead looks and decides nothing about where it comes from.
+
+### Elements (each named once)
+
+| Element                      | What it is                                                                                                                             | Colour / shape tokens                                                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Idea recap**               | A `role="group"` text block under the shipped carried-idea label, then the idea text unchanged (16 px)                                 | card `--el-card`, `--radius-card`, `--spacing-card-padding`, `--shadow-elevated`; label `--el-text-secondary`; text `--el-text`       |
+| **Build-directly choice**    | The control for _Build it directly_: the Primary choice treatment, the Secondary choice line, or one half of the Equal-choice layout   | see the three treatments below                                                                                                        |
+| **Plan choice**              | The control for _Make a plan_, same three roles                                                                                        | as above                                                                                                                              |
+| **Primary choice treatment** | The package `Button`, `primary`, `lg` (`md` in the dialog), full width, label and a trailing arrow glyph (`aria-hidden`)               | `--el-accent` fill, `--el-accent-text`, `--radius-btn`, `--height-btn-lg`                                                             |
+| **Secondary choice line**    | A one-line text link centred under the button: 15 px semibold, underlined, no icon                                                     | `--el-text`, `--radius-control`; focus `--focus-ring-color` 2 px ring                                                                 |
+| **Equal-choice layout**      | Both choices as the same primary Button, two columns at desktop width, one column when narrow, DOM order Build then Plan               | as the Primary choice treatment                                                                                                       |
+| **Pending control state**    | The picked control shows the Button's own loading state (or a spinner inside the link); the other control is inert; a status line      | Button `loading`; inert link `--el-text-faint` (inactive text), inert Button the package disabled state; status `--el-text-secondary` |
+| **Blocked notice**           | Warning glyph, heading, body, and a reason line rendered from the refusal at run time (drawn as the token `{reason from the refusal}`) | fill `--el-tint-yellow`, ink `--el-text-strong`, `--radius-card`, `--spacing-card-padding-12`                                         |
+| **Record error**             | `role="alert"` danger-surface note with the error line and the **Retry control**                                                       | `--el-danger` border, `--el-danger-surface` fill, glyph `--el-danger-on-surface`, text `--el-text-strong`                             |
+| **Retry control**            | A secondary `sm` Button in the Record error; focus lands on it when the error appears                                                  | package secondary, `--radius-btn`                                                                                                     |
+
+The dialog adds **Question prompt** (the dialog's title, `font-serif` 20 px, `--el-text`, which also labels the idea
+field), the idea field (package `Textarea`, 3 rows) and **Skip control** (a one-line link under a soft rule, same
+treatment as the Secondary choice line).
+
+### Surface by state — the step on the entrance (`onboarding-entrance--choice-after-idea.mock.html`)
+
+| State (panel)                                | Idea recap        | Build-directly choice                                  | Plan choice                      | Notice / error / status                      |
+| -------------------------------------------- | ----------------- | ------------------------------------------------------ | -------------------------------- | -------------------------------------------- |
+| Build leads (1)                              | own-use idea      | Primary choice treatment                               | Secondary choice line            | none                                         |
+| Plan leads (2)                               | multi-tenant idea | Secondary choice line                                  | Primary choice treatment         | none                                         |
+| No lead (3)                                  | idea unchanged    | Equal-choice layout, operable                          | Equal-choice layout, operable    | none                                         |
+| Pending, Build picked (4)                    | unchanged         | Button loading                                         | link inert                       | status "Saving your choice…"                 |
+| Pending, Plan picked (5)                     | unchanged         | Button inert                                           | link with spinner                | status "Saving your choice…"                 |
+| Record error (6)                             | unchanged         | operable                                               | operable                         | Record error with Retry control, focus on it |
+| Blocked, no credit, Build leads (7)          | unchanged         | Button refused (disabled), described by the notice     | Secondary choice line, usable    | Blocked notice under the Build button        |
+| Blocked, exhausted, Build leads (8)          | unchanged         | as 7                                                   | as 7                             | Blocked notice, exhausted reason             |
+| Blocked, no credit, Plan leads (9)           | unchanged         | link refused (inert), described by the notice          | Primary choice treatment, usable | Blocked notice under the Build link          |
+| 390 px, Build leads / Plan leads (10, 11)    | wraps             | as 1 and 2, link one line, never wraps into the button | as 1 and 2                       | none                                         |
+| 390 px, no lead (12)                         | wraps             | stacked, first                                         | stacked, second                  | none                                         |
+| zh: Build leads, Plan leads, no lead (13–15) | zh idea           | as the en panels                                       | as the en panels                 | none                                         |
+| zh: pending, error, blocked ×2 (16–19)       | zh idea           | as the en panels                                       | as the en panels                 | zh copy                                      |
+| zh at 390 px, both leads (20)                | wraps             | one line, untruncated                                  | one line, untruncated            | none                                         |
+
+### Surface by state — the create-project question (`create-project-question.mock.html`)
+
+| State (panel)                         | Question prompt | Idea field               | Build-directly / Plan choice                     | Skip control | Notice / error / status                            |
+| ------------------------------------- | --------------- | ------------------------ | ------------------------------------------------ | ------------ | -------------------------------------------------- |
+| Access path (0)                       | —               | —                        | —                                                | —            | Create project row focused in the project dropdown |
+| Before any text (1)                   | shown           | empty, focus starts here | Equal-choice layout, not yet operable            | operable     | none                                               |
+| Build leads / Plan leads (2, 3)       | shown           | idea typed               | Primary choice treatment + Secondary choice line | operable     | none                                               |
+| No lead (4)                           | shown           | text typed               | Equal-choice layout, operable                    | operable     | none                                               |
+| Pending (5)                           | shown           | disabled, text kept      | picked loading, other inert                      | operable     | status line                                        |
+| Record error (6)                      | shown           | text kept                | operable                                         | operable     | Record error with Retry control                    |
+| Blocked, no credit / exhausted (7, 8) | shown           | text kept                | Build refused, Plan usable                       | operable     | Blocked notice                                     |
+| 390 px (9)                            | shown           | text kept                | lead and no-lead variants                        | operable     | none                                               |
+| zh (10–12)                            | zh              | zh                       | all zh states                                    | zh           | zh copy                                            |
+
+### Copy
+
+| Key                                            | en                                                                             | zh                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `onboarding.choice.heading`                    | How do you want to start?                                                      | 你想怎么开始？                                             |
+| `onboarding.choice.lede`                       | Your idea is saved. Pick how to begin.                                         | 你的想法已保存。选择开始的方式。                           |
+| Idea recap label (shipped `carriedLabel`)      | Carried over from your idea                                                    | 沿用你的想法                                               |
+| `onboarding.choice.build`                      | Build it directly                                                              | 直接构建                                                   |
+| `onboarding.choice.plan`                       | Make a plan                                                                    | 做一份计划                                                 |
+| `onboarding.choice.error.record`               | We couldn't save your choice. Nothing has changed.                             | 无法保存你的选择。没有任何更改。                           |
+| `onboarding.choice.error.retry`                | Try again                                                                      | 重试                                                       |
+| `onboarding.choice.pending`                    | Saving your choice…                                                            | 正在保存你的选择…                                          |
+| `onboarding.choice.blocked.noCredit.heading`   | You can't build it directly right now                                          | 目前无法直接构建                                           |
+| `onboarding.choice.blocked.noCredit.body`      | There's no credit available for a direct build. You can still make a plan.     | 目前没有可用于直接构建的额度。你仍然可以做一份计划。       |
+| `onboarding.choice.blocked.exhausted.heading`  | Your budget is used up                                                         | 预算已用完                                                 |
+| `onboarding.choice.blocked.exhausted.body`     | Building directly needs budget you don't have left. You can still make a plan. | 直接构建需要预算，而你的预算已用完。你仍然可以做一份计划。 |
+| `onboarding.createProjectQuestion.prompt`      | What do you want to build?                                                     | 你想构建什么？                                             |
+| `onboarding.createProjectQuestion.placeholder` | A sentence or two is enough.                                                   | 一两句话就够了。                                           |
+| `onboarding.createProjectQuestion.skip`        | Skip and create the project manually                                           | 跳过，手动创建项目                                         |
+
+The Blocked notice's reason line is the refusal's own words at run time; it is drawn as the token
+`{reason from the refusal}` (zh `{拒绝时给出的原因}`) and is not a key. No key, string or accessible name in either
+language marks a preference, asks what the app is for, or names a trial tier.
+
+### Accessibility
+
+- The **Idea recap** is a `role="group"` labelled by its label line; the choices are real controls in DOM order
+  (Build-directly choice, then Plan choice) in every state, so the order never reorders with the lead.
+- The distinction is carried by **role and weight, not colour or position alone**: the Primary choice treatment is a
+  `button`, the Secondary choice line is a link. A screen reader hears "button" versus "link"; nothing needs a label.
+- Focus is visible on both (2 px `--focus-ring-color` ring). Opening the dialog puts focus in the idea field; Skip is a link.
+- **Pending control state** is announced by `role="status"` ("Saving your choice…"); the picked Button takes
+  `aria-busy`; the inert control takes `aria-disabled`.
+- **Record error** is `role="alert"`; focus moves to the **Retry control**.
+- **Blocked notice** is `role="status"`, announced beside the Build-directly choice, which references it with
+  `aria-describedby`.
+- The spinner animation respects `prefers-reduced-motion` (the package Spinner's own rule).
+
+### Not drawn here
+
+The entrance's first panel (no carried idea), its Import project row and its explainer link are the shipped
+entrance's. The build-directly project's own navigation, settings, single visible repository and its conversion
+into a regular project (with a statement of what will change first) are other designs; this step only chooses and
+routes. The lead's source, how a pick is recorded and where, and the refusal wording are not decided here.
+
+### Reference checked
+
+A web search on how products present one preferred option returned general onboarding guidance rather than a
+shipped product's screen; the applicable guideline found is Carbon Design System's button guidance — one primary
+button per page — which agrees with a dominant choice plus a link. It changed nothing here.
