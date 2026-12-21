@@ -458,6 +458,21 @@ describe('Fixing (MOTIR-10309) — the calm banner while the pushed fix is check
     expect(link.getAttribute('href')).toBe('#development');
   });
 
+  it('stays the stuck banner, tagged, while another pull request is red (MOTIR-13112)', () => {
+    renderBanner('ci_failed', {
+      check: 'typecheck',
+      fixing: true,
+      repairableWhileFixing: true,
+      total: 2,
+    });
+    const el = banner();
+    expect(el.getAttribute('data-fixing')).toBe('true');
+    expect(el.querySelector('[data-to-fix-fixing]')).toBeTruthy();
+    expect(el.textContent).toContain('This needs a fix: CI failed (check typecheck).');
+    expect(el.textContent).toContain('motir fix PROD-42');
+    expect(el.textContent).not.toContain('This clears when they pass.');
+  });
+
   it('keeps the group lines: a head names what it also clears, a carried card its head', () => {
     renderBanner(
       'ci_failed',
