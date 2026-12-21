@@ -377,6 +377,8 @@ describe("isOrderingCheckExempt — the rule's own remedy, read back as a predic
     expect(isOrderingCheckExempt('deploy', 'human')).toBe(true);
     expect(isOrderingCheckExempt('deploy', 'coding_agent')).toBe(true);
     expect(isOrderingCheckExempt('manual', 'human')).toBe(true);
+    expect(isOrderingCheckExempt('design', 'coding_agent')).toBe(true);
+    expect(isOrderingCheckExempt('design', 'human')).toBe(true);
   });
 
   it('exempts nothing else — an untyped card is not exempt', () => {
