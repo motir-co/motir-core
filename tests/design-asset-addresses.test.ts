@@ -266,8 +266,8 @@ const KNOWN: { file: string; address: string; why: string }[] = [
   },
   {
     file: 'design/build-directly/build-directly-project-and-conversion.mock.html',
-    address: '/settings/project/build-directly',
-    why: 'The Build directly settings room, drawn before the story that builds it mounts the route.',
+    address: '/settings/project/project-type',
+    why: 'The Project type settings room, drawn before the story that builds it mounts the route.',
   },
   // ── ✅ RETIRED 2026-10-30 (MOTIR-9529) — the workspace Custom domains room's
   //  forward-looking row stopped applying when its page landed, and was deleted.

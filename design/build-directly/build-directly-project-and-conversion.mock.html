@@ -7008,7 +7008,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -7024,15 +7024,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">Build directly</span></a
+                          ><span class="min-w-0 flex-1">Project type</span></a
                         >
                       </div>
                     </div>
@@ -7073,10 +7077,10 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Build directly</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Project type</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    This project is built and changed from your idea, so it holds only the settings
-                    for building directly.
+                    This project is built and changed from your idea. Here you can change it to a
+                    regular project.
                   </p>
                 </header>
                 <div
@@ -7163,9 +7167,9 @@
                     <div class="flex flex-col gap-1.5">
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
-                          aria-label="Build directly"
+                          aria-label="Project type"
                           class="relative mx-auto flex h-(--height-control) w-(--height-control) items-center justify-center rounded-(--radius-control) transition-colors hover:bg-(--el-sidebar-item-bg-hover) hover:text-(--el-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) text-(--el-icon-active) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           data-state="closed"
                           ><span
@@ -7181,13 +7185,17 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
                         ></a>
                       </div>
@@ -7228,10 +7236,10 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Build directly</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Project type</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    This project is built and changed from your idea, so it holds only the settings
-                    for building directly.
+                    This project is built and changed from your idea. Here you can change it to a
+                    regular project.
                   </p>
                 </header>
                 <div
@@ -7335,7 +7343,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -7351,15 +7359,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">Build directly</span></a
+                          ><span class="min-w-0 flex-1">Project type</span></a
                         >
                       </div>
                     </div>
@@ -7400,10 +7412,10 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Build directly</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Project type</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    This project is built and changed from your idea, so it holds only the settings
-                    for building directly.
+                    This project is built and changed from your idea. Here you can change it to a
+                    regular project.
                   </p>
                 </header>
                 <div
@@ -7507,7 +7519,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -7523,15 +7535,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">Build directly</span></a
+                          ><span class="min-w-0 flex-1">Project type</span></a
                         >
                       </div>
                     </div>
@@ -7572,10 +7588,10 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Build directly</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Project type</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    This project is built and changed from your idea, so it holds only the settings
-                    for building directly.
+                    This project is built and changed from your idea. Here you can change it to a
+                    regular project.
                   </p>
                 </header>
                 <div
@@ -7639,7 +7655,7 @@
                       The regular project settings appear: access, workflow, automation and the
                       rest.
                     </li>
-                    <li>The build-directly navigation and the Build directly settings go away.</li>
+                    <li>The build-directly navigation and these settings go away.</li>
                     <li>
                       This can’t be undone. A regular project can’t be changed back into a
                       build-directly project.
@@ -7759,7 +7775,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -7775,15 +7791,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">Build directly</span></a
+                          ><span class="min-w-0 flex-1">Project type</span></a
                         >
                       </div>
                     </div>
@@ -7824,10 +7844,10 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Build directly</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Project type</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    This project is built and changed from your idea, so it holds only the settings
-                    for building directly.
+                    This project is built and changed from your idea. Here you can change it to a
+                    regular project.
                   </p>
                 </header>
                 <div
@@ -7891,7 +7911,7 @@
                       The regular project settings appear: access, workflow, automation and the
                       rest.
                     </li>
-                    <li>The build-directly navigation and the Build directly settings go away.</li>
+                    <li>The build-directly navigation and these settings go away.</li>
                     <li>
                       This can’t be undone. A regular project can’t be changed back into a
                       build-directly project.
@@ -8002,7 +8022,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -8018,15 +8038,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">Build directly</span></a
+                          ><span class="min-w-0 flex-1">Project type</span></a
                         >
                       </div>
                     </div>
@@ -8067,10 +8091,10 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Build directly</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Project type</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    This project is built and changed from your idea, so it holds only the settings
-                    for building directly.
+                    This project is built and changed from your idea. Here you can change it to a
+                    regular project.
                   </p>
                 </header>
                 <div
@@ -8134,7 +8158,7 @@
                       The regular project settings appear: access, workflow, automation and the
                       rest.
                     </li>
-                    <li>The build-directly navigation and the Build directly settings go away.</li>
+                    <li>The build-directly navigation and these settings go away.</li>
                     <li>
                       This can’t be undone. A regular project can’t be changed back into a
                       build-directly project.
@@ -8279,7 +8303,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -8295,15 +8319,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">Build directly</span></a
+                          ><span class="min-w-0 flex-1">Project type</span></a
                         >
                       </div>
                     </div>
@@ -8344,10 +8372,10 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Build directly</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Project type</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    This project is built and changed from your idea, so it holds only the settings
-                    for building directly.
+                    This project is built and changed from your idea. Here you can change it to a
+                    regular project.
                   </p>
                 </header>
                 <div
@@ -8522,7 +8550,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -8538,15 +8566,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">Build directly</span></a
+                          ><span class="min-w-0 flex-1">Project type</span></a
                         >
                       </div>
                     </div>
@@ -8587,10 +8619,10 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Build directly</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Project type</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    This project is built and changed from your idea, so it holds only the settings
-                    for building directly.
+                    This project is built and changed from your idea. Here you can change it to a
+                    regular project.
                   </p>
                 </header>
                 <div
@@ -8641,10 +8673,10 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-4 py-6">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Build directly</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">Project type</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    This project is built and changed from your idea, so it holds only the settings
-                    for building directly.
+                    This project is built and changed from your idea. Here you can change it to a
+                    regular project.
                   </p>
                 </header>
                 <div
@@ -8708,7 +8740,7 @@
                       The regular project settings appear: access, workflow, automation and the
                       rest.
                     </li>
-                    <li>The build-directly navigation and the Build directly settings go away.</li>
+                    <li>The build-directly navigation and these settings go away.</li>
                     <li>
                       This can’t be undone. A regular project can’t be changed back into a
                       build-directly project.
@@ -9095,7 +9127,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -9111,15 +9143,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">直接构建</span></a
+                          ><span class="min-w-0 flex-1">项目类型</span></a
                         >
                       </div>
                     </div>
@@ -9160,9 +9196,9 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">直接构建</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">项目类型</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    这个项目根据你的想法构建和修改，因此只有直接构建所需的设置。
+                    这个项目根据你的想法构建和修改。你可以在这里把它改为常规项目。
                   </p>
                 </header>
                 <div
@@ -9263,7 +9299,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -9279,15 +9315,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">直接构建</span></a
+                          ><span class="min-w-0 flex-1">项目类型</span></a
                         >
                       </div>
                     </div>
@@ -9328,9 +9368,9 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">直接构建</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">项目类型</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    这个项目根据你的想法构建和修改，因此只有直接构建所需的设置。
+                    这个项目根据你的想法构建和修改。你可以在这里把它改为常规项目。
                   </p>
                 </header>
                 <div
@@ -9431,7 +9471,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -9447,15 +9487,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">直接构建</span></a
+                          ><span class="min-w-0 flex-1">项目类型</span></a
                         >
                       </div>
                     </div>
@@ -9496,9 +9540,9 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">直接构建</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">项目类型</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    这个项目根据你的想法构建和修改，因此只有直接构建所需的设置。
+                    这个项目根据你的想法构建和修改。你可以在这里把它改为常规项目。
                   </p>
                 </header>
                 <div
@@ -9553,7 +9597,7 @@
                   >
                     <li>将出现常规项目导航：工作项、面板、计划、待办列表、报表等。</li>
                     <li>将出现常规项目设置：访问权限、工作流、自动化等。</li>
-                    <li>直接构建的导航和“直接构建”设置将不再出现。</li>
+                    <li>直接构建的导航和这些设置将不再出现。</li>
                     <li>此操作无法撤销。常规项目无法再改回直接构建项目。</li>
                     <li>你的应用、它的代码和它的仓库保持原样。</li>
                   </ul>
@@ -9670,7 +9714,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -9686,15 +9730,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">直接构建</span></a
+                          ><span class="min-w-0 flex-1">项目类型</span></a
                         >
                       </div>
                     </div>
@@ -9735,9 +9783,9 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">直接构建</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">项目类型</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    这个项目根据你的想法构建和修改，因此只有直接构建所需的设置。
+                    这个项目根据你的想法构建和修改。你可以在这里把它改为常规项目。
                   </p>
                 </header>
                 <div
@@ -9792,7 +9840,7 @@
                   >
                     <li>将出现常规项目导航：工作项、面板、计划、待办列表、报表等。</li>
                     <li>将出现常规项目设置：访问权限、工作流、自动化等。</li>
-                    <li>直接构建的导航和“直接构建”设置将不再出现。</li>
+                    <li>直接构建的导航和这些设置将不再出现。</li>
                     <li>此操作无法撤销。常规项目无法再改回直接构建项目。</li>
                     <li>你的应用、它的代码和它的仓库保持原样。</li>
                   </ul>
@@ -9900,7 +9948,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -9916,15 +9964,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">直接构建</span></a
+                          ><span class="min-w-0 flex-1">项目类型</span></a
                         >
                       </div>
                     </div>
@@ -9965,9 +10017,9 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">直接构建</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">项目类型</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    这个项目根据你的想法构建和修改，因此只有直接构建所需的设置。
+                    这个项目根据你的想法构建和修改。你可以在这里把它改为常规项目。
                   </p>
                 </header>
                 <div
@@ -10022,7 +10074,7 @@
                   >
                     <li>将出现常规项目导航：工作项、面板、计划、待办列表、报表等。</li>
                     <li>将出现常规项目设置：访问权限、工作流、自动化等。</li>
-                    <li>直接构建的导航和“直接构建”设置将不再出现。</li>
+                    <li>直接构建的导航和这些设置将不再出现。</li>
                     <li>此操作无法撤销。常规项目无法再改回直接构建项目。</li>
                     <li>你的应用、它的代码和它的仓库保持原样。</li>
                   </ul>
@@ -10164,7 +10216,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -10180,15 +10232,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">直接构建</span></a
+                          ><span class="min-w-0 flex-1">项目类型</span></a
                         >
                       </div>
                     </div>
@@ -10229,9 +10285,9 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">直接构建</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">项目类型</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    这个项目根据你的想法构建和修改，因此只有直接构建所需的设置。
+                    这个项目根据你的想法构建和修改。你可以在这里把它改为常规项目。
                   </p>
                 </header>
                 <div
@@ -10403,7 +10459,7 @@
                       </div>
                       <div class="flex flex-col gap-0.5">
                         <a
-                          href="/settings/project/build-directly"
+                          href="/settings/project/project-type"
                           aria-current="page"
                           class="flex min-h-(--height-control) items-center gap-3 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) bg-(--el-sidebar-item-bg-active) font-medium text-(--el-text) shadow-(--shadow-subtle) border border-(--el-sidebar-border)"
                           ><span
@@ -10419,15 +10475,19 @@
                               stroke-width="2"
                               stroke-linecap="round"
                               stroke-linejoin="round"
-                              class="lucide lucide-hammer"
+                              class="lucide lucide-layers"
                               aria-hidden="true"
                             >
-                              <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path>
-                              <path d="m18 15 4-4"></path>
                               <path
-                                d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"
+                                d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+                              ></path>
+                              <path
+                                d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+                              ></path>
+                              <path
+                                d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                               ></path></svg></span
-                          ><span class="min-w-0 flex-1">直接构建</span></a
+                          ><span class="min-w-0 flex-1">项目类型</span></a
                         >
                       </div>
                     </div>
@@ -10468,9 +10528,9 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-8 py-8">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">直接构建</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">项目类型</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    这个项目根据你的想法构建和修改，因此只有直接构建所需的设置。
+                    这个项目根据你的想法构建和修改。你可以在这里把它改为常规项目。
                   </p>
                 </header>
                 <div
@@ -10518,9 +10578,9 @@
             <main class="min-w-0 flex-1 overflow-hidden">
               <div class="mx-auto flex w-full max-w-[46rem] flex-col gap-6 px-4 py-6">
                 <header class="flex flex-col gap-1">
-                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">直接构建</h1>
+                  <h1 class="font-serif text-3xl font-semibold text-(--el-text)">项目类型</h1>
                   <p class="font-sans text-sm text-(--el-text-secondary)">
-                    这个项目根据你的想法构建和修改，因此只有直接构建所需的设置。
+                    这个项目根据你的想法构建和修改。你可以在这里把它改为常规项目。
                   </p>
                 </header>
                 <div
@@ -10575,7 +10635,7 @@
                   >
                     <li>将出现常规项目导航：工作项、面板、计划、待办列表、报表等。</li>
                     <li>将出现常规项目设置：访问权限、工作流、自动化等。</li>
-                    <li>直接构建的导航和“直接构建”设置将不再出现。</li>
+                    <li>直接构建的导航和这些设置将不再出现。</li>
                     <li>此操作无法撤销。常规项目无法再改回直接构建项目。</li>
                     <li>你的应用、它的代码和它的仓库保持原样。</li>
                   </ul>
