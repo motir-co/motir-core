@@ -141,6 +141,7 @@ describe('the columns are Postgres enums', () => {
       'git',
       'workspaces',
       'ai',
+      'gateway',
       'tombstone',
     ]);
   });

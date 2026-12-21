@@ -347,6 +347,10 @@ export interface WorkItemDeliveryDto {
    *  the trunk cannot be told, and the remedy is an operator backfill rather
    *  than a merge. */
   baseRef: string | null;
+  /** The number of the pull request whose merge onto the default branch carried this
+   *  one there from the branch it merged into (MOTIR-13056), or null. Set, a merge onto
+   *  a side branch has reached the trunk and is not stranded. */
+  trunkViaPullRequest: number | null;
   /** The STANDING merge-queue failure on this pull request — its latest exit is a
    *  failure, not re-queued, at its current head (`queueExitHoldsAtHead`) — or null
    *  (Story MOTIR-5628 · MOTIR-5720). The SERVER decides "standing", so a reader

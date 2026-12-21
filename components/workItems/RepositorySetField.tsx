@@ -5,6 +5,7 @@ import type { ComponentType } from 'react';
 import { Pill } from '@/components/ui/Pill';
 import type { RepoDelivery, RepoDeliveryState } from '@/lib/workItems/repoDelivery';
 import type { WorkItemDeliveryDto } from '@/lib/dto/github';
+import { reachedTrunk } from '@/lib/workItems/trunkReach';
 import { deliverySetShortfall } from '@/lib/workItems/deliverySet';
 
 // EVERY repository a work item ships in, with each one's DELIVERY state (Story
@@ -258,6 +259,7 @@ function RepositoryCountCaption({
     state: d.pullRequest.state,
     baseRef: d.baseRef,
     defaultBranch: d.defaultBranch,
+    trunkViaPullRequest: d.trunkViaPullRequest,
   }));
   // The SAME function the gate derives its hold and its comment from, so the
   // words on the rail and the words in the comment cannot describe different
@@ -271,9 +273,7 @@ function RepositoryCountCaption({
   // a card where the one thing that had to land, landed. Identical to today's
   // behaviour wherever no delivery was abandoned — which is nearly every card.
   const countable = members.filter((m) => m.state !== 'closed');
-  const mergedCount = countable.filter(
-    (m) => m.state === 'merged' && m.baseRef !== null && m.baseRef === m.defaultBranch,
-  ).length;
+  const mergedCount = countable.filter((m) => m.state === 'merged' && reachedTrunk(m)).length;
   if (shortfall.outstanding.length > 0) {
     return (
       <CaptionLine

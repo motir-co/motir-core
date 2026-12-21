@@ -233,6 +233,7 @@ describe('hasOpenPullRequest — the condition the slot is shown on', () => {
             pullRequest: GATEWAY_PR,
             baseRef: 'main',
             defaultBranch: 'main',
+            trunkViaPullRequest: null,
             queueExit: null,
             mergeRefusal: null,
           },
