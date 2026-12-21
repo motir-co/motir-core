@@ -67,8 +67,8 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     const rows = await tx.$queryRaw<Stranded[]>`
       SELECT g."id" AS "gateId", g."kind"::text AS "kind", g."created_at" AS "gateCreatedAt",
              w."id" AS "workItemId", w."status" AS "status",
-             (SELECT MAX(r."changed_at") FROM "work_item_revision" r
-               WHERE r."work_item_id" = w."id"
+             (SELECT MAX(r."changedAt") FROM "work_item_revision" r
+               WHERE r."workItemId" = w."id"
                  AND (r."diff" ? 'title' OR r."diff" ? 'descriptionMd')) AS "rescopedAt"
       FROM "approval_gate" g
       JOIN "work_item" w ON w."id" = g."work_item_id"
