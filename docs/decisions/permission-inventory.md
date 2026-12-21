@@ -797,6 +797,7 @@ MOTIR-2277 grows the catalog and MOTIR-2256 wires the enforcement.
 | `/api/openapi/public.json`                      | GET                   | — none —                                                                                                                                                                                               | —          | no-gate  | R32  |
 | `/api/resend/webhook`                           | POST                  | — none —                                                                                                                                                                                               | —          | no-gate  | R6   |
 | `/api/ses/webhook`                              | POST                  | — none —                                                                                                                                                                                               | —          | no-gate  | R6   |
+| `/api/alarms/webhook`                           | POST                  | — none —                                                                                                                                                                                               | —          | no-gate  | R6   |
 
 ### `integration`
 
@@ -1067,6 +1068,8 @@ MOTIR-2277 grows the catalog and MOTIR-2256 wires the enforcement.
 | `/api/notifications/unread-count`                           | GET       | workspace only                                                                                                     | —          | user-scoped     | R40  |
 | `/api/staff-session/clear`                                  | GET       | the operator's OWN session (`readOperatorSession`); ends only a session past its box                               | —          | user-scoped     | R87  |
 | `/api/staff-session/exit`                                   | POST      | the operator's OWN session (`readOperatorSession`); ends only a session the signed-in operator started             | —          | user-scoped     | R87  |
+| `/api/platform/alarms`                                      | GET       | `requirePlatformStaff('support')` — staff SESSION only, never a token; a refusal is `404 NOT_FOUND`                | —          | platform-scoped | R95  |
+| `/api/platform/alarms/notifications`                        | GET/PATCH | `requirePlatformStaff('support')` — staff SESSION only, never a token; a refusal is `404 NOT_FOUND`                | —          | platform-scoped | R95  |
 | `/api/platform/capacity`                                    | GET       | `requirePlatformStaff('support')` — staff SESSION only, never a token; a refusal is `404 NOT_FOUND`                | —          | platform-scoped | R95  |
 | `/api/platform/fleet/ci-spot`                               | GET/PUT   | `requirePlatformStaff('superadmin')` — staff SESSION only, never a token; a refusal is `404 NOT_FOUND`             | —          | platform-scoped | R103 |
 | `/api/platform/ideas`                                       | GET/POST  | `requirePlatformStaffForIdeas('operator')` — staff session or the staff owner's PAT                                | —          | platform-scoped | R91  |

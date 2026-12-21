@@ -19495,6 +19495,9 @@
     "eyebrow": "组织 · 账单",
     "title": "API 密钥",
     "lead": "购买 API 余额，为您自己的代码创建密钥，并查看每个密钥和模型的花费。",
+    "termsNotice": "创建密钥即表示您同意 <terms>Motir 模型 API 条款</terms>。",
+    "termsLink": "模型 API 条款",
+    "developerPageLink": "开发者页面",
     "forbidden": {
       "title": "您无权访问 API 密钥",
       "description": "只有组织所有者和管理员可以购买 API 余额和管理密钥。如有需要，请联系所有者或管理员。"

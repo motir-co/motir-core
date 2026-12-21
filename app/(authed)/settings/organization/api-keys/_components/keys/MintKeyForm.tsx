@@ -53,14 +53,22 @@ export function MintKeyForm({
   modelsUnavailable,
   nameMaxLength,
   canMint,
+  termsUrl = null,
 }: {
   models: MintModelOption[];
   /** The price list could not be read: the form still creates an all-models key. */
   modelsUnavailable: boolean;
   nameMaxLength: number;
   canMint: boolean;
+  /**
+   * The published model API terms, or null when none is configured — then no notice
+   * renders and minting is unchanged (MOTIR-12485). Resolved on the server; nothing
+   * here reads the environment.
+   */
+  termsUrl?: string | null;
 }) {
   const t = useTranslations('apiKeys.keys.mint');
+  const tPage = useTranslations('apiKeys');
   const router = useRouter();
   const nameId = useId();
   const modelsErrorId = useId();
@@ -253,6 +261,26 @@ export function MintKeyForm({
                 </p>
               ) : null}
             </Notice>
+          ) : null}
+
+          {termsUrl ? (
+            <p
+              className="font-sans text-xs text-(--el-text-secondary)"
+              data-testid="mint-terms-notice"
+            >
+              {tPage.rich('termsNotice', {
+                terms: (chunks) => (
+                  <a
+                    href={termsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-(--el-link) underline underline-offset-2"
+                  >
+                    {chunks}
+                  </a>
+                ),
+              })}
+            </p>
           ) : null}
 
           <div className="flex justify-end">

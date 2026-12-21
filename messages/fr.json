@@ -19504,6 +19504,9 @@
     "eyebrow": "Organisation · Facturation",
     "title": "Clés API",
     "lead": "Achetez du solde API, créez des clés pour votre propre code et voyez ce que dépense chaque clé et chaque modèle.",
+    "termsNotice": "En créant une clé, vous acceptez les <terms>conditions de l’API de modèles de Motir</terms>.",
+    "termsLink": "Conditions de l’API de modèles",
+    "developerPageLink": "Page développeurs",
     "forbidden": {
       "title": "Vous n’avez pas accès aux clés API",
       "description": "Seuls les propriétaires et les administrateurs de l’organisation peuvent acheter du solde API et gérer les clés. Demandez à un propriétaire ou à un administrateur si vous en avez besoin."

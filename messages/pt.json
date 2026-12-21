@@ -19504,6 +19504,9 @@
     "eyebrow": "Organização · Faturamento",
     "title": "Chaves de API",
     "lead": "Compre saldo de API, crie chaves para o seu próprio código e veja quanto cada chave e cada modelo gasta.",
+    "termsNotice": "Ao criar uma chave, você aceita os <terms>termos da API de modelos da Motir</terms>.",
+    "termsLink": "Termos da API de modelos",
+    "developerPageLink": "Página para desenvolvedores",
     "forbidden": {
       "title": "Você não tem acesso às chaves de API",
       "description": "Somente proprietários e administradores da organização podem comprar saldo de API e gerenciar chaves. Peça a um proprietário ou administrador se precisar de uma."

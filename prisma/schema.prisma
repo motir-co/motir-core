@@ -241,6 +241,7 @@ model User {
   // on many (SetNull on the FK: a departed actor leaves the row intact and
   // unattributed, never blocks a delete — the assignee semantics).
   notifications                    Notification[]                      @relation("NotificationRecipient")
+  platformAlarmNotifications       PlatformAlarmNotification[]
   actedNotifications               Notification[]                      @relation("NotificationActor")
   // Per-user notification preferences (Story 5.7 · Subtask 5.7.6) — the
   // per-user × event-type × channel toggle matrix that gates BOTH the in-app
@@ -17415,6 +17416,62 @@ model CapacityAlertSetting {
 
   @@index([updatedByUserId])
   @@map("capacity_alert_setting")
+}
+
+/// One EPISODE of a production alarm (MOTIR-13115): a CloudWatch alarm that went
+/// to ALARM, or a provider-capacity alert that was raised, from its start to its
+/// end. `ended_at` null means it is on. An alarm that fires again later is a new
+/// row, so the table is the history. `alarm_key` names the thing that alarms
+/// (`cloudwatch:<alarm name>` or `capacity:<provider>/<model>/<unit>`).
+/// No tenant column: an alarm belongs to the platform. RLS: `app.system_admin`.
+/// NOTE: at most one open episode per `alarm_key` is held by a PARTIAL unique
+///   CREATE UNIQUE INDEX platform_alarm_one_open_per_key ON platform_alarm(alarm_key)
+///     WHERE ended_at IS NULL
+/// created in raw migration SQL (Prisma's DSL cannot express a WHERE-filtered
+/// index; the `notification_unread_idx` precedent), so it is absent here.
+model PlatformAlarm {
+  id             String    @id @default(cuid())
+  /// `cloudwatch` | `capacity`, held by a CHECK.
+  source         String
+  alarmKey       String    @map("alarm_key")
+  /// The alarm's display name (the CloudWatch alarm name, or the capacity key).
+  name           String
+  /// What it reports: CloudWatch's state reason, or the capacity figures.
+  summary        String
+  startedAt      DateTime  @map("started_at")
+  endedAt        DateTime? @map("ended_at")
+  /// When admins were last reminded it is still on; null until the first reminder.
+  lastRemindedAt DateTime? @map("last_reminded_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  notifications PlatformAlarmNotification[]
+
+  @@index([alarmKey, startedAt])
+  @@index([startedAt])
+  @@map("platform_alarm")
+}
+
+/// A platform staff member's notification about one alarm (MOTIR-13115): ONE row
+/// per (alarm, recipient). A reminder or the end of the alarm updates the row —
+/// `kind`, `notified_at`, and `read_at` back to null — so an alarm that stays on
+/// is one entry in the staff member's notifications, not one per reminder. It
+/// carries no workspace, so it shows whichever workspace the person has open.
+/// RLS: `app.system_admin`; the read is gated on fresh platform standing.
+model PlatformAlarmNotification {
+  id              String    @id @default(cuid())
+  alarmId         String    @map("alarm_id")
+  recipientUserId String    @map("recipient_user_id")
+  /// `started` | `still_on` | `ended`, held by a CHECK.
+  kind            String
+  notifiedAt      DateTime  @map("notified_at")
+  readAt          DateTime? @map("read_at")
+
+  alarm     PlatformAlarm @relation(fields: [alarmId], references: [id], onDelete: Cascade)
+  recipient User          @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@unique([alarmId, recipientUserId])
+  @@index([recipientUserId, notifiedAt])
+  @@map("platform_alarm_notification")
 }
 
 /// One RAISED capacity alert (Story MOTIR-9539 · MOTIR-9609): a provider model's

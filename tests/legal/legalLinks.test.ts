@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { legalDocumentUrl, legalIndexUrl, signUpLegalLinks } from '@/lib/legal/links';
+import {
+  legalDocumentUrl,
+  legalIndexUrl,
+  modelApiTermsUrl,
+  signUpLegalLinks,
+} from '@/lib/legal/links';
 import { PUBLISHED_FIXTURE, clearLegalManifest, setLegalManifest } from '../helpers/legalManifest';
 
 // WHERE THE LEGAL LINKS POINT (MOTIR-4010).
@@ -107,5 +112,31 @@ describe('legalIndexUrl — derived, or absent', () => {
       { ...PUBLISHED_FIXTURE[0]!, url: 'https://motir.co/terms/legal/terms' },
     ]);
     expect(legalIndexUrl()).toBe('https://motir.co/terms/legal');
+  });
+});
+
+describe('modelApiTermsUrl (MOTIR-12485)', () => {
+  const API_TERMS = {
+    slug: 'api-terms',
+    title: 'Model API Terms',
+    version: '1.0.0',
+    effectiveDate: null,
+    changeSummary: null,
+    url: 'https://motir.co/legal/api-terms',
+  };
+
+  it('answers the manifest url of the api-terms document', () => {
+    restore = setLegalManifest([...PUBLISHED_FIXTURE, API_TERMS]);
+    expect(modelApiTermsUrl()).toBe('https://motir.co/legal/api-terms');
+  });
+
+  it('answers null when the manifest carries no api-terms entry', () => {
+    restore = setLegalManifest();
+    expect(modelApiTermsUrl()).toBeNull();
+  });
+
+  it('answers null when nothing is configured', () => {
+    restore = clearLegalManifest();
+    expect(modelApiTermsUrl()).toBeNull();
   });
 });

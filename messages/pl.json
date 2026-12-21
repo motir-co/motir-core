@@ -19504,6 +19504,9 @@
     "eyebrow": "Organizacja · Rozliczenia",
     "title": "Klucze API",
     "lead": "Kup saldo API, twórz klucze do własnego kodu i sprawdzaj, ile wydaje każdy klucz i każdy model.",
+    "termsNotice": "Tworząc klucz, akceptujesz <terms>warunki API modeli Motir</terms>.",
+    "termsLink": "Warunki API modeli",
+    "developerPageLink": "Strona dla deweloperów",
     "forbidden": {
       "title": "Nie masz dostępu do kluczy API",
       "description": "Tylko właściciele i administratorzy organizacji mogą kupować saldo API i zarządzać kluczami. Poproś właściciela lub administratora, jeśli go potrzebujesz."

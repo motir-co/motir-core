@@ -3,6 +3,7 @@ import { isValidElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen, within } from '@testing-library/react';
 import { renderWithIntl as render } from '../helpers/renderWithIntl';
+import { PUBLISHED_FIXTURE, setLegalManifest } from '../helpers/legalManifest';
 
 /**
  * Settings › Organization › API keys — the ROUTE, its two Server Actions and the
@@ -136,7 +137,36 @@ describe('the page decides existence before it renders', () => {
       organizationId: 'org_1',
       actorUserId: 'user_1',
       purchasesLimit: 40,
+      // No terms and no docs root are configured in a test process (MOTIR-12485).
+      termsUrl: null,
+      developerUrl: null,
     });
+  });
+
+  it('resolves the model API terms and developer page on the server and hands them down as strings', async () => {
+    getSession.mockResolvedValue(SESSION);
+    resolveActiveOrganizationForPane.mockResolvedValue(ADMIN);
+    const restore = setLegalManifest([
+      ...PUBLISHED_FIXTURE,
+      {
+        slug: 'api-terms',
+        title: 'Model API Terms',
+        version: '1.0.0',
+        effectiveDate: null,
+        changeSummary: null,
+        url: 'https://terms.example/legal/api-terms',
+      },
+    ]);
+    vi.stubEnv('MOTIR_DOCS_URL', 'https://docs.example/docs/');
+    try {
+      const el = (await OrganizationApiKeysPage({ searchParams: NO_QUERY })) as ReactElement;
+      const body = findElement(el, ApiKeysPaneBody);
+      expect(body?.props.termsUrl).toBe('https://terms.example/legal/api-terms');
+      expect(body?.props.developerUrl).toBe('https://docs.example/docs/model-api');
+    } finally {
+      restore();
+      vi.unstubAllEnvs();
+    }
   });
 });
 
