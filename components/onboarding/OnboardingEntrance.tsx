@@ -118,7 +118,7 @@ export function OnboardingEntrance({
               data-surface="card"
               className="grid w-full gap-2.5 rounded-(--radius-card) border border-(--el-border) bg-(--el-card) p-(--spacing-card-padding) text-left shadow-(--shadow-elevated) has-[textarea:focus]:border-(--el-border-strong)"
             >
-              <IdeaFields carried={carried} carriedIdea={carriedIdea} formRef={formRef} />
+              <IdeaFields formRef={formRef} />
             </form>
           )}
         </OnboardingHero>
@@ -134,15 +134,7 @@ export function OnboardingEntrance({
  * `disabled`, `aria-busy`, label unchanged) and the textarea is disabled beside
  * it (design close-up 3d).
  */
-function IdeaFields({
-  carried,
-  carriedIdea,
-  formRef,
-}: {
-  carried: boolean;
-  carriedIdea: string | null;
-  formRef: RefObject<HTMLFormElement | null>;
-}) {
+function IdeaFields({ formRef }: { formRef: RefObject<HTMLFormElement | null> }) {
   const t = useTranslations('onboarding.entrance');
   const { pending } = useFormStatus();
 
@@ -160,25 +152,14 @@ function IdeaFields({
     <>
       <label
         htmlFor="onboarding-idea-input"
-        className={cn(
-          'flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.1em] uppercase',
-          carried ? 'text-(--el-accent-on-surface)' : 'text-(--el-text-secondary)',
-        )}
+        className="flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.1em] text-(--el-text-secondary) uppercase"
       >
-        {carried ? (
-          <>
-            <span className="inline-block size-1.5 rounded-full bg-(--el-accent)" aria-hidden />
-            <span>{t('carriedLabel')}</span>
-          </>
-        ) : (
-          t('ideaLabel')
-        )}
+        {t('ideaLabel')}
       </label>
       <textarea
         id="onboarding-idea-input"
         name="idea"
         rows={4}
-        defaultValue={carriedIdea ?? ''}
         onKeyDown={onKeyDown}
         // The idea box is the entrance's primary control; focusing it on load is
         // the intended affordance (design Panel 3).
@@ -196,9 +177,7 @@ function IdeaFields({
       {/* The footer: the hint moved INTO the card (motir.co's place for it),
           hint left, Start right; it wraps at narrow widths, hint above. */}
       <div className="flex flex-wrap items-center gap-3 border-t border-(--el-border-soft) pt-3">
-        <span className="mr-auto text-[13px] text-(--el-text-secondary)">
-          {carried ? t('hintCarried') : t('hintDefault')}
-        </span>
+        <span className="mr-auto text-[13px] text-(--el-text-secondary)">{t('hintDefault')}</span>
         <Button
           type="submit"
           variant="primary"
@@ -206,34 +185,31 @@ function IdeaFields({
           className="ml-auto"
           rightIcon={<ArrowRight className="size-4" />}
         >
-          {carried ? t('continueCta') : t('startCta')}
+          {t('startCta')}
         </Button>
       </div>
       {/* SECONDARY — migrate an existing codebase, the card's last row. Its
           colour is motir.co's own "Import project" door (the warm decision
           fill), the entrance's one warm element; Start stays the ink primary.
           It stays enabled while Start is pending: leaving to import is fine
-          mid-submit. Dropped in the carried-idea panel: arriving with an idea
-          means the user is starting fresh. Routes to the migrate wizard
+          mid-submit. Not shown with a carried idea (that panel is the choice step). Routes to the migrate wizard
           (7.15 / MOTIR-934), whose optional Import step reaches the issue
           importer (7.17 / MOTIR-942) at /onboarding/import. */}
-      {!carried && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-(--el-border-soft) pt-3">
-          <span className="mr-auto text-[15px] font-semibold text-(--el-text-strong)">
-            {t('importTitle')}
-          </span>
-          <Link
-            href="/onboarding/migrate"
-            className={cn(
-              buttonVariants({ size: 'md' }),
-              'ml-auto border-transparent bg-(--el-showcase-decision) text-(--el-showcase-decision-text) no-underline hover:bg-(--el-showcase-decision) hover:brightness-105',
-            )}
-          >
-            <span>{t('importProject')}</span>
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-3 border-t border-(--el-border-soft) pt-3">
+        <span className="mr-auto text-[15px] font-semibold text-(--el-text-strong)">
+          {t('importTitle')}
+        </span>
+        <Link
+          href="/onboarding/migrate"
+          className={cn(
+            buttonVariants({ size: 'md' }),
+            'ml-auto border-transparent bg-(--el-showcase-decision) text-(--el-showcase-decision-text) no-underline hover:bg-(--el-showcase-decision) hover:brightness-105',
+          )}
+        >
+          <span>{t('importProject')}</span>
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
     </>
   );
 }
