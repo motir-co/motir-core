@@ -828,6 +828,23 @@ describe('To fix — Fixing (§ 40.1, MOTIR-10309)', () => {
     expect(within(fixLine('M-21')).getByText('motir fix M-21')).toBeTruthy();
   });
 
+  it('keeps the command beside the tag while another pull request is red (MOTIR-13112)', () => {
+    render(
+      list([
+        stuck(
+          'M-26',
+          'ci_failed',
+          detail({ check: 'lint', fixing: true, repairableWhileFixing: true, total: 2 }),
+        ),
+      ]),
+    );
+    const line = fixLine('M-26');
+    expect(line.getAttribute('data-fixing')).toBe('true');
+    expect(line.querySelector('[data-to-fix-fixing]')).toBeTruthy();
+    expect(within(line).getByText('motir fix M-26')).toBeTruthy();
+    expect(screen.queryByTestId('workbench-fix-checks-running-M-26')).toBeNull();
+  });
+
   it('a running hosted repair keeps its own line over Fixing', () => {
     const row = stuck(
       'M-22',

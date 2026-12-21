@@ -526,7 +526,7 @@ describe('Fixing — a red build, a quick green at the new head first (Bug MOTIR
 });
 
 describe('Fixing — several pull requests', () => {
-  it('any red member means not Fixing; with none red and one running at a newer head, Fixing', async () => {
+  it('one running at a newer head is Fixing, whether another member is red or green (MOTIR-13112)', async () => {
     const s = await makeScenario('fixing-two@example.com');
     const { item, heads } = await card(s, 'two prs', [211, 212]);
     await check(s, 211, 'sha-a', 'vitest', 'failure');
@@ -538,7 +538,7 @@ describe('Fixing — several pull requests', () => {
     // A fix pushed to the second; the first is still red.
     await push(s, 212, heads[212]!, 'sha-b');
 
-    expect(await stored(item.id)).toMatchObject({ fixReason: 'ci_failed', fixing: false });
+    expect(await stored(item.id)).toMatchObject({ fixReason: 'ci_failed', fixing: true });
     // The running member keeps the head the reason was raised on: its push is still a push.
     expect((await stored(item.id)).raisedHeads).toEqual({ [one]: 'sha-a', [two]: 'sha-a' });
 
@@ -565,14 +565,14 @@ describe('Fixing — a standing Request changes', () => {
     return { item, headRef: heads[number]! };
   }
 
-  it('at In Review: CI re-running at the reviewed head is not Fixing; a push that moves it is', async () => {
+  it('at In Review: Fixing while CI runs, at the reviewed head and after a push that moves it', async () => {
     const s = await makeScenario('fixing-review@example.com');
     const { item, headRef } = await sentBack(s, 221);
 
     await check(s, 221, 'sha-a', 'vitest', null);
     expect(await stored(item.id)).toMatchObject({
       fixReason: 'changes_requested',
-      fixing: false,
+      fixing: true,
     });
 
     await push(s, 221, headRef, 'sha-b');
