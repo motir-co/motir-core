@@ -170,6 +170,28 @@ export const runningAt = (commit: string, startedAt = '2026-11-22T10:00:01.000Z'
   });
 
 /**
+ * A MAINTENANCE job of the repository — a `release`, an `ingest_scip_upload`, … —
+ * as the service shows it in `inProgressJob`: it names no commit and no ref
+ * (motir-codegraph `docs/api-contract.md` § `inProgressJob`). Production keeps one
+ * queued on a busy repository for days (MOTIR-13074).
+ */
+export const maintenanceAt = (
+  kind = 'release',
+  state: 'queued' | 'running' = 'queued',
+): StatusAnswer =>
+  statusAnswer({
+    inProgressJob: {
+      jobId: randomUUID(),
+      kind,
+      commit: null,
+      ref: null,
+      state,
+      enqueuedAt: '2026-11-20T10:00:00.000Z',
+      startedAt: state === 'running' ? '2026-11-20T10:00:01.000Z' : null,
+    },
+  });
+
+/**
  * The last failure, at `commit`. `when` defaults to a minute after the moment the
  * answer is built, so a failure staged before a run reads as that run's own: a run
  * counts a failure only when it came after its handoff.

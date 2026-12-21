@@ -188,3 +188,25 @@ At 390px the rail collapses to the shipped mobile pane; tables scroll inside
 their card and the key name and status stay in the first two columns. The dark
 board wraps the populated page in `data-theme="dark"` with the same axes; every
 ink used here clears AA on every dark surface.
+
+## AMENDMENT — A revoked key leaves the key list (MOTIR-13083)
+
+Amends **Key list** and **Revoke confirmation** above (`api-keys.mock.html` P14
+Rows and P15 After success), which kept a revoked key's row and read **Revoked**.
+The delta is drawn in **`api-keys--revoked-key-hidden.mock.html`** (D1, D2),
+composed from the same shipped `Card`, `Pill` and `EmptyState` markup as P14.
+
+- **A revoked key has no row.** The row is removed as soon as the revoke succeeds,
+  with no manual reload (the list is re-read; D1). A key that was revoked earlier,
+  or from the website at gateway.motir.co, is absent the next time the page loads.
+  A failed revoke leaves the row and shows the existing rose alert in the dialog.
+- **Status is Active or Expired.** There is no **Revoked** pill in the key list.
+  **Expired** rows stay, marked Expired, and offer no action.
+- **Every key revoked** shows the existing empty state (D2): "No keys yet — Create
+  a key above to call models with your API balance."
+- **Usage does not change.** The data still carries revoked keys, so spend by a
+  revoked key stays in the totals and its row in **Spend per key** keeps its name
+  and its **Revoked** mark (P16). Only the list component hides them.
+- Elements and tokens are those of P14; nothing new is drawn.
+- The key-list status text `Revoked` is removed from the catalogue; the usage
+  table's own **Revoked** mark is a different string and stays.

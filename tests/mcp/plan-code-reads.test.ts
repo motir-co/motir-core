@@ -230,6 +230,29 @@ describe('report_plan_step codeReads → get_plan_code_reads', () => {
     expect(bad.isError).toBe(true);
   });
 
+  it('the append door accepts a cut read_file’s flag and the read-back returns it (MOTIR-13063)', async () => {
+    const fx = await makeWorkItemFixture();
+    const client = await connectClient(fx.ctx);
+    const planId = await generatingPlan(client, fx);
+    const sent = await call(client, REPORT_PLAN_STEP_TOOL_NAME, {
+      planId,
+      sessionKey: 'author-3',
+      codeReads: [
+        { ...fileRead, lines: 244, cut: true },
+        { ...fileRead, lines: 12 },
+      ],
+    });
+    expect(sent.isError, textOf(sent)).toBeFalsy();
+
+    const back = await call(client, GET_PLAN_CODE_READS_TOOL_NAME, { planId });
+    const page = back.structuredContent as unknown as PlanCodeReadPageDto;
+    expect(page.reads.map((r) => [r.lines, r.cut])).toEqual([
+      [244, true],
+      [12, null],
+    ]);
+    expect(textOf(back)).toContain('(244 lines shown, read cut)');
+  });
+
   it('narrows to one session and pages with afterSeq until nextAfterSeq is null', async () => {
     const fx = await makeWorkItemFixture();
     const client = await connectClient(fx.ctx);

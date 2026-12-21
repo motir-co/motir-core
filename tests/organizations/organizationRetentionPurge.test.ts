@@ -70,6 +70,7 @@ async function makeTombstone(erasedAt: Date) {
   const summary = await organizationErasureSweepService.runDue(new Date(), {
     offboardGit: async () => ({}),
     offboardAi: async () => ({ erased: true }),
+    offboardGateway: async () => ({}),
     markClosing: async () => ({}),
     deleteWorkspace: (input) => workspacesService.deleteWorkspaceForOrganizationErasure(input),
     notifyErased: (input) => organizationDeletionNotifier.notifyErased(input),

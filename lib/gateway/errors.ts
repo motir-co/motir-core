@@ -109,3 +109,38 @@ export class GatewaySelfServeKeyUnavailableError extends GatewaySelfServeKeyErro
 
 /** The input was refused before anything was sent. */
 export class GatewaySelfServeKeyInvalidInputError extends GatewaySelfServeKeyError {}
+
+// --- The organization erasure API (MOTIR-13062) ---
+//
+// A fifth family, distinct from the key ones ON PURPOSE: erasure has its own
+// secret and its own refusals (`org_usage_undelivered` above all, which means
+// "retry, nothing changed"). The meanings are the same:
+//
+//   - `GatewayOrgErasureConfigError` — THIS deployment has `MOTIR_GATEWAY_URL` but
+//     no `MOTIR_ORG_ERASURE_SECRET`. Nothing was sent.
+//   - `GatewayOrgErasureRefusedError` — the gateway ANSWERED and said no: a 4xx
+//     (`org_usage_undelivered` is a 409), or a 503 carrying its own JSON refusal.
+//   - `GatewayOrgErasureUnavailableError` — unreachable, timed out, any other 5xx,
+//     or an answer that is not the contract's shape. Retrying may help.
+
+export abstract class GatewayOrgErasureError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = new.target.name;
+  }
+}
+
+export class GatewayOrgErasureConfigError extends GatewayOrgErasureError {}
+
+export class GatewayOrgErasureRefusedError extends GatewayOrgErasureError {
+  constructor(
+    readonly status: number,
+    /** The gateway's own error code, e.g. `org_usage_undelivered`, or `unknown`. */
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export class GatewayOrgErasureUnavailableError extends GatewayOrgErasureError {}

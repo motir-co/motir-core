@@ -8393,10 +8393,15 @@ model PlanCodeRead {
   commits    Json
   /// The result's own outcome code: `found`, `ok`, `not_found`, `too_large`, …
   outcome    String
-  /// Lines returned by a read, when it returned any.
+  /// Lines returned by a read, when it returned any. For a CUT `read_file` (MOTIR-13063)
+  /// this is the lines the model was SHOWN, counted after the cap — not the range asked for.
   lines      Int?
   /// Matches a search returned, when it is a search.
   hits       Int?
+  /// TRUE when the read was cut at the cap (MOTIR-13063): `lines` is what the model saw, from
+  /// `startLine` (or 1), not the whole file or range. NULL for an uncut read, for any other
+  /// tool, and for a row written before the field — "not said", never a guessed `false`.
+  cut        Boolean?
   /// A short refusal or failure detail, capped; never content.
   detail     String?
   createdAt  DateTime @default(now()) @map("created_at")
@@ -14518,6 +14523,7 @@ enum OrganizationErasureStep {
   git
   workspaces
   ai
+  gateway
   tombstone
 
   @@map("organization_erasure_step")
