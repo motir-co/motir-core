@@ -8192,6 +8192,27 @@
       "importTitle": "Masz już projekt?",
       "importProject": "Importuj projekt"
     },
+    "choice": {
+      "build": "Zbuduj od razu",
+      "plan": "Stwórz plan",
+      "pending": {
+        "announce": "Zapisywanie Twojego wyboru…"
+      },
+      "error": {
+        "record": "Nie udało się zapisać Twojego wyboru. Nic się nie zmieniło.",
+        "retry": "Spróbuj ponownie"
+      },
+      "blocked": {
+        "noCredit": {
+          "heading": "Opcja „Zbuduj od razu” jest teraz niedostępna",
+          "body": "Nie masz kredytów na „Zbuduj od razu”. Nadal możesz wybrać „Stwórz plan”."
+        },
+        "exhausted": {
+          "heading": "Twój budżet został wyczerpany",
+          "body": "Opcja „Zbuduj od razu” wymaga budżetu, którego już nie masz. Nadal możesz wybrać „Stwórz plan”."
+        }
+      }
+    },
     "import": {
       "title": "Importuj istniejący projekt",
       "body": "Łączenie repozytorium i import pracy z Jira, Linear lub Plane pojawi się wkrótce. Na razie możesz rozpocząć nowy projekt od swojego pomysłu.",

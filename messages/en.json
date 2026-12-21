@@ -8189,6 +8189,27 @@
       "importTitle": "Already have a project?",
       "importProject": "Import project"
     },
+    "choice": {
+      "build": "Build it directly",
+      "plan": "Make a plan",
+      "pending": {
+        "announce": "Saving your choice…"
+      },
+      "error": {
+        "record": "We couldn't save your choice. Nothing has changed.",
+        "retry": "Try again"
+      },
+      "blocked": {
+        "noCredit": {
+          "heading": "You can't build it directly right now",
+          "body": "There's no credit available for a direct build. You can still make a plan."
+        },
+        "exhausted": {
+          "heading": "Your budget is used up",
+          "body": "Building directly needs budget you don't have left. You can still make a plan."
+        }
+      }
+    },
     "import": {
       "title": "Import an existing project",
       "body": "Connecting a repository and importing your work from Jira, Linear or Plane is coming soon. For now, you can start a new project from your idea.",

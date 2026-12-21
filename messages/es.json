@@ -8192,6 +8192,27 @@
       "importTitle": "¿Ya tienes un proyecto?",
       "importProject": "Importar proyecto"
     },
+    "choice": {
+      "build": "Construir directamente",
+      "plan": "Hacer un plan",
+      "pending": {
+        "announce": "Guardando tu elección…"
+      },
+      "error": {
+        "record": "No pudimos guardar tu elección. No ha cambiado nada.",
+        "retry": "Intentarlo de nuevo"
+      },
+      "blocked": {
+        "noCredit": {
+          "heading": "Ahora mismo no puedes elegir “Construir directamente”",
+          "body": "No hay crédito disponible para “Construir directamente”. Aún puedes elegir “Hacer un plan”."
+        },
+        "exhausted": {
+          "heading": "Has agotado tu presupuesto",
+          "body": "“Construir directamente” necesita un presupuesto que ya no te queda. Aún puedes elegir “Hacer un plan”."
+        }
+      }
+    },
     "import": {
       "title": "Importar un proyecto existente",
       "body": "Pronto podrás conectar un repositorio e importar tu trabajo desde Jira, Linear o Plane. Por ahora, puedes empezar un proyecto nuevo a partir de tu idea.",
