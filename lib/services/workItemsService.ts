@@ -2883,7 +2883,11 @@ export const workItemsService = {
       // Set where the references are rewritten below; read by the post-commit
       // repository-set completion re-check (MOTIR-9235).
       let repoRefsChanged = false;
-      const locked = await workItemRepository.lockById(id, tx);
+      // `lockForEdit`, not `lockById` (MOTIR-13136): FOR NO KEY UPDATE still queues a
+      // second edit of THIS row but does not block the foreign-key check of a link
+      // another save inserts onto it, which is what deadlocked two saves whose texts
+      // mention each other.
+      const locked = await workItemRepository.lockForEdit(id, tx);
       if (!locked) throw new WorkItemNotFoundError(id);
       const current = await workItemRepository.findById(id, tx);
       if (!current) throw new WorkItemNotFoundError(id);
