@@ -209,6 +209,19 @@ export default defineConfig({
         'src/client.ts': { functions: 90, lines: 90 },
         'src/help.ts': { functions: 90, lines: 90 },
 
+        // Story MOTIR-8361 · MOTIR-13148 — the starter-extension library: the
+        // reader of a copy's EXTENSION_POINTS.md and the refusal decision the
+        // generator's writes pass through. Named on the way in, for the reason
+        // stated above: this is the code that decides what may reach a commit.
+        'src/generation/starterExtensions/errors.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/starterExtensions/extensionPoints.ts': {
+          branches: 90,
+          functions: 90,
+          lines: 90,
+        },
+        'src/generation/starterExtensions/glob.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/starterExtensions/pathGuard.ts': { branches: 90, functions: 90, lines: 90 },
+
         // UNGATED, deliberately — each is proven end-to-end instead, by the
         // story suite that runs the real binary (`tests/cli/cli-story.test.ts`):
         //   • src/index.ts   — the bin entrypoint: `process.exit` + the
