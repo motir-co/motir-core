@@ -230,3 +230,21 @@ describe('outstandingReconsent', () => {
     expect(outstandingReconsent([doc({ slug: 'terms', version: '1.0.0' })], [])).toHaveLength(1);
   });
 });
+
+describe('an api-terms manifest entry holds no reader at re-consent (MOTIR-12485)', () => {
+  it('is outside the re-consent set', () => {
+    expect(RECONSENT_DOCUMENT_SLUGS).not.toContain('api-terms');
+    expect(isReconsentDocument('api-terms')).toBe(false);
+  });
+
+  it('leaves a reader who accepted terms, privacy and acceptable-use with nothing outstanding', () => {
+    const documents = [
+      doc({ slug: 'terms' }),
+      doc({ slug: 'privacy' }),
+      doc({ slug: 'acceptable-use' }),
+      doc({ slug: 'api-terms', version: '3.0.0' }),
+    ];
+    const accepted = ['terms', 'privacy', 'acceptable-use'].map((slug) => held(slug, '1.0.0'));
+    expect(outstandingReconsent(documents, accepted)).toEqual([]);
+  });
+});

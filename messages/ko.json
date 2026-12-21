@@ -7736,12 +7736,18 @@
       "tiers": {
         "standard": {
           "useCase": "Motir AI 플래너로 프로젝트를 계획하세요.",
-          "features": ["프로젝트를 상세하게 계획", "크레딧 매월 갱신 · 언제든 충전"]
+          "features": [
+            "프로젝트를 상세하게 계획",
+            "크레딧 매월 갱신 · 언제든 충전"
+          ]
         },
         "pro": {
           "useCase": "Standard에 더해, 계획용 더 강력한 모델.",
           "prev": "Standard",
-          "features": ["계획에 더 강력한 모델 사용", "작업 유형별로 계획 모델 전환"]
+          "features": [
+            "계획에 더 강력한 모델 사용",
+            "작업 유형별로 계획 모델 전환"
+          ]
         },
         "max": {
           "useCase": "Pro에 더해, 계획된 작업을 에이전트에 넘길 여유.",
@@ -19473,6 +19479,9 @@
     "eyebrow": "조직 · 결제",
     "title": "API 키",
     "lead": "API 잔액을 구매하고, 직접 작성한 코드용 키를 만들고, 각 키와 모델이 얼마를 쓰는지 확인하세요.",
+    "termsNotice": "키를 만들면 <terms>Motir 모델 API 약관</terms>에 동의하는 것으로 간주됩니다.",
+    "termsLink": "모델 API 약관",
+    "developerPageLink": "개발자 페이지",
     "forbidden": {
       "title": "API 키에 접근할 수 없습니다",
       "description": "API 잔액 구매와 키 관리는 조직 소유자와 관리자만 할 수 있습니다. 필요하면 소유자나 관리자에게 요청하세요."

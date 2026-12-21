@@ -67,3 +67,18 @@ export function docsIndexUrl(): string | null {
   }
   return configured;
 }
+
+/** The path of the developer page under the documentation root (MOTIR-12485). */
+export const MODEL_API_DOCS_PATH = 'model-api';
+
+/**
+ * Where the model API developer page lives — the configured docs root plus
+ * `/model-api`, with exactly one slash between them whether or not the root ends
+ * in one — or `null` when the docs root is unset or refused (`docsIndexUrl`), so
+ * the link is absent rather than dead.
+ */
+export function modelApiDocsUrl(): string | null {
+  const root = docsIndexUrl();
+  if (!root) return null;
+  return `${root.replace(/\/+$/, '')}/${MODEL_API_DOCS_PATH}`;
+}

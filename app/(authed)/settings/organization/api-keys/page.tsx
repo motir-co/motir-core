@@ -5,6 +5,8 @@ import { getTranslations } from 'next-intl/server';
 import { Lock } from 'lucide-react';
 import { getSession } from '@/lib/auth';
 import { isCloudBilling } from '@/lib/billing/availability';
+import { modelApiTermsUrl } from '@/lib/legal/links';
+import { modelApiDocsUrl } from '@/lib/docs/links';
 import { orgCan } from '@/lib/organizations/capabilities';
 import { resolveActiveOrganizationForPane } from '@/lib/workspaces/tierDisclosure.server';
 import { buttonVariants } from '@/components/ui/Button';
@@ -94,6 +96,8 @@ export default async function OrganizationApiKeysPage({
           organizationId={current.organization.id}
           actorUserId={session.user.id}
           purchasesLimit={purchasesLimitFrom(query[PURCHASES_PARAM])}
+          termsUrl={modelApiTermsUrl()}
+          developerUrl={modelApiDocsUrl()}
         />
       </Suspense>
     </div>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DOCS_URL_ENV, docsIndexUrl } from '@/lib/docs/links';
+import { DOCS_URL_ENV, docsIndexUrl, modelApiDocsUrl } from '@/lib/docs/links';
 
 // WHERE THE RAIL'S `Docs` ROW POINTS (MOTIR-4167).
 //
@@ -70,5 +70,28 @@ describe('docsIndexUrl — configured, absent, or refused', () => {
     vi.stubEnv(DOCS_URL_ENV, 'https://motir.co/docs');
     docsIndexUrl();
     expect(error).not.toHaveBeenCalled();
+  });
+});
+
+describe('modelApiDocsUrl — the developer page under the docs root (MOTIR-12485)', () => {
+  it.each([
+    ['a root with no trailing slash', 'https://motir.co/docs'],
+    ['a root with one trailing slash', 'https://motir.co/docs/'],
+    ['a root with several trailing slashes', 'https://motir.co/docs///'],
+  ])('puts exactly one slash before model-api for %s', (_label, root) => {
+    vi.stubEnv(DOCS_URL_ENV, root);
+    expect(modelApiDocsUrl()).toBe('https://motir.co/docs/model-api');
+  });
+
+  it('answers null when the docs root is unset', () => {
+    vi.stubEnv(DOCS_URL_ENV, undefined);
+    expect(modelApiDocsUrl()).toBeNull();
+  });
+
+  it('answers null — and logs — when the docs root is relative, never a dead link', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv(DOCS_URL_ENV, '/docs');
+    expect(modelApiDocsUrl()).toBeNull();
+    expect(error).toHaveBeenCalledTimes(1);
   });
 });

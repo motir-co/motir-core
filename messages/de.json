@@ -19479,6 +19479,9 @@
     "eyebrow": "Organisation · Abrechnung",
     "title": "API-Schlüssel",
     "lead": "API-Guthaben kaufen, Schlüssel für den eigenen Code erstellen und sehen, was jeder Schlüssel und jedes Modell verbraucht.",
+    "termsNotice": "Mit dem Erstellen eines Schlüssels stimmen Sie den <terms>Motir-Nutzungsbedingungen für die Modell-API</terms> zu.",
+    "termsLink": "Nutzungsbedingungen der Modell-API",
+    "developerPageLink": "Entwicklerseite",
     "forbidden": {
       "title": "Sie haben keinen Zugriff auf API-Schlüssel",
       "description": "Nur Inhaber und Admins der Organisation können API-Guthaben kaufen und Schlüssel verwalten. Wenden Sie sich an einen Inhaber oder Admin, wenn Sie einen benötigen."
