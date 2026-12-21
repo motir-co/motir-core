@@ -11,6 +11,7 @@ import type {
   WorkItemRevisionDto,
   WorkItemTypeDto,
 } from '@/lib/dto/workItems';
+import type { LatestRefusalDTO } from '@/lib/dto/approvalGate';
 import type { CommentsPageDTO } from '@/lib/dto/comments';
 import type { WorkItemTodoDto } from '@/lib/dto/workItemTodos';
 import type { PlanItemPatch, PlanStatusDto } from '@/lib/dto/plans';
@@ -218,14 +219,29 @@ export interface AiTodoFields {
   todos: AiTodoDto[];
 }
 
+/**
+ * The sent-back half of the get-item read (MOTIR-13085): the work item's LATEST
+ * REFUSAL — `approvalGatesService.latestRefusalFor`'s answer, the very read the
+ * MCP's `get_work_item` and the dispatched prompt make — or null. Present on every
+ * item (never absent), so a planner can tell "nobody sent this back" (null) from a
+ * reader that predates the field (absent on the wire, which motir-ai renders as
+ * "not reported"). Null when the item's latest DECIDED gate is not
+ * `changes_requested`: a later approval supersedes the refusal.
+ */
+export interface AiRefusalFields {
+  latestRefusal: LatestRefusalDTO | null;
+}
+
 export interface GetItemResponse {
   // `decision` — a decision's deciding gate (MOTIR-5958, MOTIR-10146), null otherwise.
   // `inFlightCode` / `mergedRepos` — the card's unmerged code (MOTIR-6618).
   // `todos` — the card's to-do steps in list order, `[]` when none (MOTIR-10316).
+  // `latestRefusal` — why a person sent the card back, or null (MOTIR-13085).
   item: AiWorkItemDto & {
     decision: AiDecisionBlock | null;
   } & AiInFlightCodeFields &
-    AiTodoFields;
+    AiTodoFields &
+    AiRefusalFields;
   comments?: CommentsPageDTO;
   history?: WorkItemHistoryPage;
   /**

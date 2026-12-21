@@ -119,6 +119,7 @@ export function toFixDetailDto(
     affected: count(d.affected),
     total: count(d.total),
     fixing: d.fixing === true,
+    ...(d.repairableWhileFixing === true ? { repairableWhileFixing: true as const } : {}),
     raisedHeads: raisedHeads(d.raisedHeads),
   };
 }
