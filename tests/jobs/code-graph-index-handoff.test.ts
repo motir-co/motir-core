@@ -202,6 +202,7 @@ describe('system.code-graph-index hands a first_index off and settles on the pub
       'index-ai-plan',
       'index-head-v1',
       'index-handoff-v1',
+      'index-baseline-v1',
       'cancel-offboarding',
       'derive-first-audit',
       'maintain-scip-upload-credential',
@@ -665,6 +666,126 @@ describe('the run settles on the HANDED commit', () => {
     });
   });
 
+  describe('a compaction re-publishes the commit that was already indexed (MOTIR-13145)', () => {
+    const HANDED_AT = new Date('2026-11-22T10:00:00.000Z');
+    const OLD_PUBLISHED = '2026-11-22T09:00:00.000Z';
+    const NEWER = 'f00d'.padEnd(40, '4');
+    const handed = { commitSha: HANDOFF_HEAD, handedAt: HANDED_AT.toISOString() };
+    const republished = { commit: HANDOFF_OLDER, publishedAt: '2026-11-22T10:04:30.000Z' };
+
+    it('settledOutcome: the commit indexed at the handoff, re-published later, is never what supersedes', () => {
+      const status = statusAnswer({ state: 'indexed', indexedCommit: republished }) as never;
+      expect(settledOutcome(status, { ...handed, indexedAtHandoff: HANDOFF_OLDER })).toEqual({
+        kind: 'pending',
+      });
+      // Without a baseline the rule is unchanged: a later publish settles superseded.
+      expect(settledOutcome(status, handed)).toEqual({
+        kind: 'superseded',
+        publishedCommit: HANDOFF_OLDER,
+      });
+      // A repository that was not indexed at the handoff has no old commit to exclude.
+      expect(settledOutcome(status, { ...handed, indexedAtHandoff: null })).toEqual({
+        kind: 'superseded',
+        publishedCommit: HANDOFF_OLDER,
+      });
+    });
+
+    it('settledOutcome: a DIFFERENT newer commit still supersedes with a baseline known', () => {
+      const status = statusAnswer({
+        state: 'indexed',
+        indexedCommit: { commit: NEWER, publishedAt: '2026-11-22T10:05:00.000Z' },
+      }) as never;
+      expect(settledOutcome(status, { ...handed, indexedAtHandoff: HANDOFF_OLDER })).toEqual({
+        kind: 'superseded',
+        publishedCommit: NEWER,
+      });
+    });
+
+    it('keeps the run pending through the compaction, then settles when the handed push publishes', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: HANDED_AT });
+      const driver = await passDriver(codeGraphRefresh, 'handoff-compaction-republish');
+      handoffWorld.statuses = [
+        statusAnswer({
+          state: 'indexed',
+          indexedCommit: { commit: HANDOFF_OLDER, publishedAt: OLD_PUBLISHED },
+          inProgressJob: (maintenanceAt() as { inProgressJob: unknown }).inProgressJob,
+        }),
+      ];
+      expect(await driver.pass()).toEqual({ kind: 'deferred' });
+      expect(driver.memo.get('index-baseline-v1')).toEqual({ known: true, commit: HANDOFF_OLDER });
+
+      // The compaction publishes the OLD commit again, after the handoff.
+      vi.setSystemTime(new Date(HANDED_AT.getTime() + 5 * 60_000));
+      handoffWorld.statuses = [
+        statusAnswer({
+          state: 'indexed',
+          indexedCommit: republished,
+          inProgressJob: (queuedAt(HANDOFF_HEAD) as { inProgressJob: unknown }).inProgressJob,
+        }),
+      ];
+      expect(await driver.pass()).toEqual({ kind: 'deferred' });
+      expect((await repoRow()).indexingRunId).not.toBeNull();
+
+      // Compaction ran with no job of the handed commit shown at all: still pending.
+      handoffWorld.statuses = [
+        statusAnswer({ state: 'indexed', indexedCommit: republished, inProgressJob: null }),
+      ];
+      expect(await driver.pass()).toEqual({ kind: 'deferred' });
+
+      vi.setSystemTime(new Date(HANDED_AT.getTime() + 8 * 60_000));
+      handoffWorld.statuses = [publishedAt(HANDOFF_HEAD, '2026-11-22T10:07:00.000Z')];
+      const done = await driver.pass();
+      expect(done).toMatchObject({ kind: 'done', result: { indexed: true } });
+      expect((done as { result: object }).result).not.toHaveProperty('supersededBy');
+      const row = await repoRow();
+      expect(row.indexedHeadSha).toBe(HANDOFF_HEAD);
+      expect(row.indexingRunId).toBeNull();
+    });
+
+    it('a handed push overtaken by a newer commit settles superseded by it', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: HANDED_AT });
+      const driver = await passDriver(codeGraphRefresh, 'handoff-compaction-overtaken');
+      handoffWorld.statuses = [
+        statusAnswer({
+          state: 'indexed',
+          indexedCommit: { commit: HANDOFF_OLDER, publishedAt: OLD_PUBLISHED },
+          inProgressJob: (maintenanceAt() as { inProgressJob: unknown }).inProgressJob,
+        }),
+      ];
+      expect(await driver.pass()).toEqual({ kind: 'deferred' });
+
+      vi.setSystemTime(new Date(HANDED_AT.getTime() + 5 * 60_000));
+      handoffWorld.statuses = [publishedAt(NEWER, '2026-11-22T10:04:00.000Z')];
+      expect(await driver.pass()).toMatchObject({
+        kind: 'done',
+        result: { indexed: true, supersededBy: NEWER },
+      });
+      expect((await repoRow()).indexedHeadSha).toBe(NEWER);
+    });
+
+    it('a first status that already shows a publish after the handoff leaves the baseline unknown', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: HANDED_AT });
+      const driver = await passDriver(codeGraphRefresh, 'handoff-baseline-unknown');
+      handoffWorld.statuses = [
+        publishedAt(NEWER, new Date(HANDED_AT.getTime() + 1000).toISOString()),
+      ];
+      // Unknown baseline: the rule without one applies, so the overtaker is accepted.
+      expect(await driver.pass()).toMatchObject({
+        kind: 'done',
+        result: { indexed: true, supersededBy: NEWER },
+      });
+      expect(driver.memo.get('index-baseline-v1')).toEqual({ known: false, commit: null });
+    });
+
+    it('a repository nothing was indexed at records a known null baseline', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: HANDED_AT });
+      const driver = await passDriver(codeGraphIndex, 'handoff-baseline-none');
+      handoffWorld.statuses = [queuedAt(HANDOFF_HEAD)];
+      expect(await driver.pass()).toEqual({ kind: 'deferred' });
+      expect(driver.memo.get('index-baseline-v1')).toEqual({ known: true, commit: null });
+    });
+  });
+
   it('reads the status less often once the wait is longer than the deadline', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-22T10:00:00.000Z') });
     handoffWorld.statuses = [queuedAt(HANDOFF_HEAD)];
@@ -763,6 +884,7 @@ describe('system.code-graph-index watching a resumed first index', () => {
     expect(run.stepIds).toContain('index-resume-watch-v1');
     expect(run.stepIds).not.toContain('index-head-v1');
     expect(run.stepIds).not.toContain('index-handoff-v1');
+    expect(run.stepIds).not.toContain('index-baseline-v1');
     expect((await repoRow()).indexedHeadSha).toBe(HANDOFF_HEAD);
   });
 
