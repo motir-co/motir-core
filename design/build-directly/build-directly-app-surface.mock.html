@@ -386,9 +386,6 @@
         .h-\(--height-btn-sm\) {
           height: var(--height-btn-sm);
         }
-        .h-\(--height-control-28\) {
-          height: var(--height-control-28);
-        }
         .h-2 {
           height: calc(var(--spacing) * 2);
         }
@@ -427,9 +424,6 @@
         }
         .w-12 {
           width: calc(var(--spacing) * 12);
-        }
-        .w-24 {
-          width: calc(var(--spacing) * 24);
         }
         .w-32 {
           width: calc(var(--spacing) * 32);
@@ -533,14 +527,8 @@
         .gap-8 {
           gap: calc(var(--spacing) * 8);
         }
-        .gap-x-3 {
-          column-gap: calc(var(--spacing) * 3);
-        }
         .gap-x-10 {
           column-gap: calc(var(--spacing) * 10);
-        }
-        .gap-y-2 {
-          row-gap: calc(var(--spacing) * 2);
         }
         .gap-y-3 {
           row-gap: calc(var(--spacing) * 3);
@@ -578,10 +566,6 @@
         .border-\[1\.5px\] {
           border-style: var(--tw-border-style);
           border-width: 1.5px;
-        }
-        .border-t {
-          border-top-style: var(--tw-border-style);
-          border-top-width: 1px;
         }
         .border-r {
           border-right-style: var(--tw-border-style);
@@ -634,9 +618,6 @@
         .bg-\(--el-page-bg\) {
           background-color: var(--el-page-bg);
         }
-        .bg-\(--el-privacy-private\) {
-          background-color: var(--el-privacy-private);
-        }
         .bg-\(--el-surface\) {
           background-color: var(--el-surface);
         }
@@ -648,9 +629,6 @@
         }
         .bg-\(--el-tint-rose\) {
           background-color: var(--el-tint-rose);
-        }
-        .bg-\(--el-tint-sky\) {
-          background-color: var(--el-tint-sky);
         }
         .bg-\(--el-warning\) {
           background-color: var(--el-warning);
@@ -691,9 +669,6 @@
         .px-\(--spacing-chip-x\) {
           padding-inline: var(--spacing-chip-x);
         }
-        .px-\(--spacing-control-x-6\) {
-          padding-inline: var(--spacing-control-x-6);
-        }
         .px-\(--spacing-control-x-8\) {
           padding-inline: var(--spacing-control-x-8);
         }
@@ -723,6 +698,9 @@
         }
         .py-3 {
           padding-block: calc(var(--spacing) * 3);
+        }
+        .pt-3 {
+          padding-top: calc(var(--spacing) * 3);
         }
         .pr-3 {
           padding-right: calc(var(--spacing) * 3);
@@ -2072,19 +2050,6 @@
           left: 1px;
           right: 1px;
           bottom: 0;
-          height: 0;
-          pointer-events: none;
-          outline: 1px solid var(--el-border-strong);
-          filter: url(#hd-rough);
-        }
-      }
-      @scope ([data-style='hand-drawn-indie']) to ([data-style]) {
-        [data-surface] .border-t:not(.border)::after {
-          content: '';
-          position: absolute;
-          left: 1px;
-          right: 1px;
-          top: 0;
           height: 0;
           pointer-events: none;
           outline: 1px solid var(--el-border-strong);
@@ -6566,10 +6531,9 @@
             <div class="flex flex-col gap-4">
               <p class="mb-3 max-w-[56rem] text-sm text-(--el-text-secondary)">
                 The App row gains the App surface control, Manage app, beside the unchanged Open app
-                page control. Each is the row’s own link; the row is not one big link, and each
+                control. Each is the row’s own link; the row is not one big link, and each
                 accessible name carries the app’s name. Manage app opens the app’s own surface; Open
-                app page opens the built app’s page, which now shows the running app alone (panel
-                13).
+                app opens the built app’s page, which now shows the running app alone (panel 13).
               </p>
               <div class="flex flex-col items-stretch gap-3 lg:flex-row">
                 <div
@@ -6770,9 +6734,9 @@
                                       type="button"
                                       data-variant="secondary"
                                       class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) border border-(--el-button-border) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                                      aria-label="Open app page for Expense approvals"
+                                      aria-label="Open app for Expense approvals"
                                     >
-                                      <span>Open app page</span>
+                                      <span>Open app</span>
                                     </button></span
                                   >
                                 </li>
@@ -6830,7 +6794,7 @@
                     >3</span
                   >
                   <div class="text-sm font-semibold text-(--el-text)">
-                    Open app page → the built app’s page
+                    Open app → the built app’s page
                   </div>
                   <div class="text-xs text-(--el-text-secondary)">
                     The running app alone, with no band, no credit and no places.
@@ -7039,12 +7003,9 @@
           </div>
         </div>
       </section>
-      <section
-        class="flex flex-col gap-3"
-        aria-label="3 · Surface · internal tool — regular project, the label’s disclosure open, no expiry"
-      >
+      <section class="flex flex-col gap-3" aria-label="3 · Surface · regular project, no expiry">
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          3 · Surface · internal tool — regular project, the label’s disclosure open, no expiry
+          3 · Surface · regular project, no expiry
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -7235,41 +7196,7 @@
                       aria-label="App details"
                       class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                     >
-                      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                        <span
-                          class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
-                          >Internal tool</span
-                        ><button
-                          type="button"
-                          aria-expanded="true"
-                          class="flex h-(--height-control-28) items-center gap-1 rounded-(--radius-control) px-(--spacing-control-x-6) text-xs text-(--el-link) hover:text-(--el-link-pressed)"
-                        >
-                          What “Internal tool” means<svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="24"
-                            height="24"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            class="lucide lucide-chevron-up size-3.5"
-                            aria-hidden="true"
-                          >
-                            <path d="m18 15-6-6-6 6"></path>
-                          </svg>
-                        </button>
-                      </div>
-                      <p
-                        class="border-t border-(--el-border-soft) bg-(--el-surface-soft) px-6 py-3 text-sm text-(--el-text)"
-                      >
-                        Kept by your team and changed by asking. Only members of this project can
-                        open it unless you open it up. It never expires.
-                      </p>
-                      <div
-                        class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-1"
-                      >
+                      <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-1">
                         <div class="flex min-w-0 flex-col gap-1.5">
                           <div class="flex items-center justify-between gap-3 text-sm">
                             <span
@@ -7344,10 +7271,10 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="4 · Surface · MVP with an expiry (built by someone not signed in) — build-directly project"
+        aria-label="4 · Surface · with an expiry (built by someone not signed in) — build-directly project"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          4 · Surface · MVP with an expiry (built by someone not signed in) — build-directly project
+          4 · Surface · with an expiry (built by someone not signed in) — build-directly project
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -7433,35 +7360,7 @@
                       aria-label="App details"
                       class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                     >
-                      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                        <span
-                          class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-privacy-private) text-(--el-text-strong) border-transparent"
-                          >MVP</span
-                        ><button
-                          type="button"
-                          aria-expanded="false"
-                          class="flex h-(--height-control-28) items-center gap-1 rounded-(--radius-control) px-(--spacing-control-x-6) text-xs text-(--el-link) hover:text-(--el-link-pressed)"
-                        >
-                          What “MVP” means<svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="24"
-                            height="24"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            class="lucide lucide-chevron-down size-3.5"
-                            aria-hidden="true"
-                          >
-                            <path d="m6 9 6 6 6-6"></path>
-                          </svg>
-                        </button>
-                      </div>
-                      <div
-                        class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-2"
-                      >
+                      <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-2">
                         <div class="flex min-w-0 flex-col gap-1.5">
                           <div class="flex items-center justify-between gap-3 text-sm">
                             <span
@@ -7570,10 +7469,10 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="5 · Surface · MVP built by a free person (expiry), and by a paying person or a member (no expiry element at all)"
+        aria-label="5 · Surface · built by a free person (expiry), and by a paying person or a member (no expiry element at all)"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          5 · Surface · MVP built by a free person (expiry), and by a paying person or a member (no
+          5 · Surface · built by a free person (expiry), and by a paying person or a member (no
           expiry element at all)
         </h2>
         <div
@@ -7772,35 +7671,7 @@
                           aria-label="App details"
                           class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                         >
-                          <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                            <span
-                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-privacy-private) text-(--el-text-strong) border-transparent"
-                              >MVP</span
-                            ><button
-                              type="button"
-                              aria-expanded="false"
-                              class="flex h-(--height-control-28) items-center gap-1 rounded-(--radius-control) px-(--spacing-control-x-6) text-xs text-(--el-link) hover:text-(--el-link-pressed)"
-                            >
-                              What “MVP” means<svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                class="lucide lucide-chevron-down size-3.5"
-                                aria-hidden="true"
-                              >
-                                <path d="m6 9 6 6 6-6"></path>
-                              </svg>
-                            </button>
-                          </div>
-                          <div
-                            class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-2"
-                          >
+                          <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-2">
                             <div class="flex min-w-0 flex-col gap-1.5">
                               <div class="flex items-center justify-between gap-3 text-sm">
                                 <span
@@ -8098,35 +7969,7 @@
                           aria-label="App details"
                           class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                         >
-                          <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                            <span
-                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-privacy-private) text-(--el-text-strong) border-transparent"
-                              >MVP</span
-                            ><button
-                              type="button"
-                              aria-expanded="false"
-                              class="flex h-(--height-control-28) items-center gap-1 rounded-(--radius-control) px-(--spacing-control-x-6) text-xs text-(--el-link) hover:text-(--el-link-pressed)"
-                            >
-                              What “MVP” means<svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                class="lucide lucide-chevron-down size-3.5"
-                                aria-hidden="true"
-                              >
-                                <path d="m6 9 6 6 6-6"></path>
-                              </svg>
-                            </button>
-                          </div>
-                          <div
-                            class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-1"
-                          >
+                          <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-1">
                             <div class="flex min-w-0 flex-col gap-1.5">
                               <div class="flex items-center justify-between gap-3 text-sm">
                                 <span
@@ -8205,10 +8048,10 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="6 · Surface · starting — the use case is not yet recorded: no label, none guessed"
+        aria-label="6 · Surface · starting — the app is still being set up"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          6 · Surface · starting — the use case is not yet recorded: no label, none guessed
+          6 · Surface · starting — the app is still being set up
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -8294,14 +8137,10 @@
                       aria-label="App details"
                       class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                     >
-                      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                        <span class="text-xs text-(--el-text-secondary)"
-                          >The app is still being set up.</span
-                        >
-                      </div>
-                      <div
-                        class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-1"
-                      >
+                      <p class="px-6 pt-3 text-xs text-(--el-text-secondary)">
+                        The app is still being set up.
+                      </p>
+                      <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-1">
                         <div class="flex min-w-0 flex-col gap-1.5">
                           <div class="flex items-center justify-between gap-3 text-sm">
                             <span
@@ -8577,35 +8416,7 @@
                           aria-label="App details"
                           class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                         >
-                          <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                            <span
-                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
-                              >Internal tool</span
-                            ><button
-                              type="button"
-                              aria-expanded="false"
-                              class="flex h-(--height-control-28) items-center gap-1 rounded-(--radius-control) px-(--spacing-control-x-6) text-xs text-(--el-link) hover:text-(--el-link-pressed)"
-                            >
-                              What “Internal tool” means<svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                class="lucide lucide-chevron-down size-3.5"
-                                aria-hidden="true"
-                              >
-                                <path d="m6 9 6 6 6-6"></path>
-                              </svg>
-                            </button>
-                          </div>
-                          <div
-                            class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-1"
-                          >
+                          <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-1">
                             <div class="flex min-w-0 flex-col gap-1.5">
                               <div class="flex items-center justify-between gap-3 text-sm">
                                 <span
@@ -8893,35 +8704,7 @@
                           aria-label="App details"
                           class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                         >
-                          <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                            <span
-                              class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-privacy-private) text-(--el-text-strong) border-transparent"
-                              >MVP</span
-                            ><button
-                              type="button"
-                              aria-expanded="false"
-                              class="flex h-(--height-control-28) items-center gap-1 rounded-(--radius-control) px-(--spacing-control-x-6) text-xs text-(--el-link) hover:text-(--el-link-pressed)"
-                            >
-                              What “MVP” means<svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                class="lucide lucide-chevron-down size-3.5"
-                                aria-hidden="true"
-                              >
-                                <path d="m6 9 6 6 6-6"></path>
-                              </svg>
-                            </button>
-                          </div>
-                          <div
-                            class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-2"
-                          >
+                          <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-2">
                             <div class="flex min-w-0 flex-col gap-1.5">
                               <div class="flex items-center justify-between gap-3 text-sm">
                                 <span
@@ -9152,14 +8935,7 @@
                       aria-label="App details"
                       class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                     >
-                      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                        <span
-                          class="block h-4 w-24 rounded-(--radius-control) bg-(--el-muted)"
-                        ></span>
-                      </div>
-                      <div
-                        class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-1"
-                      >
+                      <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-1">
                         <div aria-busy="true" class="flex flex-col gap-2">
                           <span class="h-4 w-32 rounded-(--radius-control) bg-(--el-muted)"></span
                           ><span class="h-2 w-full rounded-(--radius-badge) bg-(--el-muted)"></span>
@@ -9855,35 +9631,7 @@
                         aria-label="App details"
                         class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                       >
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                          <span
-                            class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-privacy-private) text-(--el-text-strong) border-transparent"
-                            >MVP</span
-                          ><button
-                            type="button"
-                            aria-expanded="false"
-                            class="flex h-(--height-control-28) items-center gap-1 rounded-(--radius-control) px-(--spacing-control-x-6) text-xs text-(--el-link) hover:text-(--el-link-pressed)"
-                          >
-                            What “MVP” means<svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="24"
-                              height="24"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="2"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              class="lucide lucide-chevron-down size-3.5"
-                              aria-hidden="true"
-                            >
-                              <path d="m6 9 6 6 6-6"></path>
-                            </svg>
-                          </button>
-                        </div>
-                        <div
-                          class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-1"
-                        >
+                        <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-1">
                           <div class="flex min-w-0 flex-col gap-1.5">
                             <div class="flex items-center justify-between gap-3 text-sm">
                               <span
@@ -10074,10 +9822,10 @@
           <div>
             <div class="flex flex-col gap-3">
               <p class="mb-3 max-w-[56rem] text-sm text-(--el-text-secondary)">
-                No header band: no use-case label, no disclosure, no app name, no address chip. No
-                credit block, no expiry block, no reserved slot and no place. No control or link
-                leads to any of the four places. What remains is the page frame and the app frame
-                with the app’s address, Reload and Open in a new tab.
+                No header band: no label, no app name, no address chip. No credit block, no expiry
+                block, no reserved slot and no place. No control or link leads to any of the four
+                places. What remains is the page frame and the app frame with the app’s address,
+                Reload and Open in a new tab.
               </p>
               <div
                 class="flex w-full flex-col overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg)"
@@ -10500,10 +10248,10 @@
       </section>
       <section
         class="flex flex-col gap-3"
-        aria-label="15 · 中文 · 页面 · 免费用户构建的 MVP（带到期），常规项目，说明已展开"
+        aria-label="15 · 中文 · 页面 · 免费用户构建（带到期），常规项目"
       >
         <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
-          15 · 中文 · 页面 · 免费用户构建的 MVP（带到期），常规项目，说明已展开
+          15 · 中文 · 页面 · 免费用户构建（带到期），常规项目
         </h2>
         <div
           class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
@@ -10692,40 +10440,7 @@
                       aria-label="应用详情"
                       class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                     >
-                      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                        <span
-                          class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-privacy-private) text-(--el-text-strong) border-transparent"
-                          >MVP</span
-                        ><button
-                          type="button"
-                          aria-expanded="true"
-                          class="flex h-(--height-control-28) items-center gap-1 rounded-(--radius-control) px-(--spacing-control-x-6) text-xs text-(--el-link) hover:text-(--el-link-pressed)"
-                        >
-                          “MVP”是什么意思<svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="24"
-                            height="24"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            class="lucide lucide-chevron-up size-3.5"
-                            aria-hidden="true"
-                          >
-                            <path d="m18 15-6-6-6 6"></path>
-                          </svg>
-                        </button>
-                      </div>
-                      <p
-                        class="border-t border-(--el-border-soft) bg-(--el-surface-soft) px-6 py-3 text-sm text-(--el-text)"
-                      >
-                        用来展示或验证想法的第一个版本。不生成测试，流水线关闭。可以转为有计划的项目。
-                      </p>
-                      <div
-                        class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-2"
-                      >
+                      <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-2">
                         <div class="flex min-w-0 flex-col gap-1.5">
                           <div class="flex items-center justify-between gap-3 text-sm">
                             <span
@@ -11040,9 +10755,9 @@
                                     type="button"
                                     data-variant="secondary"
                                     class="inline-flex items-center justify-center gap-2 font-sans font-medium whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 bg-transparent text-(--el-text) border border-(--el-button-border) hover:bg-(--el-surface) h-(--height-btn-sm) px-3 text-xs"
-                                    aria-label="打开报销审批的应用页"
+                                    aria-label="打开报销审批应用"
                                   >
-                                    <span>打开应用页</span>
+                                    <span>打开应用</span>
                                   </button></span
                                 >
                               </li>
@@ -11693,14 +11408,7 @@
                         aria-label="应用详情"
                         class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                       >
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                          <span
-                            class="block h-4 w-24 rounded-(--radius-control) bg-(--el-muted)"
-                          ></span>
-                        </div>
-                        <div
-                          class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-1"
-                        >
+                        <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-1">
                           <div aria-busy="true" class="flex flex-col gap-2">
                             <span class="h-4 w-32 rounded-(--radius-control) bg-(--el-muted)"></span
                             ><span
@@ -12281,12 +11989,8 @@
                         aria-label="应用详情"
                         class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                       >
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                          <span class="text-xs text-(--el-text-secondary)">应用仍在设置中。</span>
-                        </div>
-                        <div
-                          class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-1"
-                        >
+                        <p class="px-6 pt-3 text-xs text-(--el-text-secondary)">应用仍在设置中。</p>
+                        <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-1">
                           <div class="flex min-w-0 flex-col gap-1.5">
                             <div class="flex items-center justify-between gap-3 text-sm">
                               <span
@@ -12538,35 +12242,7 @@
                         aria-label="应用详情"
                         class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                       >
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                          <span
-                            class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
-                            >内部工具</span
-                          ><button
-                            type="button"
-                            aria-expanded="false"
-                            class="flex h-(--height-control-28) items-center gap-1 rounded-(--radius-control) px-(--spacing-control-x-6) text-xs text-(--el-link) hover:text-(--el-link-pressed)"
-                          >
-                            “内部工具”是什么意思<svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="24"
-                              height="24"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="2"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              class="lucide lucide-chevron-down size-3.5"
-                              aria-hidden="true"
-                            >
-                              <path d="m6 9 6 6 6-6"></path>
-                            </svg>
-                          </button>
-                        </div>
-                        <div
-                          class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-1"
-                        >
+                        <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-1">
                           <div class="flex min-w-0 flex-col gap-1.5">
                             <div class="flex items-center justify-between gap-3 text-sm">
                               <span
@@ -12842,35 +12518,7 @@
                         aria-label="应用详情"
                         class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                       >
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                          <span
-                            class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-privacy-private) text-(--el-text-strong) border-transparent"
-                            >MVP</span
-                          ><button
-                            type="button"
-                            aria-expanded="false"
-                            class="flex h-(--height-control-28) items-center gap-1 rounded-(--radius-control) px-(--spacing-control-x-6) text-xs text-(--el-link) hover:text-(--el-link-pressed)"
-                          >
-                            “MVP”是什么意思<svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="24"
-                              height="24"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="2"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              class="lucide lucide-chevron-down size-3.5"
-                              aria-hidden="true"
-                            >
-                              <path d="m6 9 6 6 6-6"></path>
-                            </svg>
-                          </button>
-                        </div>
-                        <div
-                          class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-2"
-                        >
+                        <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-2">
                           <div class="flex min-w-0 flex-col gap-1.5">
                             <div class="flex items-center justify-between gap-3 text-sm">
                               <span
@@ -13066,35 +12714,7 @@
                         aria-label="应用详情"
                         class="overflow-hidden rounded-(--radius-card) border border-(--el-border) bg-(--el-card) shadow-(--shadow-card)"
                       >
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-                          <span
-                            class="inline-flex items-center gap-1 rounded-(--radius-badge) px-(--spacing-chip-x) py-(--spacing-chip-y) font-sans text-xs font-medium border bg-(--el-tint-sky) text-(--el-text-strong) border-transparent"
-                            >内部工具</span
-                          ><button
-                            type="button"
-                            aria-expanded="false"
-                            class="flex h-(--height-control-28) items-center gap-1 rounded-(--radius-control) px-(--spacing-control-x-6) text-xs text-(--el-link) hover:text-(--el-link-pressed)"
-                          >
-                            “内部工具”是什么意思<svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="24"
-                              height="24"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="2"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              class="lucide lucide-chevron-down size-3.5"
-                              aria-hidden="true"
-                            >
-                              <path d="m6 9 6 6 6-6"></path>
-                            </svg>
-                          </button>
-                        </div>
-                        <div
-                          class="grid gap-x-10 gap-y-3 border-t border-(--el-border-soft) px-6 py-3 grid-cols-1"
-                        >
+                        <div class="grid gap-x-10 gap-y-3 px-6 py-3 grid-cols-1">
                           <div class="flex min-w-0 flex-col gap-1.5">
                             <div class="flex items-center justify-between gap-3 text-sm">
                               <span
