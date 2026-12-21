@@ -2,7 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from './_helpers/acceptance-video';
 import { adminDb, db, resetDatabase } from './_helpers/db-reset';
 import { POST_AUTH_LANDING, signUp } from './_helpers/shell-session';
-import { isLandedWorkbenchUrl } from './workbench-landing';
+import { isLandedWorkbenchUrl } from './_helpers/workbench-landing';
 import { actionWrite } from './_helpers/authoritative-signal';
 import {
   assertNoRawKeys,
