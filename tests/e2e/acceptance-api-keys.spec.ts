@@ -96,7 +96,7 @@ const CHAPTERS = [
   'Step 5 · A key named laptop: the secret is shown once with a copy button, and is on no page afterwards',
   'Step 6 · A key named ci with an expiry, a $2.00 quota and one allowlisted model: the gateway receives those limits',
   'Step 7 · The usage view over a date range shows spend per key and per model',
-  'Step 8 · Revoking laptop asks first, then sends the revoke for that key and shows it revoked',
+  'Step 8 · Revoking laptop asks first, then sends the revoke for that key and the key leaves the list',
   'Step 9 · A mint refused at the key cap shows the gateway’s reason and no secret',
 ] as const;
 
@@ -454,7 +454,8 @@ test('An org owner buys API balance, mints keys, reads usage and revokes a key f
     expect(asked('DELETE', GATEWAY_KEYS)).toHaveLength(0);
     await dialog.getByRole('button', { name: TK.keys.revoke.confirm }).click();
     await expect.poll(() => asked('DELETE', `${GATEWAY_KEYS}/${laptopId}`).length).toBe(1);
-    await expect(keyRow(page, 'laptop')).toContainText(TK.keys.list.status.revoked);
+    // The revoked key leaves the list (MOTIR-13083); the other key stays and is still active.
+    await expect(keyRow(page, 'laptop')).toHaveCount(0);
     await expect(keyRow(page, 'ci')).toContainText(TK.keys.list.status.active);
     expect(asked('DELETE', `${GATEWAY_KEYS}/${ciId}`)).toHaveLength(0);
     await beat();
