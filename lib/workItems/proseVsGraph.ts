@@ -313,8 +313,36 @@ const POST_MERGE_PHRASE_MATCHERS: ReadonlyArray<{ phrase: string; re: RegExp }> 
     phrase,
     // `\s+` between words so a criterion that wraps a line still matches; `\b`
     // at both ends so `on main` does not fire inside `companion maintainer`.
-    re: new RegExp(`\\b${phrase.split(' ').join('\\s+')}\\b`, 'i'),
+    // Global so {@link matchesPostMergePhrase} can look at EVERY occurrence: a
+    // design `the published` must not hide a genuine one later on the same line.
+    re: new RegExp(`\\b${phrase.split(' ').join('\\s+')}\\b`, 'gi'),
   }));
+
+/**
+ * The words AFTER `the published` that make it a DESIGN reference — "matches the
+ * published design result of <blocker>" — rather than something THIS work item
+ * publishes once it has merged (MOTIR-13087). A design a finished blocker
+ * published exists before the work starts, so the criterion is satisfiable inside
+ * the pull request. `the published package installs` / `the published image` /
+ * `the published page` stay post-merge: a merge is what publishes those.
+ *
+ * Tested against the text just AFTER the match. Only `the published` is exempted.
+ */
+const PUBLISHED_DESIGN_AFTER_RE = /^[\s,;:.]*(?:design|mock)(?:s|ups?)?\b/i;
+
+/** Whether `text` carries `phrase` as a POST-MERGE tell — a published design excluded. */
+function matchesPostMergePhrase(text: string, phrase: string, re: RegExp): boolean {
+  re.lastIndex = 0;
+  for (const m of text.matchAll(re)) {
+    if (
+      phrase === 'the published' &&
+      PUBLISHED_DESIGN_AFTER_RE.test(text.slice(m.index + m[0].length))
+    )
+      continue;
+    return true;
+  }
+  return false;
+}
 
 /** A criterion line: a top-level `-`/`*`/`+` or `1.`/`1)` bullet, unindented. */
 const CRITERION_BULLET_RE = /^(?:[-*+]|\d+[.)])\s+/;
@@ -373,7 +401,7 @@ export function firstPostMergeCriterion(md: string | null | undefined): PostMerg
     if (criterionIndex === 0) continue;
     const text = raw.replace(INLINE_MARKUP_RE, '');
     for (const { phrase, re } of POST_MERGE_PHRASE_MATCHERS) {
-      if (re.test(text)) return { phrase, criterionIndex };
+      if (matchesPostMergePhrase(text, phrase, re)) return { phrase, criterionIndex };
     }
   }
   return null;

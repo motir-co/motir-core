@@ -312,6 +312,27 @@ describe('firstPostMergeCriterion — gate 14, ORDERING axis', () => {
     expect(firstPostMergeCriterion(md)).toEqual({ phrase: 'the published', criterionIndex: 2 });
   });
 
+  it('does NOT fire on `the published` followed by a design — a blocker already published it (MOTIR-13087)', () => {
+    for (const criterion of [
+      'the step matches the published design result of the design it waits on',
+      'the layout follows the published design card',
+      'the panel is drawn as in the published mock',
+    ]) {
+      expect(firstPostMergeCriterion(withCriteria('a test passes', criterion))).toBeNull();
+    }
+  });
+
+  it('STILL fires on `the published` for what a merge publishes, and on a genuine one after a design', () => {
+    expect(
+      firstPostMergeCriterion(withCriteria('a test passes', 'the published package installs')),
+    ).toEqual({ phrase: 'the published', criterionIndex: 2 });
+    expect(
+      firstPostMergeCriterion(
+        withCriteria('it matches the published design, and the published image is pulled'),
+      ),
+    ).toEqual({ phrase: 'the published', criterionIndex: 1 });
+  });
+
   it('DEGRADES to nothing when the body has no acceptance-criteria heading', () => {
     // The inversion of the reference scan's fallback, and deliberate: the
     // phrases are legitimate in a narrative and are a defect only in a criterion.
