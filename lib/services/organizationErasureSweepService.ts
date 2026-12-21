@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { OrganizationErasureStep } from '@/generated/prisma/client';
 import { isMotirAiConfigured } from '@/lib/ai/availability';
+import { eraseGatewayOrganization, isGatewayConfigured } from '@/lib/gateway/orgErasureClient';
 import { markOrgClosing, offboardOrg } from '@/lib/ai/motirAiClient';
 import { withOrgServiceWriteContext } from '@/lib/organizations/context';
 import { organizationDeletionRequestRepository } from '@/lib/repositories/organizationDeletionRequestRepository';
@@ -31,6 +32,12 @@ import { withSystemContext } from '@/lib/workspaces/context';
 //                `CiContainer*` rows) cascade away here, as §7 decides.
 //   ai         — motir-ai offboards the tenant to its billing tombstone. BEFORE
 //                ours, so the org id still resolves there.
+//   gateway    — motir-gateway forgets the org: its keys are deleted, its per-call
+//                log rows lose the org, key id and key name (the rows stay, so
+//                the provider-bill totals do), and its delivered usage events go
+//                (MOTIR-13062). AFTER `ai`, because motir-ai must have taken the
+//                org's last usage events first: the gateway refuses (409) while
+//                one is undelivered, and the sweep retries.
 //   tombstone  — one transaction: capture the Owner and Admins for the erased
 //                notice, remove every membership, scrub the org (erased label,
 //                random slug, flags reset, `erasedAt`), and mark the request
@@ -71,6 +78,7 @@ export const ERASURE_STEPS: readonly OrganizationErasureStep[] = [
   'git',
   'workspaces',
   'ai',
+  'gateway',
   'tombstone',
 ];
 
@@ -89,6 +97,7 @@ export interface ErasureSweepDeps {
     actorUserId: string;
   }) => Promise<void>;
   offboardAi: (organizationId: string) => Promise<unknown>;
+  offboardGateway: (organizationId: string) => Promise<unknown>;
   markClosing: (organizationId: string, dueAt: Date) => Promise<unknown>;
   notifyErased: typeof organizationDeletionNotifier.notifyErased;
 }
@@ -103,6 +112,11 @@ const LIVE_DEPS: ErasureSweepDeps = {
   offboardGit: (id) => organizationGitOffboardingService.offboardGit(id),
   deleteWorkspace: (input) => workspacesService.deleteWorkspaceForOrganizationErasure(input),
   offboardAi: async (id) => (isMotirAiConfigured() ? offboardOrg(id) : { skipped: true }),
+  // The same rule for the gateway: a deployment with no `MOTIR_GATEWAY_URL` holds no
+  // gateway rows, so the step is skipped; one WITH a URL and no erasure secret fails
+  // the step, visibly, rather than reporting an org erased that the gateway still names.
+  offboardGateway: async (id) =>
+    isGatewayConfigured() ? eraseGatewayOrganization(id) : { skipped: true },
   markClosing: async (id, dueAt) =>
     isMotirAiConfigured() ? markOrgClosing(id, dueAt) : { skipped: true },
   notifyErased: (input) => organizationDeletionNotifier.notifyErased(input),
@@ -244,6 +258,10 @@ async function erase(
   if (todo('ai')) {
     await run('ai', () => deps.offboardAi(c.organizationId));
     await markStep(requestId, 'ai');
+  }
+  if (todo('gateway')) {
+    await run('gateway', () => deps.offboardGateway(c.organizationId));
+    await markStep(requestId, 'gateway');
   }
   if (todo('tombstone')) {
     let notice: Awaited<ReturnType<typeof writeTombstone>> | null = null;

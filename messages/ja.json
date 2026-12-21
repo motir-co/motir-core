@@ -19611,7 +19611,6 @@
         "colActions": "操作",
         "status": {
           "active": "有効",
-          "revoked": "無効化済み",
           "expired": "期限切れ"
         },
         "never": "なし",

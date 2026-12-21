@@ -128,13 +128,22 @@ export interface FixDetailDto {
    * The reason and every other field are the ones the card would hold without it, kept
    * so the row stays on To fix and names what was wrong; the surface draws the Fixing tag
    * beside it. Set while a `fix` run is ALIVE on the card (a claimed `motir fix`, a hosted
-   * or agent repair) — and, as the reconcile, when nothing is red and at least one open
-   * member is running at a head other than the one {@link FixDetailDto.raisedHeads}
-   * recorded for it (after the run closed, or for a push no tracked run made). Always
+   * or agent repair), and while CI has not decided on ANY open member, whatever the other
+   * members say (MOTIR-13112). When nothing is red, a running member at a head other than
+   * the one {@link FixDetailDto.raisedHeads} recorded for it is also what keeps the card on
+   * To fix (after the run closed, or for a push no tracked run made). Always
    * `false` on `run_died`. A row Fixing under a hosted repair still carries the hosted
    * line's data, and the surface decides which line wins.
    */
   fixing: boolean;
+  /**
+   * FIXING, AND STILL REPAIRABLE (MOTIR-13112): CI is running on one open member while the
+   * card still holds a reason `motir fix` would claim it for — another member is red, or a
+   * review's refusal stands at this head. The surfaces keep the repair on offer, and must not
+   * say the card clears when the running checks pass. Present only when true; absent when
+   * nothing is red (the claim refuses `ci_running`) and while a repair is live on the card.
+   */
+  repairableWhileFixing?: true;
   /**
    * The heads the reason was RAISED on — open pull request id (`GithubPullRequest.id`) to
    * its head sha at the derivation that stored it. What tells a pushed fix from a re-run

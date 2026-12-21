@@ -42,7 +42,7 @@ import {
   changesRequestedOf,
   deadRunReasonOf,
   fixingReasonOf,
-  outOfDateWhileFixing,
+  fixingWhileChecking,
   fixingWhileRepairing,
   priorWhileRepairing,
   pullRequestReasonOf,
@@ -114,6 +114,11 @@ import { queueFailureAnsweredByHead } from '@/lib/workItems/deliverySet';
 // holds Fixing between the run's close and CI's verdict, and sets it for a push no
 // tracked run made. A run's open and close recompute every card it covers
 // (`dispatchRunService.recomputeCovered`), which is what moves the tag at those moments.
+// ── …and so is ANY RUNNING CI on a card that holds a reason (Bug MOTIR-13112) ────
+// A card on To fix with CI running on one of its open pull requests is Fixing, even when
+// another one is red, conflicted or out of date: `raised` tags whatever reason it settles on
+// (`fixingWhileChecking`). It never decides WHETHER a card is on To fix — with nothing red
+// the moved-head rule above still does.
 // Which LINE a surface draws over the tag — the hosted repair's, a holder's — is still
 // the surface's call.
 //
@@ -287,11 +292,19 @@ export async function deriveFixReason(
   // A REPAIR IS LIVE on the card (MOTIR-10506): an open `fix` run the liveness rule still
   // reads as alive. A lapsed local run the reap has not closed yet is not one.
   const repairing = repairs.some((run) => isRunAlive(run, now));
-  const settled = (value: FixReasonValue): FixReasonValue =>
-    repairing ? fixingWhileRepairing(value) : value;
   // The predicate's own notion of an open member, so `total` counts what it counted.
   const open = deliveries.filter((d) => d.pullRequest.state === 'open' && !d.pullRequest.merged);
   const total = open.length;
+  // CI HAS NOT DECIDED on some open member (MOTIR-13112): any reason raised below is Fixing,
+  // whatever the other members say. A live repair wins over it — nobody else may claim the
+  // card, so no repair is offered beside the tag.
+  const checking = runningMembersOf(open).length > 0;
+  const settled = (value: FixReasonValue): FixReasonValue =>
+    repairing
+      ? fixingWhileRepairing(value)
+      : checking
+        ? fixingWhileChecking(value, verdict.ok)
+        : value;
   // ONE ENTRY PER PULL-REQUEST SET (§ 34.2): every card these open pull requests deliver,
   // stuck for a reason one push to them clears.
   const setKey = pullRequestFixGroupKey(
@@ -305,10 +318,13 @@ export async function deriveFixReason(
   // other, and re-stamping the pushed one's new head here would make that push read as
   // "no push" once its sibling turns green. Only a member that has reported raises its
   // own current head; a running one was not part of what went wrong at its new commit.
-  const priorDetail = toFixDetailDto(
+  const storedDetail = toFixDetailDto(
     (item.fixReason ?? null) as WorkItemFixReasonDto | null,
     item.fixDetail,
   );
+  // The prior is kept only where the predicate REFUSED the card, so no repair is on offer.
+  const priorDetail = storedDetail && { ...storedDetail };
+  delete priorDetail?.repairableWhileFixing;
   const priorHeads = item.fixReason === 'run_died' ? null : (priorDetail?.raisedHeads ?? null);
   const heads = raisedHeadsOf(
     open.map((d) => {
@@ -324,28 +340,7 @@ export async function deriveFixReason(
     // `acceptance_rerun` they are every open member, and when none is red the reason
     // is the reviewer's refusal the class exists for.
     const byMembers = pullRequestReasonOf(verdict.pullRequests, total);
-    if (byMembers) {
-      const value = raised(withFixGroupKey(byMembers, setKey));
-      // ⚠️ A BASE THAT MOVED WHILE A PUSHED FIX IS BEING CHECKED (Bug MOTIR-12501). A base
-      // that requires branches to be up to date reads the fix `behind` at its new head, and
-      // the predicate admits the card on the `ci` class for it — so the Fixing rule below,
-      // asked only on a refusal, was never reached and the tag vanished for the rest of the
-      // run. The out-of-date reason stays (the merge of the base is still owed) and keeps
-      // Fixing while the member's CI has not decided at a head the push moved.
-      const checking =
-        verdict.repairClass === 'ci'
-          ? outOfDateWhileFixing(
-              value,
-              verdict.pullRequests,
-              {
-                fixReason: (item.fixReason ?? null) as WorkItemFixReasonDto | null,
-                fixDetail: priorDetail,
-              },
-              runningMembersOf(open),
-            )
-          : null;
-      return checking ?? value;
-    }
+    if (byMembers) return raised(withFixGroupKey(byMembers, setKey));
     if (verdict.repairClass === 'acceptance_rerun' && verdict.acceptanceRefusal) {
       // The standing refusal the class was admitted on is the story's latest DECIDED
       // acceptance gate (`readStandingAcceptanceRefusal`) — read for WHO decided it.

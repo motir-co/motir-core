@@ -999,6 +999,12 @@ export interface PlanCodeReadDto {
   commits: { repo?: string; sha: string; dirty?: boolean }[];
   outcome: string;
   lines: number | null;
+  /**
+   * `true` when a `read_file` was cut at the cap (MOTIR-13063): `lines` is then the lines the model
+   * was shown, from `startLine` (or 1), not the range it asked for. `null` for an uncut read, any
+   * other tool, and a read recorded before the field existed.
+   */
+  cut: boolean | null;
   hits: number | null;
   detail: string | null;
   createdAt: string;

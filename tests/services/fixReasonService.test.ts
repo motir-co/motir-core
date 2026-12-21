@@ -18,7 +18,7 @@ import {
   fixingWhileRepairing,
   priorWhileRepairing,
   notePreviewOf,
-  outOfDateWhileFixing,
+  fixingWhileChecking,
   raisedHeadsOf,
   REVIEW_AGENT_REVIEWER_NAME,
   reviewerNameOf,
@@ -27,7 +27,6 @@ import {
   sentBackReviewRefOf,
   type AnsweredMember,
 } from '@/lib/workItems/fixReason';
-import type { RepairPullRequestDto } from '@/lib/dto/workItemRepair';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
 import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
 import { githubCheckRunRepository } from '@/lib/repositories/githubCheckRunRepository';
@@ -1440,7 +1439,7 @@ describe('Fixing — a pushed fix while its CI runs', () => {
       ['conflicted', 'conflicted', (id: string) => conflict(id)],
       ['queue-held', 'queue_failed', (id: string) => exitOn(id).then(() => undefined)],
     ] as const)(
-      'one running and the other %s reads the failure reason, not Fixing',
+      'one running and the other %s is Fixing on the failure reason, and still repairable (MOTIR-13112)',
       async (_label, reason, makeStuck) => {
         const fx = await makeWorkItemFixture();
         const { card, other } = await twoMembers(fx);
@@ -1448,14 +1447,49 @@ describe('Fixing — a pushed fix while its CI runs', () => {
 
         expect(await recompute(fx, card.id)).toMatchObject({
           fixReason: reason,
-          fixDetail: { fixing: false },
+          fixDetail: { fixing: true, repairableWhileFixing: true, affected: 1, total: 2 },
         });
+        // The tag moves no card: it is still listed, and `motir fix` still takes it.
+        expect(
+          await workItemRepairService.claimRepair(fx.projectId, card.identifier, fx.ctx),
+        ).toMatchObject({ outcome: 'claimed' });
       },
     );
+
+    it('loses the tag once nothing runs, and the repair offer once nothing is red (MOTIR-13112)', async () => {
+      const fx = await makeWorkItemFixture();
+      const { card, red, other } = await twoMembers(fx);
+      await adminDb.githubCheckRun.updateMany({
+        where: { pullRequestId: other.id },
+        data: { conclusion: 'failure' },
+      });
+      expect((await recompute(fx, card.id)).fixDetail).toMatchObject({
+        fixing: true,
+        repairableWhileFixing: true,
+      });
+
+      // The red sibling turns green while the pushed fix still runs: the claim refuses now.
+      await adminDb.githubCheckRun.updateMany({
+        where: { pullRequestId: other.id },
+        data: { conclusion: 'success' },
+      });
+      const waiting = await recompute(fx, card.id);
+      expect(waiting.fixDetail?.fixing).toBe(true);
+      expect(waiting.fixDetail).not.toHaveProperty('repairableWhileFixing');
+
+      // The fix comes back red: a plain failure again.
+      await adminDb.githubCheckRun.updateMany({
+        where: { pullRequestId: red.id, commitSha: PUSHED },
+        data: { conclusion: 'failure' },
+      });
+      const failed = await recompute(fx, card.id);
+      expect(failed).toMatchObject({ fixReason: 'ci_failed', fixDetail: { fixing: false } });
+      expect(failed.fixDetail).not.toHaveProperty('repairableWhileFixing');
+    });
   });
 
   describe('changes requested', () => {
-    it('at Implemented: a standing refusal at the unchanged head is not Fixing; a push makes it Fixing', async () => {
+    it('at Implemented: a standing refusal is Fixing while CI runs, at the reviewed head and after a push', async () => {
       const fx = await makeWorkItemFixture();
       const { card, repo, pr } = await cardWith(fx, 'implemented');
       await requestChanges(fx, card.id, versionOf(repo.name, pr.number));
@@ -1464,14 +1498,15 @@ describe('Fixing — a pushed fix while its CI runs', () => {
         fixDetail: { fixing: false, raisedHeads: { [pr.id]: HEAD } },
       });
 
-      // A re-run of the same commit: the refusal still stands — the review class, not Fixing.
+      // A re-run of the same commit: the refusal still stands, so the card is Fixing while it
+      // runs (MOTIR-13112) and `motir fix` still takes it.
       await adminDb.githubCheckRun.updateMany({
         where: { pullRequestId: pr.id },
         data: { conclusion: 'pending' },
       });
       expect(await recompute(fx, card.id)).toMatchObject({
         fixReason: 'changes_requested',
-        fixDetail: { fixing: false },
+        fixDetail: { fixing: true, repairableWhileFixing: true },
       });
 
       await ciStarts(pr.id);
@@ -2206,6 +2241,7 @@ describe('Fixing — the base moves while a pushed fix’s CI runs (Bug MOTIR-12
         check: null,
         base: pr.baseRef,
         fixing: true,
+        repairableWhileFixing: true,
         // Still the head the failure was raised on: the push it waits on has not decided.
         raisedHeads: { [pr.id]: HEAD },
       },
@@ -2280,7 +2316,7 @@ describe('Fixing — the base moves while a pushed fix’s CI runs (Bug MOTIR-12
     expect(await recompute(fx, card.id)).toEqual({ fixReason: null, fixDetail: null });
   });
 
-  it('out of date with no running CI at a moved head is unchanged — out_of_date, not Fixing', async () => {
+  it('out of date is Fixing only while CI runs, a re-run at the recorded head included', async () => {
     const fx = await makeWorkItemFixture();
     // Behind at the head, checks decided there: nothing was pushed.
     const made = await cardWith(fx, 'implemented');
@@ -2289,18 +2325,18 @@ describe('Fixing — the base moves while a pushed fix’s CI runs (Bug MOTIR-12
       fixReason: 'out_of_date',
       fixDetail: { fixing: false, raisedHeads: { [made.pr.id]: HEAD } },
     });
-    // CI re-running at the RECORDED head while behind: a re-run proves no push.
+    // CI re-running at the RECORDED head while behind: running CI is enough (MOTIR-13112).
     await adminDb.githubCheckRun.updateMany({
       where: { pullRequestId: made.pr.id },
       data: { conclusion: 'pending' },
     });
     expect(await recompute(fx, made.card.id)).toMatchObject({
       fixReason: 'out_of_date',
-      fixDetail: { fixing: false },
+      fixDetail: { fixing: true, repairableWhileFixing: true },
     });
   });
 
-  it('a card with nothing stored before the base moved is not Fixing — no fix was pushed', async () => {
+  it('a card with nothing stored before the base moved is Fixing while its CI runs', async () => {
     const fx = await makeWorkItemFixture();
     const made = await cardWith(fx, 'implemented');
     expect(await recompute(fx, made.card.id)).toEqual({ fixReason: null, fixDetail: null });
@@ -2310,18 +2346,18 @@ describe('Fixing — the base moves while a pushed fix’s CI runs (Bug MOTIR-12
 
     expect(await recompute(fx, made.card.id)).toMatchObject({
       fixReason: 'out_of_date',
-      fixDetail: { fixing: false, raisedHeads: { [made.pr.id]: PUSHED } },
+      fixDetail: { fixing: true, raisedHeads: { [made.pr.id]: PUSHED } },
     });
   });
 
-  it('a conflict at the running head is still raised as it was — not Fixing', async () => {
+  it('a conflict at the running head is raised as a conflict, Fixing while CI runs', async () => {
     const fx = await makeWorkItemFixture();
     const { card, pr } = await fixRunning(fx);
     await reads(pr.id, 'dirty', PUSHED);
 
     expect(await recompute(fx, card.id)).toMatchObject({
       fixReason: 'conflicted',
-      fixDetail: { fixing: false },
+      fixDetail: { fixing: true, repairableWhileFixing: true },
     });
   });
 
@@ -2350,21 +2386,8 @@ describe('Fixing — the base moves while a pushed fix’s CI runs (Bug MOTIR-12
     });
   });
 
-  it('the pure half: only an out-of-date-only hand-over with a moved running head is Fixing', () => {
-    const member = (over: Partial<RepairPullRequestDto>): RepairPullRequestDto => ({
-      conflicted: false,
-      outOfDate: true,
-      repo: 'acme/web',
-      number: 1,
-      url: 'https://github.com/acme/web/pull/1',
-      headRef: 'subtask/x',
-      baseRef: 'main',
-      ci: 'running',
-      failingChecks: [],
-      queueExit: null,
-      ...over,
-    });
-    const prior = {
+  it('the pure half: any held reason is Fixing, a dead run and nothing to fix never are', () => {
+    const value = {
       fixReason: 'ci_failed' as const,
       fixDetail: {
         groupKey: 'prs:abc',
@@ -2378,58 +2401,27 @@ describe('Fixing — the base moves while a pushed fix’s CI runs (Bug MOTIR-12
         reviewRef: null,
         ...NO_DEAD_RUN,
         affected: 1,
-        total: 1,
+        total: 2,
         fixing: false,
         raisedHeads: { pr1: HEAD },
       },
     };
-    const raised = {
-      fixReason: 'out_of_date' as const,
-      fixDetail: { ...prior.fixDetail, check: null, base: 'main', raisedHeads: { pr1: HEAD } },
-    };
-    const moved = [{ pullRequestId: 'pr1', headSha: PUSHED }];
-
-    expect(outOfDateWhileFixing(raised, [member({})], prior, moved)).toEqual({
-      fixReason: 'out_of_date',
-      fixDetail: { ...raised.fixDetail, fixing: true },
+    const refused = fixingWhileChecking(value, false);
+    expect(refused).toEqual({ ...value, fixDetail: { ...value.fixDetail, fixing: true } });
+    const claimable = fixingWhileChecking(value, true);
+    expect(claimable).toEqual({
+      ...value,
+      fixDetail: { ...value.fixDetail, fixing: true, repairableWhileFixing: true },
     });
-    // A red, conflicted or queue-held member is a verdict of its own.
-    const verdicts: Array<Partial<RepairPullRequestDto>> = [
-      { ci: 'failing' },
-      { conflicted: true },
-      {
-        queueExit: {
-          rawReason: 'CI_FAILURE',
-          disposition: 'failure',
-          exitedAt: '2026-12-02T20:00:00.000Z',
-          headSha: PUSHED,
-          failingCheckName: null,
-          failingCheckUrl: null,
-        },
-      },
-    ];
-    for (const over of verdicts) {
-      expect(outOfDateWhileFixing(raised, [member(over)], prior, moved)).toBeNull();
-    }
-    // A member out of date whose own CI has decided is not waiting on any check.
-    expect(outOfDateWhileFixing(raised, [member({ ci: 'passing' })], prior, moved)).toBeNull();
-    // No moved head, no recorded heads, no prior reason: no push to keep Fixing for.
-    expect(
-      outOfDateWhileFixing(raised, [member({})], prior, [{ pullRequestId: 'pr1', headSha: HEAD }]),
-    ).toBeNull();
-    expect(
-      outOfDateWhileFixing(
-        raised,
-        [member({})],
-        { ...prior, fixDetail: { ...prior.fixDetail, raisedHeads: null } },
-        moved,
-      ),
-    ).toBeNull();
-    expect(
-      outOfDateWhileFixing(raised, [member({})], { fixReason: null, fixDetail: null }, moved),
-    ).toBeNull();
-    // Nothing raised (no hand-over) stays nothing.
-    expect(outOfDateWhileFixing(raised, [], prior, moved)).toBeNull();
+    // The recompute writes when only the repair offer moved.
+    expect(sameFixReason(refused, claimable)).toBe(false);
+    expect(sameFixReason(claimable, refused)).toBe(false);
+    expect(sameFixReason(claimable, claimable)).toBe(true);
+
+    const died = { ...value, fixReason: 'run_died' as const };
+    expect(fixingWhileChecking(died, true)).toEqual(died);
+    const nothing = { fixReason: null, fixDetail: null };
+    expect(fixingWhileChecking(nothing, true)).toEqual(nothing);
   });
 });
 

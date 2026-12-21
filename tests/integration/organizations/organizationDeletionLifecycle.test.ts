@@ -112,6 +112,8 @@ function liveDeps(over: Partial<Record<keyof Deps, ReturnType<typeof vi.fn>>> = 
       workspacesService.deleteWorkspaceForOrganizationErasure(input),
     ),
     offboardAi: vi.fn((id: string) => offboardOrg(id)),
+    // The gateway is a separate service this lane does not run; its step is counted.
+    offboardGateway: vi.fn(async (_id: string): Promise<unknown> => ({})),
     markClosing: vi.fn((id: string, dueAt: Date) => markOrgClosing(id, dueAt)),
     notifyErased: vi.fn((input: Parameters<Deps['notifyErased']>[0]) =>
       organizationDeletionNotifier.notifyErased(input),

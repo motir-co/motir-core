@@ -12,6 +12,11 @@ import { RevokeKeyDialog } from './RevokeKeyDialog';
 // the organization holds, with its prefix — never a secret, which exists nowhere
 // after the mint — its status, dates, models and money.
 //
+// A REVOKED KEY IS NOT LISTED (MOTIR-13083): the revoke removes the row, and a key that
+// was revoked earlier — here or on gateway.motir.co — is absent on the next load. The
+// gateway still returns revoked keys because the usage tables name spend from them, so
+// the hiding is HERE and the data is untouched. An expired key stays, marked Expired.
+//
 // ⚠️ UNAVAILABLE IS NOT ZERO: when the usage read failed the DTO carries `null`
 // figures and the cells say "Unavailable"; a real `$0.00` is a real zero.
 
@@ -31,6 +36,7 @@ export async function KeyList({
   canRevoke: boolean;
 }) {
   const t = await getTranslations('apiKeys.keys.list');
+  const listed = keys.filter((k) => k.status !== 'revoked');
   const locale = await getLocale();
   const money = (micro: number | null) =>
     micro === null ? t('unavailable') : formatUsdCents(microUsdToNearestCents(micro), locale);
@@ -41,12 +47,12 @@ export async function KeyList({
       header={<h3 className="font-serif text-base font-semibold text-(--el-text)">{t('title')}</h3>}
     >
       <div className="flex flex-col gap-3">
-        {spendUnavailable && keys.length > 0 ? (
+        {spendUnavailable && listed.length > 0 ? (
           <Notice tone="yellow" role="status" testId="spend-unavailable">
             {t('spendUnavailable')}
           </Notice>
         ) : null}
-        {keys.length === 0 ? (
+        {listed.length === 0 ? (
           <EmptyState title={t('emptyTitle')} description={t('emptyDescription')} />
         ) : (
           <div className="overflow-x-auto">
@@ -85,11 +91,8 @@ export async function KeyList({
                 </tr>
               </thead>
               <tbody className="text-(--el-text)">
-                {keys.map((k) => {
-                  const status =
-                    k.status === 'active' || k.status === 'revoked' || k.status === 'expired'
-                      ? k.status
-                      : 'expired';
+                {listed.map((k) => {
+                  const status = k.status === 'active' ? 'active' : 'expired';
                   return (
                     <tr
                       key={k.keyId}
@@ -106,8 +109,6 @@ export async function KeyList({
                       <td className={TD}>
                         {status === 'active' ? (
                           <Pill severity="success">{t('status.active')}</Pill>
-                        ) : status === 'revoked' ? (
-                          <Pill severity="danger">{t('status.revoked')}</Pill>
                         ) : (
                           <Pill tone="neutral">{t('status.expired')}</Pill>
                         )}

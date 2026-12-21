@@ -19614,7 +19614,6 @@
         "colActions": "Akcje",
         "status": {
           "active": "Aktywny",
-          "revoked": "Unieważniony",
           "expired": "Wygasły"
         },
         "never": "Nigdy",
