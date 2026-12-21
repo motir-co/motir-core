@@ -188,7 +188,7 @@ export async function autoRelateWorkItemMentions(
   // other's uncommitted rows. A single global order makes every writer take the
   // same row locks in the same sequence — and sorting only within a pair would
   // not do, since three items that mention each other can still form a cycle.
-  const rows: Prisma.WorkItemLinkUncheckedCreateInput[] = [];
+  const rows: Parameters<typeof workItemLinkRepository.createManyIfAbsent>[0] = [];
   for (const target of items) {
     if (!browsableProjectIds.has(target.projectId)) continue;
     // Already linked in SOME kind/direction → leave it (the ADD-only gate).
