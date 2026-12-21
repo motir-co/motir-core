@@ -106,6 +106,13 @@ export function ProjectSwitcher({
     }
   }
 
+  // Skip (MOTIR-13110): close the question and open the shipped create-project modal,
+  // exactly as the row opened it before the question existed. Nothing is recorded.
+  function skipQuestion() {
+    setQuestionOpen(false);
+    setCreateOpen(true);
+  }
+
   // A refused build returns the person here with `?createProjectChoice=<id>`: reopen the
   // question with their idea and the refusal, then drop the parameter. The shell can mount
   // the switcher more than once; the read answers null for a record that is not the
@@ -281,6 +288,7 @@ export function ProjectSwitcher({
         onOpenChange={setQuestionOpen}
         initialIdea={reopen?.idea ?? ''}
         refusal={reopen?.refusal ?? null}
+        onSkip={skipQuestion}
       />
       <CreateProjectModal open={createOpen} onOpenChange={setCreateOpen} />
     </>

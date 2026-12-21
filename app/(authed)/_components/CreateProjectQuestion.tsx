@@ -27,6 +27,8 @@ export interface CreateProjectQuestionProps {
   initialIdea?: string;
   /** The refusal the question reopens with, shown beside Build it directly. */
   refusal?: ChoiceRefusal | null;
+  /** The skip control: close the question and open the shipped create-project modal. */
+  onSkip?: () => void;
 }
 
 function safeRecommendation(idea: string): ChoiceKind | null {
@@ -40,9 +42,11 @@ function safeRecommendation(idea: string): ChoiceKind | null {
 function QuestionBody({
   initialIdea,
   refusal,
+  onSkip,
 }: {
   initialIdea: string;
   refusal: ChoiceRefusal | null;
+  onSkip?: () => void;
 }) {
   const t = useTranslations('onboarding.createProjectQuestion');
   const [idea, setIdea] = useState(initialIdea);
@@ -69,6 +73,20 @@ function QuestionBody({
         size="md"
         disabled={!hasText}
       />
+      {onSkip ? (
+        // The Skip control: a plain client-side hand-off to the shipped create-project
+        // modal. It submits no form, calls no server action and records no choice, so it
+        // stays operable before any idea is typed and beside the Blocked notice.
+        <div className="border-t border-(--el-border-soft) pt-3 text-center">
+          <button
+            type="button"
+            onClick={onSkip}
+            className="rounded-(--radius-control) text-[15px] font-semibold text-(--el-text) underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color)"
+          >
+            {t('skip')}
+          </button>
+        </div>
+      ) : null}
     </Modal.Body>
   );
 }
@@ -78,13 +96,14 @@ export function CreateProjectQuestion({
   onOpenChange,
   initialIdea = '',
   refusal = null,
+  onSkip,
 }: CreateProjectQuestionProps) {
   const t = useTranslations('onboarding.createProjectQuestion');
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={t('prompt')} size="md">
       {/* Mounted only while open (Radix unmounts the content), so each opening starts
           from `initialIdea` without a reset effect. */}
-      <QuestionBody initialIdea={initialIdea} refusal={refusal} />
+      <QuestionBody initialIdea={initialIdea} refusal={refusal} onSkip={onSkip} />
     </Modal>
   );
 }
