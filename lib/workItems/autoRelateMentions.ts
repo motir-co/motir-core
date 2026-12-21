@@ -181,22 +181,48 @@ export async function autoRelateWorkItemMentions(
   const browsable = await projectAccessService.filterBrowsable(projects, ctx, tx);
   const browsableProjectIds = new Set(browsable.map((p) => p.id));
 
+  // Collect every row this save adds — forward AND reciprocal, for every target —
+  // and write them in ONE statement, sorted by (fromId, toId, kind) (MOTIR-13136).
+  // Two concurrent saves that mention each other insert the same pair of unique
+  // rows; one statement per link, in each save's own order, made them wait on each
+  // other's uncommitted rows. A single global order makes every writer take the
+  // same row locks in the same sequence — and sorting only within a pair would
+  // not do, since three items that mention each other can still form a cycle.
+  const rows: Prisma.WorkItemLinkUncheckedCreateInput[] = [];
   for (const target of items) {
     if (!browsableProjectIds.has(target.projectId)) continue;
     // Already linked in SOME kind/direction → leave it (the ADD-only gate).
     const existing = await workItemLinkRepository.findAnyBetween(source.id, target.id, tx);
     if (existing) continue;
-    await writeWorkItemLink(
+    const base = {
+      workspaceId: source.workspaceId,
+      createdById: ctx.userId,
+      source: 'mention' as const,
+      kind: 'relates_to' as const,
+    };
+    rows.push({ ...base, fromId: source.id, toId: target.id });
+    rows.push({ ...base, fromId: target.id, toId: source.id });
+  }
+  rows.sort((a, b) => compareIds(a.fromId, b.fromId) || compareIds(a.toId, b.toId));
+  const landed = await workItemLinkRepository.createManyIfAbsent(rows, tx);
+
+  // The `links.added` revision goes on the FROM item, only for a forward edge
+  // that actually landed — a concurrency-lost insert writes no phantom history.
+  for (const link of landed) {
+    if (link.fromId !== source.id) continue;
+    await workItemRevisionsService.recordRevision(
       {
-        workspaceId: source.workspaceId,
-        fromId: source.id,
-        toId: target.id,
-        kind: 'relates_to',
-        createdById: ctx.userId,
-        source: 'mention',
-        idempotent: true,
+        workItemId: source.id,
+        changedById: ctx.userId,
+        changeKind: 'updated',
+        diff: { links: { added: [{ toId: link.toId, kind: link.kind }] } },
       },
       tx,
     );
   }
+}
+
+/** Code-unit order — the same total order for every writer, whatever the locale. */
+function compareIds(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
