@@ -354,7 +354,14 @@ describe('ONE DOOR — a gate DECISION has exactly one writer (MOTIR-4796)', () 
       writes: 'superseded',
       // …and, since MOTIR-7109, archiving a card, which abandons the work exactly as a
       // move to Cancelled does but never reaches the status funnel.
-      callers: ['lib/approvalGates/withdrawOnArchive.ts', 'lib/services/workItemsService.ts'],
+      // …and, since MOTIR-13135, a plan approve that re-scopes a card, which replaces what
+      // the open questions asked about (`replanned`) through a system write that never
+      // reaches the status funnel either.
+      callers: [
+        'lib/approvalGates/withdrawOnArchive.ts',
+        'lib/approvalGates/withdrawOnRescope.ts',
+        'lib/services/workItemsService.ts',
+      ],
     },
     // Story MOTIR-6070 · MOTIR-6423 (`docs/decisions/design-refusal-verdict.md` §2): a
     // refusal that SENDS THE WORK BACK to To do withdraws the card's OTHER awaiting
