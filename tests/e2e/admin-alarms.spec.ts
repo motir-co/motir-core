@@ -22,7 +22,9 @@ test.describe.configure({ timeout: 120_000 });
 
 test.beforeEach(async () => {
   await resetDatabase();
-  await adminDb.$executeRawUnsafe('TRUNCATE TABLE "platform_alarm" CASCADE');
+  // A delete, not a truncate: the alarm tables are not the job tables the lane's
+  // worker contends on, and a truncate here would need the deadlock-retry door.
+  await adminDb.platformAlarm.deleteMany();
 });
 
 test.afterAll(async () => {
