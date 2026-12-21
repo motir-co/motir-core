@@ -19479,6 +19479,9 @@
     "eyebrow": "Organización · Facturación",
     "title": "Claves de API",
     "lead": "Compra saldo de API, crea claves para tu propio código y consulta lo que gasta cada clave y cada modelo.",
+    "termsNotice": "Al crear una clave, aceptas los <terms>términos de la API de modelos de Motir</terms>.",
+    "termsLink": "Términos de la API de modelos",
+    "developerPageLink": "Página para desarrolladores",
     "forbidden": {
       "title": "No tienes acceso a las claves de API",
       "description": "Solo los propietarios y administradores de la organización pueden comprar saldo de API y gestionar claves. Pide a un propietario o administrador que lo haga si lo necesitas."

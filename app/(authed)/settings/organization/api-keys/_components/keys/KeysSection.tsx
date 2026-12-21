@@ -22,9 +22,12 @@ import { MintKeyForm, type MintModelOption } from './MintKeyForm';
 export async function KeysSection({
   organizationId,
   actorUserId,
+  termsUrl = null,
 }: {
   organizationId: string;
   actorUserId: string;
+  /** The model API terms the mint form names, or null when none is configured. */
+  termsUrl?: string | null;
 }) {
   const t = await getTranslations('apiKeys.keys');
   const locale = await getLocale();
@@ -110,6 +113,7 @@ export async function KeysSection({
         modelsUnavailable={priceList === null}
         nameMaxLength={SELFSERVE_KEY_NAME_MAX_LENGTH}
         canMint
+        termsUrl={termsUrl}
       />
       <KeyList
         keys={keys.value.keys}

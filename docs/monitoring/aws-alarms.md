@@ -60,6 +60,43 @@ The targets these numbers implement:
   alarm: Fargate steal is spiky, and 3 of 5 fired on harmless spikes
   (MOTIR-10732).
 
+## Alarms also appear in the app
+
+CloudWatch sends a message when an alarm changes state and never again, so an
+alarm that stays on goes quiet after one email. motir-core therefore also receives
+the `motir-alarms` topic (MOTIR-13115), and the email stays as it was.
+
+- **The door.** SNS delivers each state change to `POST /api/alarms/webhook`. The
+  endpoint checks the topic against `ALARM_NOTIFICATION_TOPIC_ARN` and the SNS
+  signature, then records the change. A message from another topic is refused
+  (403), a bad signature is refused (401), and with the variable unset every
+  message is refused (500) and nothing else in the app changes. Subscribing the
+  topic to the endpoint is motir-infra's; until it is subscribed, nothing arrives.
+- **The record.** Each time an alarm goes to ALARM motir-core opens an episode with
+  its name, the state reason CloudWatch gave, and the time CloudWatch changed the
+  state; the return to OK closes it with an end time. An alarm that fires again is
+  a new episode, so the table is the history. Messages are applied by the time
+  CloudWatch gave them, not the time they arrived, so a message delivered twice
+  records once and an older message arriving late neither reopens an ended alarm
+  nor closes a firing one. An alarm already on when the subscription was made
+  appears at its next state change: motir-core does not read CloudWatch itself.
+- **Who is told.** Every platform staff member, whatever their platform role, gets
+  one in-app notification per alarm. It says _started_ when the alarm goes on,
+  _still on_ as a reminder, and _ended_ when it returns to OK, and each of those
+  makes it unread again. A person who is not staff never receives one, and someone
+  removed from staff can no longer read them.
+- **Reminders.** `system.platform-alarm-reminder` runs every 5 minutes. For each
+  alarm still on whose last notification, reminder or start, is at least 4 hours
+  old, it notifies staff again and stamps the alarm's last-reminded time. A
+  reminder updates the existing notification, so an alarm stays one entry however
+  long it lasts. An ended alarm is never reminded.
+- **Capacity alerts.** A provider-capacity alert that is raised or cleared is
+  recorded and notified the same way (source `capacity`) and stays in the history
+  after it clears.
+- **Reading it.** `GET /api/platform/alarms` returns current and past alarms with
+  the raised capacity alerts, and `GET`/`PATCH /api/platform/alarms/notifications`
+  read and mark one's own notifications, all for platform staff only.
+
 ## The series each alarm reads
 
 - **Memory and CPU** are ECS's own service metrics, `MemoryUtilization` and

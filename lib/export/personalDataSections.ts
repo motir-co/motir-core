@@ -890,6 +890,13 @@ export const EXCLUDED_FROM_EXPORT: Readonly<Record<string, string>> = {
     'only from the platform tier, not a record about the operator as a data subject — ' +
     '`PlatformRunModel`’s argument; every change is recorded in the audit log ' +
     '(`capacity.alert_share.set`) with the same actor.',
+  PlatformAlarmNotification:
+    'A platform staff member’s notification about a production alarm (MOTIR-13115), ' +
+    'whose only User FK is the staff member it tells. It says that an alarm started, ' +
+    'is still on or ended, and holds nothing the person wrote or did: an operational ' +
+    'signal about Motir’s own infrastructure, not a record about them as a data ' +
+    'subject — `CapacityAlertSetting`’s argument. The table is `app.system_admin` only ' +
+    'under RLS, so neither export tier can read it, and it cascades away with the user.',
   PlatformRunModel:
     'A row of the platform-wide hosted-run model list (MOTIR-7525) whose only User FK ' +
     'is the moooon B.V. operator who added the model. Platform configuration written ' +

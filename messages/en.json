@@ -19476,6 +19476,9 @@
     "eyebrow": "Organization · Billing",
     "title": "API keys",
     "lead": "Buy API balance, create keys for your own code, and see what each key and model spends.",
+    "termsNotice": "By creating a key you agree to the <terms>Motir model API terms</terms>.",
+    "termsLink": "Model API terms",
+    "developerPageLink": "Developer page",
     "forbidden": {
       "title": "You don’t have access to API keys",
       "description": "Only organization owners and admins can buy API balance and manage keys. Ask an owner or admin if you need one."

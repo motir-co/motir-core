@@ -13,6 +13,7 @@ import { SelfServeUsageSection } from './SelfServeUsageSection';
 import { defaultUsageRange } from './usageWindow';
 import { SettingsPaneFrame } from '@/components/settings/SettingsPaneFrame';
 import { PURCHASES_MAX } from './apiKeysRoute';
+import { ApiLinksRow } from './ApiLinksRow';
 
 // THE SECTION STACK (MOTIR-12940) — the one body the gate and header in `page.tsx`
 // sit above. Money in: the API balance, the buy form, the purchases list. A later
@@ -29,10 +30,16 @@ export async function ApiKeysPaneBody({
   organizationId,
   actorUserId,
   purchasesLimit,
+  termsUrl = null,
+  developerUrl = null,
 }: {
   organizationId: string;
   actorUserId: string;
   purchasesLimit: number;
+  /** The published model API terms, or null when none is configured (MOTIR-12485). */
+  termsUrl?: string | null;
+  /** The published developer page, or null when no docs root is configured. */
+  developerUrl?: string | null;
 }) {
   const actor = { organizationId, actorUserId };
   const [balance, purchases] = await Promise.allSettled([
@@ -71,9 +78,14 @@ export async function ApiKeysPaneBody({
         }
       />
       <Suspense fallback={<SettingsPaneFrame />}>
-        <KeysSection organizationId={organizationId} actorUserId={actorUserId} />
+        <KeysSection
+          organizationId={organizationId}
+          actorUserId={actorUserId}
+          termsUrl={termsUrl}
+        />
       </Suspense>
       <SelfServeUsageSection initialRange={defaultUsageRange(new Date())} />
+      <ApiLinksRow termsUrl={termsUrl} developerUrl={developerUrl} />
     </div>
   );
 }

@@ -48,6 +48,7 @@ import { fleetAttributionService } from '@/lib/services/fleetAttributionService'
 import { fleetDebitMonitorService } from '@/lib/services/fleetDebitMonitorService';
 import { fleetShardHeadroomService } from '@/lib/services/fleetShardHeadroomService';
 import { capacityAlertJobService } from '@/lib/services/capacityAlertJobService';
+import { platformAlarmService } from '@/lib/services/platformAlarmService';
 import { fleetPoolGrowthPassService } from '@/lib/services/fleetPoolGrowthPassService';
 import { hostAccountReconcileService } from '@/lib/services/hostAccountReconcileService';
 import { awsCostService } from '@/lib/services/awsCostService';
@@ -162,6 +163,8 @@ export const jobServices = {
   fleetShardHeadroom: fleetShardHeadroomService,
   // The capacity alert pass (Story MOTIR-9539 · MOTIR-9612).
   capacityAlertJob: capacityAlertJobService,
+  // The platform alarm record's reminder pass (MOTIR-13115).
+  platformAlarm: platformAlarmService,
   // The pool growth pass (Story MOTIR-9362 · MOTIR-9462).
   fleetPoolGrowthPass: fleetPoolGrowthPassService,
   // The Host account reconcile (Story MOTIR-9365 · MOTIR-9582).

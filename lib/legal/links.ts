@@ -79,3 +79,14 @@ export function legalIndexUrl(): string | null {
   }
   return bases.size === 1 ? [...bases][0]! : null;
 }
+
+/**
+ * Where the model API terms are published (MOTIR-12485), or `null` when the
+ * deployment has configured no `api-terms` document — a self-hosted build has no
+ * such terms. Every surface that names them renders nothing in that case, the same
+ * both-or-nothing rule as `signUpLegalLinks`, rather than assert agreement to a
+ * document nobody published.
+ */
+export function modelApiTermsUrl(): string | null {
+  return legalDocumentUrl('api-terms');
+}
