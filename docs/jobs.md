@@ -1235,6 +1235,7 @@ cluster bought nothing. The why is
 | `system.migrate-onboarding-sweep`           | `*/5 * * * *` |
 | `system.impersonation-expiry-sweep`         | `*/5 * * * *` |
 | `system.monitor-issue-reconcile`            | `*/5 * * * *` |
+| `system.platform-alarm-reminder`            | `*/5 * * * *` |
 | `system.plan-target-lock-sweep`             | `*/5 * * * *` |
 | `system.public-address-certificate-refresh` | `*/5 * * * *` |
 | `system.pull-request-reconcile`             | `*/5 * * * *` |

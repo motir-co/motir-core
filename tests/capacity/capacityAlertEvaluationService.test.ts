@@ -213,3 +213,106 @@ describe('robustness and privacy', () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe('the platform alarm record (MOTIR-13115)', () => {
+  const alarms = () =>
+    adminDb.platformAlarm.findMany({
+      where: { source: 'capacity' },
+      orderBy: { startedAt: 'asc' },
+    });
+
+  beforeEach(async () => {
+    await adminDb.$executeRawUnsafe('TRUNCATE TABLE "platform_alarm" CASCADE');
+    await adminDb.user.updateMany({ data: { platformRole: null } });
+  });
+
+  it('a raised capacity alert notifies platform staff once and is recorded on', async () => {
+    const staff = await adminDb.user.create({
+      data: {
+        id: 'capacity-alarm-staff',
+        name: 'S',
+        email: 'cap-staff@example.com',
+        platformRole: 'support',
+      },
+    });
+    try {
+      await service.evaluate({ read: answered([concurrency(90, 100)]) });
+      await service.evaluate({ read: answered([concurrency(90, 100)]) });
+
+      const rows = await alarms();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        alarmKey: 'capacity:deepseek/deepseek-example-1/max_concurrency',
+        endedAt: null,
+      });
+      expect(rows[0]!.summary).toContain('over the 80% alert share');
+      const notes = await adminDb.platformAlarmNotification.findMany({
+        where: { recipientUserId: staff.id },
+      });
+      expect(notes).toHaveLength(1);
+      expect(notes[0]!.kind).toBe('started');
+    } finally {
+      await adminDb.user.delete({ where: { id: staff.id } });
+    }
+  });
+
+  it('a cleared alert ends the record, notifies "ended", and stays in the history', async () => {
+    const staff = await adminDb.user.create({
+      data: {
+        id: 'capacity-alarm-staff-2',
+        name: 'S',
+        email: 'cap-staff2@example.com',
+        platformRole: 'support',
+      },
+    });
+    try {
+      await service.evaluate({ read: answered([concurrency(90, 100)]) });
+      await service.evaluate({ read: answered([concurrency(10, 100)]) });
+
+      const [row] = await alarms();
+      expect(row!.endedAt).not.toBeNull();
+      const [note] = await adminDb.platformAlarmNotification.findMany({
+        where: { recipientUserId: staff.id },
+      });
+      expect(note).toMatchObject({ kind: 'ended', readAt: null });
+
+      await service.evaluate({ read: answered([concurrency(95, 100)]) });
+      expect(await alarms()).toHaveLength(2);
+    } finally {
+      await adminDb.user.delete({ where: { id: staff.id } });
+    }
+  });
+
+  it('two evaluations clearing at once end the record once', async () => {
+    await service.evaluate({ read: answered([concurrency(90, 100)]) });
+    const low = answered([concurrency(10, 100)]);
+    await Promise.all([service.evaluate({ read: low }), service.evaluate({ read: low })]);
+    const rows = await alarms();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.endedAt).not.toBeNull();
+  });
+
+  it('an alert that goes when its entry leaves the read is ended too', async () => {
+    await service.evaluate({ read: answered([concurrency(90, 100)]) });
+    await service.evaluate({ read: answered([]) });
+    expect((await alarms())[0]!.endedAt).not.toBeNull();
+  });
+
+  it('a failure to record does not stop the evaluation or the Sentry alert', async () => {
+    const platform = await import('@/lib/services/platformAlarmService');
+    const spy = vi
+      .spyOn(platform.platformAlarmService, 'record')
+      .mockRejectedValue(new Error('db'));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const result = await service.evaluate({ read: answered([concurrency(90, 100)]) });
+      expect(result.outcome).toBe('evaluated');
+      expect(result.raised).toHaveLength(1);
+      expect(captureException).toHaveBeenCalledTimes(1);
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+      logged.mockRestore();
+    }
+  });
+});

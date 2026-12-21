@@ -1,4 +1,4 @@
-import { type PlatformRole } from '@/generated/prisma/client';
+import { type PlatformRole, type Prisma } from '@/generated/prisma/client';
 import { db } from '@/lib/db';
 
 /**
@@ -47,5 +47,19 @@ export const platformStaffRepository = {
       where: { email: { equals: email.trim(), mode: 'insensitive' } },
       select: { id: true, email: true, platformRole: true },
     });
+  },
+
+  /**
+   * The ids of everyone who holds a platform role RIGHT NOW, whatever the role —
+   * who an alarm notifies (MOTIR-13115). Read inside the caller's transaction so
+   * a person removed from staff is not notified by a write that began after.
+   */
+  async listStaffUserIds(tx: Prisma.TransactionClient): Promise<string[]> {
+    const rows = await tx.user.findMany({
+      where: { platformRole: { not: null } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => row.id);
   },
 };
