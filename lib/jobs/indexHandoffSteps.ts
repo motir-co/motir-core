@@ -4,7 +4,10 @@ import {
   type CodeGraphIndexStatus,
 } from '@/lib/ai/motirAiClient';
 import { AI_PLAN_INDEX_PAUSE_REASON } from '@/lib/ciFleet/indexAllowance';
-import { codeGraphHandoffSourceUrl } from '@/lib/codeGraph/sourceDoor';
+import {
+  CODE_GRAPH_SOURCE_DOOR_TTL_SECONDS,
+  codeGraphHandoffSourceUrl,
+} from '@/lib/codeGraph/sourceDoor';
 import { getGitProvider, type ChangedFilesResult } from '@/lib/git';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { CODE_GRAPH_HANDOFF_INDEXED_BY } from '@/lib/repositories/jobRunRepository';
@@ -87,6 +90,38 @@ export const INDEX_HANDOFF_POLL_INTERVAL_MS = 5_000;
  *  10 min for a motir-core-sized first index. Time spent in the service's queue does
  *  not count ({@link handoffOverdue}). */
 export const INDEX_HANDOFF_DEADLINE_MS = 30 * 60_000;
+
+/**
+ * The ABSOLUTE bound on one handoff's wait, from the handoff (MOTIR-13074): past it
+ * the run ends `timed_out` whatever the status shows.
+ *
+ * The source address the handoff carries verifies for
+ * {@link CODE_GRAPH_SOURCE_DOOR_TTL_SECONDS}; a job that starts after that cannot
+ * fetch the commit at all, and a job that started at the address's last moment has
+ * had its own {@link INDEX_HANDOFF_DEADLINE_MS} by the end of this bound. So a handoff
+ * still unsettled here can no longer be published by the job it handed, and waiting
+ * longer only keeps the repository reading `indexing`.
+ */
+export const INDEX_HANDOFF_MAX_WAIT_MS =
+  CODE_GRAPH_SOURCE_DOOR_TTL_SECONDS * 1000 + INDEX_HANDOFF_DEADLINE_MS;
+
+/**
+ * The job kinds that can PUBLISH a commit: motir-codegraph's request kinds
+ * (`REQUEST_KINDS`, `src/db/indexJobs.ts`). Its status shows a maintenance job — a
+ * `release`, an `ingest_scip_upload`, a `compact`, … — in `inProgressJob` too, with
+ * a null commit (its `docs/api-contract.md` § `inProgressJob`), and such a job
+ * publishes nothing, so it never stands for indexing work in progress.
+ */
+export const INDEXING_JOB_KINDS: ReadonlySet<string> = new Set(['first_index', 'push', 'refresh']);
+
+/** The status's in-progress job when it is indexing work; null for none or for a
+ *  maintenance job. */
+export function indexingJobOf(
+  status: Pick<CodeGraphIndexStatus, 'inProgressJob'>,
+): CodeGraphIndexStatus['inProgressJob'] {
+  const job = status.inProgressJob;
+  return job !== null && INDEXING_JOB_KINDS.has(job.kind) ? job : null;
+}
 
 /** Between two status reads once the handoff is older than the deadline and still
  *  waits its turn: a long queue moves in minutes, not seconds. */
@@ -323,15 +358,12 @@ function waitOrTimeOut(
   status: CodeGraphIndexStatus,
 ): never {
   const now = Date.now();
-  const minutes = String(INDEX_HANDOFF_DEADLINE_MS / 60_000);
   if (handoffOverdue(status, handed, now)) {
     throw new IndexHandoffFailedError(
       repoRef,
       handed.commitSha,
       'timed_out',
-      status.inProgressJob === null
-        ? `motir-codegraph holds no job for the handed commit and did not publish it within ${minutes} minutes of the handoff`
-        : `motir-codegraph did not publish the handed commit within ${minutes} minutes of starting it`,
+      overdueDetail(status, handed, now),
     );
   }
   const longWait = now >= Date.parse(handed.handedAt) + INDEX_HANDOFF_DEADLINE_MS;
@@ -341,6 +373,22 @@ function waitOrTimeOut(
     ),
     'index handoff: waiting for motir-codegraph',
   );
+}
+
+/** Why an overdue handoff is overdue, in the words of the arm that ended it. */
+function overdueDetail(
+  status: CodeGraphIndexStatus,
+  handed: IndexHandoffMemo,
+  now: number,
+): string {
+  if (now >= Date.parse(handed.handedAt) + INDEX_HANDOFF_MAX_WAIT_MS) {
+    const hours = String(INDEX_HANDOFF_MAX_WAIT_MS / 3_600_000);
+    return `motir-codegraph did not settle the handed commit within ${hours} hours of the handoff`;
+  }
+  const minutes = String(INDEX_HANDOFF_DEADLINE_MS / 60_000);
+  return status.inProgressJob === null
+    ? `motir-codegraph holds no job for the handed commit and did not publish it within ${minutes} minutes of the handoff`
+    : `motir-codegraph did not publish the handed commit within ${minutes} minutes of starting it`;
 }
 
 /** The resume watch's memo: the resumed commit, handed at the resume. */
@@ -514,7 +562,16 @@ type SettledOutcome =
  * in progress and the service published a DIFFERENT commit after this handoff, the
  * handed job was superseded or overtaken: the repository is indexed at a newer head,
  * and the run settles on that rather than waiting out the deadline for a commit that
- * will never come. While anything is in progress, the run keeps waiting.
+ * will never come. While INDEXING work is in progress, the run keeps waiting.
+ *
+ * ⚠️ "IN PROGRESS" MEANS A JOB THAT CAN PUBLISH (MOTIR-13074). The service's
+ * `inProgressJob` is also a maintenance job — a `release` handing itself back for days,
+ * an upload parked on its commit's layer — and a busy repository always has one. Read
+ * as "something is in progress", it kept every overtaken run of such a repository
+ * pending for ever, so {@link indexingJobOf} decides instead. A maintenance job shown
+ * may still hide the handed push queued behind it; settling on the newer published
+ * head is then at worst a stamp one push early, which the push's own publish or the
+ * drift sweep moves on — never a run that cannot end.
  */
 export function settledOutcome(
   status: CodeGraphIndexStatus,
@@ -540,7 +597,7 @@ export function settledOutcome(
   }
   const published = status.indexedCommit;
   if (
-    status.inProgressJob === null &&
+    indexingJobOf(status) === null &&
     published !== null &&
     Date.parse(published.publishedAt) > Date.parse(handed.handedAt)
   ) {
@@ -563,14 +620,21 @@ export function settledOutcome(
  *   - the repository has no job at all: the handed job is gone with nothing published,
  *     overdue a deadline after the handoff.
  *
- * The wait still ends: the service bounds each job by its lease and attempts, and the
- * source address a handoff carries lives a day, after which the job fails by itself.
+ * A maintenance job shown (a `release`, an upload; its commit is null) is "another job"
+ * here on purpose: the handed job may be queued behind it, invisible.
+ *
+ * ⚠️ AND EVERY WAIT ENDS AT {@link INDEX_HANDOFF_MAX_WAIT_MS} (MOTIR-13074). The arms
+ * above never end a run while the service shows some other job, and a busy repository
+ * shows one for days; a handed push superseded in the service's queue never fails, so
+ * nothing on the service's side ends it either. Past the bound the handed job can no
+ * longer fetch its source, so the run ends `timed_out`, whatever is shown.
  */
 export function handoffOverdue(
   status: Pick<CodeGraphIndexStatus, 'inProgressJob'>,
   handed: Pick<IndexHandoffMemo, 'commitSha' | 'handedAt'>,
   now: number,
 ): boolean {
+  if (now >= Date.parse(handed.handedAt) + INDEX_HANDOFF_MAX_WAIT_MS) return true;
   const job = status.inProgressJob;
   if (job !== null && (job.commit !== handed.commitSha || job.state === 'queued')) return false;
   const since = Math.max(

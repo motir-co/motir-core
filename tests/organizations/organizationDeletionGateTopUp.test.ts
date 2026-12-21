@@ -381,6 +381,7 @@ describe('the sweep’s and the purge’s defensive arms', () => {
         workspacesService.deleteWorkspaceForOrganizationErasure(input),
     ),
     offboardAi: vi.fn(async () => ({})),
+    offboardGateway: vi.fn(async () => ({})),
     markClosing: vi.fn(async () => ({})),
     notifyErased: vi.fn(async () => undefined),
   });

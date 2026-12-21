@@ -19630,7 +19630,6 @@
         "colActions": "操作",
         "status": {
           "active": "有效",
-          "revoked": "已撤销",
           "expired": "已过期"
         },
         "never": "从未",

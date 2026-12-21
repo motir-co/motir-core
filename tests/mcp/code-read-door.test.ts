@@ -283,7 +283,7 @@ describe('read_file — every outcome through the door', () => {
     const text = out['text'] as string;
     expect(out['truncated']).toBe(true);
     expect(text.indexOf('\n\n… [TRUNCATED')).toBe(READ_FILE_CONTENT_CAP);
-    expect(text).toMatch(/to reach the rest\.\]$/);
+    expect(text).toMatch(/absence of something you have not seen\.\]$/);
   });
 
   it('every outcome is a non-error result, and the eleven summaries are pairwise distinct', async () => {

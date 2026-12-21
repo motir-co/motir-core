@@ -8396,10 +8396,15 @@ model PlanCodeRead {
   commits    Json
   /// The result's own outcome code: `found`, `ok`, `not_found`, `too_large`, …
   outcome    String
-  /// Lines returned by a read, when it returned any.
+  /// Lines returned by a read, when it returned any. For a CUT `read_file` (MOTIR-13063)
+  /// this is the lines the model was SHOWN, counted after the cap — not the range asked for.
   lines      Int?
   /// Matches a search returned, when it is a search.
   hits       Int?
+  /// TRUE when the read was cut at the cap (MOTIR-13063): `lines` is what the model saw, from
+  /// `startLine` (or 1), not the whole file or range. NULL for an uncut read, for any other
+  /// tool, and for a row written before the field — "not said", never a guessed `false`.
+  cut        Boolean?
   /// A short refusal or failure detail, capped; never content.
   detail     String?
   createdAt  DateTime @default(now()) @map("created_at")
@@ -9309,6 +9314,19 @@ model GithubPullRequest {
   /// this purpose: a later `check_suite`-driven upsert moves it, so it answers
   /// "when did we last hear about this PR", not "when did the work land".
   mergedAt                      DateTime?           @map("merged_at")
+  /// The number of the pull request whose merge onto the repository's default branch
+  /// carried THIS merge there too (MOTIR-13056). A pull request merged into another pull
+  /// request's head branch lands on that branch, not on the trunk, so its own `base_ref`
+  /// reads "not the default branch" for good; when the branch's own pull request later
+  /// merges onto the trunk, the first merge has reached it after all, and nothing in this
+  /// row's own payload says so. This column is that fact, written ONCE, by the merge that
+  /// carried it (`stackedTrunkService`), and read through `reachedTrunk()` by every reader
+  /// that compares `base_ref` with the default branch.
+  ///
+  /// NULL means "not carried" — the ordinary answer, including for a pull request merged
+  /// into a branch AFTER that branch had already merged, which is stranded and stays so.
+  /// Never written for a row whose `base_ref` is already the default branch.
+  trunkViaPullRequest           Int?                @map("trunk_via_pull_request")
   /// The repo-relative paths the MERGE touched, captured best-effort after the
   /// status sync commits (MOTIR-2922). Empty when the PR has not merged, when
   /// the capture failed, and on rows that predate the column — all three are the
@@ -14508,6 +14526,7 @@ enum OrganizationErasureStep {
   git
   workspaces
   ai
+  gateway
   tombstone
 
   @@map("organization_erasure_step")

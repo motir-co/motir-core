@@ -15039,7 +15039,6 @@
   "apiKeys.keys.list.colSpend30": "Spend, last 30 days",
   "apiKeys.keys.list.colActions": "Actions",
   "apiKeys.keys.list.status.active": "Active",
-  "apiKeys.keys.list.status.revoked": "Revoked",
   "apiKeys.keys.list.status.expired": "Expired",
   "apiKeys.keys.list.never": "Never",
   "apiKeys.keys.list.noExpiry": "No expiry",

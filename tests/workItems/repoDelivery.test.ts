@@ -23,7 +23,14 @@ const fact = (
   baseRef: string | null,
   repoDefaultBranch = 'main',
   open = false,
-): LinkedChangeRequestCompletionFact => ({ repoName, merged, baseRef, repoDefaultBranch, open });
+): LinkedChangeRequestCompletionFact => ({
+  repoName,
+  merged,
+  baseRef,
+  repoDefaultBranch,
+  trunkViaPullRequest: null,
+  open,
+});
 
 const delivery = (repo: string, state: RepoDeliveryState): RepoDelivery => ({
   repo,

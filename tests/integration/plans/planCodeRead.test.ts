@@ -143,6 +143,32 @@ describe('recordPlanCodeReads — appends the session’s reads, in call order',
     ]);
   });
 
+  it('stores a cut read_file flag; an uncut read and an older row read back null (MOTIR-13063)', async () => {
+    const fx = await makeWorkItemFixture();
+    const planId = await generatingPlan(fx);
+    const read = { tool: 'read_file', path: 'a.md', commits: [], outcome: 'found' };
+    await plansService.recordPlanCodeReads(
+      planId,
+      {
+        sessionKey: 's',
+        codeReads: [
+          { ...read, lines: 244, cut: true },
+          { ...read, lines: 12 },
+        ],
+      },
+      fx.ctx,
+    );
+    await adminDb.$executeRaw`
+      INSERT INTO "plan_code_read" (id, plan_id, session_key, seq, tool, commits, outcome, lines)
+      VALUES ('older-cut-row', ${planId}, 's', 3, 'read_file', '[]'::jsonb, 'found', 506)`;
+    const back = await plansService.listPlanCodeReads(planId, {}, fx.ctx);
+    expect(back.reads.map((r) => [r.seq, r.lines, r.cut])).toEqual([
+      [1, 244, true],
+      [2, 12, null],
+      [3, 506, null],
+    ]);
+  });
+
   it('refuses a regex flag that is not a boolean, and records nothing', async () => {
     const fx = await makeWorkItemFixture();
     const planId = await generatingPlan(fx);

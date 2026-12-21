@@ -19636,7 +19636,6 @@
         "colActions": "Actions",
         "status": {
           "active": "Active",
-          "revoked": "Revoked",
           "expired": "Expired"
         },
         "never": "Never",

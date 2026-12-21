@@ -19633,7 +19633,6 @@
         "colActions": "작업",
         "status": {
           "active": "활성",
-          "revoked": "해지됨",
           "expired": "만료됨"
         },
         "never": "없음",

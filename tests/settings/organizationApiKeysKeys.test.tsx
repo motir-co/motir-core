@@ -338,7 +338,7 @@ describe('the keys section', () => {
     expect(screen.getAllByText('m-token', { selector: 'span' })).toHaveLength(1);
   });
 
-  it('renders each key’s own fields, in each status', async () => {
+  it('renders each key’s own fields, hides a revoked key and keeps an expired one', async () => {
     service.listKeys.mockResolvedValue({
       keys: [
         key(),
@@ -353,18 +353,26 @@ describe('the keys section', () => {
           quotaUsedMicroUsd: 0,
           spendLast30DaysMicroUsd: 0,
         }),
-        key({ keyId: 9, name: 'lapsed', status: 'expired', expiresAt: '2026-11-01T00:00:00.000Z' }),
+        key({
+          keyId: 9,
+          name: 'lapsed',
+          status: 'expired',
+          expiresAt: '2026-11-01T00:00:00.000Z',
+          models: ['m-token', 'm-gone'],
+          quotaMicroUsd: null,
+          quotaUsedMicroUsd: 0,
+        }),
       ],
       spendUnavailable: false,
     });
     service.listModels.mockResolvedValue(MODELS);
     await renderSection();
     const rows = screen.getAllByTestId('key-row');
-    expect(rows.map((r) => r.getAttribute('data-status'))).toEqual([
-      'active',
-      'revoked',
-      'expired',
-    ]);
+    // the revoked key ('old') has no row; the expired one stays
+    expect(rows.map((r) => r.getAttribute('data-status'))).toEqual(['active', 'expired']);
+    expect(screen.queryByText('old')).toBeNull();
+    expect(screen.queryByText('sk-zz')).toBeNull();
+    expect(screen.queryByText('Revoked')).toBeNull();
     const active = within(rows[0]!);
     expect(active.getByText('sk-ab12')).toBeTruthy();
     expect(active.getByText('Active')).toBeTruthy();
@@ -374,13 +382,12 @@ describe('the keys section', () => {
     expect(active.getByText('$12.40 of $50.00')).toBeTruthy();
     expect(active.getByText('$3.10')).toBeTruthy();
     expect(active.getByRole('button', { name: 'Revoke ci-bot' })).toBeTruthy();
-    const revoked = within(rows[1]!);
-    expect(revoked.getByText('Revoked')).toBeTruthy();
-    expect(revoked.getByText('2 models')).toBeTruthy();
-    expect(revoked.getByText('no longer available', { exact: false })).toBeTruthy();
-    expect(revoked.getByText('$0.00 · no limit')).toBeTruthy();
-    expect(revoked.queryByRole('button', { name: /Revoke/ })).toBeNull();
-    expect(within(rows[2]!).getByText('Expired')).toBeTruthy();
+    const expired = within(rows[1]!);
+    expect(expired.getByText('Expired')).toBeTruthy();
+    expect(expired.getByText('2 models')).toBeTruthy();
+    expect(expired.getByText('no longer available', { exact: false })).toBeTruthy();
+    expect(expired.getByText('$0.00 · no limit')).toBeTruthy();
+    expect(expired.queryByRole('button', { name: /Revoke/ })).toBeNull();
     expect(screen.getByText('Spend, last 30 days')).toBeTruthy();
     // no secret is anywhere in the list
     expect(document.body.textContent).not.toMatch(/sk-[a-z]+-/);
@@ -396,6 +403,18 @@ describe('the keys section', () => {
     expect(screen.getByTestId('spend-unavailable')).toBeTruthy();
     expect(screen.getAllByText('Unavailable')).toHaveLength(2);
     expect(screen.queryByText('$0.00')).toBeNull();
+  });
+
+  it('shows the empty state, and no spend notice, when every key of the org is revoked', async () => {
+    service.listKeys.mockResolvedValue({
+      keys: [key({ status: 'revoked' }), key({ keyId: 8, name: 'old', status: 'revoked' })],
+      spendUnavailable: true,
+    });
+    service.listModels.mockResolvedValue(MODELS);
+    await renderSection();
+    expect(screen.queryAllByTestId('key-row')).toHaveLength(0);
+    expect(screen.getByText('No keys yet')).toBeTruthy();
+    expect(screen.queryByTestId('spend-unavailable')).toBeNull();
   });
 
   it('still creates a name-only key when only the price list is unreadable', async () => {

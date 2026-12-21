@@ -211,7 +211,18 @@ brief, which put the workspaces first**:
      `StripeSubscription`.
    - **The Stripe customer is not deleted**: its invoices are the fiscal
      record.
-4. **The organization row becomes a tombstone.**
+4. **motir-gateway forgets the organization** (MOTIR-13062), after motir-ai so
+   the gateway's last usage events have reached it.
+   - Its keys, of every lane, are deleted.
+   - Its per-call log rows lose the org id, key id and key name. The rows stay,
+     because they are what the provider-bill reconciliation sums; they hold no
+     prompt text.
+   - Its delivered and dead usage-outbox rows are deleted. While one is still
+     pending the gateway answers 409 and the step is retried.
+   - The call is idempotent and has its own secret, `MOTIR_ORG_ERASURE_SECRET`.
+     A deployment with no `MOTIR_GATEWAY_URL` skips the step; one with a URL and
+     no secret fails it, visibly, rather than erasing an org the gateway still names.
+5. **The organization row becomes a tombstone.**
    - Its name becomes a fixed erased label.
    - Its slug becomes a random value.
    - Its memberships are removed.

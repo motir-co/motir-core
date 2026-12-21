@@ -1,5 +1,12 @@
 # @motir/brand
 
+## 0.4.17
+
+### Patch Changes
+
+- Updated dependencies [c84c0c5]
+  - @motir/design-system@0.25.0
+
 ## 0.4.16
 
 ### Patch Changes

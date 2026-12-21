@@ -19639,7 +19639,6 @@
         "colActions": "Azioni",
         "status": {
           "active": "Attiva",
-          "revoked": "Revocata",
           "expired": "Scaduta"
         },
         "never": "Mai",
