@@ -372,6 +372,8 @@ describe('(5b) every `Textarea` caller in the tree is pinned by name', () => {
     'app/(admin)/admin/starters/promote/_components/PromoteForm.tsx',
     // The ops reason field (MOTIR-752): a fixed three-row editor.
     'app/(admin)/admin/tenants/[orgId]/_components/ops/ReasonConfirmDialog.tsx',
+    // The Create project idea field (MOTIR-13106): a fixed editor, per design MOTIR-9818.
+    'app/(authed)/_components/CreateProjectQuestion.tsx',
     'app/(authed)/_components/ReportWidgetModal.tsx',
     'app/(authed)/backlog/_components/StartSprintDialog.tsx',
     // The convention editor (MOTIR-9082): a fixed 14-row Markdown editor, per its design.
