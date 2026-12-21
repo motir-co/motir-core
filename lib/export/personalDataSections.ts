@@ -815,6 +815,16 @@ export const PERSONAL_DATA_SECTIONS: readonly PersonalDataSection[] = [
     basis: 'Review-agent send-backs the reader dismissed.',
     where: (userId) => ({ dismissedById: userId }),
   },
+  {
+    table: 'onboarding_choice',
+    model: 'onboardingChoice',
+    tier: 'tenant',
+    // The person's own pick on the onboarding choice step (Story MOTIR-8360 ·
+    // MOTIR-13102), with the idea text they wrote and the refusal the build path
+    // recorded against it — their own words and their own decision, so it is exported.
+    basis: 'The onboarding choices you made, with the idea you wrote.',
+    where: (userId) => ({ userId }),
+  },
 ];
 
 /**
