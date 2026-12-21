@@ -46,7 +46,7 @@ function isExhausted(code: string): boolean {
 }
 
 const LINK_CLASS =
-  'inline-flex w-fit items-center justify-center gap-2 rounded-(--radius-control) text-[15px] font-semibold text-(--el-text) underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) disabled:cursor-not-allowed disabled:text-(--el-text-faint) disabled:no-underline';
+  'inline-flex w-fit items-center justify-center gap-2 rounded-(--radius-control) text-[15px] font-semibold text-(--el-text) underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60';
 
 export function OnboardingChoiceTreatment({
   recommendation,

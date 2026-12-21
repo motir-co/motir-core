@@ -78,7 +78,7 @@ const rows = () => adminDb.onboardingChoice.findMany({ orderBy: { createdAt: 'as
 async function goToLanding(page: Page) {
   await page.goto(POST_AUTH_LANDING);
   await page.waitForURL(isLandedWorkbenchUrl, { timeout: 30_000 });
-  await expect(page.getByTestId('workbench-page')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('workbench-page').first()).toBeVisible({ timeout: 30_000 });
 }
 
 test('the create-project question: both leads, the override, Make a plan, the record error, the blocked notice, skip and zh', async ({
@@ -224,7 +224,9 @@ test('the create-project question: both leads, the override, Make a plan, the re
     await goToLanding(page);
     // The resolved tab address, so the resolver's redirect cannot drop the query.
     await page.goto(`${pathname()}?createProjectChoice=${seeded.id}`);
-    await expect(page.getByText('Add credit to your workspace to build directly.')).toBeVisible();
+    await expect(
+      page.getByRole('dialog').getByText('Add credit to your workspace to build directly.'),
+    ).toBeVisible();
     await expect(promptBox(page, en)).toHaveValue(OWN_USE);
     await expect(page.getByRole('button', { name: en('onboarding.choice.build') })).toBeDisabled();
     await expect(page.getByRole('link', { name: en('onboarding.choice.plan') })).toBeEnabled();

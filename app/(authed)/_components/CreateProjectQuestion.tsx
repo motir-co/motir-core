@@ -58,7 +58,7 @@ function QuestionBody({
   }
 
   return (
-    <Modal.Body className="gap-4">
+    <>
       <Textarea
         aria-label={t('prompt')}
         rows={3}
@@ -87,7 +87,7 @@ function QuestionBody({
           </button>
         </div>
       ) : null}
-    </Modal.Body>
+    </>
   );
 }
 
@@ -103,7 +103,9 @@ export function CreateProjectQuestion({
     <Modal open={open} onOpenChange={onOpenChange} title={t('prompt')} size="md">
       {/* Mounted only while open (Radix unmounts the content), so each opening starts
           from `initialIdea` without a reset effect. */}
-      <QuestionBody initialIdea={initialIdea} refusal={refusal} onSkip={onSkip} />
+      <Modal.Body className="gap-4">
+        <QuestionBody initialIdea={initialIdea} refusal={refusal} onSkip={onSkip} />
+      </Modal.Body>
     </Modal>
   );
 }

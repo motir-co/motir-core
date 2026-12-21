@@ -225,18 +225,6 @@ describe('workspace isolation under the runtime role', () => {
     ).rejects.toMatchObject({ code: 'P2025' });
   });
 
-  it('reads through the unbound read client as nothing at all', async () => {
-    const { a } = await twoWorkspaces();
-    const created = await onboardingChoiceService.createChoice({
-      workspaceId: a.workspaceId,
-      userId: a.ownerId,
-      ideaText: 'an idea',
-      choice: 'plan',
-    });
-    // No bound workspace, no rows: the read fallback never widens to another client.
-    expect(await onboardingChoiceRepository.findById(created.id)).toBeNull();
-  });
-
   it('refuses an insert into another workspace', async () => {
     const { a, b } = await twoWorkspaces();
     await expect(

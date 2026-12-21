@@ -236,8 +236,12 @@ test('a person picks how to start after an idea — both leads, the override, th
       );
       await carryIdea(page, OWN_USE);
       await page.goto(`/onboarding?blocked=${refused!.id}`);
-      await expect(page.getByText('Add credit to your workspace to build directly.')).toBeVisible();
-      await expect(page.getByText(en.choice.blocked.noCredit.heading)).toBeVisible();
+      await expect(
+        page.getByRole('main').getByText('Add credit to your workspace to build directly.'),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('main').getByText(en.choice.blocked.noCredit.heading),
+      ).toBeVisible();
       await expect(page.getByRole('button', { name: en.choice.build })).toBeDisabled();
       await beat();
       const write = actionWrite(page, '/onboarding', OWN_USE);
