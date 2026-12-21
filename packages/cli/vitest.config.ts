@@ -230,6 +230,14 @@ export default defineConfig({
         'src/generation/loadGenerationRules.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/rulePackLoader.ts': { branches: 90, functions: 90, lines: 90 },
 
+        // Story MOTIR-8361 · MOTIR-13152 — the generator's design step: the strict
+        // parser of the model's reply, the one gateway call and the step that
+        // composes them. The parser decides what the writer is allowed to trust.
+        'src/generation/domainPlan.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/domainDesignErrors.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/gatewayModel.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/domainDesign.ts': { branches: 90, functions: 90, lines: 90 },
+
         // UNGATED, deliberately — each is proven end-to-end instead, by the
         // story suite that runs the real binary (`tests/cli/cli-story.test.ts`):
         //   • src/index.ts   — the bin entrypoint: `process.exit` + the
