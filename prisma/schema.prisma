@@ -1830,6 +1830,7 @@ model Workspace {
   hostedApplicationExports         HostedApplicationExport[]         @relation("HostedApplicationExportWorkspace")
   hostedApplicationExportDownloads HostedApplicationExportDownload[] @relation("HostedApplicationExportDownloadWorkspace")
   hostedApplicationNotices         HostedApplicationNotice[]         @relation("HostedApplicationNoticeWorkspace")
+  generationStageEvents            GenerationStageEvent[]            @relation("GenerationStageEventWorkspace")
   githubBranchApprovalRules        GithubBranchApprovalRule[]
   hostedReleases                   HostedRelease[]
   hostedApplicationHealths         HostedApplicationHealth[]
@@ -17744,4 +17745,39 @@ enum ReviewBotPostState {
   dismissed
 
   @@map("review_bot_post_state")
+}
+
+/// One stage a first-build generation job reached (Story MOTIR-8361 ·
+/// MOTIR-13150). The job id is an opaque indexed column with no foreign key, so
+/// the events table and the job record another work item owns can land in either
+/// order; `(generation_job_id, sequence_number)` is unique, which is the ordering
+/// guarantee. The text is filled from a total per-stage map, never by a caller.
+///
+/// RLS: `generation_stage_event_active_workspace` (FOR ALL); system code writes
+/// it under `withWorkspaceServiceContext`.
+model GenerationStageEvent {
+  id              String          @id @default(cuid())
+  workspaceId     String          @map("workspace_id")
+  generationJobId String          @map("generation_job_id")
+  sequenceNumber  Int             @map("sequence_number")
+  stage           GenerationStage
+  text            String
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  workspace Workspace @relation("GenerationStageEventWorkspace", fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([generationJobId, sequenceNumber])
+  @@index([workspaceId])
+  @@map("generation_stage_event")
+}
+
+/// The closed five-stage vocabulary of a generation run (`GENERATION_STAGES`).
+enum GenerationStage {
+  reading_idea
+  designing_domain
+  writing_schema
+  writing_screens
+  finishing
+
+  @@map("generation_stage")
 }
