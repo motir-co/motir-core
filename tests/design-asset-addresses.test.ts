@@ -255,6 +255,21 @@ function sweep(): Finding[] {
 // it finds is its own card), and MOTIR-2340 then corrected the assets and
 // deleted the rows. A stale address belongs in a fix, never in this table.
 const KNOWN: { file: string; address: string; why: string }[] = [
+  // ── FORWARD-LOOKING: the Apps settings room (MOTIR-13079) ─────────────────
+  //  `design/hosted-apps/` draws the Apps room of project settings before the
+  //  story that builds it adds `app/(authed)/settings/project/apps/page.tsx`.
+  //  These two rows DELETE THEMSELVES when that page lands (the `has stopped
+  //  applying` arm goes red in the building pull request, which removes them).
+  {
+    file: 'design/hosted-apps/design-notes.md',
+    address: '/settings/project/apps',
+    why: 'The Apps settings room, drawn by MOTIR-13079 before its page exists. The building story adds the route and removes this row.',
+  },
+  {
+    file: 'design/hosted-apps/hosted-apps.mock.html',
+    address: '/settings/project/apps',
+    why: "The Apps rail row's href in the mock, drawn by MOTIR-13079 before its page exists. The building story adds the route and removes this row.",
+  },
   // ── ✅ RETIRED 2026-10-30 (MOTIR-9529) — the workspace Custom domains room's
   //  forward-looking row stopped applying when its page landed, and was deleted.
   // ── ✅ RETIRED 2026-10-28 (MOTIR-9514) — the workspace address room's
