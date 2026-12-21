@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Check, ChevronDown, Plus, Sparkles } from 'lucide-react';
@@ -10,8 +10,13 @@ import { Popover } from '@/components/ui/Popover';
 import { cn } from '@/lib/utils/cn';
 import { afterContextSwitchTarget } from '@/lib/navigation/afterContextSwitch';
 import type { ProjectDTO } from '@/lib/dto/projects';
-import { setActiveProjectAction, startNewAiProjectAction } from '../_project-actions';
+import {
+  readCreateProjectChoiceAction,
+  setActiveProjectAction,
+  startNewAiProjectAction,
+} from '../_project-actions';
 import { CreateProjectModal } from './CreateProjectModal';
+import { CreateProjectQuestion } from './CreateProjectQuestion';
 import { ProjectMark } from './ProjectMark';
 
 export interface ProjectSwitcherProps {
@@ -57,6 +62,13 @@ export function ProjectSwitcher({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  // The create-project question (MOTIR-8360): the Create project row asks it first
+  // when Motir's AI is configured; the shipped modal stays the path without AI.
+  const [questionOpen, setQuestionOpen] = useState(false);
+  const [reopen, setReopen] = useState<{
+    idea: string;
+    refusal: { code: string; message: string } | null;
+  } | null>(null);
   const [isPending, startTransition] = useTransition();
 
   // Prefer the in-list project; fall back to the passed activeProject so an
@@ -86,8 +98,35 @@ export function ProjectSwitcher({
 
   function openCreate() {
     setOpen(false);
-    setCreateOpen(true);
+    if (aiConfigured) {
+      setReopen(null);
+      setQuestionOpen(true);
+    } else {
+      setCreateOpen(true);
+    }
   }
+
+  // A refused build returns the person here with `?createProjectChoice=<id>`: reopen the
+  // question with their idea and the refusal, then drop the parameter. The shell can mount
+  // the switcher more than once; the read answers null for a record that is not the
+  // caller's, and each id is handled once per instance.
+  const handledChoice = useRef<string | null>(null);
+  useEffect(() => {
+    // Read from the address bar rather than `useSearchParams`, which would force every
+    // route that renders the shell's switcher into a Suspense boundary.
+    const params = new URLSearchParams(window.location.search);
+    const createProjectChoice = params.get('createProjectChoice');
+    if (!createProjectChoice || handledChoice.current === createProjectChoice) return;
+    handledChoice.current = createProjectChoice;
+    void readCreateProjectChoiceAction(createProjectChoice).then((read) => {
+      if (!read) return;
+      setReopen({ idea: read.ideaText, refusal: read.refusal });
+      setQuestionOpen(true);
+      params.delete('createProjectChoice');
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname);
+    });
+  }, [router, pathname]);
 
   return (
     <>
@@ -237,6 +276,12 @@ export function ProjectSwitcher({
         </Popover.Content>
       </Popover>
 
+      <CreateProjectQuestion
+        open={questionOpen}
+        onOpenChange={setQuestionOpen}
+        initialIdea={reopen?.idea ?? ''}
+        refusal={reopen?.refusal ?? null}
+      />
       <CreateProjectModal open={createOpen} onOpenChange={setCreateOpen} />
     </>
   );
