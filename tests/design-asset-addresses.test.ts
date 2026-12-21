@@ -255,6 +255,17 @@ function sweep(): Finding[] {
 // it finds is its own card), and MOTIR-2340 then corrected the assets and
 // deleted the rows. A stale address belongs in a fix, never in this table.
 const KNOWN: { file: string; address: string; why: string }[] = [
+  // ── Forward-looking: the Apps settings room (MOTIR-13079) ─────────────────
+  //  `design/hosted-apps/design-notes.md` names the new room's address in its
+  //  registry table before the card that builds the room adds the route. This row
+  //  DELETES ITSELF when `app/(authed)/settings/project/apps/page.tsx` lands: the
+  //  `carries no KNOWN entry that has stopped applying` check fails the moment the
+  //  route exists, and the building card removes the row in the same commit.
+  {
+    file: 'design/hosted-apps/design-notes.md',
+    address: '/settings/project/apps',
+    why: 'Forward-looking: the Apps room (MOTIR-13079) is drawn before the story that builds it adds `app/(authed)/settings/project/apps/page.tsx`; delete this row in the commit that adds the route.',
+  },
   // ── ✅ RETIRED 2026-10-30 (MOTIR-9529) — the workspace Custom domains room's
   //  forward-looking row stopped applying when its page landed, and was deleted.
   // ── ✅ RETIRED 2026-10-28 (MOTIR-9514) — the workspace address room's
