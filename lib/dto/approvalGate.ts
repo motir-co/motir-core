@@ -212,7 +212,9 @@ export type ApprovalGateSupersedeCauseDTO =
   /** A `manual_work` card stopped being ready for a person — Blocked, or an open
    *  `blocked_by` (MOTIR-8670). */
   | 'not_ready'
-  /** A `manual_work` card was re-planned — Planning, or a plan rewrote it (MOTIR-8670). */
+  /** The card was re-planned — Planning, or a plan rewrote its title, body or repository
+   *  — so every question awaiting on it was withdrawn (MOTIR-8670 for `manual_work`;
+   *  MOTIR-13135 for every kind). */
   | 'replanned'
   /** The person sent a turn on the planning session a `planning_session` gate asked
    *  about — the question is answered (MOTIR-7913). */
