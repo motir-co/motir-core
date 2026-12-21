@@ -255,6 +255,20 @@ function sweep(): Finding[] {
 // it finds is its own card), and MOTIR-2340 then corrected the assets and
 // deleted the rows. A stale address belongs in a fix, never in this table.
 const KNOWN: { file: string; address: string; why: string }[] = [
+  // ── FORWARD-LOOKING: a build-directly project's own surfaces (MOTIR-13096) ─
+  //  The design names the addresses the build-directly navigation leads to
+  //  before the stories that build them. Each row deletes itself when its page
+  //  lands (the stale-entry arm below fails until it is removed).
+  {
+    file: 'design/build-directly/build-directly-project-and-conversion.mock.html',
+    address: '/app',
+    why: "The App nav row's href is a placeholder: the built app's page route is fixed by its own story, and the mock only needs a destination for the row.",
+  },
+  {
+    file: 'design/build-directly/build-directly-project-and-conversion.mock.html',
+    address: '/settings/project/build-directly',
+    why: 'The Build directly settings room, drawn before the story that builds it mounts the route.',
+  },
   // ── ✅ RETIRED 2026-10-30 (MOTIR-9529) — the workspace Custom domains room's
   //  forward-looking row stopped applying when its page landed, and was deleted.
   // ── ✅ RETIRED 2026-10-28 (MOTIR-9514) — the workspace address room's

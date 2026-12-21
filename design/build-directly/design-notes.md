@@ -260,3 +260,95 @@ Read before the revision (Base44, Lovable, Bolt, Replit; public documentation, D
 | No page describes an expiring anonymous app, a stall state or a tombstone                                                                                                               | all                                                                                                                                                               | These states are Motir's own and follow the product rules, not a reference                                                                                                                        |
 
 Not found in any page read: a stage checklist, a live log, an elapsed-time target. The stage list, activity list and time bar are therefore the part of the page that does not come from a comparable builder. Bolt's pages read did not cover generation or limits.
+
+## 15. A build-directly project's own navigation and settings, and the conversion notice
+
+Design card MOTIR-13096. Asset: [`build-directly-project-and-conversion.mock.html`](./build-directly-project-and-conversion.mock.html), a new full mock (23 panels, cited below as **Panel N**), rendered with `renderMock` from the shipped parts (`Sidebar`, `Button`, `Card`, the `Modal` body and footer, `SettingsSidebarHeader`) on the default axes (`warm-editorial` · `motir` · `motir`, light). It does not redraw the progress page or the app page of §§ 4 to 6; it is a new surface beside them, not a delta of nothing.
+
+**Design system.** `package.json` depends on `@motir/design-system` and `app/globals.css` imports its `theme.css`: Motir Design. Every colour is an `--el-*` token and every shape a shape token; no raw value is drawn.
+
+### 15.1 Where each behaviour comes from
+
+| Behaviour drawn                                                                                  | Requirement line                                                                                                                     |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Navigation without project-management, planning or Code items                                    | Epic MOTIR-8357 and the build-directly project story: the navigation has no project-management or planning menu items                |
+| Settings hold only the settings for building directly; no repository list, no repository card    | The same story: project settings hold only build-directly settings                                                                   |
+| The one Motir repository is never presented                                                      | The same story: its one Motir repository is never shown to the person                                                                |
+| The notice with confirm, cancel and error with retry; one-way; the app, code and repository stay | The conversion story and the decision record: changing to a regular project shows what changes first, cancelling leaves it as it was |
+
+### 15.2 Elements (each named once)
+
+| Element                                | What it is                                                                                                                                                      | Panels            |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| **Build-directly navigation**          | The shipped signed-in rail (`Sidebar`) with the build-directly row set: one primary row and one bottom row                                                      | 1 to 3, 15        |
+| **App nav row**                        | The primary section's only row; lucide `AppWindow` (used by no other primary row); label **Your app**; leads to the built app's page                            | 1 to 3, 15        |
+| **Settings nav row**                   | The shipped bottom-section row (`Settings`), last in the rail; deep-links into project settings; absent inside the settings area                                | 1 to 3, 15        |
+| **Build-directly settings rail entry** | The registry-driven settings rail's only row, in the **General** group alone, active; lucide `Hammer` (used by no other settings row); label **Build directly** | 4, 5, 16          |
+| **Build-directly settings room**       | The shipped room grammar: `max-w-[46rem]` column, serif `h1` and one-line lede                                                                                  | 6, 17             |
+| **Conversion card**                    | The room's only `Card`: serif heading, the one-way line, the control                                                                                            | 6, 17             |
+| **Change-to-regular control**          | A secondary `Button` in the card; opens the notice                                                                                                              | 6, 17             |
+| **Conversion notice**                  | The shipped modal (`data-surface="modal"`, `Modal.Body`, `Modal.Footer`), centred over the room it opened from                                                  | 7 to 12, 18 to 23 |
+| **Notice title**                       | Serif title of the modal, announced as its dialog name                                                                                                          | 7, 18             |
+| **Consequence list**                   | Five bullets (see 15.4)                                                                                                                                         | 7 to 9, 12        |
+| **Cancel control**                     | Ghost `Button`, footer; disabled while pending                                                                                                                  | 7 to 9            |
+| **Confirm control**                    | Primary `Button` **Change to a regular project**; `loading` while pending                                                                                       | 7, 8              |
+| **Try again control**                  | Secondary `Button` in the error footer, replacing Confirm                                                                                                       | 9                 |
+| **Conversion done line**               | Serif line with a success glyph that replaces the body                                                                                                          | 10                |
+| **Go to project settings control**     | The one primary `Button` of the done state; closes the notice into the regular project's settings                                                               | 10                |
+
+### 15.3 Build-directly navigation, and what is absent
+
+The primary section holds the **App nav row** alone; the bottom section holds the shipped **Settings nav row**. The following fifteen shipped rows are ABSENT, named here and not drawn (Panel 13 lists them with their routes): **Workbench, Work Items (Issues), Pages, Ready, Runs, My agents, Boards, Roadmap, Plans, Backlog, Dashboard, Triage, Reports, Approval records, Code (labelled Codebase on the rail)**. Absent means filtered out, following the rail's own rule that nothing marks a gap: no gap, no disabled row, no empty heading and no separator is left where a row was. (The Resume-onboarding row is a state, not a project-management row, and is not drawn.) The Code room, its repository list and its repository card are never drawn anywhere for a build-directly project: its one Motir repository is never presented to the person.
+
+Collapsed (Panel 2): the same single primary row as a glyph with its label announced (`aria-label`, and the shipped tooltip), the Settings row packed out, the footer toggle as shipped. Narrow viewport (Panel 3): the shipped drawer chrome (header strip with the project name and close, the same rows). Inside the settings area (Panels 4, 5): the shipped area swap: `SettingsSidebarHeader` (back link, project identity, **Project settings** eyebrow) over the registry-driven rail; no Settings row, and no empty group heading, because the one group holds its one row.
+
+### 15.4 The settings room and the notice
+
+A build-directly project's settings hold **only** the Build directly room. The regular project settings rooms (every General, Access, Work and Automation row of `lib/settings/projectSettingsNav.ts`) and the hosted-apps room a regular project carries are **not shown** in a build-directly project. The regular project's navigation and settings are a reference panel (Panel 14), named and not redrawn.
+
+The notice's **Consequence list**, in order: the regular navigation that appears; the regular project settings that appear; what the build-directly setup (its navigation and its Build directly settings) gives up; that the change cannot be undone; that the app, its code and its repository stay as they are. The notice composes the shipped modal; focus lands in the notice, the title is the dialog name, Escape equals Cancel, and the scrim click is Cancel. While pending the notice cannot be dismissed (no close button, Cancel disabled, Escape and scrim inert). On error the project stays a build-directly project and Cancel is available again. Done replaces the body; its one control closes the notice into the regular project's settings, where the build-directly navigation and room no longer exist.
+
+### 15.5 Surface by state
+
+| Surface                      | Default                           | Pending                              | Error with retry            | Done                                             | Cancelled / closed           | Narrow viewport                        |
+| ---------------------------- | --------------------------------- | ------------------------------------ | --------------------------- | ------------------------------------------------ | ---------------------------- | -------------------------------------- |
+| Build-directly navigation    | Panel 1 (expanded), 2 (collapsed) | Unchanged under the notice (Panel 8) | Unchanged (Panel 9)         | Gone: the regular navigation ships (Panel 14)    | Unchanged (Panel 11)         | Drawer, Panel 3                        |
+| Settings rail                | Panel 4, 5                        | Unchanged (Panel 8)                  | Unchanged (Panel 9)         | Gone: the regular settings rail ships (Panel 14) | Unchanged (Panel 11)         | Panel 12 (rail hidden behind the menu) |
+| Build-directly settings room | Panel 6                           | Behind the notice (Panel 8)          | Behind the notice (Panel 9) | Gone (Panel 14)                                  | Exactly as it was (Panel 11) | Panel 12                               |
+| Conversion notice            | Panel 7                           | Panel 8                              | Panel 9                     | Panel 10                                         | Closed (Panel 11)            | Panel 12                               |
+
+### 15.6 Copy (en and zh)
+
+| Element                    | en                                                                                                                              | zh                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| App nav row                | Your app                                                                                                                        | 你的应用                                                                           |
+| Settings nav row           | Settings                                                                                                                        | 设置                                                                               |
+| Group · rail entry         | General · Build directly                                                                                                        | 常规 · 直接构建                                                                    |
+| Room title                 | Build directly                                                                                                                  | 直接构建                                                                           |
+| Room lede                  | This project is built and changed from your idea, so it holds only the settings for building directly.                          | 这个项目根据你的想法构建和修改，因此只有直接构建所需的设置。                       |
+| Conversion card heading    | Change to a regular project                                                                                                     | 改为常规项目                                                                       |
+| Conversion card line       | A regular project has the full project navigation and settings. The change is one-way: a regular project can’t be changed back. | 常规项目拥有完整的项目导航和设置。此更改是单向的：常规项目无法再改回直接构建项目。 |
+| Change-to-regular control  | Change to a regular project                                                                                                     | 改为常规项目                                                                       |
+| Notice title               | Change to a regular project?                                                                                                    | 改为常规项目？                                                                     |
+| Notice lede                | Here is what changes when you confirm.                                                                                          | 确认后会发生以下变化。                                                             |
+| Consequence 1              | The regular project navigation appears: work items, boards, plans, backlog, reports and the rest.                               | 将出现常规项目导航：工作项、面板、计划、待办列表、报表等。                         |
+| Consequence 2              | The regular project settings appear: access, workflow, automation and the rest.                                                 | 将出现常规项目设置：访问权限、工作流、自动化等。                                   |
+| Consequence 3              | The build-directly navigation and the Build directly settings go away.                                                          | 直接构建的导航和“直接构建”设置将不再出现。                                         |
+| Consequence 4              | This can’t be undone. A regular project can’t be changed back into a build-directly project.                                    | 此操作无法撤销。常规项目无法再改回直接构建项目。                                   |
+| Consequence 5              | Your app, its code and its repository stay exactly as they are.                                                                 | 你的应用、它的代码和它的仓库保持原样。                                             |
+| Cancel · Confirm · pending | Cancel · Change to a regular project · Changing…                                                                                | 取消 · 改为常规项目 · 正在更改…                                                    |
+| Error line · Try again     | We couldn’t save the change. Nothing has changed. · Try again                                                                   | 我们未能保存此更改。没有任何内容发生变化。 · 重试                                  |
+| Done line · control        | This project is now a regular project. · Go to project settings                                                                 | 这个项目现在是常规项目。 · 前往项目设置                                            |
+
+No tag, badge, chip or label marks a recommendation anywhere, no internal tool or MVP choice is drawn, and the word “Prototype” (原型) appears in neither language.
+
+### 15.7 Accessibility contract
+
+The notice is a modal dialog: focus is trapped in it, the title names it, Cancel is reachable by keyboard, Escape and the close button equal Cancel (inert while pending). Pending sets `aria-busy` on Confirm and disables Cancel. The error line is `role="alert"` and its meaning is carried by the words and a glyph, not colour alone. Every rail row announces its label (a collapsed glyph keeps `aria-label`); the active row carries `aria-current="page"`. Transitions respect `prefers-reduced-motion` as the shipped modal and rail do. Inks follow the area's contrast rules: body copy on `--el-text` and `--el-text-secondary` only.
+
+### 15.8 Decisions made where the card left the shape open
+
+- The settings rail's one row sits in the **General** group (registry order puts Build directly with the general settings); the group heading is kept because it is not empty.
+- The glyphs are `AppWindow` and `Hammer`, each unused by any other row of its rail.
+- The notice's scrim click is Cancel, matching the shipped modal; the done state offers a close button as well as its control.
+- This section builds on the published design commit of §§ 0 to 14 (the progress and app page), which is not on `main`; this branch carries it.
