@@ -12,6 +12,7 @@ import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { inFlightCodeService } from '@/lib/services/inFlightCodeService';
 import { workItemTodosService } from '@/lib/services/workItemTodosService';
 import { aiPlanOverlayService } from '@/lib/services/aiPlanOverlayService';
+import { approvalGatesService } from '@/lib/services/approvalGatesService';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
 import { aiDecisionBlockOf } from '@/lib/approvalGates/decisionRecord';
 import {
@@ -360,6 +361,11 @@ export const aiBoundaryService = {
     // already ticked. `getWorkItemByRef` above is still the gate: a key outside the
     // token's project 404s before this read runs.
     const todoList = await workItemTodosService.listTodos(item.id, ctx);
+    // Why a person sent the card back (MOTIR-13085), through the SAME read the MCP's
+    // `get_work_item` and the dispatched prompt make. Without it a planner reads a
+    // refused design as good and leaves it as it was. Null when the latest decided
+    // gate is not a refusal — a later approval supersedes it.
+    const latestRefusal = await approvalGatesService.latestRefusalFor(item.id, ctx);
     // The JOB'S OWN PLAN (MOTIR-11340): a card that plan modifies is answered as
     // the plan leaves it, marked as proposed, with the committed values beside it.
     // No jobId, no undecided plan or no proposal for the card → the committed card.
@@ -372,6 +378,7 @@ export const aiBoundaryService = {
         decision: decisions.get(item.id) ?? null,
         ...inFlight,
         todos: toAiTodos(todoList.items),
+        latestRefusal,
       },
     };
     if (opts.withComments) {

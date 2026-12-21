@@ -46,6 +46,14 @@ import { WorkItemNotFoundError } from '@/lib/workItems/errors';
 //   - EMPTY IS THE ORDINARY ANSWER: an array on every item, never null or absent.
 //     `[]` means the card has no steps.
 //
+// `item.latestRefusal` (MOTIR-13085) — why a person sent the card back: the SAME
+// `approvalGatesService.latestRefusalFor` answer the MCP's `get_work_item` carries —
+// `{ gateId, kind, noteMd, decidedByLabel, decidedAt, decisionSource, refusalVerdict,
+// subjectVersion }`, the note verbatim. `null` when the card's latest DECIDED gate is
+// not `changes_requested` (a later approval supersedes the refusal), and on every card
+// nobody sent back. An array-style "always present" field: a reader that gets no
+// `latestRefusal` at all is talking to a core that predates it.
+//
 // `jobId` (MOTIR-11340) — a PLANNING read. When that job's own UNDECIDED plan
 // (found by `sourceJobId` in the token's workspace, exactly as `plan-proposals`
 // finds it) holds a `modify` of this card, `item` answers the card AS THE PLAN
