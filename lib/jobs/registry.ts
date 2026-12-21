@@ -50,6 +50,7 @@ import { fleetAttribution } from './definitions/fleetAttribution';
 import { fleetDebitMonitor } from './definitions/fleetDebitMonitor';
 import { fleetShardHeadroom } from './definitions/fleetShardHeadroom';
 import { capacityAlertEvaluation } from './definitions/capacityAlertEvaluation';
+import { platformAlarmReminder } from './definitions/platformAlarmReminder';
 import { fleetPoolGrowth } from './definitions/fleetPoolGrowth';
 import { awsCostFetch } from './definitions/awsCostFetch';
 import { hostAccountReconcile } from './definitions/hostAccountReconcile';
@@ -196,6 +197,8 @@ export const jobDefinitions = [
   fleetDebitMonitor,
   fleetShardHeadroom,
   capacityAlertEvaluation,
+  // Production alarms still on are reminded of every 4 hours (MOTIR-13115).
+  platformAlarmReminder,
   fleetPoolGrowth,
   hostAccountReconcile,
   awsCostFetch,

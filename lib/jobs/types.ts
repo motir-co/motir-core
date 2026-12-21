@@ -874,6 +874,10 @@ export interface JobEventDataMap {
    *  limit against the alert share, one alert per limit. Cross-tenant by design:
    *  the limits are Motir's, not a tenant's. */
   'system.capacity-alert-evaluation': SystemScheduledData;
+  /** The platform alarm reminder (MOTIR-13115) — tells platform staff again, every
+   *  4 hours, of each production alarm that is still on. Cross-tenant by design:
+   *  alarms belong to the platform. */
+  'system.platform-alarm-reminder': SystemScheduledData;
   /** The pool growth pass (Story MOTIR-9362 · MOTIR-9462) — each fleet kind on its
    *  AWS pool grows by itself at 70% of an account's live granted quota.
    *  Cross-tenant by design: the pools are Motir's, not a tenant's. */

@@ -11,7 +11,9 @@ import type { CapacityRaisedAlertDTO } from '@/lib/dto/capacityAlerts';
 import type { CapacityRead, CapacityUnavailableReason } from '@/lib/gateway/capacityClient';
 import { gatewayCapacityClient } from '@/lib/gateway/capacityProvider';
 import { alertCapacityLimitOverShare } from '@/lib/monitoring/capacityLimitAlert';
+import { capacityAlarmKey } from '@/lib/platformAlarms/vocabulary';
 import { capacityAlertStateService } from '@/lib/services/capacityAlertStateService';
+import { platformAlarmService } from '@/lib/services/platformAlarmService';
 
 /**
  * The capacity ALERT EVALUATION — Story MOTIR-9539 · MOTIR-9611.
@@ -68,6 +70,40 @@ function mayClear(row: CapacityLimitEvaluation, readAt: Date): boolean {
   );
 }
 
+/**
+ * Put a raised or cleared capacity alert on the platform alarm record
+ * (MOTIR-13115), so platform staff are notified and the alert stays in the
+ * history after it clears. It runs only for the ONE call that changed the alert
+ * (`newlyRaised` / `cleared`), so a limit that stays over records once.
+ *
+ * A failure here is logged and does not propagate: the alert itself is already
+ * raised or cleared and its Sentry alert sent, and a notification fault must not
+ * stop the rest of the evaluation, nor make the next pass re-raise.
+ */
+async function recordCapacityAlarm(
+  key: CapacityAlertKey,
+  state: 'on' | 'off',
+  summary: string,
+): Promise<void> {
+  try {
+    await platformAlarmService.record({
+      source: 'capacity',
+      alarmKey: capacityAlarmKey(key),
+      name: `Capacity ${key.provider}/${key.model} ${key.limitUnit}`,
+      summary,
+      state,
+      at: new Date(),
+    });
+  } catch (err) {
+    console.error('[capacity-alert] could not record the alert on the alarm record', err);
+  }
+}
+
+async function clearAlert(key: CapacityAlertKey): Promise<void> {
+  const { cleared } = await capacityAlertStateService.clear(key);
+  if (cleared) await recordCapacityAlarm(key, 'off', 'The limit is back under the alert share.');
+}
+
 async function raiseOver(
   key: CapacityAlertKey,
   row: CapacityLimitEvaluation,
@@ -80,6 +116,11 @@ async function raiseOver(
     alertSharePercent,
   });
   if (!newlyRaised) return;
+  await recordCapacityAlarm(
+    key,
+    'on',
+    `Usage ${row.usage.total} of a limit of ${row.limit.value} is over the ${alertSharePercent}% alert share.`,
+  );
   alertCapacityLimitOverShare(
     new CapacityLimitOverShareError(
       key.provider,
@@ -109,13 +150,13 @@ async function applyEvaluation(
       if (row.state === 'over_share') {
         await raiseOver(key, row, evaluation.alertSharePercent);
       } else if (raised.has(keyName(key)) && mayClear(row, evaluation.readAt)) {
-        await capacityAlertStateService.clear(key);
+        await clearAlert(key);
       }
     }
   }
   // An entry the answered read no longer carries: its alert has no number left.
   for (const gone of raisedBefore.filter((r) => !seen.has(keyName(r)))) {
-    await capacityAlertStateService.clear(gone);
+    await clearAlert(gone);
   }
 }
 
