@@ -8459,6 +8459,12 @@
       "designDefault": "Standaarduitstraling",
       "revisableNote": "Niets ligt vast. Ga altijd terug om een stap of het ontwerp te herzien — je plan volgt.",
       "generateCta": "Plan genereren"
+    },
+    "build": {
+      "refusal": {
+        "noCredit": "Motir is niet begonnen met bouwen: je werkruimte heeft geen tegoed. Er is niets aangemaakt.",
+        "exhausted": "Motir is niet begonnen met bouwen: je budget is op. Er is niets aangemaakt."
+      }
     }
   },
   "roadmap": {

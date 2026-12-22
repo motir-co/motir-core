@@ -6747,6 +6747,8 @@
   "onboarding.generation.designDefault": "Default look",
   "onboarding.generation.revisableNote": "Nothing's locked. Go back any time to revise a step or the design — your plan will follow.",
   "onboarding.generation.generateCta": "Generate plan",
+  "onboarding.build.refusal.noCredit": "Motir did not start the build: your workspace has no credit. Nothing was created.",
+  "onboarding.build.refusal.exhausted": "Motir did not start the build: your budget is used up. Nothing was created.",
   "roadmap.directionDoc.backToRoadmap": "Back to roadmap",
   "roadmap.directionDoc.breadcrumb": "Breadcrumb",
   "roadmap.directionDoc.breadcrumbRoadmap": "Roadmap",

@@ -8456,6 +8456,12 @@
       "designDefault": "Default look",
       "revisableNote": "Nothing's locked. Go back any time to revise a step or the design — your plan will follow.",
       "generateCta": "Generate plan"
+    },
+    "build": {
+      "refusal": {
+        "noCredit": "Motir did not start the build: your workspace has no credit. Nothing was created.",
+        "exhausted": "Motir did not start the build: your budget is used up. Nothing was created."
+      }
     }
   },
   "roadmap": {

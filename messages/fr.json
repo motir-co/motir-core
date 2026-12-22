@@ -8459,6 +8459,12 @@
       "designDefault": "Apparence par défaut",
       "revisableNote": "Rien n'est figé. Revenez à tout moment pour réviser une étape ou le design — votre plan suivra.",
       "generateCta": "Générer le plan"
+    },
+    "build": {
+      "refusal": {
+        "noCredit": "Motir n’a pas lancé la construction : aucun crédit n’est disponible pour votre espace de travail. Rien n’a été créé.",
+        "exhausted": "Motir n’a pas lancé la construction : votre budget est épuisé. Rien n’a été créé."
+      }
     }
   },
   "roadmap": {
