@@ -25,6 +25,7 @@
 //   - GET  /repos/{owner}/{name}/collaborators/{login}     → has the invitee accepted?
 //   - GET  /repos/{owner}/{name}/contents/{path}           → the design manifest read (MOTIR-1529)
 //   - GET  /repos/{owner}/{name}/branches/{branch}         → the seed head (MOTIR-4589)
+//   - GET  /repos/{owner}/{name}/commits?per_page=1        → the default branch's head (first build)
 //   - the starter PROMOTION's reads and writes (Story MOTIR-704 · MOTIR-6415):
 //       GET  …/commits/{ref}, GET …/git/trees/{sha}, GET …/git/blobs/{sha},
 //       POST …/git/{blobs,trees,commits}, PATCH …/git/refs/heads/{branch},
@@ -183,6 +184,7 @@ function parseRepo(path: string): { owner: string; name: string } | null {
 const CONTENTS = /^contents\/([^?]+)(?:\?.*)?$/;
 const BRANCH = /^branches\/([^/?]+)$/;
 const COMMIT = /^commits\/([^/?]+)$/;
+const COMMIT_LIST = /^commits\?(.*)$/;
 const TREE = /^git\/trees\/([^/?]+)(?:\?.*)?$/;
 const BLOB = /^git\/blobs\/([^/?]+)$/;
 const GIT_WRITE = /^git\/(blobs|trees|commits)$/;
@@ -384,6 +386,19 @@ export function installGithubReposMock(agent: MockAgent): void {
         sha: fakeSha(name, 'head'),
         commit: { tree: { sha: fakeSha(name, 'tree') } },
       });
+    })
+    .persist();
+
+  // The default branch's head, read as the list's newest commit (`commits?per_page=1`) —
+  // the first-build generation job records it as the job's base before it boots.
+  pool
+    .intercept({ path: (p) => parseRepoSub(p, COMMIT_LIST) !== null, method: 'GET' })
+    .reply((req: MockRequest): MockReply => {
+      const path = String(req.path);
+      journal({ method: 'GET', path, body: null });
+      const { name } = parseRepoSub(path, COMMIT_LIST)!;
+      if (!created.has(name)) return reply(404, { message: 'Not Found' });
+      return reply(200, [{ sha: fakeSha(name, 'head') }]);
     })
     .persist();
 

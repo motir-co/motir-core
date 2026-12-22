@@ -362,7 +362,10 @@ for (const [label, state, headingKey, bodyKey] of [
     page,
     chapter,
   }) => {
-    const account = await signUpAs(page, `build-directly-refused-${headingKey}@example.com`);
+    const account = await signUpAs(
+      page,
+      `build-directly-refused-${headingKey.toLowerCase()}@example.com`,
+    );
     setOrgBillingState(account.organizationId, state());
     const words = en.choice.blocked[headingKey];
     const refusal = en.build.refusal[bodyKey];
