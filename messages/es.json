@@ -1288,7 +1288,8 @@
       "roadmap": "Hoja de ruta",
       "plans": "Planes",
       "resumeOnboarding": "Retomar la incorporación",
-      "resumeOnboardingInProgress": "Retomar la incorporación, en curso"
+      "resumeOnboardingInProgress": "Retomar la incorporación, en curso",
+      "build": "Construir"
     },
     "topNav": {
       "global": "Global",

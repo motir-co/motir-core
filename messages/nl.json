@@ -1288,7 +1288,8 @@
       "roadmap": "Roadmap",
       "plans": "Plannen",
       "resumeOnboarding": "Onboarding hervatten",
-      "resumeOnboardingInProgress": "Onboarding hervatten, bezig"
+      "resumeOnboardingInProgress": "Onboarding hervatten, bezig",
+      "build": "Bouwen"
     },
     "topNav": {
       "global": "Algemeen",

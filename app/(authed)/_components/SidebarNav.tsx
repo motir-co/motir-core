@@ -9,6 +9,7 @@ import {
   CirclePlay,
   Code,
   Columns3,
+  Hammer,
   History,
   House,
   Inbox,
@@ -37,7 +38,7 @@ import {
   visibleSettingsNav,
 } from '@/lib/settings/projectSettingsNav';
 import type { PermissionKey } from '@/lib/permissions/catalog';
-import { canOfferNavDestination } from '@/lib/settings/projectNavAccess';
+import { canOfferNavDestination, PROJECT_NAV_ACCESS } from '@/lib/settings/projectNavAccess';
 import {
   ACCOUNT_SETTINGS_NAV,
   groupAccountSettingsNav,
@@ -222,6 +223,16 @@ function ResumeInProgressBadge({ label }: { label: string }) {
   );
 }
 
+/**
+ * The App nav row's destination (Story MOTIR-13098 · MOTIR-13170), read off the
+ * navigation-access map's build-directly-scoped entry — never typed here, so the
+ * rail and the ⌘K palette name one address. Empty only if that entry is removed,
+ * in which case the row is simply not offered.
+ */
+const APP_NAV_HREF = PROJECT_NAV_ACCESS.find((entry) =>
+  entry.projectKinds?.includes('build_directly'),
+)?.href;
+
 export function SidebarNav({
   activeProject,
   variant = 'rail',
@@ -234,6 +245,7 @@ export function SidebarNav({
   publicProjectsAvailable = false,
   hostedRunsAvailable = false,
   motirRepositoriesPresent = false,
+  projectKind = 'regular',
   helpMenu,
 }: SidebarNavProps) {
   const t = useTranslations('shell');
@@ -272,7 +284,15 @@ export function SidebarNav({
   // The registry's SECOND axis (MOTIR-4243) — what this BUILD has, beside what
   // this actor holds. Built here with `held`, for the same reason: the rail and
   // the area door must filter on one answer, not two.
-  const availability = { publicProjectsAvailable, hostedRunsAvailable, motirRepositoriesPresent };
+  const availability = {
+    publicProjectsAvailable,
+    hostedRunsAvailable,
+    motirRepositoriesPresent,
+    // The project's KIND (MOTIR-13170): the settings-area rail and the Settings
+    // door below both read this one object, so they cannot disagree about which
+    // rooms a build-directly project has.
+    projectKind,
+  };
 
   // WORKSPACE-settings AREA (Story MOTIR-4843 · MOTIR-4846): the FOURTH and last
   // settings tier to become an area. Like the account and organisation branches
@@ -613,12 +633,29 @@ export function SidebarNav({
         href: '/code',
         active: isActive(pathname, '/code'),
       },
+      // The App nav row (Story MOTIR-13098 · MOTIR-13170, design MOTIR-13133
+      // §15.3) — a build-directly project's ONE primary row. It is a candidate
+      // like every other and is kept or dropped by the same kind-taking gate
+      // below: offered only where the map's build-directly entry is, so a regular
+      // project never renders it. Its page is the app-surface story's.
+      ...(APP_NAV_HREF
+        ? [
+            {
+              icon: <Hammer />,
+              label: t('nav.build'),
+              href: APP_NAV_HREF,
+              active: isActive(pathname, APP_NAV_HREF),
+            },
+          ]
+        : []),
     ];
     // The labeled "Resume onboarding" re-entry door (MOTIR-1533; design
     // MOTIR-1548) leads the primary nav when the active project has an
     // in-progress onboarding — the highest-priority next action. It routes to
     // /onboarding, which resumes at the real persisted step (MOTIR-1487).
-    if (canResume) {
+    // A state, not a map destination — so the gate below cannot drop it for a
+    // kind. A build-directly project has no onboarding to resume (MOTIR-13170).
+    if (canResume && projectKind !== 'build_directly') {
       primaryItems.unshift({
         icon: <History />,
         label: t('nav.resumeOnboarding'),
@@ -634,9 +671,13 @@ export function SidebarNav({
     // `canResume` gate and is deliberately not in the map — it is a state, not a
     // permission.
     const offered = primaryItems.filter(
-      (item) => item.href === ONBOARDING_RESUME_PATH || canOfferNavDestination(item.href, held),
+      (item) =>
+        item.href === ONBOARDING_RESUME_PATH ||
+        canOfferNavDestination(item.href, held, projectKind),
     );
-    sections.push({ id: 'primary', items: offered });
+    // Pushed only when it holds a row, exactly as the bottom section is: a gate
+    // that admits nothing leaves no empty container and no stray separator.
+    if (offered.length > 0) sections.push({ id: 'primary', items: offered });
   }
 
   // NO ACTIVE PROJECT — and no primary section at all. There WAS a second,

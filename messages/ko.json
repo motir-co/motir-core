@@ -1288,7 +1288,8 @@
       "roadmap": "로드맵",
       "plans": "계획",
       "resumeOnboarding": "온보딩 계속하기",
-      "resumeOnboardingInProgress": "온보딩 계속하기, 진행 중"
+      "resumeOnboardingInProgress": "온보딩 계속하기, 진행 중",
+      "build": "빌드"
     },
     "topNav": {
       "global": "전역",

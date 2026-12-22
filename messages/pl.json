@@ -1288,7 +1288,8 @@
       "roadmap": "Mapa drogowa",
       "plans": "Plany",
       "resumeOnboarding": "Wznów wdrażanie",
-      "resumeOnboardingInProgress": "Wznów wdrażanie, w toku"
+      "resumeOnboardingInProgress": "Wznów wdrażanie, w toku",
+      "build": "Buduj"
     },
     "topNav": {
       "global": "Globalne",

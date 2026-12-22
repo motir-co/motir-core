@@ -1288,7 +1288,8 @@
       "roadmap": "Feuille de route",
       "plans": "Plans",
       "resumeOnboarding": "Reprendre la prise en main",
-      "resumeOnboardingInProgress": "Reprendre la prise en main, en cours"
+      "resumeOnboardingInProgress": "Reprendre la prise en main, en cours",
+      "build": "Construire"
     },
     "topNav": {
       "global": "Global",

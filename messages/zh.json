@@ -1288,7 +1288,8 @@
       "roadmap": "路线图",
       "plans": "计划",
       "resumeOnboarding": "继续引导",
-      "resumeOnboardingInProgress": "继续引导，进行中"
+      "resumeOnboardingInProgress": "继续引导，进行中",
+      "build": "构建"
     },
     "topNav": {
       "global": "全局",

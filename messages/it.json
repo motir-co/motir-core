@@ -1288,7 +1288,8 @@
       "roadmap": "Roadmap",
       "plans": "Piani",
       "resumeOnboarding": "Riprendi l’onboarding",
-      "resumeOnboardingInProgress": "Riprendi l’onboarding, in corso"
+      "resumeOnboardingInProgress": "Riprendi l’onboarding, in corso",
+      "build": "Costruisci"
     },
     "topNav": {
       "global": "Globale",

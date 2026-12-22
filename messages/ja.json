@@ -1288,7 +1288,8 @@
       "roadmap": "ロードマップ",
       "plans": "計画",
       "resumeOnboarding": "オンボーディングを再開",
-      "resumeOnboardingInProgress": "オンボーディングを再開（進行中）"
+      "resumeOnboardingInProgress": "オンボーディングを再開（進行中）",
+      "build": "ビルド"
     },
     "topNav": {
       "global": "グローバル",

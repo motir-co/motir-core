@@ -999,6 +999,7 @@
   "shell.nav.plans": "Plans",
   "shell.nav.resumeOnboarding": "Resume onboarding",
   "shell.nav.resumeOnboardingInProgress": "Resume onboarding, in progress",
+  "shell.nav.build": "Build",
   "shell.topNav.global": "Global",
   "shell.topNav.brandHome": "Motir — go home",
   "shell.pageLoading": "Loading page",
