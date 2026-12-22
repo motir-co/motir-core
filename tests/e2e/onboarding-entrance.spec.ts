@@ -48,7 +48,10 @@ test('Start planning routes the entrance into the discovery chat', async ({ page
     .fill('A booking app for a hair salon where clients pick a stylist and time.');
   await page.getByRole('button', { name: /^start$/i }).click();
 
-  // Forwards to the discovery chat surface, which renders its composer.
+  // A typed idea now stops at the choice step (MOTIR-8360); Make a plan forwards
+  // to the discovery chat surface, which renders its composer.
+  await page.waitForURL((url) => url.pathname === '/onboarding');
+  await page.getByRole('button', { name: 'Make a plan' }).click();
   await page.waitForURL('**/onboarding/discovery');
   await expect(page.getByRole('textbox', { name: 'Reply, or ask a question…' })).toBeVisible();
 });

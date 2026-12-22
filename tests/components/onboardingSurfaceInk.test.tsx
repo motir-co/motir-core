@@ -32,10 +32,14 @@ import enMessages from '@/messages/en.json';
 // (`migrateWizardOnePage.test.tsx`) drive. Contrast is measured in English:
 // ink roles do not change by locale.
 
-const { startPlanningAction } = vi.hoisted(() => ({
+const { startPlanningAction, recordChoiceAction } = vi.hoisted(() => ({
   startPlanningAction: vi.fn(async (_form: FormData) => {}),
+  recordChoiceAction: vi.fn(async (_form: FormData) => undefined),
 }));
-vi.mock('@/app/(onboarding)/onboarding/actions', () => ({ startPlanningAction }));
+vi.mock('@/app/(onboarding)/onboarding/actions', () => ({
+  startPlanningAction,
+  recordChoiceAction,
+}));
 vi.mock('@/lib/i18n/actions', () => ({ setLocale: vi.fn() }));
 vi.mock('@/lib/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/auth')>()),

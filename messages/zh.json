@@ -8183,6 +8183,31 @@
       "importTitle": "已经有项目了？",
       "importProject": "导入项目"
     },
+    "choice": {
+      "build": "直接构建",
+      "plan": "做一份计划",
+      "pending": {
+        "announce": "正在保存你的选择…"
+      },
+      "error": {
+        "record": "无法保存你的选择。没有任何更改。",
+        "retry": "重试"
+      },
+      "blocked": {
+        "noCredit": {
+          "heading": "目前无法直接构建",
+          "body": "目前没有可用于直接构建的额度。你仍然可以做一份计划。"
+        },
+        "exhausted": {
+          "heading": "预算已用完",
+          "body": "直接构建需要预算，而你的预算已用完。你仍然可以做一份计划。"
+        }
+      }
+    },
+    "createProjectQuestion": {
+      "prompt": "你想构建什么？",
+      "skip": "跳过——我自己创建项目"
+    },
     "import": {
       "title": "导入现有项目",
       "body": "连接代码仓库并从 Jira、Linear 或 Plane 导入你的工作项即将推出。目前，你可以从你的想法开始一个新项目。",

@@ -71,6 +71,12 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
     reason:
       'the actor’s own active project, switched only to a project `resolveByKey` lets them browse (MOTIR-12169)',
   },
+  '_project-actions.ts#recordCreateProjectChoiceAction': {
+    kind: 'self',
+    reason:
+      'the actor records their own pick and starts their own new project (workspace membership), no project key exists yet',
+  },
+  '_project-actions.ts#readCreateProjectChoiceAction': READ,
   '_project-actions.ts#startNewAiProjectAction': {
     kind: 'self',
     reason: 'workspace membership starts a new project',

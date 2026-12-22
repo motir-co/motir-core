@@ -9,6 +9,8 @@ import { getWorkspaceContext } from '@/lib/workspaces';
 import { projectsService } from '@/lib/services/projectsService';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import type { ProjectDTO } from '@/lib/dto/projects';
+import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
+import { normalizePendingIdea, setPendingIdea } from '@/lib/onboarding/pendingIdea';
 
 // Server Actions for the top-nav project switcher + project surfaces.
 // HTTP/transport layer (per CLAUDE.md, Server Actions are the route-layer
@@ -163,6 +165,87 @@ export async function startNewAiProjectAction(): Promise<void> {
 
   // redirect() throws NEXT_REDIRECT — keep it outside any try/catch.
   redirect(ONBOARDING_ENTRY_PATH);
+}
+
+/** What `recordCreateProjectChoiceAction` returns when it does NOT redirect. */
+export type RecordCreateProjectChoiceResult = { ok: false; code: 'INVALID' | 'FAILED' };
+
+/**
+ * The create-project question's one action (MOTIR-8360 / MOTIR-13109): records the
+ * person's pick (no project — the question is asked to make a new one) and routes.
+ * Build it directly → `/onboarding/build/<choiceId>`; Make a plan → a new regular
+ * project made active, the idea in the preserved-idea cookie, then discovery. A
+ * failure is RETURNED, never swallowed, so the dialog can render its Record error.
+ * Redirects sit outside the try/catch (`redirect()` throws).
+ */
+export async function recordCreateProjectChoiceAction(
+  idea: string,
+  choice: string,
+): Promise<RecordCreateProjectChoiceResult> {
+  const ideaText = normalizePendingIdea(idea);
+  if (!ideaText) return { ok: false, code: 'INVALID' };
+  if (choice !== 'build_directly' && choice !== 'plan') return { ok: false, code: 'INVALID' };
+
+  let choiceId: string;
+  try {
+    const { userId, workspaceId } = await requireContext();
+    const recorded = await onboardingChoiceService.createChoice({
+      workspaceId,
+      projectId: null,
+      userId,
+      ideaText,
+      choice,
+    });
+    choiceId = recorded.id;
+
+    if (choice === 'plan') {
+      const t = await getTranslations('shell');
+      const project = await projectsService.createProject({
+        workspaceId,
+        actorUserId: userId,
+        name: t('project.untitled'),
+      });
+      await projectsService.setActiveProject({ userId, workspaceId, projectId: project.id });
+      await setPendingIdea(ideaText);
+    }
+  } catch (err) {
+    console.error('recordCreateProjectChoiceAction failed', err);
+    return { ok: false, code: 'FAILED' };
+  }
+
+  if (choice === 'plan') redirect('/onboarding/discovery');
+  redirect(`/onboarding/build/${choiceId}`);
+}
+
+/** What the question reopens with after a refused build. */
+export interface CreateProjectChoiceRead {
+  ideaText: string;
+  refusal: { code: string; message: string } | null;
+}
+
+/**
+ * Read the caller's OWN project-less choice back (the address the build path returns
+ * a refused person to carries its id). Anyone else's record, another workspace's, or
+ * one tied to a project reads as null.
+ */
+export async function readCreateProjectChoiceAction(
+  choiceId: string,
+): Promise<CreateProjectChoiceRead | null> {
+  try {
+    const { userId, workspaceId } = await requireContext();
+    const record = await onboardingChoiceService.getChoice(choiceId, { userId, workspaceId });
+    if (!record || record.userId !== userId || record.projectId !== null) return null;
+    return {
+      ideaText: record.ideaText,
+      refusal:
+        record.refusalCode && record.refusalMessage
+          ? { code: record.refusalCode, message: record.refusalMessage }
+          : null,
+    };
+  } catch (err) {
+    console.error('readCreateProjectChoiceAction failed', err);
+    return null;
+  }
 }
 
 /**

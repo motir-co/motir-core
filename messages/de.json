@@ -8192,6 +8192,31 @@
       "importTitle": "Sie haben schon ein Projekt?",
       "importProject": "Projekt importieren"
     },
+    "choice": {
+      "build": "Direkt bauen",
+      "plan": "Plan erstellen",
+      "pending": {
+        "announce": "Ihre Auswahl wird gespeichert…"
+      },
+      "error": {
+        "record": "Ihre Auswahl konnte nicht gespeichert werden. Es wurde nichts geändert.",
+        "retry": "Erneut versuchen"
+      },
+      "blocked": {
+        "noCredit": {
+          "heading": "„Direkt bauen“ ist gerade nicht möglich",
+          "body": "Für „Direkt bauen“ ist kein Guthaben verfügbar. „Plan erstellen“ können Sie weiterhin wählen."
+        },
+        "exhausted": {
+          "heading": "Ihr Budget ist aufgebraucht",
+          "body": "Für „Direkt bauen“ fehlt Ihnen das nötige Budget. „Plan erstellen“ können Sie weiterhin wählen."
+        }
+      }
+    },
+    "createProjectQuestion": {
+      "prompt": "Was möchten Sie bauen?",
+      "skip": "Überspringen – Projekt selbst erstellen"
+    },
     "import": {
       "title": "Bestehendes Projekt importieren",
       "body": "Das Verbinden eines Repositorys und der Import Ihrer Arbeit aus Jira, Linear oder Plane kommen bald. Bis dahin können Sie ein neues Projekt aus Ihrer Idee starten.",

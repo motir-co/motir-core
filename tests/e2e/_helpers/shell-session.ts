@@ -352,7 +352,14 @@ export async function signIn(
 export async function createFirstProject(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: 'Switch project' }).click();
   await page.getByRole('button', { name: 'Create project' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Create project' })).toBeVisible();
+  // Where Motir's AI is configured (the acceptance and cloud lanes) the row asks the
+  // create-project question first (MOTIR-8360); this helper wants the ordinary project, so
+  // it takes the question's Skip control, which opens the same shipped modal.
+  const skip = page.getByRole('button', { name: 'Skip — create a project myself' });
+  const modalHeading = page.getByRole('heading', { name: 'Create project' });
+  await expect(skip.or(modalHeading)).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+  await expect(modalHeading).toBeVisible();
   await page.getByRole('textbox', { name: 'Project name' }).fill(name);
   await page.getByRole('button', { name: 'Create project', exact: true }).last().click();
   await expect(page.getByText('Project created', { exact: true }).first()).toBeVisible({
