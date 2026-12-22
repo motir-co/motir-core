@@ -76,8 +76,10 @@ export type BuildDirectlyLaunchResult =
       projectId: string | null;
       failureCode: string;
       failureMessage: string;
+      /** The entrance the choice was made on, for a route that sends the person back. */
+      entrance: BuildDirectlyEntrance;
     }
-  | { outcome: 'in_progress'; projectId: string | null };
+  | { outcome: 'in_progress'; projectId: string | null; entrance: BuildDirectlyEntrance };
 
 export interface BuildDirectlyLaunchInput {
   choiceId: string;
@@ -162,7 +164,10 @@ function isFresh(record: BuildRecordDTO, now: Date): boolean {
 }
 
 /** The result a settled (or running) record answers. */
-function resultOf(record: BuildRecordDTO): BuildDirectlyLaunchResult {
+function resultOf(
+  record: BuildRecordDTO,
+  entrance: BuildDirectlyEntrance,
+): BuildDirectlyLaunchResult {
   if (record.outcome === 'launched' && record.projectId && record.generationJobId) {
     return {
       outcome: 'launched',
@@ -177,15 +182,17 @@ function resultOf(record: BuildRecordDTO): BuildDirectlyLaunchResult {
       projectId: record.projectId,
       failureCode: record.failureCode ?? 'launch_failed',
       failureMessage: record.failureMessage ?? GENERIC_FAILURE_MESSAGE,
+      entrance,
     };
   }
-  return { outcome: 'in_progress', projectId: record.projectId };
+  return { outcome: 'in_progress', projectId: record.projectId, entrance };
 }
 
 async function waitForOutcome(
   choiceId: string,
   scope: { workspaceId: string },
   wait: { timeoutMs: number; intervalMs: number },
+  entrance: BuildDirectlyEntrance,
 ): Promise<BuildDirectlyLaunchResult> {
   const deadline = Date.now() + wait.timeoutMs;
   let record = await buildRecordService.getByChoiceId(choiceId, scope);
@@ -193,7 +200,9 @@ async function waitForOutcome(
     await sleep(wait.intervalMs);
     record = await buildRecordService.getByChoiceId(choiceId, scope);
   }
-  return record ? resultOf(record) : { outcome: 'in_progress', projectId: null };
+  return record
+    ? resultOf(record, entrance)
+    : { outcome: 'in_progress', projectId: null, entrance };
 }
 
 function refusalCopy(code: BuildDirectlyRefusalCode, locale: Locale): string {
@@ -213,6 +222,7 @@ interface Run {
   /** Created by this run and so owed a compensation if the launch fails. */
   mintedKeyId: number | null;
   repositoryRowId: string | null;
+  entrance: BuildDirectlyEntrance;
 }
 
 async function progress(run: Run, fields: BuildProgressFields): Promise<void> {
@@ -258,7 +268,7 @@ async function runLaunch(
       { outcome: 'launched' },
       run.scope,
     );
-    return resultOf(settled.record);
+    return resultOf(settled.record, run.entrance);
   }
 
   // PROJECT — reused when the record carries one.
@@ -349,7 +359,7 @@ async function runLaunch(
     run.scope,
   );
   if (!settled.moved) throw new ClaimLost();
-  return resultOf(settled.record);
+  return resultOf(settled.record, run.entrance);
 }
 
 async function launchHeld(
@@ -367,7 +377,9 @@ async function launchHeld(
         await tenantAppKeyService.revokeAppKeys({ keyId: run.mintedKeyId }).catch(() => undefined);
       }
       const current = await buildRecordService.getByChoiceId(run.input.choiceId, run.scope);
-      return current ? resultOf(current) : { outcome: 'in_progress', projectId: null };
+      return current
+        ? resultOf(current, run.entrance)
+        : { outcome: 'in_progress', projectId: null, entrance: run.entrance };
     }
     return failHeld(run, err);
   }
@@ -382,14 +394,16 @@ async function failHeld(run: Run, err: unknown): Promise<BuildDirectlyLaunchResu
   const { moved } = await buildRecordService.recordProgress(run.claim, cleared, run.scope);
   if (!moved) {
     const current = await buildRecordService.getByChoiceId(run.input.choiceId, run.scope);
-    return current ? resultOf(current) : { outcome: 'in_progress', projectId: null };
+    return current
+      ? resultOf(current, run.entrance)
+      : { outcome: 'in_progress', projectId: null, entrance: run.entrance };
   }
   const settled = await buildRecordService.settleOutcome(
     run.claim,
     { outcome: 'failed', failureCode, failureMessage },
     run.scope,
   );
-  return resultOf(settled.record);
+  return resultOf(settled.record, run.entrance);
 }
 
 export const buildDirectlyLaunchService = {
@@ -405,11 +419,15 @@ export const buildDirectlyLaunchService = {
     if (!choice || choice.userId !== input.userId) throw new BuildLaunchChoiceNotFoundError();
     if (choice.choice !== 'build_directly') throw new BuildLaunchNotBuildDirectlyError();
 
+    const entrance: BuildDirectlyEntrance = choice.projectId
+      ? 'onboarding_choice'
+      : 'create_project';
+
     // The record decides: a launched choice answers, a launch running now is waited for.
     const existing = await buildRecordService.getByChoiceId(choice.id, scope);
-    if (existing?.outcome === 'launched') return resultOf(existing);
+    if (existing?.outcome === 'launched') return resultOf(existing, entrance);
     if (existing?.outcome === 'launching' && isFresh(existing, new Date())) {
-      return waitForOutcome(choice.id, scope, wait);
+      return waitForOutcome(choice.id, scope, wait, entrance);
     }
     const priorOutcome = existing?.outcome ?? null;
 
@@ -435,7 +453,7 @@ export const buildDirectlyLaunchService = {
         choiceId: choice.id,
         code: refusal,
         message,
-        entrance: choice.projectId ? 'onboarding_choice' : 'create_project',
+        entrance,
       };
     }
 
@@ -448,7 +466,7 @@ export const buildDirectlyLaunchService = {
       },
       scope,
     );
-    if (!claimed.claimed) return waitForOutcome(choice.id, scope, wait);
+    if (!claimed.claimed) return waitForOutcome(choice.id, scope, wait, entrance);
 
     const run: Run = {
       input,
@@ -456,6 +474,7 @@ export const buildDirectlyLaunchService = {
       scope,
       mintedKeyId: null,
       repositoryRowId: null,
+      entrance,
     };
     if (accessFailed) {
       return failHeld(

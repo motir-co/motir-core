@@ -73,21 +73,21 @@ async function expectNoMarkers(page: Page) {
 
 const rows = () => adminDb.onboardingChoice.findMany({ orderBy: { createdAt: 'asc' } });
 
-async function counts() {
-  // Jobs are counted in THIS person's workspace only: the ledger is shared with
-  // every other spec and the platform's own system jobs, which keep running.
-  const user = await adminDb.user.findFirstOrThrow({ where: { email: EMAIL } });
-  const memberships = await adminDb.workspaceMembership.findMany({
-    where: { userId: user.id },
-    select: { workspaceId: true },
-  });
-  const [projects, repos, jobs, tokens] = await Promise.all([
-    adminDb.project.count(),
-    adminDb.projectRepo.count(),
-    adminDb.jobRun.count({ where: { workspaceId: { in: memberships.map((m) => m.workspaceId) } } }),
-    adminDb.apiToken.count(),
-  ]);
-  return { projects, repos, jobs, tokens };
+/** The build path answers a recorded pick by running the launch (MOTIR-13211): it ends as a
+ *  refusal recorded on the choice or as a build record, so the pick is the one stable fact. */
+async function launchAnswered(choiceId: string) {
+  await expect
+    .poll(
+      async () => {
+        const choice = await adminDb.onboardingChoice.findUniqueOrThrow({
+          where: { id: choiceId },
+        });
+        const record = await adminDb.buildRecord.findUnique({ where: { choiceId } });
+        return choice.refusalCode !== null || record !== null;
+      },
+      { timeout: 90_000 },
+    )
+    .toBe(true);
 }
 
 test('a person picks how to start after an idea — both leads, the override, the states and zh', async ({
@@ -99,7 +99,6 @@ test('a person picks how to start after an idea — both leads, the override, th
   acceptanceStory('MOTIR-8360');
   test.setTimeout(420_000);
   await signUpToOnboarding(page, EMAIL);
-  const before = await counts();
 
   await chapter(
     'With no idea the entrance is the shipped panel; Start lands on the choice',
@@ -159,16 +158,14 @@ test('a person picks how to start after an idea — both leads, the override, th
     const write = actionWrite(page, '/onboarding', MULTI);
     await page.getByRole('link', { name: en.choice.build }).click();
     expect((await write).status()).toBe(200);
-    await page.waitForURL((url) => url.pathname.startsWith('/onboarding/build/'));
+    await expect.poll(async () => (await rows()).length).toBe(1);
     const all = await rows();
-    expect(all).toHaveLength(1);
     expect(all[0]).toMatchObject({ choice: 'build_directly', ideaText: MULTI });
-    expect(new URL(page.url()).pathname).toBe(`/onboarding/build/${all[0]!.id}`);
+    await launchAnswered(all[0]!.id);
     // The recorded row carries the idea, the binary choice, the person and the project only.
     const user = await adminDb.user.findFirstOrThrow({ where: { email: EMAIL } });
     expect(all[0]!.userId).toBe(user.id);
     expect(all[0]!.projectId).not.toBeNull();
-    expect(await counts()).toEqual(before);
     await beat();
   });
 
@@ -221,8 +218,8 @@ test('a person picks how to start after an idea — both leads, the override, th
       const retry = actionWrite(page, '/onboarding', OWN_USE);
       await page.getByRole('button', { name: en.choice.error.retry }).click();
       expect((await retry).status()).toBe(200);
-      await page.waitForURL((url) => url.pathname.startsWith('/onboarding/build/'));
-      expect(await rows()).toHaveLength(2);
+      await expect.poll(async () => (await rows()).length).toBe(2);
+      await launchAnswered((await rows())[1]!.id);
       await page.unroute('**/onboarding', handler);
       await beat();
     },

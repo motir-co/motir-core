@@ -466,6 +466,7 @@ describe('failure seams', () => {
       projectId: null,
       failureCode: 'launch_failed',
       failureMessage: 'The build could not be started.',
+      entrance: 'create_project',
     });
     expect(JSON.stringify(result)).not.toContain('secret detail');
     expect(await counts()).toEqual({ ...NOTHING, records: 1 });
@@ -617,7 +618,11 @@ describe('one launch per choice at a time', () => {
       { workspaceId: f.workspaceId },
     );
     const result = await launch(id);
-    expect(result).toEqual({ outcome: 'in_progress', projectId: null });
+    expect(result).toEqual({
+      outcome: 'in_progress',
+      projectId: null,
+      entrance: 'create_project',
+    });
     expect(calls.create).toEqual([]);
     expect(calls.mint).toEqual([]);
     expect(calls.jobs).toEqual([]);
