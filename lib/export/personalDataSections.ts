@@ -70,6 +70,7 @@ export interface PersonalDataSection {
 export type PersonalDataDelegate =
   | 'user'
   | 'onboardingChoice'
+  | 'buildRecord'
   | 'account'
   | 'session'
   | 'passkey'
@@ -824,6 +825,16 @@ export const PERSONAL_DATA_SECTIONS: readonly PersonalDataSection[] = [
     // MOTIR-13102), with the idea text they wrote and the refusal the build path
     // recorded against it — their own words and their own decision, so it is exported.
     basis: 'The onboarding choices you made, with the idea you wrote.',
+    where: (userId) => ({ userId }),
+  },
+  {
+    table: 'build_record',
+    model: 'buildRecord',
+    tier: 'tenant',
+    // What each build-directly launch the person started did (Story MOTIR-8363 ·
+    // MOTIR-13206): its outcome and failure reason, and the ids of the project,
+    // repository and job it created. It holds no key value, so it is exported whole.
+    basis: 'The builds you started, with how each launch ended.',
     where: (userId) => ({ userId }),
   },
 ];
