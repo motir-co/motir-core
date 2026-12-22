@@ -917,9 +917,14 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
       },
       outcome: {
         type: 'string',
-        enum: ['green', 'gave_up', 'halted', 'interrupted'],
+        enum: ['green', 'gave_up', 'halted', 'interrupted', 'nothing_to_fix'],
         description:
-          'How the repair ended: "green" (the checks pass), "gave_up" (you spent your attempts), "halted" (you stopped on something you could not get past) or "interrupted" (the person stopped you).',
+          'How the repair ended: "green" (the checks pass), "gave_up" (you spent your attempts), "halted" (you stopped on something you could not get past), "interrupted" (the person stopped you) or "nothing_to_fix" (the work item\'s pull request was thrown out of the merge queue by a failure it did not cause — pass a `reason`).',
+      },
+      reason: {
+        type: 'string',
+        description:
+          'Required with outcome "nothing_to_fix": name the merge queue\'s failing check and say why the pull request did not cause it. Shown on the work item to the person who decides.',
       },
     },
     required: ['key', 'runId', 'outcome'],

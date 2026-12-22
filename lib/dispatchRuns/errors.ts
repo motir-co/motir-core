@@ -489,6 +489,44 @@ export class RepairRunRefusedError extends Error {
   }
 }
 
+/**
+ * A repair's "nothing to fix" close the server will not take (MOTIR-13180). The agent's word is
+ * checked against the pull requests, and this names what is wrong; nothing was written — no
+ * gate, no card move, and the repair stays open for another outcome. MCP only, so it has no row
+ * in `DOMAIN_ERROR_STATUS`.
+ *
+ * - `reason_required` — no reason, or one too short to name the failing check.
+ * - `not_implemented` — the card is not at Implemented, where a queue failure holds it.
+ * - `not_queue_failure` — the repair was not for a merge-queue failure: no open pull request
+ *   of the card has a failure exit from the queue.
+ * - `not_manual` — a delivered card sits in a project that merges on its own: it has no merge
+ *   gate to open.
+ * - `checks_failing` / `checks_running` — an open pull request has failing or running checks
+ *   of its own: that is a repair or a wait, not nothing.
+ * - `conflicted` / `out_of_date` — an open pull request conflicts with its base, or is behind a
+ *   base that requires it to be current: merging the base is the repair.
+ */
+export type RepairNothingToFixRefusal =
+  | 'reason_required'
+  | 'not_implemented'
+  | 'not_queue_failure'
+  | 'not_manual'
+  | 'checks_failing'
+  | 'checks_running'
+  | 'conflicted'
+  | 'out_of_date';
+
+export class RepairNothingToFixRefusedError extends Error {
+  readonly code = 'REPAIR_NOTHING_TO_FIX_REFUSED';
+  constructor(
+    readonly why: RepairNothingToFixRefusal,
+    message: string,
+  ) {
+    super(`Nothing to fix was refused (${why}): ${message} Nothing was written.`);
+    this.name = 'RepairNothingToFixRefusedError';
+  }
+}
+
 // ── AGENT-REPORTED RUNS (Story MOTIR-7446 · MOTIR-7450) ────────────────────
 // `docs/decisions/agent-reported-runs.md`. MCP only — `start_work_item_run`,
 // `report_action` and `close_work_item_run` are the one door (MOTIR-7451) — so,

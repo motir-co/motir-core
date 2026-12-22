@@ -115,6 +115,7 @@ import {
   ContinueRunRefusedError,
   DiscrepancyAlreadyRecordedError,
   DispatchRunNotFoundError,
+  RepairNothingToFixRefusedError,
   RepairRunRefusedError,
   RunDiscrepancyInvalidError,
   RunFoundReportReasonInvalidError,
@@ -740,6 +741,9 @@ export function toToolError(err: unknown): CallToolResult {
     // the caller's own repair run of that card. Refused before anything is
     // written; the message says to claim first, or that somebody else holds it.
     err instanceof RepairRunRefusedError ||
+    // REPAIR_NOTHING_TO_FIX_REFUSED (MOTIR-13180) — `close_work_item_repair` with outcome
+    // `nothing_to_fix` that the pull requests do not bear out; the message names what is wrong.
+    err instanceof RepairNothingToFixRefusedError ||
     // CONTINUE_RUN_NOT_FOUND / CONTINUE_RUN_NOT_YOURS (MOTIR-7262) — the same
     // refusal for `touch_work_item_continue` / `close_work_item_continue`.
     err instanceof ContinueRunRefusedError ||

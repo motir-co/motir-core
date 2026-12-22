@@ -163,6 +163,13 @@
   promotion hold and `motir fix`'s claim lift. It moves no status and decides no
   gate; the merge moves the card. Nothing earlier is struck.
 
+- **AMENDED 2026-12-22 (MOTIR-13180), at §4 — a repair that finds NOTHING TO FIX
+  opens the merge gate again.** §4's EIGHTH AMENDMENT is the one exception to the
+  FIFTH's _a queue failure asks nobody_: `motir fix` can close `nothing_to_fix`
+  with a reason, the server checks the pull requests, and the card returns to
+  `in_review` with ONE gate at the unchanged head. The FIFTH AMENDMENT is not
+  struck.
+
 - **AMENDED 2026-09-30 (MOTIR-6971), at §8 — the merge question is asked ONLY at
   `in_review`.** §8's EIGHTH AMENDMENT (Yue, 2026-09-29): the approve-to-merge
   gate exists if and only if CI is all green AND the card is In Review. Green CI
@@ -2696,6 +2703,49 @@ An approval that does not merge is a note, not a gate.
 > **What this does NOT decide:** recording a GitHub-side enqueue as Motir's merge
 > record (`mergeOutcomeRef` stays written only by Motir's own merge paths); reading
 > who enqueued; GitLab merge trains (MOTIR-4608).
+>
+> ### §4 — EIGHTH AMENDMENT (MOTIR-13180, 2026-12-22): a repair that finds NOTHING TO FIX opens the merge gate again — the one exception to the FIFTH AMENDMENT's _a queue failure asks nobody_
+>
+> **DECIDED BY THE REQUESTER (card MOTIR-13180).** Every rule below is for a `manual`-mode
+> project, as the FOURTH's, FIFTH's and SIXTH's are.
+>
+> **1. THE GAP.** The FIFTH AMENDMENT holds a card at `implemented` after a genuine queue
+> failure and only a push that goes green asks again. The SIXTH re-asks when the failing check
+> was `cancelled` / `timed_out`. A check that really concluded `failure` for a reason outside
+> the pull request (a flaky test, a runner or network fault, a break in another queued pull
+> request or on the base that is already fixed) fell between them: `motir fix` found nothing
+> to change, closed `halted`, and told the person to push a commit whose only purpose was to
+> move the head.
+>
+> **2. WHAT HAPPENS.** A repair can end `nothing_to_fix` (`close_work_item_repair` over MCP,
+> and the fixing prompts of the CLI and the hosted agent), with a required **reason** naming
+> the failing check and why the pull request did not cause it. The server does not rely on the
+> agent's word. In one transaction under the pull requests' and the card's locks
+> (`repairNothingToFix.evaluateNothingToFix`) it refuses, writing nothing and leaving the repair
+> open, when: the reason is missing or under 20 characters; the card is not at `implemented`;
+> no open pull request of the card has a queue failure standing (the repair was not for one);
+> any open pull request has failing or running checks of its own, conflicts with its base, or
+> is out of date with a base that requires it to be current; or a delivered card's project is
+> not `manual`. Otherwise it writes the reason on the card as a comment, rewrites each standing
+> failure exit `neutral` (the SIXTH AMENDMENT's rewrite, so the class is `retryable`) and moves
+> every manual card the pull request delivers from `implemented` to `in_review` through
+> `settleUnlandedOutcome`, which raises exactly ONE awaiting `pull_request_approval` gate at the
+> unchanged head. The card leaves To fix and appears for approval; approving it queues the pull
+> request again, because a person pressed it.
+>
+> **3. THE EDGES.** If the head moved after the queue failure, no failure stands and the close
+> raises no gate at the old head; the run still closes, and the normal CI promotion at the new
+> head asks. Repeating the close is safe: a closed run is answered unchanged, and a second
+> evaluation finds no failure standing. If the pull request fails in the queue again, that is a
+> new exit row, judged by the SIXTH AMENDMENT's judge and held at `implemented` exactly like a
+> first failure.
+>
+> **4. WHAT DOES NOT CHANGE.** A queue failure on its own still asks nobody. `auto` projects have
+> no merge gate. Neutral removals, setting-blocked outcomes and hung checks keep the re-ask they
+> already have. The agent never approves, merges or queues the pull request itself. The fixing
+> instructions no longer tell an agent to push an empty commit, or a merge of the base, only to
+> get a new head; they say when _nothing to fix_ is the right ending: only after reading the
+> queue's failing log, and never for a conflict or a failure the pull request causes.
 
 ### 5. The line against Story 9.2 — DECIDED BY THE PLANNER (rung 3, and it re-scopes existing cards)
 

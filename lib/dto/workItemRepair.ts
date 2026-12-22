@@ -280,8 +280,18 @@ export interface OpenRepairRunDto extends RepairRunRefDto {
  * - `gave_up` — the agent spent its attempts; the page reads *gave up* (`halted`).
  * - `halted` — it stopped for any other reason it could not get past (`halted`).
  * - `interrupted` — the person stopped it (`interrupted`, a cancelled run).
+ * - `nothing_to_fix` — the agent read the merge queue's failing check and found the pull
+ *   request did not cause it (MOTIR-13180): the run succeeded (`completed`) and, when the
+ *   server's own check of the pull requests agrees, the merge gate is asked again at the
+ *   same head. Needs a `reason`.
  */
-export const REPAIR_CLOSE_OUTCOMES = ['green', 'gave_up', 'halted', 'interrupted'] as const;
+export const REPAIR_CLOSE_OUTCOMES = [
+  'green',
+  'gave_up',
+  'halted',
+  'interrupted',
+  'nothing_to_fix',
+] as const;
 export type RepairCloseOutcome = (typeof REPAIR_CLOSE_OUTCOMES)[number];
 
 /**
@@ -315,4 +325,10 @@ export interface WorkItemRepairRunDto {
   endedAt: string | null;
   /** ISO-8601; the last `touch_work_item_repair` (or the claim's own first beat). */
   lastHeartbeatAt: string | null;
+  /**
+   * Set only on the answer to a `nothing_to_fix` close (MOTIR-13180): the keys of the cards now
+   * asking ONE approve-and-merge question at the unchanged head, and whether the close wrote no
+   * gate because the head had moved since the queue failure (the CI promotion decides then).
+   */
+  nothingToFix?: { reopenedKeys: string[]; headMoved: boolean };
 }

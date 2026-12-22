@@ -61,6 +61,8 @@ export const HOW_TO_TEST_TOOL_NAME = 'publish_test_instructions';
 /** The MCP tool a review-fix agent records a fix that went past the card's text with
  *  (MOTIR-11094) — the same build-through record a run makes. */
 export const DISCREPANCY_TOOL_NAME = 'record_run_discrepancy';
+/** The MCP tool a repair agent closes with, `nothing_to_fix` included (MOTIR-13180). */
+export const CLOSE_REPAIR_TOOL_NAME = 'close_work_item_repair';
 
 /**
  * `1 attempt` / `2 attempts`, in the one place both report lines read it from.
@@ -128,9 +130,14 @@ export function failingDeliveries(
 /** What an ended-early repair tells the person: the fixing attempt pushed
  *  nothing (MOTIR-5720). *Queue again* is not offered after a queue FAILURE
  *  (`approval-gates.md` §4 FIFTH AMENDMENT; MOTIR-6594), so the way on is a new
- *  head: a push whose checks go green asks for approval again. */
+ *  head — a push whose checks go green asks for approval again — or, when the failure
+ *  was not the pull request's, a repair closed as `nothing_to_fix` (§4 EIGHTH
+ *  AMENDMENT; MOTIR-13180), which asks again at the same head. No empty commit. */
 export const NOTHING_TO_CHANGE_DETAIL =
-  'nothing was pushed — push a commit to re-run CI; a queue failure is not queued again';
+  'nothing was pushed and the repair was not closed as nothing to fix — a queue failure is not ' +
+  'queued again on its own. If the failing log shows the pull request did not cause it, close ' +
+  'the repair as nothing_to_fix (close_work_item_repair, with a reason) to open the merge gate ' +
+  'again; otherwise change something and push';
 
 const deliveryId = (d: WorkItemDelivery) => `${d.repo}#${d.number}`;
 
@@ -439,6 +446,12 @@ export function renderFixPrompt(input: {
    * checkout its own dispatch prompt arranged.
    */
   checkouts?: readonly FixCheckout[];
+  /**
+   * The repair run this attempt belongs to (MOTIR-13180) — `motir fix`'s claim. Given, the
+   * prompt tells the agent how to end the repair as `nothing_to_fix`; absent (`run`, `batch`,
+   * `auto`, which hold no repair) it only says to change nothing.
+   */
+  repairRunId?: string;
 }): string {
   // WHAT to merge is the branch each pull request TARGETS, not the default
   // branch: a stacked pull request is based on its parent's branch and CI
@@ -498,11 +511,34 @@ export function renderFixPrompt(input: {
         lines.push(`  - **Reproduce the named check against the branch merged with \`${base}\`,**`);
         lines.push('    fix what it shows, and push.');
       }
-      lines.push('  - **If nothing needs changing** (the queue\u2019s failure was flaky, or is');
-      lines.push('    already fixed on the base), STILL PUSH: the merge of the base from step 1,');
-      lines.push('    or an empty commit if that merge brought nothing. *Queue again* is not');
-      lines.push('    offered after a queue failure, so only a new head whose checks go green');
-      lines.push('    asks for approval again. Say in your summary that nothing needed changing.');
+      lines.push(
+        '  - **If the pull request did not cause it** (the queue\u2019s failure was flaky,',
+      );
+      lines.push('    a runner or network fault, or a break already fixed on the base), push');
+      lines.push('    NOTHING — no empty commit, and no merge of the base only to move the head.');
+      if (input.repairRunId) {
+        lines.push(
+          '    Read the queue\u2019s failing log first, then close the repair as nothing to',
+        );
+        lines.push(`    fix: call \`${CLOSE_REPAIR_TOOL_NAME}\` with key \`${input.key}\`, runId`);
+        lines.push(
+          `    \`${input.repairRunId}\`, outcome \`nothing_to_fix\` and a \`reason\` naming the`,
+        );
+        lines.push(
+          '    failing check and why this pull request did not cause it. Motir checks the',
+        );
+        lines.push(
+          '    pull requests itself and opens the merge gate again at the same head, so a',
+        );
+        lines.push(
+          '    person decides whether to queue it again; it refuses if a check is failing',
+        );
+        lines.push('    or running, the branch conflicts with its base or is behind one that');
+        lines.push('    requires it up to date. NEVER for a conflict or for a failure this branch');
+        lines.push('    causes. Say in your summary that nothing needed changing.');
+      } else {
+        lines.push('    Say in your summary that nothing needed changing.');
+      }
     }
     lines.push('');
   }
@@ -561,6 +597,10 @@ export function renderFixPrompt(input: {
   lines.push('   transition. The build decides when it moves.');
   lines.push('');
   lines.push('Changing nothing is a legitimate outcome and is sometimes the right one.');
+  if (ejected.length > 0 && input.repairRunId) {
+    lines.push(`For a merge-queue failure it ends with \`${CLOSE_REPAIR_TOOL_NAME}\`, outcome`);
+    lines.push('`nothing_to_fix`, as above — never with an empty commit.');
+  }
   return lines.join('\n');
 }
 
@@ -957,6 +997,8 @@ export interface CiWatchPhaseInput {
   cwd: string;
   /** Every branch's checkout, named in the prompt — `motir fix` only. */
   checkouts?: readonly FixCheckout[];
+  /** The repair run the watch fixes under — `motir fix` only (MOTIR-13180). */
+  repairRunId?: string;
   report: (line: string) => void;
   /** Where the watch's run events go (MOTIR-8979). */
   onEvent?: (event: CiWatchEvent) => void;
@@ -1005,6 +1047,7 @@ export async function runCiWatchPhase(input: CiWatchPhaseInput): Promise<CiWatch
           failing,
           attempt,
           ...(input.checkouts ? { checkouts: input.checkouts } : {}),
+          ...(input.repairRunId ? { repairRunId: input.repairRunId } : {}),
         }),
         cwd: input.cwd,
         ...(input.onOutput ? { onOutput: input.onOutput } : {}),

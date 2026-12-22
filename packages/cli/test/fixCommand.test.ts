@@ -1085,7 +1085,8 @@ describe('the pure renderers', () => {
     expect(out).toContain(
       'failing: in the merge queue — it conflicts with work queued ahead of it',
     );
-    expect(out).toContain('push a commit to re-run CI');
+    expect(out).toContain('nothing_to_fix');
+    expect(out).not.toContain('push a commit to re-run CI');
   });
 });
 
