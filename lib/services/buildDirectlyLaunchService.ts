@@ -1,0 +1,471 @@
+import { createTranslator } from 'next-intl';
+import {
+  BuildLaunchChoiceNotFoundError,
+  BuildLaunchNotBuildDirectlyError,
+} from '@/lib/buildDirectly/errors';
+import type { BuildRecordDTO } from '@/lib/dto/buildRecord';
+import {
+  buildDirectlyHostingValues,
+  deriveHostingUseCase,
+  matchBuildDirectlyStarter,
+} from '@/lib/hosting/buildDirectlyUseCase';
+import { PLANNER_MODEL_FALLBACK } from '@/lib/ai/types';
+import { getMessagesFor } from '@/lib/i18n/messages';
+import type { Locale } from '@/lib/i18n/locales';
+import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
+import { billingService } from '@/lib/services/billingService';
+import {
+  BUILD_LAUNCH_CLAIM_STALE_MS,
+  buildClaimOf,
+  buildRecordService,
+  type BuildClaim,
+  type BuildProgressFields,
+} from '@/lib/services/buildRecordService';
+import { generationJobService } from '@/lib/services/generationJobService';
+import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
+import { projectRepoCreationService } from '@/lib/services/projectRepoCreationService';
+import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
+import { projectsService } from '@/lib/services/projectsService';
+import { seedRegistryService } from '@/lib/services/seedRegistryService';
+import { tenantAppKeyService } from '@/lib/services/tenantAppKeyService';
+import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
+
+// THE BUILD-DIRECTLY LAUNCH (Story MOTIR-8363 · MOTIR-13210).
+//
+// ONE idempotent action keyed on a recorded onboarding choice. It composes the shipped
+// services — choice, billing, project, repository creation, app-key mint, generator job,
+// build record — and re-decides none of what they decide. It owns only the ORDER and the
+// COMPENSATION:
+//
+//   1. both gates (the choice, then the credit) before any write, so a refusal leaves
+//      nothing behind;
+//   2. the CLAIM on the choice, before the first thing is created — the one thing that
+//      keeps a second launch from creating a second project, repository, key or job;
+//   3. project → repository row → gateway key → job, each written onto the record as it
+//      comes to exist so a launch that dies leaves behind what a later one needs;
+//   4. the settle, last.
+//
+// ⚠️ THE KEY VALUE LIVES IN ONE LOCAL VARIABLE. It is handed to the job start and nowhere
+// else: not returned, not recorded (the record carries only the numeric key id), not
+// logged. Nothing here reads or stores a provider API key.
+
+const WAIT_TIMEOUT_MS = 60_000;
+const WAIT_INTERVAL_MS = 1_000;
+
+const NAME_MAX = 60;
+const REPO_NAME_MAX = 100;
+const FALLBACK_PROJECT_NAME = 'New app';
+const FALLBACK_REPO_NAME = 'app';
+
+/** Where a refused choice is sent back to. */
+export type BuildDirectlyEntrance = 'onboarding_choice' | 'create_project';
+
+export type BuildDirectlyRefusalCode = 'no_credit' | 'budget_exhausted';
+
+export type BuildDirectlyLaunchResult =
+  | { outcome: 'launched'; projectId: string; repositoryId: string | null; jobId: string }
+  | {
+      outcome: 'refused';
+      choiceId: string;
+      code: BuildDirectlyRefusalCode;
+      message: string;
+      entrance: BuildDirectlyEntrance;
+    }
+  | {
+      outcome: 'failed';
+      projectId: string | null;
+      failureCode: string;
+      failureMessage: string;
+    }
+  | { outcome: 'in_progress'; projectId: string | null };
+
+export interface BuildDirectlyLaunchInput {
+  choiceId: string;
+  userId: string;
+  workspaceId: string;
+  /** The person's resolved interface locale: the refusal copy is recorded in it. */
+  locale: Locale;
+  /** How long a launch that did not get the claim waits for the other one. Tests shorten it. */
+  wait?: { timeoutMs: number; intervalMs: number };
+}
+
+/**
+ * The mint's three limits, produced in ONE place. `mintAppKey` requires all three and the
+ * app-key client refuses to default any of them; the expiry-and-caps story replaces these
+ * values without touching the launch's call site.
+ */
+export function buildDirectlyAppKeyLimits(now: Date = new Date()): {
+  expiresAt: Date;
+  quota: number;
+  models: string[];
+} {
+  return {
+    expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+    quota: 2_500_000,
+    models: [PLANNER_MODEL_FALLBACK],
+  };
+}
+
+/** A stated failure: the code and message the build record keeps. */
+class LaunchFailure extends Error {
+  constructor(
+    readonly failureCode: string,
+    readonly failureMessage: string,
+  ) {
+    super(failureMessage);
+    this.name = 'LaunchFailure';
+  }
+}
+
+/** This launch's claim was taken over: it writes nothing more and answers the record. */
+class ClaimLost extends Error {}
+
+const GENERIC_FAILURE_MESSAGE = 'The build could not be started.';
+
+export function launchFailureOf(err: unknown): { failureCode: string; failureMessage: string } {
+  if (err instanceof LaunchFailure) return err;
+  if (err instanceof Error) {
+    const typed = err as Error & { code?: unknown; reason?: unknown };
+    const message = err.message.trim() || GENERIC_FAILURE_MESSAGE;
+    if (typeof typed.code === 'string' && typed.code.trim()) {
+      return { failureCode: typed.code.trim(), failureMessage: message };
+    }
+    if (typeof typed.reason === 'string' && typed.reason.trim()) {
+      return { failureCode: `app_key_${typed.reason.trim()}`, failureMessage: message };
+    }
+    // An untyped error (a raw Prisma or third-party one) is named, never passed through.
+    console.error(`[buildDirectlyLaunchService] launch failed (${err.name})`);
+  }
+  return { failureCode: 'launch_failed', failureMessage: GENERIC_FAILURE_MESSAGE };
+}
+
+export function buildDirectlyProjectName(idea: string): string {
+  const line = idea.split('\n').find((l) => l.trim() !== '') ?? '';
+  const clean = line.replace(/\s+/g, ' ').trim();
+  if (!clean) return FALLBACK_PROJECT_NAME;
+  return clean.length > NAME_MAX ? `${clean.slice(0, NAME_MAX - 1).trimEnd()}…` : clean;
+}
+
+export function buildDirectlyRepositoryName(slug: string): string {
+  const clean = slug
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[-.]+|[-.]+$/g, '')
+    .slice(0, REPO_NAME_MAX);
+  return clean || FALLBACK_REPO_NAME;
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+function isFresh(record: BuildRecordDTO, now: Date): boolean {
+  return now.getTime() - record.claimedAt.getTime() < BUILD_LAUNCH_CLAIM_STALE_MS;
+}
+
+/** The result a settled (or running) record answers. */
+function resultOf(record: BuildRecordDTO): BuildDirectlyLaunchResult {
+  if (record.outcome === 'launched' && record.projectId && record.generationJobId) {
+    return {
+      outcome: 'launched',
+      projectId: record.projectId,
+      repositoryId: record.repositoryId,
+      jobId: record.generationJobId,
+    };
+  }
+  if (record.outcome === 'failed') {
+    return {
+      outcome: 'failed',
+      projectId: record.projectId,
+      failureCode: record.failureCode ?? 'launch_failed',
+      failureMessage: record.failureMessage ?? GENERIC_FAILURE_MESSAGE,
+    };
+  }
+  return { outcome: 'in_progress', projectId: record.projectId };
+}
+
+async function waitForOutcome(
+  choiceId: string,
+  scope: { workspaceId: string },
+  wait: { timeoutMs: number; intervalMs: number },
+): Promise<BuildDirectlyLaunchResult> {
+  const deadline = Date.now() + wait.timeoutMs;
+  let record = await buildRecordService.getByChoiceId(choiceId, scope);
+  while (record && record.outcome === 'launching' && Date.now() < deadline) {
+    await sleep(wait.intervalMs);
+    record = await buildRecordService.getByChoiceId(choiceId, scope);
+  }
+  return record ? resultOf(record) : { outcome: 'in_progress', projectId: null };
+}
+
+function refusalCopy(code: BuildDirectlyRefusalCode, locale: Locale): string {
+  const t = createTranslator({
+    locale,
+    messages: getMessagesFor(locale),
+    namespace: 'onboarding.build.refusal',
+  }) as unknown as (key: string) => string;
+  return t(code === 'no_credit' ? 'noCredit' : 'exhausted');
+}
+
+/** Everything a running launch holds. */
+interface Run {
+  input: BuildDirectlyLaunchInput;
+  claim: BuildClaim;
+  scope: { workspaceId: string };
+  /** Created by this run and so owed a compensation if the launch fails. */
+  mintedKeyId: number | null;
+  repositoryRowId: string | null;
+}
+
+async function progress(run: Run, fields: BuildProgressFields): Promise<void> {
+  const { moved } = await buildRecordService.recordProgress(run.claim, fields, run.scope);
+  if (!moved) throw new ClaimLost();
+}
+
+async function compensate(run: Run): Promise<void> {
+  const ctx = { userId: run.input.userId, workspaceId: run.input.workspaceId };
+  if (run.mintedKeyId !== null) {
+    try {
+      await tenantAppKeyService.revokeAppKeys({ keyId: run.mintedKeyId });
+      run.mintedKeyId = null;
+    } catch {
+      console.error('[buildDirectlyLaunchService] a minted key could not be revoked');
+    }
+  }
+  if (run.repositoryRowId !== null) {
+    try {
+      // Removing a row never touches the repository on the host: the retry's create door
+      // adopts that same repository instead of creating a second.
+      await projectRepoSetService.removeRow(run.repositoryRowId, ctx);
+      run.repositoryRowId = null;
+    } catch {
+      console.error('[buildDirectlyLaunchService] the repository row could not be removed');
+    }
+  }
+}
+
+async function runLaunch(
+  run: Run,
+  record: BuildRecordDTO,
+  priorOutcome: BuildRecordDTO['outcome'] | null,
+  ideaText: string,
+): Promise<BuildDirectlyLaunchResult> {
+  const { userId, workspaceId } = run.input;
+  const ctx = { userId, workspaceId };
+
+  // A launch that died after the job started: the build is running; only the settle is owed.
+  if (record.generationJobId && record.projectId) {
+    const settled = await buildRecordService.settleOutcome(
+      run.claim,
+      { outcome: 'launched' },
+      run.scope,
+    );
+    return resultOf(settled.record);
+  }
+
+  // PROJECT — reused when the record carries one.
+  let projectId = record.projectId;
+  let identifier: string;
+  let slug: string;
+  if (projectId) {
+    const existing = await projectsService.assertProjectInWorkspace(projectId, workspaceId);
+    identifier = existing.identifier;
+    slug = existing.slug;
+  } else {
+    const created = await projectsService.createProject({
+      workspaceId,
+      actorUserId: userId,
+      name: buildDirectlyProjectName(ideaText),
+      kind: 'build_directly',
+    });
+    projectId = created.id;
+    identifier = created.identifier;
+    slug = created.slug;
+    await progress(run, { projectId });
+  }
+  await projectsService.setActiveProject({ userId, workspaceId, projectId });
+
+  // A stale launch's key value is lost with its process: revoke whatever it minted.
+  if (priorOutcome === 'launching') {
+    await tenantAppKeyService.revokeAppKeys({ projectId });
+  }
+
+  // REPOSITORY ROW — one per project; a retry's create door adopts what the host holds.
+  const entries = await seedRegistryService.listActiveEntries();
+  const starterKey = matchBuildDirectlyStarter(ideaText, entries).key;
+  const hosting = buildDirectlyHostingValues(ideaText);
+  const created = await projectRepoCreationService.createProjectRepositoryFromStarter(
+    {
+      projectKey: identifier,
+      name: buildDirectlyRepositoryName(slug),
+      role: 'web',
+      starterKey,
+      hosting,
+    },
+    ctx,
+  );
+  if (created.outcome === 'failed') {
+    throw new LaunchFailure(
+      created.establish.failureCode?.trim() || 'repository_failed',
+      created.establish.failureReason?.trim() || 'The repository could not be created.',
+    );
+  }
+  const row = created.row;
+  run.repositoryRowId = row.id;
+  if (row.state !== 'created' && row.state !== 'connected') {
+    throw new LaunchFailure(
+      'repository_not_established',
+      'The repository was not established, so the build was not started.',
+    );
+  }
+  await progress(run, { repositoryId: row.id, hostingUseCase: hosting.useCase });
+
+  // GATEWAY KEY — bound to the new project and the workspace's paying organisation.
+  const payingOrganizationId = await withWorkspaceServiceContext(workspaceId, (tx) =>
+    workspaceRepository.findOrganizationId(workspaceId, tx),
+  );
+  if (!payingOrganizationId) {
+    throw new LaunchFailure('no_organization', 'The workspace has no paying organization.');
+  }
+  const minted = await tenantAppKeyService.mintAppKey({
+    projectId,
+    payingOrganizationId,
+    ...buildDirectlyAppKeyLimits(),
+  });
+  run.mintedKeyId = minted.keyId;
+  await progress(run, { gatewayKeyRef: minted.keyId });
+
+  // JOB — the key value reaches the container as the gateway token and goes no further.
+  const { generationJobId } = await generationJobService.startFirstBuildGeneration({
+    workspaceId,
+    projectId,
+    projectRepositoryId: row.id,
+    idea: ideaText,
+    gatewayToken: minted.key,
+  });
+  await progress(run, { generationJobId });
+
+  const settled = await buildRecordService.settleOutcome(
+    run.claim,
+    { outcome: 'launched' },
+    run.scope,
+  );
+  if (!settled.moved) throw new ClaimLost();
+  return resultOf(settled.record);
+}
+
+async function launchHeld(
+  run: Run,
+  record: BuildRecordDTO,
+  priorOutcome: BuildRecordDTO['outcome'] | null,
+  ideaText: string,
+): Promise<BuildDirectlyLaunchResult> {
+  try {
+    return await runLaunch(run, record, priorOutcome, ideaText);
+  } catch (err) {
+    if (err instanceof ClaimLost) {
+      // Another launch holds the choice now, but a key THIS run minted is still ours to revoke.
+      if (run.mintedKeyId !== null) {
+        await tenantAppKeyService.revokeAppKeys({ keyId: run.mintedKeyId }).catch(() => undefined);
+      }
+      const current = await buildRecordService.getByChoiceId(run.input.choiceId, run.scope);
+      return current ? resultOf(current) : { outcome: 'in_progress', projectId: null };
+    }
+    return failHeld(run, err);
+  }
+}
+
+async function failHeld(run: Run, err: unknown): Promise<BuildDirectlyLaunchResult> {
+  const { failureCode, failureMessage } = launchFailureOf(err);
+  await compensate(run);
+  const cleared: BuildProgressFields = {};
+  if (run.mintedKeyId === null) cleared.gatewayKeyRef = null;
+  if (run.repositoryRowId === null) cleared.repositoryId = null;
+  const { moved } = await buildRecordService.recordProgress(run.claim, cleared, run.scope);
+  if (!moved) {
+    const current = await buildRecordService.getByChoiceId(run.input.choiceId, run.scope);
+    return current ? resultOf(current) : { outcome: 'in_progress', projectId: null };
+  }
+  const settled = await buildRecordService.settleOutcome(
+    run.claim,
+    { outcome: 'failed', failureCode, failureMessage },
+    run.scope,
+  );
+  return resultOf(settled.record);
+}
+
+export const buildDirectlyLaunchService = {
+  async launchBuildDirectly(input: BuildDirectlyLaunchInput): Promise<BuildDirectlyLaunchResult> {
+    const scope = { workspaceId: input.workspaceId };
+    const wait = input.wait ?? { timeoutMs: WAIT_TIMEOUT_MS, intervalMs: WAIT_INTERVAL_MS };
+
+    // GATE 1 — the choice, before any write.
+    const choice = await onboardingChoiceService.getChoice(input.choiceId, {
+      userId: input.userId,
+      workspaceId: input.workspaceId,
+    });
+    if (!choice || choice.userId !== input.userId) throw new BuildLaunchChoiceNotFoundError();
+    if (choice.choice !== 'build_directly') throw new BuildLaunchNotBuildDirectlyError();
+
+    // The record decides: a launched choice answers, a launch running now is waited for.
+    const existing = await buildRecordService.getByChoiceId(choice.id, scope);
+    if (existing?.outcome === 'launched') return resultOf(existing);
+    if (existing?.outcome === 'launching' && isFresh(existing, new Date())) {
+      return waitForOutcome(choice.id, scope, wait);
+    }
+    const priorOutcome = existing?.outcome ?? null;
+
+    // GATE 2 — the credit standing, before any side effect.
+    let accessFailed = false;
+    let refusal: BuildDirectlyRefusalCode | null = null;
+    try {
+      const access = await billingService.getAiAccessForContext({
+        actorUserId: input.userId,
+        workspaceId: input.workspaceId,
+      });
+      if (access.applicable && access.balance <= 0) {
+        refusal = access.hasPaidAiPlan ? 'budget_exhausted' : 'no_credit';
+      }
+    } catch {
+      accessFailed = true;
+    }
+    if (refusal !== null) {
+      const message = refusalCopy(refusal, input.locale);
+      await onboardingChoiceService.recordRefusal(choice.id, { code: refusal, message }, scope);
+      return {
+        outcome: 'refused',
+        choiceId: choice.id,
+        code: refusal,
+        message,
+        entrance: choice.projectId ? 'onboarding_choice' : 'create_project',
+      };
+    }
+
+    // THE CLAIM — before anything is created.
+    const claimed = await buildRecordService.claim(
+      {
+        choiceId: choice.id,
+        userId: input.userId,
+        hostingUseCase: deriveHostingUseCase(choice.ideaText),
+      },
+      scope,
+    );
+    if (!claimed.claimed) return waitForOutcome(choice.id, scope, wait);
+
+    const run: Run = {
+      input,
+      claim: buildClaimOf(claimed.record),
+      scope,
+      mintedKeyId: null,
+      repositoryRowId: null,
+    };
+    if (accessFailed) {
+      return failHeld(
+        run,
+        new LaunchFailure(
+          'billing_unavailable',
+          'The credit standing could not be read, so the build was not started.',
+        ),
+      );
+    }
+    return launchHeld(run, claimed.record, priorOutcome, choice.ideaText);
+  },
+};
