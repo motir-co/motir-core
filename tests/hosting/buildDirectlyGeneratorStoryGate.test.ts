@@ -59,8 +59,8 @@ import { loadGenerationRules } from '../../packages/cli/src/generation/loadGener
 import { runGeneratorJob } from '../../packages/cli/src/generation/runGeneratorJob';
 import { readExtensionPoints } from '../../packages/cli/src/generation/starterExtensions/extensionPoints';
 import { compileGlob } from '../../packages/cli/src/generation/starterExtensions/glob';
-import { asText, validReply } from '../../packages/cli/test/generation/fixtures/domainReplies';
-import { validCodeReply } from '../../packages/cli/test/generation/write/fixtures/writeReplies';
+import { asText, validReply } from '../fixtures/hosting/generatorReplies/domainReplies';
+import { validCodeReply } from '../fixtures/hosting/generatorReplies/writeReplies';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import {

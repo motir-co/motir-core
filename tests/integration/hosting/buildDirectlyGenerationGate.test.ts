@@ -65,8 +65,8 @@ import { GenerationRulesRefusalError } from '../../../packages/cli/src/generatio
 import { createGeneratorReporter } from '../../../packages/cli/src/generation/generatorReporter';
 import { loadGenerationRules } from '../../../packages/cli/src/generation/loadGenerationRules';
 import { runGeneratorJob } from '../../../packages/cli/src/generation/runGeneratorJob';
-import { asText, validReply } from '../../../packages/cli/test/generation/fixtures/domainReplies';
-import { validCodeReply } from '../../../packages/cli/test/generation/write/fixtures/writeReplies';
+import { asText, validReply } from '../../fixtures/hosting/generatorReplies/domainReplies';
+import { validCodeReply } from '../../fixtures/hosting/generatorReplies/writeReplies';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
 import {
@@ -357,13 +357,17 @@ describe('a job that runs to success', () => {
     ).toBe(false);
     expect(job.commitSha).toBe(remote.remoteHead());
 
-    const manifest = await withWorkspaceServiceContext(r.workspaceId, (tx) =>
-      generationManifestService.findByRepository(r.workspaceId, r.repositoryId, tx),
-    ).catch(() => null);
+    const manifest = await generationManifestService.findByRepository(
+      r.workspaceId,
+      r.repositoryId,
+    );
     const stored = await adminDb.generationManifest.findUniqueOrThrow({
       where: { projectRepositoryId: r.repositoryId },
     });
-    expect(manifest === null || manifest.hostingUseCase === 'internal_tool').toBe(true);
+    expect(manifest).toMatchObject({ hostingUseCase: 'internal_tool' });
+    expect(await generationManifestService.findByRepository(r.workspaceId, r.repositoryId)).toEqual(
+      manifest,
+    );
     expect(stored.hostingUseCase).toBe('internal_tool');
     const entities = stored.entities as { id: string; name: string; filePath: string }[];
     const screens = stored.screens as { id: string; name: string; filePath: string }[];
