@@ -128,8 +128,8 @@ export interface FixDetailDto {
    * The reason and every other field are the ones the card would hold without it, kept
    * so the row stays on To fix and names what was wrong; the surface draws the Fixing tag
    * beside it. Set while a `fix` run is ALIVE on the card (a claimed `motir fix`, a hosted
-   * or agent repair), and while CI has not decided on ANY open member, whatever the other
-   * members say (MOTIR-13112). When nothing is red, a running member at a head other than
+   * or agent repair), and while CI has not decided on an open member and has FAILED on
+   * none (MOTIR-13112 · MOTIR-13183). When nothing is red, a running member at a head other than
    * the one {@link FixDetailDto.raisedHeads} recorded for it is also what keeps the card on
    * To fix (after the run closed, or for a push no tracked run made). Always
    * `false` on `run_died`. A row Fixing under a hosted repair still carries the hosted
@@ -138,10 +138,10 @@ export interface FixDetailDto {
   fixing: boolean;
   /**
    * FIXING, AND STILL REPAIRABLE (MOTIR-13112): CI is running on one open member while the
-   * card still holds a reason `motir fix` would claim it for — another member is red, or a
-   * review's refusal stands at this head. The surfaces keep the repair on offer, and must not
+   * card still holds a reason `motir fix` would claim it for — a member is conflicted, out of
+   * date or thrown out of the merge queue, or a review's refusal stands at this head. The surfaces keep the repair on offer, and must not
    * say the card clears when the running checks pass. Present only when true; absent when
-   * nothing is red (the claim refuses `ci_running`) and while a repair is live on the card.
+   * nothing is left to repair (the claim refuses `ci_running`) and while a repair is live on the card.
    */
   repairableWhileFixing?: true;
   /**

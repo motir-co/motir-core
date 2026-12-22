@@ -248,7 +248,7 @@ export function ToFixBanner({
 
   // FIXING (MOTIR-10309; design § 40.3): a fix was pushed and its checks are running. A
   // dead run's banner and a running hosted repair's line win, as on the Workbench row.
-  // ⚠️ NOT when the card is still repairable (MOTIR-13112): another pull request is red, or a
+  // ⚠️ NOT when the card is still repairable (MOTIR-13112): a pull request is conflicted, or a
   // refusal stands, so *This clears when they pass* would be untrue. That card keeps the stuck
   // banner and its command, and wears the tag beside its reason.
   const fixing = fixDetail.fixing && !isDeadRun && !hostedRepair;

@@ -1426,16 +1426,6 @@ describe('Fixing — a pushed fix while its CI runs', () => {
     });
 
     it.each([
-      [
-        'red',
-        'ci_failed',
-        async (id: string) => {
-          await adminDb.githubCheckRun.updateMany({
-            where: { pullRequestId: id },
-            data: { conclusion: 'failure' },
-          });
-        },
-      ],
       ['conflicted', 'conflicted', (id: string) => conflict(id)],
       ['queue-held', 'queue_failed', (id: string) => exitOn(id).then(() => undefined)],
     ] as const)(
@@ -1456,17 +1446,65 @@ describe('Fixing — a pushed fix while its CI runs', () => {
       },
     );
 
-    it('loses the tag once nothing runs, and the repair offer once nothing is red (MOTIR-13112)', async () => {
+    it('first CI: one failed and the other still running is not Fixing (MOTIR-13183)', async () => {
+      const fx = await makeWorkItemFixture();
+      const card = await createTestWorkItem(fx, { kind: 'story', title: 'first CI' });
+      await setStatus(card.id, 'implemented');
+      const core = await connectRepairRepo(fx, `core-${randomToken(4)}`);
+      const ai = await connectRepairRepo(fx, `ai-${randomToken(4)}`);
+      // CI reads failed as soon as one check has, with others still running beside it.
+      const failed = await deliveredPr(fx, card.id, core, {
+        headRef: 'parent/x',
+        checks: { Vitest: 'failure', Coverage: 'pending' },
+      });
+      const running = await deliveredPr(fx, card.id, ai, {
+        headRef: 'parent/x',
+        checks: { Vitest: 'pending' },
+      });
+
+      const value = await recompute(fx, card.id);
+      expect(value).toMatchObject({
+        fixReason: 'ci_failed',
+        fixDetail: {
+          fixing: false,
+          affected: 1,
+          total: 2,
+          raisedHeads: { [failed.id]: HEAD, [running.id]: HEAD },
+        },
+      });
+      expect(value.fixDetail).not.toHaveProperty('repairableWhileFixing');
+    });
+
+    it('a live repair is Fixing beside a red sibling: somebody is on it (MOTIR-13183)', async () => {
+      const fx = await makeWorkItemFixture();
+      const { card, other } = await twoMembers(fx);
+      await adminDb.githubCheckRun.updateMany({
+        where: { pullRequestId: other.id },
+        data: { conclusion: 'failure' },
+      });
+      expect((await recompute(fx, card.id)).fixDetail?.fixing).toBe(false);
+
+      await workItemRepairService.claimRepair(fx.projectId, card.identifier, fx.ctx);
+
+      const value = await recompute(fx, card.id);
+      expect(value).toMatchObject({ fixReason: 'ci_failed', fixDetail: { fixing: true } });
+      expect(value.fixDetail).not.toHaveProperty('repairableWhileFixing');
+    });
+
+    it('a pushed fix is Fixing only while no sibling is red (MOTIR-13183)', async () => {
       const fx = await makeWorkItemFixture();
       const { card, red, other } = await twoMembers(fx);
       await adminDb.githubCheckRun.updateMany({
         where: { pullRequestId: other.id },
         data: { conclusion: 'failure' },
       });
-      expect((await recompute(fx, card.id)).fixDetail).toMatchObject({
-        fixing: true,
-        repairableWhileFixing: true,
+      const stuck = await recompute(fx, card.id);
+      expect(stuck).toMatchObject({
+        fixReason: 'ci_failed',
+        // The pushed member keeps the head it was raised on, so its push still counts below.
+        fixDetail: { fixing: false, affected: 1, total: 2, raisedHeads: { [red.id]: HEAD } },
       });
+      expect(stuck.fixDetail).not.toHaveProperty('repairableWhileFixing');
 
       // The red sibling turns green while the pushed fix still runs: the claim refuses now.
       await adminDb.githubCheckRun.updateMany({

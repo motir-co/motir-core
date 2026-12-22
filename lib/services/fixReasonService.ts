@@ -11,6 +11,7 @@ import {
   hasHeadDecidedBeforeRunningChecks,
   isCiUndecidedAtHead,
   lastDecidedBeforeHead,
+  prCiStateAtHead,
   pullRequestHead,
 } from '@/lib/github/pullRequestHead';
 import { mergeabilityAnsweredByHead } from '@/lib/github/mergeability';
@@ -114,10 +115,11 @@ import { queueFailureAnsweredByHead } from '@/lib/workItems/deliverySet';
 // holds Fixing between the run's close and CI's verdict, and sets it for a push no
 // tracked run made. A run's open and close recompute every card it covers
 // (`dispatchRunService.recomputeCovered`), which is what moves the tag at those moments.
-// ── …and so is ANY RUNNING CI on a card that holds a reason (Bug MOTIR-13112) ────
-// A card on To fix with CI running on one of its open pull requests is Fixing, even when
-// another one is red, conflicted or out of date: `raised` tags whatever reason it settles on
-// (`fixingWhileChecking`). It never decides WHETHER a card is on To fix — with nothing red
+// ── …and so is RUNNING CI on a card with no failed checks (Bugs MOTIR-13112 · MOTIR-13183) ──
+// A card on To fix with CI running on one of its open pull requests is Fixing, also when
+// another one is conflicted or out of date: `raised` tags whatever reason it settles on
+// (`fixingWhileChecking`). NOT when any open member's checks have FAILED at its head: that
+// failure is waiting for somebody, and CI running on another member does not answer it. It never decides WHETHER a card is on To fix — with nothing red
 // the moved-head rule above still does.
 // Which LINE a surface draws over the tag — the hosted repair's, a holder's — is still
 // the surface's call.
@@ -295,10 +297,12 @@ export async function deriveFixReason(
   // The predicate's own notion of an open member, so `total` counts what it counted.
   const open = deliveries.filter((d) => d.pullRequest.state === 'open' && !d.pullRequest.merged);
   const total = open.length;
-  // CI HAS NOT DECIDED on some open member (MOTIR-13112): any reason raised below is Fixing,
-  // whatever the other members say. A live repair wins over it — nobody else may claim the
-  // card, so no repair is offered beside the tag.
-  const checking = runningMembersOf(open).length > 0;
+  // CI HAS NOT DECIDED on some open member (MOTIR-13112) and has FAILED on none
+  // (MOTIR-13183): any reason raised below is Fixing. A live repair wins over both — somebody
+  // is on it, and nobody else may claim the card, so no repair is offered beside the tag.
+  const checking =
+    runningMembersOf(open).length > 0 &&
+    !open.some((d) => prCiStateAtHead(d.pullRequest) === 'failing');
   const settled = (value: FixReasonValue): FixReasonValue =>
     repairing
       ? fixingWhileRepairing(value)
