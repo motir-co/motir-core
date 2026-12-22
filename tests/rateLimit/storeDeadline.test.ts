@@ -326,6 +326,20 @@ function assertsRefusalAgainstSharedStore(file: string): boolean {
  */
 const DEADLINE_IRRELEVANT: ReadonlyMap<string, string> = new Map([
   [
+    'tests/integration/hosting/buildDirectlyGenerationGate.test.ts',
+    'Its refusals are the generation job\u2019s own typed refusals (`GenerationJobRefusedError` from ' +
+      '`generationJobService.startFirstBuildGeneration`, and the path guard\u2019s refused paths): ' +
+      'decisions read from the repository row, the manifest store and the extension contract. ' +
+      'No request goes through `consumeSharedRateLimit`, so no increment is counted.',
+  ],
+  [
+    'tests/hosting/buildDirectlyGeneratorStoryGate.test.ts',
+    'Its refusals are the generation job\u2019s own typed refusals (`GenerationJobRefusedError`) ' +
+      'for a missing or unserved hosting use case and a repository that already has a manifest. ' +
+      'They come from the repository row and the manifest store, never from the shared rate-limit ' +
+      'store, and no increment is counted.',
+  ],
+  [
     'tests/rateLimit/storeGuard.test.ts',
     'Its refusals are the BOOT GUARD’s (`assertRateLimitStoreAllowed`, ' +
       '`lib/rateLimit/storeGuard.ts`, MOTIR-8614): a pure function of the env it is handed, ' +

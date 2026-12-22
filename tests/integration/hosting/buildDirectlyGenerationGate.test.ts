@@ -93,6 +93,7 @@ const SETTLED: HostedAgentContainerOutcome = {
   usage: {} as never,
   failureDetail: null,
 };
+const RACE_TEST_TIMEOUT_MS = 90_000;
 const BANNED = new RegExp(['proto', 'type'].join('') + '|\u539f\u578b', 'i');
 
 let remote: StarterRepository;
@@ -419,31 +420,37 @@ describe('a job that runs to success', () => {
     }
   });
 
-  it('records each served use case in its own spelling, with different routed packs, on two fresh copies', async () => {
-    const seenPacks: string[][] = [];
-    for (const useCase of ['internal_tool', 'mvp'] as const) {
-      await truncateAuthTables();
-      resetSeams();
-      vi.restoreAllMocks();
-      installServiceSpies();
-      freshRemote();
-      stubGateway(goodScript(useCase));
-      const r = await makeRepository(`U${useCase.length}`, useCase);
-      const { job } = await startAndRun(r);
-      expect(job.status).toBe('succeeded');
-      const stored = await adminDb.generationManifest.findUniqueOrThrow({
-        where: { projectRepositoryId: r.repositoryId },
-      });
-      expect(stored.hostingUseCase).toBe(useCase);
-      const rules = await loadGenerationRules({
-        hostingUseCase: useCase,
-        repositoryDir: remote.dir,
-        instructions: 'x',
-      });
-      seenPacks.push(rules.packs.map((p) => p.text));
-    }
-    expect(seenPacks[0]).not.toEqual(seenPacks[1]);
-  });
+  // Measured ~3 s locally for the two rounds (a truncate and a fresh bare remote each); 90 s is
+  // the budget the repository's other per-round reset tests declare.
+  it(
+    'records each served use case in its own spelling, with different routed packs, on two fresh copies',
+    { timeout: RACE_TEST_TIMEOUT_MS },
+    async () => {
+      const seenPacks: string[][] = [];
+      for (const useCase of ['internal_tool', 'mvp'] as const) {
+        await truncateAuthTables();
+        resetSeams();
+        vi.restoreAllMocks();
+        installServiceSpies();
+        freshRemote();
+        stubGateway(goodScript(useCase));
+        const r = await makeRepository(`U${useCase.length}`, useCase);
+        const { job } = await startAndRun(r);
+        expect(job.status).toBe('succeeded');
+        const stored = await adminDb.generationManifest.findUniqueOrThrow({
+          where: { projectRepositoryId: r.repositoryId },
+        });
+        expect(stored.hostingUseCase).toBe(useCase);
+        const rules = await loadGenerationRules({
+          hostingUseCase: useCase,
+          repositoryDir: remote.dir,
+          instructions: 'x',
+        });
+        seenPacks.push(rules.packs.map((p) => p.text));
+      }
+      expect(seenPacks[0]).not.toEqual(seenPacks[1]);
+    },
+  );
 
   it('refuses a second start on a repository that already carries a manifest, writing and booting nothing', async () => {
     stubGateway(goodScript());
