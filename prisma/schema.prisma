@@ -1835,6 +1835,7 @@ model Workspace {
   hostedReleases                   HostedRelease[]
   hostedApplicationHealths         HostedApplicationHealth[]
   hostedApplicationEvents          HostedApplicationEvent[]
+  generationManifests              GenerationManifest[]              @relation("GenerationManifestWorkspace")
   productionUsageSlices            ProductionUsageSlice[]
   defaultApplication               HostedApplication?                @relation("WorkspaceDefaultApplication", fields: [defaultApplicationId], references: [id], onDelete: SetNull)
   /// Approval gates scoped to this workspace (the routing read's tenancy half).
@@ -2496,6 +2497,7 @@ model Project {
   // removes its set (the plan for repos that only existed for that project).
   repos                       ProjectRepo[]
   hostedApplications          HostedApplication[]
+  generationManifests         GenerationManifest[]
   // The project's runner groups in CONNECTED orgs (Story MOTIR-8699 · MOTIR-8712)
   // — one per org other than the provisioning org that owns some of the project's
   // private repositories and has the provisioning App installed. The provisioning
@@ -11481,6 +11483,7 @@ model ProjectRepo {
   environmentConfigEntries EnvironmentConfigEntry[]
   environmentConfigChanges EnvironmentConfigChange[]
   hostedApplication        HostedApplication?
+  generationManifest       GenerationManifest?
 
   /// The first uniqueness guarantee: at most one row per `(project, name)`, so two
   /// rows can never race for one repo name. Enforced in the DATABASE — the service
@@ -14730,6 +14733,7 @@ model DispatchRun {
   events             DispatchRunEvent[]
   /// The discrepancy records its legs made (MOTIR-11361). `SetNull`: a record outlives its run.
   discrepancyRecords RunDiscrepancyRecord[]
+  manifests          GenerationManifest[]
   /// How-to-test records this run wrote (MOTIR-5328). SetNull on the FK.
   testInstructions   TestInstructions[]
   /// The fleet meter rows for this run's container (MOTIR-6448). SetNull on the FK.
@@ -17769,6 +17773,39 @@ model GenerationStageEvent {
   @@unique([generationJobId, sequenceNumber])
   @@index([workspaceId])
   @@map("generation_stage_event")
+}
+
+/// The record of a repository's first generated build (Story MOTIR-8361 ·
+/// MOTIR-13154): the derived hosting use case and every entity and screen the
+/// run wrote, each with its name, file path and stable id. ONE row per project
+/// repository: the unique index on `project_repository_id` is what refuses a
+/// second first build, so two concurrent builds produce one manifest and one
+/// refusal. `workspace_id` rides the row because RLS does not traverse foreign
+/// keys. Entities and screens are JSON arrays: both consumers open the manifest
+/// whole and nothing queries one entry. The run reference is nullable with
+/// `SET NULL`, so a manifest outlives its run row.
+///
+/// RLS: `generation_manifest_active_workspace` (FOR ALL), a workspace arm only.
+model GenerationManifest {
+  id                  String         @id @default(cuid())
+  workspaceId         String         @map("workspace_id")
+  projectId           String         @map("project_id")
+  projectRepositoryId String         @unique @map("project_repository_id")
+  dispatchRunId       String?        @map("dispatch_run_id")
+  hostingUseCase      HostingUseCase @map("hosting_use_case")
+  entities            Json           @default("[]")
+  screens             Json           @default("[]")
+  createdAt           DateTime       @default(now()) @map("created_at")
+
+  workspace         Workspace    @relation("GenerationManifestWorkspace", fields: [workspaceId], references: [id], onDelete: Cascade)
+  project           Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectRepository ProjectRepo  @relation(fields: [projectRepositoryId], references: [id], onDelete: Cascade)
+  dispatchRun       DispatchRun? @relation(fields: [dispatchRunId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([projectId])
+  @@index([dispatchRunId])
+  @@map("generation_manifest")
 }
 
 /// The closed five-stage vocabulary of a generation run (`GENERATION_STAGES`).
