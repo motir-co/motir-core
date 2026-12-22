@@ -1,4 +1,6 @@
 import type { PermissionKey } from '@/lib/permissions/catalog';
+import type { ProjectKind } from '@/lib/dto/projects';
+import { isProjectKindInScope } from '@/lib/settings/projectKindScope';
 import { AUTHED_LANDING_PATH } from '@/lib/navigation/landing';
 import { APPROVAL_ACT_PERMISSIONS } from '@/lib/approvalGates/actPermissions';
 import { PLAN_ACT_PERMISSIONS, RUN_ACT_PERMISSIONS } from '@/lib/rooms/roomView';
@@ -56,6 +58,20 @@ export interface NavAccessEntry {
   requires: NavRequirement;
   /** WHERE the key was read from. Prose, so the next reader can re-check it. */
   evidence: string;
+  /**
+   * The project kinds this destination is offered in (Story MOTIR-13098 ·
+   * MOTIR-13166). ABSENT means the regular kind alone — default closed — so every
+   * shipped destination is unchanged and a build-directly destination must name
+   * `build_directly`.
+   */
+  projectKinds?: readonly ProjectKind[];
+  /**
+   * Set on an entry whose href is a ROUTE-FAMILY ROOT: it also covers every route
+   * under it (`/apps` covers `/apps/<buildId>`), which an exact-href lookup would
+   * drop — the map's safe failure direction, and the wrong one for a per-record
+   * address.
+   */
+  coversSubpaths?: boolean;
 }
 
 /**
@@ -203,6 +219,21 @@ export const PROJECT_NAV_ACCESS: NavAccessEntry[] = [
     evidence:
       'The page gates on `canBrowse`; `saved_filter:manage` gates AUTHORING a filter, not reading the list.',
   },
+  {
+    // The App destination (Story MOTIR-13098 · MOTIR-13166): a build-directly
+    // project's one primary row. Keyed on the route-family root `/apps` — the
+    // prefix of the per-build page MOTIR-8364 fixes at `app/(authed)/apps/[buildId]`
+    // — and it covers every address under it.
+    href: '/apps',
+    requires: 'browse-only',
+    projectKinds: ['build_directly'],
+    coversSubpaths: true,
+    evidence:
+      'The page it opens does not exist at this commit (`app/(authed)/apps`: not found in ' +
+      '`motir-co/motir-core` at ff04e67), so no page gate could be read off it; the design draws the ' +
+      'App row as a build-directly project’s one primary row for every member. Re-read the pairing ' +
+      'when the app-page story (MOTIR-8364) ships the page.',
+  },
 ];
 
 /** The AI planning entry point (`plan-with-ai`, and the sprint-planning door). */
@@ -226,10 +257,22 @@ const BY_HREF = new Map(PROJECT_NAV_ACCESS.map((entry) => [entry.href, entry]));
  * omission — noisy, and the totality test above it fails first anyway, but the
  * failure direction is the safe one.
  */
-export function canOfferNavDestination(href: string, held: ReadonlySet<PermissionKey>): boolean {
-  const entry = BY_HREF.get(href);
+export function canOfferNavDestination(
+  href: string,
+  held: ReadonlySet<PermissionKey>,
+  projectKind: ProjectKind = 'regular',
+): boolean {
+  const entry = resolveNavEntry(href);
   if (!entry) return false;
+  if (!isProjectKindInScope(entry.projectKinds, projectKind)) return false;
   return satisfiesRequirement(entry.requires, held);
+}
+
+/** The entry an href equals, else the route-family entry whose href is a strict path prefix of it. */
+function resolveNavEntry(href: string): NavAccessEntry | undefined {
+  const exact = BY_HREF.get(href);
+  if (exact) return exact;
+  return PROJECT_NAV_ACCESS.find((e) => e.coversSubpaths === true && href.startsWith(`${e.href}/`));
 }
 
 /** Whether a requirement (e.g. {@link AI_PLANNING_REQUIREMENT}) is satisfied. */

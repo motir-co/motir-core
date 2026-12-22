@@ -13,6 +13,7 @@ import {
   hasVisibleSettingsArea,
   isProjectSettingsPath,
   isSettingsEntryActive,
+  isSettingsEntryOfferedForKind,
   settingsEntryViewKey,
   toSettingsNavPermissions,
   type SettingsNavEntry,
@@ -1318,5 +1319,49 @@ describe('the VIEW key cannot drift from its destination (MOTIR-5193)', () => {
       const missingPage = viewKeyDrift(FIXTURE, files({ [PAGE]: null }), EVIDENCE);
       expect(missingPage).toEqual([expect.stringContaining(`${PAGE}: no page for "fixture-room"`)]);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The project-kind axis (Story MOTIR-13098 · MOTIR-13166)
+// ---------------------------------------------------------------------------
+
+describe('the project-kind axis', () => {
+  const room = (projectKinds?: SettingsNavEntry['projectKinds']): SettingsNavEntry => ({
+    ...PROJECT_SETTINGS_NAV[0]!,
+    id: 'kind-room',
+    projectKinds,
+  });
+  const BUILD = { ...ON_CLOUD, projectKind: 'build_directly' as const };
+
+  it('an entry with no scope is offered in a regular project only', () => {
+    expect(isSettingsEntryOfferedForKind(room(), 'regular')).toBe(true);
+    expect(isSettingsEntryOfferedForKind(room(), 'build_directly')).toBe(false);
+  });
+
+  it('a scoped entry is offered exactly in the kinds it names', () => {
+    expect(isSettingsEntryOfferedForKind(room(['build_directly']), 'regular')).toBe(false);
+    expect(isSettingsEntryOfferedForKind(room(['build_directly']), 'build_directly')).toBe(true);
+    expect(isSettingsEntryOfferedForKind(room(['regular', 'build_directly']), 'regular')).toBe(
+      true,
+    );
+    expect(
+      isSettingsEntryOfferedForKind(room(['regular', 'build_directly']), 'build_directly'),
+    ).toBe(true);
+  });
+
+  it('visibleSettingsNav answers by kind, and an absent kind reads regular', () => {
+    const entries = [room(), { ...room(['build_directly']), id: 'build-room' }];
+    const ids = (a: Parameters<typeof visibleSettingsNav>[2]) =>
+      visibleSettingsNav(ADMIN, entries, a).map((e) => e.id);
+    expect(ids(ON_CLOUD)).toEqual(['kind-room']);
+    expect(ids({ ...ON_CLOUD, projectKind: 'regular' })).toEqual(['kind-room']);
+    expect(ids(BUILD)).toEqual(['build-room']);
+  });
+
+  it('the shipped registry offers every room in a regular project and none in a build-directly one yet', () => {
+    expect(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, ON_CLOUD).length).toBeGreaterThan(10);
+    expect(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, BUILD)).toEqual([]);
+    expect(hasVisibleSettingsArea(ADMIN, BUILD)).toBe(false);
   });
 });

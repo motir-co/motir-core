@@ -206,8 +206,9 @@ describe('no second gating list — every gated surface resolves through its reg
   });
 
   it('the project nav and the palette navigations read the SAME map', () => {
-    expect(SIDEBAR).toContain('canOfferNavDestination(item.href, held)');
-    expect(PALETTE).toContain('canOfferNavDestination(href, held)');
+    // A surface may pass the active project's kind as a third argument (MOTIR-13166).
+    expect(SIDEBAR).toMatch(/canOfferNavDestination\(item\.href, held(, [A-Za-z.]+)?\)/);
+    expect(PALETTE).toMatch(/canOfferNavDestination\(href, held(, [A-Za-z.]+)?\)/);
   });
 
   it('neither surface spells a settings route or a permission key by hand', () => {

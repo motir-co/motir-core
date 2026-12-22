@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { PermissionKey } from '@/lib/permissions/catalog';
+import type { ProjectKind } from '@/lib/dto/projects';
+import { isProjectKindInScope } from '@/lib/settings/projectKindScope';
 
 // The project-settings navigation REGISTRY (Story 6.5 · Subtask 6.5.2) — ONE
 // typed entry per project-settings page. It is the single source that drives
@@ -116,6 +118,13 @@ export interface SettingsNavAvailability {
    * closed like the two fields above.
    */
   motirRepositoriesPresent?: boolean;
+  /**
+   * The ACTIVE PROJECT's kind (Story MOTIR-13098 · MOTIR-13166). It drops every
+   * entry whose {@link SettingsNavEntry.projectKinds} scope does not hold it.
+   * OPTIONAL, and absent reads `regular` — today's product — so a caller that has
+   * not threaded the kind yet answers exactly as before.
+   */
+  projectKind?: ProjectKind;
 }
 
 /**
@@ -134,6 +143,19 @@ const NO_CLOUD_CAPABILITIES: SettingsNavAvailability = {
   motirRepositoriesPresent: false,
 };
 
+/**
+ * Whether `entry` is offered in a project of `projectKind`. An entry that declares
+ * no {@link SettingsNavEntry.projectKinds} is offered in a regular project only (the
+ * default-closed rule, `projectKindScope.ts`), so a room added later must opt into
+ * the build-directly kind.
+ */
+export function isSettingsEntryOfferedForKind(
+  entry: SettingsNavEntry,
+  projectKind: ProjectKind,
+): boolean {
+  return isProjectKindInScope(entry.projectKinds, projectKind);
+}
+
 /** Whether `entry` exists at all on a deployment with these capabilities. */
 export function isSettingsEntryAvailable(
   entry: SettingsNavEntry,
@@ -142,6 +164,7 @@ export function isSettingsEntryAvailable(
   if (entry.cloudOnly && !available.publicProjectsAvailable) return false;
   if (entry.hostedRunsOnly && available.hostedRunsAvailable !== true) return false;
   if (entry.motirRepositoriesOnly && available.motirRepositoriesPresent !== true) return false;
+  if (!isSettingsEntryOfferedForKind(entry, available.projectKind ?? 'regular')) return false;
   return true;
 }
 
@@ -155,6 +178,13 @@ export interface SettingsNavEntry {
   icon: LucideIcon;
   /** i18n key under the `settings` namespace (e.g. `nav.details`). */
   labelKey: string;
+  /**
+   * The project kinds this entry is offered in (Story MOTIR-13098 · MOTIR-13166).
+   * ABSENT means the regular kind alone — default closed — so every shipped room is
+   * unchanged and a room for a build-directly project must name `build_directly`
+   * (an entry offered in both lists both).
+   */
+  projectKinds?: readonly ProjectKind[];
   /**
    * The WRITE key — the catalog permission this room's CONTROLS require, READ OFF
    * the destination's own server gate, never inferred from the entry's name. A
