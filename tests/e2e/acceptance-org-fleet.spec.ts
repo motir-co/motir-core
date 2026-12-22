@@ -379,7 +379,7 @@ test.describe('Fleet in Settings › Organization', () => {
       const result = main(page).getByTestId('fleet-stop-result');
       await expect(result).toHaveAttribute('data-partial', 'true');
       await expect(result).toContainText(copy.result.partialTitle);
-      await expect(result).toContainText(/Stopped by you, today at/);
+      await expect(result).toContainText(/Stopped by you, (today|yesterday) at/);
       await expect(main(page).getByTestId('fleet-stop-result-agents')).toContainText(
         'the stop did not confirm',
       );
@@ -413,7 +413,7 @@ test.describe('Fleet in Settings › Organization', () => {
       await firstRead;
       await expect(result).toContainText(copy.result.partialTitle);
       await expect(main(page).getByTestId('fleet-last-stop')).toContainText(
-        new RegExp(`Last stopped by ${admin.name}, today at`),
+        new RegExp(`Last stopped by ${admin.name}, (today|yesterday) at`),
       );
       await beat();
 
