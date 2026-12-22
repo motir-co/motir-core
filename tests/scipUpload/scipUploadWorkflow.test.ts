@@ -149,7 +149,11 @@ describe('the reusable SCIP upload workflow', () => {
   });
 
   it('runs on the runner seam with a bounded job', () => {
-    expect(job['runs-on']).toBe("${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}");
+    // The merge queue runs this job through ci.yml's `scip` call, so it asks for
+    // on-demand capacity on that event only (MOTIR-13235).
+    expect(job['runs-on']).toBe(
+      "${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('[\"{0}\",\"motir-on-demand\"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}",
+    );
     expect(job['timeout-minutes']).toBe(60);
   });
 

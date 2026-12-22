@@ -54,7 +54,7 @@ jobs:
     # pull-request lane the plan publishes nothing and this always runs.
     needs: sandbox-profiles-matrix
     if: ${{ !inputs.publish || needs.sandbox-profiles-matrix.outputs.base_published != 'true' }}
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Sized on the RELEASE lane, which is the slow one: it also runs the
     # two-platform "Push the base image" step below. `ci.yml` and
     # `image-cache-main.yml` run this same job without that step.
@@ -266,7 +266,7 @@ jobs:
 
   sandbox-profiles-matrix:
     name: Sandbox profile matrix (setup)
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Observed 0.2–0.4 min across 14 runs → 10 (~29x, the short-job floor).
     # It emits the profile matrix and, on the release lane, the release plan:
     # nine anonymous manifest reads, a few seconds more (MOTIR-10884).
@@ -332,7 +332,7 @@ jobs:
     # A re-run of a tag whose every profile is already published plans an EMPTY
     # matrix, and an empty matrix is a hard error rather than zero legs.
     if: ${{ needs.sandbox-profiles-matrix.outputs.profiles != '[]' }}
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Observed 2.6–16.7 min across 112 legs (eight profiles × 14 runs of both
     # callers) → 50 (~3x on the worst, `aider` (tier 2) at 16.68 min on ci.yml
     # run 33214411817, which SUCCEEDED). Sized on the slowest LEG, not the
@@ -506,7 +506,7 @@ jobs:
     # an already-published job, a SKIPPED need must not skip this check too.
     if: ${{ inputs.publish && !cancelled() && !failure() }}
     needs: [sandbox-smoke, sandbox-profiles-matrix, sandbox-profiles]
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Observed 1.1–1.8 min across five runs → 10 (~6x, the short-job floor).
     # `if: inputs.publish`, so it only ever runs on the release path.
     timeout-minutes: 10
@@ -579,7 +579,7 @@ jobs:
     # an already-published job, a SKIPPED need must not skip this check too.
     if: ${{ inputs.publish && !cancelled() && !failure() }}
     needs: [sandbox-smoke, sandbox-profiles-matrix, sandbox-profiles, sandbox-published]
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Observed 0.5–0.6 min across three runs → 10 (~17x, the short-job floor).
     # `if: inputs.publish`, so it only ever runs on the release path.
     timeout-minutes: 10
@@ -646,7 +646,7 @@ jobs:
     # an already-published job, a SKIPPED need must not skip this check too.
     if: ${{ inputs.publish && !cancelled() && !failure() }}
     needs: [sandbox-smoke, sandbox-profiles-matrix, sandbox-profiles, sandbox-published]
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Observed 0.5 min on run 31529928332 → 10 (~22x, the short-job floor).
     # One run on record: this job is newer than the others (MOTIR-2612).
     timeout-minutes: 10
@@ -685,7 +685,7 @@ jobs:
     name: Verify every image is published at the release version
     if: ${{ inputs.publish && !cancelled() }}
     needs: [sandbox-smoke, sandbox-profiles-matrix, sandbox-profiles]
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # New with MOTIR-10884, so no run on record: nine anonymous manifest reads
     # and a control probe, the same work `sandbox-public` does in 0.5–0.6 min →
     # 10, the short-job floor.

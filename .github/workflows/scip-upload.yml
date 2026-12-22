@@ -124,7 +124,7 @@ jobs:
     concurrency:
       group: scip-upload-${{ github.repository }}-${{ github.ref }}-${{ inputs.root }}
       cancel-in-progress: false
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Checkout, the indexer image's pull, install, build and emit, and one upload;
     # nothing waits on the ingest (MOTIR-12856). 60 minutes leaves room for the
     # slowest install and index a large repository runs, and cuts off a hung step
