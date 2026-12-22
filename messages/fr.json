@@ -2091,7 +2091,8 @@
       "production": "Production",
       "monitoring": "Surveillance",
       "approvals": "Approbations",
-      "bugs": "Bugs"
+      "bugs": "Bugs",
+      "projectType": "Type de projet"
     },
     "roles": {
       "manager": {
@@ -4332,7 +4333,8 @@
         "automation": "L’automatisation du projet est gérée par les administrateurs du projet. Adressez-vous à un administrateur si une règle doit être modifiée.",
         "monitoring": "La connexion de ce projet à un outil de surveillance des erreurs est gérée par les personnes qui peuvent gérer les intégrations. Adressez-vous à un administrateur du projet si Sentry doit être connecté ou reconnecté.",
         "environment": "Les valeurs d’environnement d’un dépôt sont visibles par les personnes qui peuvent parcourir ce projet. Contactez un administrateur du projet si vous avez besoin de les voir.",
-        "production": "Les versions déployées d’un dépôt sont visibles par les personnes qui peuvent parcourir ce projet. Contactez un administrateur du projet si vous avez besoin de les voir."
+        "production": "Les versions déployées d’un dépôt sont visibles par les personnes qui peuvent parcourir ce projet. Contactez un administrateur du projet si vous avez besoin de les voir.",
+        "project-type": "Le type du projet est géré par les administrateurs du projet. Contactez un administrateur si le projet doit devenir un projet classique."
       }
     },
     "organization": {
@@ -5326,6 +5328,18 @@
       "readOnly": "Seul un propriétaire ou un administrateur de l’espace de travail peut ajouter ou retirer des domaines.",
       "loadError": "Les domaines n’ont pas pu être chargés.",
       "error": "Cela n’a pas fonctionné. Réessayez dans un instant."
+    },
+    "projectType": {
+      "title": "Type de projet",
+      "lede": "Ce projet est créé et modifié à partir de votre idée. Vous pouvez ici le convertir en projet classique.",
+      "conversionCard": {
+        "place": "Passer à un projet classique"
+      },
+      "notFound": {
+        "title": "Page introuvable",
+        "body": "Cette page de paramètres n’est pas disponible pour ce projet.",
+        "back": "Retour aux paramètres du projet"
+      }
     }
   },
   "boards": {

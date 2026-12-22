@@ -2091,7 +2091,8 @@
       "production": "Produzione",
       "monitoring": "Monitoraggio",
       "approvals": "Approvazioni",
-      "bugs": "Bug"
+      "bugs": "Bug",
+      "projectType": "Tipo di progetto"
     },
     "roles": {
       "manager": {
@@ -4332,7 +4333,8 @@
         "automation": "L’automazione del progetto è gestita dagli amministratori del progetto. Chiedi a un amministratore se devi modificare una regola.",
         "monitoring": "Il collegamento al sistema di monitoraggio degli errori di questo progetto è gestito da chi può gestire le integrazioni. Chiedi a un amministratore del progetto se Sentry va collegato o ricollegato.",
         "environment": "I valori di ambiente di un repository sono mostrati alle persone che possono consultare questo progetto. Chiedi a un amministratore del progetto se hai bisogno di vederli.",
-        "production": "I rilasci di un repository sono mostrati alle persone che possono consultare questo progetto. Chiedi a un amministratore del progetto se hai bisogno di vederli."
+        "production": "I rilasci di un repository sono mostrati alle persone che possono consultare questo progetto. Chiedi a un amministratore del progetto se hai bisogno di vederli.",
+        "project-type": "Il tipo di progetto è gestito dagli amministratori del progetto. Chiedi a un amministratore se il progetto deve diventare un progetto normale."
       }
     },
     "organization": {
@@ -5326,6 +5328,18 @@
       "readOnly": "Solo un proprietario o un amministratore dello spazio di lavoro può aggiungere o rimuovere domini.",
       "loadError": "Impossibile caricare i domini.",
       "error": "Non ha funzionato. Riprova tra un momento."
+    },
+    "projectType": {
+      "title": "Tipo di progetto",
+      "lede": "Questo progetto viene creato e modificato a partire dalla tua idea. Qui puoi trasformarlo in un progetto normale.",
+      "conversionCard": {
+        "place": "Passa a un progetto normale"
+      },
+      "notFound": {
+        "title": "Pagina non trovata",
+        "body": "Questa pagina delle impostazioni non è disponibile per questo progetto.",
+        "back": "Torna alle impostazioni del progetto"
+      }
     }
   },
   "boards": {

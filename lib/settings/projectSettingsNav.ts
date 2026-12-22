@@ -14,6 +14,7 @@ import {
   Rocket,
   ShieldCheck,
   SlidersHorizontal,
+  Layers,
   Sparkles,
   Tag,
   Users,
@@ -310,6 +311,25 @@ export const PROJECT_SETTINGS_ROOT = '/settings/project';
  * `Columns3`; Workflow is the connected-box glyph, NOT GitBranch).
  */
 export const PROJECT_SETTINGS_NAV: SettingsNavEntry[] = [
+  {
+    // Story MOTIR-13098 · MOTIR-13168 — the room only a build-directly project
+    // has (design MOTIR-13133 §15.6 / §16.7). It holds the project-type
+    // settings; today an empty labelled place for the conversion to a regular
+    // project, which a later story fills.
+    //
+    // VERIFIED: changing a project's type is project-level administration, the
+    // same door as Details (`projectAccessService.assertCanManage`,
+    // `project:administer`); a member sees the room read-only on the
+    // browse key (`canBrowse`, `lib/projects/access.ts`).
+    id: 'project-type',
+    group: 'general',
+    href: '/settings/project/project-type',
+    icon: Layers,
+    labelKey: 'nav.projectType',
+    permission: 'project:administer',
+    viewPermission: 'project:browse',
+    projectKinds: ['build_directly'],
+  },
   {
     id: 'details',
     group: 'general',

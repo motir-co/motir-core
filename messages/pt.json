@@ -2091,7 +2091,8 @@
       "production": "Produção",
       "monitoring": "Monitoramento",
       "approvals": "Aprovações",
-      "bugs": "Bugs"
+      "bugs": "Bugs",
+      "projectType": "Tipo de projeto"
     },
     "roles": {
       "manager": {
@@ -4332,7 +4333,8 @@
         "automation": "A automação do projeto é gerenciada pelos administradores do projeto. Peça a um administrador se precisar alterar uma regra.",
         "monitoring": "A conexão deste projeto com o monitor de erros é gerenciada por quem pode gerenciar integrações. Peça a um administrador do projeto se o Sentry precisar ser conectado ou reconectado.",
         "environment": "Os valores de ambiente de um repositório aparecem para quem pode navegar neste projeto. Peça a um administrador do projeto se precisar vê-los.",
-        "production": "As versões de um repositório aparecem para quem pode navegar neste projeto. Peça a um administrador do projeto se precisar vê-las."
+        "production": "As versões de um repositório aparecem para quem pode navegar neste projeto. Peça a um administrador do projeto se precisar vê-las.",
+        "project-type": "O tipo do projeto é gerido pelos administradores do projeto. Peça a um administrador se o projeto deve passar a ser um projeto normal."
       }
     },
     "organization": {
@@ -5326,6 +5328,18 @@
       "readOnly": "Só um proprietário ou administrador do espaço de trabalho pode adicionar ou remover domínios.",
       "loadError": "Não foi possível carregar os domínios.",
       "error": "Não deu certo. Tente de novo em instantes."
+    },
+    "projectType": {
+      "title": "Tipo de projeto",
+      "lede": "Este projeto é criado e alterado a partir da sua ideia. Aqui pode convertê-lo num projeto normal.",
+      "conversionCard": {
+        "place": "Mudar para um projeto normal"
+      },
+      "notFound": {
+        "title": "Página não encontrada",
+        "body": "Esta página de definições não está disponível para este projeto.",
+        "back": "Voltar às definições do projeto"
+      }
     }
   },
   "boards": {

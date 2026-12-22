@@ -2091,7 +2091,8 @@
       "production": "Productie",
       "monitoring": "Monitoring",
       "approvals": "Goedkeuringen",
-      "bugs": "Bugs"
+      "bugs": "Bugs",
+      "projectType": "Projecttype"
     },
     "roles": {
       "manager": {
@@ -4332,7 +4333,8 @@
         "automation": "Projectautomatisering wordt beheerd door projectbeheerders. Vraag het een beheerder als je een regel wilt laten wijzigen.",
         "monitoring": "De koppeling met de foutmonitor van dit project wordt beheerd door personen die integraties kunnen beheren. Vraag het een projectbeheerder als Sentry moet worden gekoppeld of opnieuw gekoppeld.",
         "environment": "De omgevingswaarden van een repository worden getoond aan mensen die dit project kunnen bekijken. Vraag het een projectbeheerder als je ze wilt zien.",
-        "production": "De releases van een repository worden getoond aan mensen die dit project kunnen bekijken. Vraag het een projectbeheerder als je ze wilt zien."
+        "production": "De releases van een repository worden getoond aan mensen die dit project kunnen bekijken. Vraag het een projectbeheerder als je ze wilt zien.",
+        "project-type": "Het projecttype wordt beheerd door projectbeheerders. Vraag een beheerder of het project een gewoon project moet worden."
       }
     },
     "organization": {
@@ -5326,6 +5328,18 @@
       "readOnly": "Alleen een eigenaar of beheerder van de werkruimte kan domeinen toevoegen of verwijderen.",
       "loadError": "De domeinen konden niet worden geladen.",
       "error": "Dat is niet gelukt. Probeer het zo meteen opnieuw."
+    },
+    "projectType": {
+      "title": "Projecttype",
+      "lede": "Dit project wordt gebouwd en aangepast vanuit je idee. Hier kun je het omzetten naar een gewoon project.",
+      "conversionCard": {
+        "place": "Omzetten naar een gewoon project"
+      },
+      "notFound": {
+        "title": "Pagina niet gevonden",
+        "body": "Deze instellingenpagina is niet beschikbaar voor dit project.",
+        "back": "Terug naar projectinstellingen"
+      }
     }
   },
   "boards": {
