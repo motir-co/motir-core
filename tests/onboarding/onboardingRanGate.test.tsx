@@ -262,6 +262,12 @@ const GATED_PAGES = [
 /** Routes deliberately NOT gated, each with the reason it is not the same hole.
  *  Ungated is a decision recorded here — not an omission. */
 const UNGATED_PAGES: Record<string, string> = {
+  // The build path launches a recorded onboarding choice, and the create-project
+  // entrance records one from inside an ESTABLISHED workspace, so an established
+  // project legitimately lands here. The launch action is idempotent per choice and
+  // refuses a choice that is not the caller's, so the marker is not the gate.
+  'app/(onboarding)/onboarding/build/[choiceId]/page.tsx':
+    'launches a recorded choice, also from an established project — the choice is the gate',
   // The issue importer is a standalone tool, not a journey step: the shipped
   // per-vendor OAuth callbacks hardcode this as their return path (`IMPORT_PATH`)
   // and the design also mounts it under Settings › Project › Import. Importing a
