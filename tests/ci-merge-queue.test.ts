@@ -604,3 +604,35 @@ describe('the required context REPORTS on every PR, or it is not a gate (MOTIR-4
     expect(gate).toMatch(/pull-requests:\s*read/);
   });
 });
+
+describe('a failed queue run is stopped, and still reports (MOTIR-13236)', () => {
+  const WATCHER = 'queue-fail-fast';
+  const watcher = (): string => jobCode(WATCHER);
+
+  it('exists, and runs on a queue entry only — never a pull request or a push', () => {
+    expect(ciJobs.has(WATCHER)).toBe(true);
+    expect(runsOn(WATCHER, 'merge_group')).toBe(true);
+    expect(runsOn(WATCHER, 'pull_request')).toBe(false);
+    expect(runsOn(WATCHER, 'push')).toBe(false);
+  });
+
+  it('keeps `CI complete` reporting: always(), gated on every other job, not on the watcher', () => {
+    const gate = jobCode('ci-complete');
+    expect(jobIf('ci-complete')).toBe('always()');
+    expect(declaredNeeds('ci-complete')).not.toContain(WATCHER);
+    expect(gate).toMatch(/\.value\.result\s*!=\s*"success"/);
+    expect(gate).toMatch(/exit 1/);
+  });
+
+  it('cancels the run only after a job has failed, and leaves when the gate starts', () => {
+    expect(watcher()).toMatch(/\.conclusion == "failure" or \.conclusion == "timed_out"/);
+    expect(watcher()).toMatch(/actions\/runs\/\$RUN_ID\/cancel/);
+    expect(watcher()).toMatch(/\.name == "CI complete"/);
+    expect(watcher()).not.toMatch(/force-cancel/);
+  });
+
+  it('holds the cancel permission on this job alone', () => {
+    expect(watcher()).toMatch(/^ {4}permissions:\n {6}actions: write$/m);
+    expect(codeOf(ci).match(/actions: write/g)).toHaveLength(1);
+  });
+});
