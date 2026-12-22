@@ -88,6 +88,13 @@ export interface ProjectDTO {
    */
   autoTranslateWorkContent: boolean;
   /**
+   * The project's KIND (Story MOTIR-13098 · MOTIR-13165) — `regular` for every
+   * ordinary project, `build_directly` for the project created for a directly built
+   * app. Rides the BASE DTO (a single project-row column) so every project read
+   * carries it with no second round trip.
+   */
+  kind: ProjectKind;
+  /**
    * ISO timestamp the project was created — the Details surface's "Created" row
    * (Story 6.5.3). OPTIONAL and loaded ONLY on the details-surface read path
    * (alongside `previousKeys`), so the hot reads (switcher list, active-project
@@ -113,6 +120,12 @@ export interface PreviousKeyDTO {
   identifier: string;
   retiredAt: string;
 }
+
+/** The two project kinds (Story MOTIR-13098), as they cross the DTO boundary. */
+export type ProjectKind = 'regular' | 'build_directly';
+
+/** Every project kind, in the order a surface lists them. */
+export const PROJECT_KIND_VALUES: readonly ProjectKind[] = ['regular', 'build_directly'];
 
 /** The two merge modes (`approval-gates.md` §7), as they cross the DTO boundary. */
 export type PrMergeModeValue = 'auto' | 'manual';

@@ -95,6 +95,7 @@ describe('createProject — happy path', () => {
       'id',
       'identifier',
       'image',
+      'kind',
       'name',
       'onboardingRanAt',
       'prMergeMode',
@@ -105,6 +106,8 @@ describe('createProject — happy path', () => {
     // A freshly created project defaults to explanations OFF (Story 7.4 / MOTIR-850).
     expect(project.aiGenerateExplanations).toBe(false);
     expect(project.autoTranslateWorkContent).toBe(false);
+    // A freshly created project is a regular one (Story MOTIR-13098 · MOTIR-13165).
+    expect(project.kind).toBe('regular');
     // A freshly created project has never onboarded — the marker is null until
     // its first plan is approved + materialized (Subtask 7.4 / MOTIR-1264).
     expect(project.onboardingRanAt).toBeNull();
@@ -121,6 +124,28 @@ describe('createProject — happy path', () => {
     expect(persisted?.workspaceId).toBe(workspace.id);
     expect(persisted?.lastWorkItemNumber).toBe(0);
     expect(persisted?.archivedAt).toBeNull();
+  });
+
+  it('creates a build_directly project when the kind is passed, on the row and the DTO', async () => {
+    const { owner, workspace } = await makeWorkspace('owner@example.com', 'Acme');
+    const project = await projectsService.createProject({
+      workspaceId: workspace.id,
+      actorUserId: owner.id,
+      name: 'Built Directly',
+      kind: 'build_directly',
+    });
+    expect(project.kind).toBe('build_directly');
+    const persisted = await adminDb.project.findUnique({ where: { id: project.id } });
+    expect(persisted?.kind).toBe('build_directly');
+  });
+
+  it('the default project a workspace is healed with is regular', async () => {
+    const { owner, workspace } = await makeWorkspace('owner@example.com', 'Acme');
+    const project = await projectsService.ensureDefaultProject({
+      workspaceId: workspace.id,
+      actorUserId: owner.id,
+    });
+    expect(project?.kind).toBe('regular');
   });
 
   it('pads a short name to the 3-char identifier minimum', async () => {

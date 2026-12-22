@@ -57,7 +57,7 @@ import { projectAccessService } from '@/lib/services/projectAccessService';
 import { codeGraphOffboardingService } from '@/lib/services/codeGraphOffboardingService';
 import { projectRunnerGroupService } from '@/lib/services/projectRunnerGroupService';
 import { workspacesService } from '@/lib/services/workspacesService';
-import type { ProjectDTO } from '@/lib/dto/projects';
+import type { ProjectDTO, ProjectKind } from '@/lib/dto/projects';
 import { generateProjectName } from '@/lib/projects/projectNameGenerator';
 
 // Projects service — business logic for the Project entity. Owns all
@@ -202,6 +202,8 @@ export interface CreateProjectInput {
   actorUserId: string;
   name: string;
   identifier?: string;
+  /** The project's kind (Story MOTIR-13098); absent ⇒ `regular`, so every shipped caller is unchanged. */
+  kind?: ProjectKind;
 }
 
 // 8.8.28 — best-effort mirror of a KNOWN project id onto the user's global
@@ -249,6 +251,8 @@ async function insertProjectWithSeedsInTx(
     identifier: string;
     /** The member creating the project — the seeded Bugs folder's creator. */
     actorUserId: string;
+    /** The kind the row is created with (Story MOTIR-13098). */
+    kind: ProjectKind;
   },
   tx: Prisma.TransactionClient,
 ): Promise<Project> {
@@ -275,6 +279,7 @@ async function insertProjectWithSeedsInTx(
       name: input.name,
       slug: input.slug,
       identifier: input.identifier,
+      kind: input.kind,
     },
     tx,
   );
@@ -528,6 +533,7 @@ export const projectsService = {
                 slug,
                 identifier,
                 actorUserId: input.actorUserId,
+                kind: input.kind ?? 'regular',
               },
               tx,
             ),
@@ -682,6 +688,7 @@ export const projectsService = {
                 slug,
                 identifier,
                 actorUserId: input.actorUserId,
+                kind: 'regular',
               },
               tx,
             );
