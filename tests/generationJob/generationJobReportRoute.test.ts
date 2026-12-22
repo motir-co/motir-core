@@ -88,7 +88,12 @@ describe('POST /api/generation-jobs/[id]/report', () => {
     ).toBe(200);
     const result = await post(generationJobId, reportToken, {
       kind: 'result',
-      result: { commitSha: MOVED_SHA, entities, screens, hasMultipleDestinations: false },
+      outcome: 'succeeded',
+      useCase: 'internal_tool',
+      commitSha: MOVED_SHA,
+      entities,
+      screens,
+      hasMultipleDestinations: false,
     });
     expect(result.status).toBe(200);
     const row = await adminDb.generationJob.findUniqueOrThrow({ where: { id: generationJobId } });
@@ -104,8 +109,13 @@ describe('POST /api/generation-jobs/[id]/report', () => {
   it('accepts the no-credit result', async () => {
     const { generationJobId, reportToken } = await running();
     expect(
-      (await post(generationJobId, reportToken, { kind: 'result', result: { noCredit: true } }))
-        .status,
+      (
+        await post(generationJobId, reportToken, {
+          kind: 'result',
+          outcome: 'no_credit',
+          reason: 'no credit',
+        })
+      ).status,
     ).toBe(200);
     expect(
       (await adminDb.generationJob.findUniqueOrThrow({ where: { id: generationJobId } })).noCredit,
@@ -161,7 +171,7 @@ describe('POST /api/generation-jobs/[id]/report', () => {
     ['a body that is not an object', 'null'],
     ['an unknown kind', { kind: 'other' }],
     ['a stage the job owns', { kind: 'stage', stage: 'finishing' }],
-    ['a result without its fields', { kind: 'result', result: {} }],
+    ['a result without its fields', { kind: 'result', outcome: 'succeeded' }],
   ])('refuses %s with 422 report_invalid', async (_name, body) => {
     const { generationJobId, reportToken } = await running();
     const res = await post(generationJobId, reportToken, body);

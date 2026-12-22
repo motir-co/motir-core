@@ -28,6 +28,8 @@ export interface GenerationJobReport {
   commitSha?: string;
   hasMultipleDestinations?: boolean;
   noCredit?: boolean;
+  /** The container's own plain-language reason for a run that failed. */
+  reason?: string;
 }
 
 export interface GenerationJobTerminal {

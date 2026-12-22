@@ -242,6 +242,11 @@ export default defineConfig({
         'src/generation/write/generateDomainCode.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/write/commitToDefaultBranch.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/write/writeDomainCode.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/generatorInputs.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/generatorReporter.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/generatorCredential.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/runGeneratorJob.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/commands/generate.ts': { branches: 90, functions: 90, lines: 90 },
 
         // UNGATED, deliberately — each is proven end-to-end instead, by the
         // story suite that runs the real binary (`tests/cli/cli-story.test.ts`):

@@ -66,6 +66,8 @@ const OPTIONS_INTERFACE: Record<string, string | null> = {
   continue: 'ContinueOptions',
   // `motir review <key>` (MOTIR-6824) reads only its key — no options.
   review: null,
+  // `motir generate` (MOTIR-13159) reads only the environment — no options.
+  generate: null,
   auto: 'AutoOptions',
   batch: 'BatchOptions',
   plan: 'PlanOptions',

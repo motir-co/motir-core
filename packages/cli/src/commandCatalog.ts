@@ -658,6 +658,16 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = [
     options: [],
   },
   {
+    path: 'generate',
+    // MOTIR-13159 — the GENERATOR job's container side. Run by Motir's hosted launcher
+    // when a generator job boots; typed anywhere else it refuses, naming what it reads.
+    signature: '',
+    description:
+      'Hosted only: run one generator job — design the app’s domain, write and commit it, and report each stage to the job. Reads everything from the environment.',
+    helpGroup: HELP_GROUP.workLoop,
+    options: [],
+  },
+  {
     path: 'auto',
     signature: '',
     description: 'Drain the ready set unattended: one item at a time onto a session branch.',

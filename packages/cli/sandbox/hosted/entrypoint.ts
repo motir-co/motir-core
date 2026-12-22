@@ -43,6 +43,37 @@ export const REQUIRED_INPUTS = [
 ] as const;
 
 /**
+ * The GENERATOR launch (MOTIR-13159): a hosted generator job has no dispatch run and
+ * no work-item key. It is recognised from the env alone — the report URL is set and
+ * not blank — and needs these inputs instead of `REQUIRED_INPUTS`. (Kept in step with
+ * `src/generation/generatorInputs.ts`; the launcher imports nothing but `node:`.)
+ */
+export const GENERATOR_MARKER = 'MOTIR_GENERATION_REPORT_URL';
+export const GENERATOR_INPUTS = [
+  'MOTIR_GENERATION_IDEA',
+  'MOTIR_GENERATION_USE_CASE',
+  'MOTIR_GENERATION_REPOSITORY',
+  'MOTIR_GENERATION_REPORT_URL',
+  'MOTIR_GENERATION_REPORT_TOKEN',
+  'MOTIR_GENERATION_REPO_TOKEN',
+  'LLM_GATEWAY_BASE_URL',
+  'LLM_GATEWAY_TOKEN',
+] as const;
+
+export function isGeneratorLaunch(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env[GENERATOR_MARKER]?.trim());
+}
+
+/** Validate a generator launch; throws with EVERY missing input named at once. */
+export function readGeneratorLaunch(env: NodeJS.ProcessEnv): { mode: 'generate' } {
+  const missing = GENERATOR_INPUTS.filter((name) => !env[name]?.trim());
+  if (missing.length > 0) {
+    throw new Error(`missing required generator input(s): ${missing.join(', ')}`);
+  }
+  return { mode: 'generate' };
+}
+
+/**
  * `run` starts a card; `continue` resumes a dead run on its branch (the run-dies
  * story); `review` reviews a card's pull requests at the version under review and
  * submits ONE verdict, pushing nothing (`hosted-agent-run.md` §8.1, MOTIR-6824);
@@ -53,12 +84,13 @@ export const RUN_MODES = ['run', 'continue', 'review', 'fix'] as const;
 export type RunMode = (typeof RUN_MODES)[number];
 
 export interface Launch {
-  mode: RunMode;
+  mode: RunMode | 'generate';
   key: string;
 }
 
 /** Read and validate the inputs; throws with EVERY problem named at once. */
 export function readLaunch(env: NodeJS.ProcessEnv): Launch {
+  if (isGeneratorLaunch(env)) return { ...readGeneratorLaunch(env), key: '' };
   const problems: string[] = [];
   const missing = REQUIRED_INPUTS.filter((name) => !env[name]?.trim());
   if (missing.length > 0) problems.push(`missing required input(s): ${missing.join(', ')}`);
@@ -80,7 +112,7 @@ export function readLaunch(env: NodeJS.ProcessEnv): Launch {
 
 /** The CLI command line for a launch: `motir <mode> <KEY>`, every mode alike. */
 export function cliArgs(launch: Launch): string[] {
-  return [launch.mode, launch.key];
+  return launch.mode === 'generate' ? ['generate'] : [launch.mode, launch.key];
 }
 
 async function main(): Promise<number> {
@@ -95,7 +127,7 @@ async function main(): Promise<number> {
   }
   const bin = process.env.MOTIR_CLI_BIN?.trim() || 'motir';
   process.stderr.write(
-    `motir-hosted-agent: ${bin} ${cliArgs(launch).join(' ')} (run ${process.env.MOTIR_DISPATCH_RUN_ID})\n`,
+    `motir-hosted-agent: ${bin} ${cliArgs(launch).join(' ')}${launch.mode === 'generate' ? '' : ` (run ${process.env.MOTIR_DISPATCH_RUN_ID})`}\n`,
   );
   return await new Promise<number>((resolve) => {
     const child = spawn(bin, cliArgs(launch), { env: process.env, stdio: 'inherit' });

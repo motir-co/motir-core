@@ -75,16 +75,17 @@ export interface StartFirstBuildInput {
 export type GenerationReport =
   | { kind: 'stage'; stage: string }
   | { kind: 'refused_paths'; paths: string[] }
+  | { kind: 'result'; outcome: 'no_credit'; reason: string }
+  | { kind: 'result'; outcome: 'failed'; reason: string }
   | {
       kind: 'result';
-      result:
-        | { noCredit: true }
-        | {
-            commitSha: string;
-            entities: unknown;
-            screens: unknown;
-            hasMultipleDestinations: boolean;
-          };
+      outcome: 'succeeded';
+      /** The derived use case the container was handed; it must equal the job's. */
+      useCase: string;
+      commitSha: string;
+      entities: unknown;
+      screens: unknown;
+      hasMultipleDestinations: boolean;
     };
 
 const sha256 = (value: string): string => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -250,7 +251,6 @@ export const generationJobService = {
       // The NON-SECRET inputs only. No rule-pack text and no path list: the run
       // loads those from the copy's own EXTENSION_POINTS.md.
       env: {
-        [GENERATION_ENV.jobId]: job.id,
         [GENERATION_ENV.idea]: input.idea,
         [GENERATION_ENV.hostingUseCase]: hostingUseCase,
         [GENERATION_ENV.repository]: repository,
@@ -279,8 +279,6 @@ export const generationJobService = {
             [GENERATION_ENV.gatewayToken]: input.gatewayToken,
             [GENERATION_ENV.reportToken]: reportToken,
             [GENERATION_ENV.gitToken]: credential.token,
-            [GENERATION_ENV.gitAuthorName]: credential.author.name,
-            [GENERATION_ENV.gitAuthorEmail]: credential.author.email,
           };
         },
       });
@@ -392,7 +390,8 @@ export const generationJobService = {
       reason = GENERATION_JOB_REASONS.refusedPaths(job.refusedPaths);
     } else {
       status = 'failed';
-      reason = GENERATION_JOB_REASONS.noResult(detail);
+      // The container's own reason when it reported a failure, else the settle's.
+      reason = job.reason ?? GENERATION_JOB_REASONS.noResult(detail);
       try {
         const head = await readDefaultBranchHeadSha(job.projectRepositoryId, workspaceId);
         repositoryHeadSha = head;
@@ -477,14 +476,27 @@ export const generationJobService = {
       });
       return;
     }
-    const result = report.result;
-    if ('noCredit' in result) {
+    if (report.outcome === 'no_credit') {
       await withWorkspaceServiceContext(workspaceId, async (tx) => {
         await assertRunning(job.id, tx);
         await generationJobRepository.recordReport(job.id, { noCredit: true }, tx);
       });
       return;
     }
+    if (report.outcome === 'failed') {
+      if (typeof report.reason !== 'string' || report.reason.trim() === '') {
+        throw new GenerationReportRejectedError(
+          'report_invalid',
+          'A failed result carries the reason it failed.',
+        );
+      }
+      await withWorkspaceServiceContext(workspaceId, async (tx) => {
+        await assertRunning(job.id, tx);
+        await generationJobRepository.recordReport(job.id, { reason: report.reason }, tx);
+      });
+      return;
+    }
+    const result = report;
     if (
       typeof result.commitSha !== 'string' ||
       result.commitSha === '' ||
@@ -493,6 +505,12 @@ export const generationJobService = {
       throw new GenerationReportRejectedError(
         'report_invalid',
         'A result report carries the commit and whether the app has more than one destination.',
+      );
+    }
+    if (result.useCase !== job.hostingUseCase) {
+      throw new GenerationReportRejectedError(
+        'report_invalid',
+        'The result names a hosting use case other than the one this build was started under.',
       );
     }
     // The manifest first: it validates the entries and refuses a repository that

@@ -44,18 +44,23 @@ function parseReport(body: unknown): GenerationReport {
   if (record.kind === 'refused_paths' && Array.isArray(record.paths)) {
     return { kind: 'refused_paths', paths: record.paths as string[] };
   }
-  if (record.kind === 'result' && typeof record.result === 'object' && record.result !== null) {
-    const result = record.result as Record<string, unknown>;
-    if (result.noCredit === true) return { kind: 'result', result: { noCredit: true } };
+  if (record.kind === 'result' && record.outcome === 'succeeded') {
     return {
       kind: 'result',
-      result: {
-        commitSha: result.commitSha as string,
-        entities: result.entities,
-        screens: result.screens,
-        hasMultipleDestinations: result.hasMultipleDestinations as boolean,
-      },
+      outcome: 'succeeded',
+      useCase: record.useCase as string,
+      commitSha: record.commitSha as string,
+      entities: record.entities,
+      screens: record.screens,
+      hasMultipleDestinations: record.hasMultipleDestinations as boolean,
     };
+  }
+  if (
+    record.kind === 'result' &&
+    (record.outcome === 'no_credit' || record.outcome === 'failed') &&
+    typeof record.reason === 'string'
+  ) {
+    return { kind: 'result', outcome: record.outcome, reason: record.reason };
   }
   return invalid();
 }

@@ -50,20 +50,17 @@ export const GENERATION_JOB_REASONS = {
   noResult: (detail: string): string => `The build ended without a result: ${detail}`,
 } as const;
 
-/** The env the container reads (the contract the container-side runtime reads). */
+/** The env the container reads: the contract `packages/cli/src/generation/generatorInputs.ts` validates. */
 export const GENERATION_ENV = {
-  jobId: 'MOTIR_GENERATION_JOB_ID',
   idea: 'MOTIR_GENERATION_IDEA',
-  hostingUseCase: 'MOTIR_GENERATION_HOSTING_USE_CASE',
+  hostingUseCase: 'MOTIR_GENERATION_USE_CASE',
   repository: 'MOTIR_GENERATION_REPOSITORY',
   reportUrl: 'MOTIR_GENERATION_REPORT_URL',
   gatewayBaseUrl: 'LLM_GATEWAY_BASE_URL',
   // Added at admission only; never in a job payload, a queue row or a step memo.
   gatewayToken: 'LLM_GATEWAY_TOKEN',
   reportToken: 'MOTIR_GENERATION_REPORT_TOKEN',
-  gitToken: 'MOTIR_GENERATION_GIT_TOKEN',
-  gitAuthorName: 'MOTIR_GENERATION_GIT_AUTHOR_NAME',
-  gitAuthorEmail: 'MOTIR_GENERATION_GIT_AUTHOR_EMAIL',
+  gitToken: 'MOTIR_GENERATION_REPO_TOKEN',
 } as const;
 
 /** The fleet dispatch id of a generation job's container — one job, one container. */

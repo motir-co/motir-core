@@ -179,9 +179,8 @@ describe('a started job', () => {
     const { generationJobId, boot } = await startJob(r, 'a loan tracker');
     const env = boot!.request.env as Record<string, string>;
     expect(env).toEqual({
-      MOTIR_GENERATION_JOB_ID: generationJobId,
       MOTIR_GENERATION_IDEA: 'a loan tracker',
-      MOTIR_GENERATION_HOSTING_USE_CASE: 'internal_tool',
+      MOTIR_GENERATION_USE_CASE: 'internal_tool',
       MOTIR_GENERATION_REPOSITORY: 'acme/app',
       MOTIR_GENERATION_REPORT_URL: expect.stringMatching(
         new RegExp(`/api/generation-jobs/${generationJobId}/report$`),
@@ -200,9 +199,8 @@ describe('a started job', () => {
     });
     expect(boot!.admissionEnv).toMatchObject({
       LLM_GATEWAY_TOKEN: GATEWAY_TOKEN,
-      MOTIR_GENERATION_GIT_TOKEN: WRITE_TOKEN,
+      MOTIR_GENERATION_REPO_TOKEN: WRITE_TOKEN,
       MOTIR_GENERATION_REPORT_TOKEN: expect.stringMatching(new RegExp(`^${r.workspaceId}\\.`)),
-      MOTIR_GENERATION_GIT_AUTHOR_NAME: 'motir-studio[bot]',
     });
   });
 

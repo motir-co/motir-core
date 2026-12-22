@@ -121,7 +121,12 @@ const report = async (r: TestRepository, id: string, token: string, body: Report
 
 const SUCCESS: Report = {
   kind: 'result',
-  result: { commitSha: MOVED_SHA, entities, screens, hasMultipleDestinations: true },
+  outcome: 'succeeded',
+  useCase: 'internal_tool',
+  commitSha: MOVED_SHA,
+  entities,
+  screens,
+  hasMultipleDestinations: true,
 };
 
 describe('a run that succeeds', () => {
@@ -182,7 +187,7 @@ describe('a run that stops or fails with something reported', () => {
   it('ends stopped_for_no_credit with a stated reason, no manifest and no commit', async () => {
     const r = await makeRepository();
     const { job, events } = await runJob(r, ({ id, token }) =>
-      report(r, id, token, { kind: 'result', result: { noCredit: true } }),
+      report(r, id, token, { kind: 'result', outcome: 'no_credit', reason: 'no credit' }),
     );
     expect(job).toMatchObject({
       status: 'stopped_for_no_credit',
@@ -341,13 +346,23 @@ describe('the report contents', () => {
     await expect(
       report(r, generationJobId, reportToken, {
         kind: 'result',
-        result: { commitSha: '', entities, screens, hasMultipleDestinations: false },
+        outcome: 'succeeded',
+        useCase: 'internal_tool',
+        commitSha: '',
+        entities,
+        screens,
+        hasMultipleDestinations: false,
       }),
     ).rejects.toMatchObject({ code: 'report_invalid' });
     await expect(
       report(r, generationJobId, reportToken, {
         kind: 'result',
-        result: { commitSha: 'abc', entities, screens, hasMultipleDestinations: 'yes' as never },
+        outcome: 'succeeded',
+        useCase: 'internal_tool',
+        commitSha: 'abc',
+        entities,
+        screens,
+        hasMultipleDestinations: 'yes' as never,
       }),
     ).rejects.toMatchObject({ code: 'report_invalid' });
     const row = await adminDb.generationJob.findUniqueOrThrow({ where: { id: generationJobId } });
@@ -359,12 +374,12 @@ describe('the report contents', () => {
     await expect(
       report(r, generationJobId, reportToken, {
         kind: 'result',
-        result: {
-          commitSha: 'abc',
-          entities: [{ id: '', name: 'x', filePath: 'y' }],
-          screens,
-          hasMultipleDestinations: false,
-        },
+        outcome: 'succeeded',
+        useCase: 'internal_tool',
+        commitSha: 'abc',
+        entities: [{ id: '', name: 'x', filePath: 'y' }],
+        screens,
+        hasMultipleDestinations: false,
       }),
     ).rejects.toMatchObject({ code: 'report_invalid' });
     expect(await adminDb.generationManifest.count()).toBe(0);
@@ -394,6 +409,28 @@ describe('the report contents', () => {
     expect(
       (await adminDb.generationJob.findUniqueOrThrow({ where: { id: generationJobId } })).commitSha,
     ).toBeNull();
+  });
+
+  it('refuses a result for another use case, and a failed result without a reason', async () => {
+    const { r, generationJobId, reportToken } = await live();
+    await expect(
+      report(r, generationJobId, reportToken, { ...SUCCESS, useCase: 'other_case' } as Report),
+    ).rejects.toMatchObject({ code: 'report_invalid' });
+    await expect(
+      report(r, generationJobId, reportToken, { kind: 'result', outcome: 'failed', reason: '' }),
+    ).rejects.toMatchObject({ code: 'report_invalid' });
+    expect(await adminDb.generationManifest.count()).toBe(0);
+  });
+
+  it('stores the container reason on a failed result', async () => {
+    const { r, generationJobId, reportToken } = await live();
+    await report(r, generationJobId, reportToken, {
+      kind: 'result',
+      outcome: 'failed',
+      reason: 'the model returned no domain',
+    });
+    const row = await adminDb.generationJob.findUniqueOrThrow({ where: { id: generationJobId } });
+    expect(row.reason).toContain('the model returned no domain');
   });
 
   it('refuses a bad token, an unknown job and a job that is not running', async () => {
@@ -434,7 +471,11 @@ describe('the report contents', () => {
       generationJobService.acceptReport(job, { kind: 'refused_paths', paths: ['a'] }),
     ).rejects.toMatchObject({ code: 'job_not_running' });
     await expect(
-      generationJobService.acceptReport(job, { kind: 'result', result: { noCredit: true } }),
+      generationJobService.acceptReport(job, {
+        kind: 'result',
+        outcome: 'no_credit',
+        reason: 'no credit',
+      }),
     ).rejects.toMatchObject({ code: 'job_not_running' });
   });
 });
