@@ -1,9 +1,12 @@
+import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import type { PermissionKey } from '@/lib/permissions/catalog';
+import type { ProjectDTO, ProjectKind } from '@/lib/dto/projects';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import {
   PROJECT_SETTINGS_NAV,
+  isSettingsEntryOfferedForKind,
   settingsEntryViewKey,
   visibleSettingsNav,
   type SettingsNavEntry,
@@ -81,16 +84,45 @@ export function settingsEntryKeys(
 export function resolveSettingsRefusal(
   entryId: SettingsEntryId,
   held: ReadonlySet<PermissionKey>,
+  projectKind: ProjectKind,
   entries: SettingsNavEntry[] = PROJECT_SETTINGS_NAV,
-): { descriptionKey: string; backHref: string; backLabelKey: string | null } | null {
+): SettingsGuardDecision | null {
+  // ⚠️ KIND FIRST, view key second (Story MOTIR-13098 · MOTIR-13167). A room the
+  // project's kind is not offered belongs to no address in that project at all, so
+  // it answers not-found to everyone who can browse — an actor without the view key
+  // included — rather than a permission refusal whose copy tells them the room
+  // exists elsewhere. The predicate is the registry's own (the one the rail, the
+  // palette and the Settings door apply), so the four cannot disagree.
+  const entry = entries.find((e) => e.id === entryId);
+  if (entry && !isSettingsEntryOfferedForKind(entry, projectKind)) return { outcome: 'not_found' };
   if (held.has(settingsEntryKeys(entryId, entries).view)) return null;
 
-  const [firstReachable] = visibleSettingsNav(held, entries);
+  const [firstReachable] = visibleSettingsNav(held, entries, {
+    publicProjectsAvailable: false,
+    projectKind,
+  });
   return {
+    outcome: 'permission_refused',
     descriptionKey: `noAccess.section.${entryId}`,
     backHref: firstReachable ? firstReachable.href : '/dashboard',
     backLabelKey: firstReachable ? firstReachable.labelKey : null,
   };
+}
+
+/**
+ * What the destination guard decided for a refused address (Story MOTIR-13098 ·
+ * MOTIR-13167): the room is not offered in this project's kind (`not_found`), or
+ * the actor lacks its view key (`permission_refused`, with the copy to draw). An
+ * open destination is `null`, as it ships.
+ */
+export type SettingsGuardDecision = { outcome: 'not_found' } | SettingsPermissionRefusal;
+
+/** The permission refusal's descriptor — the copy key and where Back lands. */
+export interface SettingsPermissionRefusal {
+  outcome: 'permission_refused';
+  descriptionKey: string;
+  backHref: string;
+  backLabelKey: string | null;
 }
 
 /**
@@ -152,14 +184,23 @@ export function SettingsRefusalState({
  */
 export async function guardSettingsPage(
   entryId: SettingsEntryId,
-  ctx: { projectId: string; userId: string; workspaceId: string },
+  ctx: {
+    projectId: string;
+    userId: string;
+    workspaceId: string;
+    project: Pick<ProjectDTO, 'kind'>;
+  },
 ): Promise<ReactNode | null> {
   const held = await projectAccessService.getPermissions(ctx.projectId, {
     userId: ctx.userId,
     workspaceId: ctx.workspaceId,
   });
-  const refusal = resolveSettingsRefusal(entryId, held);
+  const refusal = resolveSettingsRefusal(entryId, held, ctx.project.kind);
   if (!refusal) return null;
+  // The framework's not-found, before any translation lookup: the guard is awaited
+  // in the page body above its in-page Suspense, so the status settles before
+  // anything streams.
+  if (refusal.outcome === 'not_found') notFound();
 
   const t = await getTranslations('settings');
   const ta = await getTranslations('projectAccess');

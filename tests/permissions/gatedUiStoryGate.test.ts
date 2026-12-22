@@ -351,7 +351,7 @@ describe('hiding never became enforcement (MOTIR-2476)', () => {
 });
 
 describe('the settings guard never decides BROWSE — the 404 arm stays the layout’s', () => {
-  it('the guard tests a domain key and nothing else', () => {
+  it("the guard decides on the project kind and the actor's view key — never on browse", () => {
     const guard = read('app/(authed)/settings/project/_guard.tsx');
     expect(guard).toContain('getPermissions');
     // Collapsing the two refusals would let someone who cannot browse the project
@@ -387,8 +387,8 @@ describe('the partial-administrative-domain case, asserted where it is assertabl
 
   it('the destination guard REFUSES /settings/project/members for the same actor', async () => {
     const { resolveSettingsRefusal } = await import('@/app/(authed)/settings/project/_guard');
-    expect(resolveSettingsRefusal('members', held)).not.toBeNull();
-    expect(resolveSettingsRefusal('board', held)).toBeNull();
+    expect(resolveSettingsRefusal('members', held, 'regular')).not.toBeNull();
+    expect(resolveSettingsRefusal('board', held, 'regular')).toBeNull();
   });
 
   it('and the area door opens, because ONE room is enough', async () => {

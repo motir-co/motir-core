@@ -33,6 +33,9 @@ const { redirect } = vi.hoisted(() => ({
 vi.mock('next/navigation', async () => ({
   ...(await import('../../helpers/serverPageHarness')).navigationHooks(),
   redirect,
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
 }));
 vi.mock('next-intl/server', async () => ({
   getTranslations: (await import('../../helpers/serverPageHarness')).serverTranslations,
@@ -76,7 +79,7 @@ const PROJECT = {
   userId: 'u1',
   workspaceId: 'ws1',
   projectId: 'p1',
-  project: { identifier: 'ACME', name: 'Acme', ...projectAccessData('workspace') },
+  project: { identifier: 'ACME', name: 'Acme', kind: 'regular', ...projectAccessData('workspace') },
 };
 
 beforeEach(() => {

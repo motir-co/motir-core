@@ -19,7 +19,11 @@ import {
   type SettingsNavEntry,
   visibleSettingsNav,
 } from '@/lib/settings/projectSettingsNav';
-import { resolveSettingsRefusal, settingsEntryKeys } from '@/app/(authed)/settings/project/_guard';
+import {
+  resolveSettingsRefusal,
+  settingsEntryKeys,
+  type SettingsPermissionRefusal,
+} from '@/app/(authed)/settings/project/_guard';
 import { BUILTIN_ROLE_PERMISSIONS } from '@/lib/permissions/builtinRoles';
 import { PERMISSIONS, isPermissionKey, type PermissionKey } from '@/lib/permissions/catalog';
 
@@ -421,9 +425,9 @@ describe('the Motir agent room (Story MOTIR-6989 · MOTIR-6995)', () => {
   });
 
   it('the destination guard admits a member and refuses a viewer', () => {
-    expect(resolveSettingsRefusal('hosted-agent', MEMBER)).toBeNull();
-    expect(resolveSettingsRefusal('hosted-agent', ADMIN)).toBeNull();
-    expect(resolveSettingsRefusal('hosted-agent', VIEWER)).toMatchObject({
+    expect(resolveSettingsRefusal('hosted-agent', MEMBER, 'regular')).toBeNull();
+    expect(resolveSettingsRefusal('hosted-agent', ADMIN, 'regular')).toBeNull();
+    expect(resolveSettingsRefusal('hosted-agent', VIEWER, 'regular')).toMatchObject({
       descriptionKey: 'noAccess.section.hosted-agent',
     });
   });
@@ -1019,7 +1023,9 @@ describe('the VIEW key defaults to the WRITE key — the no-regression proof (MO
         );
       }
       for (const entry of ONE_KEY_ENTRIES) {
-        expect(resolveSettingsRefusal(entry.id, held) === null).toBe(held.has(entry.permission));
+        expect(resolveSettingsRefusal(entry.id, held, 'regular') === null).toBe(
+          held.has(entry.permission),
+        );
       }
     }
   });
@@ -1072,13 +1078,14 @@ describe('a distinct VIEW key opens the door, and only the door (MOTIR-5193, ove
   });
 
   it('the refusal is decided by the view key — open to a browser, refused to an actor with neither', () => {
-    expect(resolveSettingsRefusal('fixture-room', BROWSER, FIXTURE)).toBeNull();
-    expect(resolveSettingsRefusal('fixture-room', NO_ACCESS, FIXTURE)).toEqual({
+    expect(resolveSettingsRefusal('fixture-room', BROWSER, 'regular', FIXTURE)).toBeNull();
+    expect(resolveSettingsRefusal('fixture-room', NO_ACCESS, 'regular', FIXTURE)).toEqual({
+      outcome: 'permission_refused',
       descriptionKey: 'noAccess.section.fixture-room',
       backHref: '/dashboard',
       backLabelKey: null,
     });
-    expect(resolveSettingsRefusal('fixture-room', WRITER_ONLY, FIXTURE)).not.toBeNull();
+    expect(resolveSettingsRefusal('fixture-room', WRITER_ONLY, 'regular', FIXTURE)).not.toBeNull();
   });
 
   it('back is drawn from the VIEW-filtered rail — a room the refused actor CAN open', () => {
@@ -1087,10 +1094,15 @@ describe('a distinct VIEW key opens the door, and only the door (MOTIR-5193, ove
     // drawn from it would throw them out of the area; the view-filtered one lands
     // on the room they may read.
     expect(FIXTURE.filter((e) => BROWSER.has(e.permission))).toEqual([]);
-    const refusal = resolveSettingsRefusal('fixture-admin', BROWSER, FIXTURE)!;
+    const refusal = resolveSettingsRefusal(
+      'fixture-admin',
+      BROWSER,
+      'regular',
+      FIXTURE,
+    ) as SettingsPermissionRefusal;
     expect(refusal.backHref).toBe(FIXTURE_ROOM);
     expect(refusal.backLabelKey).toBe('nav.approvals');
-    expect(resolveSettingsRefusal('fixture-room', BROWSER, FIXTURE)).toBeNull();
+    expect(resolveSettingsRefusal('fixture-room', BROWSER, 'regular', FIXTURE)).toBeNull();
   });
 
   it('settingsEntryKeys reads both keys off the entry, and refuses an id it does not carry', () => {

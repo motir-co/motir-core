@@ -227,7 +227,7 @@ describe('a seeded role renders exactly what it holds', () => {
       const shell = await renderFor(s.projectId, s.ctxs[role]);
       for (const entry of shell.settingsEntries) {
         expect(
-          resolveSettingsRefusal(entry as never, shell.held),
+          resolveSettingsRefusal(entry as never, shell.held, 'regular'),
           `${role} is offered "${entry}" and the guard refuses it`,
         ).toBeNull();
       }

@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { Activity } from 'lucide-react';
 import { getSession } from '@/lib/auth';
@@ -10,6 +10,7 @@ import {
 } from '@/lib/projects/errors';
 import { allSettledOrThrow } from '@/lib/async/allSettledOrThrow';
 import { projectAccessService } from '@/lib/services/projectAccessService';
+import { canOfferNavDestination } from '@/lib/settings/projectNavAccess';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { resolveCodeContextState } from '@/lib/services/codeContextService';
 import { readProjectCodeIndexes } from '@/lib/services/codeSearchIndexService';
@@ -143,6 +144,13 @@ export default async function CodePage({
     projectAccessService.getPermissions(ctx.projectId, svcCtx),
     readProjectCodeIndexes(ctx.projectId, svcCtx),
   ]);
+  // ⚠️ THE CODE ROOM IS NOT OFFERED IN EVERY PROJECT KIND (Story MOTIR-13098 ·
+  // MOTIR-13167). The navigation-access map's kind-taking gate answers for this
+  // address — `/code` declares no kind scope, so a build-directly project's answer
+  // is false — and the page is `notFound()` BEFORE any node is returned, so no
+  // repository name, address, link or list renders for it. The gate adds no read:
+  // it reuses the held set the combined read above already resolved.
+  if (!canOfferNavDestination('/code', held, ctx.project.kind)) notFound();
   const repoRefs = codeContext.repos.map((repo) => repo.repoRef);
 
   let audits: RepoAuditSurfaceDTO[] = [];

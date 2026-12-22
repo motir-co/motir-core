@@ -5,7 +5,11 @@ import {
   toSettingsNavPermissions,
   visibleSettingsNav,
 } from '@/lib/settings/projectSettingsNav';
-import { resolveSettingsRefusal, settingsEntryKeys } from '@/app/(authed)/settings/project/_guard';
+import {
+  resolveSettingsRefusal,
+  settingsEntryKeys,
+  type SettingsPermissionRefusal,
+} from '@/app/(authed)/settings/project/_guard';
 
 // The Monitoring room's DOOR and its LOCK are two checks (Story MOTIR-4928 ·
 // MOTIR-5262): the rail filter hides the row, and the page guard refuses the
@@ -30,7 +34,11 @@ describe('the monitoring room is gated on integration:manage', () => {
     expect(ids).not.toContain('monitoring');
     expect(ids).toContain('board');
 
-    const refusal = resolveSettingsRefusal('monitoring', held);
+    const refusal = resolveSettingsRefusal(
+      'monitoring',
+      held,
+      'regular',
+    ) as SettingsPermissionRefusal;
     expect(refusal).not.toBeNull();
     expect(refusal!.descriptionKey).toBe('noAccess.section.monitoring');
     // Back lands on a room the actor CAN open, not on a second refusal.
@@ -46,7 +54,7 @@ describe('the monitoring room is gated on integration:manage', () => {
     expect(
       visibleSettingsNav(member, PROJECT_SETTINGS_NAV, ON_CLOUD).map((e) => e.id),
     ).not.toContain('monitoring');
-    expect(resolveSettingsRefusal('monitoring', member)).not.toBeNull();
+    expect(resolveSettingsRefusal('monitoring', member, 'regular')).not.toBeNull();
   });
 
   it('an actor WITH the key sees the entry, under Repositories, and is let in', () => {
@@ -60,6 +68,6 @@ describe('the monitoring room is gated on integration:manage', () => {
       'repositories',
       'monitoring',
     ]);
-    expect(resolveSettingsRefusal('monitoring', held)).toBeNull();
+    expect(resolveSettingsRefusal('monitoring', held, 'regular')).toBeNull();
   });
 });

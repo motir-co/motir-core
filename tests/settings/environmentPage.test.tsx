@@ -93,7 +93,7 @@ function asActor(fx: Awaited<ReturnType<typeof makeWorkItemFixture>>, userId: st
     userId,
     workspaceId: fx.workspaceId,
     projectId: fx.projectId,
-    project: { id: fx.projectId, identifier: fx.projectIdentifier, name: 'Acme' },
+    project: { id: fx.projectId, identifier: fx.projectIdentifier, name: 'Acme', kind: 'regular' },
   });
 }
 
