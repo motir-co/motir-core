@@ -4,9 +4,12 @@ import { readCodeGraphIndexStatus } from '@/lib/ai/motirAiClient';
 import { hasBuiltGraph } from '@/lib/codeGraph/indexState';
 import { deriveCodeFirstIndex } from '@/lib/codeGraph/firstIndexState';
 import { deriveCodeSearchIndex } from '@/lib/codeGraph/searchIndexState';
+import { derivePreciseSkip } from '@/lib/codeGraph/preciseSkipState';
 import type {
   CodeFirstIndexDTO,
   CodeFirstIndexesDTO,
+  CodePreciseSkipDTO,
+  CodePreciseSkipsDTO,
   CodeSearchIndexDTO,
   CodeSearchIndexesDTO,
 } from '@/lib/dto/codeContext';
@@ -45,10 +48,12 @@ interface SearchIndexTarget {
   built: boolean;
 }
 
-/** One repository's two answers from ONE status read. */
+/** One repository's answers from ONE status read. */
 interface RepoIndexAnswer {
   search: CodeSearchIndexDTO | null;
   firstIndex: CodeFirstIndexDTO | null;
+  /** The precise-reading line (MOTIR-13140, §20): `unavailable` only for a built graph. */
+  preciseSkip: CodePreciseSkipDTO | null;
 }
 
 /**
@@ -71,6 +76,7 @@ async function readOne(target: SearchIndexTarget): Promise<RepoIndexAnswer> {
     return {
       search: target.built ? deriveCodeSearchIndex(status) : null,
       firstIndex: deriveCodeFirstIndex(status),
+      preciseSkip: derivePreciseSkip(status),
     };
   } catch (err) {
     // Only the boundary's own failures degrade the row; anything else is a defect
@@ -79,6 +85,8 @@ async function readOne(target: SearchIndexTarget): Promise<RepoIndexAnswer> {
       return {
         search: target.built ? { state: 'unavailable', code: err.code } : null,
         firstIndex: null,
+        // §20.6 panel 8a: a failed read of a built graph says so, in the line's place.
+        preciseSkip: target.built ? { state: 'unavailable' } : null,
       };
     }
     throw err;
@@ -131,6 +139,8 @@ export async function readProjectCodeSearchIndexes(
 export interface ProjectCodeIndexes {
   searchIndexes: CodeSearchIndexesDTO;
   firstIndexes: CodeFirstIndexesDTO;
+  /** Each repository's precise-reading line (MOTIR-13140), from the same status read. */
+  preciseSkips: CodePreciseSkipsDTO;
 }
 
 /**
@@ -146,16 +156,18 @@ export async function readProjectCodeIndexes(
   projectId: string,
   ctx: AccessActorContext,
 ): Promise<ProjectCodeIndexes> {
-  if (!isMotirAiConfigured()) return { searchIndexes: {}, firstIndexes: {} };
+  if (!isMotirAiConfigured()) return { searchIndexes: {}, firstIndexes: {}, preciseSkips: {} };
   const targets = await projectTargets(projectId, ctx);
   const answers = await Promise.all(
     targets.map(async (target) => ({ target, answer: await readOne(target) })),
   );
   const searchIndexes: CodeSearchIndexesDTO = {};
   const firstIndexes: CodeFirstIndexesDTO = {};
+  const preciseSkips: CodePreciseSkipsDTO = {};
   for (const { target, answer } of answers) {
     if (target.built) searchIndexes[target.repoRef] = answer.search;
     firstIndexes[target.repoRef] = answer.firstIndex;
+    preciseSkips[target.repoRef] = answer.preciseSkip;
   }
-  return { searchIndexes, firstIndexes };
+  return { searchIndexes, firstIndexes, preciseSkips };
 }

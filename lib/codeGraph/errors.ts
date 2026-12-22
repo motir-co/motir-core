@@ -46,3 +46,16 @@ export class CodeGraphResumeRepoNotInProjectError extends Error {
     this.name = 'CodeGraphResumeRepoNotInProjectError';
   }
 }
+
+/**
+ * A skipped-folders read or change named a repository that is not in the project's set
+ * (MOTIR-13140). The Code page draws the control only on the project's own rows, so
+ * this is a crafted or stale call; the action answers it as the repository not being
+ * the code graph's.
+ */
+export class SkippedFoldersRepoNotInProjectError extends Error {
+  constructor(readonly repoRef: string) {
+    super(`the repository ${repoRef} is not in this project's set`);
+    this.name = 'SkippedFoldersRepoNotInProjectError';
+  }
+}

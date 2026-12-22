@@ -57,7 +57,7 @@ env:
 jobs:
   runner-image:
     name: Build, assert, prove
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Observed 1.7–5.4 min across ten runs of both callers → 20 (~3.7x on the
     # worst, 5.38 min on ci.yml run 33218152057).
     #

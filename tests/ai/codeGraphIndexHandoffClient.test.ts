@@ -196,6 +196,7 @@ const PUBLISHED = {
     failedAt: '2026-11-22T09:00:00.000Z',
   },
   firstIndex: null,
+  preciseSkip: null,
 };
 
 describe('readCodeGraphIndexStatus', () => {
@@ -223,6 +224,7 @@ describe('readCodeGraphIndexStatus', () => {
       inProgressJob: null,
       lastFailure: null,
       firstIndex: null,
+      preciseSkip: null,
     };
     stubFetch(() => jsonResponse(empty));
     await expect(
@@ -245,6 +247,7 @@ describe('readCodeGraphIndexStatus', () => {
       inProgressJob: null,
       lastFailure: null,
       firstIndex: null,
+      preciseSkip: null,
     });
   });
 

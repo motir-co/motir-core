@@ -203,3 +203,56 @@ export type CodeFirstIndexDTO =
 
 /** Each repository's first index, by `repoRef`. A ref absent from the map draws nothing. */
 export type CodeFirstIndexesDTO = Record<string, CodeFirstIndexDTO | null>;
+
+/** The latest failed precise run, as the row's warning says it (MOTIR-13140, §20.6 panel 6). */
+export interface CodePreciseFailureDTO {
+  root: string;
+  indexer: string;
+  reason: string;
+  message: string;
+  failedAt: string;
+  /**
+   * The folder NAME the failure's button skips: the failed root's last segment, because
+   * the list holds names, never paths (§20.7). Null when the root is the repository's
+   * top folder — there is no folder to skip (panel 6c).
+   */
+  skipName: string | null;
+}
+
+/**
+ * What a repository's Codebase row says about precise reading (MOTIR-13140, design
+ * MOTIR-13138 §20). `unavailable` is a failed read (panel 8a), `no_indexer` the repository
+ * no precise indexer covers (panel 9), `reading` the line with its two counts.
+ */
+export type CodePreciseSkipDTO =
+  | { state: 'unavailable' }
+  | { state: 'no_indexer' }
+  | {
+      state: 'reading';
+      /** Projects the latest indexed commit is read precisely at. */
+      projectCount: number;
+      /** Folder names in force: the defaults, less the stopped, plus the added. */
+      folderCount: number;
+      failure: CodePreciseFailureDTO | null;
+    };
+
+/** Each repository's precise-reading line, by `repoRef`. A ref absent from the map draws none. */
+export type CodePreciseSkipsDTO = Record<string, CodePreciseSkipDTO | null>;
+
+/** The skipped-folders dialog's content for one repository (MOTIR-13140, §20.6). */
+export interface SkippedFoldersViewDTO {
+  /** The default list, in the code graph's order. */
+  defaults: string[];
+  /** The list in force: what a repository skips today. */
+  folders: string[];
+  /** Whether the repository holds its own list, differing from the default. */
+  changed: boolean;
+  /** The latest indexed commit's skips and projects; null before any commit is indexed. */
+  latestCommit: {
+    sha: string;
+    skipped: { root: string; folder: string }[];
+    read: { root: string; indexer: string }[];
+  } | null;
+  /** Whether the reader holds `repository:manage` — the dialog draws no editing without it. */
+  canManage: boolean;
+}

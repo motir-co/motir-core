@@ -358,9 +358,11 @@ async function readRun(
 /**
  * Whether the run's commit is no longer the head it was started for (MOTIR-12861).
  * A run with pull requests is stale when none of them still has its `head_sha`
- * as head; a `push` run, when its branch has moved on. Anything that cannot be
- * told (no commit in the body, a branch GitHub has no ref for — a tag — or a
- * pull request that is gone) is NOT stale: the re-run then goes ahead as before.
+ * as head; a `push` run, when its branch has moved on; a `merge_group` run, when
+ * its queue branch is gone or has moved to another commit (MOTIR-13234). Anything
+ * that cannot be told (no commit in the body, a `push` branch GitHub has no ref
+ * for — a tag — or a pull request that is gone) is NOT stale: the re-run then
+ * goes ahead as before.
  */
 async function isStaleHead(
   ref: Pick<ActionsRerunRef, 'owner' | 'repo'>,
@@ -380,10 +382,15 @@ async function isStaleHead(
     }
     return read > 0;
   }
-  if (run.event !== 'push' || !run.headBranch) return false;
+  const queueRun = run.event === 'merge_group';
+  if ((run.event !== 'push' && !queueRun) || !run.headBranch) return false;
   const path = run.headBranch.split('/').map(encodeURIComponent).join('/');
   const res = await call(`${repoUrl(ref)}/git/ref/heads/${path}`, 'GET', token);
-  if (res.status === 404) return false;
+  // A merge queue run builds a temporary branch GitHub deletes when its entry
+  // leaves the queue or is rebuilt on a new base, so a missing ref means the run
+  // can no longer merge anything (MOTIR-13234). For a push run a missing ref is
+  // a tag and cannot be told.
+  if (res.status === 404) return queueRun;
   if (res.status !== 200) throw new ActionsRunsError(res.status, await errorDetail(res));
   const sha = ((await readJson(res))['object'] as { sha?: unknown } | null)?.sha;
   return typeof sha === 'string' && sha !== run.headSha;

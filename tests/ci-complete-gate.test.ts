@@ -32,6 +32,9 @@ import { join } from 'node:path';
 const CI_PATH = join(process.cwd(), '.github/workflows/ci.yml');
 const GATE_JOB = 'ci-complete';
 const GATE_CONTEXT = 'CI complete';
+// The one job the gate does NOT wait on (MOTIR-13236): a watcher lost to a Spot
+// reclaim must not read `cancelled` in the gate and eject a healthy entry.
+const FAIL_FAST_JOB = 'queue-fail-fast';
 
 const ci = readFileSync(CI_PATH, 'utf8');
 
@@ -111,7 +114,7 @@ describe('the CI-complete gate (MOTIR-2008)', () => {
     // job keys so it re-derives itself: add a job to ci.yml without adding it
     // here and this fails, instead of the job shipping un-gated behind a green
     // required check.
-    const others = [...ciJobs.keys()].filter((id) => id !== GATE_JOB);
+    const others = [...ciJobs.keys()].filter((id) => id !== GATE_JOB && id !== FAIL_FAST_JOB);
     expect(others.length).toBeGreaterThan(5);
     expect(declaredNeeds(gateCode).sort()).toEqual(others.sort());
   });
