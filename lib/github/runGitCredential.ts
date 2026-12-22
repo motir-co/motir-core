@@ -797,3 +797,112 @@ export async function revokeInstanceCloneCredential(token: string): Promise<bool
     return false;
   }
 }
+
+// ── One repository's credential, with no dispatch run (MOTIR-13155) ────────
+
+/** A token narrowed to ONE repository, minted for a job that has no dispatch run. */
+export interface RepositoryCredential {
+  /** `owner/name`. */
+  repository: string;
+  /** The secret. Put on the wire to one container; never log or echo it. */
+  token: string;
+  expiresAt: Date;
+  /** The App's bot, as git's author and committer. */
+  author: { name: string; email: string };
+}
+
+/**
+ * Mint an UNCACHED installation token for one project repository, narrowed by id
+ * to that repository: the build run's permissions (`contents` + `pull_requests`
+ * write, plus `workflows` when held) for `write`, `contents: read` for `read`.
+ * The shipped {@link mintRunGitCredentials} needs a dispatch run; the
+ * first-build generation job has none, so this beside it reuses its App pick,
+ * its access check and its narrowing. Nothing is recorded: the caller keeps the
+ * token and revokes it ({@link revokeRepositoryCredential}) when its work ends.
+ *
+ * Refuses a repository with nothing on GitHub yet, and one its App cannot reach
+ * or lacks the permissions for (`HostedRunRepositoryNotWritableError`).
+ */
+export async function mintRepositoryCredential(
+  projectRepositoryId: string,
+  workspaceId: string,
+  need: RunGitNeed = 'write',
+): Promise<RepositoryCredential> {
+  const row = await withWorkspaceServiceContext(workspaceId, (tx) =>
+    projectRepoRepository.findById(projectRepositoryId, workspaceId, tx),
+  );
+  if (!row) {
+    throw new RunGitCredentialUnavailableError(
+      'no_repository',
+      'the repository is not in this workspace',
+    );
+  }
+  const repo = toRunRepository(row);
+  const access = await accessFor(repo.repository, repo.app, need);
+  if (!access.ok) throw new HostedRunRepositoryNotWritableError([access.refusal]);
+
+  const res = await github(`/app/installations/${access.installation.id}/access_tokens`, {
+    method: 'POST',
+    authorization: `Bearer ${appJwt(repo.app)}`,
+    body: {
+      // By id, not name: a rename between resolve and mint cannot widen it.
+      repository_ids: [Number(repo.providerRepoId)],
+      permissions:
+        need === 'read'
+          ? RUN_GIT_REVIEW_PERMISSIONS
+          : permissionsFor('build', access.installation.permissions),
+    },
+  });
+  if (!res.ok) {
+    throw new RunGitCredentialUnavailableError(
+      'github_unavailable',
+      `GitHub answered ${res.status} when minting a token on ${repo.repository}`,
+    );
+  }
+  const body = (await res.json()) as { token?: string; expires_at?: string };
+  if (!body.token || !body.expires_at) {
+    throw new RunGitCredentialUnavailableError(
+      'github_unavailable',
+      'GitHub answered a token response with an unexpected shape',
+    );
+  }
+  return {
+    repository: repo.repository,
+    token: body.token,
+    expiresAt: new Date(body.expires_at),
+    author: await runGitBotAuthor(repo.app),
+  };
+}
+
+/** Revoke one repository token. Best-effort, never throws; a token GitHub already
+ *  considers dead counts as revoked, and the one-hour expiry is the backstop. */
+export const revokeRepositoryCredential = revokeInstanceCloneCredential;
+
+/**
+ * The head sha of a repository's DEFAULT branch, read with a short-lived
+ * `contents: read` token minted and revoked inside the call. The generation job
+ * reads it before it boots a container and again when a run ends without a
+ * result, so a commit the write step landed but could not report is still found.
+ */
+export async function readDefaultBranchHeadSha(
+  projectRepositoryId: string,
+  workspaceId: string,
+): Promise<string> {
+  const credential = await mintRepositoryCredential(projectRepositoryId, workspaceId, 'read');
+  try {
+    const res = await github(`/repos/${credential.repository}/commits?per_page=1`, {
+      authorization: `token ${credential.token}`,
+    });
+    const commits = res.ok ? ((await res.json()) as { sha?: string }[]) : [];
+    const sha = commits[0]?.sha;
+    if (!sha) {
+      throw new RunGitCredentialUnavailableError(
+        'github_unavailable',
+        `GitHub answered ${res.status} when asked for the head of ${credential.repository}`,
+      );
+    }
+    return sha;
+  } finally {
+    await revokeRepositoryCredential(credential.token);
+  }
+}

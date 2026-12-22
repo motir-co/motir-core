@@ -1,0 +1,107 @@
+import type {
+  GenerationJob,
+  GenerationJobStatus,
+  GenerationRepositoryState,
+  HostingUseCase,
+  Prisma,
+} from '@/generated/prisma/client';
+
+// Data access for `generation_job` (Story MOTIR-8361 · MOTIR-13155) — one Prisma
+// operation per method, every write taking `tx`. The table is workspace-scoped
+// (RLS policy `generation_job_active_workspace`), so a caller binds the workspace
+// first (`withWorkspaceServiceContext`).
+
+export interface GenerationJobInsert {
+  workspaceId: string;
+  projectId: string;
+  projectRepositoryId: string;
+  hostingUseCase: HostingUseCase;
+  baseCommitSha: string | null;
+  reportTokenHash: string;
+}
+
+/** What an accepted report writes. Never a terminal state. */
+export interface GenerationJobReport {
+  refusedPaths?: string[];
+  entities?: Prisma.InputJsonValue;
+  screens?: Prisma.InputJsonValue;
+  commitSha?: string;
+  hasMultipleDestinations?: boolean;
+  noCredit?: boolean;
+}
+
+export interface GenerationJobTerminal {
+  status: Extract<GenerationJobStatus, 'succeeded' | 'failed' | 'stopped_for_no_credit'>;
+  reason: string | null;
+  repositoryState: GenerationRepositoryState;
+  repositoryHeadSha: string | null;
+  endedAt: Date;
+}
+
+export const generationJobRepository = {
+  async create(data: GenerationJobInsert, tx: Prisma.TransactionClient): Promise<GenerationJob> {
+    return tx.generationJob.create({ data });
+  },
+
+  async findById(id: string, tx: Prisma.TransactionClient): Promise<GenerationJob | null> {
+    return tx.generationJob.findUnique({ where: { id } });
+  },
+
+  /** The repository's most recent job, or null when it has had none. */
+  async findLatestByRepository(
+    projectRepositoryId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<GenerationJob | null> {
+    return tx.generationJob.findFirst({
+      where: { projectRepositoryId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+  },
+
+  /** Store the encrypted write credential the container was booted with. */
+  async setWriteCredential(
+    id: string,
+    ciphertext: string | null,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.generationJob.update({
+      where: { id },
+      data: { writeCredentialCiphertext: ciphertext },
+    });
+  },
+
+  /** `queued` → `running`, once the container is booted. A job that is not queued is left as it is; returns whether it moved. */
+  async markRunning(id: string, startedAt: Date, tx: Prisma.TransactionClient): Promise<boolean> {
+    const moved = await tx.generationJob.updateMany({
+      where: { id, status: 'queued' },
+      data: { status: 'running', startedAt },
+    });
+    return moved.count === 1;
+  },
+
+  /** Record what the container reported. Guarded on `running`: a report never reaches a job that has ended. Returns whether it applied. */
+  async recordReport(
+    id: string,
+    report: GenerationJobReport,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const applied = await tx.generationJob.updateMany({
+      where: { id, status: 'running' },
+      data: report,
+    });
+    return applied.count === 1;
+  },
+
+  /** The ONE terminal write, guarded on a non-terminal status. Returns false when the job had already ended. */
+  async markTerminal(
+    id: string,
+    terminal: GenerationJobTerminal,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const ended = await tx.generationJob.updateMany({
+      where: { id, status: { in: ['queued', 'running'] } },
+      data: { ...terminal, writeCredentialCiphertext: null },
+    });
+    return ended.count === 1;
+  },
+};

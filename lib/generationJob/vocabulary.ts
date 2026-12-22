@@ -1,0 +1,72 @@
+// The vocabulary of a first-build generation job (Story MOTIR-8361 · MOTIR-13155).
+// A leaf module with no imports of its own: the job definition, the report route
+// and the container-side runtime all read these names.
+
+import type { HostingUseCase } from '@/lib/hosting/vocabulary';
+
+/** The three ways a job ends. A job is `queued` or `running` until exactly one write moves it here. */
+export const GENERATION_JOB_TERMINAL_STATES = [
+  'succeeded',
+  'failed',
+  'stopped_for_no_credit',
+] as const;
+export type GenerationJobTerminalState = (typeof GENERATION_JOB_TERMINAL_STATES)[number];
+
+/** Every state a job can be in. */
+export type GenerationJobState = 'queued' | 'running' | GenerationJobTerminalState;
+
+/** The use cases the generator serves. `planned_product` is built by planning, not generated. */
+export const SERVED_GENERATION_USE_CASES = [
+  'internal_tool',
+  'mvp',
+] as const satisfies readonly HostingUseCase[];
+
+/** Why a start was refused. The first two are the library entry point's codes, made before anything boots. */
+export const GENERATION_REFUSAL_CODES = [
+  'no_use_case',
+  'use_case_not_served',
+  'already_manifested',
+  'already_generated',
+] as const;
+export type GenerationRefusalCode = (typeof GENERATION_REFUSAL_CODES)[number];
+
+/** What the container reports to the job's report route. */
+export const GENERATION_REPORT_KINDS = ['stage', 'refused_paths', 'result'] as const;
+export type GenerationReportKind = (typeof GENERATION_REPORT_KINDS)[number];
+
+/** The stages the container reports; `reading_idea` and `finishing` are the job's own. */
+export const CONTAINER_REPORTED_STAGES = [
+  'designing_domain',
+  'writing_schema',
+  'writing_screens',
+] as const;
+
+/** The job's reason codes, one per way it fails or stops. */
+export const GENERATION_JOB_REASONS = {
+  stoppedForNoCredit: 'The idea could not be built: the credit for the model ran out.',
+  refusedPaths: (paths: readonly string[]): string =>
+    `The generator tried to write outside the places the app allows: ${paths.join(', ')}.`,
+  notBooted: (detail: string): string => `The build could not start: ${detail}`,
+  noResult: (detail: string): string => `The build ended without a result: ${detail}`,
+} as const;
+
+/** The env the container reads (the contract the container-side runtime reads). */
+export const GENERATION_ENV = {
+  jobId: 'MOTIR_GENERATION_JOB_ID',
+  idea: 'MOTIR_GENERATION_IDEA',
+  hostingUseCase: 'MOTIR_GENERATION_HOSTING_USE_CASE',
+  repository: 'MOTIR_GENERATION_REPOSITORY',
+  reportUrl: 'MOTIR_GENERATION_REPORT_URL',
+  gatewayBaseUrl: 'LLM_GATEWAY_BASE_URL',
+  // Added at admission only; never in a job payload, a queue row or a step memo.
+  gatewayToken: 'LLM_GATEWAY_TOKEN',
+  reportToken: 'MOTIR_GENERATION_REPORT_TOKEN',
+  gitToken: 'MOTIR_GENERATION_GIT_TOKEN',
+  gitAuthorName: 'MOTIR_GENERATION_GIT_AUTHOR_NAME',
+  gitAuthorEmail: 'MOTIR_GENERATION_GIT_AUTHOR_EMAIL',
+} as const;
+
+/** The fleet dispatch id of a generation job's container — one job, one container. */
+export function generationJobDispatchId(jobId: string): string {
+  return `generation-job:${jobId}`;
+}

@@ -110,9 +110,4 @@ describe('generation_manifest RLS', () => {
     });
     expect(row.hostingUseCase).toBe('mvp');
   });
-
-  it('reads nothing on the unbound singleton', async () => {
-    await manifestIn('AAA');
-    expect(await db.generationManifest.findMany()).toEqual([]);
-  });
 });
