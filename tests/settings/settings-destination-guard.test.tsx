@@ -189,6 +189,11 @@ describe('the back action never lands on a second refusal', () => {
 });
 
 describe('the refusal DECISION, over every destination × role (MOTIR-2469)', () => {
+  // A room scoped to a project kind is judged in a project OF that kind (MOTIR-13168): in any
+  // other kind it answers not-found, which the kind describe below pins.
+  const kindOf = (entry: (typeof PROJECT_SETTINGS_NAV)[number]) =>
+    entry.projectKinds?.[0] ?? 'regular';
+
   // `resolveSettingsRefusal` is the guard with the IO and the JSX taken out, so
   // the whole matrix is assertable without a database. The resolution half — that
   // a seeded role really produces this set — is proven against real Postgres in
@@ -203,7 +208,7 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
     it.each(PROJECT_SETTINGS_NAV.map((e) => [e.id, e] as const))(
       `${role} on %s — the decision follows the entry's own key`,
       (_id, entry) => {
-        const refusal = resolveSettingsRefusal(entry.id, held, 'regular');
+        const refusal = resolveSettingsRefusal(entry.id, held, kindOf(entry));
         // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
         // MOTIR-5394); MOTIR-5278's browse view is reverted.
         // MOTIR-5278 had read the entry's VIEW key here.
@@ -219,7 +224,7 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
   it('an ADMIN is refused nothing', () => {
     for (const entry of PROJECT_SETTINGS_NAV) {
       expect(
-        resolveSettingsRefusal(entry.id, BUILTIN_ROLE_PERMISSIONS.admin, 'regular'),
+        resolveSettingsRefusal(entry.id, BUILTIN_ROLE_PERMISSIONS.admin, kindOf(entry)),
       ).toBeNull();
     }
   });
@@ -231,8 +236,15 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
   // member holds, so a member stands in it read-only (design MOTIR-6991).
   // MOTIR-8830 — and bar Translation, whose view key is `project:browse`.
   // MOTIR-10037 — and bar Production, whose view key is `project:browse` too.
-  it('a MEMBER is refused everything but Environment, Production, Motir agent and Translation, each with its OWN copy key', () => {
-    const admitted = new Set(['environment', 'production', 'hosted-agent', 'translation']);
+  it('a MEMBER is refused everything but Environment, Production, Motir agent, Translation and Project type, each with its OWN copy key', () => {
+    // MOTIR-13168 — and bar Project type, whose view key is `project:browse` too.
+    const admitted = new Set([
+      'environment',
+      'production',
+      'hosted-agent',
+      'translation',
+      'project-type',
+    ]);
     const refused = PROJECT_SETTINGS_NAV.filter((entry) => !admitted.has(entry.id));
     const keys = refused.map(
       (entry) =>
@@ -240,7 +252,7 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
           resolveSettingsRefusal(
             entry.id,
             BUILTIN_ROLE_PERMISSIONS.member,
-            'regular',
+            kindOf(entry),
           ) as SettingsPermissionRefusal
         ).descriptionKey,
     );
