@@ -57,7 +57,8 @@ describe('installRepositoryCredential', () => {
     const helper = join(stateDir, 'git-credential-motir');
     const ask = (action: string, host: string) =>
       execFileSync(helper, [action], {
-        input: `protocol=https\nhost=${host}\n\n`,
+        // `store` never reads stdin, so writing to it races the helper's exit (EPIPE).
+        input: action === 'get' ? `protocol=https\nhost=${host}\n\n` : '',
         encoding: 'utf8',
       });
     expect(ask('get', 'github.com')).toBe(`username=x-access-token\npassword=${TOKEN}\n`);
