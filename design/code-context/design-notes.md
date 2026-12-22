@@ -1101,6 +1101,200 @@ the proposed block as its last child, with `next-intl/server` mocked onto `messa
 the keys in 19.4, and passed the panels to `renderMock`. Dark panels sit in a
 `data-appearance-scope data-theme="dark"` wrapper. Times and counts are illustrative, in UTC.
 
+## 20. MOTIR-13138 — which folders precise reading skips, per repository (delta)
+
+**Design card [MOTIR-13138]; built by [MOTIR-13140]. A DELTA, not an edit.** Drawn in
+`design/code-context/code-context--precise-skip-folders.mock.html`. It amends §3 (the repository
+row's affordances) and §19.3's order of the row's children. No earlier mock is edited.
+
+### 20.0 Design system
+
+Branch (a), on Motir Design, axes `warm-editorial` / `motir` / `motir`, rendered with `renderMock`
+(`boardWidth: 'full'`). The row is the shipped `CodeRepositories`
+(`app/(authed)/code/_components/CodeRepositories.tsx`) with one new last child. The dialog is
+the package's `Modal` at `size="lg"` (`max-w-[42rem]`, the width of the upload-credentials dialog,
+`design/repository-set/design-notes.md` §20), drawn from its classes because the Modal portals. Parts:
+`Button` (`ghost` and `secondary`, `size="sm"`, `loading`), `Input` (label, helper, error), `Pill`
+(`tone="neutral"`), `Spinner`, lucide `FolderX`, `FolderOpen`, `Check`, `Undo2`, `X`, `Plus`,
+`Info`, `CircleAlert`, `TriangleAlert`, `RefreshCw`. **No proposed addition to `@motir/design-system`.**
+
+### 20.1 The answer in one line
+
+**The setting lives on the Codebase page's repository row**, as one new last line, `Precise reading ·
+{n} projects are read precisely, {m} folders are skipped`, with one ghost button, `Skipped folders`.
+The button opens one dialog for that repository: the folder names (add, stop skipping, remove), then
+what the latest indexed commit did with them. It is reached from the Code row in the sidebar, then
+Repositories.
+
+### 20.2 Why the Codebase page and not the repositories room
+
+| Question                                     | Decision                                                                                                                                                                                                                                                                                                                   |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where the facts are                          | **The row.** Which folders are skipped in the latest commit, which projects are read precisely and which precise run failed are the code graph's own state, and this row already carries the code graph's state (chip, drift, search line, first index). The room draws what a person configures, not what the graph read. |
+| The failure                                  | **A failed precise run is on this row**, so "skip this folder" is one press away from the sentence that names it. From the room it would be a trip to another page and a retyped folder name.                                                                                                                              |
+| A person who may not edit                    | **The room refuses a person without `repository:manage` at the door** (`design/repository-set` §20.2), so it cannot draw the read-only state this card needs. The row is visible to every member and has the shipped precedent: Resume (§19.5) shows its button only to a manager and otherwise says who can.              |
+| A hosted repository                          | **Both kinds of row get it.** The upload-credentials door is on imported rows only because Motir keeps a hosted repository's credential itself. Precise reading runs for every indexed repository, and the skipped folders are the same question for both.                                                                 |
+| §3 said the section has no action of its own | §19 already put one conditional control on the row (Resume). This adds a second, and the section's one link to the room is unchanged. The credentials door stays in the room beside the upload credentials: it is about CI and secrets, this is about what the graph reads.                                                |
+
+**The row is the whole door for a person; the dialog holds the editing.** An edit of a list is a
+form with a Save, which does not belong inline on a list of rows, and a dialog keeps the page's
+other rows where they are (the upload-credentials dialog's reason).
+
+### 20.3 What the row is told
+
+From motir-ai, passed through from motir-codegraph (a new `preciseSkip` member on the code-graph
+status read, which [MOTIR-13140] adds):
+
+- `folders` — `{ defaults: string[], stopped: string[], added: string[] }`. The list in force is
+  `defaults − stopped + added`.
+- `latestCommit` — `{ sha, skipped: { root, folder }[], read: { root, indexer }[] }` for the latest
+  indexed commit: the roots precise reading left out because they lie in a skipped folder (codegraph's
+  `ExcludedRoot`: `root`, `folder`) and the roots it plans runs at. Null before any commit is indexed.
+- `failedRun` — the latest failed run at the latest commit: `root`, `indexer`, `reason`, `message`,
+  `failedAt`. Null when none.
+- `covered` — false when no indexer covers any language in the repository (panel 9).
+- `canManage` — whether the reader holds `repository:manage`.
+
+### 20.4 The default list, exactly as [MOTIR-13137] ships it
+
+In `src/precise/roots.ts` (`EXCLUDED_FOLDER_NAMES`), in this order:
+`fixtures` · `__fixtures__` · `testdata` · `test-fixtures` · `examples` · `vendor` · `third_party` ·
+`node_modules`. **A name matches a folder with exactly that name, at any depth, and case matters**
+(the codegraph rule), so the dialog says so under the heading and the field takes a name only.
+
+### 20.5 Who may change it
+
+**`repository:manage`**, the permission behind Settings → Project → Repositories (§3) and behind
+Resume (§19.5) and the upload credentials (`design/repository-set` §20.2). Everyone who can open the Code
+page may read the list. The server action checks the same permission; hiding the buttons is a
+courtesy, not the guard.
+
+### 20.6 The states (panels)
+
+| #    | State                                  | What is drawn                                                                                                                                                                                                       |
+| ---- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Access path                            | The Code page on Repositories with three rows: one with the line, one stale row with it, one with no indexer.                                                                                                       |
+| 1    | Row, default list                      | The line and the `Skipped folders` button.                                                                                                                                                                          |
+| 2    | Dialog, default list in use            | Eight rows, each `name · Default · Skipped · Stop skipping`; then the latest commit.                                                                                                                                |
+| 3    | A default taken off, a name added      | `examples` struck, `Not skipped`, `Skip again`; `e2e-app` tagged `Added`, `Remove`; both `Not saved yet`; the commit section says it is how the commit was read.                                                    |
+| 4a–c | A name that is not allowed             | Empty · a path (`../shared/testdata`, which also covers one that leaves the repository) · a duplicate. The `Input`'s own `error`; `Skip folder` disables.                                                           |
+| 5a   | Saving                                 | The form, rows and Cancel hold still; `Save changes` shows `loading`, `Saving…`.                                                                                                                                    |
+| 5b   | Saved                                  | The dialog closes; the row's line stays and one `role="status"` line adds `Saved. The change takes effect from the next push to the default branch.`                                                                |
+| 5c   | Not saved                              | One rose `role="alert"` callout; every edit stays and Save stays available.                                                                                                                                         |
+| 6a   | A precise run failed on a folder       | A warning under the line (§19.3's register: `TriangleAlert` in `--el-warning`, title in `--el-warning-text`, the run's own words, the `reason` as `<code>`), a hint saying what skipping does, and `Skip “{name}”`. |
+| 6b   | Skipping from the row                  | `loading`, `Skipping…`; on failure a `role="alert"` sentence beside the button and the press repeats.                                                                                                               |
+| 6c   | Nothing to skip, or may not            | A failure at the repository's top folder: no button, a sentence. A reader without the permission: no button, `Someone who manages this project’s repositories can skip it.`                                         |
+| 7a–b | Read, not change                       | The row's button reads `View skipped folders`; the dialog has the sky note, the lists, no add form, no row action, and only `Close`.                                                                                |
+| 8a–b | Could not be read                      | Row: one secondary sentence, no button. Dialog: loading (`Spinner`, `role="status"`) or one rose alert with `Try again`.                                                                                            |
+| 9    | No precise reading for this repository | One secondary sentence, no button: there is nothing to skip.                                                                                                                                                        |
+| 10   | The commit lists at the edges          | Five rows then `and {n} more` · nothing skipped / nothing read · no commit yet.                                                                                                                                     |
+| 11   | Dark and 390 px                        | The row, the failure and the edited dialog in dark; the row and dialog at 390 px.                                                                                                                                   |
+
+### 20.7 Placement and register
+
+- **The line is the row's last child, full width** (`basis-full`), after the §18 search line. **It is
+  not drawn while the §19 first-index block shows**: nothing has been read precisely yet, so the line
+  would count zero projects of nothing. The failure warning is a second `basis-full` child under it.
+- **The line**: `Precise reading` in `font-medium text-(--el-text-strong)`, then the counts in
+  `text-(--el-text-secondary)`, then the ghost `Button` (`size="sm"`, `FolderX`). Counts are text, never
+  a chip: a count is not a verdict, and the row already has its chip.
+- **A skipped folder is told apart from a precisely read one by a glyph and a sentence, never by colour.**
+  In the dialog's commit section each group has a heading (`FolderX` · `Skipped · 4`, `Check` ·
+  `Read precisely · 3`) and every row ends with the sentence `Skipped, inside “examples”` or `Read
+precisely · scip-typescript`. In the name list each row says `Skipped` (`FolderX`) or `Not skipped`
+  (`Check`), and a stopped default is also struck through.
+- **The dialog** is one `Modal size="lg"`: title and the explanation; `Folder names` (rows, then the add
+  form); the commit section; the footer with the sentence that the change applies from the next push, and
+  `Cancel` (ghost) with `Save changes` (primary). `Save changes` is disabled until something changed.
+  A row action is a ghost `size="sm"` button with its own accessible name (`Stop skipping examples`).
+- **The failure's button skips a NAME**, the failed root's last segment, because the list holds names,
+  never paths; the hint states that it leaves every folder with that name to search, at any depth.
+
+### 20.8 What a name may be
+
+A name is one path segment: not empty, no `/` or `\`, not `.` or `..`, not a duplicate of a name in
+force. A default that was stopped is not a duplicate: typing it says `“examples” is a default you stopped
+skipping. Use Skip again on its row.` Saving replaces the stored lists as a whole.
+
+### 20.9 Copy — message keys and meaning
+
+All under `code.repositories.preciseSkip`. English only; translation is the code card's.
+
+| key                                                 | en                                                                                                                                                                                                                                              |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`                                             | Precise reading                                                                                                                                                                                                                                 |
+| `projects`                                          | {count, plural, =0 {No project is read precisely} one {# project is read precisely} other {# projects are read precisely}}                                                                                                                      |
+| `skipped`                                           | {count, plural, =0 {no folder is skipped} one {# folder is skipped} other {# folders are skipped}}                                                                                                                                              |
+| `open` · `openReadOnly` · `openLabel`               | Skipped folders · View skipped folders · {action} for {repo}                                                                                                                                                                                    |
+| `unavailable`                                       | Couldn’t read which folders precise reading skips for this repository.                                                                                                                                                                          |
+| `noIndexer`                                         | No precise indexer covers this repository’s languages, so all of its files are read without precise answers.                                                                                                                                    |
+| `loading`                                           | Reading this repository’s skipped folders…                                                                                                                                                                                                      |
+| `saved`                                             | Saved. The change takes effect from the next push to the default branch.                                                                                                                                                                        |
+| `title`                                             | Skipped folders · {repo}                                                                                                                                                                                                                        |
+| `explain`                                           | Precise reading builds each project in this repository so Motir can answer exactly where a name is defined and used. A skipped folder is never treated as a project. Its files are still searchable, but they are read without precise answers. |
+| `listHeading` · `listHint`                          | Folder names · A name matches any folder with exactly that name, at any depth. Case matters.                                                                                                                                                    |
+| `tagDefault` · `tagAdded`                           | Default · Added                                                                                                                                                                                                                                 |
+| `stateSkipped` · `stateNotSkipped`                  | Skipped · Not skipped                                                                                                                                                                                                                           |
+| `stopSkipping` · `skipAgain` · `remove`             | Stop skipping · Skip again · Remove (each followed by the name in the accessible label)                                                                                                                                                         |
+| `notSaved`                                          | Not saved yet                                                                                                                                                                                                                                   |
+| `addLabel` · `addPlaceholder` · `addHelper` · `add` | Add a folder name · e2e-app · Just the name, such as vendor. Not a path. · Skip folder                                                                                                                                                          |
+| `errEmpty`                                          | Enter a folder name.                                                                                                                                                                                                                            |
+| `errPath`                                           | Use a folder name, not a path: “vendor”, not “libs/vendor”.                                                                                                                                                                                     |
+| `errDots`                                           | A folder name can’t be “.” or “..”.                                                                                                                                                                                                             |
+| `errDuplicate` · `errDefaultOff`                    | “{name}” is already skipped. · “{name}” is a default you stopped skipping. Use Skip again on its row.                                                                                                                                           |
+| `commitHeading` · `commitPending`                   | In the latest indexed commit, {sha} · This is how {sha} was read. A saved change applies from the next push.                                                                                                                                    |
+| `skippedGroup` · `readGroup`                        | Skipped · {count} · Read precisely · {count}                                                                                                                                                                                                    |
+| `rowSkipped` · `rowRead`                            | Skipped, inside “{folder}” · Read precisely · {indexer}                                                                                                                                                                                         |
+| `more`                                              | and {count} more                                                                                                                                                                                                                                |
+| `noneSkipped` · `noneRead`                          | No folder was skipped in this commit. · No project is read precisely in this commit.                                                                                                                                                            |
+| `noCommit`                                          | No commit has been indexed yet. The projects found are listed here after the first index.                                                                                                                                                       |
+| `applyNote`                                         | Changes take effect from the next push to the default branch. Files already indexed keep their current answers until then.                                                                                                                      |
+| `cancel` · `save` · `saving` · `close`              | Cancel · Save changes · Saving… · Close                                                                                                                                                                                                         |
+| `readOnly`                                          | Someone who manages this project’s repositories can change this list.                                                                                                                                                                           |
+| `loadFailed` · `saveFailed` · `tryAgain`            | Couldn’t read this repository’s skipped folders. Nothing has changed. · Couldn’t save the skipped folders. Nothing has changed. · Try again                                                                                                     |
+| `failure.title`                                     | Precise reading failed at “{root}”.                                                                                                                                                                                                             |
+| `failure.body`                                      | The {indexer} run failed {failedAt} (<code>{reason}</code>): {message}                                                                                                                                                                          |
+| `failure.hint`                                      | Skipping “{name}” leaves every folder with that name to search only, at any depth.                                                                                                                                                              |
+| `failure.skip` · `failure.skipping`                 | Skip “{name}” · Skipping…                                                                                                                                                                                                                       |
+| `failure.top`                                       | The project that failed is the repository’s top folder, so there is no folder to skip. Someone who manages this project’s repositories can change how it is built.                                                                              |
+| `failure.error`                                     | Couldn’t skip “{name}”: the code graph didn’t answer. Try again.                                                                                                                                                                                |
+| `failure.readOnly`                                  | Someone who manages this project’s repositories can skip it.                                                                                                                                                                                    |
+
+### 20.10 a11y
+
+The dialog is a `Modal`: focus moves in and returns to `Skipped folders`. Each list is a `<ul>` with an
+`aria-label`; every row action names its folder. Saved, loading and the saving state are `role="status"`;
+refusals and the failed skip are `role="alert"`. Every glyph is `aria-hidden` and every state has a word.
+
+### 20.11 Token roles
+
+| Role                               | Token                                                                                                                |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| line label · folder name           | `--el-text-strong` · `--el-text` (mono)                                                                              |
+| counts, hints, row sentences       | `--el-text-secondary` (never `--el-text-muted` here)                                                                 |
+| failure glyph · title              | `--el-warning` · `--el-warning-text`                                                                                 |
+| saved glyph · read-precisely glyph | `--el-success`                                                                                                       |
+| read-only note · refusal callouts  | `--el-tint-sky` · `--el-tint-rose`, copy `--el-text-strong`, glyph `--el-info` / `--el-danger-on-surface`            |
+| list cards · rows                  | `--el-border`, `--radius-card`, rows `--spacing-control-x-12` / `--spacing-control-y-8`, dividers `--el-border-soft` |
+| dialog                             | `--radius-modal`, `--spacing-card-padding`, `--shadow-modal`                                                         |
+
+### 20.12 What this amendment does NOT decide
+
+- Per-language or per-indexer lists, a switch for the whole repository (`scip_auto_index_switch`) and
+  install or build commands: out of scope by the card.
+- The route, the storage and the status member — [MOTIR-13140].
+- A "reset to the default list" control: stopping a default and removing an added name already reach it.
+
+### 20.13 How this asset was produced
+
+A throwaway vitest generator (not committed) rendered the shipped `CodeRepositories` and `CodeSections`
+with the proposed line spliced in as each row's last child, drew the dialog from the `Modal`'s classes,
+and passed the panels to `renderMock`. Dark panels sit in a `data-appearance-scope data-theme="dark"`
+wrapper. Names, counts and times are illustrative, in UTC.
+
+[MOTIR-13138]: https://app.motir.co/items/MOTIR-13138
+[MOTIR-13137]: https://app.motir.co/items/MOTIR-13137
+[MOTIR-13140]: https://app.motir.co/items/MOTIR-13140
 [MOTIR-12757]: https://app.motir.co/items/MOTIR-12757
 [MOTIR-12758]: https://app.motir.co/items/MOTIR-12758
 [MOTIR-12756]: https://app.motir.co/items/MOTIR-12756
