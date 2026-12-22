@@ -337,6 +337,10 @@ const OWN_BOX_ALLOWED: Record<string, string> = {
     'Skeleton stand-in for an action button at 28px; the button role has no height steps and the placeholder mimics content, not a control.',
   'app/(admin)/admin/monitoring/_components/FleetSection.tsx → h-11':
     'Fixed-size tile, skeleton placeholder or layout block (not a control height), so no height step fits.',
+  'app/(admin)/admin/alarms/_components/AlarmsBoard.tsx → h-11':
+    'Fixed-size state-icon tile (the same 44px tile FleetSection draws), not a control height, so no height step fits.',
+  'app/(admin)/admin/alarms/_components/AlarmsSkeleton.tsx → h-28':
+    'Skeleton placeholder block standing in for a card of content, not a control height, so no height step fits.',
   'app/(admin)/admin/page.tsx → p-0.5':
     'Nested inset: the 2px inset inside a segmented track is concentric with the track radius, and the button/input role has no padding steps.',
   'app/(admin)/admin/planner-findings/_components/FindingsViewSwitch.tsx → p-0.5':
