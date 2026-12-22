@@ -16,6 +16,7 @@ import { doctorCommand } from './commands/doctor.js';
 import { doneCommand, nextCommand, runCommand } from './commands/dispatch.js';
 import { continueCommand } from './commands/continue.js';
 import { fixCommand } from './commands/fix.js';
+import { generateCommand } from './commands/generate.js';
 import { reviewCommand } from './commands/review.js';
 import { autoCommand } from './commands/auto.js';
 import { batchCommand } from './commands/batch.js';
@@ -426,6 +427,8 @@ export function buildProgram(): Command {
   // hosted review run. Only the key reaches it: commander's trailing arguments are not
   // its seams.
   register(program, 'review').action((key: string) => reviewCommand(key));
+  // `motir generate` (MOTIR-13159) — the hosted GENERATOR job; reads only the environment.
+  register(program, 'generate').action(() => generateCommand());
   register(program, 'auto')
     .option('--agent <cmd>', 'Run THIS agent command on every prompt (overrides MOTIR_AGENT).')
     .option('--kinds <list>', 'Comma-separated kinds: epic,story,task,bug,subtask.')

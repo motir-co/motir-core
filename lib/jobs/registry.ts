@@ -60,6 +60,7 @@ import { hostingTenantHandoverAdvance } from './definitions/hostingTenantHandove
 import { productionHealthProbe } from './definitions/productionHealthProbe';
 import { productionUsageAccrual } from './definitions/productionUsageAccrual';
 import { hostedRunAdmit } from './definitions/hostedRunAdmit';
+import { generationFirstBuild } from './definitions/generationFirstBuild';
 import { hostedRunSupervise } from './definitions/hostedRunSupervise';
 import {
   statusDerivationOnChildSetChanged,
@@ -207,6 +208,7 @@ export const jobDefinitions = [
   hostingTenantHandoverAdvance,
   hostedRunAdmit,
   hostedRunSupervise,
+  generationFirstBuild,
   planDriftOnTransitioned,
   statusDerivationOnTransitioned,
   statusDerivationOnCreated,

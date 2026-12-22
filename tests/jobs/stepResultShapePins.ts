@@ -211,6 +211,16 @@ export interface RetiredStepId {
  * new union still holds, so a replay reads exactly as it did.
  */
 export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
+  // MOTIR-13155 — the generation job's own two memoized writes.
+  '`generation-job:${data.generationJobId}:reading-idea`': {
+    file: 'lib/services/generationJobService.ts',
+    shape:
+      '{ createdAt: string; sequenceNumber: number; stage: "designing_domain" | "finishing" | "reading_idea" | "writing_schema" | "writing_screens"; text: string }',
+  },
+  '`generation-job:${data.generationJobId}:settle`': {
+    file: 'lib/services/generationJobService.ts',
+    shape: '"failed" | "stopped_for_no_credit" | "succeeded" | null',
+  },
   // Bug MOTIR-12356 WIDENED the outcome by `out_of_date` (a `behind` reading is settled like
   // a conflict) and KEPT the id: a memo written before it carries one of the older outcomes,
   // all still in the union, and the job reads only `outcome !== 'unknown'` from it.
@@ -1489,6 +1499,8 @@ export const RETIRED_STEP_IDS: Record<string, RetiredStepId> = {
  * file that is not listed here fails the guard.
  */
 export const FORWARDING_SEAMS: Record<string, string> = {
+  'lib/jobs/definitions/generationFirstBuild.ts':
+    "`ctx.step` adapted to `MemoizingSteps` for `generationJobService.runGenerationJob` (MOTIR-13155), whose own `steps.run('generation-job:…:reading-idea' | ':settle', …)` sites are pinned above, and which hands the same seam to `hostedAgentContainerService.advance`, whose boot / settle / charge sites are pinned above.",
   'lib/jobs/definitions/ciRunnerFleet.ts':
     "`stepSeam` — adapts `ctx.step` to `RunnerSupervisionSteps` for `ciRunnerBootService`, whose own `steps.run('boot-runner' | 'settle-runner', …)` sites are pinned above.",
   'lib/jobs/definitions/hostedRunSupervise.ts':

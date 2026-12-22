@@ -6,6 +6,9 @@ import {
   _resetRunGitBotAuthors,
   hostedRunWriteAccess,
   mintProjectReadCredentials,
+  mintRepositoryCredential,
+  readDefaultBranchHeadSha,
+  revokeRepositoryCredential,
   mintRunGitCredentials,
   revokeInstanceCloneCredential,
   revokeRunGitCredentials,
@@ -61,6 +64,8 @@ interface GithubStub {
   installation?: Record<string, InstallationStub>;
   revokeStatus?: number;
   revokeThrows?: boolean;
+  /** `GET /repos/{owner}/{name}/commits?per_page=1`: its status and its answer. */
+  commits?: { status?: number; body?: unknown };
 }
 
 /** The App a JWT was signed for, read from its `iss` claim. */
@@ -123,6 +128,9 @@ function stubGithub(stub: GithubStub = {}): Call[] {
       if (user && method === 'GET') {
         const login = decodeURIComponent(user[1] ?? '');
         return json(200, { id: login === 'motir-studio[bot]' ? 1001 : 2002, login });
+      }
+      if (/\/repos\/[^/]+\/[^/]+\/commits\?per_page=1$/.test(url) && method === 'GET') {
+        return json(stub.commits?.status ?? 200, stub.commits?.body ?? [{ sha: 'c'.repeat(40) }]);
       }
       if (url.endsWith('/installation/token') && method === 'DELETE') {
         if (stub.revokeThrows) throw new Error('network down');
@@ -974,5 +982,146 @@ describe('revokeInstanceCloneCredential — best-effort, never throws', () => {
     }
     stubGithub({ revokeThrows: true });
     expect(await revokeInstanceCloneCredential('ghs_clone')).toBe(false);
+  });
+});
+
+// Story MOTIR-8361 · MOTIR-13155 — ONE repository's credential for a job with no
+// dispatch run: narrowed by id to that repository, minted uncached, recorded
+// nowhere, and the default-branch head read through a read-only token.
+describe('mintRepositoryCredential and readDefaultBranchHeadSha', () => {
+  it('mints one write token narrowed by id to the repository, with the App bot as author, recording nothing', async () => {
+    const web = await seedRepo({ state: 'connected', owner: 'acme', name: 'web' });
+    await seedRepo({ state: 'connected', owner: 'acme', name: 'api' });
+    const calls = stubGithub();
+    const credential = await mintRepositoryCredential(web.id, fixture.workspaceId);
+    expect(credential).toMatchObject({
+      repository: 'acme/web',
+      token: expect.stringMatching(/^ghs_run_\d+$/),
+      author: {
+        name: 'motir-integration[bot]',
+        email: '2002+motir-integration[bot]@users.noreply.github.com',
+      },
+    });
+    expect(credential.expiresAt).toBeInstanceOf(Date);
+    const mint = calls.filter((c) => c.url.endsWith('/access_tokens'));
+    expect(mint).toHaveLength(1);
+    expect(mint[0]!.body).toEqual({
+      repository_ids: [web.providerRepoId],
+      permissions: { contents: 'write', pull_requests: 'write' },
+    });
+    expect(appIdOf(mint[0]!.authorization)).toBe(INTEGRATION_APP_ID);
+    expect(await adminDb.dispatchRunGitCredential.count()).toBe(0);
+  });
+
+  it('adds the workflows permission when the installation holds it, and uses motir-studio for a Motir-created repository', async () => {
+    const site = await seedRepo({ state: 'created', owner: 'motir-projects', name: 'site' });
+    const calls = stubGithub({
+      installation: { 'motir-projects/site': { permissions: { ...ACCEPTED, workflows: 'write' } } },
+    });
+    await mintRepositoryCredential(site.id, fixture.workspaceId);
+    const mint = calls.find((c) => c.url.endsWith('/access_tokens'))!;
+    expect(mint.body?.permissions).toEqual({
+      contents: 'write',
+      pull_requests: 'write',
+      workflows: 'write',
+    });
+    expect(appIdOf(mint.authorization)).toBe(STUDIO_APP_ID);
+  });
+
+  it('narrows a read to contents: read', async () => {
+    const web = await seedRepo({ state: 'connected', owner: 'acme', name: 'web' });
+    const calls = stubGithub({
+      installation: { 'acme/web': { permissions: { contents: 'read' } } },
+    });
+    await mintRepositoryCredential(web.id, fixture.workspaceId, 'read');
+    expect(calls.find((c) => c.url.endsWith('/access_tokens'))?.body?.permissions).toEqual({
+      contents: 'read',
+    });
+  });
+
+  it('refuses a repository the App cannot write, naming it, and mints nothing', async () => {
+    const web = await seedRepo({ state: 'connected', owner: 'acme', name: 'web' });
+    const calls = stubGithub({ installation: { 'acme/web': { status: 404 } } });
+    await expect(mintRepositoryCredential(web.id, fixture.workspaceId)).rejects.toBeInstanceOf(
+      HostedRunRepositoryNotWritableError,
+    );
+    expect(calls.some((c) => c.url.endsWith('/access_tokens'))).toBe(false);
+  });
+
+  it('refuses a repository that is not in the workspace, and one not on GitHub yet', async () => {
+    const pending = await seedRepo({
+      state: 'connected',
+      owner: 'acme',
+      name: 'pending',
+      realized: false,
+    });
+    stubGithub();
+    await expect(mintRepositoryCredential('nope', fixture.workspaceId)).rejects.toMatchObject({
+      reason: 'no_repository',
+    });
+    await expect(mintRepositoryCredential(pending.id, fixture.workspaceId)).rejects.toMatchObject({
+      reason: 'repository_unrealized',
+    });
+  });
+
+  it('refuses when GitHub will not mint, and when it answers a token with no shape', async () => {
+    const web = await seedRepo({ state: 'connected', owner: 'acme', name: 'web' });
+    for (const [status, body, reason] of [
+      [500, {}, /answered 500 when minting/],
+      [201, {}, /unexpected shape/],
+    ] as const) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+          const url =
+            typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+          const ok = (b: unknown, st = 200) =>
+            new Response(JSON.stringify(b), {
+              status: st,
+              headers: { 'content-type': 'application/json' },
+            });
+          if (/\/installation$/.test(url))
+            return ok({ id: 42, account: { login: 'acme' }, permissions: ACCEPTED });
+          if (url.endsWith('/access_tokens') && init?.method === 'POST') return ok(body, status);
+          throw new Error(`unexpected fetch in test: ${url}`);
+        }),
+      );
+      await expect(mintRepositoryCredential(web.id, fixture.workspaceId)).rejects.toThrow(reason);
+    }
+  });
+
+  it('reads the default branch head through a read-only token and revokes it', async () => {
+    const web = await seedRepo({ state: 'connected', owner: 'acme', name: 'web' });
+    const calls = stubGithub();
+    await expect(readDefaultBranchHeadSha(web.id, fixture.workspaceId)).resolves.toBe(
+      'c'.repeat(40),
+    );
+    expect(calls.find((c) => c.url.endsWith('/access_tokens'))?.body?.permissions).toEqual({
+      contents: 'read',
+    });
+    expect(calls.map((c) => `${c.method} ${c.url.split('github.com')[1]}`)).toContain(
+      'DELETE /installation/token',
+    );
+  });
+
+  it('refuses a head it cannot read, and still revokes the token', async () => {
+    const web = await seedRepo({ state: 'connected', owner: 'acme', name: 'web' });
+    for (const commits of [
+      { status: 409, body: { message: 'empty' } },
+      { status: 200, body: [] },
+    ]) {
+      const calls = stubGithub({ commits });
+      await expect(readDefaultBranchHeadSha(web.id, fixture.workspaceId)).rejects.toBeInstanceOf(
+        RunGitCredentialUnavailableError,
+      );
+      expect(calls.some((c) => c.method === 'DELETE')).toBe(true);
+    }
+  });
+
+  it('revokeRepositoryCredential is the clone-token revoke: a dead token counts as revoked, and it never throws', async () => {
+    stubGithub({ revokeStatus: 401 });
+    await expect(revokeRepositoryCredential('ghs_x')).resolves.toBe(true);
+    stubGithub({ revokeThrows: true });
+    await expect(revokeRepositoryCredential('ghs_x')).resolves.toBe(false);
   });
 });

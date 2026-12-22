@@ -1,0 +1,8 @@
+{
+  "common": {
+    "signOut": "退出"
+  },
+  "shell": {
+    "brand": "应用"
+  }
+}

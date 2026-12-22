@@ -1,3 +1,4 @@
+import { cpSync } from 'node:fs';
 import { defineConfig } from 'tsup';
 
 // Build config for the `motir` binary. Toolchain pick (the 7.9.1 card asked to
@@ -16,4 +17,11 @@ export default defineConfig({
   // The bin entry needs a shebang so `motir` runs directly.
   banner: { js: '#!/usr/bin/env node' },
   outDir: 'dist',
+  // The generation rule packs (MOTIR-13151) are Markdown read from disk at call
+  // time, so the packed tarball the hosted image installs must carry them: the
+  // bundle's one module sits in `dist/`, and its default pack folder is the
+  // `packs` folder beside it.
+  onSuccess: async () => {
+    cpSync('src/generation/packs', 'dist/packs', { recursive: true });
+  },
 });

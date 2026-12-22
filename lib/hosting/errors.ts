@@ -587,3 +587,37 @@ export class InvalidLogCursorError extends Error {
     this.name = 'InvalidLogCursorError';
   }
 }
+
+// ── The stage events of a first-build generation job (Story MOTIR-8361 · MOTIR-13150) ──
+
+/** A stage that is not one of the five a generation run reaches. → 400 */
+export class GenerationStageInvalidError extends Error {
+  readonly code = 'GENERATION_STAGE_INVALID' as const;
+  constructor(readonly value: string) {
+    super(`Not a generation stage: ${value}.`);
+    this.name = 'GenerationStageInvalidError';
+  }
+}
+
+/** A stage sentence that is not one plain line within the length limit, or that
+ *  carries a word the product does not use. → 500 (it is a defect in the text map) */
+export class GenerationStageTextInvalidError extends Error {
+  readonly code = 'GENERATION_STAGE_TEXT_INVALID' as const;
+  constructor(readonly reason: string) {
+    super(`Invalid generation stage text: ${reason}.`);
+    this.name = 'GenerationStageTextInvalidError';
+  }
+}
+
+/** Another appender already took the next sequence number for this job; no second
+ *  row was written. → 409 */
+export class GenerationStageSequenceTakenError extends Error {
+  readonly code = 'GENERATION_STAGE_SEQUENCE_TAKEN' as const;
+  constructor(
+    readonly generationJobId: string,
+    readonly sequenceNumber: number,
+  ) {
+    super(`Job ${generationJobId} already has stage event ${sequenceNumber}.`);
+    this.name = 'GenerationStageSequenceTakenError';
+  }
+}

@@ -146,6 +146,10 @@ describe('the curated overview', () => {
         review <key>              Hosted only: review a work item’s pull requests at
                                   the version under review and submit ONE verdict —
                                   never pushes, never posts to GitHub.
+        generate                  Hosted only: run one generator job — design the
+                                  app’s domain, write and commit it, and report each
+                                  stage to the job. Reads everything from the
+                                  environment.
         auto [options]            Drain the ready set unattended: one item at a time
                                   onto a session branch.
         batch [options]           Implement a FROZEN snapshot of the ready set: one
@@ -255,6 +259,7 @@ describe('group membership', () => {
       'fix',
       'continue',
       'review',
+      'generate',
       'auto',
       'batch',
       'plan',

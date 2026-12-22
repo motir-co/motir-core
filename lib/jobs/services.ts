@@ -1,5 +1,6 @@
 import { reviewBotPostService } from '@/lib/services/reviewBotPostService';
 import { dispatchRunSweepService } from '@/lib/services/dispatchRunSweepService';
+import { generationJobService } from '@/lib/services/generationJobService';
 import { hostedRunService } from '@/lib/services/hostedRunService';
 import { pullRequestReconcileService } from '@/lib/services/pullRequestReconcileService';
 import { githubBranchApprovalService } from '@/lib/services/githubBranchApprovalService';
@@ -198,6 +199,8 @@ export const jobServices = {
   ciFleetBlindSpots: ciFleetBlindSpotsService,
   // A hosted run's supervision (Story MOTIR-683 · MOTIR-690).
   hostedRun: hostedRunService,
+  // A first-build generation job (Story MOTIR-8361 · MOTIR-13155).
+  generationJob: generationJobService,
   jobScheduleHealth: jobScheduleHealthService,
   fleetPreflight: fleetPreflightService,
   // The hosted-agent image lag probe (MOTIR-10882) — a newer `main` build of the

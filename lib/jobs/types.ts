@@ -573,6 +573,24 @@ export interface HostedRunSuperviseData {
   idempotencyKey: string;
 }
 
+/**
+ * The `generation/first-build` event payload (Story MOTIR-8361 · MOTIR-13155) —
+ * one per first-build generation job, emitted by the start entry AFTER it booted
+ * the container.
+ *
+ * ⚠️ IT CARRIES NO SECRET, for {@link HostedRunSuperviseData}'s reason: it is a
+ * `job_queue` row. The gateway token, the report token and the repository write
+ * credential reach the container only through the boot call's `envAtAdmission`.
+ */
+export interface GenerationFirstBuildRequestedData {
+  workspaceId: string;
+  generationJobId: string;
+  /** The booted container, exactly as `hostedAgentContainerService.boot` returned it. */
+  session: HostedAgentSession;
+  /** `generation-job:<generationJobId>` — one supervision per job, however often emitted. */
+  idempotencyKey: string;
+}
+
 /** How long a held run waits before its admission asks again (MOTIR-9381). It
  *  bounds how soon a freed slot is taken, never whether the run boots. It lives
  *  here, not in `hostedRunService`, so the job definition (and so the job
@@ -921,6 +939,8 @@ export interface JobEventDataMap {
   'account/data-export.requested': DataExportRequestedData;
   /** A booted hosted run's supervision (Story MOTIR-683 · MOTIR-690). */
   'hosted-run/supervise': HostedRunSuperviseData;
+  /** A booted first-build generation container's supervision (Story MOTIR-8361 · MOTIR-13155). */
+  'generation/first-build': GenerationFirstBuildRequestedData;
   /** A held hosted run's admission, retried until it boots (Story MOTIR-9363 · MOTIR-9381). */
   'hosted-run/admit': HostedRunAdmitData;
   /** One agent instance's idle timer (Story MOTIR-6860 · MOTIR-6873). */

@@ -801,26 +801,27 @@ MOTIR-2277 grows the catalog and MOTIR-2256 wires the enforcement.
 
 ### `integration`
 
-| Operation                                   | Verbs        | Gate today   | Permission | Decision     | Why  |
-| ------------------------------------------- | ------------ | ------------ | ---------- | ------------ | ---- |
-| `/api/cli/device/approve`                   | POST         | session only | —          | token-scoped | R30  |
-| `/api/cli/device/grant`                     | GET          | session only | —          | token-scoped | R30  |
-| `/api/cli/device/start`                     | POST         | — none —     | —          | token-scoped | R30  |
-| `/api/cli/device/token`                     | POST         | — none —     | —          | token-scoped | R30  |
-| `/api/cli/token`                            | GET          | bearer       | —          | token-scoped | R30  |
-| `/api/gateway/account`                      | GET          | bearer       | —          | user-scoped  | R105 |
-| `/api/gateway/orgs/[orgId]/balance`         | GET          | bearer       | —          | token-scoped | R105 |
-| `/api/gateway/orgs/[orgId]/keys`            | GET, POST    | bearer       | —          | token-scoped | R105 |
-| `/api/gateway/orgs/[orgId]/keys/[keyId]`    | DELETE       | bearer       | —          | token-scoped | R105 |
-| `/api/gateway/orgs/[orgId]/purchases`       | GET, POST    | bearer       | —          | token-scoped | R105 |
-| `/api/gateway/orgs/[orgId]/purchases/quote` | GET          | bearer       | —          | token-scoped | R105 |
-| `/api/gateway/orgs/[orgId]/usage`           | GET          | bearer       | —          | token-scoped | R105 |
-| `/api/mcp`                                  | —            | — none —     | —          | token-scoped | R30  |
-| `/api/account/oauth-connections`            | GET          | session only | —          | user-scoped  | R35  |
-| `/api/account/oauth-connections/[id]`       | DELETE       | session only | —          | user-scoped  | R35  |
-| `/api/oauth/consent`                        | POST         | session only | —          | user-scoped  | R35  |
-| `/api/me/api-tokens`                        | GET/POST     | session only | —          | user-scoped  | R35  |
-| `/api/me/api-tokens/[tokenId]`              | DELETE/PATCH | session only | —          | user-scoped  | R35  |
+| Operation                                   | Verbs        | Gate today                                                                              | Permission | Decision     | Why  |
+| ------------------------------------------- | ------------ | --------------------------------------------------------------------------------------- | ---------- | ------------ | ---- |
+| `/api/cli/device/approve`                   | POST         | session only                                                                            | —          | token-scoped | R30  |
+| `/api/cli/device/grant`                     | GET          | session only                                                                            | —          | token-scoped | R30  |
+| `/api/cli/device/start`                     | POST         | — none —                                                                                | —          | token-scoped | R30  |
+| `/api/cli/device/token`                     | POST         | — none —                                                                                | —          | token-scoped | R30  |
+| `/api/cli/token`                            | GET          | bearer                                                                                  | —          | token-scoped | R30  |
+| `/api/gateway/account`                      | GET          | bearer                                                                                  | —          | user-scoped  | R105 |
+| `/api/gateway/orgs/[orgId]/balance`         | GET          | bearer                                                                                  | —          | token-scoped | R105 |
+| `/api/gateway/orgs/[orgId]/keys`            | GET, POST    | bearer                                                                                  | —          | token-scoped | R105 |
+| `/api/gateway/orgs/[orgId]/keys/[keyId]`    | DELETE       | bearer                                                                                  | —          | token-scoped | R105 |
+| `/api/gateway/orgs/[orgId]/purchases`       | GET, POST    | bearer                                                                                  | —          | token-scoped | R105 |
+| `/api/gateway/orgs/[orgId]/purchases/quote` | GET          | bearer                                                                                  | —          | token-scoped | R105 |
+| `/api/gateway/orgs/[orgId]/usage`           | GET          | bearer                                                                                  | —          | token-scoped | R105 |
+| `/api/generation-jobs/[id]/report`          | POST         | the job's own report token (`<workspaceId>.<secret>`, compared by SHA-256) — no session | —          | token-scoped | R107 |
+| `/api/mcp`                                  | —            | — none —                                                                                | —          | token-scoped | R30  |
+| `/api/account/oauth-connections`            | GET          | session only                                                                            | —          | user-scoped  | R35  |
+| `/api/account/oauth-connections/[id]`       | DELETE       | session only                                                                            | —          | user-scoped  | R35  |
+| `/api/oauth/consent`                        | POST         | session only                                                                            | —          | user-scoped  | R35  |
+| `/api/me/api-tokens`                        | GET/POST     | session only                                                                            | —          | user-scoped  | R35  |
+| `/api/me/api-tokens/[tokenId]`              | DELETE/PATCH | session only                                                                            | —          | user-scoped  | R35  |
 
 ### `member`
 
@@ -1382,6 +1383,8 @@ MOTIR-2277 grows the catalog and MOTIR-2256 wires the enforcement.
 **R95.** The AUTO-TRANSLATE switch's settings door (Story MOTIR-7738 · MOTIR-8827) — _read or flip whether a project's work content is shown to each member in their own language._ **GET is `project:browse`** (a member who cannot change the switch still sees its state, so the Settings room can render it read-only); **PATCH is `project:administer`**, asserted in `projectAutoTranslateSettingsService.updateSettings`. Both are reached through `projectsService.getByKey`, so a caller who cannot browse is a 404 first. No translation key exists, and the switch is project configuration like its siblings, which is `project:administer`'s own domain. The READER-facing translation routes (`/api/work-items/[id]/translate`, `/api/projects/[key]/translate-titles`) are not this door: they are `project:browse` (R2) and read the switch only through the door's `enabled`.
 
 **R96.** THE AGENT CHAT'S CARD LINKS (bug MOTIR-10023) — `resolveChatWorkItemRefsAction`, which resolves the `[KEY](motir:<id>)` tokens a reader's own agent wrote into its chat transcript. **It is WORKSPACE-SCOPED and takes no key of its own, and that is a decision rather than a gap.** The request names no project: a token id is resolved across the reader's ACTIVE workspace (RLS), and each target's title and status reach the reader only through the SAME view gate every work-item chip rides, `projectAccessService.filterBrowsable` inside `resolveWorkItemRefSummaries` — a card in a project the reader cannot browse is the bare-key no-access chip, and a deleted or cross-workspace id comes back as nothing. It writes nothing, and it shows nothing the item page's own chips would not.
+
+## **R107.** THE GENERATION JOB'S REPORT DOOR (Story MOTIR-8361 · MOTIR-13155) — _who may tell a first-build generation job what happened in its container through `POST /api/generation-jobs/[id]/report`?_ **The container that job booted, and nothing else.** The job mints one random report token at start and stores only its SHA-256; the container receives the token in its admission env as `<workspaceId>.<secret>`, so the route binds the workspace from the prefix before any read and compares the hash in constant time. There is no session and no user: the caller is a machine, and the token names one job, so a run in another tenant answers 401/404 and a job that has ended answers 409. The route appends stage events, records refused paths and the result, and never ends the job: the job's own settle owns the terminal state.
 
 ## Handoff to the design (MOTIR-2259)
 
