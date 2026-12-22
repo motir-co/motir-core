@@ -594,6 +594,38 @@ describe('actionsRunsClient.resolveRerunJob', () => {
       expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toMatchObject({ kind: 'rerun' });
     });
 
+    it('is stale when a merge queue run’s branch is gone or has moved, and re-run while it stands (MOTIR-13234)', async () => {
+      const queue = {
+        event: 'merge_group',
+        head_branch: 'gh-readonly-queue/main/pr-1283-abc',
+      };
+      fetchMock
+        .mockResolvedValueOnce(runOf(queue))
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+        .mockResolvedValueOnce(runOf(queue))
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ object: { sha: 'new' } }), { status: 200 }),
+        )
+        .mockResolvedValueOnce(runOf(queue))
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ object: { sha: 'old' } }), { status: 200 }),
+        )
+        .mockResolvedValueOnce(runOf(queue))
+        .mockResolvedValueOnce(new Response('{}', { status: 502 }));
+
+      expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toEqual({
+        kind: 'stale',
+        headSha: 'old',
+      });
+      expect(String(fetchMock.mock.calls[1]![0])).toBe(
+        'https://api.github.com/repos/acme/web/git/ref/heads/gh-readonly-queue/main/pr-1283-abc',
+      );
+      expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toMatchObject({ kind: 'stale' });
+      expect(await actionsRunsClient.resolveRerunJob(REF, JOB)).toMatchObject({ kind: 'rerun' });
+      const err = await actionsRunsClient.resolveRerunJob(REF, JOB).catch((e: unknown) => e);
+      expect((err as ActionsRunsError).status).toBe(502);
+    });
+
     it('cannot tell for a tag (no ref), a non-push run or a body with no commit — it is re-run', async () => {
       fetchMock
         .mockResolvedValueOnce(runOf({ event: 'push', head_branch: 'v1' }))
