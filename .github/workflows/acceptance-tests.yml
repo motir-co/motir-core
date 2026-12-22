@@ -405,7 +405,7 @@ jobs:
   membership:
     name: Does the lane hold a spec?
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Observed 0.3–0.6 min → 10 (~17x, the short-job floor). It only reads
     # the changed-file list and decides whether the lane holds a spec.
     timeout-minutes: 10
@@ -649,7 +649,7 @@ jobs:
   # through `e2e-setup`'s existing `next-build: download` path (MOTIR-1706).
   build:
     name: Next.js build (acceptance)
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Observed 4.1–4.6 min → 15 (~3.3x). `next build` grows with the app, so
     # this gets a multiple rather than the floor — the same reading `ci.yml`'s
     # own `build` job took, arrived at from THIS lane's runs.
@@ -733,7 +733,7 @@ jobs:
 
   acceptance:
     name: Playwright E2E (acceptance) ${{ matrix.shard }}/${{ needs.membership.outputs.legs }}
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # ⚠️ DERIVED FROM THIS LANE, NOT COPIED FROM `e2e`. The acceptance specs
     # are an order of magnitude heavier than ordinary E2E per test, so the
     # number next door is not evidence about this one either way. First sized
@@ -1045,7 +1045,7 @@ jobs:
   # artifact under a name already taken in the same run.
   regression-build:
     name: Next.js build (regression)
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Observed 5.5–6.5 min on its first runs (PR #3776) → 15, the same ceiling
     # as the acceptance `build` it mirrors: one `pnpm build`, nothing else.
     # MOTIR-9799: with the swap step the build pages instead of dying, and
@@ -1113,7 +1113,7 @@ jobs:
   # and trace are kept only for a failure (`playwright.regression.config.ts`).
   regression:
     name: Playwright E2E (regression) ${{ matrix.shard }}/${{ needs.membership.outputs.regression_legs }}
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Observed 8.4–18.3 min per green leg on its first runs (PR #3776, ten legs,
     # no pacing) → 55, the acceptance shards' ceiling. Kept that high because a
     # leg's slice moves as the lane grows, and the build download alone has taken
@@ -1245,7 +1245,7 @@ jobs:
     name: Acceptance complete
     if: always()
     needs: [membership, build, acceptance, regression-build, regression]
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # Observed <0.1 min → 10 (the short-job floor) — MEASURED on this lane's
     # first run, not copied from `ci-complete`: 04:05:41 → 04:05:43, two
     # seconds. It reads the `needs` context and exits, and the clock starts when
