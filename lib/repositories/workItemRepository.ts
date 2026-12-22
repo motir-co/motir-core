@@ -1127,6 +1127,23 @@ export const workItemRepository = {
   },
 
   /**
+   * The EDIT lock (MOTIR-13136): `SELECT … FOR NO KEY UPDATE` on one work item.
+   * It queues a second editor of the SAME row exactly as {@link lockById} does,
+   * but — unlike `FOR UPDATE` — it does NOT conflict with the `FOR KEY SHARE` a
+   * foreign-key check takes on the row. `work_item_link` references `work_item`
+   * twice, so with `FOR UPDATE` held on A an edit of B that inserts a link
+   * touching A waits for A, while A's own link insert waits for B: a deadlock
+   * (SQLSTATE 40P01) between two saves whose texts mention each other. The save
+   * never changes a key column of the row, so the weaker mode is sufficient.
+   */
+  async lockForEdit(id: string, tx: Prisma.TransactionClient): Promise<{ id: string } | null> {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "work_item" WHERE "id" = ${id} FOR NO KEY UPDATE
+    `;
+    return rows[0] ?? null;
+  },
+
+  /**
    * The project's NON-ARCHIVED init cards — every card whose declared
    * `initRepositoryName` is set (Story MOTIR-10162 · MOTIR-11054) — with the id,
    * the status and that column, selected explicitly because the column is in no

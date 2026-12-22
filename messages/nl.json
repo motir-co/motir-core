@@ -8192,6 +8192,31 @@
       "importTitle": "Heb je al een project?",
       "importProject": "Project importeren"
     },
+    "choice": {
+      "build": "Direct bouwen",
+      "plan": "Een plan maken",
+      "pending": {
+        "announce": "Je keuze wordt opgeslagen…"
+      },
+      "error": {
+        "record": "We konden je keuze niet opslaan. Er is niets veranderd.",
+        "retry": "Opnieuw proberen"
+      },
+      "blocked": {
+        "noCredit": {
+          "heading": "‘Direct bouwen’ kan nu niet",
+          "body": "Er is geen tegoed beschikbaar voor ‘Direct bouwen’. ‘Een plan maken’ kan nog wel."
+        },
+        "exhausted": {
+          "heading": "Je budget is op",
+          "body": "‘Direct bouwen’ vraagt budget dat je niet meer hebt. ‘Een plan maken’ kan nog wel."
+        }
+      }
+    },
+    "createProjectQuestion": {
+      "prompt": "Wat wil je bouwen?",
+      "skip": "Overslaan — zelf een project maken"
+    },
     "import": {
       "title": "Een bestaand project importeren",
       "body": "Een repository koppelen en je werk uit Jira, Linear of Plane importeren komt binnenkort. Voorlopig kun je een nieuw project beginnen vanuit je idee.",

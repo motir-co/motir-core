@@ -20,7 +20,10 @@ import { loadTokenLayer, resolveToken } from '../theme/paletteCascade';
 // exactly that part of the token layer — the same one `danger-alert-contrast`
 // and the ink lint measure with.)
 
-vi.mock('@/app/(onboarding)/onboarding/actions', () => ({ startPlanningAction: vi.fn() }));
+vi.mock('@/app/(onboarding)/onboarding/actions', () => ({
+  startPlanningAction: vi.fn(),
+  recordChoiceAction: vi.fn(),
+}));
 // The entrance's brand bar carries the language control (MOTIR-8253), which
 // calls the `setLocale` server action.
 vi.mock('@/lib/i18n/actions', () => ({ setLocale: vi.fn() }));

@@ -4,6 +4,9 @@ import { searchParamsToEntries } from '@/lib/navigation/searchParamsToEntries';
 import { getSession } from '@/lib/auth';
 import { getActiveProject } from '@/lib/projects';
 import { readPendingIdea } from '@/lib/onboarding/pendingIdea';
+import { recommendChoice } from '@/lib/onboarding/recommendChoice';
+import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
+import { allSettledOrThrow } from '@/lib/async/allSettledOrThrow';
 import { migrateOnboardingService } from '@/lib/services/migrateOnboardingService';
 import { readOnboardingSubstrate } from '@/lib/services/onboardingSubstrateService';
 import { isSettledNewProject, shouldRouteToMigrateWizard } from '@/lib/onboarding/migrateHandoff';
@@ -104,7 +107,43 @@ export default async function OnboardingEntrancePage({
     }
   }
 
-  const carriedIdea = await readPendingIdea();
+  // The build path sends a refused person back with `?blocked=<choice id>`; the
+  // record carries the refusal the notice shows. Read it in the same wave as the
+  // carried idea, and never let a failed read take the entrance down.
+  const blockedId = query.get('blocked');
+  const [carriedIdea, blocked] = await allSettledOrThrow<
+    [string | null, { code: string; message: string } | null]
+  >([readPendingIdea(), readBlocked(blockedId, ctx.userId, ctx.workspaceId)]);
 
-  return <OnboardingEntrance carriedIdea={carriedIdea} />;
+  let recommendation: 'build_directly' | 'plan' | null = null;
+  try {
+    recommendation = recommendChoice(carriedIdea);
+  } catch {
+    recommendation = null;
+  }
+
+  return (
+    <OnboardingEntrance
+      carriedIdea={carriedIdea}
+      recommendation={recommendation}
+      blocked={blocked}
+    />
+  );
+}
+
+async function readBlocked(
+  choiceId: string | null,
+  userId: string,
+  workspaceId: string,
+): Promise<{ code: string; message: string } | null> {
+  if (!choiceId) return null;
+  try {
+    const record = await onboardingChoiceService.getChoice(choiceId, { userId, workspaceId });
+    if (record?.refusalCode && record.refusalMessage) {
+      return { code: record.refusalCode, message: record.refusalMessage };
+    }
+  } catch (err) {
+    console.error('onboarding blocked read failed', err);
+  }
+  return null;
 }

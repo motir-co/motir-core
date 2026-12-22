@@ -1078,6 +1078,26 @@ export const approvalGateRepository = {
   },
 
   /**
+   * Was a gate on this exact subject withdrawn by a RE-PLAN (`superseded` with the cause
+   * `replanned`; MOTIR-13135)? Read by the review-entry re-ask, so a design or receipt
+   * the plan replaced is not asked about again when the card walks back into review. Only
+   * for a kind whose subject id IDENTIFIES the subject (a design or acceptance result row,
+   * immutable): a merge, decision or review gate's subject is the card itself, so the same
+   * read there would silence the question for ever.
+   */
+  async hasReplannedGateForSubject(
+    workItemId: string,
+    kind: ApprovalGateKind,
+    subjectId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const count = await tx.approvalGate.count({
+      where: { workItemId, kind, subjectId, state: 'superseded', supersededCause: 'replanned' },
+    });
+    return count > 0;
+  },
+
+  /**
    * The CARD-LESS form of {@link hasLiveGateForSubject} (MOTIR-6034; ADR §11.2): a
    * gate on `(subjectId, kind)` that belongs to no work item and is `awaiting` or
    * `approved`. The same two states count, for the same reasons.

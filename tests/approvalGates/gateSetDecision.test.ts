@@ -189,3 +189,22 @@ describe('decisionApprovalStandsForMerge', () => {
     ).toBe(false);
   });
 });
+
+describe('the decision question a re-plan withdrew (MOTIR-13135)', () => {
+  const replanned = (): ExistingGate => ({ ...gate('superseded'), supersededCause: 'replanned' });
+
+  it('is not asked again over the same document, and is asked over a changed one', () => {
+    expect(
+      resolveGateSet(input({ decision: { identity: ONE, latestGate: replanned() } })).awaited.map(
+        (g) => g.kind,
+      ),
+    ).not.toContain('decision_approval');
+
+    const moved = { ...ONE, blobSha: 'blob-2' };
+    expect(
+      resolveGateSet(input({ decision: { identity: moved, latestGate: replanned() } })).awaited.map(
+        (g) => g.kind,
+      ),
+    ).toContain('decision_approval');
+  });
+});

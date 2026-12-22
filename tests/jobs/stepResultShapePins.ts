@@ -508,6 +508,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     // MOTIR-11883. NEVER the source URL: it is a bearer secret and a memo is stored.
     shape: '{ commitSha: string; handedAt: string; jobId: string }',
   },
+  'index-baseline-v1': {
+    file: 'lib/jobs/indexHandoffSteps.ts',
+    // MOTIR-13145. The commit indexed when the push was handed off, read off the
+    // first pass's status; `known: false` when that status already shows a later publish.
+    shape: '{ commit: null | string; known: boolean }',
+  },
   'index-resume-watch-v1': {
     file: 'lib/jobs/indexHandoffSteps.ts',
     // MOTIR-12758. A resumed first index's watch: the handoff memo's shape, with the

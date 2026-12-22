@@ -493,6 +493,7 @@ model User {
 
   @@index([lastActiveProjectId])
   @@map("user")
+  onboardingChoices OnboardingChoice[]
 }
 
 /// Degrees of platform-staff access (ADR: `docs/decisions/platform-staff-auth.md`,
@@ -2025,6 +2026,7 @@ model Workspace {
 
   @@index([organizationId])
   @@map("workspace")
+  onboardingChoices OnboardingChoice[]
 }
 
 /// A Project groups work items inside a workspace (Story 1.3). The
@@ -2600,6 +2602,7 @@ model Project {
   // by that migration — Prisma doesn't model extensions here).
   @@index([name(ops: raw("gin_trgm_ops")), publicOverviewMd(ops: raw("gin_trgm_ops"))], type: Gin, map: "project_name_public_overview_md_idx")
   @@map("project")
+  onboardingChoices OnboardingChoice[]
 }
 
 /// Join table — a user belongs to one-or-more workspaces. Cascades on both
@@ -5936,9 +5939,12 @@ enum ApprovalGateSupersedeCause {
   /// Blocked, or gained a `blocked_by` on unfinished work — so nobody can do the work
   /// it asks for (MOTIR-8670; `docs/decisions/manual-work-gate.md` §6, amended).
   not_ready
-  /// A `manual_work` gate's card was re-planned — parked or moved to Planning, or a plan
-  /// approval rewrote its title or body — so the card the run reached is not the card
-  /// as planned (MOTIR-8670; `docs/decisions/manual-work-gate.md` §6, amended).
+  /// A gate's card was re-planned — parked or moved to Planning, or a plan approval
+  /// rewrote its title, body or repository — so the card the question was asked about is
+  /// not the card as planned. Written for a `manual_work` gate (MOTIR-8670;
+  /// `docs/decisions/manual-work-gate.md` §6, amended) and, since MOTIR-13135, for EVERY
+  /// kind awaiting on a re-scoped card: the design, decision, acceptance, merge and
+  /// review questions too. The old subject is not asked again; a new one is.
   replanned
 
   /// The person SENT A TURN on the planning session a `planning_session` gate asked
@@ -17883,4 +17889,42 @@ enum GenerationStage {
   finishing
 
   @@map("generation_stage")
+}
+
+/// The person's pick on the onboarding choice step (Story MOTIR-8360 · MOTIR-13102):
+/// after an idea has arrived they choose Build it directly or Make a plan. One row per
+/// pick — a second pick (say after a failed record) writes a second row, so there is no
+/// unique constraint beyond the id. The recommendation is derived on render and is never
+/// stored; only the person's own pick is. `project_id` is empty for a pick made on the
+/// create-project question (no project exists yet), and `refusal_code` / `refusal_message`
+/// are written later, by the build path, when it refuses the pick (no credit, exhausted
+/// budget). There is no use-case column of any kind. Workspace tenant data under RLS:
+/// `onboarding_choice_active_workspace` (the `current_setting('app.workspace_id', true)`
+/// gate), so every read and write runs under a workspace context.
+model OnboardingChoice {
+  id             String               @id @default(cuid())
+  workspaceId    String               @map("workspace_id")
+  projectId      String?              @map("project_id")
+  userId         String               @map("user_id")
+  ideaText       String               @map("idea_text")
+  choice         OnboardingChoiceKind
+  refusalCode    String?              @map("refusal_code")
+  refusalMessage String?              @map("refusal_message")
+  createdAt      DateTime             @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("onboarding_choice")
+}
+
+/// The binary pick recorded on an `OnboardingChoice`. Two members and no third: the
+/// recommendation never becomes a value, and no use case is named here.
+enum OnboardingChoiceKind {
+  build_directly
+  plan
+
+  @@map("onboarding_choice_kind")
 }
