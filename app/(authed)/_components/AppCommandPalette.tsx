@@ -41,7 +41,7 @@ import {
   satisfiesRequirement,
 } from '@/lib/settings/projectNavAccess';
 import { ACCOUNT_SETTINGS_ROUTES } from '@/lib/settings/accountSettingsNav';
-import type { ProjectDTO } from '@/lib/dto/projects';
+import type { ProjectDTO, ProjectKind } from '@/lib/dto/projects';
 import type { WorkspaceSummaryDTO } from '@/lib/dto/workspaces';
 import type { ThemePattern } from '@/lib/theme/types';
 import { afterContextSwitchTarget } from '@/lib/navigation/afterContextSwitch';
@@ -114,6 +114,13 @@ export interface AppCommandPaletteProps {
    * CLOSED, like the props above.
    */
   motirRepositoriesPresent?: boolean;
+  /**
+   * The active project's kind (Story MOTIR-13098 · MOTIR-13169), resolved by the
+   * layout from the project row. Declared here and not yet read: the rail and the
+   * palette consume it in their own subtasks. Absent reads `'regular'` — closed
+   * by default, like the flags above.
+   */
+  projectKind?: ProjectKind;
   /**
    * `orgCan(activeOrg.role, 'manageOrgSettings')` (MOTIR-6175 · MOTIR-6305) — the org-settings deep links
    * are offered through `visibleOrganizationSettingsNav`, the registry the org

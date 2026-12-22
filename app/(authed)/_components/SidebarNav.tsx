@@ -27,7 +27,7 @@ import { ONBOARDING_RESUME_PATH } from '@/lib/onboarding/resumeVisibility';
 import { useOnboardingResume } from './OnboardingResumeProvider';
 import { SidebarToggle } from '@/components/ui/SidebarToggle';
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed';
-import type { ProjectDTO } from '@/lib/dto/projects';
+import type { ProjectDTO, ProjectKind } from '@/lib/dto/projects';
 import {
   groupSettingsNav,
   isProjectSettingsPath,
@@ -186,6 +186,13 @@ export interface SidebarNavProps {
    * holding only customer repositories. Defaults FALSE, like the flags above.
    */
   motirRepositoriesPresent?: boolean;
+  /**
+   * The active project's kind (Story MOTIR-13098 · MOTIR-13169), resolved by the
+   * layout from the project row. Declared here and not yet read: the rail and the
+   * palette consume it in their own subtasks. Absent reads `'regular'` — closed
+   * by default, like the flags above.
+   */
+  projectKind?: ProjectKind;
   /**
    * The Help control for the rail's FOOTER (MOTIR-4239) — a ready-made
    * `<HelpMenu placement="footer" />`, built by the layout so this component
