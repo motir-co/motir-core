@@ -442,11 +442,4 @@ describe('getByChoiceId and tenancy', () => {
       ),
     ).rejects.toBeDefined();
   });
-
-  it('reads through the repository with the read client when no transaction is given', async () => {
-    const { a } = await twoWorkspaces();
-    await buildRecordService.claim(claimInput(a), { workspaceId: a.workspaceId });
-    // No bound workspace: the read client sees zero rows rather than raising.
-    expect(await buildRecordRepository.findByChoiceId('choice-1')).toBeNull();
-  });
 });

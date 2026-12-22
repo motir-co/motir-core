@@ -4,11 +4,10 @@ import type {
   HostingUseCase,
   Prisma,
 } from '@/generated/prisma/client';
-import { dbRead } from '@/lib/db';
 
 // Build-record repository (Story MOTIR-8363 · MOTIR-13206) — single Prisma operations on
-// `build_record`, a workspace tenant table under RLS. Writes take a required `tx`; the
-// read falls back to `dbRead` (never `db`). No business logic, no transactions, no DTO
+// `build_record`, a workspace tenant table under RLS. Every method takes a required `tx`.
+// No business logic, no transactions, no DTO
 // mapping — `buildRecordService` owns those and opens the workspace context every call
 // here runs inside.
 
@@ -51,10 +50,9 @@ export const buildRecordRepository = {
   /** Resolve a record by its choice id; null when the bound workspace cannot see it. */
   async findByChoiceId(
     choiceId: string,
-    tx?: Prisma.TransactionClient,
+    tx: Prisma.TransactionClient,
   ): Promise<BuildRecord | null> {
-    const client = tx ?? dbRead;
-    return client.buildRecord.findUnique({ where: { choiceId } });
+    return tx.buildRecord.findUnique({ where: { choiceId } });
   },
 
   /**
