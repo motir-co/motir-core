@@ -68,19 +68,7 @@ describe('the reusable SCIP upload workflow', () => {
 
   it('takes exactly the inputs the recipe documents, only the indexer required', () => {
     expect(Object.keys(call.inputs).sort()).toEqual(
-      [
-        'indexer',
-        'install-command',
-        'index-command',
-        'root',
-        'file',
-        'node-version',
-        'go-version',
-        'java-version',
-        'wait-seconds',
-        'repository-id',
-        'upload-url',
-      ].sort(),
+      ['indexer', 'install-command', 'root', 'wait-seconds', 'repository-id', 'upload-url'].sort(),
     );
     expect(call.inputs['indexer']!.required).toBe(true);
     expect(call.inputs['root']!.default).toBe('.');
@@ -118,27 +106,24 @@ describe('the reusable SCIP upload workflow', () => {
       MOTIR_SCIP_EVENT: '${{ github.event_name }}',
       MOTIR_SCIP_DEFAULT_BRANCH: '${{ github.event.repository.default_branch }}',
       MOTIR_SCIP_INDEXER: '${{ inputs.indexer }}',
-      MOTIR_SCIP_INDEX_COMMAND: '${{ inputs.index-command }}',
       MOTIR_SCIP_ROOT: '${{ inputs.root }}',
-      MOTIR_SCIP_FILE: '${{ inputs.file }}',
     });
     expect(runStep.env!['MOTIR_SCIP_BRANCH']).toContain('github.ref_name');
     // No job-level `if`: a skipped run still prints why.
     expect(job.if).toBeUndefined();
   });
 
-  // MOTIR-12850: the index is built in the code graph's own image, which carries
-  // the toolchain. The inputs a caller written before it passes stay declared,
-  // optional and empty by default, so its call still parses, and nothing reads
-  // them but the script's warning.
-  it('keeps the inputs of a caller written before MOTIR-12850, optional, and sets up no toolchain', () => {
+  // MOTIR-12850, MOTIR-12854: the index is built in the code graph's own image,
+  // which carries the toolchain, so the workflow declares no index command, file
+  // or toolchain input and sets up no toolchain.
+  it('declares no index-command, file or toolchain input and sets up no toolchain', () => {
     for (const name of ['index-command', 'file', 'node-version', 'go-version', 'java-version']) {
-      expect(call.inputs[name], name).toMatchObject({ type: 'string', default: '' });
-      expect(call.inputs[name]!.required, name).toBeUndefined();
-      expect(call.inputs[name]!.description, name).toContain('No longer read (MOTIR-12850)');
+      expect(call.inputs[name], name).toBeUndefined();
+    }
+    for (const key of ['MOTIR_SCIP_INDEX_COMMAND', 'MOTIR_SCIP_FILE']) {
+      expect(runStep.env![key], key).toBeUndefined();
     }
     expect(steps.some((s) => /^actions\/setup-(node|go|java)@/.test(s.uses ?? ''))).toBe(false);
-    expect(runStep.env!['MOTIR_SCIP_INDEX_COMMAND']).toBe('${{ inputs.index-command }}');
   });
 
   // MOTIR-12856: the job ends once the code graph accepts the upload, so nothing

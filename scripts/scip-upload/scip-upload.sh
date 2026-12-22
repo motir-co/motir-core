@@ -20,8 +20,6 @@
 # which writes index.scip at the root. So a CI upload holds what the worker's run
 # of the same commit would. A repository whose install the worker cannot run sets
 # MOTIR_SCIP_INSTALL_COMMAND, run in the image in the recipe's place.
-# MOTIR_SCIP_INDEX_COMMAND and MOTIR_SCIP_FILE, a free-form command and the file it
-# wrote, are no longer read: setting one prints a warning.
 #
 # What it does, in order:
 #   1. Decides whether this is a default-branch run. A `pull_request` event, or a
@@ -145,12 +143,6 @@ case "$root_real/" in
   *) config_error "the root '${root}' is not inside the checkout '${workspace}'" ;;
 esac
 root_in="${root_in#/}"
-if [ -n "${MOTIR_SCIP_INDEX_COMMAND:-}" ]; then
-  say "warning: MOTIR_SCIP_INDEX_COMMAND (the workflow's index-command) is no longer read — the code graph's own install, build and emit build the index (MOTIR-12850); remove it"
-fi
-if [ -n "${MOTIR_SCIP_FILE:-}" ] && [ "${MOTIR_SCIP_FILE}" != "index.scip" ]; then
-  say "warning: MOTIR_SCIP_FILE (the workflow's file) is no longer read — the code graph's emit writes index.scip at the root; remove it"
-fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
