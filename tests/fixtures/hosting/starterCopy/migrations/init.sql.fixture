@@ -1,0 +1,2 @@
+-- init
+CREATE TABLE "user" ("id" TEXT NOT NULL);
