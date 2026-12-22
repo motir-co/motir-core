@@ -74,6 +74,15 @@ test.beforeEach(async () => {
   resetAppKeysJournal();
   clearAppKeyMintRefusal();
 });
+// A launch that settled `failed` names why on its record; a red run prints it, because the
+// page shows only the stated failure and the server log carries no code for a typed one.
+test.afterEach(async ({}, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus) return;
+  const records = await adminDb.buildRecord.findMany({
+    select: { choiceId: true, outcome: true, failureCode: true, failureMessage: true },
+  });
+  console.warn(`[build-record] ${JSON.stringify(records)}`);
+});
 test.afterAll(async () => {
   await db.$disconnect();
   await adminDb.$disconnect();
@@ -379,7 +388,7 @@ for (const [label, state, headingKey, bodyKey] of [
         );
         const main = page.getByRole('main');
         await expect(main.getByText(refusal)).toBeVisible();
-        await expect(main.getByText(words.heading)).toBeVisible();
+        await expect(main.getByText(words.heading, { exact: true })).toBeVisible();
         await expect(page.getByRole('link', { name: en.choice.plan })).toBeVisible();
         expect(await main.innerText()).not.toMatch(/prototype|原型/i);
         expect(await counts(account.workspaceId)).toEqual(NOTHING);
