@@ -211,7 +211,10 @@ on:
 # evidence the composed tree was ever tested, and GitHub ejects an entry whose
 # check does not report. Each entry carries its own
 # `gh-readonly-queue/main/pr-<n>-<sha>` ref, so no two of them share a group
-# either.
+# either. (Concurrency is the one thing that must not cancel an entry. The
+# `queue-fail-fast` job stops a queue run only AFTER a job has failed — MOTIR-13236
+# — and `ci-complete` still runs and reports red, so the entry leaves the queue
+# with a failure named, never with nothing.)
 #
 # Safe interpolation: github.workflow is a fixed workflow name; github.ref is a
 # validated git ref identifier (not user-controlled free-form input).
@@ -2164,6 +2167,60 @@ jobs:
       indexer: scip-typescript
       root: ${{ matrix.root }}
     secrets: inherit
+
+  # ── Stop a failed queue run (MOTIR-13236) ───────────────────────────────────
+  #
+  # `CI complete` reports only after EVERY other job has finished, so a queue run
+  # that has already failed kept its place — and its runners, and the entries
+  # building on top of it — until its slowest job ended. This job watches the
+  # run and, once any job has FAILED, cancels the run: the jobs still queued or
+  # running stop, the failed job stays `failure` (so it can be told from the
+  # `cancelled` ones), and `ci-complete` — `always()` — still runs and reports
+  # red, so the required check is never left missing.
+  #
+  #   • `merge_group` ONLY. Pull request and push runs keep running every job to
+  #     the end so they report every failure.
+  #   • It is NOT in `ci-complete`'s `needs`. A watcher lost to a Spot reclaim
+  #     would otherwise read `cancelled` there and eject a healthy entry.
+  #     `tests/ci-complete-gate.test.ts` names it as the one exemption.
+  #   • It leaves when `ci-complete` starts — that job starts only after every
+  #     other job has finished — so a green run is not held by it.
+  #   • `actions: write` (cancel, and the job listing it implies) is granted to
+  #     THIS job only.
+  queue-fail-fast:
+    name: Stop a failed queue run
+    if: github.event_name == 'merge_group'
+    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    # It lives as long as the slowest job of a queue run, which leaves by itself when
+    # `CI complete` starts: ~60 min on the longest queue run seen, so 120 min is 2x.
+    timeout-minutes: 120
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Cancel the run once a job has failed
+        run: |
+          set -euo pipefail
+          while true; do
+            jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+              --jq '.jobs[] | {name, status, conclusion}' | jq -s '.')
+            # `ci-complete` starts only after every other job has finished.
+            if jq -e '.[] | select(.name == "CI complete" and (.status == "in_progress" or .status == "completed"))' \
+                 <<<"$jobs" >/dev/null; then
+              echo "Every job finished; nothing to stop."
+              exit 0
+            fi
+            failed=$(jq -r '.[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name' <<<"$jobs")
+            if [ -n "$failed" ]; then
+              echo "::warning::Stopping the queue run — failed: $failed"
+              gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/cancel"
+              exit 0
+            fi
+            sleep 15
+          done
 
   # ── The one required status check on `main` (MOTIR-2008) ──────────────────
   # `protect-main` (ruleset 17227448) requires exactly ONE context: `CI complete`.
