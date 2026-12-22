@@ -6669,12 +6669,18 @@
       "pageMentioned": "<s>{actor}</s> mentioned you on <s>{page}</s>",
       "pageReplied": "<s>{actor}</s> replied to a thread on <s>{page}</s>",
       "productionCreditsExhausted": "Your organization's credits are below zero while {count, plural, one {<s>{apps}</s> is} other {<s>{apps}</s> are}} live in production",
-      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> is failing its health check in production} other {<s>{repository}</s> crashed in production}}"
+      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> is failing its health check in production} other {<s>{repository}</s> crashed in production}}",
+      "alarmStarted": "<s>{alarm}</s> is firing",
+      "alarmReminded": "<s>{alarm}</s> is still firing",
+      "alarmEnded": "<s>{alarm}</s> has ended"
     },
     "excerpt": {
       "agentHibernatedByAdmin": "An organization admin stopped it at {time}. Its files are kept; wake it from Agents.",
       "productionCreditsExhausted": "From {date}, always-on apps suspend when idle",
-      "productionAppCrashed": "{reason} · {project}"
+      "productionAppCrashed": "{reason} · {project}",
+      "alarmStarted": "Since {date}, {time}",
+      "alarmReminded": "For {duration} · since {date}, {time}",
+      "alarmEnded": "Lasted {duration} · ended {date}, {time}"
     },
     "appsMore": "{count, plural, one {# more} other {# more}}"
   },
@@ -11832,7 +11838,9 @@
       "navJobs": "Jobs",
       "navCredentials": "Credentials",
       "navStarters": "Starters",
-      "navFleetStatus": "Fleet status"
+      "navFleetStatus": "Fleet status",
+      "navAlarms": "Alarms",
+      "alarmsFiring": "{count, plural, one {# alarm firing} other {# alarms firing}}"
     },
     "nav": {
       "overview": "Overview",
@@ -16106,6 +16114,138 @@
           "body": "The tenant accounts read didn’t answer, so no account is listed — none of it is zero. The pools above and the rest of this page are unaffected. Reload to try again."
         },
         "readOnly": "Read-only. Nothing here files a raise: the tenant account bootstrap files each one."
+      }
+    },
+    "alarms": {
+      "eyebrow": "Operations · Alarms",
+      "title": "Alarms",
+      "subtitle": "Every operational alarm: the ones production raises on its alarm topic and the provider capacity alerts. Firing alarms come first, then past ones. Read-only: nothing here acknowledges, mutes or changes an alarm.",
+      "readAt": "Read {time} UTC",
+      "summary": {
+        "firing": "{count} firing",
+        "none": "None firing",
+        "noRecord": "None recorded",
+        "unread": "Not read"
+      },
+      "firing": {
+        "title": "Firing now",
+        "subtitle": "Admins are reminded in the notification bell every {hours} hours while an alarm stays on."
+      },
+      "past": {
+        "title": "Past alarms",
+        "subtitle": "Newest first, by the time each one ended.",
+        "count": "{count} ended"
+      },
+      "source": {
+        "production": "Production alarm",
+        "capacity": "Provider capacity"
+      },
+      "status": {
+        "firing": "Firing",
+        "ended": "Ended"
+      },
+      "fact": {
+        "since": "Since",
+        "lasting": "Has lasted",
+        "reminded": "Last reminded",
+        "notReminded": "Not yet reminded",
+        "started": "Started",
+        "ended": "Ended",
+        "lasted": "Lasted",
+        "name": "Alarm name",
+        "reason": "Reason it gave"
+      },
+      "col": {
+        "alarm": "Alarm",
+        "status": "Status",
+        "started": "Started (UTC)",
+        "ended": "Ended (UTC)",
+        "lasted": "Lasted"
+      },
+      "duration": "{days, plural, one {# day} other {# days}} {hours} h",
+      "durationHours": "{hours} h {minutes} min",
+      "durationMinutes": "{minutes} min",
+      "durationShort": "under 1 min",
+      "unknown": {
+        "badge": "No plain-words text yet",
+        "note": "Motir has no plain-words text for this alarm, so it is shown as production sent it. The name and the reason below are exactly what the alarm said."
+      },
+      "capacity": {
+        "title": "{model}: {limit} over the alert share",
+        "meaning": "{provider} limits {limit} for {model}. Motir has used {observed} of {max} ({percent} %), past the alert share of {share} %. Further work on this model may be slowed or refused.",
+        "open": "Open Provider capacity",
+        "limit": {
+          "max_concurrency": "concurrency",
+          "rpm": "requests per minute",
+          "input_tpm": "input tokens per minute",
+          "output_tpm": "output tokens per minute",
+          "tpm": "tokens per minute",
+          "tpd": "tokens per day"
+        }
+      },
+      "empty": {
+        "noneFiring": {
+          "title": "No alarm is firing",
+          "body": "The last alarm ended {date}, {time} UTC, after {duration}."
+        },
+        "noPast": {
+          "title": "No alarm has ended yet",
+          "body": "An alarm moves here when it returns to normal."
+        },
+        "noRecord": {
+          "title": "No alarm has been recorded",
+          "body": "An alarm appears here from the moment production raises it. Alarms raised before this page existed are not listed; they reached admins only by email."
+        }
+      },
+      "error": {
+        "title": "The alarms could not be read",
+        "body": "Nothing is listed, because an empty list would read as no alarm firing. Try again; if it keeps failing, read the alarm emails and the Monitoring board.",
+        "retry": "Try again"
+      },
+      "paging": {
+        "showing": "Showing {shown} of {total} past alarms",
+        "more": "Show {count} older"
+      },
+      "loading": "Loading alarms",
+      "known": {
+        "memory": {
+          "title": "{service} is running low on memory",
+          "meaning": "Its tasks are close to their memory limit, so one may be killed and restarted. Look at recent deploys and memory use before that happens."
+        },
+        "cpu": {
+          "title": "{service} is running at full CPU",
+          "meaning": "Its tasks have used nearly all their CPU for several minutes in a row, so requests may be slow."
+        },
+        "steal": {
+          "title": "{service} is losing CPU to the host",
+          "meaning": "The machine under it has been taking CPU time away for five minutes in a row, which can freeze work. It usually passes; if it keeps coming back, move the task."
+        },
+        "eventLoopBlock": {
+          "title": "{service} froze for 2 seconds or more",
+          "meaning": "Its main loop was blocked long enough to hold up every request it was serving at the time."
+        },
+        "graphReadLatency": {
+          "title": "Code-graph reads are slow",
+          "meaning": "Reading code from the graph has been slower than 300 milliseconds for the slowest 5 % of reads over ten minutes, so planners and agents wait longer for code."
+        },
+        "graphMemory": {
+          "title": "The code graph is using a lot of memory",
+          "meaning": "A graph machine has stayed above 80 % of its memory for ten minutes. Reads can start failing if it fills."
+        },
+        "pushWait": {
+          "title": "Code-graph pushes are waiting too long",
+          "meaning": "A push to a connected repository has waited longer than expected in the code-graph queue before it is indexed. Until it clears, reads of that repository’s code may answer from an older commit. Check the code-graph workers and the queue."
+        }
+      },
+      "service": {
+        "web": "Web",
+        "worker": "Worker",
+        "relay": "Relay",
+        "aiConversation": "AI conversation",
+        "aiPlanning": "AI planning",
+        "gateway": "Gateway",
+        "gatewayRun": "Gateway run",
+        "codegraph": "Code graph"
       }
     }
   },

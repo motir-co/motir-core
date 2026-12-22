@@ -1,4 +1,5 @@
 import type { NotificationCategory } from '@/generated/prisma/client';
+import type { PlatformAlarmNotificationWireDTO } from '@/lib/dto/platformAlarms';
 
 // Wire DTOs for the notifications domain (Story 5.7 · Subtask 5.7.4). The
 // service maps Prisma rows to these via lib/mappers/notificationMappers.ts
@@ -306,6 +307,14 @@ export interface NotificationsPageDTO {
   unreadCount: number;
   unreadByCategory: UnreadByCategoryDTO;
   nextCursor: string | null;
+  /**
+   * The caller's ALARM notifications (MOTIR-13116), newest first, one per alarm —
+   * present on the first window (no cursor) of the Direct tab, and only for a
+   * platform staff member. They are separate rows from `notifications` (an alarm
+   * belongs to the platform, not a workspace), but `unreadCount` and
+   * `unreadByCategory.direct` already count their unread ones.
+   */
+  alarms?: PlatformAlarmNotificationWireDTO[];
 }
 
 /** The bell-badge poll payload — just the cheap unread aggregate. */

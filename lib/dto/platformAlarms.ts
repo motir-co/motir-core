@@ -39,3 +39,43 @@ export interface PlatformAlarmNotificationsDTO {
   unreadCount: number;
   notifications: PlatformAlarmNotificationDTO[];
 }
+
+/** One alarm as it crosses to a client component: ISO strings, no `Date`. */
+export interface PlatformAlarmWireDTO {
+  id: string;
+  source: AlarmSource;
+  name: string;
+  summary: string;
+  startedAt: string;
+  endedAt: string | null;
+  lastRemindedAt: string | null;
+}
+
+/** A raised capacity alert as it crosses to a client component. */
+export interface CapacityRaisedAlertWireDTO extends Omit<CapacityRaisedAlertDTO, 'raisedAt'> {
+  raisedAt: string;
+}
+
+/** One window of past alarms: newest end first, with where the next older one starts. */
+export interface PlatformPastAlarmsDTO {
+  past: PlatformAlarmDTO[];
+  /** Every ended alarm there is, not only the ones in this window. */
+  pastTotal: number;
+  /** Resume after this to read the next older window; `null` on the last one. */
+  nextCursor: string | null;
+}
+
+/** What the alarms page reads: what is on, the first window of what ended, and the raised capacity alerts. */
+export interface PlatformAlarmsPageDTO extends PlatformPastAlarmsDTO {
+  current: PlatformAlarmDTO[];
+  capacityRaised: CapacityRaisedAlertDTO[];
+}
+
+/** A staff member's alarm notification as it crosses to the bell: ISO strings. */
+export interface PlatformAlarmNotificationWireDTO {
+  id: string;
+  kind: AlarmNotificationKind;
+  notifiedAt: string;
+  readAt: string | null;
+  alarm: PlatformAlarmWireDTO;
+}

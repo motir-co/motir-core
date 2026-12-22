@@ -6669,12 +6669,18 @@
       "pageMentioned": "<s>{actor}</s> さんが <s>{page}</s> であなたをメンションしました",
       "pageReplied": "<s>{actor}</s> さんが <s>{page}</s> のスレッドに返信しました",
       "productionCreditsExhausted": "{count, plural, other {<s>{apps}</s> が本番で稼働中に、組織のクレジットがマイナスになりました}}",
-      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> が本番環境でヘルスチェックに失敗しています} other {<s>{repository}</s> が本番環境でクラッシュしました}}"
+      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> が本番環境でヘルスチェックに失敗しています} other {<s>{repository}</s> が本番環境でクラッシュしました}}",
+      "alarmStarted": "<s>{alarm}</s> が発生しました",
+      "alarmReminded": "<s>{alarm}</s> はまだ発生中です",
+      "alarmEnded": "<s>{alarm}</s> が終了しました"
     },
     "excerpt": {
       "agentHibernatedByAdmin": "組織の管理者が {time} に停止しました。ファイルは保持されています。エージェントから再開できます。",
       "productionCreditsExhausted": "{date} から、常時稼働のアプリはアイドル時に一時停止します",
-      "productionAppCrashed": "{reason} · {project}"
+      "productionAppCrashed": "{reason} · {project}",
+      "alarmStarted": "{date} {time} から",
+      "alarmReminded": "{duration} 継続 · {date} {time} から",
+      "alarmEnded": "{duration} 継続 · {date} {time} に終了"
     },
     "appsMore": "{count, plural, other {ほか # 件}}"
   },
@@ -11832,7 +11838,9 @@
       "navJobs": "ジョブ",
       "navCredentials": "認証情報",
       "navStarters": "スターター",
-      "navFleetStatus": "フリート状況"
+      "navFleetStatus": "フリート状況",
+      "navAlarms": "アラーム",
+      "alarmsFiring": "{count, plural, other {# 件のアラームが発生中}}"
     },
     "nav": {
       "overview": "概要",
@@ -16106,6 +16114,138 @@
           "body": "テナントアカウントの読み取りが応答しなかったため、アカウントは一覧表示されません。いずれもゼロではありません。上のプールとこのページの他の部分には影響ありません。再読み込みしてもう一度お試しください。"
         },
         "readOnly": "読み取り専用です。ここでは引き上げを申請しません。各申請はテナントアカウントのブートストラップが行います。"
+      }
+    },
+    "alarms": {
+      "eyebrow": "運用 · アラーム",
+      "title": "アラーム",
+      "subtitle": "すべての運用アラーム：本番環境がアラームトピックに発行するアラームと、プロバイダーの容量アラートです。発生中のものが先、過去のものがその後に並びます。読み取り専用：ここでアラームの確認、ミュート、変更はできません。",
+      "readAt": "{time} UTC に読み取り",
+      "summary": {
+        "firing": "{count} 件発生中",
+        "none": "発生中なし",
+        "noRecord": "記録なし",
+        "unread": "未読み取り"
+      },
+      "firing": {
+        "title": "発生中",
+        "subtitle": "アラームが続いている間、{hours} 時間ごとに通知ベルで管理者にお知らせします。"
+      },
+      "past": {
+        "title": "過去のアラーム",
+        "subtitle": "終了時刻の新しい順です。",
+        "count": "{count} 件終了"
+      },
+      "source": {
+        "production": "本番アラーム",
+        "capacity": "プロバイダーの容量"
+      },
+      "status": {
+        "firing": "発生中",
+        "ended": "終了"
+      },
+      "fact": {
+        "since": "開始",
+        "lasting": "継続時間",
+        "reminded": "最終リマインド",
+        "notReminded": "まだリマインドなし",
+        "started": "開始",
+        "ended": "終了",
+        "lasted": "継続",
+        "name": "アラーム名",
+        "reason": "通知された理由"
+      },
+      "col": {
+        "alarm": "アラーム",
+        "status": "ステータス",
+        "started": "開始（UTC）",
+        "ended": "終了（UTC）",
+        "lasted": "継続時間"
+      },
+      "duration": "{days, plural, other {#日}} {hours} 時間",
+      "durationHours": "{hours} 時間 {minutes} 分",
+      "durationMinutes": "{minutes} 分",
+      "durationShort": "1 分未満",
+      "unknown": {
+        "badge": "やさしい言葉の説明はまだありません",
+        "note": "このアラームにはまだやさしい言葉の説明がないため、本番環境が送った内容のまま表示しています。下の名前と理由は、アラームが伝えた内容そのものです。"
+      },
+      "capacity": {
+        "title": "{model}：{limit}がアラート比率を超過",
+        "meaning": "{provider} は {model} の{limit}を制限しています。Motir は {max} のうち {observed} を使用しており（{percent} %）、{share} % のアラート比率を超えています。このモデルでの以降の処理は遅くなるか、拒否される可能性があります。",
+        "open": "プロバイダーの容量を開く",
+        "limit": {
+          "max_concurrency": "同時実行数",
+          "rpm": "1 分あたりのリクエスト数",
+          "input_tpm": "1 分あたりの入力トークン数",
+          "output_tpm": "1 分あたりの出力トークン数",
+          "tpm": "1 分あたりのトークン数",
+          "tpd": "1 日あたりのトークン数"
+        }
+      },
+      "empty": {
+        "noneFiring": {
+          "title": "発生中のアラームはありません",
+          "body": "最後のアラームは {date} {time} UTC に終了し、継続時間は {duration} でした。"
+        },
+        "noPast": {
+          "title": "終了したアラームはまだありません",
+          "body": "アラームは正常に戻るとここに移動します。"
+        },
+        "noRecord": {
+          "title": "記録されたアラームはありません",
+          "body": "アラームは本番環境が発行した時点からここに表示されます。このページができる前のアラームは表示されません。管理者にはメールでのみ届いていました。"
+        }
+      },
+      "error": {
+        "title": "アラームを読み取れませんでした",
+        "body": "空のリストは「発生中のアラームなし」と読めてしまうため、何も表示していません。もう一度お試しください。失敗が続く場合は、アラームのメールとモニタリングボードをご確認ください。",
+        "retry": "再試行"
+      },
+      "paging": {
+        "showing": "過去のアラーム {total} 件中 {shown} 件を表示中",
+        "more": "さらに古い {count} 件を表示"
+      },
+      "loading": "アラームを読み込み中",
+      "known": {
+        "memory": {
+          "title": "{service} のメモリが不足しています",
+          "meaning": "タスクがメモリ上限に近づいているため、1 つが強制終了されて再起動される可能性があります。そうなる前に、最近のデプロイとメモリ使用量を確認してください。"
+        },
+        "cpu": {
+          "title": "{service} の CPU が上限に達しています",
+          "meaning": "タスクが数分連続でほぼすべての CPU を使用しているため、リクエストが遅くなる可能性があります。"
+        },
+        "steal": {
+          "title": "{service} の CPU がホストに奪われています",
+          "meaning": "基盤のマシンが 5 分連続で CPU 時間を奪っており、処理が止まる可能性があります。通常は収まりますが、繰り返す場合はタスクを移してください。"
+        },
+        "eventLoopBlock": {
+          "title": "{service} が 2 秒以上停止しました",
+          "meaning": "メインループが長時間ブロックされ、その時点で処理中だったすべてのリクエストが待たされました。"
+        },
+        "graphReadLatency": {
+          "title": "コードグラフの読み取りが遅くなっています",
+          "meaning": "10 分間で最も遅い 5 % の読み取りが 300 ミリ秒を超えており、プランナーやエージェントがコードを待つ時間が長くなっています。"
+        },
+        "graphMemory": {
+          "title": "コードグラフが大量のメモリを使用しています",
+          "meaning": "グラフのマシンが 10 分間、メモリの 80 % を超えたままです。満杯になると読み取りが失敗し始める可能性があります。"
+        },
+        "pushWait": {
+          "title": "コードグラフへのプッシュの待ち時間が長すぎます",
+          "meaning": "接続済みリポジトリへのプッシュが、インデックスされる前にコードグラフのキューで想定より長く待たされています。解消するまで、そのリポジトリのコードの読み取りは古いコミットの内容を返すことがあります。コードグラフのワーカーとキューを確認してください。"
+        }
+      },
+      "service": {
+        "web": "Web",
+        "worker": "Worker",
+        "relay": "Relay",
+        "aiConversation": "AI 会話",
+        "aiPlanning": "AI プランニング",
+        "gateway": "ゲートウェイ",
+        "gatewayRun": "ゲートウェイ実行",
+        "codegraph": "コードグラフ"
       }
     }
   },

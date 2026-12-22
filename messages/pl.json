@@ -6669,12 +6669,18 @@
       "pageMentioned": "<s>{actor}</s> wspomina o Tobie na stronie <s>{page}</s>",
       "pageReplied": "<s>{actor}</s> odpowiada w wątku na stronie <s>{page}</s>",
       "productionCreditsExhausted": "Kredyty Twojej organizacji spadły poniżej zera, gdy {count, plural, one {w produkcji działa <s>{apps}</s>} few {w produkcji działają <s>{apps}</s>} many {w produkcji działa <s>{apps}</s>} other {w produkcji działa <s>{apps}</s>}}",
-      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> nie przechodzi kontroli stanu w środowisku produkcyjnym} other {<s>{repository}</s> uległa awarii w środowisku produkcyjnym}}"
+      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> nie przechodzi kontroli stanu w środowisku produkcyjnym} other {<s>{repository}</s> uległa awarii w środowisku produkcyjnym}}",
+      "alarmStarted": "<s>{alarm}</s> jest aktywny",
+      "alarmReminded": "<s>{alarm}</s> nadal jest aktywny",
+      "alarmEnded": "<s>{alarm}</s> się zakończył"
     },
     "excerpt": {
       "agentHibernatedByAdmin": "Administrator organizacji zatrzymał go o {time}. Jego pliki zostały zachowane; wybudź go w sekcji Agenci.",
       "productionCreditsExhausted": "Od {date} aplikacje zawsze włączone będą wstrzymywane przy bezczynności",
-      "productionAppCrashed": "{reason} · {project}"
+      "productionAppCrashed": "{reason} · {project}",
+      "alarmStarted": "Od {date}, {time}",
+      "alarmReminded": "Od {duration} · od {date}, {time}",
+      "alarmEnded": "Trwał {duration} · zakończył się {date}, {time}"
     },
     "appsMore": "{count, plural, one {# więcej} few {# więcej} many {# więcej} other {# więcej}}"
   },
@@ -11835,7 +11841,9 @@
       "navJobs": "Zadania",
       "navCredentials": "Poświadczenia",
       "navStarters": "Szablony",
-      "navFleetStatus": "Stan floty"
+      "navFleetStatus": "Stan floty",
+      "navAlarms": "Alarmy",
+      "alarmsFiring": "{count, plural, one {# alarm aktywny} few {# alarmy aktywne} many {# alarmów aktywnych} other {# alarmu aktywnego}}"
     },
     "nav": {
       "overview": "Przegląd",
@@ -16109,6 +16117,138 @@
           "body": "Odczyt kont najemców nie odpowiedział, więc nie jest wyświetlane żadne konto; nic z tego nie jest zerem. Pule powyżej i reszta tej strony nie są objęte problemem. Odśwież, aby spróbować ponownie."
         },
         "readOnly": "Tylko do odczytu. Nic tutaj nie składa podwyżki: każdą składa bootstrap konta najemcy."
+      }
+    },
+    "alarms": {
+      "eyebrow": "Operacje · Alarmy",
+      "title": "Alarmy",
+      "subtitle": "Wszystkie alarmy operacyjne: te, które produkcja zgłasza na swoim temacie alarmów, oraz alerty pojemności dostawców. Najpierw aktywne, potem minione. Tylko do odczytu: nic tu nie potwierdza, nie wycisza ani nie zmienia alarmu.",
+      "readAt": "Odczytano o {time} UTC",
+      "summary": {
+        "firing": "Aktywne: {count}",
+        "none": "Brak aktywnych",
+        "noRecord": "Brak zapisanych",
+        "unread": "Nie odczytano"
+      },
+      "firing": {
+        "title": "Aktywne teraz",
+        "subtitle": "Administratorzy dostają przypomnienie w dzwonku powiadomień co {hours} godz., dopóki alarm trwa."
+      },
+      "past": {
+        "title": "Minione alarmy",
+        "subtitle": "Od najnowszych, według czasu zakończenia każdego z nich.",
+        "count": "Zakończone: {count}"
+      },
+      "source": {
+        "production": "Alarm produkcyjny",
+        "capacity": "Pojemność dostawców"
+      },
+      "status": {
+        "firing": "Aktywny",
+        "ended": "Zakończony"
+      },
+      "fact": {
+        "since": "Od",
+        "lasting": "Trwa od",
+        "reminded": "Ostatnie przypomnienie",
+        "notReminded": "Jeszcze bez przypomnienia",
+        "started": "Start",
+        "ended": "Koniec",
+        "lasted": "Czas trwania",
+        "name": "Nazwa alarmu",
+        "reason": "Podany powód"
+      },
+      "col": {
+        "alarm": "Alarm",
+        "status": "Stan",
+        "started": "Start (UTC)",
+        "ended": "Koniec (UTC)",
+        "lasted": "Czas trwania"
+      },
+      "duration": "{days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}} {hours} godz.",
+      "durationHours": "{hours} godz. {minutes} min",
+      "durationMinutes": "{minutes} min",
+      "durationShort": "poniżej 1 min",
+      "unknown": {
+        "badge": "Jeszcze bez opisu prostym językiem",
+        "note": "Motir nie ma jeszcze opisu prostym językiem dla tego alarmu, więc jest pokazany tak, jak wysłała go produkcja. Nazwa i powód poniżej to dokładnie to, co powiedział alarm."
+      },
+      "capacity": {
+        "title": "{model}: {limit} powyżej progu alertu",
+        "meaning": "{provider} ogranicza {limit} dla {model}. Motir wykorzystał {observed} z {max} ({percent} %), powyżej progu alertu {share} %. Dalsza praca z tym modelem może być spowolniona lub odrzucana.",
+        "open": "Otwórz Pojemność dostawców",
+        "limit": {
+          "max_concurrency": "współbieżność",
+          "rpm": "żądania na minutę",
+          "input_tpm": "tokeny wejściowe na minutę",
+          "output_tpm": "tokeny wyjściowe na minutę",
+          "tpm": "tokeny na minutę",
+          "tpd": "tokeny na dzień"
+        }
+      },
+      "empty": {
+        "noneFiring": {
+          "title": "Żaden alarm nie jest aktywny",
+          "body": "Ostatni alarm zakończył się {date}, o {time} UTC, po {duration}."
+        },
+        "noPast": {
+          "title": "Żaden alarm jeszcze się nie zakończył",
+          "body": "Alarm trafia tutaj, gdy wróci do normy."
+        },
+        "noRecord": {
+          "title": "Nie zapisano żadnego alarmu",
+          "body": "Alarm pojawia się tutaj od chwili, gdy produkcja go zgłosi. Alarmy sprzed powstania tej strony nie są pokazane; administratorzy dostali je tylko e-mailem."
+        }
+      },
+      "error": {
+        "title": "Nie udało się odczytać alarmów",
+        "body": "Nic nie jest pokazane, bo pusta lista wyglądałaby jak brak aktywnych alarmów. Spróbuj ponownie; jeśli to nadal nie działa, przeczytaj e-maile z alarmami i tablicę Monitorowanie.",
+        "retry": "Spróbuj ponownie"
+      },
+      "paging": {
+        "showing": "Pokazano {shown} z {total} minionych alarmów",
+        "more": "Pokaż starsze: {count}"
+      },
+      "loading": "Wczytywanie alarmów",
+      "known": {
+        "memory": {
+          "title": "{service} ma mało pamięci",
+          "meaning": "Jego zadania zbliżają się do limitu pamięci, więc jedno może zostać zabite i uruchomione ponownie. Sprawdź ostatnie wdrożenia i zużycie pamięci, zanim to nastąpi."
+        },
+        "cpu": {
+          "title": "{service} działa na pełnym CPU",
+          "meaning": "Jego zadania zużywały prawie całe CPU przez kilka minut z rzędu, więc żądania mogą być wolne."
+        },
+        "steal": {
+          "title": "{service} traci CPU na rzecz hosta",
+          "meaning": "Maszyna pod spodem odbiera mu czas CPU od pięciu minut z rzędu, co może zawiesić pracę. Zwykle mija; jeśli wraca, przenieś zadanie."
+        },
+        "eventLoopBlock": {
+          "title": "{service} zawiesił się na 2 sekundy lub dłużej",
+          "meaning": "Jego główna pętla była zablokowana na tyle długo, że wstrzymała każde żądanie obsługiwane w tym czasie."
+        },
+        "graphReadLatency": {
+          "title": "Odczyty grafu kodu są wolne",
+          "meaning": "Odczyt kodu z grafu trwał dłużej niż 300 milisekund dla najwolniejszych 5 % odczytów w ciągu dziesięciu minut, więc planery i agenci dłużej czekają na kod."
+        },
+        "graphMemory": {
+          "title": "Graf kodu zużywa dużo pamięci",
+          "meaning": "Maszyna grafu od dziesięciu minut przekracza 80 % swojej pamięci. Odczyty mogą zacząć się nie udawać, gdy się zapełni."
+        },
+        "pushWait": {
+          "title": "Wypchnięcia do grafu kodu czekają zbyt długo",
+          "meaning": "Wypchnięcie do połączonego repozytorium czeka w kolejce grafu kodu dłużej niż oczekiwano, zanim zostanie zaindeksowane. Dopóki to nie ustąpi, odczyty kodu tego repozytorium mogą zwracać starszy commit. Sprawdź workery grafu kodu i kolejkę."
+        }
+      },
+      "service": {
+        "web": "Web",
+        "worker": "Worker",
+        "relay": "Relay",
+        "aiConversation": "Rozmowa AI",
+        "aiPlanning": "Planowanie AI",
+        "gateway": "Gateway",
+        "gatewayRun": "Uruchomienie gateway",
+        "codegraph": "Graf kodu"
       }
     }
   },

@@ -40,6 +40,7 @@ const LABELS = {
   navStarters: en.platformAdmin.shell.navStarters,
   navRunModels: 'Motir agent models',
   navModelServing: 'Model serving',
+  navAlarms: 'Alarms',
   navAuditLog: 'Audit log',
   staffMarkTitle: 'Platform staff',
   staffMarkSubtitle: 'All reads audited',

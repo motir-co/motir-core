@@ -25,3 +25,12 @@ export class AlarmTopicNotAllowedError extends Error {
     this.name = 'AlarmTopicNotAllowedError';
   }
 }
+
+/** The paging cursor of the past-alarms read is not one this read issued (→ 400). */
+export class AlarmCursorInvalidError extends Error {
+  readonly code = 'ALARM_CURSOR_INVALID' as const;
+  constructor() {
+    super('The past-alarms cursor is not valid.');
+    this.name = 'AlarmCursorInvalidError';
+  }
+}

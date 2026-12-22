@@ -6669,12 +6669,18 @@
       "pageMentioned": "<s>{actor}</s> ti ha menzionato in <s>{page}</s>",
       "pageReplied": "<s>{actor}</s> ha risposto a un thread in <s>{page}</s>",
       "productionCreditsExhausted": "I crediti della tua organizzazione sono sotto zero mentre {count, plural, one {<s>{apps}</s> è in produzione} other {<s>{apps}</s> sono in produzione}}",
-      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> non supera il controllo di integrità in produzione} other {<s>{repository}</s> si è arrestata in produzione}}"
+      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> non supera il controllo di integrità in produzione} other {<s>{repository}</s> si è arrestata in produzione}}",
+      "alarmStarted": "<s>{alarm}</s> è attivo",
+      "alarmReminded": "<s>{alarm}</s> è ancora attivo",
+      "alarmEnded": "<s>{alarm}</s> è terminato"
     },
     "excerpt": {
       "agentHibernatedByAdmin": "Un amministratore dell’organizzazione lo ha arrestato alle {time}. I suoi file vengono conservati; risveglialo da Agenti.",
       "productionCreditsExhausted": "Dal {date}, le app sempre attive si sospendono quando inattive",
-      "productionAppCrashed": "{reason} · {project}"
+      "productionAppCrashed": "{reason} · {project}",
+      "alarmStarted": "Dal {date}, {time}",
+      "alarmReminded": "Per {duration} · dal {date}, {time}",
+      "alarmEnded": "Durato {duration} · terminato il {date}, {time}"
     },
     "appsMore": "{count, plural, one {altra #} other {altre #}}"
   },
@@ -11835,7 +11841,9 @@
       "navJobs": "Job",
       "navCredentials": "Credenziali",
       "navStarters": "Starter",
-      "navFleetStatus": "Stato della flotta"
+      "navFleetStatus": "Stato della flotta",
+      "navAlarms": "Allarmi",
+      "alarmsFiring": "{count, plural, one {# allarme attivo} many {# allarmi attivi} other {# allarmi attivi}}"
     },
     "nav": {
       "overview": "Panoramica",
@@ -16109,6 +16117,138 @@
           "body": "La lettura degli account dei tenant non ha risposto, quindi nessun account è elencato: nulla di tutto ciò è zero. I pool qui sopra e il resto della pagina non sono interessati. Ricarica per riprovare."
         },
         "readOnly": "Sola lettura. Qui non si richiede alcun aumento: è il bootstrap dell’account tenant a richiederli."
+      }
+    },
+    "alarms": {
+      "eyebrow": "Operazioni · Allarmi",
+      "title": "Allarmi",
+      "subtitle": "Tutti gli allarmi operativi: quelli che la produzione lancia sul suo topic di allarmi e gli avvisi di capacità dei fornitori. Prima gli allarmi attivi, poi quelli passati. Sola lettura: qui nulla conferma, silenzia o modifica un allarme.",
+      "readAt": "Letto alle {time} UTC",
+      "summary": {
+        "firing": "{count} attivi",
+        "none": "Nessuno attivo",
+        "noRecord": "Nessuno registrato",
+        "unread": "Non letto"
+      },
+      "firing": {
+        "title": "Attivi ora",
+        "subtitle": "Gli amministratori ricevono un promemoria nella campanella delle notifiche ogni {hours} ore finché un allarme resta attivo."
+      },
+      "past": {
+        "title": "Allarmi passati",
+        "subtitle": "I più recenti per primi, in base a quando è finito ciascuno.",
+        "count": "{count} terminati"
+      },
+      "source": {
+        "production": "Allarme di produzione",
+        "capacity": "Capacità dei fornitori"
+      },
+      "status": {
+        "firing": "Attivo",
+        "ended": "Terminato"
+      },
+      "fact": {
+        "since": "Dal",
+        "lasting": "Dura da",
+        "reminded": "Ultimo promemoria",
+        "notReminded": "Nessun promemoria ancora",
+        "started": "Inizio",
+        "ended": "Fine",
+        "lasted": "Durata",
+        "name": "Nome dell’allarme",
+        "reason": "Motivo indicato"
+      },
+      "col": {
+        "alarm": "Allarme",
+        "status": "Stato",
+        "started": "Inizio (UTC)",
+        "ended": "Fine (UTC)",
+        "lasted": "Durata"
+      },
+      "duration": "{days, plural, one {# giorno} many {# giorni} other {# giorni}} {hours} h",
+      "durationHours": "{hours} h {minutes} min",
+      "durationMinutes": "{minutes} min",
+      "durationShort": "meno di 1 min",
+      "unknown": {
+        "badge": "Ancora senza testo in parole semplici",
+        "note": "Motir non ha ancora un testo in parole semplici per questo allarme, quindi viene mostrato come l’ha inviato la produzione. Il nome e il motivo qui sotto sono esattamente ciò che l’allarme ha detto."
+      },
+      "capacity": {
+        "title": "{model}: {limit} oltre la quota di avviso",
+        "meaning": "{provider} limita {limit} per {model}. Motir ne ha usati {observed} su {max} ({percent} %), oltre la quota di avviso del {share} %. Il lavoro successivo su questo modello può essere rallentato o rifiutato.",
+        "open": "Apri Capacità dei fornitori",
+        "limit": {
+          "max_concurrency": "concorrenza",
+          "rpm": "richieste al minuto",
+          "input_tpm": "token di input al minuto",
+          "output_tpm": "token di output al minuto",
+          "tpm": "token al minuto",
+          "tpd": "token al giorno"
+        }
+      },
+      "empty": {
+        "noneFiring": {
+          "title": "Nessun allarme è attivo",
+          "body": "L’ultimo allarme è finito il {date}, alle {time} UTC, dopo {duration}."
+        },
+        "noPast": {
+          "title": "Nessun allarme è ancora terminato",
+          "body": "Un allarme passa qui quando torna alla normalità."
+        },
+        "noRecord": {
+          "title": "Nessun allarme registrato",
+          "body": "Un allarme compare qui dal momento in cui la produzione lo lancia. Gli allarmi precedenti a questa pagina non sono elencati; sono arrivati agli amministratori solo via e-mail."
+        }
+      },
+      "error": {
+        "title": "Impossibile leggere gli allarmi",
+        "body": "Non viene elencato nulla, perché un elenco vuoto si leggerebbe come nessun allarme attivo. Riprova; se continua a fallire, leggi le e-mail degli allarmi e la bacheca Monitoraggio.",
+        "retry": "Riprova"
+      },
+      "paging": {
+        "showing": "Mostrati {shown} di {total} allarmi passati",
+        "more": "Mostra altri {count} meno recenti"
+      },
+      "loading": "Caricamento degli allarmi",
+      "known": {
+        "memory": {
+          "title": "{service} ha poca memoria",
+          "meaning": "I suoi task sono vicini al limite di memoria, quindi uno può essere terminato e riavviato. Controlla i deploy recenti e l’uso della memoria prima che succeda."
+        },
+        "cpu": {
+          "title": "{service} gira a CPU piena",
+          "meaning": "I suoi task hanno usato quasi tutta la CPU per diversi minuti di fila, quindi le richieste possono essere lente."
+        },
+        "steal": {
+          "title": "{service} perde CPU a favore dell’host",
+          "meaning": "La macchina sottostante gli sottrae tempo di CPU da cinque minuti di fila, il che può bloccare il lavoro. Di solito passa; se continua a tornare, sposta il task."
+        },
+        "eventLoopBlock": {
+          "title": "{service} si è bloccato per 2 secondi o più",
+          "meaning": "Il suo ciclo principale è rimasto bloccato abbastanza a lungo da trattenere ogni richiesta che stava servendo in quel momento."
+        },
+        "graphReadLatency": {
+          "title": "Le letture del grafo del codice sono lente",
+          "meaning": "La lettura del codice dal grafo ha superato i 300 millisecondi per il 5 % più lento delle letture in dieci minuti, quindi pianificatori e agenti aspettano di più il codice."
+        },
+        "graphMemory": {
+          "title": "Il grafo del codice usa molta memoria",
+          "meaning": "Una macchina del grafo resta sopra l’80 % della sua memoria da dieci minuti. Le letture possono iniziare a fallire se si riempie."
+        },
+        "pushWait": {
+          "title": "I push verso il grafo del codice aspettano troppo",
+          "meaning": "Un push verso un repository collegato ha atteso più del previsto nella coda del grafo del codice prima di essere indicizzato. Finché non si risolve, le letture del codice di quel repository possono rispondere da un commit più vecchio. Controlla i worker del grafo del codice e la coda."
+        }
+      },
+      "service": {
+        "web": "Web",
+        "worker": "Worker",
+        "relay": "Relay",
+        "aiConversation": "Conversazione IA",
+        "aiPlanning": "Pianificazione IA",
+        "gateway": "Gateway",
+        "gatewayRun": "Esecuzione del gateway",
+        "codegraph": "Grafo del codice"
       }
     }
   },

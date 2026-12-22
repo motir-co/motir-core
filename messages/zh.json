@@ -6669,12 +6669,18 @@
       "pageMentioned": "<s>{actor}</s> 在 <s>{page}</s> 中提到了你",
       "pageReplied": "<s>{actor}</s> 回复了 <s>{page}</s> 上的一个讨论",
       "productionCreditsExhausted": "{count, plural, other {<s>{apps}</s> 正在生产环境运行，但你组织的额度已低于零}}",
-      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> 在生产环境中未通过健康检查} other {<s>{repository}</s> 在生产环境中崩溃了}}"
+      "productionAppCrashed": "{event, select, health_check_failed {<s>{repository}</s> 在生产环境中未通过健康检查} other {<s>{repository}</s> 在生产环境中崩溃了}}",
+      "alarmStarted": "<s>{alarm}</s> 触发了",
+      "alarmReminded": "<s>{alarm}</s> 仍在触发",
+      "alarmEnded": "<s>{alarm}</s> 已结束"
     },
     "excerpt": {
       "agentHibernatedByAdmin": "组织管理员在 {time} 停止了它。它的文件已保留；可在智能体中将其唤醒。",
       "productionCreditsExhausted": "从 {date} 起，常开的应用将在空闲时暂停",
-      "productionAppCrashed": "{reason} · {project}"
+      "productionAppCrashed": "{reason} · {project}",
+      "alarmStarted": "开始于 {date} {time}",
+      "alarmReminded": "已持续 {duration} · 开始于 {date} {time}",
+      "alarmEnded": "持续了 {duration} · 结束于 {date} {time}"
     },
     "appsMore": "{count, plural, other {另外 # 个}}"
   },
@@ -11826,7 +11832,9 @@
       "navJobs": "任务",
       "navCredentials": "凭据",
       "navStarters": "启动模板",
-      "navFleetStatus": "集群状态"
+      "navFleetStatus": "集群状态",
+      "navAlarms": "告警",
+      "alarmsFiring": "{count, plural, other {# 个告警触发中}}"
     },
     "nav": {
       "overview": "总览",
@@ -16100,6 +16108,138 @@
           "body": "租户账户读取未响应，因此未列出任何账户——这些都不是零。上方的集群池和本页其他部分不受影响。请重新加载以重试。"
         },
         "readOnly": "只读。这里不会提交任何提升请求：每项提升均由租户账户引导提交。"
+      }
+    },
+    "alarms": {
+      "eyebrow": "运维 · 告警",
+      "title": "告警",
+      "subtitle": "所有运维告警：生产环境发到告警主题的告警，以及服务商容量告警。触发中的在前，已结束的在后。只读：这里不能确认、静音或修改告警。",
+      "readAt": "读取于 {time} UTC",
+      "summary": {
+        "firing": "{count} 个触发中",
+        "none": "无触发中的告警",
+        "noRecord": "暂无记录",
+        "unread": "未能读取"
+      },
+      "firing": {
+        "title": "触发中",
+        "subtitle": "告警持续期间，每 {hours} 小时会在通知铃铛里提醒管理员一次。"
+      },
+      "past": {
+        "title": "已结束的告警",
+        "subtitle": "按结束时间，最新的在前。",
+        "count": "已结束 {count} 个"
+      },
+      "source": {
+        "production": "生产告警",
+        "capacity": "服务商容量"
+      },
+      "status": {
+        "firing": "触发中",
+        "ended": "已结束"
+      },
+      "fact": {
+        "since": "开始于",
+        "lasting": "已持续",
+        "reminded": "上次提醒",
+        "notReminded": "尚未提醒",
+        "started": "开始",
+        "ended": "结束",
+        "lasted": "持续了",
+        "name": "告警名称",
+        "reason": "告警给出的原因"
+      },
+      "col": {
+        "alarm": "告警",
+        "status": "状态",
+        "started": "开始（UTC）",
+        "ended": "结束（UTC）",
+        "lasted": "持续时长"
+      },
+      "duration": "{days, plural, other {# 天}} {hours} 小时",
+      "durationHours": "{hours} 小时 {minutes} 分钟",
+      "durationMinutes": "{minutes} 分钟",
+      "durationShort": "不到 1 分钟",
+      "unknown": {
+        "badge": "暂无通俗说明",
+        "note": "Motir 还没有这个告警的通俗说明，因此按生产环境发出的原样显示。下面的名称和原因就是告警本身给出的内容。"
+      },
+      "capacity": {
+        "title": "{model}：{limit}超过告警比例",
+        "meaning": "{provider} 对 {model} 的{limit}设有上限。Motir 已用 {observed} / {max}（{percent} %），超过 {share} % 的告警比例。该模型上的后续工作可能变慢或被拒绝。",
+        "open": "打开服务商容量",
+        "limit": {
+          "max_concurrency": "并发数",
+          "rpm": "每分钟请求数",
+          "input_tpm": "每分钟输入 token 数",
+          "output_tpm": "每分钟输出 token 数",
+          "tpm": "每分钟 token 数",
+          "tpd": "每天 token 数"
+        }
+      },
+      "empty": {
+        "noneFiring": {
+          "title": "当前没有触发中的告警",
+          "body": "最近一次告警结束于 {date} {time} UTC，持续了 {duration}。"
+        },
+        "noPast": {
+          "title": "还没有已结束的告警",
+          "body": "告警恢复正常后会移到这里。"
+        },
+        "noRecord": {
+          "title": "尚无告警记录",
+          "body": "告警从生产环境发出的那一刻起就会出现在这里。本页面上线之前的告警不会列出；它们只通过邮件发给了管理员。"
+        }
+      },
+      "error": {
+        "title": "无法读取告警",
+        "body": "没有列出任何内容，因为空列表会被理解为没有告警触发。请重试；若仍然失败，请查看告警邮件和“监控”面板。",
+        "retry": "重试"
+      },
+      "paging": {
+        "showing": "显示 {total} 个已结束告警中的 {shown} 个",
+        "more": "显示更早的 {count} 个"
+      },
+      "loading": "正在加载告警",
+      "known": {
+        "memory": {
+          "title": "{service} 内存不足",
+          "meaning": "它的任务接近内存上限，其中一个可能被终止并重启。请在此之前检查最近的部署和内存使用。"
+        },
+        "cpu": {
+          "title": "{service} CPU 已满负荷",
+          "meaning": "它的任务连续数分钟几乎用满了 CPU，请求可能变慢。"
+        },
+        "steal": {
+          "title": "{service} 的 CPU 被宿主机占用",
+          "meaning": "它所在的机器连续五分钟占用其 CPU 时间，可能导致工作卡住。通常会自行恢复；若反复出现，请迁移任务。"
+        },
+        "eventLoopBlock": {
+          "title": "{service} 卡住了 2 秒以上",
+          "meaning": "它的主循环被阻塞了足够久，当时正在处理的所有请求都被拖住。"
+        },
+        "graphReadLatency": {
+          "title": "代码图谱读取变慢",
+          "meaning": "过去十分钟里，最慢的 5 % 代码图谱读取耗时超过 300 毫秒，规划器和智能体读取代码需要等更久。"
+        },
+        "graphMemory": {
+          "title": "代码图谱占用大量内存",
+          "meaning": "一台图谱机器的内存使用率已连续十分钟高于 80 %。内存用满后，读取可能开始失败。"
+        },
+        "pushWait": {
+          "title": "代码图谱的推送等待过久",
+          "meaning": "已连接仓库的一次推送在代码图谱队列里等待的时间超过预期，尚未被索引。在恢复之前，对该仓库代码的读取可能返回较旧提交的内容。请检查代码图谱的工作进程和队列。"
+        }
+      },
+      "service": {
+        "web": "Web",
+        "worker": "Worker",
+        "relay": "Relay",
+        "aiConversation": "AI 对话",
+        "aiPlanning": "AI 规划",
+        "gateway": "网关",
+        "gatewayRun": "网关运行",
+        "codegraph": "代码图谱"
       }
     }
   },

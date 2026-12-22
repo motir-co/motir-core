@@ -503,6 +503,11 @@ export const SPEC_COST_SECONDS: Readonly<Record<string, number>> = {
   // shape (`admin-ideas-smoke.spec.ts`, above), rounded UP for the same reason.
   // RE-MEASURE from the first green bulk artifact that includes it.
   'admin-jobs-columns.spec.ts': 4.0,
+  // MOTIR-13116 — the alarms page and the bell: two sign-ups, a handful of page
+  // loads and a drawer open. ESTIMATED from its nearest neighbour by shape
+  // (`admin-jobs-columns.spec.ts`, above), doubled for the second sign-up and
+  // rounded UP. RE-MEASURE from the first green bulk artifact that includes it.
+  'admin-alarms.spec.ts': 9.0,
   'app-role-surfaces.spec.ts': 1.3,
   'ai-callout-gate.spec.ts': 1.9,
   // MOTIR-12518 — the AI planning save bar stays on the window's foot: one

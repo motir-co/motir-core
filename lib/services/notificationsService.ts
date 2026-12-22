@@ -14,6 +14,8 @@ import type {
   UnreadCountDTO,
 } from '@/lib/dto/notifications';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
+import { toPlatformAlarmNotificationWireDTO } from '@/lib/mappers/platformAlarmMappers';
+import { platformAlarmReadService } from '@/lib/services/platformAlarmReadService';
 
 // Notifications service (Story 5.7 · Subtask 5.7.4) — the READ + mark-state
 // API the bell/drawer (5.7.5) calls, over the 5.7.2 repository. Owns the
@@ -118,6 +120,53 @@ function totalUnread(byCategory: UnreadByCategoryDTO): number {
   return byCategory.direct + byCategory.watching;
 }
 
+/**
+ * Fold a platform staff member's ALARM notifications into a feed window
+ * (MOTIR-13116). They live in their own table, with no workspace, so they are read
+ * outside the workspace transaction, for the user the app is acting as, on fresh
+ * standing: a person who is not staff gets the window untouched and sees no alarm.
+ *
+ * Their unread count joins `unreadCount` and the Direct tab's count; the rows
+ * themselves ride on the first window of the Direct tab only (they are always
+ * Direct, and sit above the ordinary rows).
+ */
+async function withAlarmNotifications(
+  page: NotificationsPageDTO,
+  options: ListNotificationsOptions,
+  ctx: ServiceContext,
+): Promise<NotificationsPageDTO> {
+  const alarms = await platformAlarmReadService.bellFor(ctx.userId);
+  if (alarms === null) return page;
+  const withCounts: NotificationsPageDTO = {
+    ...page,
+    unreadCount: page.unreadCount + alarms.unreadCount,
+    unreadByCategory: {
+      ...page.unreadByCategory,
+      direct: page.unreadByCategory.direct + alarms.unreadCount,
+    },
+  };
+  const showsRows = !options.cursor && options.category !== 'watching';
+  return showsRows
+    ? { ...withCounts, alarms: alarms.notifications.map(toPlatformAlarmNotificationWireDTO) }
+    : withCounts;
+}
+
+/** A mutation's counts with the caller's unread alarm notifications added (MOTIR-13116). */
+async function withAlarmUnread<
+  T extends { unreadCount: number; unreadByCategory: UnreadByCategoryDTO },
+>(result: T, ctx: ServiceContext): Promise<T> {
+  const alarmUnread = await platformAlarmReadService.bellUnreadCountFor(ctx.userId);
+  if (!alarmUnread) return result;
+  return {
+    ...result,
+    unreadCount: result.unreadCount + alarmUnread,
+    unreadByCategory: {
+      ...result.unreadByCategory,
+      direct: result.unreadByCategory.direct + alarmUnread,
+    },
+  };
+}
+
 export const notificationsService = {
   /**
    * One cursor-paged window of the caller's feed (take 20), with the total +
@@ -130,7 +179,7 @@ export const notificationsService = {
     options: ListNotificationsOptions,
     ctx: ServiceContext,
   ): Promise<NotificationsPageDTO> {
-    return withWorkspaceContext(ctx, async (tx) => {
+    const page = await withWorkspaceContext(ctx, async (tx) => {
       // Entry is honoured at READ time (MOTIR-6549): a project the reader can no
       // longer enter drops out of the feed and the counts at once, and comes back
       // if they are let in again — nothing is deleted.
@@ -170,6 +219,7 @@ export const notificationsService = {
         nextCursor: hasMore ? (rows[rows.length - 1]?.id ?? null) : null,
       };
     });
+    return withAlarmNotifications(page, options, ctx);
   },
 
   /**
@@ -178,7 +228,7 @@ export const notificationsService = {
    * an interval), never a row fetch.
    */
   async getUnreadCount(ctx: ServiceContext): Promise<UnreadCountDTO> {
-    return withWorkspaceContext(ctx, async (tx) => {
+    const { unreadCount } = await withWorkspaceContext(ctx, async (tx) => {
       const unreadCount = await notificationRepository.countUnreadByRecipient(
         ctx.userId,
         { enterableProjectIds: await enterableProjectIds(ctx, tx) },
@@ -186,6 +236,9 @@ export const notificationsService = {
       );
       return { unreadCount };
     });
+    // A platform staff member's unread alarms count once each (MOTIR-13116).
+    const alarmUnread = await platformAlarmReadService.bellUnreadCountFor(ctx.userId);
+    return { unreadCount: unreadCount + (alarmUnread ?? 0) };
   },
 
   /**
@@ -196,7 +249,7 @@ export const notificationsService = {
    * user, or lives in another workspace reads as 404 (finding #44).
    */
   async markRead(notificationId: string, ctx: ServiceContext): Promise<MarkReadResultDTO> {
-    return withWorkspaceContext(ctx, async (tx) => {
+    const result = await withWorkspaceContext(ctx, async (tx) => {
       const existing = await notificationRepository.findById(notificationId, tx);
       if (
         !existing ||
@@ -223,6 +276,7 @@ export const notificationsService = {
         unreadByCategory: byCategory,
       };
     });
+    return withAlarmUnread(result, ctx);
   },
 
   /**
@@ -232,10 +286,13 @@ export const notificationsService = {
    * update-from-the-response reason.
    */
   async markAllRead(ctx: ServiceContext): Promise<MarkAllReadResultDTO> {
-    return withWorkspaceContext(ctx, async (tx) => {
+    const result = await withWorkspaceContext(ctx, async (tx) => {
       await notificationRepository.markAllReadByRecipient(ctx.userId, new Date(), tx);
       const byCategory = await unreadByCategory(ctx.userId, tx, await enterableProjectIds(ctx, tx));
       return { unreadCount: totalUnread(byCategory), unreadByCategory: byCategory };
     });
+    // "Mark all as read" clears a staff member's alarm notifications too.
+    await platformAlarmReadService.markBellRead(ctx.userId, null);
+    return result;
   },
 };
