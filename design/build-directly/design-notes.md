@@ -508,13 +508,13 @@ Dated 2026-12-21. Nothing else of the three published designs is redrawn or chan
 
 Read December 2026. Lovable's dashboard documentation, [Dashboard overview](https://docs.lovable.dev/introduction/dashboard-overview), records that a project's own menu carries a **Settings** action that opens Project settings, and that project access is managed from a **Share** control in the top bar of the project rather than inside the running app. **Takes it:** the app's management lives in a project-level settings surface, not inside the running app's page. **Leaves it:** access is not a top-bar control here; its place is on the surface beside the other app controls. The documentation says nothing about a credit meter or an expiry on that surface, so those two follow the product rules of § 1 and the earlier design of this area, not a reference.
 
-## 17. The change conversation and the access setting on the app's own surface
+## 17. The change conversation on the build page, and the access setting on the app's own surface
 
-Asset: [`build-directly-change-and-access.mock.html`](./build-directly-change-and-access.mock.html), a new mock (34 panels: 1 to 28 in English, 29 to 34 in Chinese; cited below as **Panel N**), rendered with `renderMock` from the shipped parts (`Button`, `Pill`, `Spinner`, `ErrorState`) on the default axes (`warm-editorial` · `motir` · `motir`, light). It is a new surface drawn inside the app's own surface of § 16, not a delta of nothing, and it redraws none of the design system's primitives.
+Asset: [`build-directly-change-and-access.mock.html`](./build-directly-change-and-access.mock.html), a new mock (34 panels: 1 to 28 in English, 29 to 34 in Chinese; cited below as **Panel N**), rendered with `renderMock` from the shipped parts (`Button`, `Pill`, `Spinner`, `ErrorState`) on the default axes (`warm-editorial` · `motir` · `motir`, light). It adds a tab to the build page's side rail and fills a place of the app's own surface of § 16; it is not a delta of nothing and redraws none of the design system's primitives.
 
-**The change in one line.** The two things a person does to change or share an app, asking Motir for a change and choosing who can open it, are drawn on the app's own surface in the project, and never on the built app's page. Asking for a change is a **conversation**: Motir can ask questions back before anything is written.
+**The change in one line.** Asking Motir for a change is drawn on the **build page**, as a tab of its side rail beside the running app and the build progress, on the same screen. Choosing who can open the app is drawn in the **Access place** of the app's own surface in project settings. Neither is drawn on the built app's page. Asking for a change is a **conversation**: Motir can ask questions back before anything is written.
 
-**Placement.** § 16 draws the Structure-panel place and the Switch-to-plan place and leaves them empty; this section does not redraw them. It adds the **Change-conversation place** as a fourth place and fills it, and fills the **Access place** of § 16.3. Positions (Panel 1), reading order: the Structure-panel place (main column, first row), the Switch-to-plan place (side column, first row), the **Change-conversation place** (main column, second row) and the **Access place** (side column, second row). At a narrow width the four stack in that order (Panel 27). The app's surface header (App label, Credit block, Expiry block) belongs to § 16 and is not redrawn. Nothing of either surface appears on the built app's page.
+**Placement.** The build page is the page of the first build's progress (§ 4) and of the running app after it. Its side rail now has two tabs, **Progress** (the stage list and activity of § 4, unchanged) and **Changes** (the **Change conversation**); the running app takes the rest of the width (Panels 1, 9 and 28). There is no Change-conversation place on the app's own surface, and no part of the conversation is drawn in project settings. The app's own surface keeps the places of § 16.3: the Structure-panel place and the Switch-to-plan place stay empty and are not redrawn, and the **Access place** (side column, second row) is filled by the Access setting (Panel 1). Below the wide layout the side rail drops under the running app and the places stack: structure, switch, access (Panel 27). The app's surface header (App label, Credit block, Expiry block) belongs to § 16 and is not redrawn.
 
 ### 17.1 What it composes, and what it reuses
 
@@ -526,22 +526,22 @@ Asset: [`build-directly-change-and-access.mock.html`](./build-directly-change-an
 
 ### 17.2 Elements (each named once)
 
-| Element                       | What it is                                                                                   | Panels            |
-| ----------------------------- | -------------------------------------------------------------------------------------------- | ----------------- |
-| **Change conversation**       | The thread, the composer, the history, in the Change-conversation place; a labelled live log | 1 to 21, 27 to 33 |
-| **Change composer**           | A labelled multiline field with Send; Send is off when empty and until the reply settles     | 2 to 7, 15, 18    |
-| **Starter prompts**           | Up to three outcome-phrased chips that fill the composer                                     | 2                 |
-| **Clarifying question**       | A Motir turn of plain-language questions; nothing is written; the composer stays enabled     | 5, 6, 27, 29      |
-| **Suggested answer**          | A real button under a question that answers it in one press                                  | 5, 6, 27, 29      |
-| **Change summary**            | A Motir turn that states the change in a sentence or two, with the Confirm-and-write control | 7, 8 to 13, 30    |
-| **Confirm-and-write control** | The primary button that starts the run; the composer stays open                              | 7, 30             |
-| **Change run status**         | The stage list of the run after the confirm, with its pill and banner                        | 8 to 13, 31       |
-| **Change history**            | One row per request: who, what, when, outcome, credit cost; Show more                        | 18, 21, 33        |
-| **Change-scope refusal**      | A Motir turn that says plainly what lies outside a direct change and offers the way on       | 16, 17, 32        |
-| **Read-only notice**          | The note beside a disabled composer saying who can ask for changes                           | 18, 32            |
-| **Access setting**            | The two-option control (Members only, Public)                                                | 22 to 26, 34      |
-| **Access badge**              | The pill that reads the stored value as text                                                 | 22 to 26, 34      |
-| **Make-public confirmation**  | The alert dialog that opens on choosing Public                                               | 26, 27, 34        |
+| Element                       | What it is                                                                                                          | Panels            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| **Change conversation**       | The thread, the composer and the history, in the **Changes** tab of the build page's side rail; a labelled live log | 1 to 21, 27 to 33 |
+| **Change composer**           | A labelled multiline field with Send; Send is off when empty and until the reply settles                            | 2 to 7, 15, 18    |
+| **Starter prompts**           | Up to three outcome-phrased chips that fill the composer                                                            | 2                 |
+| **Clarifying question**       | A Motir turn of plain-language questions; nothing is written; the composer stays enabled                            | 5, 6, 27, 29      |
+| **Suggested answer**          | A real button under a question that answers it in one press                                                         | 5, 6, 27, 29      |
+| **Change summary**            | A Motir turn that states the change in a sentence or two, with the Confirm-and-write control                        | 7, 8 to 13, 30    |
+| **Confirm-and-write control** | The primary button that starts the run; the composer stays open                                                     | 7, 30             |
+| **Change run status**         | The stage list of the run after the confirm, with its pill and banner                                               | 8 to 13, 31       |
+| **Change history**            | One row per request: who, what, when, outcome, credit cost; Show more                                               | 18, 21, 33        |
+| **Change-scope refusal**      | A Motir turn that says plainly what lies outside a direct change and offers the way on                              | 16, 17, 32        |
+| **Read-only notice**          | The note beside a disabled composer saying who can ask for changes                                                  | 18, 32            |
+| **Access setting**            | The two-option control (Members only, Public)                                                                       | 22 to 26, 34      |
+| **Access badge**              | The pill that reads the stored value as text                                                                        | 22 to 26, 34      |
+| **Make-public confirmation**  | The alert dialog that opens on choosing Public                                                                      | 26, 27, 34        |
 
 ### 17.3 Surface by state
 
@@ -574,13 +574,13 @@ Every state of the brief has a panel; no cell is blank.
 
 ### 17.4 The one difference between the project kinds
 
-Both surfaces answer the same in a build-directly project and in a regular project. The **Change-scope refusal** differs in one thing, where it sends the person: in a build-directly project to the **Switch-to-plan place** on this same surface (Panel 16), whose control and switch are drawn and built elsewhere; in a regular project to the project's ordinary planning entry, opened with the change text filled in (Panel 17). In a regular project the copy does not say the app came from an idea or was built directly.
+Both surfaces answer the same in a build-directly project and in a regular project. The **Change-scope refusal** differs in one thing, where it sends the person: in a build-directly project to the **Switch-to-plan place** on the app's own surface (Panel 16), whose control and switch are drawn and built elsewhere; in a regular project to the project's ordinary planning entry, opened with the change text filled in (Panel 17). In a regular project the copy does not say the app came from an idea or was built directly.
 
 ### 17.5 Copy (en and zh)
 
 | Element                             | en                                                                                                                                                                   | zh                                                                                                                  |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Place names                         | Change-conversation place · Access place                                                                                                                             | 修改对话位 · 访问设置位                                                                                             |
+| Tab names · place name              | Progress · Changes · Access place                                                                                                                                    | 进度 · 修改 · 访问设置位                                                                                            |
 | Conversation title                  | Change this app                                                                                                                                                      | 修改这个应用                                                                                                        |
 | Opening line                        | Tell me what you want to change in the app. I will ask if I need to know more, and I write nothing until you confirm.                                                | 告诉我你想修改应用的什么。需要时我会追问，在你确认之前我不会写入任何内容。                                          |
 | Composer label · placeholder · Send | Describe the change · Describe the change in your own words · Send                                                                                                   | 描述这次修改 · 用你自己的话描述这次修改 · 发送                                                                      |
@@ -611,7 +611,7 @@ The setting is the application's access column with its two closed values, `memb
 
 ### 17.7 Token roles
 
-Every colour is an `--el-*` token and every shape an element-semantic shape token. Conversation: Motir turn `--el-card` with `--el-border`, your turn `--el-surface`, avatar fill `--el-accent` with `--el-accent-text`; captions and sub-labels `--el-text-secondary` (never muted or faint on a surface). Run banners: stalled `--el-tint-yellow`, failed `--el-tint-rose`, stopped and refused for credit `--el-tint-peach`, already running `--el-tint-sky`, scope refusal `--el-tint-lavender`, all with `--el-text-strong`. Stage markers: done `--el-tint-mint`, failed `--el-tint-rose`, stopped `--el-tint-peach`, active ring `--el-accent`. Place cards: `--el-card`, `--el-border`, `--shadow-card`, `--radius-card`. Access badge: `Pill` `severity="info"` for Members only and `severity="warning"` for Public. Dialog: `--radius-modal`, `--shadow-modal`.
+Every colour is an `--el-*` token and every shape an element-semantic shape token. Conversation: Motir turn `--el-card` with `--el-border`, your turn `--el-surface`, avatar fill `--el-accent` with `--el-accent-text`; captions and sub-labels `--el-text-secondary` (never muted or faint on a surface). Run banners: stalled `--el-tint-yellow`, failed `--el-tint-rose`, stopped and refused for credit `--el-tint-peach`, already running `--el-tint-sky`, scope refusal `--el-tint-lavender`, all with `--el-text-strong`. Stage markers: done `--el-tint-mint`, failed `--el-tint-rose`, stopped `--el-tint-peach`, active ring `--el-accent`. Side rail and Access place: `--el-card`, `--el-border`, `--shadow-card`, `--radius-card`; the selected tab `--el-surface` with `--el-text` and the focus ring. Access badge: `Pill` `severity="info"` for Members only and `severity="warning"` for Public. Dialog: `--radius-modal`, `--shadow-modal`.
 
 ### 17.8 Accessibility contract
 
@@ -621,17 +621,18 @@ Every colour is an `--el-*` token and every shape an element-semantic shape toke
 - Stage markers carry state by shape and text, never colour alone; the active stage has `aria-current="step"`.
 - The Access setting is a `radiogroup`; the Access badge reads as text and never colour alone.
 - The Make-public confirmation is an `alertdialog` that traps focus; Escape cancels.
+- The side rail's tabs are a `tablist` and the selected tab has `aria-selected`.
 - Focus is visible (the shipped focus ring). Nothing animates under `prefers-reduced-motion`; the spinner is the static ring.
 
 ### 17.9 What this section supersedes
 
 Dated 2026-12-21.
 
-| Published statement                                                                                                            | Where                                                            | Replaced by                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Change request panel and the Access setting drawn in the built app's page's reserved slots, with a one-shot change request | An earlier version of this design card's own body, and § 6 slots | The **Change conversation** and the **Access setting** on the app's own surface (this section); a change is a conversation, not a one-shot request |
-| "The conversation for changing the app lives on the build page, not on this surface, and is not drawn here"                    | § 16, opening paragraph and § 16.3                               | The conversation is drawn on the app's own surface, in the Change-conversation place (17 above). The three places of § 16.3 are four               |
-| The Access place as an empty region                                                                                            | § 16.3                                                           | The Access place is filled by the Access setting, its badge and the Make-public confirmation                                                       |
+| Published statement                                                                                                            | Where                                                            | Replaced by                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Change request panel and the Access setting drawn in the built app's page's reserved slots, with a one-shot change request | An earlier version of this design card's own body, and § 6 slots | The **Change conversation** on the build page and the **Access setting** on the app's own surface (this section); a change is a conversation, not a one-shot request                     |
+| "The conversation for changing the app lives on the build page, not on this surface, and is not drawn here"                    | § 16, opening paragraph and § 16.3                               | Confirmed and given its design here: the conversation is the **Changes** tab of the build page's side rail. No Change-conversation place is drawn; the three places of § 16.3 stay three |
+| The Access place as an empty region                                                                                            | § 16.3                                                           | The Access place is filled by the Access setting, its badge and the Make-public confirmation                                                                                             |
 
 Nothing else of the published designs is redrawn or changed.
 
