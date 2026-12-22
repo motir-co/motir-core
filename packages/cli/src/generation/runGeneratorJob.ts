@@ -4,15 +4,15 @@
 // report). It stores nothing: the job's report route appends the stage events and
 // its settle writes the manifest and the terminal state.
 
-import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DomainDesignError, type DomainDesignResult } from './domainDesignErrors.js';
 import { designDomain } from './domainDesign.js';
 import { GenerationRulesLoadError, GenerationRulesRefusalError } from './errors.js';
 import type { GeneratorInputs } from './generatorInputs.js';
 import type { GeneratorReporter, ReportAnswer } from './generatorReporter.js';
 import { loadGenerationRules, type LoadedGenerationRules } from './loadGenerationRules.js';
+import { runRepoClones } from '../repoClone.js';
 import { GenerationWriteError } from './write/errors.js';
 import { writeDomainCode, type WriteDomainCodeResult } from './write/writeDomainCode.js';
 
@@ -32,27 +32,34 @@ export interface GeneratorDeps {
   log?: (line: string) => void;
 }
 
-/** `git clone` of the repository over HTTPS, through the run's own credential helper. */
+/**
+ * `git clone` of the repository over HTTPS, through the run's own credential helper.
+ * It goes through `runRepoClones`, the CLI's one clone implementation (full clone, never
+ * into an existing path, git's own message kept), rather than a second `git clone` site.
+ */
 export function cloneRepository(
   repository: string,
   directory: string,
   remoteBase = 'https://github.com',
 ): void {
-  try {
-    execFileSync('git', ['clone', '--quiet', `${remoteBase}/${repository}.git`, directory], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      encoding: 'utf8',
-    });
-  } catch (error) {
-    const first = String((error as { stderr: unknown }).stderr)
-      .trim()
-      .split('\n')[0];
-    throw new GenerationWriteError(
-      'repository_unreadable',
-      `The repository cannot be cloned: ${first}`,
-      { cause: error },
-    );
-  }
+  const cloneUrl = `${remoteBase}/${repository}.git`;
+  const [outcome] = runRepoClones(dirname(directory), [
+    {
+      kind: 'clone',
+      label: repository,
+      state: 'established',
+      archived: false,
+      path: directory,
+      source: 'convention',
+      cloneUrl,
+    },
+  ]);
+  if (outcome!.status === 'cloned') return;
+  const first = (outcome!.gitMessage ?? '').trim().split('\n')[0];
+  throw new GenerationWriteError(
+    'repository_unreadable',
+    `The repository cannot be cloned: ${first}`,
+  );
 }
 
 /** The plain-language reason of a failure the run knows how to name. */
