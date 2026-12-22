@@ -54,6 +54,8 @@ import type { JobServices } from './services';
 //   step  index-handoff-v1      mint the URL at the head and hand off: ONE memo,
 //                               holding only `{ jobId, commitSha, handedAt }`
 //         ONE status read per pass, then settle or defer
+//   step  index-baseline-v1     the commit already indexed when the handoff was made,
+//                               read off the FIRST pass's status (MOTIR-13145)
 //   step  cancel-offboarding    on the published arm only
 //
 // ⚠️ ONLY THE SIDE EFFECT IS CHECKPOINTED, NEVER THE WAIT
@@ -314,7 +316,18 @@ export async function runIndexHandoffSteps(
     coreOrganizationId: target.organizationId,
     repoRef: target.repoRef,
   });
-  const settled = settledOutcome(status, handed);
+  // ⚠️ WHAT WAS ALREADY INDEXED WHEN THE PUSH WAS HANDED (MOTIR-13145). A re-publish
+  // of that same commit — a compaction — is published "after the handoff" without being
+  // a newer commit, so {@link settledOutcome} must know which commit is the old one. A
+  // resume watch made no handoff of its own and has none.
+  const baseline =
+    resume !== undefined
+      ? null
+      : await ctx.step.run('index-baseline-v1', () => baselineOf(status, handed));
+  const settled = settledOutcome(status, {
+    ...handed,
+    ...(baseline?.known ? { indexedAtHandoff: baseline.commit } : {}),
+  });
 
   if (settled.kind === 'published' || settled.kind === 'superseded') {
     // ⚠️ THE STAMP IS WHAT WAS PUBLISHED. A superseded handoff's own commit never
@@ -348,6 +361,32 @@ export async function runIndexHandoffSteps(
   }
 
   return waitOrTimeOut(target.repoRef, handed, status);
+}
+
+/** The baseline step's memo: the commit indexed when the handoff was made. */
+export interface IndexBaselineMemo {
+  /** False when the first status already shows a publish after the handoff, so the
+   *  indexed commit it names may be the handed push's overtaker rather than the old one. */
+  known: boolean;
+  commit: string | null;
+}
+
+/**
+ * The commit the repository was indexed at when this run handed off, read off the
+ * status of the run's first pass, a few seconds after the handoff.
+ *
+ * ⚠️ IT IS KNOWN ONLY WHEN THAT COMMIT WAS PUBLISHED BEFORE THE HANDOFF. One published
+ * after it may be a newer commit that overtook the handed push, and recording it as the
+ * baseline would keep the run waiting for a commit that never comes. Unknown falls back
+ * to the rule without a baseline.
+ */
+function baselineOf(status: CodeGraphIndexStatus, handed: IndexHandoffMemo): IndexBaselineMemo {
+  const indexed = status.indexedCommit;
+  if (indexed === null) return { known: true, commit: null };
+  if (Date.parse(indexed.publishedAt) > Date.parse(handed.handedAt)) {
+    return { known: false, commit: null };
+  }
+  return { known: true, commit: indexed.commit };
 }
 
 /** The pending arm: give the run back for another read, or end it when the handoff is
@@ -572,10 +611,20 @@ type SettledOutcome =
  * may still hide the handed push queued behind it; settling on the newer published
  * head is then at worst a stamp one push early, which the push's own publish or the
  * drift sweep moves on — never a run that cannot end.
+ *
+ * ⚠️ A NEWER COMMIT IS NOT A LATER `publishedAt` (MOTIR-13145). Compaction re-publishes
+ * the commit that was ALREADY indexed as a new base layer, with a new `publishedAt`.
+ * Settling on it stamped a commit that was not new, ended the run `indexed: true` and
+ * left the handed push queued with no run to finish it. The commit indexed when the push
+ * was handed off ({@link IndexBaselineMemo}) is never what supersedes it; the run keeps
+ * waiting, and settles `published` when its own commit publishes.
  */
 export function settledOutcome(
   status: CodeGraphIndexStatus,
-  handed: Pick<IndexHandoffMemo, 'commitSha' | 'handedAt'>,
+  handed: Pick<IndexHandoffMemo, 'commitSha' | 'handedAt'> & {
+    /** The commit indexed when the handoff was made: null for none, undefined for unknown. */
+    indexedAtHandoff?: string | null;
+  },
 ): SettledOutcome {
   const handedCommit = handed.commitSha;
   if (status.indexedCommit?.commit === handedCommit) return { kind: 'published' };
@@ -599,7 +648,8 @@ export function settledOutcome(
   if (
     indexingJobOf(status) === null &&
     published !== null &&
-    Date.parse(published.publishedAt) > Date.parse(handed.handedAt)
+    Date.parse(published.publishedAt) > Date.parse(handed.handedAt) &&
+    published.commit !== handed.indexedAtHandoff
   ) {
     return { kind: 'superseded', publishedCommit: published.commit };
   }
