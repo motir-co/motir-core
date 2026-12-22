@@ -8,9 +8,11 @@ import { GithubMark } from '@/components/icons/GithubMark';
 import { GitlabMark } from '@/components/icons/GitlabMark';
 import { formatCodeTime } from './formatCodeTime';
 import { FirstIndexBlock, FirstIndexRefresher } from './FirstIndexBlock';
+import { PreciseSkipLine } from './PreciseSkipLine';
 import type {
   CodeContextRepoDTO,
   CodeFirstIndexesDTO,
+  CodePreciseSkipsDTO,
   CodeSearchIndexDTO,
   CodeSearchIndexesDTO,
   CodeSearchIndexFailureDTO,
@@ -210,6 +212,8 @@ export async function CodeRepositories({
   searchIndexes,
   firstIndexes = {},
   canResume = false,
+  preciseSkips = {},
+  canManage = false,
 }: {
   repos: CodeContextRepoDTO[];
   /**
@@ -224,6 +228,13 @@ export async function CodeRepositories({
   firstIndexes?: CodeFirstIndexesDTO;
   /** True when the reader holds `repository:manage`, so a failed block offers Resume (§19.5). */
   canResume?: boolean;
+  /**
+   * Each repository's precise-reading line, by `repoRef` (MOTIR-13140, §20). A ref
+   * absent from the map, or `null`, draws no line.
+   */
+  preciseSkips?: CodePreciseSkipsDTO;
+  /** True when the reader holds `repository:manage`, so the line's dialog edits (§20.5). */
+  canManage?: boolean;
 }) {
   const t = await getTranslations('code.repositories');
   const locale = await getLocale();
@@ -264,6 +275,9 @@ export async function CodeRepositories({
           // §19.3: while the first-index block shows, the search line is not drawn —
           // building search is the block's last step, so it would say it twice.
           const search = first === null ? (searchIndexes[repo.repoRef] ?? null) : null;
+          // §20.7: not drawn while the first-index block shows — nothing has been read
+          // precisely yet, so the line would count zero projects of nothing.
+          const preciseSkip = first === null ? (preciseSkips[repo.repoRef] ?? null) : null;
           return (
             <li
               key={repo.repoRef}
@@ -325,6 +339,12 @@ export async function CodeRepositories({
                   it runs or after it failed, in the search line's place. */}
               {first !== null ? (
                 <FirstIndexBlock repoRef={repo.repoRef} view={first} canResume={canResume} />
+              ) : null}
+
+              {/* §20.7: the precise-reading line is the row's LAST child, after the
+                  search line, full width. */}
+              {preciseSkip !== null ? (
+                <PreciseSkipLine repoRef={repo.repoRef} view={preciseSkip} canManage={canManage} />
               ) : null}
             </li>
           );

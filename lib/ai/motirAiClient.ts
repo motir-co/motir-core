@@ -2001,6 +2001,46 @@ export interface CodeGraphIndexStatus {
    * every surface read the status before the member existed.
    */
   firstIndex: CodeGraphFirstIndex | null;
+  /**
+   * The precise-skip facts (motir-ai MOTIR-13186): which folder names precise runs
+   * skip and what the latest indexed commit did with them. Null when the member is
+   * absent (a motir-ai deployed before it, or no mapping for the repository).
+   */
+  preciseSkip: CodeGraphPreciseSkip | null;
+}
+
+/** A root precise reading left out because it lies in a skipped folder. */
+export interface CodeGraphPreciseSkipRoot {
+  root: string;
+  folder: string;
+}
+
+/** A project root whose precise run finished, and the indexer that read it. */
+export interface CodeGraphPreciseReadRoot {
+  root: string;
+  indexer: string;
+}
+
+/** The latest failed precise run at the latest commit (always null today, per the contract). */
+export interface CodeGraphPreciseFailedRun {
+  root: string;
+  indexer: string;
+  reason: string;
+  message: string;
+  failedAt: string;
+}
+
+/** `preciseSkip` on GET /v1/code-graph/index-status (motir-ai MOTIR-13186). */
+export interface CodeGraphPreciseSkip {
+  folders: { defaults: string[]; stopped: string[]; added: string[] };
+  latestCommit: {
+    sha: string;
+    skipped: CodeGraphPreciseSkipRoot[];
+    read: CodeGraphPreciseReadRoot[];
+  } | null;
+  failedRun: CodeGraphPreciseFailedRun | null;
+  /** Whether an indexer engaged with a language of the repository; null while nothing is indexed. */
+  covered: boolean | null;
 }
 
 const INDEX_STATUS_ROUTE = 'GET /v1/code-graph/index-status';
@@ -2214,7 +2254,189 @@ export async function readCodeGraphIndexStatus(input: {
       failedAt: isStr,
     }),
     firstIndex: firstIndexOf(record['firstIndex']),
+    preciseSkip: preciseSkipOf(record['preciseSkip']),
   };
+}
+
+/** A member list of `{ [key]: string }` objects, each field checked. */
+function rootList<T extends object>(
+  value: unknown,
+  field: string,
+  keys: readonly (keyof T & string)[],
+): T[] {
+  if (!Array.isArray(value)) throw malformedStatus(field);
+  return value.map((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw malformedStatus(field);
+    const record = entry as Record<string, unknown>;
+    for (const key of keys) {
+      if (!isStr(record[key])) throw malformedStatus(`${field}.${key}`);
+    }
+    return Object.fromEntries(keys.map((key) => [key, record[key]])) as T;
+  });
+}
+
+/**
+ * `preciseSkip` (motir-ai MOTIR-13186): absent or null reads null (a motir-ai deployed
+ * before the member); present, it must be the contracted shape or the answer is
+ * malformed, never coerced.
+ */
+export function preciseSkipOf(value: unknown): CodeGraphPreciseSkip | null {
+  if (value === null || value === undefined) return null;
+  const field = 'preciseSkip';
+  if (typeof value !== 'object' || Array.isArray(value)) throw malformedStatus(field);
+  const record = value as Record<string, unknown>;
+  const folders = record['folders'];
+  if (!folders || typeof folders !== 'object' || Array.isArray(folders)) {
+    throw malformedStatus(`${field}.folders`);
+  }
+  const lists = folders as Record<string, unknown>;
+  for (const key of ['defaults', 'stopped', 'added']) {
+    if (!isStrList(lists[key])) throw malformedStatus(`${field}.folders.${key}`);
+  }
+  const covered = record['covered'];
+  if (covered !== null && typeof covered !== 'boolean') throw malformedStatus(`${field}.covered`);
+  return {
+    folders: {
+      defaults: lists['defaults'] as string[],
+      stopped: lists['stopped'] as string[],
+      added: lists['added'] as string[],
+    },
+    latestCommit: latestPreciseCommitOf(record['latestCommit'], `${field}.latestCommit`),
+    failedRun: statusObject<CodeGraphPreciseFailedRun>(
+      record,
+      'failedRun',
+      { root: isStr, indexer: isStr, reason: isStr, message: isStr, failedAt: isStr },
+      field,
+    ),
+    covered,
+  };
+}
+
+function latestPreciseCommitOf(
+  value: unknown,
+  field: string,
+): CodeGraphPreciseSkip['latestCommit'] {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) throw malformedStatus(field);
+  const record = value as Record<string, unknown>;
+  if (!isStr(record['sha'])) throw malformedStatus(`${field}.sha`);
+  return {
+    sha: record['sha'],
+    skipped: rootList<CodeGraphPreciseSkipRoot>(record['skipped'], `${field}.skipped`, [
+      'root',
+      'folder',
+    ]),
+    read: rootList<CodeGraphPreciseReadRoot>(record['read'], `${field}.read`, ['root', 'indexer']),
+  };
+}
+
+const SKIPPED_FOLDERS_ROUTE = '/v1/code-graph/skipped-folders';
+
+/** What the code graph says one commit did with the skipped folders (motir-ai MOTIR-13185). */
+export interface CodeGraphSkippedFoldersCommit {
+  commitSha: string;
+  skipped: { indexer: string; root: string; folder: string }[];
+  projects: { indexer: string; projectRoot: string }[];
+}
+
+/** The skipped-folders routes' answer, under the code graph's own names. */
+export interface CodeGraphSkippedFolders {
+  /** The list in effect. */
+  folders: string[];
+  defaultFolders: string[];
+  changed: boolean;
+  /** Only the GET carries it; null while no commit is indexed. */
+  latestCommit: CodeGraphSkippedFoldersCommit | null;
+}
+
+function skippedFoldersOf(body: unknown, route: string): CodeGraphSkippedFolders {
+  const malformed = (field: string) =>
+    new MotirAiUnavailableError(`motir-ai returned a malformed '${field}' from ${route}`);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw malformed('body');
+  const record = body as Record<string, unknown>;
+  if (!isStrList(record['folders'])) throw malformed('folders');
+  if (!isStrList(record['defaultFolders'])) throw malformed('defaultFolders');
+  if (typeof record['changed'] !== 'boolean') throw malformed('changed');
+  let latestCommit: CodeGraphSkippedFoldersCommit | null = null;
+  const commit = record['latestCommit'];
+  if (commit !== null && commit !== undefined) {
+    if (typeof commit !== 'object' || Array.isArray(commit)) throw malformed('latestCommit');
+    const c = commit as Record<string, unknown>;
+    if (!isStr(c['commitSha'])) throw malformed('latestCommit.commitSha');
+    try {
+      latestCommit = {
+        commitSha: c['commitSha'],
+        skipped: rootList<{ indexer: string; root: string; folder: string }>(
+          c['skipped'],
+          'latestCommit.skipped',
+          ['indexer', 'root', 'folder'],
+        ),
+        projects: rootList<{ indexer: string; projectRoot: string }>(
+          c['projects'],
+          'latestCommit.projects',
+          ['indexer', 'projectRoot'],
+        ),
+      };
+    } catch {
+      throw malformed('latestCommit');
+    }
+  }
+  return {
+    folders: record['folders'],
+    defaultFolders: record['defaultFolders'],
+    changed: record['changed'],
+    latestCommit,
+  };
+}
+
+/**
+ * GET /v1/code-graph/skipped-folders (motir-ai MOTIR-13185) — a repository's list of
+ * folder names precise runs skip, the default list and the latest commit's skips.
+ * Refusals THROW through `errorFromProblem`: a 409 `codegraph_repository_not_registered`
+ * as `MotirAiCodeGraphRefusedError`, a 503 as `MotirAiCodeGraphUnavailableError`.
+ */
+export async function readCodeGraphSkippedFolders(input: {
+  coreOrganizationId: string;
+  repoRef: string;
+  timeoutMs?: number;
+}): Promise<CodeGraphSkippedFolders> {
+  const { url, serviceToken } = config();
+  const query = new URLSearchParams({
+    coreOrganizationId: input.coreOrganizationId,
+    repoRef: input.repoRef,
+  });
+  const res = await aiFetch(
+    `${url}${SKIPPED_FOLDERS_ROUTE}?${query.toString()}`,
+    { method: 'GET', headers: authHeaders(serviceToken) },
+    input.timeoutMs,
+  );
+  if (!res.ok) throw errorFromProblem(await readProblem(res));
+  return skippedFoldersOf(await res.json().catch(() => null), `GET ${SKIPPED_FOLDERS_ROUTE}`);
+}
+
+/**
+ * PUT /v1/code-graph/skipped-folders — REPLACE the repository's whole list. ONE
+ * attempt: a save is never repeated here. A name the code graph refuses is a 400
+ * `validation_error` whose `detail` is its own message (a `MotirAiBadRequestError`).
+ * The route carries no reader identity: `repository:manage` is checked by the caller.
+ */
+export async function saveCodeGraphSkippedFolders(input: {
+  coreOrganizationId: string;
+  repoRef: string;
+  folders: string[];
+}): Promise<CodeGraphSkippedFolders> {
+  const { url, serviceToken } = config();
+  const res = await aiFetch(`${url}${SKIPPED_FOLDERS_ROUTE}`, {
+    method: 'PUT',
+    headers: authHeaders(serviceToken),
+    body: JSON.stringify({
+      coreOrganizationId: input.coreOrganizationId,
+      repoRef: input.repoRef,
+      folders: input.folders,
+    }),
+  });
+  if (!res.ok) throw errorFromProblem(await readProblem(res));
+  return skippedFoldersOf(await res.json().catch(() => null), `PUT ${SKIPPED_FOLDERS_ROUTE}`);
 }
 
 const FIRST_INDEX_RESUME_ROUTE = 'POST /v1/code-graph/first-index/resume';
