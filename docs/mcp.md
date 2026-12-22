@@ -1941,16 +1941,31 @@ run. It writes no status and no event.
 
 ##### `close_work_item_repair`
 
-| Input     | Type   | Required | Notes                                          |
-| --------- | ------ | -------- | ---------------------------------------------- |
-| `key`     | string | yes      | Work item identifier.                          |
-| `runId`   | string | yes      | The `runId` `claim_work_item_repair` answered. |
-| `outcome` | enum   | yes      | `green`, `gave_up`, `halted` or `interrupted`. |
+| Input     | Type   | Required | Notes                                                                                                |
+| --------- | ------ | -------- | ---------------------------------------------------------------------------------------------------- |
+| `key`     | string | yes      | Work item identifier.                                                                                |
+| `runId`   | string | yes      | The `runId` `claim_work_item_repair` answered.                                                       |
+| `outcome` | enum   | yes      | `green`, `gave_up`, `halted`, `interrupted` or `nothing_to_fix`.                                     |
+| `reason`  | string | no       | Required with `nothing_to_fix`: the queue's failing check, and why the pull request didn't cause it. |
 
 `outcome` maps onto the run's stop reason as the CLI maps its own watch results:
 `green` → `completed` (the run succeeded), `gave_up` and `halted` → `halted` (a
 failed run, which the item page shows as _gave up_), `interrupted` →
-`interrupted` (cancelled). **Output** — the same shape as the touch, now
+`interrupted` (cancelled), `nothing_to_fix` → `completed`.
+
+**`nothing_to_fix`** ends a repair of a merge-queue failure that the pull request
+did not cause (a flaky test, a runner fault, a break already fixed on the base).
+Read the queue's failing log first; never use it for a conflict or a failure the
+pull request causes. The server checks the claim against the pull requests: it
+refuses (`REPAIR_NOTHING_TO_FIX_REFUSED`, naming what is wrong, writing nothing,
+leaving the repair open) when the reason is missing or under 20 characters, the
+repair was not for a queue failure, an open pull request has failing or running
+checks, conflicts with its base or is behind a base that requires it up to date,
+or the project does not use manual merge approval. Otherwise it leaves the
+reason on the card as a comment and opens the merge gate again at the unchanged
+head (the card returns to In Review for a person to approve); the answer carries
+`nothingToFix: { reopenedKeys, headMoved }`. If a push moved the head after the
+failure, no gate is raised (`headMoved: true`) and the CI promotion decides. **Output** — the same shape as the touch, now
 `open: false`. **Idempotent:** closing a run that is already closed returns it
 as it stands and changes nothing, so a retry after a timeout is safe. A new claim
 is admitted once it is closed.

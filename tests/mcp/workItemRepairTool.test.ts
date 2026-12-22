@@ -146,6 +146,7 @@ describe('the registry sites', () => {
       gave_up: 'halted',
       halted: 'halted',
       interrupted: 'interrupted',
+      nothing_to_fix: 'completed',
     });
   });
 });

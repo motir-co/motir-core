@@ -72,8 +72,16 @@ const closeInputSchema = {
     .enum(REPAIR_CLOSE_OUTCOMES)
     .describe(
       'How the repair ended: "green" (the checks pass), "gave_up" (you spent your attempts), ' +
-        '"halted" (you stopped on something you could not get past) or "interrupted" (the ' +
-        'person stopped you).',
+        '"halted" (you stopped on something you could not get past), "interrupted" (the ' +
+        'person stopped you) or "nothing_to_fix" (the work item\'s pull request was thrown out ' +
+        'of the merge queue by a failure it did not cause — pass a `reason`).',
+    ),
+  reason: z
+    .string()
+    .optional()
+    .describe(
+      'Required with outcome "nothing_to_fix": name the merge queue\'s failing check and say why ' +
+        'the pull request did not cause it. Shown on the work item to the person who decides.',
     ),
 };
 
@@ -193,7 +201,7 @@ export async function runTouchWorkItemRepair(
 
 /** `close_work_item_repair` — end the caller's repair run with its outcome. */
 export async function runCloseWorkItemRepair(
-  args: { key: string; runId: string; outcome: RepairCloseOutcome },
+  args: { key: string; runId: string; outcome: RepairCloseOutcome; reason?: string | undefined },
   ctx: ServiceContext,
 ): Promise<CallToolResult> {
   const identifier = normalizeIdentifier(args.key);
@@ -205,6 +213,7 @@ export async function runCloseWorkItemRepair(
       args.runId,
       args.outcome,
       ctx,
+      { reason: args.reason },
     );
     return toolOk(summarizeRun(run, 'close'), exempt(CLOSE_WORK_ITEM_REPAIR_TOOL_NAME, { ...run }));
   } catch (err) {
@@ -261,11 +270,17 @@ export function registerWorkItemRepair(
       title: 'Close a repair',
       description:
         'End your repair of a work item with how it went — `outcome` "green", "gave_up", ' +
-        '"halted" or "interrupted" — so the work item page shows how the repair ended and the ' +
-        'next repair claim is admitted. Pass the `runId` `claim_work_item_repair` answered; ' +
+        '"halted", "interrupted" or "nothing_to_fix" — so the work item page shows how the repair ' +
+        'ended and the next repair claim is admitted. Pass the `runId` `claim_work_item_repair` answered; ' +
         'only your own repair run of that work item is accepted. Idempotent: closing a repair ' +
         'that is already closed returns it unchanged. Does not change the work item’s status — ' +
-        'green checks move it on their own. Needs permission to edit the work item.',
+        'green checks move it on their own — except "nothing_to_fix": after you read the merge ' +
+        'queue’s failing check and found the pull request did not cause it, with a `reason`, the ' +
+        'server checks the pull requests (no failing or running checks, no conflict, not behind a ' +
+        'required base, a queue failure standing at the head) and, if they agree, opens the merge ' +
+        'gate again at the same head (the card returns to In Review for a person to approve); ' +
+        'otherwise it refuses with what is wrong and the repair stays open. Never use it for a ' +
+        'conflict or a failure the pull request causes. Needs permission to edit the work item.',
       inputSchema: closeInputSchema,
     },
     async (args, extra) => runCloseWorkItemRepair(args, resolveContext(extra)),

@@ -620,6 +620,25 @@ export async function resettleStandingExit(input: {
   };
   if (!owner) return result;
   const ctx = { userId: owner.userId, workspaceId };
+  const reasked = await reaskDeliveredCards(delivered, ctx, tx);
+  result.moved.push(...reasked.moved);
+  result.reasked.push(...reasked.reasked);
+  return result;
+}
+
+/**
+ * Ask ONE fresh approve-and-merge question over every manual card still where a queue
+ * FAILURE put it (`implemented`), through {@link settleUnlandedOutcome} as `retryable` — the
+ * one entry point a live neutral exit runs. Shared by {@link resettleStandingExit} (a hung
+ * check's late conclusion) and {@link reopenGateAtStandingFailure} (a repair that found
+ * nothing to fix). A card a person moved, or one in an `auto` project, is left alone.
+ */
+async function reaskDeliveredCards(
+  delivered: ReadonlyArray<{ id: string; identifier?: string }>,
+  ctx: ServiceContext,
+  tx: Prisma.TransactionClient,
+): Promise<Pick<ResettleResult, 'moved' | 'reasked'>> {
+  const out: Pick<ResettleResult, 'moved' | 'reasked'> = { moved: [], reasked: [] };
   for (const ref of delivered) {
     await lockCard(ref.id, tx);
     const item = await workItemRepository.findById(ref.id, tx);
@@ -629,7 +648,7 @@ export async function resettleStandingExit(input: {
     if (mode !== 'manual') continue;
     const settled = await settleUnlandedOutcome(item, 'retryable', ctx, tx);
     if (settled.transition) {
-      result.moved.push({
+      out.moved.push({
         id: item.id,
         key: item.identifier,
         revisionId: settled.transition.revisionId,
@@ -637,9 +656,53 @@ export async function resettleStandingExit(input: {
         to: settled.transition.toStatusKey,
       });
     }
-    if (settled.raised) result.reasked.push(item.identifier);
+    if (settled.raised) out.reasked.push(item.identifier);
   }
-  return result;
+  return out;
+}
+
+/**
+ * OPEN THE MERGE GATE AGAIN AT A STANDING QUEUE FAILURE a repair found NOTHING TO FIX in
+ * (`approval-gates.md` §4 EIGHTH AMENDMENT; MOTIR-13180), in the caller's transaction.
+ *
+ * The exception to the FIFTH AMENDMENT's *a queue failure asks nobody*: an agent read the
+ * queue's failing check, the server checked its claim against the pull requests
+ * (`repairNothingToFix.evaluateNothingToFix`), and the failure was not the pull request's. The
+ * exit is rewritten `neutral` — the same rewrite {@link resettleStandingExit} makes for a hung
+ * check — so its class is `retryable`, the badge and To fix answer drop it, and every manual
+ * card the pull request delivers that is still at `implemented` moves to `in_review` with ONE
+ * awaiting gate at the unchanged head. Nothing is queued: a person's Approve does that, and a
+ * new failure in the queue is a new exit row, held exactly like a first one.
+ *
+ * Idempotent: an exit already `neutral` (or re-queued) is not rewritten again, and the
+ * reconcile never writes a second awaiting row.
+ */
+export async function reopenGateAtStandingFailure(input: {
+  pullRequestIds: readonly string[];
+  ctx: ServiceContext;
+  tx: Prisma.TransactionClient;
+}): Promise<Pick<ResettleResult, 'moved' | 'reasked'>> {
+  const { ctx, tx } = input;
+  const out: Pick<ResettleResult, 'moved' | 'reasked'> = { moved: [], reasked: [] };
+  const exits = await githubPullRequestQueueExitRepository.findLatestByPullRequests(
+    input.pullRequestIds,
+    tx,
+  );
+  for (const pullRequestId of input.pullRequestIds) {
+    const exit = exits.get(pullRequestId);
+    if (exit && exit.disposition === 'failure') {
+      await githubPullRequestQueueExitRepository.setDisposition(exit.id, 'neutral', tx);
+    }
+    await recomputeDeliveredCiState(pullRequestId, tx);
+    const reasked = await reaskDeliveredCards(
+      await resolveDeliveredWorkItems(pullRequestId, tx),
+      ctx,
+      tx,
+    );
+    out.moved.push(...reasked.moved);
+    out.reasked.push(...reasked.reasked);
+  }
+  return out;
 }
 
 // ── The card moves Queue again makes (MOTIR-5634) ───────────────────────────────

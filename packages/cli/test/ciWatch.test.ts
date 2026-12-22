@@ -798,7 +798,8 @@ describe('a STANDING merge-queue failure (MOTIR-5720)', () => {
     const { outcome, fixes, lines } = await drive([[ejected()]]);
     expect(fixes).toBe(1);
     expect(outcome).toEqual({ kind: 'fix_failed', attempts: 1, detail: NOTHING_TO_CHANGE_DETAIL });
-    expect(lines.at(-1)).toContain('push a commit to re-run CI');
+    expect(lines.at(-1)).toContain('nothing_to_fix');
+    expect(lines.at(-1)).not.toContain('push a commit to re-run CI');
     expect(lines.at(-1)).not.toContain('use Queue again');
   });
 
@@ -844,11 +845,23 @@ describe('a STANDING merge-queue failure (MOTIR-5720)', () => {
     expect(prompt).toContain('Merge queue / e2e');
     expect(prompt).toContain(queueReasonInWords('MERGE_CONFLICT'));
     expect(prompt).toContain('Merge `origin/parent/PROD-2` into the branch, resolve the conflicts');
-    // A flaky failure still needs a NEW head (MOTIR-6594): Queue again is not offered.
-    expect(prompt).toContain('STILL PUSH');
-    expect(prompt).toContain('or an empty commit if that merge brought nothing');
-    expect(prompt).not.toContain('make NO commit');
-    expect(prompt).toContain('*Queue again* is not');
+    // A failure the branch did not cause pushes NOTHING (MOTIR-13180): no empty commit, and
+    // with a repair run the prompt names how to end it.
+    expect(prompt).not.toContain('STILL PUSH');
+    expect(prompt).not.toContain('an empty commit if that merge brought nothing');
+    expect(prompt).toContain('no empty commit');
+    expect(prompt).not.toContain('close_work_item_repair');
+    const repairPrompt = renderFixPrompt({
+      key: 'PROD-1',
+      title: 'A card',
+      failing,
+      attempt: 1,
+      repairRunId: 'run_abc',
+    });
+    expect(repairPrompt).toContain('close_work_item_repair');
+    expect(repairPrompt).toContain('run_abc');
+    expect(repairPrompt).toContain('nothing_to_fix');
+    expect(repairPrompt).toContain('NEVER for a conflict');
   });
 
   it('a pull request with no queue exit gets the prompt it always got', () => {

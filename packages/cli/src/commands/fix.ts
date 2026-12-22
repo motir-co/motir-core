@@ -817,6 +817,8 @@ async function repair(input: {
       ...(agent.fresh ? { resumeAgent: agent.parsed } : {}),
       cwd: prepared.checkouts[0]!.path,
       checkouts: prepared.checkouts,
+      // So the attempt can end the repair as `nothing_to_fix` over MCP (MOTIR-13180).
+      ...(claim.runId ? { repairRunId: claim.runId } : {}),
       report: (line) => info(line),
       onEvent: (event) => reporter.event({ ...event, workItemKey: key }),
       ...(ciLogTee ? { onOutput: ciLogTee.write } : {}),

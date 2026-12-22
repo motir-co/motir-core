@@ -18,6 +18,7 @@ import { dispatchRunLabel } from '@/lib/howToTest/author';
 import { toOpenRepairRuns } from '@/lib/mappers/repairRunMappers';
 import { workItemDeliveryRepository } from '@/lib/repositories/workItemDeliveryRepository';
 import {
+  RepairNothingToFixRefusedError,
   DispatchRunAgentBusyError,
   DispatchRunTerminalError,
   RepairRunRefusedError,
@@ -34,6 +35,14 @@ import { WorkItemNotFoundError } from '@/lib/workItems/errors';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { dispatchRunEventRepository } from '@/lib/repositories/dispatchRunEventRepository';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
+import { commentRepository } from '@/lib/repositories/commentRepository';
+import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
+import { sendEvent } from '@/lib/jobs/sendEvent';
+import {
+  queueExitCardMoves,
+  reopenGateAtStandingFailure,
+} from '@/lib/services/mergeQueueExitService';
+import { evaluateNothingToFix, readNothingToFixReason } from '@/lib/services/repairNothingToFix';
 
 // THE REPAIR CLAIM (Story MOTIR-5460 · MOTIR-5464) — hand an `implemented` card's
 // red pull requests to ONE fixing agent, after the run that opened them has ended.
@@ -108,6 +117,8 @@ export const REPAIR_CLOSE_STOP_REASON = {
   gave_up: 'halted',
   halted: 'halted',
   interrupted: 'interrupted',
+  // A repair that found the failure was not the pull request's ended well (MOTIR-13180).
+  nothing_to_fix: 'completed',
 } as const satisfies Record<RepairCloseOutcome, DispatchStopReason>;
 
 function toRepairRunDto(key: string, run: DispatchRun): WorkItemRepairRunDto {
@@ -671,15 +682,26 @@ export const workItemRepairService = {
     runId: string,
     outcome: RepairCloseOutcome,
     ctx: ServiceContext,
+    options: { reason?: string | null | undefined } = {},
   ): Promise<WorkItemRepairRunDto> {
     const { key, run } = await readOwnRepairRun(projectId, identifier, runId, ctx);
     if (run.status !== 'running') return toRepairRunDto(key, run);
+    // ⚠️ NOTHING TO FIX (MOTIR-13180) is judged BEFORE the run closes: a refusal leaves the
+    // repair open for another outcome, and a repeat on a closed run never reaches here.
+    const nothingToFix =
+      outcome === 'nothing_to_fix'
+        ? await settleNothingToFix(projectId, key, options.reason, ctx)
+        : null;
     try {
       await dispatchRunService.close(runId, { stopReason: REPAIR_CLOSE_STOP_REASON[outcome] }, ctx);
     } catch (err) {
       if (!(err instanceof DispatchRunTerminalError)) throw err;
     }
-    return toRepairRunDto(key, (await readOwnRepairRun(projectId, identifier, runId, ctx)).run);
+    const closed = toRepairRunDto(
+      key,
+      (await readOwnRepairRun(projectId, identifier, runId, ctx)).run,
+    );
+    return nothingToFix ? { ...closed, nothingToFix } : closed;
   },
 
   /**
@@ -826,4 +848,90 @@ async function readOwnRepairRun(
     throw new RepairRunRefusedError(runId, item.identifier, 'not_yours');
   }
   return { key: item.identifier, run };
+}
+
+/**
+ * A repair that found NOTHING TO FIX opens the merge gate again (MOTIR-13180;
+ * `approval-gates.md` §4 EIGHTH AMENDMENT). One transaction under the pull requests' and the
+ * card's locks: the claim is checked against the pull requests
+ * (`repairNothingToFix.evaluateNothingToFix`), the reason is written to the card as a comment
+ * the approver reads, and the standing failure exit is released so the card returns to In
+ * Review with ONE awaiting gate at the unchanged head. A refusal throws before anything is
+ * written. Nothing is queued — a person's Approve does that.
+ */
+async function settleNothingToFix(
+  projectId: string,
+  identifier: string,
+  rawReason: string | null | undefined,
+  ctx: ServiceContext,
+): Promise<{ reopenedKeys: string[]; headMoved: boolean }> {
+  const reason = readNothingToFixReason(rawReason);
+  if (!reason.ok) throw new RepairNothingToFixRefusedError('reason_required', reason.message);
+  const item = await workItemsService.getWorkItemByIdentifier(projectId, identifier, ctx);
+  const { moved, reopenedKeys, headMoved, commentId } = await withWorkspaceContext(
+    { userId: ctx.userId, workspaceId: ctx.workspaceId, projectId },
+    async (tx) => {
+      // LOCK ORDER — the pull requests, then each card, as `recordExit` and the re-judge.
+      const deliveries = await workItemDeliveryRepository.listByWorkItem(item.id, tx);
+      for (const id of deliveries.map((d) => d.githubPullRequestId).sort()) {
+        await githubPullRequestRepository.lockById(id, tx);
+      }
+      await queueExitCardMoves.lockCard(item.id, tx);
+      const fresh = await workItemRepository.findById(item.id, tx);
+      /* v8 ignore next -- the card was read a moment ago and cannot go while its lock is held. */
+      if (!fresh) throw new WorkItemNotFoundError(identifier);
+      const verdict = await evaluateNothingToFix(fresh, tx);
+      if (!verdict.ok) throw new RepairNothingToFixRefusedError(verdict.why, verdict.message);
+      if (verdict.headMoved) {
+        return { moved: [], reopenedKeys: [] as string[], headMoved: true, commentId: null };
+      }
+      const reopened = await reopenGateAtStandingFailure({
+        pullRequestIds: verdict.standing.map((p) => p.pullRequestId),
+        ctx,
+        tx,
+      });
+      const prs = verdict.standing.map((p) => `${p.repo}#${p.number}`).join(', ');
+      const comment = await commentRepository.create(
+        {
+          workspaceId: ctx.workspaceId,
+          workItemId: item.id,
+          authorId: ctx.userId,
+          parentCommentId: null,
+          bodyMd:
+            `**Nothing to fix.** The repair of ${identifier} read the merge queue's failure on ` +
+            `${prs} and found the pull request did not cause it. The merge gate is open again at ` +
+            `the same head; approving it puts the pull request back in the merge queue.\n\n` +
+            `Reason: ${reason.reason}`,
+        },
+        tx,
+      );
+      return {
+        moved: reopened.moved,
+        reopenedKeys: reopened.reasked,
+        headMoved: false,
+        commentId: comment.id,
+      };
+    },
+  );
+  // Post-commit, never inside the transaction — a rollback must not have notified.
+  for (const m of moved) {
+    await sendEvent('work-item/transitioned', {
+      workspaceId: ctx.workspaceId,
+      workItemId: m.id,
+      actorId: ctx.userId,
+      fromStatusKey: m.from,
+      toStatusKey: m.to,
+      revisionId: m.revisionId,
+    });
+  }
+  if (commentId !== null) {
+    await sendEvent('work-item/comment.created', {
+      workspaceId: ctx.workspaceId,
+      workItemId: item.id,
+      commentId,
+      authorId: ctx.userId,
+      mentionedUserIds: [],
+    });
+  }
+  return { reopenedKeys, headMoved };
 }

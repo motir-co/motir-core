@@ -1323,7 +1323,7 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
   close_work_item_repair: {
     summary:
       'End your repair of a work item with how it went, so the page shows it and a new repair may start.',
-    descriptionFingerprint: '1b8e5165724b',
+    descriptionFingerprint: 'aef83448c0ca',
   },
   claim_work_item_continue: {
     summary:
