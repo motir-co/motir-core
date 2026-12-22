@@ -29,7 +29,6 @@ afterEach(() => {
 
 const header = (file: string, key: string): string =>
   `> **pack: \`${file}\`** · **Routed by:** \`${key}\``;
-const SHARED = ['a-shared.md', 'b-shared.md'];
 
 /** A pack folder: two shared packs and one pack per served use case, each with a body line. */
 function packFolder(overrides: Record<string, string | null> = {}): string {

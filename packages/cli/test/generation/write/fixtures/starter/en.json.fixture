@@ -1,0 +1,8 @@
+{
+  "common": {
+    "signOut": "Sign out"
+  },
+  "shell": {
+    "brand": "App"
+  }
+}

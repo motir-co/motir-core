@@ -83,7 +83,7 @@ export function deriveId(kind: 'entity' | 'screen' | 'action', name: string): st
 }
 
 /** At most one surrounding fenced code block is removed. */
-function stripFence(text: string): string {
+export function stripFence(text: string): string {
   const match = /^\s*```[A-Za-z0-9_-]*\s*\n([\s\S]*?)\n?```\s*$/.exec(text);
   return match ? (match[1] as string) : text;
 }

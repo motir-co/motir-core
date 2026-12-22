@@ -237,6 +237,11 @@ export default defineConfig({
         'src/generation/domainDesignErrors.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/gatewayModel.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/domainDesign.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/write/errors.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/write/domainPlanFiles.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/write/generateDomainCode.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/write/commitToDefaultBranch.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/write/writeDomainCode.ts': { branches: 90, functions: 90, lines: 90 },
 
         // UNGATED, deliberately — each is proven end-to-end instead, by the
         // story suite that runs the real binary (`tests/cli/cli-story.test.ts`):
