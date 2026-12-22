@@ -206,6 +206,9 @@ export default async function CodePage({
             firstIndexes={codeIndexes.firstIndexes}
             // §19.5: Resume is drawn for the key the server action checks.
             canResume={held.has('repository:manage')}
+            // §20 (MOTIR-13140): which folders precise reading skips, and who may change it.
+            preciseSkips={codeIndexes.preciseSkips}
+            canManage={held.has('repository:manage')}
           />
         }
         health={

@@ -136,6 +136,7 @@ describe('readProjectCodeIndexes', () => {
     expect(await readProjectCodeIndexes('p1', CTX)).toEqual({
       searchIndexes: {},
       firstIndexes: {},
+      preciseSkips: {},
     });
     expect(mocks.read).not.toHaveBeenCalled();
   });
@@ -176,6 +177,38 @@ describe('readProjectCodeIndexes', () => {
     expect(await readProjectCodeIndexes('p1', CTX)).toEqual({
       searchIndexes: { 'moooon/web': { state: 'unavailable', code: 'MOTIR_AI_UNAVAILABLE' } },
       firstIndexes: { 'moooon/web': null, 'moooon/api': null },
+      // MOTIR-13140: a failed read of a BUILT graph says so on its precise-reading line;
+      // the unbuilt row has no line to lose.
+      preciseSkips: { 'moooon/web': { state: 'unavailable' }, 'moooon/api': null },
+    });
+  });
+
+  it('carries each repository’s precise-reading line from the same read (MOTIR-13140)', async () => {
+    mocks.rows = [row('web', new Date()), row('api', new Date())];
+    mocks.read.mockImplementation(async ({ repoRef }: { repoRef: string }) => ({
+      ...statusAnswering('a'.repeat(40)),
+      firstIndex: null,
+      preciseSkip:
+        repoRef === 'moooon/web'
+          ? {
+              folders: { defaults: ['fixtures', 'vendor'], stopped: ['vendor'], added: ['e2e'] },
+              latestCommit: {
+                sha: 'a'.repeat(40),
+                skipped: [],
+                read: [{ root: 'packages/web', indexer: 'scip-typescript' }],
+              },
+              failedRun: null,
+              covered: true,
+            }
+          : null,
+    }));
+
+    const answers = await readProjectCodeIndexes('p1', CTX);
+
+    expect(mocks.read).toHaveBeenCalledTimes(2);
+    expect(answers.preciseSkips).toEqual({
+      'moooon/web': { state: 'reading', projectCount: 1, folderCount: 2, failure: null },
+      'moooon/api': null,
     });
   });
 });

@@ -6,6 +6,7 @@ import zhMessages from '@/messages/zh.json';
 import type {
   CodeContextRepoDTO,
   CodeFirstIndexDTO,
+  CodePreciseSkipDTO,
   CodeSearchIndexDTO,
   CodeSearchIndexesDTO,
 } from '@/lib/dto/codeContext';
@@ -286,5 +287,68 @@ describe('the /code row — a first index', () => {
       });
     expect(findFirst(await tree({ first: RUNNING }), FirstIndexRefresher)).toBeDefined();
     expect(findFirst(await tree({ first: FAILED }), FirstIndexRefresher)).toBeUndefined();
+  });
+});
+
+describe('the /code row — the precise-reading line (MOTIR-13140, §20)', () => {
+  const READING: CodePreciseSkipDTO = {
+    state: 'reading',
+    projectCount: 3,
+    folderCount: 8,
+    failure: null,
+  };
+  const RUNNING: CodeFirstIndexDTO = {
+    state: 'running',
+    commit: 'c'.repeat(40),
+    stage: 'build',
+    startedAt: '2026-12-09T10:00:00.000Z',
+    count: null,
+  };
+
+  async function rowWith(
+    preciseSkip: CodePreciseSkipDTO | null,
+    first: CodeFirstIndexDTO | null = null,
+    canManage = false,
+  ): Promise<string> {
+    return textOf(
+      await renderToHtml(
+        await CodeRepositories({
+          repos: [repo()],
+          searchIndexes: { [REF]: { state: 'unavailable', code: 'upstream_timeout' } },
+          firstIndexes: first === null ? {} : { [REF]: first },
+          preciseSkips: preciseSkip === null ? {} : { [REF]: preciseSkip },
+          canManage,
+        }),
+      ),
+    );
+  }
+
+  it('is the row’s last child, after the search line, with its counts and its button', async () => {
+    const text = await rowWith(READING, null, true);
+    expect(text).toContain('Precise reading');
+    expect(text).toContain('3 projects are read precisely');
+    expect(text).toContain('8 folders are skipped');
+    expect(text).toContain('Skipped folders');
+    expect(text.indexOf('Couldn’t read whether search answers')).toBeLessThan(
+      text.indexOf('Precise reading'),
+    );
+  });
+
+  it('reads “View skipped folders” for a reader who may not change it', async () => {
+    expect(await rowWith(READING, null, false)).toContain('View skipped folders');
+  });
+
+  it('is not drawn while the first-index block shows, nor when there is nothing to say', async () => {
+    expect(await rowWith(READING, RUNNING)).not.toContain('Precise reading');
+    expect(await rowWith(null)).not.toContain('Precise reading');
+  });
+
+  it('draws the failed-read and no-indexer sentences without a count', async () => {
+    expect(await rowWith({ state: 'unavailable' })).toContain(
+      'Couldn’t read which folders precise reading skips for this repository.',
+    );
+    expect(await rowWith({ state: 'no_indexer' })).toContain(
+      'No precise indexer covers this repository’s languages',
+    );
   });
 });

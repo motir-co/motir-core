@@ -84,6 +84,9 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
 
   // ── the Code page (MOTIR-12758) ──────────────────────────────────────────
   'code/_actions.ts#resumeFirstIndexAction': { kind: 'key', key: 'repository:manage' },
+  'code/_actions.ts#loadSkippedFoldersAction': READ,
+  'code/_actions.ts#saveSkippedFoldersAction': { kind: 'key', key: 'repository:manage' },
+  'code/_actions.ts#skipFolderAction': { kind: 'key', key: 'repository:manage' },
 
   // ── the work item page ─────────────────────────────────────────────────────
   'items/[key]/acceptanceActions.ts#turnOnAcceptanceVideoAction': {
