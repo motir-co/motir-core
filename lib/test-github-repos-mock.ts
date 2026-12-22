@@ -26,6 +26,7 @@
 //   - GET  /repos/{owner}/{name}/contents/{path}           → the design manifest read (MOTIR-1529)
 //   - GET  /repos/{owner}/{name}/branches/{branch}         → the seed head (MOTIR-4589)
 //   - GET  /repos/{owner}/{name}/commits?per_page=1        → the default branch's head (first build)
+//   - GET  /app                                            → the App's slug (a first build's bot identity)
 //   - the starter PROMOTION's reads and writes (Story MOTIR-704 · MOTIR-6415):
 //       GET  …/commits/{ref}, GET …/git/trees/{sha}, GET …/git/blobs/{sha},
 //       POST …/git/{blobs,trees,commits}, PATCH …/git/refs/heads/{branch},
@@ -261,6 +262,17 @@ export function installGithubReposMock(agent: MockAgent): void {
     .reply((req: MockRequest): MockReply => {
       journal({ method: 'GET', path: String(req.path), body: null });
       return reply(200, { id: 99_100_001 });
+    })
+    .persist();
+
+  // The App's own record (`GET /app`), read for the bot's slug that a first-build job's
+  // git identity is made from. The bot's user read (`GET /users/{slug}[bot]`) is the
+  // takeover seam's.
+  pool
+    .intercept({ path: '/app', method: 'GET' })
+    .reply((): MockReply => {
+      journal({ method: 'GET', path: '/app', body: null });
+      return reply(200, { slug: 'motir-studio-e2e' });
     })
     .persist();
 
