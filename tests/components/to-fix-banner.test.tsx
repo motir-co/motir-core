@@ -458,7 +458,7 @@ describe('Fixing (MOTIR-10309) — the calm banner while the pushed fix is check
     expect(link.getAttribute('href')).toBe('#development');
   });
 
-  it('stays the stuck banner, tagged, while another pull request is red (MOTIR-13112)', () => {
+  it('stays the stuck banner, tagged, while the card is still repairable (MOTIR-13112)', () => {
     renderBanner('ci_failed', {
       check: 'typecheck',
       fixing: true,

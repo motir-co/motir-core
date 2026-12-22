@@ -612,12 +612,13 @@ export function fixingReasonOf(
 }
 
 /**
- * FIXING WHILE ANY CI RUNS (Bug MOTIR-13112) — a reason the card holds NOW, tagged Fixing
- * because CI has not decided on one of its open members.
+ * FIXING WHILE CI RUNS (Bug MOTIR-13112) — a reason the card holds NOW, tagged Fixing
+ * because CI has not decided on one of its open members. The caller asks it only when no open
+ * member's checks have FAILED (MOTIR-13183): running CI does not answer another one's failure.
  *
  * ⚠️ WHY IT EXISTS. {@link fixingReasonOf} is asked only when the predicate refuses the card
- * with nothing red, so one red, conflicted or out-of-date member hid the fix being checked on
- * another. The rule is the plain one: a card on To fix with CI running is Fixing. It decides
+ * with nothing to repair, so one conflicted or out-of-date member hid the fix being checked on
+ * another, and a standing refusal hid the re-run it waits on. It decides
  * the TAG only — the reason, its counts and its heads are the ones raised, and a card with no
  * reason stays off To fix.
  *

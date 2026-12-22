@@ -828,7 +828,7 @@ describe('To fix — Fixing (§ 40.1, MOTIR-10309)', () => {
     expect(within(fixLine('M-21')).getByText('motir fix M-21')).toBeTruthy();
   });
 
-  it('keeps the command beside the tag while another pull request is red (MOTIR-13112)', () => {
+  it('keeps the command beside the tag while the card is still repairable (MOTIR-13112)', () => {
     render(
       list([
         stuck(

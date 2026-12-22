@@ -344,7 +344,7 @@ export function WorkbenchFixLine({
   // is fixing it, and a dead run is never Fixing — so the tag draws only past all three.
   const fixing = detail.fixing && !held && !dead && !hostedRepair;
   // While its checks run and nothing is red `motir fix` refuses the card (`ci_running`), so no
-  // repair is offered: neither the command nor the hosted door. A card another pull request or
+  // repair is offered: neither the command nor the hosted door. A card a conflicted pull request or
   // a standing refusal still holds (MOTIR-13112) is claimable, and keeps its repairs.
   const withdrawn = fixing && !detail.repairableWhileFixing;
   const fixTarget = reviewSentBack && canFixHosted && !repairRun && !withdrawn ? itemKey : null;
