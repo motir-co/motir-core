@@ -370,25 +370,6 @@ describe('a default-branch run', () => {
     expect(seen.filter((s) => s.method === 'POST')).toEqual([]);
   });
 
-  it('warns that index-command and file are no longer read, and builds the code graph’s index', async () => {
-    const r = await run({ MOTIR_SCIP_INDEX_COMMAND: 'exit 9', MOTIR_SCIP_FILE: 'out.scip' });
-    expect(r.code).toBe(0);
-    expect(r.out).toContain(
-      'warning: MOTIR_SCIP_INDEX_COMMAND (the workflow’s index-command) is no longer read'.replace(
-        '’',
-        "'",
-      ),
-    );
-    expect(r.out).toContain("warning: MOTIR_SCIP_FILE (the workflow's file) is no longer read");
-    expect(seen.find((s) => s.method === 'POST')!.body.equals(BYTES)).toBe(true);
-  });
-
-  it('a file setting of index.scip, the old default, draws no warning', async () => {
-    const r = await run({ MOTIR_SCIP_FILE: 'index.scip' });
-    expect(r.code).toBe(0);
-    expect(r.out).not.toContain('warning:');
-  });
-
   it('still uploads when the files cannot be handed back, saying so', async () => {
     const r = await run({ FAKE_DOCKER_CHOWN_EXIT: '1' });
     expect(r.code).toBe(0);
@@ -625,7 +606,6 @@ describe('skipped runs — no index, no request, exit 0', () => {
       MOTIR_SCIP_EVENT: event,
       MOTIR_SCIP_BRANCH: 'feature/x',
       MOTIR_SCIP_UPLOAD_TOKEN: '',
-      MOTIR_SCIP_INDEX_COMMAND: 'touch indexed',
     });
     expect(r.code).toBe(0);
     expect(lines(r)).toEqual([
@@ -635,7 +615,7 @@ describe('skipped runs — no index, no request, exit 0', () => {
   });
 
   it('a branch that is not the default branch', async () => {
-    const r = await run({ MOTIR_SCIP_BRANCH: 'release', MOTIR_SCIP_INDEX_COMMAND: 'exit 9' });
+    const r = await run({ MOTIR_SCIP_BRANCH: 'release' });
     expect(r.code).toBe(0);
     expect(lines(r)).toEqual([
       "skipped: branch 'release' is not the default branch 'main' — only the default branch is uploaded",
@@ -654,11 +634,10 @@ describe('a repository not configured for upload (MOTIR-12378)', () => {
   ] as Array<[string, Record<string, string | undefined>]>)(
     'with the token and repository id both %s, a default-branch run skips green before indexing',
     async (_, env) => {
-      const r = await run({ ...env, MOTIR_SCIP_INDEX_COMMAND: 'touch indexed; exit 9' });
+      const r = await run(env);
       expect(r.code).toBe(0);
       expect(lines(r)).toEqual([NOT_CONFIGURED]);
       expect(seen).toEqual([]);
-      expect(() => readFileSync(join(dir, 'indexed'))).toThrow();
     },
   );
 
@@ -681,13 +660,12 @@ describe('a repository not configured for upload (MOTIR-12378)', () => {
   });
 
   it('the variables without the secret is drift, not "not configured": it fails red naming the secret', async () => {
-    const r = await run({ MOTIR_SCIP_UPLOAD_TOKEN: '', MOTIR_SCIP_INDEX_COMMAND: 'touch indexed' });
+    const r = await run({ MOTIR_SCIP_UPLOAD_TOKEN: '' });
     expect(r.code).toBe(2);
     expect(lines(r)).toEqual([
       "error: MOTIR_SCIP_UPLOAD_TOKEN is not set but MOTIR_CODEGRAPH_REPOSITORY_ID is — the upload secret is missing: on a Motir-hosted repository Motir's hourly credential maintenance re-installs it, on an imported one mint an upload credential in Motir's Repositories room",
     ]);
     expect(seen).toEqual([]);
-    expect(() => readFileSync(join(dir, 'indexed'))).toThrow();
   });
 
   it('the token without the repository id still fails red naming the id', async () => {

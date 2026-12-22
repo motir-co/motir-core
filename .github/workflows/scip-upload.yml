@@ -28,11 +28,6 @@
 # and no caller writes an index command. A caller whose install the worker cannot
 # run gives `install-command`, run in the image in the recipe's place.
 #
-# `index-command`, `file`, `node-version`, `go-version` and `java-version` are
-# still accepted, so a caller written before MOTIR-12850 keeps running, and are
-# ignored (the script prints a warning for the first two): the image carries the
-# toolchain. Remove them from a caller.
-#
 # The job needs docker on an x86-64 runner (the images are linux/amd64): GitHub's
 # ubuntu runners and the self-hosted fleet `vars.MOTIR_RUNNER` names both are.
 #
@@ -96,30 +91,10 @@ on:
           graph's worker picks for the root; empty uses the worker's.
         type: string
         default: ''
-      index-command:
-        description: No longer read (MOTIR-12850) — the code graph's own emit builds the index. Remove it.
-        type: string
-        default: ''
       root:
         description: The project root to index, relative to the repository.
         type: string
         default: .
-      file:
-        description: No longer read (MOTIR-12850) — the code graph's emit writes index.scip at the root. Remove it.
-        type: string
-        default: ''
-      node-version:
-        description: No longer read (MOTIR-12850) — the indexer image carries the toolchain and writes index.scip. Remove it.
-        type: string
-        default: ''
-      go-version:
-        description: No longer read (MOTIR-12850) — the indexer image carries the toolchain and writes index.scip. Remove it.
-        type: string
-        default: ''
-      java-version:
-        description: No longer read (MOTIR-12850) — the indexer image carries the toolchain and writes index.scip. Remove it.
-        type: string
-        default: ''
       wait-seconds:
         description: No longer read (MOTIR-12856) — the job ends once the code graph accepts the upload. Remove it.
         type: number
@@ -181,8 +156,6 @@ jobs:
           MOTIR_SCIP_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           MOTIR_SCIP_EVENT: ${{ github.event_name }}
           MOTIR_SCIP_INDEXER: ${{ inputs.indexer }}
-          MOTIR_SCIP_INDEX_COMMAND: ${{ inputs.index-command }}
           MOTIR_SCIP_INSTALL_COMMAND: ${{ inputs.install-command }}
           MOTIR_SCIP_ROOT: ${{ inputs.root }}
-          MOTIR_SCIP_FILE: ${{ inputs.file }}
         run: bash .motir-scip-upload/scripts/scip-upload/scip-upload.sh
