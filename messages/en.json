@@ -1288,7 +1288,8 @@
       "roadmap": "Roadmap",
       "plans": "Plans",
       "resumeOnboarding": "Resume onboarding",
-      "resumeOnboardingInProgress": "Resume onboarding, in progress"
+      "resumeOnboardingInProgress": "Resume onboarding, in progress",
+      "build": "Build"
     },
     "topNav": {
       "global": "Global",
@@ -2091,7 +2092,8 @@
       "production": "Production",
       "monitoring": "Monitoring",
       "approvals": "Approvals",
-      "bugs": "Bugs"
+      "bugs": "Bugs",
+      "projectType": "Project type"
     },
     "roles": {
       "manager": {
@@ -4332,7 +4334,8 @@
         "automation": "Project automation is managed by project admins. Ask an admin if you need a rule changed.",
         "monitoring": "This project's error-monitor connection is managed by people who can manage integrations. Ask a project admin if Sentry needs connecting or reconnecting.",
         "environment": "A repository's environment values are shown to people who can browse this project. Ask a project admin if you need to see them.",
-        "production": "A repository's releases are shown to people who can browse this project. Ask a project admin if you need to see them."
+        "production": "A repository's releases are shown to people who can browse this project. Ask a project admin if you need to see them.",
+        "project-type": "Changing this project’s type is managed by project admins. Ask an admin if the project should become a regular project."
       }
     },
     "organization": {
@@ -5326,6 +5329,18 @@
       "readOnly": "Only a workspace owner or admin can add or remove domains.",
       "loadError": "The domains couldn’t be loaded.",
       "error": "That did not work. Try again in a moment."
+    },
+    "projectType": {
+      "title": "Project type",
+      "lede": "This project is built and changed from your idea. Here you can change it to a regular project.",
+      "conversionCard": {
+        "place": "Change to a regular project"
+      },
+      "notFound": {
+        "title": "Page not found",
+        "body": "This settings page is not available for this project.",
+        "back": "Back to project settings"
+      }
     }
   },
   "boards": {

@@ -11,6 +11,7 @@ import {
   visibleSettingsNav,
 } from '@/lib/settings/projectSettingsNav';
 import { PROJECT_NAV_ACCESS, canOfferNavDestination } from '@/lib/settings/projectNavAccess';
+import { isProjectKindInScope } from '@/lib/settings/projectKindScope';
 import { resolveSettingsRefusal } from '@/app/(authed)/settings/project/_guard';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import type { WorkspaceContext } from '@/lib/workspaces/context';
@@ -137,7 +138,18 @@ describe('a seeded role renders exactly what it holds', () => {
     expect(shell.settingsEntries).toContain('bugs');
     expect(shell.settingsGroups).toEqual(['general', 'access', 'work', 'automation']);
     expect(shell.areaDoor).toBe(true);
-    expect(shell.navRows).toEqual(PROJECT_NAV_ACCESS.map((e) => e.href));
+    // The build-directly-only App destination is not offered in a regular project (MOTIR-13166).
+    expect(shell.navRows).toEqual(
+      PROJECT_NAV_ACCESS.filter((e) => isProjectKindInScope(e.projectKinds, 'regular')).map(
+        (e) => e.href,
+      ),
+    );
+    // …and a build-directly project is offered the App destination alone.
+    expect(
+      PROJECT_NAV_ACCESS.filter((e) =>
+        canOfferNavDestination(e.href, shell.held, 'build_directly'),
+      ).map((e) => e.href),
+    ).toEqual(['/apps']);
   });
 
   // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
@@ -215,7 +227,7 @@ describe('a seeded role renders exactly what it holds', () => {
       const shell = await renderFor(s.projectId, s.ctxs[role]);
       for (const entry of shell.settingsEntries) {
         expect(
-          resolveSettingsRefusal(entry as never, shell.held),
+          resolveSettingsRefusal(entry as never, shell.held, 'regular'),
           `${role} is offered "${entry}" and the guard refuses it`,
         ).toBeNull();
       }

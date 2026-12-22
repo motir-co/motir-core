@@ -13,12 +13,17 @@ import {
   hasVisibleSettingsArea,
   isProjectSettingsPath,
   isSettingsEntryActive,
+  isSettingsEntryOfferedForKind,
   settingsEntryViewKey,
   toSettingsNavPermissions,
   type SettingsNavEntry,
   visibleSettingsNav,
 } from '@/lib/settings/projectSettingsNav';
-import { resolveSettingsRefusal, settingsEntryKeys } from '@/app/(authed)/settings/project/_guard';
+import {
+  resolveSettingsRefusal,
+  settingsEntryKeys,
+  type SettingsPermissionRefusal,
+} from '@/app/(authed)/settings/project/_guard';
 import { BUILTIN_ROLE_PERMISSIONS } from '@/lib/permissions/builtinRoles';
 import { PERMISSIONS, isPermissionKey, type PermissionKey } from '@/lib/permissions/catalog';
 
@@ -73,7 +78,11 @@ const SELF_HOSTED = {
   motirRepositoriesPresent: true,
 };
 /** The entries that exist on EVERY build — the rail minus the build-gated rooms. */
-const ALWAYS_PRESENT = PROJECT_SETTINGS_NAV.filter((e) => !e.cloudOnly && !e.hostedRunsOnly);
+const ALWAYS_PRESENT = PROJECT_SETTINGS_NAV.filter(
+  (e) => !e.cloudOnly && !e.hostedRunsOnly && !e.projectKinds,
+);
+/** The rail a REGULAR project's admin is offered — the registry minus the rooms only a build-directly project has (MOTIR-13168). */
+const REGULAR_NAV = PROJECT_SETTINGS_NAV.filter((e) => !e.projectKinds);
 
 describe('projectSettingsNav registry — totality (route ↔ entry, mistake #29)', () => {
   it('every settings route is accounted for EXACTLY once, and vice versa', () => {
@@ -200,9 +209,9 @@ describe('projectSettingsNav registry — totality (route ↔ entry, mistake #29
 
 describe('projectSettingsNav registry — access matrix (rides the 6.4.3 policy)', () => {
   it('a project admin sees every entry (incl. the admin-only Automation route)', () => {
-    expect(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, ON_CLOUD)).toEqual(PROJECT_SETTINGS_NAV);
+    expect(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, ON_CLOUD)).toEqual(REGULAR_NAV);
     expect(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_ROUTES, ON_CLOUD)).toEqual(
-      PROJECT_SETTINGS_ROUTES,
+      PROJECT_SETTINGS_ROUTES.filter((e) => !e.projectKinds),
     );
   });
 
@@ -420,9 +429,9 @@ describe('the Motir agent room (Story MOTIR-6989 · MOTIR-6995)', () => {
   });
 
   it('the destination guard admits a member and refuses a viewer', () => {
-    expect(resolveSettingsRefusal('hosted-agent', MEMBER)).toBeNull();
-    expect(resolveSettingsRefusal('hosted-agent', ADMIN)).toBeNull();
-    expect(resolveSettingsRefusal('hosted-agent', VIEWER)).toMatchObject({
+    expect(resolveSettingsRefusal('hosted-agent', MEMBER, 'regular')).toBeNull();
+    expect(resolveSettingsRefusal('hosted-agent', ADMIN, 'regular')).toBeNull();
+    expect(resolveSettingsRefusal('hosted-agent', VIEWER, 'regular')).toMatchObject({
       descriptionKey: 'noAccess.section.hosted-agent',
     });
   });
@@ -524,6 +533,9 @@ describe('projectSettingsNav registry — grouping', () => {
     // days has to be reachable from the rail rather than only from the approval
     // step the user left weeks ago.
     expect(groups.find((g) => g.group === 'general')?.entries.map((e) => e.id)).toEqual([
+      // MOTIR-13168 — `project-type` heads General: the room only a build-directly
+      // project is offered (design MOTIR-13133 §15.6).
+      'project-type',
       'details',
       'repositories',
       // MOTIR-9966 — `environment` directly under `repositories`: a Motir
@@ -638,6 +650,13 @@ const ALIAS_ASSERTS: Record<string, PermissionKey> = {
 };
 
 const KEY_EVIDENCE: Record<string, { permission: PermissionKey; source: string; gate: string }> = {
+  // MOTIR-13168 — changing the project's type is project administration, the
+  // same door as Details: `projectAccessService.assertCanManage`.
+  'project-type': {
+    permission: 'project:administer',
+    source: 'lib/services/projectAccessService.ts',
+    gate: 'assertCanManage',
+  },
   details: {
     permission: 'project:administer',
     source: 'lib/services/projectAccessService.ts',
@@ -835,7 +854,7 @@ describe('every registry entry names the key its DESTINATION asserts (MOTIR-2468
 describe('what each actor is offered (MOTIR-2468)', () => {
   it("an ADMIN's rail is byte-for-byte the rail that ships today", () => {
     // The regression that matters most: nothing an admin could reach was taken.
-    expect(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, ON_CLOUD)).toEqual(PROJECT_SETTINGS_NAV);
+    expect(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, ON_CLOUD)).toEqual(REGULAR_NAV);
     expect(
       groupSettingsNav(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, ON_CLOUD)).map(
         (g) => g.group,
@@ -1018,7 +1037,9 @@ describe('the VIEW key defaults to the WRITE key — the no-regression proof (MO
         );
       }
       for (const entry of ONE_KEY_ENTRIES) {
-        expect(resolveSettingsRefusal(entry.id, held) === null).toBe(held.has(entry.permission));
+        expect(resolveSettingsRefusal(entry.id, held, 'regular') === null).toBe(
+          held.has(entry.permission),
+        );
       }
     }
   });
@@ -1071,13 +1092,14 @@ describe('a distinct VIEW key opens the door, and only the door (MOTIR-5193, ove
   });
 
   it('the refusal is decided by the view key — open to a browser, refused to an actor with neither', () => {
-    expect(resolveSettingsRefusal('fixture-room', BROWSER, FIXTURE)).toBeNull();
-    expect(resolveSettingsRefusal('fixture-room', NO_ACCESS, FIXTURE)).toEqual({
+    expect(resolveSettingsRefusal('fixture-room', BROWSER, 'regular', FIXTURE)).toBeNull();
+    expect(resolveSettingsRefusal('fixture-room', NO_ACCESS, 'regular', FIXTURE)).toEqual({
+      outcome: 'permission_refused',
       descriptionKey: 'noAccess.section.fixture-room',
       backHref: '/dashboard',
       backLabelKey: null,
     });
-    expect(resolveSettingsRefusal('fixture-room', WRITER_ONLY, FIXTURE)).not.toBeNull();
+    expect(resolveSettingsRefusal('fixture-room', WRITER_ONLY, 'regular', FIXTURE)).not.toBeNull();
   });
 
   it('back is drawn from the VIEW-filtered rail — a room the refused actor CAN open', () => {
@@ -1086,10 +1108,15 @@ describe('a distinct VIEW key opens the door, and only the door (MOTIR-5193, ove
     // drawn from it would throw them out of the area; the view-filtered one lands
     // on the room they may read.
     expect(FIXTURE.filter((e) => BROWSER.has(e.permission))).toEqual([]);
-    const refusal = resolveSettingsRefusal('fixture-admin', BROWSER, FIXTURE)!;
+    const refusal = resolveSettingsRefusal(
+      'fixture-admin',
+      BROWSER,
+      'regular',
+      FIXTURE,
+    ) as SettingsPermissionRefusal;
     expect(refusal.backHref).toBe(FIXTURE_ROOM);
     expect(refusal.backLabelKey).toBe('nav.approvals');
-    expect(resolveSettingsRefusal('fixture-room', BROWSER, FIXTURE)).toBeNull();
+    expect(resolveSettingsRefusal('fixture-room', BROWSER, 'regular', FIXTURE)).toBeNull();
   });
 
   it('settingsEntryKeys reads both keys off the entry, and refuses an id it does not carry', () => {
@@ -1126,6 +1153,11 @@ describe('a distinct VIEW key opens the door, and only the door (MOTIR-5193, ove
 // MOTIR-8830 — the Translation room's READ asserts `project:browse` in
 // `projectAutoTranslateSettingsService.getSettings`.
 const VIEW_KEY_EVIDENCE: Record<string, { source: string; gate: string }> = {
+  // MOTIR-13168 — a member reads the room on `project:browse`.
+  'project-type': {
+    source: 'lib/projects/access.ts',
+    gate: 'canBrowse',
+  },
   'hosted-agent': {
     source: 'lib/services/projectHostedAgentSettingsService.ts',
     gate: 'assertPermission',
@@ -1239,7 +1271,9 @@ describe('the VIEW key cannot drift from its destination (MOTIR-5193)', () => {
     // MOTIR-6995 declares the first again: Motir agent (`work_item:edit`).
     // MOTIR-8830 adds Translation (`project:browse`), MOTIR-9966 Environment (the same),
     // MOTIR-10037 Production (the same).
+    // MOTIR-13168 adds Project type (`project:browse`), offered to build-directly only.
     expect(declaring.map((e) => e.id)).toEqual([
+      'project-type',
       'environment',
       'production',
       'hosted-agent',
@@ -1318,5 +1352,54 @@ describe('the VIEW key cannot drift from its destination (MOTIR-5193)', () => {
       const missingPage = viewKeyDrift(FIXTURE, files({ [PAGE]: null }), EVIDENCE);
       expect(missingPage).toEqual([expect.stringContaining(`${PAGE}: no page for "fixture-room"`)]);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The project-kind axis (Story MOTIR-13098 · MOTIR-13166)
+// ---------------------------------------------------------------------------
+
+describe('the project-kind axis', () => {
+  const room = (projectKinds?: SettingsNavEntry['projectKinds']): SettingsNavEntry => ({
+    ...PROJECT_SETTINGS_NAV[0]!,
+    id: 'kind-room',
+    projectKinds,
+  });
+  const BUILD = { ...ON_CLOUD, projectKind: 'build_directly' as const };
+
+  it('an entry with no scope is offered in a regular project only', () => {
+    expect(isSettingsEntryOfferedForKind(room(), 'regular')).toBe(true);
+    expect(isSettingsEntryOfferedForKind(room(), 'build_directly')).toBe(false);
+  });
+
+  it('a scoped entry is offered exactly in the kinds it names', () => {
+    expect(isSettingsEntryOfferedForKind(room(['build_directly']), 'regular')).toBe(false);
+    expect(isSettingsEntryOfferedForKind(room(['build_directly']), 'build_directly')).toBe(true);
+    expect(isSettingsEntryOfferedForKind(room(['regular', 'build_directly']), 'regular')).toBe(
+      true,
+    );
+    expect(
+      isSettingsEntryOfferedForKind(room(['regular', 'build_directly']), 'build_directly'),
+    ).toBe(true);
+  });
+
+  it('visibleSettingsNav answers by kind, and an absent kind reads regular', () => {
+    const entries = [room(), { ...room(['build_directly']), id: 'build-room' }];
+    const ids = (a: Parameters<typeof visibleSettingsNav>[2]) =>
+      visibleSettingsNav(ADMIN, entries, a).map((e) => e.id);
+    expect(ids(ON_CLOUD)).toEqual(['kind-room']);
+    expect(ids({ ...ON_CLOUD, projectKind: 'regular' })).toEqual(['kind-room']);
+    expect(ids(BUILD)).toEqual(['build-room']);
+  });
+
+  it('the shipped registry offers every room in a regular project and ONLY Project type in a build-directly one', () => {
+    expect(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, ON_CLOUD).length).toBeGreaterThan(10);
+    expect(
+      visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, ON_CLOUD).map((e) => e.id),
+    ).not.toContain('project-type');
+    expect(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, BUILD).map((e) => e.id)).toEqual([
+      'project-type',
+    ]);
+    expect(hasVisibleSettingsArea(ADMIN, BUILD)).toBe(true);
   });
 });

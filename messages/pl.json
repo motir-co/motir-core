@@ -1288,7 +1288,8 @@
       "roadmap": "Mapa drogowa",
       "plans": "Plany",
       "resumeOnboarding": "Wznów wdrażanie",
-      "resumeOnboardingInProgress": "Wznów wdrażanie, w toku"
+      "resumeOnboardingInProgress": "Wznów wdrażanie, w toku",
+      "build": "Buduj"
     },
     "topNav": {
       "global": "Globalne",
@@ -2091,7 +2092,8 @@
       "production": "Produkcja",
       "monitoring": "Monitorowanie",
       "approvals": "Zatwierdzenia",
-      "bugs": "Błędy"
+      "bugs": "Błędy",
+      "projectType": "Typ projektu"
     },
     "roles": {
       "manager": {
@@ -4332,7 +4334,8 @@
         "automation": "Automatyzacją projektu zarządzają administratorzy projektu. Poproś administratora, jeśli reguła wymaga zmiany.",
         "monitoring": "Połączeniem z monitorem błędów tego projektu zarządzają osoby, które mogą zarządzać integracjami. Poproś administratora projektu, jeśli Sentry trzeba połączyć lub połączyć ponownie.",
         "environment": "Wartości środowiska repozytorium widzą osoby, które mogą przeglądać ten projekt. Zapytaj administratora projektu, jeśli potrzebujesz je zobaczyć.",
-        "production": "Wydania repozytorium widzą osoby, które mogą przeglądać ten projekt. Zapytaj administratora projektu, jeśli potrzebujesz je zobaczyć."
+        "production": "Wydania repozytorium widzą osoby, które mogą przeglądać ten projekt. Zapytaj administratora projektu, jeśli potrzebujesz je zobaczyć.",
+        "project-type": "Typem projektu zarządzają administratorzy projektu. Poproś administratora, jeśli projekt ma stać się zwykłym projektem."
       }
     },
     "organization": {
@@ -5326,6 +5329,18 @@
       "readOnly": "Tylko właściciel lub administrator obszaru roboczego może dodawać i usuwać domeny.",
       "loadError": "Nie udało się wczytać domen.",
       "error": "To się nie udało. Spróbuj ponownie za chwilę."
+    },
+    "projectType": {
+      "title": "Typ projektu",
+      "lede": "Ten projekt jest budowany i zmieniany na podstawie Twojego pomysłu. Tutaj możesz zmienić go na zwykły projekt.",
+      "conversionCard": {
+        "place": "Zmień na zwykły projekt"
+      },
+      "notFound": {
+        "title": "Nie znaleziono strony",
+        "body": "Ta strona ustawień nie jest dostępna dla tego projektu.",
+        "back": "Wróć do ustawień projektu"
+      }
     }
   },
   "boards": {

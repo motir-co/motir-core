@@ -6,6 +6,7 @@ import {
   type PrMergeMode,
   type Project,
   type ProjectAccessMode,
+  type ProjectKind,
   type ProjectRepoOwnership,
   type WorkflowPolicyMode,
 } from '@/generated/prisma/client';
@@ -400,7 +401,13 @@ export const projectRepository = {
   },
 
   async create(
-    data: { workspaceId: string; name: string; slug: string; identifier: string },
+    data: {
+      workspaceId: string;
+      name: string;
+      slug: string;
+      identifier: string;
+      kind: ProjectKind;
+    },
     tx: Prisma.TransactionClient,
   ): Promise<Project> {
     return tx.project.create({ data });

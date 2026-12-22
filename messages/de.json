@@ -1288,7 +1288,8 @@
       "roadmap": "Roadmap",
       "plans": "Pläne",
       "resumeOnboarding": "Onboarding fortsetzen",
-      "resumeOnboardingInProgress": "Onboarding fortsetzen, in Bearbeitung"
+      "resumeOnboardingInProgress": "Onboarding fortsetzen, in Bearbeitung",
+      "build": "Bauen"
     },
     "topNav": {
       "global": "Global",
@@ -2091,7 +2092,8 @@
       "production": "Produktion",
       "monitoring": "Monitoring",
       "approvals": "Genehmigungen",
-      "bugs": "Bugs"
+      "bugs": "Bugs",
+      "projectType": "Projekttyp"
     },
     "roles": {
       "manager": {
@@ -4332,7 +4334,8 @@
         "automation": "Die Projektautomatisierung wird von Projektadministratoren verwaltet. Wenden Sie sich an einen Administrator, wenn eine Regel geändert werden muss.",
         "monitoring": "Die Verbindung dieses Projekts zum Fehlermonitor wird von Personen verwaltet, die Integrationen verwalten dürfen. Wenden Sie sich an einen Projektadministrator, wenn Sentry verbunden oder neu verbunden werden muss.",
         "environment": "Die Umgebungswerte eines Repositorys sehen Personen, die dieses Projekt durchsuchen können. Fragen Sie einen Projektadministrator, wenn Sie sie sehen müssen.",
-        "production": "Die Releases eines Repositorys sehen Personen, die dieses Projekt durchsuchen können. Fragen Sie einen Projektadministrator, wenn Sie sie sehen müssen."
+        "production": "Die Releases eines Repositorys sehen Personen, die dieses Projekt durchsuchen können. Fragen Sie einen Projektadministrator, wenn Sie sie sehen müssen.",
+        "project-type": "Der Projekttyp wird von Projektadministratoren verwaltet. Fragen Sie einen Administrator, wenn das Projekt ein reguläres Projekt werden soll."
       }
     },
     "organization": {
@@ -5326,6 +5329,18 @@
       "readOnly": "Nur Eigentümer oder Administratoren des Arbeitsbereichs können Domains hinzufügen oder entfernen.",
       "loadError": "Die Domains konnten nicht geladen werden.",
       "error": "Das hat nicht funktioniert. Versuchen Sie es gleich noch einmal."
+    },
+    "projectType": {
+      "title": "Projekttyp",
+      "lede": "Dieses Projekt wird aus Ihrer Idee heraus erstellt und geändert. Hier können Sie es in ein reguläres Projekt umwandeln.",
+      "conversionCard": {
+        "place": "In ein reguläres Projekt umwandeln"
+      },
+      "notFound": {
+        "title": "Seite nicht gefunden",
+        "body": "Diese Einstellungsseite ist für dieses Projekt nicht verfügbar.",
+        "back": "Zurück zu den Projekteinstellungen"
+      }
     }
   },
   "boards": {

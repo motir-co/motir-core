@@ -41,10 +41,16 @@ const { redirect } = vi.hoisted(() => ({
     throw new Error(`REDIRECT:${path}`);
   }),
 }));
+const { notFound } = vi.hoisted(() => ({
+  notFound: vi.fn(() => {
+    throw new Error('NOT_FOUND');
+  }),
+}));
 
 vi.mock('next/navigation', async () => ({
   ...(await import('../../helpers/serverPageHarness')).navigationHooks(),
   redirect,
+  notFound,
 }));
 vi.mock('next-intl/server', async () => ({
   getTranslations: (await import('../../helpers/serverPageHarness')).serverTranslations,
@@ -73,7 +79,7 @@ const PROJECT = {
   userId: 'u1',
   workspaceId: 'ws1',
   projectId: 'p1',
-  project: { identifier: 'ACME', name: 'Acme', ...projectAccessData('workspace') },
+  project: { identifier: 'ACME', name: 'Acme', kind: 'regular', ...projectAccessData('workspace') },
 };
 
 /**
@@ -279,6 +285,21 @@ describe('/code — the page’s own branches', () => {
 
     await expect(renderAt()).rejects.toThrow('REDIRECT:/no-project');
     expect(resolveCodeContextState).not.toHaveBeenCalled();
+  });
+
+  it('answers not-found in a build-directly project, before rendering anything (MOTIR-13167)', async () => {
+    getActiveProject.mockResolvedValue({
+      ...PROJECT,
+      project: { ...PROJECT.project, kind: 'build_directly' },
+    });
+
+    await expect(renderAt()).rejects.toThrow('NOT_FOUND');
+    expect(notFound).toHaveBeenCalledTimes(1);
+  });
+
+  it('a regular project is unchanged — the page renders and never calls not-found', async () => {
+    await renderAt();
+    expect(notFound).not.toHaveBeenCalled();
   });
 
   it('⚠️ opens the section the URL asks for — `?section=health` is resolved on the SERVER', async () => {

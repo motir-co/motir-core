@@ -549,6 +549,8 @@ export const SPEC_COST_SECONDS: Readonly<Record<string, number>> = {
   // a folder create, two filed bugs read back in /items). Re-measure from the
   // artifacts on the next green run, as this file's header prescribes.
   'bug-destination.spec.ts': 30.0,
+  // Estimated, not measured (MOTIR-13173): two short tests on a seeded workspace; re-measure on a CI run.
+  'build-directly-navigation.spec.ts': 20.0,
   'canvas-detail.spec.ts': 6.1,
   'cascade-under-load.spec.ts': 3.7,
   'charts.spec.ts': 9.7,

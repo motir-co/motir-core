@@ -892,6 +892,7 @@ describe('presentMcpProjectRow', () => {
     aiGenerateExplanations: false,
     prMergeMode: 'manual' as const,
     autoTranslateWorkContent: false,
+    kind: 'regular' as const,
   };
 
   it('is a pure WIDENING — it validates against v1’s `Project`', () => {

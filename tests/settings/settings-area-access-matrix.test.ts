@@ -264,7 +264,9 @@ describe('settings-area role-gating matrix — nav visibility (driven from the r
           // Drift-proof: assert PER entry that visibility === whether the actor
           // really holds that entry's declared key, over the REAL seeded role.
           // A new entry is covered the moment it lands, with no matrix edit.
-          for (const entry of PROJECT_SETTINGS_NAV) {
+          // MOTIR-13168 — a room scoped to a project kind is not offered in the regular project
+          // this matrix seeds; the kind axis has its own gate (projectKindGate.integration).
+          for (const entry of PROJECT_SETTINGS_NAV.filter((e) => !e.projectKinds)) {
             // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
             // MOTIR-5394); MOTIR-5278's browse view is reverted.
             // MOTIR-5278 had read the entry's VIEW key here.
@@ -300,7 +302,7 @@ describe('settings-area role-gating matrix — nav visibility (driven from the r
           // MOTIR-9966 — and Environment, whose view key is also `project:browse`
           // (General, so it leads). MOTIR-10037 — and Production, right after it.
           if (held.has('project:administer')) {
-            expect(visible).toEqual(PROJECT_SETTINGS_NAV);
+            expect(visible).toEqual(PROJECT_SETTINGS_NAV.filter((e) => !e.projectKinds));
           } else {
             expect(visible.map((e) => e.id)).toEqual([
               ...(held.has('project:browse') ? ['environment', 'production'] : []),

@@ -15,8 +15,13 @@ import {
 import { PERMISSIONS } from '@/lib/permissions/catalog';
 import { BUILTIN_ROLE_PERMISSIONS } from '@/lib/permissions/builtinRoles';
 import {
+  isSettingsEntryOfferedForKind,
+  type SettingsNavEntry,
+} from '@/lib/settings/projectSettingsNav';
+import {
   SettingsRefusalState,
   resolveSettingsRefusal,
+  type SettingsPermissionRefusal,
 } from '@/app/(authed)/settings/project/_guard';
 
 // Subtask MOTIR-2469 — HIDING IS PRESENTATION AND NEVER PROTECTION.
@@ -184,6 +189,11 @@ describe('the back action never lands on a second refusal', () => {
 });
 
 describe('the refusal DECISION, over every destination × role (MOTIR-2469)', () => {
+  // A room scoped to a project kind is judged in a project OF that kind (MOTIR-13168): in any
+  // other kind it answers not-found, which the kind describe below pins.
+  const kindOf = (entry: (typeof PROJECT_SETTINGS_NAV)[number]) =>
+    entry.projectKinds?.[0] ?? 'regular';
+
   // `resolveSettingsRefusal` is the guard with the IO and the JSX taken out, so
   // the whole matrix is assertable without a database. The resolution half — that
   // a seeded role really produces this set — is proven against real Postgres in
@@ -198,7 +208,7 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
     it.each(PROJECT_SETTINGS_NAV.map((e) => [e.id, e] as const))(
       `${role} on %s — the decision follows the entry's own key`,
       (_id, entry) => {
-        const refusal = resolveSettingsRefusal(entry.id, held);
+        const refusal = resolveSettingsRefusal(entry.id, held, kindOf(entry));
         // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
         // MOTIR-5394); MOTIR-5278's browse view is reverted.
         // MOTIR-5278 had read the entry's VIEW key here.
@@ -213,7 +223,9 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
 
   it('an ADMIN is refused nothing', () => {
     for (const entry of PROJECT_SETTINGS_NAV) {
-      expect(resolveSettingsRefusal(entry.id, BUILTIN_ROLE_PERMISSIONS.admin)).toBeNull();
+      expect(
+        resolveSettingsRefusal(entry.id, BUILTIN_ROLE_PERMISSIONS.admin, kindOf(entry)),
+      ).toBeNull();
     }
   });
 
@@ -224,25 +236,55 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
   // member holds, so a member stands in it read-only (design MOTIR-6991).
   // MOTIR-8830 — and bar Translation, whose view key is `project:browse`.
   // MOTIR-10037 — and bar Production, whose view key is `project:browse` too.
-  it('a MEMBER is refused everything but Environment, Production, Motir agent and Translation, each with its OWN copy key', () => {
-    const admitted = new Set(['environment', 'production', 'hosted-agent', 'translation']);
+  it('a MEMBER is refused everything but Environment, Production, Motir agent, Translation and Project type, each with its OWN copy key', () => {
+    // MOTIR-13168 — and bar Project type, whose view key is `project:browse` too.
+    const admitted = new Set([
+      'environment',
+      'production',
+      'hosted-agent',
+      'translation',
+      'project-type',
+    ]);
     const refused = PROJECT_SETTINGS_NAV.filter((entry) => !admitted.has(entry.id));
     const keys = refused.map(
-      (entry) => resolveSettingsRefusal(entry.id, BUILTIN_ROLE_PERMISSIONS.member)!.descriptionKey,
+      (entry) =>
+        (
+          resolveSettingsRefusal(
+            entry.id,
+            BUILTIN_ROLE_PERMISSIONS.member,
+            kindOf(entry),
+          ) as SettingsPermissionRefusal
+        ).descriptionKey,
     );
     expect(keys.every(Boolean)).toBe(true);
     expect(new Set(keys).size, 'two destinations share a copy key').toBe(keys.length);
-    expect(resolveSettingsRefusal('hosted-agent', BUILTIN_ROLE_PERMISSIONS.member)).toBeNull();
-    expect(resolveSettingsRefusal('translation', BUILTIN_ROLE_PERMISSIONS.member)).toBeNull();
+    expect(
+      resolveSettingsRefusal('hosted-agent', BUILTIN_ROLE_PERMISSIONS.member, 'regular'),
+    ).toBeNull();
+    expect(
+      resolveSettingsRefusal('translation', BUILTIN_ROLE_PERMISSIONS.member, 'regular'),
+    ).toBeNull();
     // Environment's view key is `project:browse` (MOTIR-9966): a member reads it.
-    expect(resolveSettingsRefusal('environment', BUILTIN_ROLE_PERMISSIONS.member)).toBeNull();
+    expect(
+      resolveSettingsRefusal('environment', BUILTIN_ROLE_PERMISSIONS.member, 'regular'),
+    ).toBeNull();
     // So is Production's (MOTIR-10037).
-    expect(resolveSettingsRefusal('production', BUILTIN_ROLE_PERMISSIONS.member)).toBeNull();
+    expect(
+      resolveSettingsRefusal('production', BUILTIN_ROLE_PERMISSIONS.member, 'regular'),
+    ).toBeNull();
     // A VIEWER holds `project:browse` too, so it is admitted to Translation as well.
-    expect(resolveSettingsRefusal('translation', BUILTIN_ROLE_PERMISSIONS.viewer)).toBeNull();
+    expect(
+      resolveSettingsRefusal('translation', BUILTIN_ROLE_PERMISSIONS.viewer, 'regular'),
+    ).toBeNull();
     // Its refusal copy still exists, for the actor who lacks the view key.
     expect(
-      resolveSettingsRefusal('hosted-agent', BUILTIN_ROLE_PERMISSIONS.viewer)!.descriptionKey,
+      (
+        resolveSettingsRefusal(
+          'hosted-agent',
+          BUILTIN_ROLE_PERMISSIONS.viewer,
+          'regular',
+        ) as SettingsPermissionRefusal
+      ).descriptionKey,
     ).toBe('noAccess.section.hosted-agent');
   });
 
@@ -250,12 +292,12 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
     // The trap this exists to prevent: a back button that lands on a second
     // refusal. `Details` is gated now, so it cannot be the hard-wired answer.
     const held = toSettingsNavPermissions(['project:browse', 'board:configure']);
-    const refusal = resolveSettingsRefusal('members', held)!;
+    const refusal = resolveSettingsRefusal('members', held, 'regular') as SettingsPermissionRefusal;
     // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
     // MOTIR-5394); MOTIR-5278's browse view is reverted.
     // MOTIR-5278 had sent this role back to Approvals.
     expect(refusal.backHref).toBe('/settings/project/board');
-    expect(resolveSettingsRefusal('board', held)).toBeNull();
+    expect(resolveSettingsRefusal('board', held, 'regular')).toBeNull();
   });
 
   // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
@@ -263,7 +305,11 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
   // MOTIR-5278 had sent a MEMBER back to Approvals and moved this case onto an empty
   // set.
   it('the back action leaves the AREA when the actor holds nothing in it', () => {
-    const refusal = resolveSettingsRefusal('members', toSettingsNavPermissions([]))!;
+    const refusal = resolveSettingsRefusal(
+      'members',
+      toSettingsNavPermissions([]),
+      'regular',
+    ) as SettingsPermissionRefusal;
     expect(refusal.backHref).toBe('/dashboard');
     expect(refusal.backLabelKey).toBeNull();
   });
@@ -271,7 +317,11 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
   // MOTIR-8830 — a member DOES hold something in the area now (Translation), so
   // the back action stays inside it, on a page that member can open.
   it('a MEMBER refused a destination is sent back to Translation, not out of the area', () => {
-    const refusal = resolveSettingsRefusal('members', BUILTIN_ROLE_PERMISSIONS.member)!;
+    const refusal = resolveSettingsRefusal(
+      'members',
+      BUILTIN_ROLE_PERMISSIONS.member,
+      'regular',
+    ) as SettingsPermissionRefusal;
     expect(refusal.backHref).toBe('/settings/project/translation');
     expect(refusal.backLabelKey).not.toBeNull();
   });
@@ -280,7 +330,7 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
     // Unreachable through the typed id, but a future registry edit must fail
     // here rather than silently opening a page to everyone.
     expect(() =>
-      resolveSettingsRefusal('not-an-entry' as never, toSettingsNavPermissions([])),
+      resolveSettingsRefusal('not-an-entry' as never, toSettingsNavPermissions([]), 'regular'),
     ).toThrow(/No settings registry entry/);
   });
 });
@@ -346,5 +396,82 @@ describe('the refusal a person actually reads (MOTIR-2476)', () => {
       />,
     );
     expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The kind axis (Story MOTIR-13098 · MOTIR-13167): kind first, view key second
+// ---------------------------------------------------------------------------
+
+describe('the guard answers by the project kind before the view key', () => {
+  const base = PROJECT_SETTINGS_NAV[0]!;
+  const fixture = (
+    id: string,
+    projectKinds?: SettingsNavEntry['projectKinds'],
+  ): SettingsNavEntry => ({
+    ...base,
+    id,
+    projectKinds,
+    permission: 'project:administer',
+    viewPermission: undefined,
+  });
+  const FIXTURE = [
+    fixture('regular-room', ['regular']),
+    fixture('build-room', ['build_directly']),
+    fixture('unscoped-room'),
+  ];
+  const ADMIN = BUILTIN_ROLE_PERMISSIONS.admin;
+  const NOBODY = toSettingsNavPermissions(['project:browse']);
+
+  it.each([
+    ['regular-room', 'regular', null],
+    ['regular-room', 'build_directly', 'not_found'],
+    ['build-room', 'regular', 'not_found'],
+    ['build-room', 'build_directly', null],
+    ['unscoped-room', 'regular', null],
+    ['unscoped-room', 'build_directly', 'not_found'],
+  ] as const)('an admin at %s in a %s project: %s', (id, kind, expected) => {
+    const decision = resolveSettingsRefusal(id as never, ADMIN, kind, FIXTURE);
+    expect(decision === null ? null : decision.outcome).toBe(expected);
+  });
+
+  it('not-found WINS over the permission refusal for an actor lacking the view key', () => {
+    expect(resolveSettingsRefusal('build-room' as never, NOBODY, 'regular', FIXTURE)).toEqual({
+      outcome: 'not_found',
+    });
+    // …while the room the kind offers still gives that actor the permission refusal.
+    expect(
+      resolveSettingsRefusal('regular-room' as never, NOBODY, 'regular', FIXTURE),
+    ).toMatchObject({
+      outcome: 'permission_refused',
+    });
+  });
+
+  it('the guard agrees with the registry predicate for every shipped room and kind', () => {
+    for (const entry of PROJECT_SETTINGS_NAV) {
+      for (const kind of ['regular', 'build_directly'] as const) {
+        const decision = resolveSettingsRefusal(entry.id, ADMIN, kind);
+        const offered = isSettingsEntryOfferedForKind(entry, kind);
+        expect(decision?.outcome === 'not_found', `${entry.id} ${kind}`).toBe(!offered);
+      }
+    }
+  });
+
+  it('the back link of a permission refusal is drawn from the kind-filtered rail', () => {
+    const held = toSettingsNavPermissions(['project:browse', 'project:administer']);
+    const entries = [
+      fixture('regular-room', ['regular']),
+      fixture('build-room', ['build_directly']),
+    ];
+    const refusal = resolveSettingsRefusal(
+      'build-room' as never,
+      toSettingsNavPermissions(['project:browse']),
+      'build_directly',
+      entries,
+    ) as SettingsPermissionRefusal;
+    expect(refusal.outcome).toBe('permission_refused');
+    // The only room the build-directly kind offers is the refused one: Back leaves the area.
+    expect(refusal.backHref).toBe('/dashboard');
+    expect(held.has('project:administer')).toBe(true);
   });
 });

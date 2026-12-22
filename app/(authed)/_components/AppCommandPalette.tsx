@@ -41,7 +41,7 @@ import {
   satisfiesRequirement,
 } from '@/lib/settings/projectNavAccess';
 import { ACCOUNT_SETTINGS_ROUTES } from '@/lib/settings/accountSettingsNav';
-import type { ProjectDTO } from '@/lib/dto/projects';
+import type { ProjectDTO, ProjectKind } from '@/lib/dto/projects';
 import type { WorkspaceSummaryDTO } from '@/lib/dto/workspaces';
 import type { ThemePattern } from '@/lib/theme/types';
 import { afterContextSwitchTarget } from '@/lib/navigation/afterContextSwitch';
@@ -115,6 +115,13 @@ export interface AppCommandPaletteProps {
    */
   motirRepositoriesPresent?: boolean;
   /**
+   * The active project's kind (Story MOTIR-13098 · MOTIR-13169), resolved by the
+   * layout from the project row. Declared here and not yet read: the rail and the
+   * palette consume it in their own subtasks. Absent reads `'regular'` — closed
+   * by default, like the flags above.
+   */
+  projectKind?: ProjectKind;
+  /**
    * `orgCan(activeOrg.role, 'manageOrgSettings')` (MOTIR-6175 · MOTIR-6305) — the org-settings deep links
    * are offered through `visibleOrganizationSettingsNav`, the registry the org
    * rail and the org menu read. Defaults CLOSED, like the two props above.
@@ -132,6 +139,7 @@ export function AppCommandPalette({
   publicProjectsAvailable = false,
   hostedRunsAvailable = false,
   motirRepositoriesPresent = false,
+  projectKind = 'regular',
   isOrgAdmin = false,
 }: AppCommandPaletteProps) {
   const t = useTranslations('shell');
@@ -287,8 +295,12 @@ export function AppCommandPalette({
   // rail can never disagree about which rooms exist for this person. `offerNav`
   // exists so a new entry is one wrapped push rather than a new condition, and
   // the totality test fails on any href the map does not carry.
+  //
+  // MOTIR-13171 — the same call also takes the project's KIND, so a build-directly
+  // project's palette drops every destination its rail drops. The palette holds
+  // no kind list of its own: the map decides, `projectKind` is only passed on.
   const offerNav = <T extends { id: string }>(href: string, action: T): T[] =>
-    canOfferNavDestination(href, held) ? [action] : [];
+    canOfferNavDestination(href, held, projectKind) ? [action] : [];
   const navActions = [];
   {
     navActions.push(
@@ -337,7 +349,12 @@ export function AppCommandPalette({
       // AI sprint planning also needs the actor to hold `ai:plan` — the key
       // `aiPreplanService` asserts. Configured-and-refused is a worse offer than
       // absent.
-      ...(aiPlanningConfigured && satisfiesRequirement(AI_PLANNING_REQUIREMENT, held)
+      // MOTIR-13171 — it lands on the Backlog, so it is also offered only where the
+      // map offers the Backlog for this kind: it leaves with the Backlog row
+      // instead of surviving as a second, ungated condition.
+      ...(aiPlanningConfigured &&
+      satisfiesRequirement(AI_PLANNING_REQUIREMENT, held) &&
+      canOfferNavDestination('/backlog', held, projectKind)
         ? [
             {
               id: 'backlog-plan-sprints',
@@ -448,6 +465,9 @@ export function AppCommandPalette({
       publicProjectsAvailable,
       hostedRunsAvailable,
       motirRepositoriesPresent,
+      // The project's kind (MOTIR-13171): a build-directly project's deep links
+      // are the rooms scoped to it, and no regular room.
+      projectKind,
     });
     if (settingsEntries.length > 0) {
       groups.push({

@@ -2154,6 +2154,11 @@ model Project {
   /// the project's choice. The §12.2a exclusion with `auto` merging reads the
   /// switch, so it holds for both values.
   reviewAgentSource                ReviewAgentSource     @default(hosted) @map("review_agent_source")
+  /// The project's KIND (Story MOTIR-13098 · MOTIR-13165): `regular` is every project
+  /// that existed before kinds, and `build_directly` is the project Motir creates for
+  /// an app built directly. The default makes every existing row regular, so no row
+  /// is backfilled. Nothing reads it yet at this layer.
+  kind                             ProjectKind           @default(regular) @map("kind")
   /// Whether Motir's own GitHub App bot posts every agent verdict on the pull
   /// requests (Story MOTIR-10327 · MOTIR-10332; `approval-gates.md` §12.16). ON by
   /// default; the verdict is recorded in Motir either way.
@@ -2938,6 +2943,15 @@ enum PrMergeMode {
   manual
 
   @@map("pr_merge_mode")
+}
+
+/// What kind of project this is (Story MOTIR-13098 · MOTIR-13165). `regular` is an
+/// ordinary project; `build_directly` is the project created for a directly built app.
+enum ProjectKind {
+  regular
+  build_directly
+
+  @@map("project_kind")
 }
 
 /// Who answers a project's `agent_review` gate (Story MOTIR-10327 · MOTIR-10332;

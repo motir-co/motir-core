@@ -10,6 +10,7 @@ import {
 import { isPermissionKey } from '@/lib/permissions/catalog';
 import { BUILTIN_ROLE_PERMISSIONS } from '@/lib/permissions/builtinRoles';
 import { toSettingsNavPermissions } from '@/lib/settings/projectSettingsNav';
+import { isProjectKindInScope } from '@/lib/settings/projectKindScope';
 
 // Subtask MOTIR-2471 — ONE MAP, CONSUMED TWICE.
 //
@@ -140,10 +141,17 @@ describe('the map is TOTAL over both surfaces', () => {
 
   it('neither surface holds a SECOND gating list', () => {
     // Both resolve through the shared map; nothing else decides a nav row.
-    expect(SIDEBAR).toContain('canOfferNavDestination(item.href, held)');
-    expect(PALETTE).toContain('canOfferNavDestination(href, held)');
+    // A surface may pass the active project's kind as a third argument (MOTIR-13166).
+    expect(SIDEBAR).toMatch(/canOfferNavDestination\(item\.href, held(, [A-Za-z.]+)?\)/);
+    expect(PALETTE).toMatch(/canOfferNavDestination\(href, held(, [A-Za-z.]+)?\)/);
   });
 });
+
+// The destinations a REGULAR project offers — the whole map minus the entries scoped
+// to the build-directly kind alone (the App destination, MOTIR-13166).
+const REGULAR_NAV = PROJECT_NAV_ACCESS.filter((e) =>
+  isProjectKindInScope(e.projectKinds, 'regular'),
+);
 
 describe('what each built-in role is offered', () => {
   const offered = (
@@ -154,7 +162,7 @@ describe('what each built-in role is offered', () => {
     );
 
   it('an ADMIN is offered every destination — nothing was taken away', () => {
-    expect(offered(ADMIN as never)).toEqual(PROJECT_NAV_ACCESS.map((e) => e.href));
+    expect(offered(ADMIN as never)).toEqual(REGULAR_NAV.map((e) => e.href));
   });
 
   it('⚠️ a MEMBER now loses NOTHING — the one narrowed row was re-opened by MOTIR-1768', () => {
@@ -171,7 +179,7 @@ describe('what each built-in role is offered', () => {
     // behind the admin-only one — the capability loss `design/code-context` §3.1
     // forbids, and the reason §2.1 puts the gate in the section rather than on
     // the row.
-    const gone = PROJECT_NAV_ACCESS.map((e) => e.href).filter(
+    const gone = REGULAR_NAV.map((e) => e.href).filter(
       (href) => !offered(MEMBER as never).includes(href),
     );
     expect(gone).toEqual([]);
@@ -182,7 +190,7 @@ describe('what each built-in role is offered', () => {
     // so a viewer is offered the room and meets Health's own admin-only state
     // inside it rather than being denied the door. Two became ONE with MOTIR-6332:
     // `/plans` opens on `plan:view_any`, which a viewer holds (MOTIR-6328).
-    const gone = PROJECT_NAV_ACCESS.map((e) => e.href).filter(
+    const gone = REGULAR_NAV.map((e) => e.href).filter(
       (href) => !offered(VIEWER as never).includes(href),
     );
     // One became TWO with MOTIR-6874: `/my-agents` needs `instance:use`, which a
@@ -285,5 +293,45 @@ describe('the Plans, Approvals and Runs doors open on the view key OR a way to a
   it('the /approvals door reads the ONE exported act-key set', () => {
     const src = readFileSync(join(process.cwd(), 'lib/settings/projectNavAccess.ts'), 'utf8');
     expect(src).toContain("from '@/lib/approvalGates/actPermissions'");
+  });
+});
+
+describe('the project-kind axis (MOTIR-13166)', () => {
+  const BUILD_DIRECTLY = 'build_directly' as const;
+
+  it('an entry with no kind scope is offered in a regular project only — default closed', () => {
+    const unscoped = PROJECT_NAV_ACCESS.filter((e) => e.projectKinds === undefined);
+    expect(unscoped.length).toBeGreaterThan(10);
+    for (const e of unscoped) {
+      expect(canOfferNavDestination(e.href, ADMIN), `${e.href} regular`).toBe(true);
+      expect(canOfferNavDestination(e.href, ADMIN, 'regular'), `${e.href} regular`).toBe(true);
+      expect(canOfferNavDestination(e.href, ADMIN, BUILD_DIRECTLY), `${e.href} build`).toBe(false);
+    }
+  });
+
+  it('the App destination is offered in a build-directly project alone, to every role', () => {
+    for (const held of [ADMIN, MEMBER, VIEWER]) {
+      expect(canOfferNavDestination('/apps', held, BUILD_DIRECTLY)).toBe(true);
+      expect(canOfferNavDestination('/apps', held)).toBe(false);
+      expect(canOfferNavDestination('/apps', held, 'regular')).toBe(false);
+    }
+  });
+
+  it('a per-build address under /apps resolves to the App entry (coversSubpaths)', () => {
+    expect(canOfferNavDestination('/apps/build_123', ADMIN, BUILD_DIRECTLY)).toBe(true);
+    expect(canOfferNavDestination('/apps/build_123', ADMIN, 'regular')).toBe(false);
+  });
+
+  it('a prefix match needs a path boundary and an entry that covers subpaths', () => {
+    expect(canOfferNavDestination('/appsx', ADMIN, BUILD_DIRECTLY)).toBe(false);
+    // /items does not declare coversSubpaths, so a deeper path is not carried.
+    expect(canOfferNavDestination('/items/MOTIR-1', ADMIN)).toBe(false);
+  });
+
+  it('exactly the App destination is offered in a build-directly project', () => {
+    const offered = PROJECT_NAV_ACCESS.filter((e) =>
+      canOfferNavDestination(e.href, ADMIN, BUILD_DIRECTLY),
+    ).map((e) => e.href);
+    expect(offered).toEqual(['/apps']);
   });
 });

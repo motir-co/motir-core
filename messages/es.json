@@ -1288,7 +1288,8 @@
       "roadmap": "Hoja de ruta",
       "plans": "Planes",
       "resumeOnboarding": "Retomar la incorporación",
-      "resumeOnboardingInProgress": "Retomar la incorporación, en curso"
+      "resumeOnboardingInProgress": "Retomar la incorporación, en curso",
+      "build": "Construir"
     },
     "topNav": {
       "global": "Global",
@@ -2091,7 +2092,8 @@
       "production": "Producción",
       "monitoring": "Monitorización",
       "approvals": "Aprobaciones",
-      "bugs": "Errores"
+      "bugs": "Errores",
+      "projectType": "Tipo de proyecto"
     },
     "roles": {
       "manager": {
@@ -4332,7 +4334,8 @@
         "automation": "La automatización del proyecto la gestionan los administradores del proyecto. Pide a un administrador que cambie una regla si lo necesitas.",
         "monitoring": "La conexión del monitor de errores de este proyecto la gestionan las personas que pueden gestionar integraciones. Pide a un administrador del proyecto que conecte o vuelva a conectar Sentry si hace falta.",
         "environment": "Los valores de entorno de un repositorio se muestran a las personas que pueden explorar este proyecto. Pregunte a un administrador del proyecto si necesita verlos.",
-        "production": "Las versiones publicadas de un repositorio se muestran a las personas que pueden explorar este proyecto. Pide a un administrador del proyecto si necesitas verlas."
+        "production": "Las versiones publicadas de un repositorio se muestran a las personas que pueden explorar este proyecto. Pide a un administrador del proyecto si necesitas verlas.",
+        "project-type": "El tipo de proyecto lo gestionan los administradores del proyecto. Pide a un administrador que lo cambie si el proyecto debe pasar a ser un proyecto normal."
       }
     },
     "organization": {
@@ -5326,6 +5329,18 @@
       "readOnly": "Solo un propietario o administrador del espacio de trabajo puede añadir o quitar dominios.",
       "loadError": "No se pudieron cargar los dominios.",
       "error": "No ha funcionado. Inténtalo de nuevo en un momento."
+    },
+    "projectType": {
+      "title": "Tipo de proyecto",
+      "lede": "Este proyecto se crea y se modifica a partir de tu idea. Aquí puedes convertirlo en un proyecto normal.",
+      "conversionCard": {
+        "place": "Cambiar a un proyecto normal"
+      },
+      "notFound": {
+        "title": "Página no encontrada",
+        "body": "Esta página de ajustes no está disponible para este proyecto.",
+        "back": "Volver a los ajustes del proyecto"
+      }
     }
   },
   "boards": {
