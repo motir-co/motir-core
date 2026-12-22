@@ -6,6 +6,8 @@ import { hostedAgentContainerService } from '@/lib/services/hostedAgentContainer
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import { generationJobService } from '@/lib/services/generationJobService';
+import { MOTIR_SYSTEM_USER_EMAIL } from '@/lib/ai/systemPrincipal';
+import { createTestUser } from '../fixtures/userFixtures';
 import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
 
@@ -89,10 +91,25 @@ export function installServiceSpies(): void {
   });
 }
 
+/** The Motir system account, which signs the post-success app shell write. The truncation
+ *  between tests removes it, so each repository fixture seeds it again. */
+export async function seedMotirSystemAccount(): Promise<void> {
+  const existing = await adminDb.user.findUnique({ where: { email: MOTIR_SYSTEM_USER_EMAIL } });
+  if (!existing) await createTestUser({ email: MOTIR_SYSTEM_USER_EMAIL, name: 'Motir' });
+}
+
+/** The repository's production `APP_SHELL_ENABLED` entry, or null when none is set. */
+export async function readAppShellEntry(projectRepositoryId: string) {
+  return adminDb.environmentConfigEntry.findFirst({
+    where: { projectRepositoryId, environment: 'production', name: 'APP_SHELL_ENABLED' },
+  });
+}
+
 export async function makeRepository(
   identifier = 'AAA',
   hostingUseCase: 'internal_tool' | 'mvp' | 'planned_product' | null = 'internal_tool',
 ) {
+  await seedMotirSystemAccount();
   const fx = await makeWorkItemFixture({ name: identifier, identifier });
   const row = await projectRepoSetService.addRow(
     fx.projectId,

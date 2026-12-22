@@ -39,6 +39,7 @@ import {
   type HostedAgentSession,
 } from '@/lib/services/hostedAgentContainerService';
 import { generationManifestService } from '@/lib/services/generationManifestService';
+import { generationAppShellService } from '@/lib/services/generationAppShellService';
 import { createGenerationStageEventRecorder } from '@/lib/services/generationStageEventService';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
@@ -147,6 +148,19 @@ async function revokeStoredCredential(ciphertext: string | null): Promise<void> 
     await revokeRepositoryCredential(decryptToken(ciphertext));
   } catch {
     // GitHub's own one-hour expiry is the backstop.
+  }
+}
+
+async function applyAppShellFlag(workspaceId: string, job: GenerationJob): Promise<void> {
+  const result = await generationAppShellService.applyForSucceededJob({
+    workspaceId,
+    projectRepositoryId: job.projectRepositoryId,
+    hasMultipleDestinations: job.hasMultipleDestinations,
+  });
+  if (result.outcome === 'failed') {
+    console.warn(
+      `generation job ${job.id}: the app shell flag was not set for repository ${job.projectRepositoryId} (${result.code})`,
+    );
   }
 }
 
@@ -413,7 +427,13 @@ export const generationJobService = {
       }
       return moved;
     });
-    if (ended) await revokeStoredCredential(job.writeCredentialCiphertext);
+    if (ended) {
+      await revokeStoredCredential(job.writeCredentialCiphertext);
+      // Only the call that moved the job to succeeded reaches the shell flag, so a second
+      // settle or a repeated queue pass never writes it again. A failure here is logged
+      // by ids and a code and leaves the settled state alone.
+      if (status === 'succeeded') await applyAppShellFlag(workspaceId, job);
+    }
     return status;
   },
 
