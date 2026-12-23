@@ -115,6 +115,7 @@ import { previewEnablementService } from '@/lib/services/previewEnablementServic
 import { productionEnablementService } from '@/lib/services/productionEnablementService';
 import { projectRunnerGroupService } from '@/lib/services/projectRunnerGroupService';
 import { seedRegistryService } from '@/lib/services/seedRegistryService';
+import { createTestUser } from '../fixtures/userFixtures';
 import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
@@ -533,6 +534,71 @@ describe('idempotency on the recorded choice', () => {
       failureCode: null,
       failureMessage: null,
     });
+  });
+});
+
+// ── reopening the address from another project (MOTIR-13294) ──────────────────
+
+describe('reopening a launched choice with another project active', () => {
+  const activeProjectId = async (userId = f.ownerId) =>
+    (await projectsService.getActiveProject(userId, f.workspaceId))?.id;
+  const switchTo = (projectId: string, userId = f.ownerId) =>
+    projectsService.setActiveProject({ userId, workspaceId: f.workspaceId, projectId });
+
+  it('makes the build’s own project active, lands where the first visit did and creates nothing', async () => {
+    const choice = await choose(OWN_USE);
+    const first = await visit(choice.id);
+    const build = await launchedProject();
+    const before = await counts();
+    await switchTo(f.projectId);
+    expect(await activeProjectId()).toBe(f.projectId);
+
+    expect(await visit(choice.id)).toEqual(first);
+    expect(await activeProjectId()).toBe(build.id);
+    expect(await counts()).toEqual(before);
+    expect(host.provisioned).toHaveLength(1);
+    expect(seen.boots).toHaveLength(1);
+  });
+
+  it('opens the build the address names, not another build that is active', async () => {
+    const one = await choose(OWN_USE);
+    await visit(one.id);
+    const oneProject = await activeProjectId();
+    const two = await choose(MULTI);
+    await visit(two.id);
+    const twoProject = await activeProjectId();
+    expect(twoProject).not.toBe(oneProject);
+
+    await visit(one.id);
+    expect(await activeProjectId()).toBe(oneProject);
+    await visit(two.id);
+    expect(await activeProjectId()).toBe(twoProject);
+  });
+
+  it('is not found when the person can no longer open the project, and changes nothing', async () => {
+    const member = await createTestUser({ name: 'Builder' });
+    await adminDb.workspaceMembership.create({
+      data: { userId: member.id, workspaceId: f.workspaceId, workspaceRole: 'member' },
+    });
+    acting.userId = member.id;
+    const choice = await choose(OWN_USE, { userId: member.id });
+    expect(await visit(choice.id)).not.toEqual({ notFound: true });
+    const build = await launchedProject();
+    expect(await activeProjectId(member.id)).toBe(build.id);
+
+    await switchTo(f.projectId, member.id);
+    await adminDb.projectMembership.deleteMany({
+      where: { projectId: build.id, userId: member.id },
+    });
+    await adminDb.project.update({
+      where: { id: build.id },
+      data: { accessMode: 'members' },
+    });
+    const before = await counts();
+
+    expect(await visit(choice.id)).toEqual({ notFound: true });
+    expect(await activeProjectId(member.id)).toBe(f.projectId);
+    expect(await counts()).toEqual(before);
   });
 });
 
