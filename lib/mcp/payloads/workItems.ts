@@ -887,8 +887,8 @@ export const addCommentPayload = definePayload({
  * the type here), and `.extend`ing the two anchors the MCP row carries that no
  * v1 shape does.
  *
- * `readPlanTree` reads `WorkItemSummaryDto` and drops `priority`, `assigneeId`,
- * `estimateMinutes`, `storyPoints` and `archived` on the way out — deliberately,
+ * `readPlanTree` never selects `priority`, `assigneeId`, `estimateMinutes`,
+ * `storyPoints` or `archivedAt` (`PLAN_TREE_SELECT`) — deliberately,
  * because this read exists to be CHEAP over a whole project. Widening it to
  * satisfy the full ref would change the two internal routes MOTIR-3100 is
  * explicitly not allowed to touch, so the narrowing is the honest description,

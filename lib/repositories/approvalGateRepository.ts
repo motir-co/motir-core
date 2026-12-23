@@ -225,8 +225,10 @@ export const approvalGateRepository = {
    * `type` nor `executor`, and each is joined LATERALLY to its latest gate of its
    * own kind — the live question first, else the most recent. A decision with no
    * gate at all (a defective body, a page not yet published) is a row with a null
-   * state. The body rides along because an overturn's owed re-plan is derived from
-   * it, and the gate's note because an overturn's reason is the person's own words.
+   * state. The body rides along ONLY on an overturned decision, because an overturn's
+   * owed re-plan is derived from it; the planner reads every decision of a project
+   * here, so any other row's body would be loaded to be dropped (MOTIR-13259). The
+   * gate's note comes because an overturn's reason is the person's own words.
    */
   async findDecisionGatesByWorkItemIds(
     workItemIds: string[],
@@ -243,7 +245,8 @@ export const approvalGateRepository = {
   > {
     if (workItemIds.length === 0) return [];
     return tx.$queryRaw`
-      SELECT wi."id" AS "workItemId", wi."descriptionMd" AS "descriptionMd",
+      SELECT wi."id" AS "workItemId",
+             CASE WHEN g."state" = 'overturned' THEN wi."descriptionMd" END AS "descriptionMd",
              d."kind" AS "kind", g."state" AS "state", g."decided_at" AS "decidedAt",
              g."note_md" AS "noteMd"
       FROM "work_item" wi

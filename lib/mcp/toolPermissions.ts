@@ -123,8 +123,8 @@ export const TOOL_PERMISSIONS: Record<McpToolName, PermissionKey> = {
   // evaluates `project:browse` per row. The map names what the filter asks.
   list_projects: 'project:browse',
   get_project_state: 'project:browse',
-  // `aiBoundaryService.readPlanTree` calls `workItemsService.listWorkItems`,
-  // which asserts `project:browse` by name, and the tool resolves its
+  // `aiBoundaryService.readPlanTree` asserts `project:browse` by name
+  // (`projectAccessService.assertCanBrowse`), and the tool resolves its
   // `projectKey` through `projectsService.getByKey` (`assertCanBrowse`) first.
   skeleton: 'project:browse',
   // `foldersService.listProjectFolders` asserts `project:browse` by name.

@@ -1,5 +1,5 @@
 import { workItemsService } from '@/lib/services/workItemsService';
-import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
+import { disableJit, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 import { commentsService } from '@/lib/services/commentsService';
 import { workItemRevisionRepository } from '@/lib/repositories/workItemRevisionRepository';
 import { organizationsService } from '@/lib/services/organizationsService';
@@ -87,10 +87,23 @@ async function readRowAnchors(
   decisionByItemId: Map<string, AiDecisionBlock>;
 }> {
   return withWorkspaceServiceContext(ctx.workspaceId, async (tx) => ({
-    revisionByItemId: await workItemRevisionRepository.findLatestIdsByWorkItemIds(workItemIds, tx),
+    ...(await readRevisionAndDecisionAnchors(workItemIds, tx)),
     folderIdByItemId: await workItemRepository.findFolderIdsByWorkItemIds(workItemIds, tx),
-    decisionByItemId: await readDecisionBlocks(workItemIds, tx),
   }));
+}
+
+/** The two anchors no work-item column carries — all the whole-project read lacks. */
+async function readRevisionAndDecisionAnchors(
+  workItemIds: string[],
+  tx: Parameters<typeof approvalGateRepository.findDecisionGatesByWorkItemIds>[1],
+): Promise<{
+  revisionByItemId: Map<string, string>;
+  decisionByItemId: Map<string, AiDecisionBlock>;
+}> {
+  return {
+    revisionByItemId: await workItemRevisionRepository.findLatestIdsByWorkItemIds(workItemIds, tx),
+    decisionByItemId: await readDecisionBlocks(workItemIds, tx),
+  };
 }
 
 /** Every decision's latest deciding gate in a set, keyed by work-item id — one query. */
@@ -104,21 +117,31 @@ async function readDecisionBlocks(
 
 export const aiBoundaryService = {
   // GET /api/internal/ai/plan-tree — the project's work-item skeleton. The
-  // listWorkItems gate raises ProjectNotFoundError (404, never 403) for a
+  // browse gate raises ProjectNotFoundError (404, never 403) for a
   // project the token's user can't browse — the cross-tenant posture (finding
   // #26). `projectKey` comes from the gated project row.
   async readPlanTree(projectId: string, ctx: ServiceContext): Promise<PlanTreeResponse> {
-    const items = await workItemsService.listWorkItems(projectId, {}, ctx);
+    await projectAccessService.assertCanBrowse(projectId, ctx);
+    const rows = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+      workItemRepository.findPlanTreeRows(projectId, tx),
+    );
     const project = await readProject(projectId, ctx);
     if (!project || project.workspaceId !== ctx.workspaceId) {
       throw new ProjectNotFoundError(projectId);
     }
     // ONE batched latest-revision lookup for the whole read (MOTIR-1531) — the
-    // `baseRevision` anchor each row carries; never a per-row (N+1) fetch — and,
-    // in the same context, ONE batched filed-placement lookup (MOTIR-5410).
-    const { revisionByItemId, folderIdByItemId, decisionByItemId } = await readRowAnchors(
-      items.map((i) => i.id),
-      ctx,
+    // `baseRevision` anchor each row carries; never a per-row (N+1) fetch. The filed
+    // placement (MOTIR-5410) is already on the rows.
+    const workItemIds = rows.map((row) => row.id);
+    const { revisionByItemId, decisionByItemId } = await withWorkspaceServiceContext(
+      ctx.workspaceId,
+      async (tx) => {
+        await disableJit(tx);
+        return readRevisionAndDecisionAnchors(workItemIds, tx);
+      },
+    );
+    const folderIdByItemId = new Map(
+      rows.flatMap((row) => (row.folderId === null ? [] : [[row.id, row.folderId] as const])),
     );
     // The project's folders ride BESIDE the rows, through the folder picker's own
     // browse-gated read and its own bound — so the tree read and the Move to…
@@ -126,7 +149,7 @@ export const aiBoundaryService = {
     const folderList = await foldersService.listProjectFolders({ projectId }, ctx);
     return {
       project: { projectId, projectKey: project.identifier },
-      items: toPlanTreeSkeleton(items, revisionByItemId, folderIdByItemId, decisionByItemId),
+      items: toPlanTreeSkeleton(rows, revisionByItemId, folderIdByItemId, decisionByItemId),
       folders: toPlanTreeFolders(folderList.folders),
       foldersTruncated: folderList.truncated,
     };
