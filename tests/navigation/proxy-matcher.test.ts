@@ -136,7 +136,7 @@ describe('proxy config.matcher', () => {
     expect(source).toContain('404-not-403');
   });
 
-  it('the twenty-three (authed) segments are the ones measured, not a copied list', async () => {
+  it('the twenty-four (authed) segments are the ones measured, not a copied list', async () => {
     // A regression guard on the ENUMERATION, not on the matcher: if this number
     // moves, a segment was added or removed and the first test above is the one
     // that should have failed. Kept because the card's own measurement is the
@@ -144,6 +144,8 @@ describe('proxy config.matcher', () => {
     expect(topLevelSegments('(authed)')).toEqual([
       // MOTIR-5302 — the Approval records room, and the TWENTIETH segment.
       'approvals',
+      // MOTIR-8364 — the build page and the built app's page, and the TWENTY-FOURTH segment.
+      'apps',
       'backlog',
       'boards',
       // MOTIR-1768 — the Codebase room, and the NINETEENTH segment. `code-health`

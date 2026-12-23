@@ -446,6 +446,8 @@ export const config = {
     '/p/:path*',
     // The Approval records room (MOTIR-5302).
     '/approvals/:path*',
+    // The build page and the built app's page (MOTIR-8364).
+    '/apps/:path*',
     '/backlog/:path*',
     '/boards/:path*',
     // The Codebase room (MOTIR-1768), and the address it absorbed — which still
