@@ -2,7 +2,6 @@ import type {
   WorkItemKindDto,
   WorkItemListItemDto,
   WorkItemObsolescenceDto,
-  WorkItemSummaryDto,
 } from '@/lib/dto/workItems';
 import type { FolderPickerNodeDto } from '@/lib/dto/folders';
 import type { WorkItemTodoDto } from '@/lib/dto/workItemTodos';
@@ -25,7 +24,7 @@ import type { InFlightDeliveryFact } from '@/lib/services/inFlightCode';
 import { toLinkedPullRequestDto } from '@/lib/mappers/githubMappers';
 
 // The structural minimum every skeleton projection needs — the fields shared by
-// WorkItemSummaryDto (the flat breadth read), WorkItemSubtreeDto (the depth-
+// PlanTreeRow (the flat breadth read), WorkItemSubtreeDto (the depth-
 // bounded subtree walk), and the blocking-closure nodes. Keeping the mapper keyed
 // to this shape lets the whole 7.5 read family reuse ONE projection.
 export interface SkeletonSourceRow {
@@ -81,10 +80,10 @@ export function toSkeletonRows(
   }));
 }
 
-// Map the flat work-item summaries (the breadth read) to the plan-tree skeleton.
+// Map the project's flat plan-tree rows (the breadth read) to the skeleton.
 // The whole-project read returns every parent, so `parentKey` always resolves.
 export function toPlanTreeSkeleton(
-  items: WorkItemSummaryDto[],
+  items: SkeletonSourceRow[],
   revisionByItemId: Map<string, string>,
   folderIdByItemId: Map<string, string>,
   decisionByItemId: Map<string, AiDecisionBlock>,
