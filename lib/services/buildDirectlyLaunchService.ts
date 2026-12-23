@@ -9,6 +9,7 @@ import {
   deriveHostingUseCase,
   matchBuildDirectlyStarter,
 } from '@/lib/hosting/buildDirectlyUseCase';
+import { ProjectNotFoundError } from '@/lib/projects/errors';
 import { PLANNER_MODEL_FALLBACK } from '@/lib/ai/types';
 import { getMessagesFor } from '@/lib/i18n/messages';
 import type { Locale } from '@/lib/i18n/locales';
@@ -406,85 +407,111 @@ async function failHeld(run: Run, err: unknown): Promise<BuildDirectlyLaunchResu
   return resultOf(settled.record, run.entrance);
 }
 
-export const buildDirectlyLaunchService = {
-  async launchBuildDirectly(input: BuildDirectlyLaunchInput): Promise<BuildDirectlyLaunchResult> {
-    const scope = { workspaceId: input.workspaceId };
-    const wait = input.wait ?? { timeoutMs: WAIT_TIMEOUT_MS, intervalMs: WAIT_INTERVAL_MS };
+async function resolveLaunch(input: BuildDirectlyLaunchInput): Promise<BuildDirectlyLaunchResult> {
+  const scope = { workspaceId: input.workspaceId };
+  const wait = input.wait ?? { timeoutMs: WAIT_TIMEOUT_MS, intervalMs: WAIT_INTERVAL_MS };
 
-    // GATE 1 — the choice, before any write.
-    const choice = await onboardingChoiceService.getChoice(input.choiceId, {
-      userId: input.userId,
+  // GATE 1 — the choice, before any write.
+  const choice = await onboardingChoiceService.getChoice(input.choiceId, {
+    userId: input.userId,
+    workspaceId: input.workspaceId,
+  });
+  if (!choice || choice.userId !== input.userId) throw new BuildLaunchChoiceNotFoundError();
+  if (choice.choice !== 'build_directly') throw new BuildLaunchNotBuildDirectlyError();
+
+  const entrance: BuildDirectlyEntrance = choice.projectId ? 'onboarding_choice' : 'create_project';
+
+  // The record decides: a launched choice answers, a launch running now is waited for.
+  const existing = await buildRecordService.getByChoiceId(choice.id, scope);
+  if (existing?.outcome === 'launched') return resultOf(existing, entrance);
+  if (existing?.outcome === 'launching' && isFresh(existing, new Date())) {
+    return waitForOutcome(choice.id, scope, wait, entrance);
+  }
+  const priorOutcome = existing?.outcome ?? null;
+
+  // GATE 2 — the credit standing, before any side effect.
+  let accessFailed = false;
+  let refusal: BuildDirectlyRefusalCode | null = null;
+  try {
+    const access = await billingService.getAiAccessForContext({
+      actorUserId: input.userId,
       workspaceId: input.workspaceId,
     });
-    if (!choice || choice.userId !== input.userId) throw new BuildLaunchChoiceNotFoundError();
-    if (choice.choice !== 'build_directly') throw new BuildLaunchNotBuildDirectlyError();
-
-    const entrance: BuildDirectlyEntrance = choice.projectId
-      ? 'onboarding_choice'
-      : 'create_project';
-
-    // The record decides: a launched choice answers, a launch running now is waited for.
-    const existing = await buildRecordService.getByChoiceId(choice.id, scope);
-    if (existing?.outcome === 'launched') return resultOf(existing, entrance);
-    if (existing?.outcome === 'launching' && isFresh(existing, new Date())) {
-      return waitForOutcome(choice.id, scope, wait, entrance);
+    if (access.applicable && access.balance <= 0) {
+      refusal = access.hasPaidAiPlan ? 'budget_exhausted' : 'no_credit';
     }
-    const priorOutcome = existing?.outcome ?? null;
-
-    // GATE 2 — the credit standing, before any side effect.
-    let accessFailed = false;
-    let refusal: BuildDirectlyRefusalCode | null = null;
-    try {
-      const access = await billingService.getAiAccessForContext({
-        actorUserId: input.userId,
-        workspaceId: input.workspaceId,
-      });
-      if (access.applicable && access.balance <= 0) {
-        refusal = access.hasPaidAiPlan ? 'budget_exhausted' : 'no_credit';
-      }
-    } catch {
-      accessFailed = true;
-    }
-    if (refusal !== null) {
-      const message = refusalCopy(refusal, input.locale);
-      await onboardingChoiceService.recordRefusal(choice.id, { code: refusal, message }, scope);
-      return {
-        outcome: 'refused',
-        choiceId: choice.id,
-        code: refusal,
-        message,
-        entrance,
-      };
-    }
-
-    // THE CLAIM — before anything is created.
-    const claimed = await buildRecordService.claim(
-      {
-        choiceId: choice.id,
-        userId: input.userId,
-        hostingUseCase: deriveHostingUseCase(choice.ideaText),
-      },
-      scope,
-    );
-    if (!claimed.claimed) return waitForOutcome(choice.id, scope, wait, entrance);
-
-    const run: Run = {
-      input,
-      claim: buildClaimOf(claimed.record),
-      scope,
-      mintedKeyId: null,
-      repositoryRowId: null,
+  } catch {
+    accessFailed = true;
+  }
+  if (refusal !== null) {
+    const message = refusalCopy(refusal, input.locale);
+    await onboardingChoiceService.recordRefusal(choice.id, { code: refusal, message }, scope);
+    return {
+      outcome: 'refused',
+      choiceId: choice.id,
+      code: refusal,
+      message,
       entrance,
     };
-    if (accessFailed) {
-      return failHeld(
-        run,
-        new LaunchFailure(
-          'billing_unavailable',
-          'The credit standing could not be read, so the build was not started.',
-        ),
-      );
+  }
+
+  // THE CLAIM — before anything is created.
+  const claimed = await buildRecordService.claim(
+    {
+      choiceId: choice.id,
+      userId: input.userId,
+      hostingUseCase: deriveHostingUseCase(choice.ideaText),
+    },
+    scope,
+  );
+  if (!claimed.claimed) return waitForOutcome(choice.id, scope, wait, entrance);
+
+  const run: Run = {
+    input,
+    claim: buildClaimOf(claimed.record),
+    scope,
+    mintedKeyId: null,
+    repositoryRowId: null,
+    entrance,
+  };
+  if (accessFailed) {
+    return failHeld(
+      run,
+      new LaunchFailure(
+        'billing_unavailable',
+        'The credit standing could not be read, so the build was not started.',
+      ),
+    );
+  }
+  return launchHeld(run, claimed.record, priorOutcome, choice.ideaText);
+}
+
+/**
+ * Make the build's own project the person's active one: every page the answer leads to shows
+ * the ACTIVE project. It runs on every answer that carries a project, not only while a build is
+ * being created, because a settled record answers without running the launch again
+ * (MOTIR-13294). A project the person can no longer enter answers as an unknown choice does.
+ */
+async function openBuildProject(input: BuildDirectlyLaunchInput, projectId: string): Promise<void> {
+  try {
+    await projectsService.setActiveProject({
+      userId: input.userId,
+      workspaceId: input.workspaceId,
+      projectId,
+    });
+  } catch (err) {
+    if (err instanceof ProjectNotFoundError) throw new BuildLaunchChoiceNotFoundError();
+    throw err;
+  }
+}
+
+export const buildDirectlyLaunchService = {
+  async launchBuildDirectly(input: BuildDirectlyLaunchInput): Promise<BuildDirectlyLaunchResult> {
+    const result = await resolveLaunch(input);
+    // A refusal sends the person back to the entrance, so it leaves the active project alone.
+    if (result.outcome !== 'refused' && result.projectId) {
+      await openBuildProject(input, result.projectId);
     }
-    return launchHeld(run, claimed.record, priorOutcome, choice.ideaText);
+    return result;
   },
 };
