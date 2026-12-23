@@ -60,6 +60,7 @@ import {
   installServiceSpies,
   makeRepository,
   memoSteps,
+  readAppShellEntry,
   mode,
   resetSeams,
   screens,
@@ -171,6 +172,56 @@ describe('a run that succeeds', () => {
     });
     expect(manifest.entities).toEqual(entities);
     expect(seen.revoked).toEqual([WRITE_TOKEN]);
+    // A multi-destination success turns the starter's app shell on, as a plain entry.
+    expect(await readAppShellEntry(r.repositoryId)).toMatchObject({
+      value: 'true',
+      isSecret: false,
+    });
+    const changes = await adminDb.environmentConfigChange.findMany({
+      where: { projectRepositoryId: r.repositoryId, name: 'APP_SHELL_ENABLED' },
+    });
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ action: 'added', environment: 'production' });
+    const system = await adminDb.user.findUniqueOrThrow({
+      where: { email: 'system@motir.internal' },
+    });
+    expect(changes[0]!.actorId).toBe(system.id);
+  });
+
+  it('leaves the app shell flag unset for a one-destination success', async () => {
+    const r = await makeRepository();
+    const { job } = await runJob(r, ({ id, token }) =>
+      report(r, id, token, { ...SUCCESS, hasMultipleDestinations: false }),
+    );
+    expect(job.status).toBe('succeeded');
+    expect(await readAppShellEntry(r.repositoryId)).toBeNull();
+    expect(await adminDb.environmentConfigChange.count()).toBe(0);
+  });
+
+  it('keeps the job succeeded, and logs by ids, when the flag write fails', async () => {
+    const r = await makeRepository();
+    const { environmentConfigService } = await import('@/lib/services/environmentConfigService');
+    vi.spyOn(environmentConfigService, 'set').mockRejectedValue(new Error('boom'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { job, generationJobId } = await runJob(r, ({ id, token }) =>
+      report(r, id, token, SUCCESS),
+    );
+    expect(job).toMatchObject({ status: 'succeeded', reason: null });
+    expect(await readAppShellEntry(r.repositoryId)).toBeNull();
+    const line = String(warn.mock.calls.at(-1)?.[0]);
+    expect(line).toContain(generationJobId);
+    expect(line).toContain(r.repositoryId);
+  });
+
+  it('writes the flag once: a second settle adds no second entry, change or event', async () => {
+    const r = await makeRepository();
+    const { generationJobId } = await runJob(r, ({ id, token }) => report(r, id, token, SUCCESS));
+    await generationJobService.settleJob(r.workspaceId, generationJobId, 'late');
+    expect(
+      await adminDb.environmentConfigEntry.count({ where: { name: 'APP_SHELL_ENABLED' } }),
+    ).toBe(1);
+    expect(await adminDb.environmentConfigChange.count()).toBe(1);
+    expect(seen.events.filter((e) => e.name === 'environment.config.changed')).toHaveLength(1);
   });
 
   it('still succeeds when the container itself ends badly after the result was accepted', async () => {
@@ -197,6 +248,7 @@ describe('a run that stops or fails with something reported', () => {
     });
     expect(job.reason).toContain('credit');
     expect(await adminDb.generationManifest.count()).toBe(0);
+    expect(await readAppShellEntry(r.repositoryId)).toBeNull();
     expect(events.at(-1)?.stage).toBe('finishing');
   });
 

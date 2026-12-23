@@ -8459,6 +8459,12 @@
       "designDefault": "Aspetto predefinito",
       "revisableNote": "Nulla è definitivo. Torna indietro quando vuoi per rivedere un passaggio o il design: il piano si adeguerà.",
       "generateCta": "Genera piano"
+    },
+    "build": {
+      "refusal": {
+        "noCredit": "Motir non ha avviato la realizzazione: nella tua area di lavoro non c’è credito. Non è stato creato nulla.",
+        "exhausted": "Motir non ha avviato la realizzazione: hai esaurito il budget. Non è stato creato nulla."
+      }
     }
   },
   "roadmap": {

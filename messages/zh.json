@@ -8450,6 +8450,12 @@
       "designDefault": "默认外观",
       "revisableNote": "没有任何内容被锁定。你可以随时返回修改某一步或设计——计划会随之更新。",
       "generateCta": "生成计划"
+    },
+    "build": {
+      "refusal": {
+        "noCredit": "Motir 没有开始构建：你的工作区没有额度。没有创建任何内容。",
+        "exhausted": "Motir 没有开始构建：你的预算已用完。没有创建任何内容。"
+      }
     }
   },
   "roadmap": {

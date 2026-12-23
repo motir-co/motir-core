@@ -8459,6 +8459,12 @@
       "designDefault": "Standard-Look",
       "revisableNote": "Nichts ist festgelegt. Gehen Sie jederzeit zurück, um einen Schritt oder das Design zu überarbeiten – Ihr Plan passt sich an.",
       "generateCta": "Plan generieren"
+    },
+    "build": {
+      "refusal": {
+        "noCredit": "Motir hat die Umsetzung nicht gestartet: Für Ihren Arbeitsbereich ist kein Guthaben verfügbar. Es wurde nichts erstellt.",
+        "exhausted": "Motir hat die Umsetzung nicht gestartet: Ihr Budget ist aufgebraucht. Es wurde nichts erstellt."
+      }
     }
   },
   "roadmap": {

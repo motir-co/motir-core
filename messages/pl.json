@@ -8459,6 +8459,12 @@
       "designDefault": "Domyślny wygląd",
       "revisableNote": "Nic nie jest zablokowane. Wróć w dowolnej chwili, aby poprawić krok lub wygląd — plan się dostosuje.",
       "generateCta": "Wygeneruj plan"
+    },
+    "build": {
+      "refusal": {
+        "noCredit": "Motir nie rozpoczął budowy: Twój obszar roboczy nie ma kredytów. Nic nie zostało utworzone.",
+        "exhausted": "Motir nie rozpoczął budowy: Twój budżet został wyczerpany. Nic nie zostało utworzone."
+      }
     }
   },
   "roadmap": {

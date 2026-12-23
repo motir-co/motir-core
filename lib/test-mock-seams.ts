@@ -106,6 +106,19 @@ export const E2E_MOCK_SEAMS: readonly MockSeam[] = [
     },
   },
   {
+    // Story MOTIR-8363 · MOTIR-13214 — the gateway's tenant-app key API, which the
+    // build-directly launch mints through (and revokes through when its job never
+    // starts). Matched on pathname, so it cannot shadow the self-serve-keys or
+    // run-keys rows on the same origin. Not mirrored into the job worker: the mint
+    // and the revoke are made inside the launch request in the web server.
+    flag: 'E2E_TEST_APP_KEYS',
+    message: 'The gateway tenant-app key API mocked.',
+    install: async (agent) => {
+      const { installAppKeysBoundaryMock } = await import('@/lib/test-app-keys-mock');
+      installAppKeysBoundaryMock(agent);
+    },
+  },
+  {
     // Story MOTIR-9800 · MOTIR-12140 — a TAKEOVER's GitHub calls, made by the
     // webServer (a Fly or serverless takeover) AND the job worker (the AWS
     // handover's steps): the owner's account id, Actions re-enabled, the

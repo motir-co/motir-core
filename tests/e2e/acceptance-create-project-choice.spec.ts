@@ -75,6 +75,23 @@ async function expectNoMarkers(page: Page) {
 
 const rows = () => adminDb.onboardingChoice.findMany({ orderBy: { createdAt: 'asc' } });
 
+/** The build path answers a recorded pick by running the launch (MOTIR-13211): it ends as a
+ *  refusal recorded on the choice or as a build record, so the pick is the one stable fact. */
+async function launchAnswered(choiceId: string) {
+  await expect
+    .poll(
+      async () => {
+        const choice = await adminDb.onboardingChoice.findUniqueOrThrow({
+          where: { id: choiceId },
+        });
+        const record = await adminDb.buildRecord.findUnique({ where: { choiceId } });
+        return choice.refusalCode !== null || record !== null;
+      },
+      { timeout: 90_000 },
+    )
+    .toBe(true);
+}
+
 async function goToLanding(page: Page) {
   await page.goto(POST_AUTH_LANDING);
   await page.waitForURL(isLandedWorkbenchUrl, { timeout: 30_000 });
@@ -142,12 +159,11 @@ test('the create-project question: both leads, the override, Make a plan, the re
       const write = actionWrite(page, landing, MULTI);
       await page.getByRole('link', { name: en('onboarding.choice.build') }).click();
       expect((await write).status()).toBe(200);
-      await page.waitForURL((url) => url.pathname.startsWith('/onboarding/build/'));
+      await expect.poll(async () => (await rows()).length).toBe(1);
       const all = await rows();
-      expect(all).toHaveLength(1);
       expect(all[0]).toMatchObject({ choice: 'build_directly', ideaText: MULTI, projectId: null });
       expect(all[0]!.userId).toBe(user.id);
-      expect(pathname()).toBe(`/onboarding/build/${all[0]!.id}`);
+      await launchAnswered(all[0]!.id);
       await beat();
     },
   );
@@ -180,8 +196,8 @@ test('the create-project question: both leads, the override, Make a plan, the re
     const retry = actionWrite(page, new URL(page.url()).pathname, NO_SIGNAL);
     await page.getByRole('button', { name: en('onboarding.choice.error.retry') }).click();
     expect((await retry).status()).toBe(200);
-    await page.waitForURL((url) => url.pathname.startsWith('/onboarding/build/'));
-    expect(await rows()).toHaveLength(2);
+    await expect.poll(async () => (await rows()).length).toBe(2);
+    await launchAnswered((await rows())[1]!.id);
     await beat();
   });
 

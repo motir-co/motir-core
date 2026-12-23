@@ -8459,6 +8459,12 @@
       "designDefault": "Estilo predeterminado",
       "revisableNote": "Nada está bloqueado. Vuelve cuando quieras para revisar un paso o el diseño: tu plan lo seguirá.",
       "generateCta": "Generar plan"
+    },
+    "build": {
+      "refusal": {
+        "noCredit": "Motir no inició la construcción: tu espacio de trabajo no tiene crédito. No se creó nada.",
+        "exhausted": "Motir no inició la construcción: has agotado tu presupuesto. No se creó nada."
+      }
     }
   },
   "roadmap": {

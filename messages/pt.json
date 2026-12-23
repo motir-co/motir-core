@@ -8459,6 +8459,12 @@
       "designDefault": "Visual padrão",
       "revisableNote": "Nada está travado. Volte quando quiser para revisar uma etapa ou o design — seu plano vai acompanhar.",
       "generateCta": "Gerar plano"
+    },
+    "build": {
+      "refusal": {
+        "noCredit": "O Motir não iniciou a construção: seu espaço de trabalho não tem crédito. Nada foi criado.",
+        "exhausted": "O Motir não iniciou a construção: seu orçamento acabou. Nada foi criado."
+      }
     }
   },
   "roadmap": {

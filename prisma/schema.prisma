@@ -494,6 +494,7 @@ model User {
   @@index([lastActiveProjectId])
   @@map("user")
   onboardingChoices OnboardingChoice[]
+  buildRecords      BuildRecord[]
 }
 
 /// Degrees of platform-staff access (ADR: `docs/decisions/platform-staff-auth.md`,
@@ -2027,6 +2028,7 @@ model Workspace {
   @@index([organizationId])
   @@map("workspace")
   onboardingChoices OnboardingChoice[]
+  buildRecords      BuildRecord[]
 }
 
 /// A Project groups work items inside a workspace (Story 1.3). The
@@ -2608,6 +2610,7 @@ model Project {
   @@index([name(ops: raw("gin_trgm_ops")), publicOverviewMd(ops: raw("gin_trgm_ops"))], type: Gin, map: "project_name_public_overview_md_idx")
   @@map("project")
   onboardingChoices OnboardingChoice[]
+  buildRecords      BuildRecord[]
 }
 
 /// Join table — a user belongs to one-or-more workspaces. Cascades on both
@@ -11533,6 +11536,8 @@ model ProjectRepo {
   /// `project_repository_ci_actions_pending_idx` (`workspace_id, state`) and
   /// `project_repository_takeover_in_flight_idx` (`workspace_id,
   /// takeover_state`) both do.
+  buildRecords BuildRecord[]
+
   @@index([workspaceId])
   @@index([projectId])
   @@map("project_repository")
@@ -17869,7 +17874,8 @@ model GenerationJob {
   endedAt                   DateTime?                  @map("ended_at")
   createdAt                 DateTime                   @default(now()) @map("created_at")
 
-  workspace Workspace @relation("GenerationJobWorkspace", fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace    Workspace     @relation("GenerationJobWorkspace", fields: [workspaceId], references: [id], onDelete: Cascade)
+  buildRecords BuildRecord[]
 
   @@index([workspaceId])
   @@index([projectRepositoryId])
@@ -17941,4 +17947,54 @@ enum OnboardingChoiceKind {
   plan
 
   @@map("onboarding_choice_kind")
+}
+
+/// What one build-directly launch did (Story MOTIR-8363 · MOTIR-13206): one row per
+/// recorded onboarding choice, carried from `launching` to `launched` or `failed`, and
+/// taken back to `launching` by a retry. It is the idempotency record for the launch and
+/// the one door a later screen reads the outcome through. `choice_id` is unique and
+/// deliberately has NO foreign key to `onboarding_choice`: that table cascades from the
+/// project and user it was recorded against, and the app's build record must outlive the
+/// originating project. `repository_id` and `generation_job_id` are SET NULL so the
+/// record outlives a deleted repository row or job. `gateway_key_ref` is the gateway's
+/// numeric key id — never a key value — and there is no column for one, for a work-item
+/// link, a plan-card reference or a use-case answer. Workspace tenant data under RLS:
+/// `build_record_active_workspace` (the `current_setting('app.workspace_id', true)` gate).
+model BuildRecord {
+  id              String             @id @default(cuid())
+  workspaceId     String             @map("workspace_id")
+  choiceId        String             @unique @map("choice_id")
+  userId          String             @map("user_id")
+  projectId       String?            @map("project_id")
+  repositoryId    String?            @map("repository_id")
+  hostingUseCase  HostingUseCase?    @map("hosting_use_case")
+  gatewayKeyRef   Int?               @map("gateway_key_ref")
+  generationJobId String?            @map("generation_job_id")
+  outcome         BuildRecordOutcome
+  claimedAt       DateTime           @map("claimed_at")
+  failureCode     String?            @map("failure_code")
+  failureMessage  String?            @map("failure_message")
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project       Project?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  repository    ProjectRepo?   @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  generationJob GenerationJob? @relation(fields: [generationJobId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([projectId])
+  @@index([repositoryId])
+  @@index([generationJobId])
+  @@map("build_record")
+}
+
+/// Where a build-directly launch stands: `launching` while one launch holds the claim,
+/// then `launched` (final) or `failed` (retryable).
+enum BuildRecordOutcome {
+  launching
+  launched
+  failed
+
+  @@map("build_record_outcome")
 }

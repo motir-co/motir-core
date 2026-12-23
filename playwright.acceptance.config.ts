@@ -284,6 +284,16 @@ const MOTIR_SELFSERVE_KEY_MINT_SECRET = 'e2e-acceptance-selfserve-key-mint-secre
 process.env['MOTIR_SELFSERVE_API_FIXTURE_PATH'] ??= MOTIR_SELFSERVE_API_FIXTURE_PATH;
 process.env['MOTIR_SELFSERVE_API_JOURNAL_PATH'] ??= MOTIR_SELFSERVE_API_JOURNAL_PATH;
 process.env['MOTIR_SELFSERVE_KEY_MINT_SECRET'] ??= MOTIR_SELFSERVE_KEY_MINT_SECRET;
+// The gateway APP-KEY seam (Story MOTIR-8363 · MOTIR-13214): the build-directly launch's
+// mint and revoke on `/api/motir/app-keys`, answered from ONE control file the spec
+// rewrites (refuse the next mint) with a journal the spec reads. The lane's bearer is a
+// non-blank literal, the same value on the runner and in the webServer env.
+const MOTIR_APP_KEYS_CONTROL_PATH = path.resolve('/tmp/motir-acceptance-app-keys-control.json');
+const MOTIR_APP_KEYS_JOURNAL_PATH = path.resolve('/tmp/motir-acceptance-app-keys-journal.jsonl');
+const MOTIR_APP_KEY_MINT_SECRET = 'e2e-acceptance-app-key-mint-secret';
+process.env['MOTIR_APP_KEYS_CONTROL_PATH'] ??= MOTIR_APP_KEYS_CONTROL_PATH;
+process.env['MOTIR_APP_KEYS_JOURNAL_PATH'] ??= MOTIR_APP_KEYS_JOURNAL_PATH;
+process.env['MOTIR_APP_KEY_MINT_SECRET'] ??= MOTIR_APP_KEY_MINT_SECRET;
 // The SCIP upload-credential seam (Story MOTIR-12262 · MOTIR-12345): ONE state file
 // the webServer's motir-ai routes, the spec's maintenance tick and its code-graph
 // stand-in all answer from (`lib/test-scip-upload-mock.ts`). Set on the runner so the
@@ -771,6 +781,10 @@ const APP_SERVER_ENV = {
   MOTIR_SELFSERVE_API_FIXTURE_PATH,
   MOTIR_SELFSERVE_API_JOURNAL_PATH,
   MOTIR_SELFSERVE_KEY_MINT_SECRET: process.env['MOTIR_SELFSERVE_KEY_MINT_SECRET']!,
+  E2E_TEST_APP_KEYS: '1',
+  MOTIR_APP_KEYS_CONTROL_PATH,
+  MOTIR_APP_KEYS_JOURNAL_PATH,
+  MOTIR_APP_KEY_MINT_SECRET: process.env['MOTIR_APP_KEY_MINT_SECRET']!,
   MOTIR_AI_ORG_TIER_FIXTURE_PATH: process.env['MOTIR_AI_ORG_TIER_FIXTURE_PATH']!,
   MOTIR_FAKE_CONTAINER_STATE_PATH: process.env['MOTIR_FAKE_CONTAINER_STATE_PATH']!,
   MOTIR_FAKE_PERSISTENT_STATE_PATH: process.env['MOTIR_FAKE_PERSISTENT_STATE_PATH']!,

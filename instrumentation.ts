@@ -65,6 +65,10 @@
 //     and answers a Sharpen session from a scripted control file, making core's
 //     write-back call itself when a session ends (MOTIR-8180).
 //
+//   - E2E_TEST_APP_KEYS=1 → lib/test-app-keys-mock answers the gateway's tenant-app
+//     key API (`/api/motir/app-keys`: mint, revoke one, revoke a project's) from a
+//     control file, journalling what the launch asked for (MOTIR-13214).
+//
 //   - E2E_TEST_CODE_GRAPH=1 → lib/test-code-graph-mock intercepts the INDEX
 //     HANDOFF's boundaries: api.github.com's installation-token mint + `/tarball/`
 //     302, the head read and motir-ai's handoff and status routes (the container

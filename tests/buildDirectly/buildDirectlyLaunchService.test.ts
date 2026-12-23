@@ -1,0 +1,841 @@
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { db } from '@/lib/db';
+import {
+  BuildLaunchChoiceNotFoundError,
+  BuildLaunchNotBuildDirectlyError,
+} from '@/lib/buildDirectly/errors';
+import { getMessagesFor } from '@/lib/i18n/messages';
+import { AiPlanRequiredError } from '@/lib/projectRepos/errors';
+import { TenantAppKeyNotMintedError } from '@/lib/tenantAppKeys/errors';
+import { billingService } from '@/lib/services/billingService';
+import {
+  buildDirectlyAppKeyLimits,
+  buildDirectlyLaunchService,
+  buildDirectlyProjectName,
+  buildDirectlyRepositoryName,
+  launchFailureOf,
+  type BuildDirectlyLaunchResult,
+} from '@/lib/services/buildDirectlyLaunchService';
+import { buildRecordService } from '@/lib/services/buildRecordService';
+import { generationJobService } from '@/lib/services/generationJobService';
+import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
+import { projectRepoCreationService } from '@/lib/services/projectRepoCreationService';
+import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
+import { projectsService } from '@/lib/services/projectsService';
+import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
+import { seedRegistryService } from '@/lib/services/seedRegistryService';
+import { tenantAppKeyService } from '@/lib/services/tenantAppKeyService';
+import { createTestUser } from '../fixtures/userFixtures';
+import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
+import { adminDb } from '../helpers/adminDb';
+import { truncateAuthTables } from '../helpers/db';
+
+// THE BUILD-DIRECTLY LAUNCH (MOTIR-13210) against the real datastore. The OUTWARD boundaries
+// are the faked ones, as the shipped suites fake them: GitHub provisioning (the repository
+// creation door — it appends a REAL row, the host's repositories are a set the fake keeps),
+// the gateway app-key mint and the motir-ai billing read, and the job's container boot.
+
+/** The catalogue's refusal copy for a locale, read the way the launch reads it. */
+function copyOf(locale: 'en' | 'zh', key: 'noCredit' | 'exhausted'): string {
+  const messages = getMessagesFor(locale) as unknown as {
+    onboarding: { build: { refusal: Record<string, string> } };
+  };
+  return messages.onboarding.build.refusal[key]!;
+}
+
+const IDEA = 'A tracker for the stock in our shop';
+const QUICK = { timeoutMs: 40, intervalMs: 5 };
+
+let f: Awaited<ReturnType<typeof makeWorkItemFixture>>;
+let logs: string[];
+
+/** The fakes' state: what exists "outside" the database. */
+const host = { repos: new Set<string>(), keys: new Map<number, string>(), nextKey: 1, nextJob: 1 };
+const calls = {
+  create: [] as Array<{ projectKey: string; name: string; starterKey?: string; hosting?: unknown }>,
+  mint: [] as Array<Record<string, unknown>>,
+  revoke: [] as Array<Record<string, unknown>>,
+  jobs: [] as Array<Record<string, unknown>>,
+};
+const mode = {
+  access: { applicable: true, balance: 100, hasPaidAiPlan: true } as
+    | { applicable: boolean; balance: number; hasPaidAiPlan: boolean }
+    | Error,
+  repo: 'ok' as 'ok' | 'failed' | 'plan_required' | 'unsettled',
+  mint: 'ok' as 'ok' | 'refused',
+  mintDelayMs: 0,
+  job: 'ok' as 'ok' | 'typed' | 'raw',
+  onMint: null as null | (() => Promise<void>),
+  onJob: null as null | (() => Promise<void>),
+};
+
+function resetFakes() {
+  host.repos.clear();
+  host.keys.clear();
+  host.nextKey = 1;
+  host.nextJob = 1;
+  calls.create = [];
+  calls.mint = [];
+  calls.revoke = [];
+  calls.jobs = [];
+  mode.access = { applicable: true, balance: 100, hasPaidAiPlan: true };
+  mode.repo = 'ok';
+  mode.mint = 'ok';
+  mode.mintDelayMs = 0;
+  mode.job = 'ok';
+  mode.onMint = null;
+  mode.onJob = null;
+}
+
+function installFakes() {
+  vi.spyOn(billingService, 'getAiAccessForContext').mockImplementation(async () => {
+    if (mode.access instanceof Error) throw mode.access;
+    return { ...mode.access } as never;
+  });
+  vi.spyOn(seedRegistryService, 'listActiveEntries').mockResolvedValue([]);
+  vi.spyOn(projectRepoCreationService, 'createProjectRepositoryFromStarter').mockImplementation(
+    async (args, ctx) => {
+      calls.create.push(args);
+      const project = await projectsService.getByKey(args.projectKey, ctx);
+      if (mode.repo === 'plan_required') throw new AiPlanRequiredError('A paid AI plan is needed.');
+      const existing = (await projectRepoSetService.listByProject(project.id, ctx)).find(
+        (r) => r.name === args.name,
+      );
+      const row =
+        existing ??
+        (await projectRepoSetService.addRow(
+          project.id,
+          { name: args.name, role: args.role, seedSource: 'initialised' },
+          ctx,
+        ));
+      if (mode.repo === 'failed') {
+        return {
+          outcome: 'failed' as const,
+          row: { ...row, state: 'failed' as const },
+          establish: {
+            outcome: 'failed' as const,
+            failureCode: 'github_unavailable',
+            failureReason: 'GitHub did not answer.',
+          },
+        };
+      }
+      if (mode.repo === 'unsettled') {
+        return {
+          outcome: 'created' as const,
+          row: { ...row, state: 'proposed' as const },
+          establish: { outcome: 'created' as const, failureCode: null, failureReason: null },
+        };
+      }
+      const adopted = host.repos.has(args.name);
+      host.repos.add(args.name);
+      return {
+        outcome: existing
+          ? ('already_settled' as const)
+          : adopted
+            ? ('adopted' as const)
+            : ('created' as const),
+        row: { ...row, state: 'created' as const },
+        establish: { outcome: 'created' as const, failureCode: null, failureReason: null },
+      };
+    },
+  );
+  vi.spyOn(tenantAppKeyService, 'mintAppKey').mockImplementation(async (input) => {
+    calls.mint.push(input as never);
+    if (mode.mintDelayMs) await new Promise((r) => setTimeout(r, mode.mintDelayMs));
+    if (mode.mint === 'refused') {
+      throw new TenantAppKeyNotMintedError('refused', 'the gateway refused', 'app_key_not_minted');
+    }
+    const keyId = host.nextKey++;
+    const key = `sk-launch-secret-${keyId}`;
+    host.keys.set(keyId, key);
+    if (mode.onMint) await mode.onMint();
+    return {
+      key,
+      keyId,
+      projectId: input.projectId,
+      payingOrganizationId: input.payingOrganizationId,
+      expiresAt: input.expiresAt,
+      lane: 'app',
+    };
+  });
+  vi.spyOn(tenantAppKeyService, 'revokeAppKeys').mockImplementation(async (target) => {
+    calls.revoke.push(target);
+    if ('keyId' in target) return { revoked: host.keys.delete(target.keyId) ? 1 : 0 };
+    return { revoked: 0 };
+  });
+  vi.spyOn(generationJobService, 'startFirstBuildGeneration').mockImplementation(async (input) => {
+    calls.jobs.push(input as never);
+    if (mode.onJob) await mode.onJob();
+    if (mode.job === 'typed') {
+      throw new TenantAppKeyNotMintedError('unavailable', 'the fleet is unavailable');
+    }
+    if (mode.job === 'raw') throw new Error('raw internal failure with detail');
+    const job = await adminDb.generationJob.create({
+      data: {
+        workspaceId: input.workspaceId,
+        projectId: input.projectId,
+        projectRepositoryId: input.projectRepositoryId,
+        hostingUseCase: 'mvp',
+        reportTokenHash: `hash-${host.nextJob++}`,
+      },
+    });
+    return { generationJobId: job.id };
+  });
+}
+
+beforeEach(async () => {
+  await truncateAuthTables();
+  resetFakes();
+  f = await makeWorkItemFixture({ name: 'Shop', identifier: 'SHOP' });
+  logs = [];
+  for (const level of ['log', 'warn', 'error', 'info'] as const) {
+    vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+      logs.push(args.map(String).join(' '));
+    });
+  }
+  installFakes();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+afterAll(async () => {
+  await db.$disconnect();
+  await adminDb.$disconnect();
+});
+
+async function makeChoice(
+  over: { choice?: string; projectId?: string | null; userId?: string; idea?: string } = {},
+) {
+  const row = await onboardingChoiceService.createChoice({
+    workspaceId: f.workspaceId,
+    projectId: over.projectId ?? null,
+    userId: over.userId ?? f.ownerId,
+    ideaText: over.idea ?? IDEA,
+    choice: over.choice ?? 'build_directly',
+  });
+  return row.id;
+}
+
+function launch(choiceId: string, extra: { locale?: 'en' | 'zh' } = {}) {
+  return buildDirectlyLaunchService.launchBuildDirectly({
+    choiceId,
+    userId: f.ownerId,
+    workspaceId: f.workspaceId,
+    locale: extra.locale ?? 'en',
+    wait: QUICK,
+  });
+}
+
+const counts = async () => ({
+  projects: await adminDb.project.count({ where: { kind: 'build_directly' } }),
+  rows: await adminDb.projectRepo.count(),
+  records: await adminDb.buildRecord.count(),
+  jobs: await adminDb.generationJob.count(),
+});
+const NOTHING = { projects: 0, rows: 0, records: 0, jobs: 0 };
+
+async function expectNothingElseHappened() {
+  expect(calls.create).toEqual([]);
+  expect(calls.mint).toEqual([]);
+  expect(calls.revoke).toEqual([]);
+  expect(calls.jobs).toEqual([]);
+  expect(await counts()).toEqual(NOTHING);
+}
+
+function expectNoKeyValue(...things: unknown[]) {
+  const text = JSON.stringify(things) + logs.join('\n');
+  expect(text).not.toContain('sk-launch-secret');
+}
+
+const record = (choiceId: string) => adminDb.buildRecord.findUniqueOrThrow({ where: { choiceId } });
+
+describe('the choice gate', () => {
+  it('refuses an unknown id and another person’s choice, writing nothing', async () => {
+    await expect(launch('nope')).rejects.toBeInstanceOf(BuildLaunchChoiceNotFoundError);
+    const other = await createTestUser({ email: 'other@example.com' });
+    const theirs = await onboardingChoiceService.createChoice({
+      workspaceId: f.workspaceId,
+      userId: other.id,
+      ideaText: IDEA,
+      choice: 'build_directly',
+    });
+    await expect(launch(theirs.id)).rejects.toBeInstanceOf(BuildLaunchChoiceNotFoundError);
+    await expectNothingElseHappened();
+  });
+
+  it('refuses a choice from another workspace', async () => {
+    const b = await makeWorkItemFixture({ name: 'Other', identifier: 'OTH' });
+    const foreign = await onboardingChoiceService.createChoice({
+      workspaceId: b.workspaceId,
+      userId: b.ownerId,
+      ideaText: IDEA,
+      choice: 'build_directly',
+    });
+    await expect(launch(foreign.id)).rejects.toBeInstanceOf(BuildLaunchChoiceNotFoundError);
+    await expectNothingElseHappened();
+  });
+
+  it('refuses a plan pick and leaves the choice unchanged', async () => {
+    const id = await makeChoice({ choice: 'plan' });
+    await expect(launch(id)).rejects.toBeInstanceOf(BuildLaunchNotBuildDirectlyError);
+    await expectNothingElseHappened();
+    const choice = await onboardingChoiceService.getChoice(id, f.ctx);
+    expect(choice).toMatchObject({ refusalCode: null, refusalMessage: null });
+  });
+});
+
+describe('a launch with credit', () => {
+  it('creates one project, one row, one key and one job, and settles one launched record', async () => {
+    const id = await makeChoice();
+    const result = await launch(id);
+
+    const project = await adminDb.project.findFirstOrThrow({ where: { kind: 'build_directly' } });
+    const row = await adminDb.projectRepo.findFirstOrThrow({ where: { projectId: project.id } });
+    const job = await adminDb.generationJob.findFirstOrThrow();
+    expect(result).toEqual({
+      outcome: 'launched',
+      projectId: project.id,
+      repositoryId: row.id,
+      jobId: job.id,
+    });
+    expect(project.name).toBe(IDEA);
+    expect(await counts()).toEqual({ projects: 1, rows: 1, records: 1, jobs: 1 });
+
+    // the active project is the new one
+    expect((await projectsService.getActiveProject(f.ownerId, f.workspaceId))?.id).toBe(project.id);
+
+    // the repository row: web role, the derived hosting values, named from the slug
+    expect(calls.create).toHaveLength(1);
+    expect(calls.create[0]).toMatchObject({
+      projectKey: project.identifier,
+      name: project.slug,
+      role: 'web',
+      hosting: {
+        target: 'serverless',
+        size: 'small',
+        useCase: expect.stringMatching(/^(mvp|internal_tool)$/),
+      },
+    });
+    expect(typeof calls.create[0]!.starterKey).toBe('string');
+
+    // the key: one mint, bound to the project and the workspace's paying organisation
+    const workspace = await adminDb.workspace.findUniqueOrThrow({ where: { id: f.workspaceId } });
+    expect(calls.mint).toHaveLength(1);
+    expect(calls.mint[0]).toMatchObject({
+      projectId: project.id,
+      payingOrganizationId: workspace.organizationId,
+      quota: buildDirectlyAppKeyLimits().quota,
+      models: buildDirectlyAppKeyLimits().models,
+    });
+    expect((calls.mint[0]!.expiresAt as Date).getTime()).toBeGreaterThan(Date.now());
+
+    // the job: the idea, the row and the key value as the gateway token
+    expect(calls.jobs).toEqual([
+      {
+        workspaceId: f.workspaceId,
+        projectId: project.id,
+        projectRepositoryId: row.id,
+        idea: IDEA,
+        gatewayToken: 'sk-launch-secret-1',
+      },
+    ]);
+
+    const rec = await record(id);
+    expect(rec).toMatchObject({
+      outcome: 'launched',
+      userId: f.ownerId,
+      projectId: project.id,
+      repositoryId: row.id,
+      hostingUseCase:
+        calls.create[0]!.hosting && (calls.create[0]!.hosting as { useCase: string }).useCase,
+      gatewayKeyRef: 1,
+      generationJobId: job.id,
+      failureCode: null,
+      failureMessage: null,
+    });
+    expectNoKeyValue(result, rec);
+  });
+
+  it('answers a repeat of a launched choice and starts nothing', async () => {
+    const id = await makeChoice();
+    const first = await launch(id);
+    const mintsBefore = calls.mint.length;
+    const second = await launch(id);
+    expect(second).toEqual(first);
+    expect(calls.mint).toHaveLength(mintsBefore);
+    expect(calls.jobs).toHaveLength(1);
+    expect(calls.create).toHaveLength(1);
+    expect(await counts()).toEqual({ projects: 1, rows: 1, records: 1, jobs: 1 });
+  });
+
+  it('names the project from the first line of the idea and clamps a long one', async () => {
+    const id = await makeChoice({ idea: `${'x'.repeat(200)}\nsecond line` });
+    await launch(id);
+    const project = await adminDb.project.findFirstOrThrow({ where: { kind: 'build_directly' } });
+    expect(project.name.length).toBeLessThanOrEqual(60);
+    expect(project.name.endsWith('…')).toBe(true);
+    expect(project.name).not.toContain('second');
+  });
+
+  it('does not refuse when the paywall does not apply', async () => {
+    mode.access = { applicable: false, balance: 0, hasPaidAiPlan: false };
+    const result = await launch(await makeChoice());
+    expect(result.outcome).toBe('launched');
+  });
+});
+
+describe('the credit gate', () => {
+  it('records no_credit with the localized copy and creates nothing', async () => {
+    mode.access = { applicable: true, balance: 0, hasPaidAiPlan: false };
+    const id = await makeChoice();
+    const result = await launch(id, { locale: 'zh' });
+    const copy = copyOf('zh', 'noCredit');
+    expect(result).toEqual({
+      outcome: 'refused',
+      choiceId: id,
+      code: 'no_credit',
+      message: copy,
+      entrance: 'create_project',
+    });
+    expect(copy).not.toBe(copyOf('en', 'noCredit'));
+    expect(await onboardingChoiceService.getChoice(id, f.ctx)).toMatchObject({
+      refusalCode: 'no_credit',
+      refusalMessage: copy,
+    });
+    await expectNothingElseHappened();
+  });
+
+  it('records budget_exhausted for a paid plan and names the choice step when the choice has a project', async () => {
+    mode.access = { applicable: true, balance: -5, hasPaidAiPlan: true };
+    const id = await makeChoice({ projectId: f.projectId });
+    const result = await launch(id);
+    expect(result).toMatchObject({
+      outcome: 'refused',
+      code: 'budget_exhausted',
+      message: copyOf('en', 'exhausted'),
+      entrance: 'onboarding_choice',
+    });
+    await expectNothingElseHappened();
+  });
+
+  it('on a retry leaves the failed record as it stands and records the refusal', async () => {
+    mode.mint = 'refused';
+    const id = await makeChoice();
+    expect((await launch(id)).outcome).toBe('failed');
+    const before = await record(id);
+
+    mode.access = { applicable: true, balance: 0, hasPaidAiPlan: true };
+    const result = await launch(id);
+    expect(result).toMatchObject({ outcome: 'refused', code: 'budget_exhausted' });
+    expect(await record(id)).toEqual(before);
+    expect(await onboardingChoiceService.getChoice(id, f.ctx)).toMatchObject({
+      refusalCode: 'budget_exhausted',
+    });
+  });
+
+  it('settles a failed record, with no refusal, when the billing read itself fails', async () => {
+    mode.access = new Error('motir-ai is down');
+    const id = await makeChoice();
+    const result = await launch(id);
+    expect(result).toMatchObject({
+      outcome: 'failed',
+      projectId: null,
+      failureCode: 'billing_unavailable',
+    });
+    expect(await counts()).toEqual({ ...NOTHING, records: 1 });
+    expect(await record(id)).toMatchObject({
+      outcome: 'failed',
+      failureCode: 'billing_unavailable',
+    });
+    expect(await onboardingChoiceService.getChoice(id, f.ctx)).toMatchObject({ refusalCode: null });
+    expect(calls.mint).toEqual([]);
+  });
+});
+
+describe('failure seams', () => {
+  it('a failed project creation settles a failed record and creates nothing else', async () => {
+    vi.spyOn(projectsService, 'createProject').mockRejectedValueOnce(
+      new Error('prisma: connection reset (secret detail)'),
+    );
+    const id = await makeChoice();
+    const result = await launch(id);
+    expect(result).toEqual({
+      outcome: 'failed',
+      projectId: null,
+      failureCode: 'launch_failed',
+      failureMessage: 'The build could not be started.',
+      entrance: 'create_project',
+    });
+    expect(JSON.stringify(result)).not.toContain('secret detail');
+    expect(await counts()).toEqual({ ...NOTHING, records: 1 });
+    expect(calls.create).toEqual([]);
+    expect(calls.mint).toEqual([]);
+    expect(calls.jobs).toEqual([]);
+  });
+
+  it('a failed repository ends as one failed record with the shipped code, minting nothing', async () => {
+    mode.repo = 'failed';
+    const id = await makeChoice();
+    const result = await launch(id);
+    expect(result).toMatchObject({
+      outcome: 'failed',
+      failureCode: 'github_unavailable',
+      failureMessage: 'GitHub did not answer.',
+    });
+    expect(calls.mint).toEqual([]);
+    expect(calls.jobs).toEqual([]);
+    expect(await record(id)).toMatchObject({
+      outcome: 'failed',
+      failureCode: 'github_unavailable',
+    });
+  });
+
+  it('an organisation without a paid AI plan is the same stated failure', async () => {
+    mode.repo = 'plan_required';
+    const result = await launch(await makeChoice());
+    expect(result).toMatchObject({ outcome: 'failed', failureCode: 'ai_plan_required' });
+    expect(calls.mint).toEqual([]);
+    expect(calls.jobs).toEqual([]);
+  });
+
+  it('a refused mint removes the established row, issues no revoke and records the failure', async () => {
+    mode.mint = 'refused';
+    const id = await makeChoice();
+    const result = await launch(id);
+    expect(result).toMatchObject({ outcome: 'failed', failureCode: 'app_key_refused' });
+    expect(await adminDb.projectRepo.count()).toBe(0);
+    expect(calls.revoke).toEqual([]);
+    expect(calls.jobs).toEqual([]);
+    expect(await record(id)).toMatchObject({
+      outcome: 'failed',
+      repositoryId: null,
+      gatewayKeyRef: null,
+    });
+    expect(host.repos.size).toBe(1); // the repository itself stays on the host
+  });
+
+  it('a failed job start revokes the key by its id and removes the row', async () => {
+    mode.job = 'typed';
+    const id = await makeChoice();
+    const result = await launch(id);
+    expect(result).toMatchObject({ outcome: 'failed', failureCode: 'app_key_unavailable' });
+    expect(calls.revoke).toEqual([{ keyId: 1 }]);
+    expect(host.keys.size).toBe(0);
+    expect(await adminDb.projectRepo.count()).toBe(0);
+    expect(await adminDb.generationJob.count()).toBe(0);
+    const rec = await record(id);
+    expect(rec).toMatchObject({ outcome: 'failed', gatewayKeyRef: null, repositoryId: null });
+    expect(rec.projectId).not.toBeNull();
+    expectNoKeyValue(result, rec);
+  });
+
+  it('an untyped job error is named, not passed through', async () => {
+    mode.job = 'raw';
+    const result = await launch(await makeChoice());
+    expect(result).toMatchObject({
+      outcome: 'failed',
+      failureCode: 'launch_failed',
+      failureMessage: 'The build could not be started.',
+    });
+    expect(JSON.stringify(result)).not.toContain('raw internal');
+  });
+});
+
+describe('retrying a failed record', () => {
+  it('reuses the project and the one host repository and settles the one record to launched', async () => {
+    mode.mint = 'refused';
+    const id = await makeChoice();
+    const failed = (await launch(id)) as Extract<BuildDirectlyLaunchResult, { outcome: 'failed' }>;
+    expect(failed.projectId).not.toBeNull();
+
+    mode.mint = 'ok';
+    const result = await launch(id);
+    expect(result).toMatchObject({ outcome: 'launched', projectId: failed.projectId });
+    expect(await counts()).toEqual({ projects: 1, rows: 1, records: 1, jobs: 1 });
+    expect(host.repos.size).toBe(1);
+    expect(calls.create).toHaveLength(2);
+    expect(calls.create[1]!.name).toBe(calls.create[0]!.name);
+    expect(calls.jobs).toHaveLength(1);
+    expect(await record(id)).toMatchObject({
+      outcome: 'launched',
+      gatewayKeyRef: 1,
+      failureCode: null,
+      failureMessage: null,
+    });
+    expect((await projectsService.getActiveProject(f.ownerId, f.workspaceId))?.id).toBe(
+      failed.projectId,
+    );
+  });
+
+  it('settles the one record to failed again with the fresh reason', async () => {
+    mode.mint = 'refused';
+    const id = await makeChoice();
+    await launch(id);
+    mode.mint = 'ok';
+    mode.job = 'typed';
+    const result = await launch(id);
+    expect(result).toMatchObject({ outcome: 'failed', failureCode: 'app_key_unavailable' });
+    expect(await adminDb.buildRecord.count()).toBe(1);
+    expect(await adminDb.project.count({ where: { kind: 'build_directly' } })).toBe(1);
+    expect(await adminDb.projectRepo.count()).toBe(0);
+  });
+});
+
+describe('one launch per choice at a time', () => {
+  it('two simultaneous launches leave one of everything and answer the same outcome', async () => {
+    mode.mintDelayMs = 25;
+    const id = await makeChoice();
+    const [a, b] = await Promise.all([
+      buildDirectlyLaunchService.launchBuildDirectly({
+        choiceId: id,
+        userId: f.ownerId,
+        workspaceId: f.workspaceId,
+        locale: 'en',
+        wait: { timeoutMs: 5000, intervalMs: 5 },
+      }),
+      buildDirectlyLaunchService.launchBuildDirectly({
+        choiceId: id,
+        userId: f.ownerId,
+        workspaceId: f.workspaceId,
+        locale: 'en',
+        wait: { timeoutMs: 5000, intervalMs: 5 },
+      }),
+    ]);
+    expect(a.outcome).toBe('launched');
+    expect(b).toEqual(a);
+    expect(await counts()).toEqual({ projects: 1, rows: 1, records: 1, jobs: 1 });
+    expect(calls.mint).toHaveLength(1);
+    expect(calls.jobs).toHaveLength(1);
+    expect(calls.create).toHaveLength(1);
+  });
+
+  it('answers in_progress when a fresh launch does not settle within the wait', async () => {
+    const id = await makeChoice();
+    await buildRecordService.claim(
+      { choiceId: id, userId: f.ownerId, hostingUseCase: 'mvp' },
+      { workspaceId: f.workspaceId },
+    );
+    const result = await launch(id);
+    expect(result).toEqual({
+      outcome: 'in_progress',
+      projectId: null,
+      entrance: 'create_project',
+    });
+    expect(calls.create).toEqual([]);
+    expect(calls.mint).toEqual([]);
+    expect(calls.jobs).toEqual([]);
+  });
+
+  it('a launch whose claim is taken over mid-way revokes its own key and writes nothing more', async () => {
+    const id = await makeChoice();
+    mode.onMint = async () => {
+      // another launch took the choice over: the claim timestamp moves
+      await adminDb.buildRecord.update({
+        where: { choiceId: id },
+        data: { claimedAt: new Date(Date.now() + 1000) },
+      });
+    };
+    const result = await launch(id);
+    expect(result.outcome).toBe('in_progress');
+    expect(calls.revoke).toEqual([{ keyId: 1 }]);
+    expect(calls.jobs).toEqual([]);
+    expect(await record(id)).toMatchObject({ outcome: 'launching', generationJobId: null });
+  });
+});
+
+describe('taking over a launch that died', () => {
+  const STALE = new Date(Date.now() - 60 * 60 * 1000);
+
+  async function dieMidLaunch(choiceId: string, fields: { project?: boolean; job?: boolean }) {
+    const { record: claimed } = await buildRecordService.claim(
+      { choiceId, userId: f.ownerId, hostingUseCase: 'mvp' },
+      { workspaceId: f.workspaceId },
+    );
+    const project = fields.project
+      ? await projectsService.createProject({
+          workspaceId: f.workspaceId,
+          actorUserId: f.ownerId,
+          name: 'Half built',
+          kind: 'build_directly',
+        })
+      : null;
+    const job = fields.job
+      ? await adminDb.generationJob.create({
+          data: {
+            workspaceId: f.workspaceId,
+            projectId: project!.id,
+            projectRepositoryId: 'row-x',
+            hostingUseCase: 'mvp',
+            reportTokenHash: 'h',
+          },
+        })
+      : null;
+    await adminDb.buildRecord.update({
+      where: { id: claimed.id },
+      data: { claimedAt: STALE, projectId: project?.id ?? null, generationJobId: job?.id ?? null },
+    });
+    return { project, job };
+  }
+
+  it('with a job on the record settles it to launched and creates nothing', async () => {
+    const id = await makeChoice();
+    const { project, job } = await dieMidLaunch(id, { project: true, job: true });
+    const result = await launch(id);
+    expect(result).toMatchObject({ outcome: 'launched', projectId: project!.id, jobId: job!.id });
+    expect(calls.create).toEqual([]);
+    expect(calls.mint).toEqual([]);
+    expect(calls.revoke).toEqual([]);
+    expect(calls.jobs).toEqual([]);
+    expect(await record(id)).toMatchObject({ outcome: 'launched' });
+  });
+
+  it('without a job reuses the project, revokes its earlier keys, then mints one key and starts one job', async () => {
+    const id = await makeChoice();
+    const { project } = await dieMidLaunch(id, { project: true, job: false });
+    const result = await launch(id);
+    expect(result).toMatchObject({ outcome: 'launched', projectId: project!.id });
+    expect(calls.revoke[0]).toEqual({ projectId: project!.id });
+    expect(calls.mint).toHaveLength(1);
+    expect(calls.jobs).toHaveLength(1);
+    expect(await adminDb.project.count({ where: { kind: 'build_directly' } })).toBe(1);
+    expect(await adminDb.buildRecord.count()).toBe(1);
+  });
+
+  it('with no project yet creates one', async () => {
+    const id = await makeChoice();
+    await dieMidLaunch(id, { project: false, job: false });
+    const result = await launch(id);
+    expect(result.outcome).toBe('launched');
+    expect(await adminDb.project.count({ where: { kind: 'build_directly' } })).toBe(1);
+  });
+});
+
+describe('what it never does', () => {
+  it('keeps the key value out of every result, record and log across a launch and a failed retry', async () => {
+    const id = await makeChoice();
+    mode.job = 'typed';
+    const failed = await launch(id);
+    mode.job = 'ok';
+    const launched = await launch(id);
+    expectNoKeyValue(failed, launched, await adminDb.buildRecord.findMany());
+    expect(logs.join('\n')).not.toContain('sk-');
+  });
+
+  it('creates no plan and no work item and sets nothing outside its own services', async () => {
+    const before = await adminDb.workItem.count();
+    await launch(await makeChoice());
+    expect(await adminDb.workItem.count()).toBe(before);
+  });
+});
+
+describe('the pure rules', () => {
+  it('names the project from the first non-blank line, clamped, and the repository from the slug', () => {
+    expect(buildDirectlyProjectName('  \n  Shop   tracker \nmore')).toBe('Shop tracker');
+    expect(buildDirectlyProjectName('   ')).toBe('New app');
+    expect(buildDirectlyRepositoryName('My Shop_App!!')).toBe('my-shop_app');
+    expect(buildDirectlyRepositoryName('!!!')).toBe('app');
+    expect(buildDirectlyRepositoryName('a'.repeat(300))).toHaveLength(100);
+  });
+
+  it('turns any error into a non-blank code and message and never a raw one', () => {
+    const typed = Object.assign(new Error('  '), { code: ' E1 ' });
+    expect(launchFailureOf(typed)).toEqual({
+      failureCode: 'E1',
+      failureMessage: 'The build could not be started.',
+    });
+    expect(launchFailureOf(Object.assign(new Error('nope'), { reason: 'refused' }))).toEqual({
+      failureCode: 'app_key_refused',
+      failureMessage: 'nope',
+    });
+    expect(launchFailureOf(new Error('raw'))).toMatchObject({ failureCode: 'launch_failed' });
+    expect(launchFailureOf('text')).toMatchObject({ failureCode: 'launch_failed' });
+  });
+
+  it('produces a future expiry, a positive integer quota and a non-empty model list', () => {
+    const now = new Date('2026-12-01T00:00:00Z');
+    const limits = buildDirectlyAppKeyLimits(now);
+    expect(limits.expiresAt.getTime()).toBeGreaterThan(now.getTime());
+    expect(Number.isSafeInteger(limits.quota) && limits.quota > 0).toBe(true);
+    expect(limits.models.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the rarer seams', () => {
+  it('an unsettled repository row fails the launch before any key is minted', async () => {
+    mode.repo = 'unsettled';
+    const result = await launch(await makeChoice());
+    expect(result).toMatchObject({ outcome: 'failed', failureCode: 'repository_not_established' });
+    expect(calls.mint).toEqual([]);
+    expect(await adminDb.projectRepo.count()).toBe(0);
+  });
+
+  it('a workspace with no paying organisation fails before the mint', async () => {
+    vi.spyOn(workspaceRepository, 'findOrganizationId').mockResolvedValue(null);
+    const result = await launch(await makeChoice());
+    expect(result).toMatchObject({ outcome: 'failed', failureCode: 'no_organization' });
+    expect(calls.mint).toEqual([]);
+  });
+
+  it('still records the failure when a compensation itself fails', async () => {
+    mode.job = 'typed';
+    vi.spyOn(tenantAppKeyService, 'revokeAppKeys').mockRejectedValue(new Error('gateway down'));
+    vi.spyOn(projectRepoSetService, 'removeRow').mockRejectedValue(new Error('db down'));
+    const id = await makeChoice();
+    const result = await launch(id);
+    expect(result.outcome).toBe('failed');
+    expect(await record(id)).toMatchObject({ outcome: 'failed', gatewayKeyRef: 1 });
+    expect(logs.join('\n')).toContain('could not be revoked');
+    expect(logs.join('\n')).toContain('could not be removed');
+  });
+
+  it('a claim taken over before the settle answers the recorded outcome', async () => {
+    const id = await makeChoice();
+    mode.onJob = async () => {
+      await adminDb.buildRecord.update({
+        where: { choiceId: id },
+        data: { claimedAt: new Date(Date.now() + 1000) },
+      });
+    };
+    const result = await launch(id);
+    expect(result.outcome).toBe('in_progress');
+    expect(await record(id)).toMatchObject({ outcome: 'launching' });
+  });
+
+  it('a claim taken over while compensating writes nothing more', async () => {
+    const id = await makeChoice();
+    mode.job = 'typed';
+    mode.onJob = async () => {
+      await adminDb.buildRecord.update({
+        where: { choiceId: id },
+        data: { claimedAt: new Date(Date.now() + 1000) },
+      });
+    };
+    const result = await launch(id);
+    expect(result.outcome).toBe('in_progress');
+    expect(await record(id)).toMatchObject({ outcome: 'launching', failureCode: null });
+  });
+
+  it('answers what the holder settled when the claim was lost at the door', async () => {
+    const id = await makeChoice();
+    const first = await launch(id);
+    // a stale first read says "nothing recorded yet": the claim then finds the launched row
+    vi.spyOn(buildRecordService, 'getByChoiceId').mockResolvedValueOnce(null);
+    const second = await launch(id);
+    expect(second).toEqual(first);
+    expect(calls.mint).toHaveLength(1);
+  });
+
+  it('runs with the default wait when none is given', async () => {
+    const id = await makeChoice();
+    await launch(id);
+    const again = await buildDirectlyLaunchService.launchBuildDirectly({
+      choiceId: id,
+      userId: f.ownerId,
+      workspaceId: f.workspaceId,
+      locale: 'en',
+    });
+    expect(again.outcome).toBe('launched');
+  });
+});
