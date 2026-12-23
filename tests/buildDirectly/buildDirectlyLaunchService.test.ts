@@ -645,6 +645,63 @@ describe('one launch per choice at a time', () => {
   });
 });
 
+describe('the active project after an answer', () => {
+  const active = async () => (await projectsService.getActiveProject(f.ownerId, f.workspaceId))?.id;
+  const switchAway = () =>
+    projectsService.setActiveProject({
+      userId: f.ownerId,
+      workspaceId: f.workspaceId,
+      projectId: f.projectId,
+    });
+
+  it('is the build’s own for a launched choice opened from another project', async () => {
+    const id = await makeChoice();
+    const first = await launch(id);
+    await switchAway();
+    expect(await launch(id)).toEqual(first);
+    expect(await active()).toBe((first as { projectId: string }).projectId);
+  });
+
+  it('is the build’s own for a launch still running elsewhere', async () => {
+    const id = await makeChoice();
+    const { projectId } = (await launch(id)) as { projectId: string };
+    await adminDb.buildRecord.update({
+      where: { choiceId: id },
+      data: { outcome: 'launching', claimedAt: new Date() },
+    });
+    await switchAway();
+    expect(await launch(id)).toMatchObject({ outcome: 'in_progress', projectId });
+    expect(await active()).toBe(projectId);
+  });
+
+  it('is the build’s own for a retry that fails before it reaches the project', async () => {
+    mode.mint = 'refused';
+    const id = await makeChoice();
+    const { projectId } = (await launch(id)) as { projectId: string };
+    await switchAway();
+    mode.access = new Error('billing down');
+    expect(await launch(id)).toMatchObject({ outcome: 'failed', projectId });
+    expect(await active()).toBe(projectId);
+  });
+
+  it('is left alone by a refusal', async () => {
+    mode.mint = 'refused';
+    const id = await makeChoice();
+    await launch(id);
+    await switchAway();
+    mode.access = { applicable: true, balance: 0, hasPaidAiPlan: true };
+    expect(await launch(id)).toMatchObject({ outcome: 'refused' });
+    expect(await active()).toBe(f.projectId);
+  });
+
+  it('lets an unexpected error from the switch surface', async () => {
+    const id = await makeChoice();
+    await launch(id);
+    vi.spyOn(projectsService, 'setActiveProject').mockRejectedValue(new Error('boom'));
+    await expect(launch(id)).rejects.toThrow('boom');
+  });
+});
+
 describe('taking over a launch that died', () => {
   const STALE = new Date(Date.now() - 60 * 60 * 1000);
 
