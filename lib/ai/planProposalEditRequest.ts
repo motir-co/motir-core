@@ -144,6 +144,10 @@ export function contentPatchFrom(patchBag: unknown): UpdateProposalInput {
     ...('authorFinished' in patch
       ? { authorFinished: patch.authorFinished === true ? (true as const) : null }
       : {}),
+    // Whether this write stores a PART of the card (MOTIR-13289). Only `true` asks
+    // for it: any other value is an ordinary write, judged on the whole section
+    // set. The service refuses it at the correction and on a finished card.
+    ...('draft' in patch ? { draft: patch.draft === true } : {}),
   };
 }
 

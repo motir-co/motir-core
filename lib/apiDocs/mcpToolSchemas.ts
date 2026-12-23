@@ -4510,6 +4510,11 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         description:
           'Planner state, sent ONLY by a planner DRIVER: `true` records that an author session finished writing this card, `null` clears it, and omitting it leaves the state as it is. It is not a field of the card and never reaches the work item. A write naming it — `null` included — is taken at its word; a write omitting it whose body goes beyond its boundary while no planner session is live is marked finished by Motir itself. Do not send it when writing a card by hand.',
       },
+      draft: {
+        type: 'boolean',
+        description:
+          'Set true to store a PART of the card: `sections` may then leave required sections out, the ones already stored are kept, and the card is never marked written by this call. An unknown section, or one that cannot be read into its shape, is still refused by name. Refused on a card that is already written (`authorFinished` is true), together with `authorFinished: true`, and together with `descriptionMd`. Without it a `sections` write that leaves a required section missing is refused, as before.',
+      },
       revision: {
         type: 'boolean',
         description:
