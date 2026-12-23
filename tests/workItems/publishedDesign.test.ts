@@ -2,9 +2,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { firstPostMergeCriterion } from '@/lib/workItems/proseVsGraph';
 import {
+  ARTIFACTS,
   DESIGN_NOUNS,
+  JOINING_WORDS,
   NOT_A_DESIGN_HEADS,
-  NOUN_PHRASE_ENDS,
+  PHRASE_ENDS,
+  SURFACES,
+  VERBS,
+  VERBS_OR_NOUNS,
   namesPublishedDesign,
   wrappedText,
 } from '@/lib/workItems/publishedDesign';
@@ -47,10 +52,12 @@ describe('namesPublishedDesign', () => {
   });
 
   it('pins the word lists by value: a change here is a change in all three homes', () => {
-    expect([DESIGN_NOUNS.length, NOT_A_DESIGN_HEADS.length, NOUN_PHRASE_ENDS.length]).toEqual([
-      6, 12, 107,
+    const read = [PHRASE_ENDS, JOINING_WORDS, VERBS, VERBS_OR_NOUNS, ARTIFACTS, SURFACES];
+    expect([DESIGN_NOUNS, NOT_A_DESIGN_HEADS, ...read].map((l) => l.length)).toEqual([
+      6, 12, 46, 28, 15, 20, 22, 15,
     ]);
-    expect(new Set(NOUN_PHRASE_ENDS).size).toBe(NOUN_PHRASE_ENDS.length);
+    // Each word is read one way.
+    expect(new Set(read.flat()).size).toBe(read.flat().length);
   });
 });
 
