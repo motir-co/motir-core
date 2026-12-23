@@ -114,6 +114,20 @@ async function hydrateFromHost(
     if (pr.draft === null || headSha === null) {
       const reading = await pullRequestMergeabilityService.readFromHost(pullRequestId);
       if (!reading) return;
+      // A pull request the host says is already merged or closed has nothing left to
+      // approve (Bug MOTIR-13240). The placeholder was written `open`, and no delivery
+      // will ever correct it, so it is recorded here and the latch reads it as finished.
+      if (reading.merged === true || reading.closed === true) {
+        await withSystemContext(async (tx) => {
+          await bindWorkspaceContext(tx, workspaceId);
+          await githubPullRequestRepository.markFinishedIfOpen(
+            pullRequestId,
+            { merged: reading.merged === true },
+            tx,
+          );
+        });
+        return;
+      }
       // Head first, through the door every host read uses: a computed reading is stored
       // at that head (a conflict withdraws, as anywhere), an uncomputed one stores the head.
       await pullRequestMergeabilityService.settleReading(workspaceId, pullRequestId, reading);
