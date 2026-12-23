@@ -573,18 +573,23 @@ for (const [label, slug, credit, words, refusal] of [
   test(`with ${label} a direct build is refused on the entrance and no build page is reached`, async ({
     page,
     chapter,
+    beat,
   }) => {
     const account = await signUpAs(page, `build-page-refused-${slug}@example.com`, credit);
     const visited: string[] = [];
     page.on('framenavigated', (frame) => visited.push(new URL(frame.url()).pathname));
 
-    await chapter('The entrance says why, and Make a plan stays usable', async () => {
+    await chapter('The entrance says why the build was refused', async () => {
       await pickBuild(page, OWN_USE);
       await page.waitForURL(
         (url) => url.pathname === '/onboarding' && url.searchParams.has('blocked'),
       );
       await expect(main(page).getByText(refusal)).toBeVisible();
       await expect(main(page).getByText(words.heading, { exact: true })).toBeVisible();
+      await beat();
+    });
+
+    await chapter('Make a plan stays usable, and nothing was built', async () => {
       await expect(main(page).getByRole('link', { name: en.onboarding.choice.plan })).toBeVisible();
       expect(visited).not.toContain(BUILD_PAGE_PATH);
       expect(await adminDb.buildRecord.count()).toBe(0);
@@ -594,11 +599,16 @@ for (const [label, slug, credit, words, refusal] of [
           where: { workspaceId: account.workspaceId, kind: 'build_directly' },
         }),
       ).toBe(0);
+      await beat();
     });
   });
 }
 
-test('a launch that failed says the build did not start, and why', async ({ page, chapter }) => {
+test('a launch that failed says the build did not start, and why', async ({
+  page,
+  chapter,
+  beat,
+}) => {
   await signUpAs(page, 'build-page-launch-failed@example.com');
   const { stopped } = en.apps;
 
@@ -613,6 +623,12 @@ test('a launch that failed says the build did not start, and why', async ({ page
       filled(stopped.reason, 'reason', failureMessage!),
     );
     expect(await adminDb.generationJob.count()).toBe(0);
+    await beat();
+  });
+
+  await chapter('A reload shows the same failure', async () => {
+    await page.reload();
+    await expectWaysOn(page, en, stopped.launchFailed);
   });
 });
 
