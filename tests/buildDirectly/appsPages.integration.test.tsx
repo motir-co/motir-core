@@ -108,6 +108,8 @@ async function open(o: BuildOwner) {
   };
 }
 
+const SCRIPT_END = '</script>';
+
 /** The page's whole HTML in one language; a key the catalogue lacks fails the render. */
 async function html(page: ReactNode, locale: Locale = 'en'): Promise<string> {
   const markup = await renderToHtml(
@@ -126,9 +128,9 @@ async function html(page: ReactNode, locale: Locale = 'en'): Promise<string> {
   // The settled page only: React streams it after the fallback it replaces, with a script
   // to swap them. It separates neighbouring text with comments and escapes apostrophes.
   const settled = markup.indexOf('<div hidden id="S:');
-  return markup
-    .slice(Math.max(0, settled))
-    .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '')
+  const [first, ...scripts] = markup.slice(Math.max(0, settled)).split('<script');
+  return [first, ...scripts.map((part) => part.slice(part.indexOf(SCRIPT_END) + SCRIPT_END.length))]
+    .join('')
     .replaceAll('<!-- -->', '')
     .replaceAll('&#x27;', "'");
 }
