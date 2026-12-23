@@ -176,6 +176,21 @@ function endsPhraseAt(words: readonly PhraseWord[], i: number): boolean {
 }
 
 /**
+ * Whether something a merge publishes stands before the design at `i` with more words
+ * between. Those words can be any verb ("the package exposes design tokens"), so the
+ * design is the phrase's own only when the name ends on it ("the package page design").
+ * A surface right before it is the design's own: "the home page design states".
+ */
+function followsPublished(words: readonly PhraseWord[], i: number): boolean {
+  return words
+    .slice(0, i)
+    .some(
+      ({ text, compound }, at) =>
+        !compound && (ARTIFACT_SET.has(text) || (SURFACE_SET.has(text) && at < i - 1)),
+    );
+}
+
+/**
  * Whether the noun phrase right after "the published" names a design or a mock.
  * `after` is the text that follows the two words, to the end of the criterion.
  */
@@ -183,7 +198,7 @@ export function namesPublishedDesign(after: string): boolean {
   const words = phraseWords(after);
   for (let i = 0; i < words.length; i += 1) {
     if (endsPhraseAt(words, i)) return false;
-    if (isDesignAt(words, i)) return true;
+    if (isDesignAt(words, i)) return endsNameAt(words, i) || !followsPublished(words, i);
   }
   return false;
 }

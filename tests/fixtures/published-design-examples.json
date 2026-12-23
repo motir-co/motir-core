@@ -51,7 +51,9 @@
     "installs page design",
     "page design, and the package installs",
     "runs page design result",
-    "design tokens"
+    "design tokens",
+    "home page design states",
+    "progress design element names"
   ],
   "namesSomethingElse": [
     "",
@@ -91,6 +93,21 @@
     "package, which the design shows",
     "runs of the design",
     "site loads design tokens",
-    "version of the design"
+    "version of the design",
+    "package exposes design tokens",
+    "package defines design tokens",
+    "package imports design tokens",
+    "package offers design tokens",
+    "package supplies design tokens",
+    "package bundles design tokens",
+    "package applies design tokens",
+    "package adds design tokens",
+    "package describes design tokens",
+    "package publishes design tokens",
+    "package accepts design tokens",
+    "package sets design tokens",
+    "docs describe design tokens",
+    "site defines mock data",
+    "npm package now exposes design tokens"
   ]
 }
