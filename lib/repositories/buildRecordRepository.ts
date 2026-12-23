@@ -55,6 +55,37 @@ export const buildRecordRepository = {
     return tx.buildRecord.findUnique({ where: { choiceId } });
   },
 
+  /** The project's build record, the newest first when it holds more than one; else null. */
+  async findByProjectId(
+    projectId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<BuildRecord | null> {
+    return tx.buildRecord.findFirst({
+      where: { projectId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+  },
+
+  /** The record by id, only when it belongs to `projectId`; else null. */
+  async findByIdInProject(
+    id: string,
+    projectId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<BuildRecord | null> {
+    return tx.buildRecord.findFirst({ where: { id, projectId } });
+  },
+
+  /** The record whose build ran this generation job; null for a job no record names. */
+  async findByGenerationJobId(
+    generationJobId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<BuildRecord | null> {
+    return tx.buildRecord.findFirst({
+      where: { generationJobId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+  },
+
   /**
    * One guarded update: it matches the choice id, the outcome and the claim timestamp the
    * caller expects, so a holder whose claim was taken over — or whose row is already
