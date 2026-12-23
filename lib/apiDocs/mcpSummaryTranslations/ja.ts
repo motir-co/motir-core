@@ -96,33 +96,33 @@ export const ja: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'ホストされたコードグラフで 1 つのシンボルが定義されている場所。正確な名前（大文字小文字を区別、先に code_grep で見つけたもの）またはノード ID で指定 — 各定義の名前、種類、ファイル、行、ID のみで、呼び出し元や呼び出し先は含みません。ホストされたプランナー自身の回答で、ページ分割され、該当なしはすべて名前付きの状態です。',
+      'ホストされたコードグラフで 1 つのシンボルが定義されている場所。正確な名前（大文字小文字を区別、先に code_grep で見つけたもの）またはノード ID で指定 — 各定義の名前、種類、ファイル、行、ID のみで、呼び出し元や呼び出し先は含みません。ホストされたプランナー自身の回答で、ページ分割され、該当なしはすべて名前付きの状態です。任意の `branch` または `commit` を指定すると、まだマージされていないコードを読み取れます。',
     source:
-      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_search: {
     summary:
-      'ホスト型コードグラフ内で、名前の一部に一致するシンボル、またはパスの語に一致するファイル。code_grep と code_explore の後に使う低速な代替手段で、ホスト型計画者自身の回答をページ分けして返します。',
+      'ホスト型コードグラフ内で、名前の一部に一致するシンボル、またはパスの語に一致するファイル。code_grep と code_explore の後に使う低速な代替手段で、ホスト型計画者自身の回答をページ分けして返します。任意の `branch` または `commit` を指定すると、まだマージされていないコードを読み取れます。',
     source:
-      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_grep: {
     summary:
-      'インデックス済みのファイル内容のうち、テキストまたはパターンに一致する行。シンボル検索では見えない文字列リテラル、コメント、コード以外のファイルも含みます。ホスト型計画者自身の回答をページ分けして返します。',
+      'インデックス済みのファイル内容のうち、テキストまたはパターンに一致する行。シンボル検索では見えない文字列リテラル、コメント、コード以外のファイルも含みます。ホスト型計画者自身の回答をページ分けして返します。任意の `branch` または `commit` を指定すると、まだマージされていないコードを読み取れます。',
     source:
-      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callers: {
     summary:
-      'code_explore が出力した id で指定したシンボルの直接の呼び出し元。1ホップで、ホスト型計画者自身の回答をページ分けして返します。',
+      'code_explore が出力した id で指定したシンボルの直接の呼び出し元。1ホップで、ホスト型計画者自身の回答をページ分けして返します。任意の `branch` または `commit` を指定すると、まだマージされていないコードを読み取れます。',
     source:
-      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callees: {
     summary:
-      'code_explore が出力した id で指定したシンボルの直接の呼び出し先。1ホップで、ホスト型計画者自身の回答をページ分けして返します。',
+      'code_explore が出力した id で指定したシンボルの直接の呼び出し先。1ホップで、ホスト型計画者自身の回答をページ分けして返します。任意の `branch` または `commit` を指定すると、まだマージされていないコードを読み取れます。',
     source:
-      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   complete_session: {
     summary:

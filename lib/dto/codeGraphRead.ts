@@ -66,8 +66,16 @@ export interface CodeGraphDriftDTO {
 export interface CodeGraphCommitDTO {
   /** `owner/name`. */
   repoRef: string;
-  /** The full commit id the repository's graph was built from. */
+  /**
+   * The full commit id the repository's graph was built from — for a read at a
+   * `branch` or `commit`, the commit that read was answered at (MOTIR-13263).
+   */
   indexedSha: string;
+  /**
+   * Only on a `branch` read answered at an older commit than the branch's head: that
+   * head, whose graph is still being derived (MOTIR-13263).
+   */
+  branchHead?: string;
 }
 
 /** The compare outcomes that leave a drift without a path list. */
@@ -87,9 +95,14 @@ export type CodeGraphReadDTO =
        * read covered that HAS a graph (MOTIR-10122) — what a recorded planning
        * read cites, so a check can open the code the answer came from. A graph
        * can trail its branch; this is the graph's commit, never the branch head.
+       * On a read at a `branch` or `commit` it is the commit the answer named, and
+       * a repository that refused the read is left out (MOTIR-13263).
        */
       commits: CodeGraphCommitDTO[];
-      /** Only when some repository read is behind its default branch (MOTIR-10094). */
+      /**
+       * Only when some repository read is behind its default branch (MOTIR-10094);
+       * never on a read at a `branch` or `commit`, which is not a default-branch read.
+       */
       drift?: CodeGraphDriftDTO[];
     }
   /** The project's set holds no realized repository — decided in core, no ai call. */
@@ -104,6 +117,11 @@ export type CodeGraphReadDTO =
       refreshFailing: boolean | null;
     }
   /**
+   * The repository's graph does not hold the `branch` or `commit` the read named
+   * (MOTIR-13263). `reason` is motir-ai's sentence. The default branch was not read.
+   */
+  | { state: 'not_indexed'; repoRef: string; branch?: string; commit?: string; reason: string }
+  /**
    * `code_grep` only: the repo IS indexed, but its graph was built before file
    * contents were stored (MOTIR-10066) — not an empty match. Enriched like
    * `not_indexed`, so the agent sees how far behind the graph is.
@@ -117,4 +135,16 @@ export type CodeGraphReadDTO =
   | { state: 'no_graph' }
   | { state: 'stale_cursor' }
   | { state: 'invalid_cursor' }
-  | { state: 'graph_unavailable'; reason: string };
+  /**
+   * The optional fields come with the reasons `branch_not_searchable` and
+   * `commit_not_searchable` (MOTIR-13263): the graph holds the point, but its files
+   * cannot be searched. `detail` is motir-ai's sentence.
+   */
+  | {
+      state: 'graph_unavailable';
+      reason: string;
+      repoRef?: string;
+      branch?: string;
+      commit?: string;
+      detail?: string;
+    };

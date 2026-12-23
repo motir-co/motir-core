@@ -96,33 +96,33 @@ export const ko: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      '호스팅된 코드 그래프에서 하나의 심볼이 정의된 위치. 정확한 이름(대소문자 구분, 먼저 code_grep으로 찾은 이름) 또는 노드 ID로 지정 — 각 정의의 이름, 종류, 파일, 줄, ID만 있으며 호출자나 피호출자는 없습니다. 호스팅된 플래너 자체의 답변이며, 페이지로 나뉘고, 결과 없음은 모두 이름 있는 상태입니다.',
+      '호스팅된 코드 그래프에서 하나의 심볼이 정의된 위치. 정확한 이름(대소문자 구분, 먼저 code_grep으로 찾은 이름) 또는 노드 ID로 지정 — 각 정의의 이름, 종류, 파일, 줄, ID만 있으며 호출자나 피호출자는 없습니다. 호스팅된 플래너 자체의 답변이며, 페이지로 나뉘고, 결과 없음은 모두 이름 있는 상태입니다. 선택 사항인 `branch` 또는 `commit`을 지정하면 아직 병합되지 않은 코드를 읽습니다.',
     source:
-      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_search: {
     summary:
-      '호스팅된 코드 그래프에서 이름의 일부로 심볼을, 경로의 단어로 파일을 찾습니다 — code_grep과 code_explore 다음의 느린 대안이며, 호스팅된 계획자 자신의 답변으로 페이지 단위로 제공됩니다.',
+      '호스팅된 코드 그래프에서 이름의 일부로 심볼을, 경로의 단어로 파일을 찾습니다 — code_grep과 code_explore 다음의 느린 대안이며, 호스팅된 계획자 자신의 답변으로 페이지 단위로 제공됩니다. 선택 사항인 `branch` 또는 `commit`을 지정하면 아직 병합되지 않은 코드를 읽습니다.',
     source:
-      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_grep: {
     summary:
-      '색인된 파일 내용에서 텍스트나 패턴과 일치하는 줄 — 심볼 검색으로는 보이지 않는 문자열 리터럴, 주석, 코드가 아닌 파일 포함 — 호스팅된 계획자 자신의 답변이며, 페이지 단위로 제공됩니다.',
+      '색인된 파일 내용에서 텍스트나 패턴과 일치하는 줄 — 심볼 검색으로는 보이지 않는 문자열 리터럴, 주석, 코드가 아닌 파일 포함 — 호스팅된 계획자 자신의 답변이며, 페이지 단위로 제공됩니다. 선택 사항인 `branch` 또는 `commit`을 지정하면 아직 병합되지 않은 코드를 읽습니다.',
     source:
-      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callers: {
     summary:
-      'code_explore가 출력한 id로 지정한 심볼의 직접 호출자 — 한 단계, 호스팅된 계획자 자신의 답변이며 페이지 단위로 제공됩니다.',
+      'code_explore가 출력한 id로 지정한 심볼의 직접 호출자 — 한 단계, 호스팅된 계획자 자신의 답변이며 페이지 단위로 제공됩니다. 선택 사항인 `branch` 또는 `commit`을 지정하면 아직 병합되지 않은 코드를 읽습니다.',
     source:
-      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callees: {
     summary:
-      'code_explore가 출력한 id로 지정한 심볼의 직접 피호출자 — 한 단계, 호스팅된 계획자 자신의 답변이며 페이지 단위로 제공됩니다.',
+      'code_explore가 출력한 id로 지정한 심볼의 직접 피호출자 — 한 단계, 호스팅된 계획자 자신의 답변이며 페이지 단위로 제공됩니다. 선택 사항인 `branch` 또는 `commit`을 지정하면 아직 병합되지 않은 코드를 읽습니다.',
     source:
-      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   complete_session: {
     summary:

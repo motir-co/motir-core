@@ -738,42 +738,47 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // Re-pinned for MOTIR-12623, summary REWRITTEN: explore answers definitions ONLY — no
     // callers, callees or edges; those are `code_callers` / `code_callees`, called when needed.
     summary:
-      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
-    descriptionFingerprint: '240ac7010844',
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state; an optional `branch` or `commit` reads code that is not merged yet.",
+    // Re-pinned for MOTIR-13263, summary WIDENED: an optional `branch` or `commit` says where to read.
+    descriptionFingerprint: '4e4c1221c6fd',
   },
   code_search: {
     summary:
-      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
     // Re-pinned for MOTIR-12445, summary REWRITTEN: search answers partial names and files by
     // path words, and is the slow fallback after `code_grep` and `code_explore`.
-    descriptionFingerprint: '44f2e130c10a',
+    // Re-pinned for MOTIR-13263, summary WIDENED: an optional `branch` or `commit` says where to read.
+    descriptionFingerprint: 'a1dad2462a3c',
   },
   code_grep: {
     summary:
-      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
     // Re-pinned for MOTIR-10094: the description now names the `drift` entry a read off a graph
     // behind its default branch carries. The summary was re-read and still says what the tool does.
-    descriptionFingerprint: 'bb73c179712f',
+    // Re-pinned for MOTIR-13263, summary WIDENED: an optional `branch` or `commit` says where to read.
+    descriptionFingerprint: '047ac3d941d4',
   },
   code_callers: {
     // MOTIR-12411 — one hop from a node id, on the MCP.
     summary:
-      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
     // Re-pinned for MOTIR-12445: the id comes from `code_explore` on a name found with
     // `code_grep`; `code_search` is named only as the fallback. Summary re-read and narrowed.
     // Re-pinned for MOTIR-12623: called only when the question needs it, 10 per page by
     // default (`limit` up to 100). The summary was re-read and still says what the tool does.
-    descriptionFingerprint: '4acd7d74cf1e',
+    // Re-pinned for MOTIR-13263, summary WIDENED: an optional `branch` or `commit` says where to read.
+    descriptionFingerprint: 'c492a787b88c',
   },
   code_callees: {
     // MOTIR-12411 — one hop from a node id, on the MCP.
     summary:
-      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
     // Re-pinned for MOTIR-12445: the id comes from `code_explore` on a name found with
     // `code_grep`; `code_search` is named only as the fallback. Summary re-read and narrowed.
     // Re-pinned for MOTIR-12623: called only when the question needs it, 10 per page by
     // default (`limit` up to 100). The summary was re-read and still says what the tool does.
-    descriptionFingerprint: 'dea7fe2834b0',
+    // Re-pinned for MOTIR-13263, summary WIDENED: an optional `branch` or `commit` says where to read.
+    descriptionFingerprint: 'fe54af45c8a1',
   },
   skeleton: {
     // Re-pinned for MOTIR-5410: the description now names the folder placement

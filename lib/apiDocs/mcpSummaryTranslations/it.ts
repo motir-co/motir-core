@@ -98,33 +98,33 @@ export const it: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'Dove è definito un simbolo nel grafo del codice ospitato, per nome esatto (distingue maiuscole e minuscole, trovato prima con code_grep) o per id di nodo: nome, tipo, file, righe e id di ogni definizione, senza chiamanti né chiamati; la risposta del pianificatore ospitato stesso, paginata, ogni assenza uno stato con nome.',
+      'Dove è definito un simbolo nel grafo del codice ospitato, per nome esatto (distingue maiuscole e minuscole, trovato prima con code_grep) o per id di nodo: nome, tipo, file, righe e id di ogni definizione, senza chiamanti né chiamati; la risposta del pianificatore ospitato stesso, paginata, ogni assenza uno stato con nome; un `branch` o un `commit` facoltativo legge codice di cui non è ancora stato fatto il merge.',
     source:
-      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_search: {
     summary:
-      'Simboli tramite una parte del nome, o file tramite le parole del loro percorso, nel grafo del codice ospitato: il ripiego lento dopo code_grep e code_explore, la risposta del planner ospitato stesso, paginata.',
+      'Simboli tramite una parte del nome, o file tramite le parole del loro percorso, nel grafo del codice ospitato: il ripiego lento dopo code_grep e code_explore, la risposta del planner ospitato stesso, paginata; un `branch` o un `commit` facoltativo legge codice di cui non è ancora stato fatto il merge.',
     source:
-      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_grep: {
     summary:
-      'Le righe che corrispondono a un testo o a un pattern nei contenuti indicizzati dei file (letterali stringa, commenti e file che non sono codice, che la ricerca dei simboli non vede): la risposta del planner ospitato stesso, paginata.',
+      'Le righe che corrispondono a un testo o a un pattern nei contenuti indicizzati dei file (letterali stringa, commenti e file che non sono codice, che la ricerca dei simboli non vede): la risposta del planner ospitato stesso, paginata; un `branch` o un `commit` facoltativo legge codice di cui non è ancora stato fatto il merge.',
     source:
-      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callers: {
     summary:
-      "I chiamanti diretti di un simbolo, tramite l'id stampato da code_explore: un passo, la risposta del planner ospitato stesso, paginata.",
+      "I chiamanti diretti di un simbolo, tramite l'id stampato da code_explore: un passo, la risposta del planner ospitato stesso, paginata; un `branch` o un `commit` facoltativo legge codice di cui non è ancora stato fatto il merge.",
     source:
-      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callees: {
     summary:
-      "I chiamati diretti di un simbolo, tramite l'id stampato da code_explore: un passo, la risposta del planner ospitato stesso, paginata.",
+      "I chiamati diretti di un simbolo, tramite l'id stampato da code_explore: un passo, la risposta del planner ospitato stesso, paginata; un `branch` o un `commit` facoltativo legge codice di cui non è ancora stato fatto il merge.",
     source:
-      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   complete_session: {
     summary:

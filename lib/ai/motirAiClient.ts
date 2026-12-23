@@ -1495,6 +1495,10 @@ export interface CodeGraphReadRequest {
     cursor?: string;
     repos?: string[];
     limit?: number;
+    /** Read at this branch instead of the default branch (MOTIR-13263); never with `commit`. */
+    branch?: string;
+    /** Read at this commit instead of the default branch (MOTIR-13263); never with `branch`. */
+    commit?: string;
   };
 }
 
@@ -1502,13 +1506,22 @@ export interface CodeGraphReadRequest {
 export type RawCodeGraphRead =
   | { state: 'ok'; text: string }
   | { state: 'no_graph' }
-  | { state: 'not_indexed'; repoRef: string }
+  /** With `reason` (and `branch` or `commit`), the graph does not hold the point the read named. */
+  | { state: 'not_indexed'; repoRef: string; branch?: string; commit?: string; reason?: string }
   /** `code_grep` only: the repo's graph predates the file-contents table (MOTIR-10066). */
   | { state: 'content_not_indexed'; repoRef: string }
   | { state: 'repo_not_in_set'; repoRef: string }
   | { state: 'stale_cursor' }
   | { state: 'invalid_cursor' }
-  | { state: 'graph_unavailable'; reason: string };
+  /** The optional fields come with `branch_not_searchable` / `commit_not_searchable`. */
+  | {
+      state: 'graph_unavailable';
+      reason: string;
+      repoRef?: string;
+      branch?: string;
+      commit?: string;
+      detail?: string;
+    };
 
 // POST /v1/code-graph/read — ONE graph read through the hosted planner's own
 // executor (Story MOTIR-7858 · MOTIR-7860 / MOTIR-7862). Only core ids, repo refs
