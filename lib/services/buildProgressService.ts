@@ -65,6 +65,19 @@ async function listAllEvents(
   }
 }
 
+/**
+ * The stages the build itself reached. Settling appends `finishing` however a job ends, so
+ * on a job that ended without succeeding that event marks the end and is not a stage it
+ * reached: read as one, it would name every failure as failing while finishing.
+ */
+function stagesReached(
+  job: GenerationJob,
+  events: GenerationStageEventDto[],
+): GenerationStageEventDto[] {
+  const endedShort = job.status === 'failed' || job.status === 'stopped_for_no_credit';
+  return endedShort ? events.filter((event) => event.stage !== 'finishing') : events;
+}
+
 export const buildProgressService = {
   /** The project's build record, the newest when it holds more than one; null when it has none. */
   async readProjectBuild(
@@ -98,7 +111,7 @@ export const buildProgressService = {
     return withWorkspaceServiceContext(scope.workspaceId, async (tx) => {
       const job = await generationJobRepository.findById(generationJobId, tx);
       if (!job || job.projectId !== projectId) return null;
-      const events = await listAllEvents(job.id, tx);
+      const events = stagesReached(job, await listAllEvents(job.id, tx));
       const record = await buildRecordRepository.findByGenerationJobId(job.id, tx);
       const lastEvent = events.at(-1);
       return {

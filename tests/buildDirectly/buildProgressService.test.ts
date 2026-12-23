@@ -204,6 +204,29 @@ describe('readJobProgress', () => {
     },
   );
 
+  it.each([
+    ['failed', ['reading_idea', 'writing_schema'], 'writing_schema'],
+    ['stopped_for_no_credit', ['reading_idea', 'writing_schema'], 'writing_schema'],
+    ['succeeded', ['reading_idea', 'writing_schema', 'finishing'], 'finishing'],
+  ] as const)(
+    "reads a %s job's stages without the one its settle appends unless it finished",
+    async (status, stages, currentStage) => {
+      const jobId = await seedJob(mine, { status, endedAt: new Date() });
+      await seedEvents(mine, jobId, [
+        { stage: 'reading_idea' },
+        { stage: 'writing_schema' },
+        { stage: 'finishing' },
+      ]);
+      const progress = await buildProgressService.readJobProgress(
+        jobId,
+        mine.projectId,
+        scopeOf(mine),
+      );
+      expect(progress?.events.map((e) => e.stage)).toEqual(stages);
+      expect(progress?.currentStage).toBe(currentStage);
+    },
+  );
+
   // Where the last sign of life comes from: the creation, the start, or the newest event.
   const signs = {
     'a queued job by its creation': (at: Date) => seedJob(mine, { createdAt: at }),
