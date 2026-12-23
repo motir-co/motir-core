@@ -83,6 +83,8 @@ import type { MetadataRoute } from 'next';
 export const SIGNED_IN_SEGMENTS = [
   // MOTIR-5302 — the Approval records room.
   'approvals',
+  // The build page and the page of a built app (MOTIR-8364).
+  'apps',
   'backlog',
   'boards',
   // The Codebase room (MOTIR-1768). `code-health` stays beside it: that address

@@ -39,6 +39,20 @@ export function containerSecretsForJob(jobId: string): {
   return { reportToken, gatewayToken };
 }
 
+/** Post one report as the container would, through the shipped route; answers its status. */
+export async function postJobReport(
+  request: APIRequestContext,
+  jobId: string,
+  report: Record<string, unknown>,
+): Promise<number> {
+  const { reportToken } = containerSecretsForJob(jobId);
+  const response = await request.post(`/api/generation-jobs/${jobId}/report`, {
+    headers: { authorization: `Bearer ${reportToken}` },
+    data: report,
+  });
+  return response.status();
+}
+
 export interface SucceededResult {
   useCase: string;
   hasMultipleDestinations: boolean;
@@ -50,24 +64,17 @@ export async function postSucceededResult(
   jobId: string,
   result: SucceededResult,
 ): Promise<number> {
-  const { reportToken } = containerSecretsForJob(jobId);
-  const response = await request.post(`/api/generation-jobs/${jobId}/report`, {
-    headers: { authorization: `Bearer ${reportToken}` },
-    data: {
-      kind: 'result',
-      outcome: 'succeeded',
-      useCase: result.useCase,
-      commitSha: 'c'.repeat(40),
-      entities: [
-        { id: 'entity-booking', name: 'Booking', filePath: 'prisma/schema/domain.prisma' },
-      ],
-      screens: [
-        { id: 'screen-bookings', name: 'Bookings', filePath: 'app/(authed)/bookings/page.tsx' },
-      ],
-      hasMultipleDestinations: result.hasMultipleDestinations,
-    },
+  return postJobReport(request, jobId, {
+    kind: 'result',
+    outcome: 'succeeded',
+    useCase: result.useCase,
+    commitSha: 'c'.repeat(40),
+    entities: [{ id: 'entity-booking', name: 'Booking', filePath: 'prisma/schema/domain.prisma' }],
+    screens: [
+      { id: 'screen-bookings', name: 'Bookings', filePath: 'app/(authed)/bookings/page.tsx' },
+    ],
+    hasMultipleDestinations: result.hasMultipleDestinations,
   });
-  return response.status();
 }
 
 /** Mark the job's container exited with code 0 in the shared store, so the worker settles it. */

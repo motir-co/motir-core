@@ -24,6 +24,7 @@ import {
   markContainerExited,
   postSucceededResult,
 } from './_helpers/generation-job-boundary';
+import { BUILD_PAGE_PATH } from '@/lib/onboarding/buildPath';
 import { PENDING_IDEA_COOKIE } from '@/lib/onboarding/pendingIdea';
 import { matchBuildDirectlyStarter } from '@/lib/hosting/buildDirectlyUseCase';
 import { PROJECT_SETTINGS_NAV } from '@/lib/settings/projectSettingsNav';
@@ -149,8 +150,8 @@ async function pickBuild(page: Page, idea: string, leads: boolean) {
   await build.click();
 }
 
-async function landedInWorkbench(page: Page) {
-  await page.waitForURL((url) => url.pathname.startsWith('/workbench'), { timeout: 150_000 });
+async function landedOnBuildPage(page: Page) {
+  await page.waitForURL((url) => url.pathname === BUILD_PAGE_PATH, { timeout: 150_000 });
 }
 
 /** A recorded Build-it-directly pick made without the UI, for the paths the walk reopens. */
@@ -232,7 +233,7 @@ test('an own-use idea builds directly: one project, one repository, one key, one
 
   await chapter('Picking Build it directly lands inside the one new project', async () => {
     await pickBuild(page, OWN_USE, true);
-    await landedInWorkbench(page);
+    await landedOnBuildPage(page);
     await expect
       .poll(async () => (await counts(account.workspaceId)).records, { timeout: 60_000 })
       .toBe(before.records + 1);
@@ -346,7 +347,7 @@ test('a multi-tenant idea built directly anyway reads mvp, and a one-destination
 
   await chapter('Plan leads, and the quiet link still builds directly', async () => {
     await pickBuild(page, MULTI, false);
-    await landedInWorkbench(page);
+    await landedOnBuildPage(page);
     await expect
       .poll(async () => (await counts(account.workspaceId)).records, { timeout: 60_000 })
       .toBe(1);
@@ -430,7 +431,7 @@ test('a refused mint leaves one stated failure, and visiting the address again r
   await chapter('The mint is refused: a failed record, no key, no established row', async () => {
     refuseAppKeyMint();
     await page.goto(`/onboarding/build/${pick.id}`);
-    await landedInWorkbench(page);
+    await landedOnBuildPage(page);
     await expect
       .poll(
         async () =>
@@ -459,7 +460,7 @@ test('a refused mint leaves one stated failure, and visiting the address again r
     async () => {
       clearAppKeyMintRefusal();
       await page.goto(`/onboarding/build/${pick.id}`);
-      await landedInWorkbench(page);
+      await landedOnBuildPage(page);
       await expect
         .poll(
           async () =>
@@ -496,11 +497,11 @@ test('submitting the same recorded choice twice, then reloading, leaves one of e
       page.goto(`/onboarding/build/${pick.id}`),
       second.goto(`/onboarding/build/${pick.id}`),
     ]);
-    await landedInWorkbench(page);
-    await landedInWorkbench(second);
+    await landedOnBuildPage(page);
+    await landedOnBuildPage(second);
     await second.close();
     await page.goto(`/onboarding/build/${pick.id}`);
-    await landedInWorkbench(page);
+    await landedOnBuildPage(page);
     await expect
       .poll(
         async () =>

@@ -19937,5 +19937,56 @@
       "revokedKeyLabel": "Sleutel {id}",
       "revokedPill": "Ingetrokken"
     }
+  },
+  "apps": {
+    "progress": {
+      "starting": "Je app wordt gestart…",
+      "current": "Huidige fase",
+      "completed": "Je app is klaar.",
+      "openApp": "App openen",
+      "elapsedLabel": "Verstreken tijd",
+      "stagesLabel": "Bouwfasen",
+      "marker": {
+        "done": "Klaar",
+        "inProgress": "Bezig",
+        "waiting": "Wacht",
+        "failed": "Mislukt",
+        "stopped": "Gestopt"
+      },
+      "stage": {
+        "reading_idea": "Je idee wordt gelezen.",
+        "designing_domain": "Er wordt bepaald wat je app nodig heeft: onderdelen, schermen en acties.",
+        "writing_schema": "De structuur die je gegevens opslaat, wordt geschreven.",
+        "writing_screens": "De schermen die je gaat gebruiken, worden geschreven.",
+        "finishing": "Je app wordt afgerond en opgeslagen."
+      }
+    },
+    "stopped": {
+      "generationFailed": "Genereren mislukt",
+      "failingStage": "Mislukte fase: {stage}",
+      "reason": "Reden: {reason}",
+      "noCredit": "Je organisatie heeft geen tegoed meer",
+      "launchFailed": "Het bouwen is niet gestart",
+      "stalled": "Dit bouwproces meldt geen voortgang meer.",
+      "tryAgain": "Opnieuw proberen",
+      "makePlan": "Een plan maken"
+    },
+    "appPage": {
+      "addressLabel": "App-adres",
+      "reload": "Opnieuw laden",
+      "openInNewTab": "Openen in nieuw tabblad",
+      "opening": "{address} wordt geopend…",
+      "openingPending": "Je app wordt geopend…",
+      "unreachable": "We kunnen deze app nu niet bereiken",
+      "unreachableBody": "De app gaf geen antwoord op {address}. De code van de app en je tegoed zijn ongewijzigd. Probeer het zo opnieuw.",
+      "unreachableBodyNoAddress": "De app gaf geen antwoord. De code van de app en je tegoed zijn ongewijzigd. Probeer het zo opnieuw.",
+      "retry": "Opnieuw proberen",
+      "frameRegionName": "De app, in een eigen kader"
+    },
+    "readError": {
+      "title": "We konden deze pagina niet laden",
+      "body": "Er is niets gewijzigd. Probeer het zo opnieuw.",
+      "retry": "Opnieuw proberen"
+    }
   }
 }

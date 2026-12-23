@@ -19934,5 +19934,56 @@
       "revokedKeyLabel": "Key {id}",
       "revokedPill": "Revoked"
     }
+  },
+  "apps": {
+    "progress": {
+      "starting": "Starting your app…",
+      "current": "Current stage",
+      "completed": "Your app is ready.",
+      "openApp": "Open app",
+      "elapsedLabel": "Elapsed time",
+      "stagesLabel": "Build stages",
+      "marker": {
+        "done": "Done",
+        "inProgress": "In progress",
+        "waiting": "Waiting",
+        "failed": "Failed",
+        "stopped": "Stopped"
+      },
+      "stage": {
+        "reading_idea": "Reading your idea.",
+        "designing_domain": "Working out what your app needs: its things, screens and actions.",
+        "writing_schema": "Writing the structure that stores your data.",
+        "writing_screens": "Writing the screens you will use.",
+        "finishing": "Finishing up and saving your app."
+      }
+    },
+    "stopped": {
+      "generationFailed": "Generation failed",
+      "failingStage": "Failed stage: {stage}",
+      "reason": "Reason: {reason}",
+      "noCredit": "Your organisation has no credit left",
+      "launchFailed": "Your build didn't start",
+      "stalled": "This build has stopped reporting progress.",
+      "tryAgain": "Try again",
+      "makePlan": "Make a plan"
+    },
+    "appPage": {
+      "addressLabel": "App address",
+      "reload": "Reload",
+      "openInNewTab": "Open in a new tab",
+      "opening": "Opening {address}…",
+      "openingPending": "Opening your app…",
+      "unreachable": "We can't reach this app right now",
+      "unreachableBody": "The app did not answer at {address}. Its code and your credit are unchanged. Try again in a moment.",
+      "unreachableBodyNoAddress": "The app did not answer. Its code and your credit are unchanged. Try again in a moment.",
+      "retry": "Try again",
+      "frameRegionName": "The app, in its own frame"
+    },
+    "readError": {
+      "title": "We couldn't load this page",
+      "body": "Nothing was changed. Try again in a moment.",
+      "retry": "Try again"
+    }
   }
 }

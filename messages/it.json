@@ -19937,5 +19937,56 @@
       "revokedKeyLabel": "Chiave {id}",
       "revokedPill": "Revocata"
     }
+  },
+  "apps": {
+    "progress": {
+      "starting": "Avvio della tua app…",
+      "current": "Fase attuale",
+      "completed": "La tua app è pronta.",
+      "openApp": "Apri l’app",
+      "elapsedLabel": "Tempo trascorso",
+      "stagesLabel": "Fasi della realizzazione",
+      "marker": {
+        "done": "Completato",
+        "inProgress": "In corso",
+        "waiting": "In attesa",
+        "failed": "Non riuscito",
+        "stopped": "Interrotto"
+      },
+      "stage": {
+        "reading_idea": "Lettura della tua idea.",
+        "designing_domain": "Definizione di ciò che serve alla tua app: elementi, schermate e azioni.",
+        "writing_schema": "Scrittura della struttura che conserva i tuoi dati.",
+        "writing_screens": "Scrittura delle schermate che userai.",
+        "finishing": "Completamento e salvataggio della tua app."
+      }
+    },
+    "stopped": {
+      "generationFailed": "Generazione non riuscita",
+      "failingStage": "Fase non riuscita: {stage}",
+      "reason": "Motivo: {reason}",
+      "noCredit": "La tua organizzazione non ha più credito",
+      "launchFailed": "La realizzazione non è iniziata",
+      "stalled": "Questa realizzazione non segnala più avanzamenti.",
+      "tryAgain": "Riprova",
+      "makePlan": "Crea un piano"
+    },
+    "appPage": {
+      "addressLabel": "Indirizzo dell’app",
+      "reload": "Ricarica",
+      "openInNewTab": "Apri in una nuova scheda",
+      "opening": "Apertura di {address}…",
+      "openingPending": "Apertura della tua app…",
+      "unreachable": "Al momento non riusciamo a raggiungere questa app",
+      "unreachableBody": "L’app non ha risposto all’indirizzo {address}. Il suo codice e il tuo credito non sono cambiati. Riprova tra un momento.",
+      "unreachableBodyNoAddress": "L’app non ha risposto. Il suo codice e il tuo credito non sono cambiati. Riprova tra un momento.",
+      "retry": "Riprova",
+      "frameRegionName": "L’app, nel suo riquadro"
+    },
+    "readError": {
+      "title": "Non è stato possibile caricare questa pagina",
+      "body": "Non è stato modificato nulla. Riprova tra un momento.",
+      "retry": "Riprova"
+    }
   }
 }

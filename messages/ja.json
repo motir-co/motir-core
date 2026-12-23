@@ -19934,5 +19934,56 @@
       "revokedKeyLabel": "キー {id}",
       "revokedPill": "無効化済み"
     }
+  },
+  "apps": {
+    "progress": {
+      "starting": "アプリを起動しています…",
+      "current": "現在の段階",
+      "completed": "アプリの準備ができました。",
+      "openApp": "アプリを開く",
+      "elapsedLabel": "経過時間",
+      "stagesLabel": "構築の段階",
+      "marker": {
+        "done": "完了",
+        "inProgress": "進行中",
+        "waiting": "待機中",
+        "failed": "失敗",
+        "stopped": "停止"
+      },
+      "stage": {
+        "reading_idea": "アイデアを読み取っています。",
+        "designing_domain": "アプリに必要なもの（扱うデータ、画面、操作）を整理しています。",
+        "writing_schema": "データを保存する構造を作成しています。",
+        "writing_screens": "使用する画面を作成しています。",
+        "finishing": "仕上げてアプリを保存しています。"
+      }
+    },
+    "stopped": {
+      "generationFailed": "生成に失敗しました",
+      "failingStage": "失敗した段階：{stage}",
+      "reason": "理由：{reason}",
+      "noCredit": "組織のクレジットが残っていません",
+      "launchFailed": "構築を開始できませんでした",
+      "stalled": "この構築からの進捗報告が止まっています。",
+      "tryAgain": "再試行",
+      "makePlan": "計画を作る"
+    },
+    "appPage": {
+      "addressLabel": "アプリのアドレス",
+      "reload": "再読み込み",
+      "openInNewTab": "新しいタブで開く",
+      "opening": "{address}を開いています…",
+      "openingPending": "アプリを開いています…",
+      "unreachable": "現在このアプリに接続できません",
+      "unreachableBody": "{address}のアプリから応答がありませんでした。アプリのコードとクレジットは変わっていません。しばらくしてからもう一度お試しください。",
+      "unreachableBodyNoAddress": "アプリから応答がありませんでした。アプリのコードとクレジットは変わっていません。しばらくしてからもう一度お試しください。",
+      "retry": "再試行",
+      "frameRegionName": "独立したフレーム内のアプリ"
+    },
+    "readError": {
+      "title": "このページを読み込めませんでした",
+      "body": "何も変更されていません。しばらくしてからもう一度お試しください。",
+      "retry": "再試行"
+    }
   }
 }

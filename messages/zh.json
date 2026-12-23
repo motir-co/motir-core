@@ -19928,5 +19928,56 @@
       "revokedKeyLabel": "密钥 {id}",
       "revokedPill": "已撤销"
     }
+  },
+  "apps": {
+    "progress": {
+      "starting": "正在启动你的应用…",
+      "current": "当前阶段",
+      "completed": "你的应用已就绪。",
+      "openApp": "打开应用",
+      "elapsedLabel": "已用时间",
+      "stagesLabel": "构建阶段",
+      "marker": {
+        "done": "已完成",
+        "inProgress": "进行中",
+        "waiting": "等待中",
+        "failed": "失败",
+        "stopped": "已停止"
+      },
+      "stage": {
+        "reading_idea": "正在读取你的想法。",
+        "designing_domain": "正在梳理你的应用需要什么：它的内容、页面和操作。",
+        "writing_schema": "正在编写保存数据的结构。",
+        "writing_screens": "正在编写你将使用的页面。",
+        "finishing": "正在收尾并保存你的应用。"
+      }
+    },
+    "stopped": {
+      "generationFailed": "生成失败",
+      "failingStage": "失败的阶段：{stage}",
+      "reason": "原因：{reason}",
+      "noCredit": "你的组织已没有额度",
+      "launchFailed": "构建未能开始",
+      "stalled": "本次构建已停止报告进度。",
+      "tryAgain": "重试",
+      "makePlan": "做一份计划"
+    },
+    "appPage": {
+      "addressLabel": "应用地址",
+      "reload": "重新加载",
+      "openInNewTab": "在新标签页打开",
+      "opening": "正在打开 {address}…",
+      "openingPending": "正在打开你的应用…",
+      "unreachable": "暂时无法访问这个应用",
+      "unreachableBody": "应用在 {address} 没有响应。它的代码和你的额度都没有变化。请稍后再试。",
+      "unreachableBodyNoAddress": "应用没有响应。它的代码和你的额度都没有变化。请稍后再试。",
+      "retry": "重试",
+      "frameRegionName": "应用，位于它自己的框架中"
+    },
+    "readError": {
+      "title": "无法加载此页面",
+      "body": "没有任何改动。请稍后再试。",
+      "retry": "重试"
+    }
   }
 }

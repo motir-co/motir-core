@@ -109,6 +109,7 @@ import { fleetGithubOrgAssignmentService } from '@/lib/services/fleetGithubOrgAs
 import { fleetRunnerVariableService } from '@/lib/services/fleetRunnerVariableService';
 import { generationJobService } from '@/lib/services/generationJobService';
 import { hostedAgentContainerService } from '@/lib/services/hostedAgentContainerService';
+import { BUILD_PAGE_PATH } from '@/lib/onboarding/buildPath';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
 import { previewEnablementService } from '@/lib/services/previewEnablementService';
 import { productionEnablementService } from '@/lib/services/productionEnablementService';
@@ -328,7 +329,7 @@ describe('a build-directly launch for an own-use idea', () => {
   it('redirects into the new project and adds one of each thing', async () => {
     const choice = await choose(OWN_USE);
     const before = await counts();
-    expect(await visit(choice.id)).toEqual({ to: '/workbench' });
+    expect(await visit(choice.id)).toEqual({ to: BUILD_PAGE_PATH });
     const after = await counts();
 
     expect(after.buildDirectlyProjects).toBe(before.buildDirectlyProjects + 1);
@@ -477,8 +478,8 @@ describe('idempotency on the recorded choice', () => {
     host.provisionDelayMs = 60;
     const choice = await choose(OWN_USE);
     const answers = await Promise.all([visit(choice.id), visit(choice.id)]);
-    expect(answers).toEqual([{ to: '/workbench' }, { to: '/workbench' }]);
-    expect(await visit(choice.id)).toEqual({ to: '/workbench' });
+    expect(answers).toEqual([{ to: BUILD_PAGE_PATH }, { to: BUILD_PAGE_PATH }]);
+    expect(await visit(choice.id)).toEqual({ to: BUILD_PAGE_PATH });
     const after = await counts();
     expect(after.buildDirectlyProjects).toBe(1);
     expect(after.repoRows).toBe(1);
@@ -494,7 +495,7 @@ describe('idempotency on the recorded choice', () => {
     host.mintFails = true;
     const failed = await visit(choice.id);
     // The failure left a project behind, so the person lands inside it.
-    expect(failed).toEqual({ to: '/workbench' });
+    expect(failed).toEqual({ to: BUILD_PAGE_PATH });
     const project = await launchedProject();
     expect(
       await adminDb.buildRecord.findFirstOrThrow({ where: { choiceId: choice.id } }),
@@ -505,7 +506,7 @@ describe('idempotency on the recorded choice', () => {
     });
 
     host.mintFails = false;
-    expect(await visit(choice.id)).toEqual({ to: '/workbench' });
+    expect(await visit(choice.id)).toEqual({ to: BUILD_PAGE_PATH });
 
     const after = await counts();
     expect(after.buildDirectlyProjects).toBe(1);
@@ -687,7 +688,7 @@ describe('the failure seams', () => {
     const choice = await choose(OWN_USE);
     const answer = await visit(choice.id);
     // The failure left a project behind, so nothing reports success by landing outside it.
-    expect(answer).toEqual({ to: '/workbench' });
+    expect(answer).toEqual({ to: BUILD_PAGE_PATH });
 
     const record = await adminDb.buildRecord.findFirstOrThrow({ where: { choiceId: choice.id } });
     expect(record.outcome).toBe('failed');
@@ -713,7 +714,7 @@ describe('the failure seams', () => {
     host.provisionFails = true;
     const choice = await choose(OWN_USE);
     const answer = await visit(choice.id);
-    expect(answer).toEqual({ to: '/workbench' });
+    expect(answer).toEqual({ to: BUILD_PAGE_PATH });
 
     const record = await adminDb.buildRecord.findFirstOrThrow({ where: { choiceId: choice.id } });
     expect(record).toMatchObject({ outcome: 'failed', repositoryId: null, gatewayKeyRef: null });

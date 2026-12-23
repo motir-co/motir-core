@@ -10,6 +10,9 @@ import type { BuildDirectlyLaunchResult } from '@/lib/services/buildDirectlyLaun
 // redirect. The addresses and the mapping live here so the query parameter each entrance
 // reads is named once, and the mapping is tested without rendering a page.
 
+/** The build page: where a launch that produced a project puts the person (MOTIR-13279). */
+export const BUILD_PAGE_PATH = '/apps';
+
 /** The query parameter the onboarding entrance reads to show a recorded refusal. */
 export const ONBOARDING_BLOCKED_PARAM = 'blocked';
 
@@ -44,7 +47,7 @@ export function buildPathDestination(
 ): string {
   switch (result.outcome) {
     case 'launched':
-      return AUTHED_LANDING_PATH;
+      return BUILD_PAGE_PATH;
     case 'refused':
       return buildPathBlockedHref(
         choiceId,
@@ -54,7 +57,7 @@ export function buildPathDestination(
     case 'failed':
     case 'in_progress':
       return result.projectId
-        ? AUTHED_LANDING_PATH
+        ? BUILD_PAGE_PATH
         : buildPathEntranceHref(result.entrance === 'onboarding_choice');
   }
 }

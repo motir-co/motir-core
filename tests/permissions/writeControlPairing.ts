@@ -82,6 +82,16 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
     reason: 'workspace membership starts a new project',
   },
 
+  // ── the build page ─────────────────────────────────────────────────────────
+  'apps/_actions.ts#makePlanAction': {
+    kind: 'self',
+    reason: 'the actor records their own pick through `recordCreateProjectChoiceAction`',
+  },
+  'apps/_actions.ts#tryAgainAction': {
+    kind: 'self',
+    reason: 'the actor records their own pick through `recordCreateProjectChoiceAction`',
+  },
+
   // ── the Code page (MOTIR-12758) ──────────────────────────────────────────
   'code/_actions.ts#resumeFirstIndexAction': { kind: 'key', key: 'repository:manage' },
   'code/_actions.ts#loadSkippedFoldersAction': READ,

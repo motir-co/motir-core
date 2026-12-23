@@ -19937,5 +19937,56 @@
       "revokedKeyLabel": "Clave {id}",
       "revokedPill": "Revocada"
     }
+  },
+  "apps": {
+    "progress": {
+      "starting": "Iniciando tu aplicación…",
+      "current": "Etapa actual",
+      "completed": "Tu aplicación está lista.",
+      "openApp": "Abrir aplicación",
+      "elapsedLabel": "Tiempo transcurrido",
+      "stagesLabel": "Etapas de la construcción",
+      "marker": {
+        "done": "Hecho",
+        "inProgress": "En curso",
+        "waiting": "En espera",
+        "failed": "Error",
+        "stopped": "Detenido"
+      },
+      "stage": {
+        "reading_idea": "Leyendo tu idea.",
+        "designing_domain": "Definiendo lo que necesita tu aplicación: sus elementos, pantallas y acciones.",
+        "writing_schema": "Escribiendo la estructura que guarda tus datos.",
+        "writing_screens": "Escribiendo las pantallas que usarás.",
+        "finishing": "Terminando y guardando tu aplicación."
+      }
+    },
+    "stopped": {
+      "generationFailed": "La generación falló",
+      "failingStage": "Etapa con error: {stage}",
+      "reason": "Motivo: {reason}",
+      "noCredit": "A tu organización no le queda crédito",
+      "launchFailed": "La construcción no se inició",
+      "stalled": "Esta construcción ha dejado de informar de su progreso.",
+      "tryAgain": "Reintentar",
+      "makePlan": "Hacer un plan"
+    },
+    "appPage": {
+      "addressLabel": "Dirección de la aplicación",
+      "reload": "Recargar",
+      "openInNewTab": "Abrir en una pestaña nueva",
+      "opening": "Abriendo {address}…",
+      "openingPending": "Abriendo tu aplicación…",
+      "unreachable": "No podemos acceder a esta aplicación en este momento",
+      "unreachableBody": "La aplicación no respondió en {address}. Su código y tu crédito no han cambiado. Vuelve a intentarlo en un momento.",
+      "unreachableBodyNoAddress": "La aplicación no respondió. Su código y tu crédito no han cambiado. Vuelve a intentarlo en un momento.",
+      "retry": "Reintentar",
+      "frameRegionName": "La aplicación, en su propio marco"
+    },
+    "readError": {
+      "title": "No pudimos cargar esta página",
+      "body": "No se cambió nada. Vuelve a intentarlo en un momento.",
+      "retry": "Reintentar"
+    }
   }
 }
