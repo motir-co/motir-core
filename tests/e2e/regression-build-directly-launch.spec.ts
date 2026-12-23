@@ -1,3 +1,4 @@
+import { MOTIR_SYSTEM_USER_EMAIL, MOTIR_SYSTEM_USER_NAME } from '@/lib/ai/systemPrincipal';
 import type { Page, Response } from '@playwright/test';
 import { test, expect } from './_helpers/promoted-regression';
 import { adminDb, db, resetDatabase } from './_helpers/db-reset';
@@ -69,6 +70,13 @@ test.describe.configure({ timeout: 480_000 });
 
 test.beforeEach(async () => {
   await resetDatabase();
+  // The Motir system account signs the app-shell write; the reset empties the user table
+  // the migration provisioned it in.
+  await adminDb.user.upsert({
+    where: { email: MOTIR_SYSTEM_USER_EMAIL },
+    update: {},
+    create: { email: MOTIR_SYSTEM_USER_EMAIL, name: MOTIR_SYSTEM_USER_NAME, emailVerified: true },
+  });
   resetBillingFixture();
   resetGithubFixture();
   resetAppKeysJournal();
