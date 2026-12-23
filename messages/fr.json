@@ -19937,5 +19937,56 @@
       "revokedKeyLabel": "Clé {id}",
       "revokedPill": "Révoquée"
     }
+  },
+  "apps": {
+    "progress": {
+      "starting": "Démarrage de votre application…",
+      "current": "Étape actuelle",
+      "completed": "Votre application est prête.",
+      "openApp": "Ouvrir l’application",
+      "elapsedLabel": "Temps écoulé",
+      "stagesLabel": "Étapes de la construction",
+      "marker": {
+        "done": "Terminé",
+        "inProgress": "En cours",
+        "waiting": "En attente",
+        "failed": "Échec",
+        "stopped": "Arrêté"
+      },
+      "stage": {
+        "reading_idea": "Lecture de votre idée.",
+        "designing_domain": "Définition de ce dont votre application a besoin : ses éléments, ses écrans et ses actions.",
+        "writing_schema": "Écriture de la structure qui stocke vos données.",
+        "writing_screens": "Écriture des écrans que vous utiliserez.",
+        "finishing": "Finalisation et enregistrement de votre application."
+      }
+    },
+    "stopped": {
+      "generationFailed": "Échec de la génération",
+      "failingStage": "Étape en échec : {stage}",
+      "reason": "Motif : {reason}",
+      "noCredit": "Votre organisation n’a plus de crédit",
+      "launchFailed": "La construction n’a pas démarré",
+      "stalled": "Cette construction ne signale plus sa progression.",
+      "tryAgain": "Réessayer",
+      "makePlan": "Faire un plan"
+    },
+    "appPage": {
+      "addressLabel": "Adresse de l’application",
+      "reload": "Recharger",
+      "openInNewTab": "Ouvrir dans un nouvel onglet",
+      "opening": "Ouverture de {address}…",
+      "openingPending": "Ouverture de votre application…",
+      "unreachable": "Cette application est injoignable pour le moment",
+      "unreachableBody": "L’application n’a pas répondu à l’adresse {address}. Son code et votre crédit sont inchangés. Réessayez dans un instant.",
+      "unreachableBodyNoAddress": "L’application n’a pas répondu. Son code et votre crédit sont inchangés. Réessayez dans un instant.",
+      "retry": "Réessayer",
+      "frameRegionName": "L’application, dans son propre cadre"
+    },
+    "readError": {
+      "title": "Impossible de charger cette page",
+      "body": "Rien n’a été modifié. Réessayez dans un instant.",
+      "retry": "Réessayer"
+    }
   }
 }

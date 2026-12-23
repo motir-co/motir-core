@@ -19937,5 +19937,56 @@
       "revokedKeyLabel": "Klucz {id}",
       "revokedPill": "Unieważniony"
     }
+  },
+  "apps": {
+    "progress": {
+      "starting": "Uruchamianie aplikacji…",
+      "current": "Bieżący etap",
+      "completed": "Twoja aplikacja jest gotowa.",
+      "openApp": "Otwórz aplikację",
+      "elapsedLabel": "Czas, który upłynął",
+      "stagesLabel": "Etapy budowy",
+      "marker": {
+        "done": "Gotowe",
+        "inProgress": "W toku",
+        "waiting": "Oczekuje",
+        "failed": "Niepowodzenie",
+        "stopped": "Zatrzymano"
+      },
+      "stage": {
+        "reading_idea": "Odczytywanie Twojego pomysłu.",
+        "designing_domain": "Ustalanie, czego potrzebuje Twoja aplikacja: jej elementów, ekranów i działań.",
+        "writing_schema": "Tworzenie struktury, w której będą przechowywane Twoje dane.",
+        "writing_screens": "Tworzenie ekranów, z których będziesz korzystać.",
+        "finishing": "Kończenie pracy i zapisywanie aplikacji."
+      }
+    },
+    "stopped": {
+      "generationFailed": "Generowanie nie powiodło się",
+      "failingStage": "Etap zakończony niepowodzeniem: {stage}",
+      "reason": "Powód: {reason}",
+      "noCredit": "Twoja organizacja nie ma już kredytów",
+      "launchFailed": "Budowa się nie rozpoczęła",
+      "stalled": "Ta budowa przestała zgłaszać postęp.",
+      "tryAgain": "Spróbuj ponownie",
+      "makePlan": "Stwórz plan"
+    },
+    "appPage": {
+      "addressLabel": "Adres aplikacji",
+      "reload": "Załaduj ponownie",
+      "openInNewTab": "Otwórz w nowej karcie",
+      "opening": "Otwieranie {address}…",
+      "openingPending": "Otwieranie aplikacji…",
+      "unreachable": "Nie możemy teraz połączyć się z tą aplikacją",
+      "unreachableBody": "Aplikacja nie odpowiedziała pod adresem {address}. Jej kod i Twoje kredyty pozostały bez zmian. Spróbuj ponownie za chwilę.",
+      "unreachableBodyNoAddress": "Aplikacja nie odpowiedziała. Jej kod i Twoje kredyty pozostały bez zmian. Spróbuj ponownie za chwilę.",
+      "retry": "Spróbuj ponownie",
+      "frameRegionName": "Aplikacja we własnej ramce"
+    },
+    "readError": {
+      "title": "Nie udało się wczytać tej strony",
+      "body": "Nic nie zostało zmienione. Spróbuj ponownie za chwilę.",
+      "retry": "Spróbuj ponownie"
+    }
   }
 }

@@ -19937,5 +19937,56 @@
       "revokedKeyLabel": "Schlüssel {id}",
       "revokedPill": "Widerrufen"
     }
+  },
+  "apps": {
+    "progress": {
+      "starting": "Ihre App wird gestartet…",
+      "current": "Aktuelle Phase",
+      "completed": "Ihre App ist bereit.",
+      "openApp": "App öffnen",
+      "elapsedLabel": "Verstrichene Zeit",
+      "stagesLabel": "Bauphasen",
+      "marker": {
+        "done": "Fertig",
+        "inProgress": "In Arbeit",
+        "waiting": "Wartet",
+        "failed": "Fehlgeschlagen",
+        "stopped": "Gestoppt"
+      },
+      "stage": {
+        "reading_idea": "Ihre Idee wird gelesen.",
+        "designing_domain": "Es wird ermittelt, was Ihre App braucht: Inhalte, Ansichten und Aktionen.",
+        "writing_schema": "Die Struktur, die Ihre Daten speichert, wird geschrieben.",
+        "writing_screens": "Die Ansichten, die Sie verwenden werden, werden geschrieben.",
+        "finishing": "Ihre App wird fertiggestellt und gespeichert."
+      }
+    },
+    "stopped": {
+      "generationFailed": "Generierung fehlgeschlagen",
+      "failingStage": "Fehlgeschlagene Phase: {stage}",
+      "reason": "Grund: {reason}",
+      "noCredit": "Ihre Organisation hat kein Guthaben mehr",
+      "launchFailed": "Der Bau Ihrer App wurde nicht gestartet",
+      "stalled": "Dieser Bau meldet keinen Fortschritt mehr.",
+      "tryAgain": "Erneut versuchen",
+      "makePlan": "Plan erstellen"
+    },
+    "appPage": {
+      "addressLabel": "App-Adresse",
+      "reload": "Neu laden",
+      "openInNewTab": "In neuem Tab öffnen",
+      "opening": "{address} wird geöffnet…",
+      "openingPending": "Ihre App wird geöffnet…",
+      "unreachable": "Diese App ist gerade nicht erreichbar",
+      "unreachableBody": "Die App hat unter {address} nicht geantwortet. Ihr Code und Ihr Guthaben sind unverändert. Versuchen Sie es gleich noch einmal.",
+      "unreachableBodyNoAddress": "Die App hat nicht geantwortet. Ihr Code und Ihr Guthaben sind unverändert. Versuchen Sie es gleich noch einmal.",
+      "retry": "Erneut versuchen",
+      "frameRegionName": "Die App in ihrem eigenen Rahmen"
+    },
+    "readError": {
+      "title": "Diese Seite konnte nicht geladen werden",
+      "body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.",
+      "retry": "Erneut versuchen"
+    }
   }
 }

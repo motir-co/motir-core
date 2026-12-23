@@ -19937,5 +19937,56 @@
       "revokedKeyLabel": "Chave {id}",
       "revokedPill": "Revogada"
     }
+  },
+  "apps": {
+    "progress": {
+      "starting": "Iniciando seu aplicativo…",
+      "current": "Etapa atual",
+      "completed": "Seu aplicativo está pronto.",
+      "openApp": "Abrir aplicativo",
+      "elapsedLabel": "Tempo decorrido",
+      "stagesLabel": "Etapas da construção",
+      "marker": {
+        "done": "Concluído",
+        "inProgress": "Em andamento",
+        "waiting": "Aguardando",
+        "failed": "Falhou",
+        "stopped": "Interrompido"
+      },
+      "stage": {
+        "reading_idea": "Lendo sua ideia.",
+        "designing_domain": "Definindo o que seu aplicativo precisa: seus itens, telas e ações.",
+        "writing_schema": "Escrevendo a estrutura que armazena seus dados.",
+        "writing_screens": "Escrevendo as telas que você vai usar.",
+        "finishing": "Finalizando e salvando seu aplicativo."
+      }
+    },
+    "stopped": {
+      "generationFailed": "A geração falhou",
+      "failingStage": "Etapa que falhou: {stage}",
+      "reason": "Motivo: {reason}",
+      "noCredit": "Sua organização não tem mais crédito",
+      "launchFailed": "A construção não foi iniciada",
+      "stalled": "Esta construção parou de informar o progresso.",
+      "tryAgain": "Tentar novamente",
+      "makePlan": "Criar um plano"
+    },
+    "appPage": {
+      "addressLabel": "Endereço do aplicativo",
+      "reload": "Recarregar",
+      "openInNewTab": "Abrir em uma nova aba",
+      "opening": "Abrindo {address}…",
+      "openingPending": "Abrindo seu aplicativo…",
+      "unreachable": "Não conseguimos acessar este aplicativo agora",
+      "unreachableBody": "O aplicativo não respondeu em {address}. O código dele e seu crédito não mudaram. Tente novamente em instantes.",
+      "unreachableBodyNoAddress": "O aplicativo não respondeu. O código dele e seu crédito não mudaram. Tente novamente em instantes.",
+      "retry": "Tentar novamente",
+      "frameRegionName": "O aplicativo, em seu próprio quadro"
+    },
+    "readError": {
+      "title": "Não foi possível carregar esta página",
+      "body": "Nada foi alterado. Tente novamente em instantes.",
+      "retry": "Tentar novamente"
+    }
   }
 }
