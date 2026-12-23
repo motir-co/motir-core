@@ -11,14 +11,14 @@ import { AppsReadError } from './AppsReadError';
 import { BuildElapsedTime } from './BuildElapsedTime';
 import { BuildPageLayout } from './BuildPageLayout';
 import { BuildStageList } from './BuildStageList';
+import { BuildStoppedStates, stoppedStateOf } from './BuildStoppedStates';
 import { useGenerationProgress } from './useGenerationProgress';
 
 // THE LIVE PROGRESS VIEW (Story MOTIR-8364 · MOTIR-13277, design MOTIR-8369). It shows ONE
 // JOB: nothing here knows a first build from a later one, and every stage comes from the
 // reading the server rendered or the poll fetched, never from this browser's memory.
 //
-// The state region is one of: starting, the current stage, ready. A build that failed, ran
-// out of credit or stopped reporting has its own states, which render in the same place.
+// The state region is one of: starting, the current stage, ready, or a stopped state.
 
 /** What the build is doing now, announced politely when it changes. */
 function BuildHeadline({ reading }: { reading: GenerationJobProgressDto | null }) {
@@ -71,6 +71,7 @@ export function BuildProgressView({
   buildRecordId,
   jobId,
   outcome,
+  failureMessage,
   initialReading,
 }: BuildProgressViewProps) {
   const launchFailed = outcome === 'failed';
@@ -81,9 +82,7 @@ export function BuildProgressView({
   });
   if (unreadable) return <AppsReadError />;
 
-  const stopped =
-    launchFailed ||
-    (reading !== null && ['failed', 'stopped_for_no_credit', 'stalled'].includes(reading.state));
+  const stopped = stoppedStateOf(reading, outcome);
   return (
     <BuildPageLayout
       stages={
@@ -94,7 +93,17 @@ export function BuildProgressView({
           <BuildStageList reading={reading} />
         </div>
       }
-      state={stopped ? null : <BuildState reading={reading} buildRecordId={buildRecordId} />}
+      state={
+        stopped ? (
+          <BuildStoppedStates
+            state={stopped}
+            reading={reading}
+            launchFailureMessage={failureMessage}
+          />
+        ) : (
+          <BuildState reading={reading} buildRecordId={buildRecordId} />
+        )
+      }
     />
   );
 }
