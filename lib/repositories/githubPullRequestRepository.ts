@@ -746,6 +746,24 @@ export const githubPullRequestRepository = {
     return result.count;
   },
 
+  /** Record that the HOST says a pull request this row still holds as `open` has FINISHED
+   *  (Bug MOTIR-13240) — the placeholder `link_pull_request` writes `open` / unmerged
+   *  because it knows nothing else, and a pull request merged before it was linked never
+   *  sends the delivery that would correct it. Guarded on the row STILL being open and
+   *  unmerged in its own statement, so a delivery that already spoke for it wins.
+   *  Write path → `tx`. */
+  async markFinishedIfOpen(
+    pullRequestId: string,
+    finished: { merged: boolean },
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    const result = await tx.githubPullRequest.updateMany({
+      where: { id: pullRequestId, state: 'open', merged: false },
+      data: { state: 'closed', merged: finished.merged },
+    });
+    return result.count;
+  },
+
   /** Record that the HOST confirmed CI had decided the WHOLE check set at `commitSha`
    *  (Bug MOTIR-10797) — the marker `hasHeadDecidedBeforeRunningChecks` reads. Written only
    *  while that commit IS the pull request's head (or the row has no stored head yet, when

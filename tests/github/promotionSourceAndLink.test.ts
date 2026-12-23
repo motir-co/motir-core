@@ -54,6 +54,8 @@ type HostPr = { draft: boolean; headSha: string; mergeableState: string };
  *  answer". */
 let hostPrs: Map<number, HostPr>;
 let hostChecks: Map<string, [name: string, conclusion: string][]>;
+/** Pull request numbers the host reports MERGED (MOTIR-13240); everything else reads open. */
+let hostMerged: Set<number>;
 
 function installFetch() {
   vi.stubGlobal(
@@ -81,8 +83,8 @@ function installFetch() {
         return new Response(
           JSON.stringify({
             number: Number(one![1]),
-            state: 'open',
-            merged: false,
+            state: hostMerged.has(Number(one![1])) ? 'closed' : 'open',
+            merged: hostMerged.has(Number(one![1])),
             draft: pr.draft,
             head: { sha: pr.headSha },
             mergeable: pr.mergeableState !== 'dirty',
@@ -100,6 +102,7 @@ beforeEach(async () => {
   await truncateAuthTables();
   hostPrs = new Map();
   hostChecks = new Map();
+  hostMerged = new Set();
   installFetch();
 });
 
@@ -756,6 +759,64 @@ describe('Bug MOTIR-12202 — a pull request delivering a card that still reads 
     await mergedInto(67);
 
     expect(await statusOf(item.id)).toBe('done');
+  });
+});
+
+describe('Bug MOTIR-13240 — a pull request that has already merged is nothing left to approve', () => {
+  it.each(['todo', 'in_progress'] as const)(
+    'linking a MERGED green pull request to a card at %s does not promote it to In Review',
+    async (status) => {
+      const s = await makeScenario(`merged-link-${status}@example.com`);
+      // The pull request is unknown to Motir until the link: the door reads the host,
+      // which says it merged with a green build (the shape MOTIR-13238 hit).
+      const item = await card(s, `card at ${status}`);
+      await setStatus(item.id, status);
+      hostPrs.set(61, { draft: false, headSha: SHA, mergeableState: 'clean' });
+      hostMerged.add(61);
+      hostVerdict('success');
+
+      await link(item.identifier, 61);
+
+      // The placeholder row learned from the host that the pull request had finished.
+      expect(await prRow(61)).toMatchObject({ state: 'closed', merged: true });
+      expect(await statusOf(item.id)).not.toBe('in_review');
+      expect(await awaitingKinds(item.id)).toEqual([]);
+      expect((await statusMoves(item.id)).filter((m) => m.to === 'in_review')).toEqual([]);
+    },
+  );
+
+  it('the arrival latch refuses a card whose only delivering pull request is merged', async () => {
+    const s = await makeScenario('merged-arrival@example.com');
+    const item = await greenThenUnlinked(s, 'in_progress', 62);
+    await link(item.identifier, 62);
+    // Reset to the pre-promotion shape: merged, green, card back at a source status.
+    await adminDb.githubPullRequest.updateMany({
+      where: { number: 62 },
+      data: { state: 'closed', merged: true },
+    });
+    await adminDb.approvalGate.deleteMany({ where: { workItemId: item.id } });
+    await setStatus(item.id, 'in_progress');
+
+    expect(await promoteIfCiAlreadyGreen(item.id, s.ctx)).toBe(false);
+    expect(await statusOf(item.id)).toBe('in_progress');
+  });
+
+  it('a card with one merged and one OPEN green pull request still promotes', async () => {
+    const s = await makeScenario('merged-and-open@example.com');
+    const item = await greenThenUnlinked(s, 'in_progress', 63);
+    hostPrs.set(63, { draft: false, headSha: SHA, mergeableState: 'clean' });
+    hostMerged.add(63);
+    await adminDb.githubPullRequest.updateMany({
+      where: { number: 63 },
+      data: { state: 'closed', merged: true },
+    });
+    await link(item.identifier, 63);
+    expect(await statusOf(item.id)).toBe('in_progress');
+    await opened(64);
+    await ci(64, 'success');
+    hostPrs.set(64, { draft: false, headSha: SHA, mergeableState: 'clean' });
+    await link(item.identifier, 64);
+    expect(await statusOf(item.id)).toBe('in_review');
   });
 });
 

@@ -304,6 +304,29 @@ async function isPromotable(
 }
 
 /**
+ * IS ANY DELIVERING PULL REQUEST STILL OPEN AND UNMERGED? (Bug MOTIR-13240.)
+ *
+ * In Review asks a person to approve a merge, and a set whose every member is already
+ * merged or closed has no merge left to approve: the card would sit In Review with no
+ * question anybody could answer and no later delivery to move it. Every hold above skips
+ * such members, so a lone merged green pull request read as promotable — which a link
+ * from `todo` / `in_progress` (MOTIR-12202) turned into a jump to In Review. The same
+ * rule `resyncLinkedPullRequest` follows: a link never re-derives status from an old
+ * merged pull request. Asked by the two SOURCE promotions only; the re-raise and the
+ * still-warranted read judge a card already in review and are unchanged.
+ */
+async function hasOpenDelivery(
+  item: { id: string; sessionBranch: string | null },
+  tx: Prisma.TransactionClient,
+): Promise<boolean> {
+  const byId = await collectDeliveries(item, tx);
+  for (const pr of byId.values()) {
+    if (pr.state === 'open' && !pr.merged) return true;
+  }
+  return false;
+}
+
+/**
  * THE DRAFT HOLD (MOTIR-12094) — true while any OPEN delivering pull request is a draft,
  * or, for a card promoted from `in_progress` or `todo` (MOTIR-12202), of unknown draft-ness
  * (`draft` null).
@@ -417,7 +440,9 @@ export async function promoteDeliveredCardsOnGreen(args: {
       // `set.items` carries no `sessionBranch`, and the legacy branch join needs
       // it — so the row is re-read rather than guessed at.
       const row = await workItemRepository.findById(item.id, tx);
-      if (row && (await isPromotable(row, tx))) green.push(item.id);
+      if (row && (await hasOpenDelivery(row, tx)) && (await isPromotable(row, tx))) {
+        green.push(item.id);
+      }
     }
 
     // ⚠️ AND THE CARDS ALREADY IN REVIEW (MOTIR-5515). A card that went green, was
@@ -607,6 +632,7 @@ export async function promoteIfCiAlreadyGreen(
     // function edge 1 asks, so the latch cannot answer two ways depending on
     // which edge happened to fire. This is what makes the LAST pull request's
     // green promote a card whose earlier ones went green hours ago.
+    if (!(await hasOpenDelivery(item, tx))) return false;
     return isPromotable(item, tx);
   });
 

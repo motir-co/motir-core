@@ -982,6 +982,14 @@ export interface ChangeRequestMergeability {
    * payload that never carried it (the reconcile tick's).
    */
   draft?: boolean | null;
+  /**
+   * Present, and `true`, only when the host reports the change request already MERGED, read off the same response
+   * (Bug MOTIR-13240). Absent when the host did not say. The link door's hydration reads
+   * it so a placeholder row, written `open`, learns that the pull request is finished.
+   */
+  merged?: boolean;
+  /** Whether the host reports it CLOSED without merging; absent when it did not say. */
+  closed?: boolean;
 }
 
 /**

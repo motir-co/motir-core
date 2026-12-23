@@ -1031,6 +1031,8 @@ export const githubProvider: GitProvider = {
     const mergeableState = pull?.['mergeable_state'];
     const headSha = objectOf(pull?.['head'])?.['sha'];
     const draft = pull?.['draft'];
+    const merged = pull?.['merged'];
+    const state = pull?.['state'];
     return {
       mergeable: typeof mergeable === 'boolean' ? mergeable : null,
       mergeableState: typeof mergeableState === 'string' ? mergeableState : null,
@@ -1039,6 +1041,9 @@ export const githubProvider: GitProvider = {
       // placeholder row's draft-ness without a second read. Stated only when the host
       // said: an absent flag is not an answer.
       ...(typeof draft === 'boolean' ? { draft } : {}),
+      // Likewise the finished flags (Bug MOTIR-13240): stated only when the host said.
+      ...(merged === true ? { merged } : {}),
+      ...(state === 'closed' ? { closed: true } : {}),
     };
   },
 
