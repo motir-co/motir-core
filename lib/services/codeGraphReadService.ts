@@ -7,6 +7,11 @@ import {
   MotirAiTimeoutError,
   MotirAiUnavailableError,
 } from '@/lib/ai/errors';
+import {
+  answeredCommits,
+  answerPointOf,
+  type CodeGraphAnswerPoint,
+} from '@/lib/codeGraph/answerPoint';
 import type { CodeContextRepoDTO } from '@/lib/dto/codeContext';
 import type {
   CodeGraphCommitDTO,
@@ -39,6 +44,9 @@ import type { ServiceContext } from '@/lib/workItems/serviceContext';
 //     its default branch, the two commits, the count and the PATHS changed between
 //     them — so an absence read off a stale graph is never mistaken for one on the
 //     default branch. motir-ai holds no git credential and no head sha;
+//   - a read at a `branch` or `commit` (MOTIR-13263) is NOT a default-branch read, so
+//     it carries neither of those two facts: both are about the default branch's
+//     graph. Its commit is read from the answer (`lib/codeGraph/answerPoint.ts`);
 //   - the BOUNDARY'S FAILURES, mapped to `graph_unavailable` with a reason code that
 //     names the service that failed — motir-ai or the code graph (MOTIR-12460).
 //
@@ -91,15 +99,36 @@ function graphCommits(readRepos: readonly CodeContextRepoDTO[]): CodeGraphCommit
   );
 }
 
+/** The branch or commit a refusal names, as the DTO carries it. */
+function namedPoint(answer: { branch?: string; commit?: string }): {
+  branch?: string;
+  commit?: string;
+} {
+  return {
+    ...(answer.branch !== undefined ? { branch: answer.branch } : {}),
+    ...(answer.commit !== undefined ? { commit: answer.commit } : {}),
+  };
+}
+
 function enrich(
   answer: RawCodeGraphRead,
   repos: readonly CodeContextRepoDTO[],
   readRepos: readonly CodeContextRepoDTO[],
   repoSet: readonly string[],
   drift: readonly CodeGraphDriftDTO[],
+  at: CodeGraphAnswerPoint | undefined,
 ): CodeGraphReadDTO {
   switch (answer.state) {
     case 'not_indexed': {
+      // The repository may well be indexed: it is the branch or commit that is not held.
+      if (answer.reason !== undefined) {
+        return {
+          state: 'not_indexed',
+          repoRef: answer.repoRef,
+          ...namedPoint(answer),
+          reason: answer.reason,
+        };
+      }
       const repo = repos.find((r) => r.repoRef.toLowerCase() === answer.repoRef.toLowerCase());
       return {
         state: 'not_indexed',
@@ -110,7 +139,10 @@ function enrich(
       };
     }
     case 'content_not_indexed': {
-      const repo = repos.find((r) => r.repoRef.toLowerCase() === answer.repoRef.toLowerCase());
+      // Core's facts are the default branch's graph's, so a read elsewhere takes none.
+      const repo = at
+        ? undefined
+        : repos.find((r) => r.repoRef.toLowerCase() === answer.repoRef.toLowerCase());
       return {
         state: 'content_not_indexed',
         repoRef: answer.repoRef,
@@ -123,15 +155,22 @@ function enrich(
     case 'repo_not_in_set':
       return { state: 'repo_not_in_set', repo: answer.repoRef, available: [...repoSet] };
     case 'ok': {
-      // The graph commits the read covered (MOTIR-10122), from core's own mirror.
-      const commits = graphCommits(readRepos);
+      // The graph commits the read covered (MOTIR-10122), from core's own mirror —
+      // or, at a branch or commit, from the answer, which alone knows (MOTIR-13263).
+      const commits = at ? answeredCommits(answer.text, repoSet) : graphCommits(readRepos);
       // A graph at its head carries no drift fields at all.
       return drift.length > 0
         ? { state: 'ok', text: answer.text, commits, drift: [...drift] }
         : { state: 'ok', text: answer.text, commits };
     }
     case 'graph_unavailable':
-      return { state: 'graph_unavailable', reason: answer.reason };
+      return {
+        state: 'graph_unavailable',
+        reason: answer.reason,
+        ...(answer.repoRef !== undefined ? { repoRef: answer.repoRef } : {}),
+        ...namedPoint(answer),
+        ...(answer.detail !== undefined ? { detail: answer.detail } : {}),
+      };
     case 'no_graph':
     case 'stale_cursor':
     case 'invalid_cursor':
@@ -161,6 +200,10 @@ export interface CodeGraphReadArgs {
   repo?: string;
   cursor?: string;
   limit?: number;
+  /** Read at this branch instead of the default branch (MOTIR-13263); never with `commit`. */
+  branch?: string;
+  /** Read at this commit instead of the default branch (MOTIR-13263); never with `branch`. */
+  commit?: string;
 }
 
 /**
@@ -199,22 +242,28 @@ export const codeGraphReadService = {
     // latency the read does not already spend; it never rejects (the service
     // reports a failed compare as data), and it is used only on an `ok` answer.
     const readRepos = repoFilter ? repos.filter((r) => repoFilter.includes(r.repoRef)) : repos;
-    const driftRead = codeGraphReadDriftService
-      .forRead(
-        project.id,
-        readRepos,
-        tool === 'code_grep'
-          ? {
-              text: args.pattern ?? '',
-              ...(args.path !== undefined ? { pathPrefix: args.path } : {}),
-            }
-          : { text: args.query ?? '' },
-        ctx,
-      )
-      .catch((err: unknown): CodeGraphDriftDTO[] => {
-        console.error('[codeGraphRead] drift not read; the answer goes out without it', { err });
-        return [];
-      });
+    // A read at a branch or commit asks for none: the drift is the default branch's.
+    const at = answerPointOf(args);
+    const driftRead = at
+      ? Promise.resolve<CodeGraphDriftDTO[]>([])
+      : codeGraphReadDriftService
+          .forRead(
+            project.id,
+            readRepos,
+            tool === 'code_grep'
+              ? {
+                  text: args.pattern ?? '',
+                  ...(args.path !== undefined ? { pathPrefix: args.path } : {}),
+                }
+              : { text: args.query ?? '' },
+            ctx,
+          )
+          .catch((err: unknown): CodeGraphDriftDTO[] => {
+            console.error('[codeGraphRead] drift not read; the answer goes out without it', {
+              err,
+            });
+            return [];
+          });
 
     let answer: RawCodeGraphRead | undefined;
     let failure: unknown;
@@ -236,6 +285,7 @@ export const codeGraphReadService = {
           // its id names, so `repo` qualifies a bare id instead of narrowing a search.
           ...(repoFilter && args.nodeId === undefined ? { repos: repoFilter } : {}),
           ...(args.limit !== undefined ? { limit: args.limit } : {}),
+          ...at,
         },
       });
     } catch (err) {
@@ -249,6 +299,6 @@ export const codeGraphReadService = {
       if (reason === null) throw failure;
       return { state: 'graph_unavailable', reason };
     }
-    return enrich(answer, repos, readRepos, repoSet, answer.state === 'ok' ? drift : []);
+    return enrich(answer, repos, readRepos, repoSet, answer.state === 'ok' ? drift : [], at);
   },
 };

@@ -93,17 +93,45 @@ const cursorField = z
       'result’s page line, exactly as printed, with the same other arguments. Omit for page 1.',
   );
 
+// WHERE THE READ IS MADE (MOTIR-13263): the hosted planner's own `branch` / `commit`
+// arguments, on every graph tool. `read_file` needs neither: its `ref` already takes a
+// branch, a tag or a commit, as the hosted planner's does.
+const branchField = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    'OPTIONAL. Read at this BRANCH instead of the default branch: the branch of an OPEN pull ' +
+      'request in the same repository, by its name (`get_work_item` names it in `inFlightCode`). ' +
+      'Use it to read code that is not merged yet. A branch belongs to one repository, so pass ' +
+      '`repo` with it when the project has several. Pass it again with every page of the ' +
+      'result. Not with `commit`.',
+  );
+const commitField = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    'OPTIONAL. Read at this COMMIT instead of the default branch: a full 40-character sha the ' +
+      'graph has indexed, for example the one an earlier answer named. Pass it again with every ' +
+      'page of the result. Not with `branch`.',
+  );
+
 const exploreSchema = {
   projectKey: projectKeyField,
   query: exploreQueryField,
   nodeId: exploreNodeIdField,
   repo: repoField,
+  branch: branchField,
+  commit: commitField,
   cursor: cursorField,
 };
 const searchSchema = {
   projectKey: projectKeyField,
   query: searchQueryField,
   repo: repoField,
+  branch: branchField,
+  commit: commitField,
   cursor: cursorField,
   limit: z
     .number()
@@ -124,6 +152,8 @@ const traverseSchema = {
       'OPTIONAL. The repository a BARE `nodeId` belongs to — its bare name ("motir-core") or ' +
         '`owner/name`, case-insensitively. Ignored when `nodeId` is already repo-qualified.',
     ),
+  branch: branchField,
+  commit: commitField,
   cursor: cursorField,
   limit: z
     .number()
@@ -163,6 +193,8 @@ const grepSchema = {
         '"app/pricing/page.tsx".',
     ),
   repo: repoField,
+  branch: branchField,
+  commit: commitField,
   cursor: cursorField,
   limit: z
     .number()
@@ -239,6 +271,9 @@ export function summarizeCodeGraphRead(dto: CodeGraphReadDTO): string {
     case 'repo_not_in_set':
       return `The repo "${dto.repo}" is not in this project's set — only ${dto.available.map((r) => `"${r}"`).join(', ')} can be read. No read was made.`;
     case 'not_indexed': {
+      if ('reason' in dto) {
+        return `${dto.reason} Read its files there with \`read_file\` and \`ref\` instead.`;
+      }
       const facts = [
         dto.indexState,
         dto.commitsBehind !== null ? `${dto.commitsBehind} commits behind` : null,
@@ -260,15 +295,24 @@ export function summarizeCodeGraphRead(dto: CodeGraphReadDTO): string {
     case 'invalid_cursor':
       return 'That cursor was not issued for this read. Re-run the query without `cursor`, or pass a cursor exactly as a page line printed it.';
     case 'graph_unavailable':
+      if (dto.detail !== undefined) return dto.detail;
       return `The code graph could not be read right now (${dto.reason}). This is a failure to ASK, not an answer — retry later, or read files with \`read_file\`.`;
   }
 }
+
+/** The refusal for a read that names both a branch and a commit. */
+export const BRANCH_OR_COMMIT_MESSAGE =
+  'Pass `branch` or `commit`, not both: each says where to read. No read was made.';
 
 async function run(
   tool: CodeGraphReadTool,
   args: { projectKey: string } & CodeGraphReadArgs,
   ctx: ServiceContext,
 ): Promise<CallToolResult> {
+  // Refused here for the reason explore's xor is: a raw-shape schema has no cross-field rule.
+  if (args.branch !== undefined && args.commit !== undefined) {
+    return toolError('BAD_REQUEST', BRANCH_OR_COMMIT_MESSAGE);
+  }
   try {
     const dto = await codeGraphReadService.read(
       tool,
@@ -283,6 +327,8 @@ async function run(
         ...(args.repo !== undefined ? { repo: args.repo } : {}),
         ...(args.cursor !== undefined ? { cursor: args.cursor } : {}),
         ...(args.limit !== undefined ? { limit: args.limit } : {}),
+        ...(args.branch !== undefined ? { branch: args.branch } : {}),
+        ...(args.commit !== undefined ? { commit: args.commit } : {}),
       },
       ctx,
     );
@@ -325,6 +371,15 @@ export const runCodeCallees = (
   ctx: ServiceContext,
 ): Promise<CallToolResult> => run('code_callees', args, ctx);
 
+/** Where a read is made, said on every graph tool (MOTIR-13263). */
+const ANSWER_POINT =
+  'It reads the default branch unless you pass `branch` (an open pull request’s branch, for code ' +
+  'that is not merged yet) or `commit`, never both. Such an answer names the commit it was given ' +
+  'at, and says when that is the branch’s newest derived head because its latest push is still ' +
+  'being derived. A branch or commit the graph does not hold is `not_indexed` with a `reason`, and ' +
+  'one whose files are not searchable is `graph_unavailable` (`branch_not_searchable` / ' +
+  '`commit_not_searchable`); the default branch is never read in its place. ';
+
 const STATES =
   'Every answer carries a `state`: `ok` (the text, plus `drift` when a repository read is behind ' +
   'its default branch: the graph’s commit, the head, `commitsBehind` and the `changedPaths` since — ' +
@@ -355,6 +410,7 @@ export function registerCodeGraphRead(server: McpServer, resolveContext: McpCont
         'the answer is the same text that planner reads for the same name, repository set and ' +
         'graph commit. Results PAGE: a result with more than one page ' +
         'prints `page k of N` and a `cursor` to pass back for the next. ' +
+        ANSWER_POINT +
         STATES +
         ' Read-only; gated on the planning permission. The project key resolves inside the ' +
         'token’s own workspace.',
@@ -381,6 +437,7 @@ export function registerCodeGraphRead(server: McpServer, resolveContext: McpCont
         '`read_file` has not found it. It is the hosted planner’s own `code_search` (motir-ai), so ' +
         'the answer is the text that planner reads. `limit` sets the page size; a result with more ' +
         'than one page prints `page k of N` and a `cursor` to pass back for the next. ' +
+        ANSWER_POINT +
         STATES +
         ' Read-only; gated on the planning permission. The project key resolves inside the ' +
         'token’s own workspace.',
@@ -407,6 +464,7 @@ export function registerCodeGraphRead(server: McpServer, resolveContext: McpCont
         'searched and the files under `path` it did NOT search (binary, or over the size cap) — ' +
         'read those with `read_file` before calling a list complete. It is the hosted planner’s ' +
         'own `code_grep` (motir-ai). Results PAGE like `code_search`. ' +
+        ANSWER_POINT +
         STATES +
         GREP_STATE +
         ' Read-only; gated on the planning permission. The project key resolves inside the ' +
@@ -441,6 +499,7 @@ export function registerCodeGraphRead(server: McpServer, resolveContext: McpCont
           `the hosted planner’s own \`${name}\` (motir-ai). It answers 10 per page by default ` +
           '(`limit` up to 100); when there are more, the page line says so and prints the ' +
           '`cursor` for the next page — pass it back only if the question needs more. ' +
+          ANSWER_POINT +
           STATES +
           ' Read-only; gated on the planning permission. The project key resolves inside the ' +
           'token’s own workspace.',

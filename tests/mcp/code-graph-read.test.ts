@@ -11,6 +11,7 @@ import { EXEMPT_TOOLS } from '@/lib/mcp/payloads/exemptions';
 import { isBillableTool } from '@/lib/mcp/rateLimitGate';
 import { PERMISSION_NOT_GRANTED_CODE } from '@/lib/mcp/permissionGate';
 import {
+  BRANCH_OR_COMMIT_MESSAGE,
   CODE_CALLEES_TOOL_NAME,
   CODE_CALLERS_TOOL_NAME,
   CODE_EXPLORE_TOOL_NAME,
@@ -187,12 +188,14 @@ describe('code_explore / code_search / code_grep — registered and permissioned
     }
     const search = tools.find((t) => t.name === CODE_SEARCH_TOOL_NAME)!;
     expect(Object.keys(search.inputSchema.properties ?? {}).sort()).toEqual(
-      ['cursor', 'limit', 'projectKey', 'query', 'repo'].sort(),
+      ['branch', 'commit', 'cursor', 'limit', 'projectKey', 'query', 'repo'].sort(),
     );
     const grep = tools.find((t) => t.name === CODE_GREP_TOOL_NAME)!;
     expect(Object.keys(grep.inputSchema.properties ?? {}).sort()).toEqual(
       [
+        'branch',
         'caseInsensitive',
+        'commit',
         'cursor',
         'limit',
         'path',
@@ -987,7 +990,7 @@ describe('code_callers / code_callees — one hop from a node id (MOTIR-12411)',
       expect(EXEMPT_TOOLS).toHaveProperty(name);
       expect(isBillableTool(name)).toBe(false);
       expect(Object.keys(tool!.inputSchema.properties ?? {}).sort()).toEqual(
-        ['cursor', 'limit', 'nodeId', 'projectKey', 'repo'].sort(),
+        ['branch', 'commit', 'cursor', 'limit', 'nodeId', 'projectKey', 'repo'].sort(),
       );
       expect(tool!.inputSchema.required).toEqual(['projectKey', 'nodeId']);
       const description = tool!.description!;
@@ -1168,7 +1171,7 @@ describe('grep for the name, explore it exactly, search as the fallback (MOTIR-1
     const { byName } = await listed();
     const explore = byName(CODE_EXPLORE_TOOL_NAME);
     expect(Object.keys(explore.inputSchema.properties ?? {}).sort()).toEqual(
-      ['cursor', 'nodeId', 'projectKey', 'query', 'repo'].sort(),
+      ['branch', 'commit', 'cursor', 'nodeId', 'projectKey', 'query', 'repo'].sort(),
     );
     expect(explore.inputSchema.required).toEqual(['projectKey']);
   });
@@ -1232,4 +1235,170 @@ describe('grep for the name, explore it exactly, search as the fallback (MOTIR-1
       expect(aiCalls).toEqual([]);
     },
   );
+});
+
+describe('a read at a branch or a commit (MOTIR-13263)', () => {
+  const CORE = `${OWNER}/motir-core`;
+  const AI = `${OWNER}/motir-ai`;
+  const BRANCH = 'feature/unmerged-blocker';
+  // The default branch's graph, from core's mirror: never the commit of a read elsewhere.
+  const INDEXED = '1'.repeat(40);
+  const DEFAULT_HEAD = '2'.repeat(40);
+  const BRANCH_HEAD = 'a'.repeat(40);
+  const DERIVED = 'b'.repeat(40);
+
+  // Every code tool the graph answers, with the arguments its read needs.
+  const TOOLS: [string, Record<string, unknown>][] = [
+    [CODE_EXPLORE_TOOL_NAME, { query: 'readFile' }],
+    [CODE_SEARCH_TOOL_NAME, { query: 'readFi' }],
+    [CODE_GREP_TOOL_NAME, { pattern: 'readFile' }],
+    [CODE_CALLERS_TOOL_NAME, { nodeId: `${CORE}::n1` }],
+    [CODE_CALLEES_TOOL_NAME, { nodeId: `${CORE}::n1` }],
+  ];
+
+  beforeEach(async () => {
+    await adminDb.githubRepo.updateMany({
+      where: { workspaceId: fx.workspaceId, name: 'motir-core' },
+      data: {
+        indexedHeadSha: INDEXED,
+        defaultBranchHeadSha: DEFAULT_HEAD,
+        commitsBehind: 1,
+        commitsBehindBaseSha: INDEXED,
+        commitsBehindHeadSha: DEFAULT_HEAD,
+      },
+    });
+  });
+
+  const read = (name: string, args: Record<string, unknown>) =>
+    callTool(name, fx.ctx, { projectKey: fx.projectIdentifier, ...args });
+
+  it.each(TOOLS)(
+    '%s sends `branch` and returns the commit answered at, with nothing about the default branch',
+    async (name, args) => {
+      const drift = vi.spyOn(codeGraphReadDriftService, 'forRead');
+      const text = `[${CORE}] Answered at ${BRANCH_HEAD}, the head of branch "${BRANCH}".\nreadFile`;
+      aiReply = () => okText({ state: 'ok', text });
+      const res = await read(name, { ...args, branch: BRANCH });
+
+      expect(aiCalls).toHaveLength(1);
+      expect(aiCalls[0]!.body.args).toEqual({ ...args, branch: BRANCH });
+      expect(dtoOf(res)).toEqual({
+        state: 'ok',
+        text,
+        commits: [{ repoRef: CORE, indexedSha: BRANCH_HEAD }],
+      });
+      expect(summaryOf(res)).toBe(`${text}\n\nGraph commit read: ${CORE}@${BRANCH_HEAD}.`);
+      expect(drift).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(TOOLS)('%s sends `commit` and returns the commit answered at', async (name, args) => {
+    const text = `[${CORE}] Answered at commit ${DERIVED}.\nreadFile`;
+    aiReply = () => okText({ state: 'ok', text });
+    const res = await read(name, { ...args, commit: DERIVED });
+    expect(aiCalls[0]!.body.args).toEqual({ ...args, commit: DERIVED });
+    expect(dtoOf(res)['commits']).toEqual([{ repoRef: CORE, indexedSha: DERIVED }]);
+  });
+
+  it.each(TOOLS)('%s without either sends the request it always sent', async (name, args) => {
+    vi.spyOn(codeGraphReadDriftService, 'forRead').mockResolvedValue([]);
+    aiReply = () => okText({ state: 'ok', text: 'readFile' });
+    const res = await read(name, args);
+    expect(aiCalls[0]!.body.args).toEqual(args);
+    expect(dtoOf(res)['commits']).toEqual([{ repoRef: CORE, indexedSha: INDEXED }]);
+  });
+
+  it.each(TOOLS)('%s refuses both at once, before any ai call', async (name, args) => {
+    const res = await read(name, { ...args, branch: BRANCH, commit: DERIVED });
+    expect(res.isError).toBe(true);
+    expect(summaryOf(res)).toContain(BRANCH_OR_COMMIT_MESSAGE);
+    expect(JSON.stringify(res)).toContain('BAD_REQUEST');
+    expect(aiCalls).toEqual([]);
+  });
+
+  it.each(TOOLS)('%s describes both arguments and where it reads without them', async (name) => {
+    const client = await connectClient(fx.ctx);
+    const { tools } = await client.listTools();
+    await client.close();
+    const tool = tools.find((t) => t.name === name)!;
+    const fields = tool.inputSchema.properties as Record<string, { description: string }>;
+    expect(fields['branch']!.description).toContain('Not with `commit`');
+    expect(fields['commit']!.description).toContain('Not with `branch`');
+    expect(tool.description).toContain('It reads the default branch unless you pass `branch`');
+    expect(tool.description).toContain('never both');
+  });
+
+  it('says when the answer is the branch’s newest derived head, and carries the head still deriving', async () => {
+    const text = `[${CORE}] Answered at ${DERIVED}, the branch's newest derived head; ${BRANCH_HEAD} is still being derived (branch "${BRANCH}").\nreadFile`;
+    aiReply = () => okText({ state: 'ok', text });
+    const res = await read(CODE_EXPLORE_TOOL_NAME, { query: 'readFile', branch: BRANCH });
+    expect(dtoOf(res)['commits']).toEqual([
+      { repoRef: CORE, indexedSha: DERIVED, branchHead: BRANCH_HEAD },
+    ]);
+    expect(summaryOf(res)).toContain("the branch's newest derived head");
+  });
+
+  it('a repository of the set that refuses the branch adds no commit', async () => {
+    const text = `[${CORE}] Answered at ${BRANCH_HEAD}, the head of branch "${BRANCH}".\nreadFile\n\n[${AI}] The code graph of "${AI}" does not hold branch "${BRANCH}", so nothing was read.`;
+    aiReply = () => okText({ state: 'ok', text });
+    const res = await read(CODE_SEARCH_TOOL_NAME, { query: 'readFile', branch: BRANCH });
+    expect(dtoOf(res)['commits']).toEqual([{ repoRef: CORE, indexedSha: BRANCH_HEAD }]);
+  });
+
+  it.each([
+    ['branch', BRANCH],
+    ['commit', DERIVED],
+  ])(
+    'a %s the graph does not hold is not_indexed with the reason, and no default-branch facts',
+    async (key, value) => {
+      const reason = `The code graph of "${CORE}" does not hold it, so nothing was read.`;
+      aiReply = () => okText({ state: 'not_indexed', repoRef: CORE, [key]: value, reason });
+      const res = await read(CODE_EXPLORE_TOOL_NAME, {
+        query: 'readFile',
+        repo: 'motir-core',
+        [key]: value,
+      });
+      expect(aiCalls[0]!.body.args).toEqual({ query: 'readFile', repos: [CORE], [key]: value });
+      expect(dtoOf(res)).toEqual({ state: 'not_indexed', repoRef: CORE, [key]: value, reason });
+      expect(summaryOf(res)).toBe(
+        `${reason} Read its files there with \`read_file\` and \`ref\` instead.`,
+      );
+    },
+  );
+
+  it.each([
+    ['branch', BRANCH, 'branch_not_searchable'],
+    ['commit', DERIVED, 'commit_not_searchable'],
+  ])(
+    'a %s that is not searchable is graph_unavailable in motir-ai’s words',
+    async (key, value, reason) => {
+      const detail = 'Its files are not searchable, so nothing was searched.';
+      const answer = { state: 'graph_unavailable', reason, repoRef: CORE, [key]: value, detail };
+      aiReply = () => okText(answer);
+      const res = await read(CODE_GREP_TOOL_NAME, { pattern: 'x', [key]: value });
+      expect(dtoOf(res)).toEqual(answer);
+      expect(summaryOf(res)).toBe(detail);
+    },
+  );
+
+  it('content_not_indexed at a branch carries none of the default branch’s facts', async () => {
+    aiReply = () => okText({ state: 'content_not_indexed', repoRef: CORE });
+    const res = await read(CODE_GREP_TOOL_NAME, { pattern: 'x', branch: BRANCH });
+    expect(dtoOf(res)).toEqual({
+      state: 'content_not_indexed',
+      repoRef: CORE,
+      indexState: null,
+      commitsBehind: null,
+    });
+  });
+
+  it('a branch motir-ai rejects stays an ERROR', async () => {
+    aiReply = () =>
+      new Response(
+        JSON.stringify({ code: 'validation_error', status: 400, title: 'Bad', detail: 'blank' }),
+        { status: 400, headers: { 'content-type': 'application/problem+json' } },
+      );
+    const res = await read(CODE_SEARCH_TOOL_NAME, { query: 'x', branch: ' ' });
+    expect(res.isError).toBe(true);
+  });
 });

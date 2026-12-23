@@ -87,33 +87,33 @@ export const zh: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      '某个符号在托管代码图中的定义位置，按其精确名称（区分大小写，先用 code_grep 找到）或节点 ID 查询——每个定义的名称、类型、文件、行号和 ID，不含调用者和被调用者；托管规划器自己的回答，分页返回，每种缺失都是一个命名状态。',
+      '某个符号在托管代码图中的定义位置，按其精确名称（区分大小写，先用 code_grep 找到）或节点 ID 查询——每个定义的名称、类型、文件、行号和 ID，不含调用者和被调用者；托管规划器自己的回答，分页返回，每种缺失都是一个命名状态。可选的 `branch` 或 `commit` 可读取尚未合并的代码。',
     source:
-      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_search: {
     summary:
-      '托管代码图中按名称的一部分匹配的符号,或按路径中的词匹配的文件:code_grep 和 code_explore 之后的慢速后备手段,托管规划器自己的回答,分页返回。',
+      '托管代码图中按名称的一部分匹配的符号,或按路径中的词匹配的文件:code_grep 和 code_explore 之后的慢速后备手段,托管规划器自己的回答,分页返回。可选的 `branch` 或 `commit` 可读取尚未合并的代码。',
     source:
-      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_grep: {
     summary:
-      '在已索引的文件内容中与文本或模式匹配的行——包括符号搜索看不到的字符串字面量、注释和非代码文件——托管规划器自身的回答，分页返回。',
+      '在已索引的文件内容中与文本或模式匹配的行——包括符号搜索看不到的字符串字面量、注释和非代码文件——托管规划器自身的回答，分页返回。可选的 `branch` 或 `commit` 可读取尚未合并的代码。',
     source:
-      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callers: {
     summary:
-      '按 code_explore 输出的 id 指定的符号的直接调用者:一跳,托管规划器自己的回答,分页返回。',
+      '按 code_explore 输出的 id 指定的符号的直接调用者:一跳,托管规划器自己的回答,分页返回。可选的 `branch` 或 `commit` 可读取尚未合并的代码。',
     source:
-      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callees: {
     summary:
-      '按 code_explore 输出的 id 指定的符号的直接被调用者:一跳,托管规划器自己的回答,分页返回。',
+      '按 code_explore 输出的 id 指定的符号的直接被调用者:一跳,托管规划器自己的回答,分页返回。可选的 `branch` 或 `commit` 可读取尚未合并的代码。',
     source:
-      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   complete_session: {
     summary: '在会话分支的拉取请求合并之后收尾：记录在该分支上的每个工作项都转为已完成。',

@@ -977,6 +977,18 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         description:
           'OPTIONAL. The repository a BARE `nodeId` belongs to — its bare name ("motir-core") or `owner/name`, case-insensitively. Ignored when `nodeId` is already repo-qualified.',
       },
+      branch: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Read at this BRANCH instead of the default branch: the branch of an OPEN pull request in the same repository, by its name (`get_work_item` names it in `inFlightCode`). Use it to read code that is not merged yet. A branch belongs to one repository, so pass `repo` with it when the project has several. Pass it again with every page of the result. Not with `commit`.',
+      },
+      commit: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Read at this COMMIT instead of the default branch: a full 40-character sha the graph has indexed, for example the one an earlier answer named. Pass it again with every page of the result. Not with `branch`.',
+      },
       cursor: {
         type: 'string',
         minLength: 1,
@@ -1014,6 +1026,18 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         minLength: 1,
         description:
           'OPTIONAL. The repository a BARE `nodeId` belongs to — its bare name ("motir-core") or `owner/name`, case-insensitively. Ignored when `nodeId` is already repo-qualified.',
+      },
+      branch: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Read at this BRANCH instead of the default branch: the branch of an OPEN pull request in the same repository, by its name (`get_work_item` names it in `inFlightCode`). Use it to read code that is not merged yet. A branch belongs to one repository, so pass `repo` with it when the project has several. Pass it again with every page of the result. Not with `commit`.',
+      },
+      commit: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Read at this COMMIT instead of the default branch: a full 40-character sha the graph has indexed, for example the one an earlier answer named. Pass it again with every page of the result. Not with `branch`.',
       },
       cursor: {
         type: 'string',
@@ -1058,6 +1082,18 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         minLength: 1,
         description:
           'OPTIONAL. Limit the read to ONE repository in the project’s set — its bare name ("motir-core") or `owner/name`, case-insensitively. Omit to read every indexed repository in the set.',
+      },
+      branch: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Read at this BRANCH instead of the default branch: the branch of an OPEN pull request in the same repository, by its name (`get_work_item` names it in `inFlightCode`). Use it to read code that is not merged yet. A branch belongs to one repository, so pass `repo` with it when the project has several. Pass it again with every page of the result. Not with `commit`.',
+      },
+      commit: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Read at this COMMIT instead of the default branch: a full 40-character sha the graph has indexed, for example the one an earlier answer named. Pass it again with every page of the result. Not with `branch`.',
       },
       cursor: {
         type: 'string',
@@ -1107,6 +1143,18 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         description:
           'OPTIONAL. Limit the read to ONE repository in the project’s set — its bare name ("motir-core") or `owner/name`, case-insensitively. Omit to read every indexed repository in the set.',
       },
+      branch: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Read at this BRANCH instead of the default branch: the branch of an OPEN pull request in the same repository, by its name (`get_work_item` names it in `inFlightCode`). Use it to read code that is not merged yet. A branch belongs to one repository, so pass `repo` with it when the project has several. Pass it again with every page of the result. Not with `commit`.',
+      },
+      commit: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Read at this COMMIT instead of the default branch: a full 40-character sha the graph has indexed, for example the one an earlier answer named. Pass it again with every page of the result. Not with `branch`.',
+      },
       cursor: {
         type: 'string',
         minLength: 1,
@@ -1143,6 +1191,18 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         minLength: 1,
         description:
           'OPTIONAL. Limit the read to ONE repository in the project’s set — its bare name ("motir-core") or `owner/name`, case-insensitively. Omit to read every indexed repository in the set.',
+      },
+      branch: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Read at this BRANCH instead of the default branch: the branch of an OPEN pull request in the same repository, by its name (`get_work_item` names it in `inFlightCode`). Use it to read code that is not merged yet. A branch belongs to one repository, so pass `repo` with it when the project has several. Pass it again with every page of the result. Not with `commit`.',
+      },
+      commit: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'OPTIONAL. Read at this COMMIT instead of the default branch: a full 40-character sha the graph has indexed, for example the one an earlier answer named. Pass it again with every page of the result. Not with `branch`.',
       },
       cursor: {
         type: 'string',

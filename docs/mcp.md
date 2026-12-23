@@ -6586,6 +6586,8 @@ requires only `projectKey`.
 | `query`      | string  | `code_explore`: one of the two | `code_explore`: the symbol's EXACT name, case-sensitive, as `code_grep` found it — not a phrase or a fragment. `code_search` (required there): part of a symbol's name, or words of a path. |
 | `nodeId`     | string  | `code_explore`: one of the two | `code_explore` only: an `id=` that `code_explore` printed, exactly. Repo-qualified (`<repo>::<id>`) when several; a bare one is qualified with `repo`, as for the traversals.               |
 | `repo`       | string  | no                             | ONE repository in the project's set — bare name or `owner/name`, case-insensitively. Omit to read all. With `nodeId`, it qualifies a bare id instead of narrowing.                          |
+| `branch`     | string  | no                             | Read at this branch instead of the default branch ([below](#reading-at-a-branch-or-a-commit)). Not with `commit`.                                                                           |
+| `commit`     | string  | no                             | Read at this commit, a full 40-character sha, instead of the default branch. Not with `branch`.                                                                                             |
 | `cursor`     | string  | no                             | The `cursor` a page line printed, passed back exactly, with the same other arguments.                                                                                                       |
 | `limit`      | integer | no                             | `code_search` only: the page size.                                                                                                                                                          |
 
@@ -6604,6 +6606,8 @@ requires only `projectKey`.
 | `stale_cursor`      | The code changed since that page — re-run without `cursor`.                                                        | —                                                          |
 | `invalid_cursor`    | A cursor this read did not issue.                                                                                  | —                                                          |
 | `graph_unavailable` | The graph could not be read: motir-ai's own reason, or one of core's below.                                        | `reason`                                                   |
+
+A read at a `branch` or `commit` adds the fields listed [below](#reading-at-a-branch-or-a-commit).
 
 **Core's `graph_unavailable` reasons name the service that failed (MOTIR-12460).**
 
@@ -6653,6 +6657,43 @@ read. `code_grep` carries the same `drift`.
 and `read_file`, on the same argument (`docs/decisions/member-facing-permissions.md`
 AMENDMENT 3). **Read-only**, closed-world: the graph is Motir's own.
 
+##### Reading at a branch or a commit
+
+`code_explore`, `code_search`, `code_grep`, `code_callers` and `code_callees` read
+the **default branch** unless the call passes `branch` or `commit` (MOTIR-13263),
+so an agent can read code that is not merged yet. Core passes either one to
+motir-ai as given; a call without them is unchanged. `read_file` takes the same
+thing as its `ref`.
+
+- **`branch`** is the branch of an **open pull request in the same repository**, by
+  its bare name (`get_work_item` names it in `inFlightCode`). A branch belongs to
+  one repository, so pass `repo` with it when the project has several.
+- **`commit`** is a full 40-character sha the graph has indexed.
+- **Both at once is refused** as a tool error (`BAD_REQUEST`), and motir-ai is not
+  called.
+- Pass the same one again with every page: a `cursor` belongs to the branch or
+  commit its result was read at.
+
+**The answer names its commit.** Each repository's section opens with the commit it
+was answered at. When the branch's latest push is still being derived, the section
+says it answered at the branch's newest derived head, and names the head still being
+derived. `commits` carries the same: `indexedSha` is the commit answered at, and
+`branchHead` is present only when that is not the branch's head. A repository that
+refused the read is left out of `commits`. There is no `drift`, which is about the
+default branch.
+
+**The default branch never answers in its place.** One repository's refusal is a
+state; when several repositories are read, each refusal is a section of the `ok` text.
+
+| `state`             | When                                                                                                                                           | Extra fields                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `not_indexed`       | The graph does not hold that branch or commit. `reason` is motir-ai's sentence.                                                                | `repoRef`, `branch` or `commit`, `reason`           |
+| `graph_unavailable` | `reason` is `branch_not_searchable` or `commit_not_searchable`: `code_search` / `code_grep` cannot search it. `detail` is motir-ai's sentence. | `reason`, `repoRef`, `branch` or `commit`, `detail` |
+
+One exception is stated in the answer itself: a **retired** `commit` is answered at
+the current head of its ref, or the default branch's, and the section opens by
+naming that move.
+
 #### `code_grep`
 
 **A search of the indexed FILE CONTENTS** (MOTIR-10066): the lines inside string
@@ -6673,16 +6714,18 @@ falling back to Latin-1, with a trailing carriage return dropped.
 
 **Input**
 
-| Field             | Type    | Required | Notes                                                                                                  |
-| ----------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------ |
-| `projectKey`      | string  | yes      | Project key, e.g. `"ACME"`.                                                                            |
-| `pattern`         | string  | yes      | The text to find, at most 1,000 characters. Not trimmed.                                               |
-| `regex`           | boolean | no       | Treat `pattern` as an RE2 regular expression (no backreferences or lookaround), matched per line.      |
-| `caseInsensitive` | boolean | no       | Match regardless of letter case.                                                                       |
-| `path`            | string  | no       | A path prefix the search is limited to, e.g. `"lib/billing/"`.                                         |
-| `repo`            | string  | no       | ONE repository in the project's set — bare name or `owner/name`, case-insensitively. Omit to read all. |
-| `cursor`          | string  | no       | The `cursor` a page line printed, passed back exactly, with the same other arguments.                  |
-| `limit`           | integer | no       | The page size — matching lines per page.                                                               |
+| Field             | Type    | Required | Notes                                                                                                             |
+| ----------------- | ------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `projectKey`      | string  | yes      | Project key, e.g. `"ACME"`.                                                                                       |
+| `pattern`         | string  | yes      | The text to find, at most 1,000 characters. Not trimmed.                                                          |
+| `regex`           | boolean | no       | Treat `pattern` as an RE2 regular expression (no backreferences or lookaround), matched per line.                 |
+| `caseInsensitive` | boolean | no       | Match regardless of letter case.                                                                                  |
+| `path`            | string  | no       | A path prefix the search is limited to, e.g. `"lib/billing/"`.                                                    |
+| `repo`            | string  | no       | ONE repository in the project's set — bare name or `owner/name`, case-insensitively. Omit to read all.            |
+| `branch`          | string  | no       | Read at this branch instead of the default branch ([below](#reading-at-a-branch-or-a-commit)). Not with `commit`. |
+| `commit`          | string  | no       | Read at this commit, a full 40-character sha, instead of the default branch. Not with `branch`.                   |
+| `cursor`          | string  | no       | The `cursor` a page line printed, passed back exactly, with the same other arguments.                             |
+| `limit`           | integer | no       | The page size — matching lines per page.                                                                          |
 
 **Output.** The `ok` text lists each match as `path:line: text`, headed by the
 number of matching lines and files and **the commit it searched**, and ends with
@@ -6715,6 +6758,8 @@ that executor's bytes verbatim.
 | `projectKey` | string  | yes      | Project key, e.g. `"ACME"`.                                                                                            |
 | `nodeId`     | string  | yes      | An `id=` that `code_explore` (or an earlier traversal) printed, exactly. Repo-qualified (`<repo>::<id>`) when several. |
 | `repo`       | string  | no       | The repository a BARE `nodeId` belongs to; core qualifies the id with it. Must be in the project's set.                |
+| `branch`     | string  | no       | Read at this branch instead of the default branch ([below](#reading-at-a-branch-or-a-commit)). Not with `commit`.      |
+| `commit`     | string  | no       | Read at this commit, a full 40-character sha, instead of the default branch. Not with `branch`.                        |
 | `cursor`     | string  | no       | The `cursor` a page line printed, passed back exactly, with the same other arguments.                                  |
 | `limit`      | integer | no       | The page size: **10 by default**, at most 100 (a larger value is read as 100).                                         |
 

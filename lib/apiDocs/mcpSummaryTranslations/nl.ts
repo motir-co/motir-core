@@ -97,33 +97,33 @@ export const nl: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'Waar één symbool in de gehoste codegraaf is gedefinieerd, op zijn exacte naam (hoofdlettergevoelig, eerst met code_grep gevonden) of een knoop-id — naam, soort, bestand, regels en id van elke definitie, zonder aanroepers of aangeroepenen; het eigen antwoord van de gehoste planner, gepagineerd, elke afwezigheid een benoemde toestand.',
+      'Waar één symbool in de gehoste codegraaf is gedefinieerd, op zijn exacte naam (hoofdlettergevoelig, eerst met code_grep gevonden) of een knoop-id — naam, soort, bestand, regels en id van elke definitie, zonder aanroepers of aangeroepenen; het eigen antwoord van de gehoste planner, gepagineerd, elke afwezigheid een benoemde toestand; met een optionele `branch` of `commit` lees je code die nog niet gemerged is.',
     source:
-      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_search: {
     summary:
-      'Symbolen via een deel van hun naam, of bestanden via de woorden van hun pad, in de gehoste codegraaf — de trage uitwijk na code_grep en code_explore, het eigen antwoord van de gehoste planner, gepagineerd.',
+      'Symbolen via een deel van hun naam, of bestanden via de woorden van hun pad, in de gehoste codegraaf — de trage uitwijk na code_grep en code_explore, het eigen antwoord van de gehoste planner, gepagineerd; met een optionele `branch` of `commit` lees je code die nog niet gemerged is.',
     source:
-      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_grep: {
     summary:
-      'Regels die een tekst of patroon raken in de geïndexeerde bestandsinhoud — tekenreeksliteralen, commentaar en bestanden die geen code zijn, die het zoeken op symbolen niet ziet — het eigen antwoord van de gehoste planner, gepagineerd.',
+      'Regels die een tekst of patroon raken in de geïndexeerde bestandsinhoud — tekenreeksliteralen, commentaar en bestanden die geen code zijn, die het zoeken op symbolen niet ziet — het eigen antwoord van de gehoste planner, gepagineerd; met een optionele `branch` of `commit` lees je code die nog niet gemerged is.',
     source:
-      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callers: {
     summary:
-      'De directe aanroepers van een symbool, via het id dat code_explore toonde — één stap, het eigen antwoord van de gehoste planner, gepagineerd.',
+      'De directe aanroepers van een symbool, via het id dat code_explore toonde — één stap, het eigen antwoord van de gehoste planner, gepagineerd; met een optionele `branch` of `commit` lees je code die nog niet gemerged is.',
     source:
-      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callees: {
     summary:
-      'De directe aangeroepenen van een symbool, via het id dat code_explore toonde — één stap, het eigen antwoord van de gehoste planner, gepagineerd.',
+      'De directe aangeroepenen van een symbool, via het id dat code_explore toonde — één stap, het eigen antwoord van de gehoste planner, gepagineerd; met een optionele `branch` of `commit` lees je code die nog niet gemerged is.',
     source:
-      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   complete_session: {
     summary:

@@ -97,33 +97,33 @@ export const pl: McpSummaryTranslations = {
   },
   code_explore: {
     summary:
-      'Gdzie zdefiniowany jest jeden symbol w hostowanym grafie kodu, po dokładnej nazwie (z rozróżnieniem wielkości liter, najpierw znalezionej przez code_grep) lub identyfikatorze węzła — nazwa, rodzaj, plik, wiersze i identyfikator każdej definicji, bez wywołujących ani wywoływanych; własna odpowiedź hostowanego planisty, stronicowana, każdy brak to nazwany stan.',
+      'Gdzie zdefiniowany jest jeden symbol w hostowanym grafie kodu, po dokładnej nazwie (z rozróżnieniem wielkości liter, najpierw znalezionej przez code_grep) lub identyfikatorze węzła — nazwa, rodzaj, plik, wiersze i identyfikator każdej definicji, bez wywołujących ani wywoływanych; własna odpowiedź hostowanego planisty, stronicowana, każdy brak to nazwany stan; opcjonalny `branch` lub `commit` odczytuje kod, który nie został jeszcze scalony.',
     source:
-      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state.",
+      "Where one symbol is defined in the hosted code graph, by its exact name (case-sensitive, found with code_grep first) or a node id — each definition's name, kind, file, lines and id, no callers or callees; the hosted planner's own answer, paged, every absence a named state; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_search: {
     summary:
-      'Symbole według części nazwy lub pliki według słów ich ścieżki w hostowanym grafie kodu — powolne wyjście awaryjne po code_grep i code_explore, własna odpowiedź hostowanego planisty, stronicowana.',
+      'Symbole według części nazwy lub pliki według słów ich ścieżki w hostowanym grafie kodu — powolne wyjście awaryjne po code_grep i code_explore, własna odpowiedź hostowanego planisty, stronicowana; opcjonalny `branch` lub `commit` odczytuje kod, który nie został jeszcze scalony.',
     source:
-      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged.",
+      "Symbols by part of a name, or files by the words of their path, in the hosted code graph — the slow fallback after code_grep and code_explore, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_grep: {
     summary:
-      'Wiersze pasujące do tekstu lub wzorca w zindeksowanej treści plików — literały tekstowe, komentarze i pliki niebędące kodem, których wyszukiwanie symboli nie widzi — własna odpowiedź hostowanego planisty, stronicowana.',
+      'Wiersze pasujące do tekstu lub wzorca w zindeksowanej treści plików — literały tekstowe, komentarze i pliki niebędące kodem, których wyszukiwanie symboli nie widzi — własna odpowiedź hostowanego planisty, stronicowana; opcjonalny `branch` lub `commit` odczytuje kod, który nie został jeszcze scalony.',
     source:
-      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged.",
+      "Lines matching a text or pattern in the indexed file contents — string literals, comments and non-code files the symbol search cannot see — the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callers: {
     summary:
-      'Bezpośrednio wywołujący dany symbol, według id wypisanego przez code_explore — jeden krok, własna odpowiedź hostowanego planisty, stronicowana.',
+      'Bezpośrednio wywołujący dany symbol, według id wypisanego przez code_explore — jeden krok, własna odpowiedź hostowanego planisty, stronicowana; opcjonalny `branch` lub `commit` odczytuje kod, który nie został jeszcze scalony.',
     source:
-      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callers of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   code_callees: {
     summary:
-      'Bezpośrednio wywoływane przez dany symbol, według id wypisanego przez code_explore — jeden krok, własna odpowiedź hostowanego planisty, stronicowana.',
+      'Bezpośrednio wywoływane przez dany symbol, według id wypisanego przez code_explore — jeden krok, własna odpowiedź hostowanego planisty, stronicowana; opcjonalny `branch` lub `commit` odczytuje kod, który nie został jeszcze scalony.',
     source:
-      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged.",
+      "The direct callees of a symbol, by the id code_explore printed — one hop, the hosted planner's own answer, paged; an optional `branch` or `commit` reads code that is not merged yet.",
   },
   complete_session: {
     summary:
