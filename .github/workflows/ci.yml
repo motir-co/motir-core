@@ -2190,7 +2190,7 @@ jobs:
   queue-fail-fast:
     name: Stop a failed queue run
     if: github.event_name == 'merge_group'
-    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MOTIR_RUNNER && (github.event_name == 'merge_group' && fromJSON(format('["{0}","motir-on-demand"]', vars.MOTIR_RUNNER)) || vars.MOTIR_RUNNER) || 'ubuntu-latest' }}
     # It lives as long as the slowest job of a queue run, which leaves by itself when
     # `CI complete` starts: ~60 min on the longest queue run seen, so 120 min is 2x.
     timeout-minutes: 120
