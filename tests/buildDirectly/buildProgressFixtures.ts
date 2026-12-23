@@ -7,6 +7,10 @@ import type {
   GenerationStage,
 } from '@/generated/prisma/client';
 import { GENERATION_STAGE_TEXT } from '@/lib/hosting/generationStageEvents';
+import { buildRecordService } from '@/lib/services/buildRecordService';
+import { createGenerationStageEventRecorder } from '@/lib/services/generationStageEventService';
+import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
+import { projectsService } from '@/lib/services/projectsService';
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { adminDb } from '../helpers/adminDb';
@@ -97,6 +101,65 @@ export async function seedBuild(
     },
   });
   return row.id;
+}
+
+/** A second project of the same person, made for a directly built app. */
+export async function seedBuildProject(o: BuildOwner, identifier: string): Promise<BuildOwner> {
+  const project = await projectsService.createProject({
+    workspaceId: o.workspaceId,
+    actorUserId: o.ownerId,
+    name: `Build ${identifier}`,
+    identifier,
+    kind: 'build_directly',
+  });
+  return { ...o, projectId: project.id };
+}
+
+/**
+ * A launch as the shipped writers leave it: the choice, the record claimed, filled in and
+ * settled, and the job's stage events appended by the job's own recorder. Only the job row
+ * is written directly, because starting one boots a container.
+ */
+export async function writeLaunch(
+  o: BuildOwner,
+  input: {
+    idea?: string;
+    stages?: readonly GenerationStage[];
+    job?: Parameters<typeof seedJob>[1] | null;
+    failure?: { failureCode: string; failureMessage: string };
+  } = {},
+): Promise<{ buildId: string; choiceId: string; repositoryId: string; jobId: string | null }> {
+  const scope = { workspaceId: o.workspaceId };
+  const choice = await onboardingChoiceService.createChoice({
+    workspaceId: o.workspaceId,
+    userId: o.ownerId,
+    ideaText: input.idea ?? 'Track team expenses',
+    choice: 'build_directly',
+  });
+  const { record } = await buildRecordService.claim(
+    { choiceId: choice.id, userId: o.ownerId, hostingUseCase: 'internal_tool' },
+    scope,
+  );
+  const repositoryId = await seedRepository(o);
+  const jobId =
+    input.job === null
+      ? null
+      : await seedJob(o, { status: 'running', startedAt: new Date(), ...input.job, repositoryId });
+  if (jobId) {
+    const recorder = createGenerationStageEventRecorder(o.workspaceId, jobId);
+    for (const stage of input.stages ?? []) await recorder.append(stage);
+  }
+  await buildRecordService.recordProgress(
+    record,
+    { projectId: o.projectId, repositoryId, generationJobId: jobId },
+    scope,
+  );
+  await buildRecordService.settleOutcome(
+    record,
+    input.failure ? { outcome: 'failed', ...input.failure } : { outcome: 'launched' },
+    scope,
+  );
+  return { buildId: record.id, choiceId: choice.id, repositoryId, jobId };
 }
 
 /** Row counts of every table a direct-build read touches. */
