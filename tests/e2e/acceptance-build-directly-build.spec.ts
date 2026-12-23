@@ -527,6 +527,7 @@ test('a failed build names the stage and the reason, and Try again is a fresh la
 test('a build stopped for no credit says so and why, and Make a plan goes on', async ({
   page,
   chapter,
+  beat,
 }) => {
   const account = await signUpAs(page, 'build-page-no-credit@example.com');
   const { stopped } = en.apps;
@@ -545,6 +546,7 @@ test('a build stopped for no credit says so and why, and Make a plan goes on', a
       filled(stopped.reason, 'reason', reason!),
     );
     await expectStages(page, en, 'designing_domain', 'stopped');
+    await beat();
   });
 
   await chapter('Make a plan takes the idea to planning', async () => {
@@ -629,12 +631,14 @@ test('a launch that failed says the build did not start, and why', async ({
   await chapter('A reload shows the same failure', async () => {
     await page.reload();
     await expectWaysOn(page, en, stopped.launchFailed);
+    await beat();
   });
 });
 
 test('a build that has gone quiet reads as stalled, with the same ways on', async ({
   page,
   chapter,
+  beat,
 }) => {
   const account = await signUpAs(page, 'build-page-stalled@example.com');
 
@@ -642,6 +646,7 @@ test('a build that has gone quiet reads as stalled, with the same ways on', asyn
     const { jobId } = await launch(page, account);
     await reportStage(page, jobId, 'designing_domain');
     await expectRunningAt(page, en, 'designing_domain');
+    await beat();
     // The last sign of life is the later of the start and the newest event: age both.
     const quietSince = new Date(Date.now() - BUILD_STALLED_AFTER_MS - 60_000);
     await adminDb.generationJob.update({
@@ -656,6 +661,7 @@ test('a build that has gone quiet reads as stalled, with the same ways on', asyn
     await expectWaysOn(page, en, en.apps.stopped.stalled);
     await expect(main(page).getByText(en.apps.stopped.generationFailed)).toHaveCount(0);
     await expectStages(page, en, 'designing_domain', 'inProgress');
+    await beat();
   });
 });
 
@@ -694,6 +700,7 @@ test('a blocked progress poll keeps the last snapshot, and a reload draws it aga
 test('addresses that are not this project’s build are not found, and a regular project keeps its app', async ({
   page,
   chapter,
+  beat,
 }) => {
   const seed = await seedBuildPage('not-found', {
     stages: GENERATION_STAGES,
@@ -718,6 +725,7 @@ test('addresses that are not this project’s build are not found, and a regular
     await switchProject(page, seed.projectName);
     await page.goto(builtAppPageHref(seed.buildId));
     await expectAppShown(page, en, app.address);
+    await beat();
   });
 
   await chapter('The same project made a regular one still shows its app', async () => {
