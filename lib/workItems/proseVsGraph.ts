@@ -30,6 +30,7 @@ import { TEMP_REF_PREFIX } from '@/lib/plans/refs';
 import { isTypeableKind } from '@/lib/issues/executorDefaults';
 import type { WorkItemKindDto } from '@/lib/dto/workItems';
 import type { IssueType } from '@/lib/issues/parentRules';
+import { namesPublishedDesign, wrappedText } from '@/lib/workItems/publishedDesign';
 import { parseSections } from '@/lib/workItems/sections/parse';
 import type { SectionType } from '@/lib/workItems/sections/registry';
 
@@ -319,24 +320,23 @@ const POST_MERGE_PHRASE_MATCHERS: ReadonlyArray<{ phrase: string; re: RegExp }> 
   }));
 
 /**
- * The words AFTER `the published` that make it a DESIGN reference — "matches the
- * published design result of <blocker>" — rather than something THIS work item
- * publishes once it has merged (MOTIR-13087). A design a finished blocker
- * published exists before the work starts, so the criterion is satisfiable inside
- * the pull request. `the published package installs` / `the published image` /
- * `the published page` stay post-merge: a merge is what publishes those.
- *
- * Tested against the text just AFTER the match. Only `the published` is exempted.
+ * Whether `text` carries `phrase` as a POST-MERGE tell — a published design excluded.
+ * `the published` is exempted when the noun phrase after it names a design
+ * ({@link namesPublishedDesign}): a finished blocker published that one, so the
+ * criterion is satisfiable inside the pull request (MOTIR-13087, MOTIR-13257). `wrapped`
+ * is the rest of the sentence on the lines below `text`, where that phrase may end.
  */
-const PUBLISHED_DESIGN_AFTER_RE = /^[\s,;:.]*(?:design|mock)(?:s|ups?)?\b/i;
-
-/** Whether `text` carries `phrase` as a POST-MERGE tell — a published design excluded. */
-function matchesPostMergePhrase(text: string, phrase: string, re: RegExp): boolean {
+function matchesPostMergePhrase(
+  text: string,
+  phrase: string,
+  re: RegExp,
+  wrapped: string,
+): boolean {
   re.lastIndex = 0;
   for (const m of text.matchAll(re)) {
     if (
       phrase === 'the published' &&
-      PUBLISHED_DESIGN_AFTER_RE.test(text.slice(m.index + m[0].length))
+      namesPublishedDesign(`${text.slice(m.index + m[0].length)} ${wrapped}`)
     )
       continue;
     return true;
@@ -395,13 +395,15 @@ export function firstPostMergeCriterion(md: string | null | undefined): PostMerg
   if (!span) return null;
 
   let criterionIndex = 0;
-  for (const raw of md.slice(span.start, span.end).split('\n')) {
+  const lines = md.slice(span.start, span.end).split('\n');
+  for (const [i, raw] of lines.entries()) {
     if (CRITERION_BULLET_RE.test(raw)) criterionIndex += 1;
     // Before the first bullet: the heading itself and any lead-in prose.
     if (criterionIndex === 0) continue;
     const text = raw.replace(INLINE_MARKUP_RE, '');
     for (const { phrase, re } of POST_MERGE_PHRASE_MATCHERS) {
-      if (matchesPostMergePhrase(text, phrase, re)) return { phrase, criterionIndex };
+      if (matchesPostMergePhrase(text, phrase, re, wrappedText(lines, i)))
+        return { phrase, criterionIndex };
     }
   }
   return null;

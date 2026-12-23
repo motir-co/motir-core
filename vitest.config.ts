@@ -1328,6 +1328,7 @@ export default defineConfig({
         // The PROSE-vs-GRAPH advisory beside those rules (MOTIR-1969) — the pure
         // reference/severity extractor and the service that resolves + gates it.
         'lib/workItems/proseVsGraph.ts',
+        'lib/workItems/publishedDesign.ts',
         'lib/services/proseGraphAdvisoryService.ts',
         // Its PATH arm (MOTIR-5424) — the pure path extraction + resolution
         // verdict, and the service that finds the second namer, the ordering and
@@ -6950,6 +6951,7 @@ export default defineConfig({
         // finishability rules, gated on its own so a regression in it can't hide
         // inside workItemsService's blended number.
         'lib/workItems/proseVsGraph.ts': { branches: 90, functions: 90, lines: 90 },
+        'lib/workItems/publishedDesign.ts': { branches: 90, functions: 90, lines: 90 },
         'lib/services/proseGraphAdvisoryService.ts': { branches: 90, functions: 90, lines: 90 },
         'lib/workItems/pathReference.ts': { branches: 90, functions: 90, lines: 90 },
         'lib/services/pathReferenceAdvisoryService.ts': { branches: 90, functions: 90, lines: 90 },
