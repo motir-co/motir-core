@@ -37,6 +37,7 @@ vi.mock('@/lib/services/projectsService', () => ({
   projectsService: { getActiveProject: (...a: unknown[]) => getActiveProject(...a) },
 }));
 
+import { BUILD_PAGE_PATH } from '@/lib/onboarding/buildPath';
 import BuildPathPage from '@/app/(onboarding)/onboarding/build/[choiceId]/page';
 
 const params = (choiceId = 'c1') => ({ params: Promise.resolve({ choiceId }) });
@@ -57,7 +58,7 @@ describe('/onboarding/build/[choiceId]', () => {
       repositoryId: 'r',
       jobId: 'j',
     });
-    await expect(BuildPathPage(params())).rejects.toThrow('REDIRECT:/workbench');
+    await expect(BuildPathPage(params())).rejects.toThrow(`REDIRECT:${BUILD_PAGE_PATH}`);
     expect(launchBuildDirectly).toHaveBeenCalledWith({
       choiceId: 'c1',
       userId: 'u1',
@@ -74,7 +75,7 @@ describe('/onboarding/build/[choiceId]', () => {
       repositoryId: null,
       jobId: 'j',
     });
-    await expect(BuildPathPage(params())).rejects.toThrow('REDIRECT:/workbench');
+    await expect(BuildPathPage(params())).rejects.toThrow(`REDIRECT:${BUILD_PAGE_PATH}`);
     expect(launchBuildDirectly.mock.calls[0]![0]).toMatchObject({ locale: 'en' });
   });
 
@@ -143,8 +144,8 @@ describe('/onboarding/build/[choiceId]', () => {
       projectId: 'p',
       entrance: 'create_project',
     });
-    await expect(BuildPathPage(params())).rejects.toThrow('REDIRECT:/workbench');
-    await expect(BuildPathPage(params())).rejects.toThrow('REDIRECT:/workbench');
+    await expect(BuildPathPage(params())).rejects.toThrow(`REDIRECT:${BUILD_PAGE_PATH}`);
+    await expect(BuildPathPage(params())).rejects.toThrow(`REDIRECT:${BUILD_PAGE_PATH}`);
     expect(launchBuildDirectly).toHaveBeenCalledTimes(2);
   });
 });

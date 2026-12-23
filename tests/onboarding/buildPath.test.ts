@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BUILD_PAGE_PATH,
   CREATE_PROJECT_CHOICE_PARAM,
   ONBOARDING_BLOCKED_PARAM,
   buildPathBlockedHref,
@@ -71,8 +72,9 @@ describe('the outcome mapping', () => {
     entrance,
   });
 
-  it('lands a launched build in the signed-in landing', () => {
-    expect(buildPathDestination(launched, true, 'c1')).toBe(AUTHED_LANDING_PATH);
+  it('lands a launched build on the build page', () => {
+    expect(BUILD_PAGE_PATH).toBe('/apps');
+    expect(buildPathDestination(launched, true, 'c1')).toBe(BUILD_PAGE_PATH);
   });
 
   it('sends a refusal back to the entrance the choice was made on', () => {
@@ -87,9 +89,9 @@ describe('the outcome mapping', () => {
     );
   });
 
-  it('lands inside a project a failure or a running launch left, and returns to the bare entrance otherwise', () => {
+  it('lands on the build page of a project a failure or a running launch left, and returns to the bare entrance otherwise', () => {
     expect(buildPathDestination(failed('p', 'onboarding_choice'), true, 'c1')).toBe(
-      AUTHED_LANDING_PATH,
+      BUILD_PAGE_PATH,
     );
     expect(buildPathDestination(failed(null, 'onboarding_choice'), true, 'c1')).toBe('/onboarding');
     expect(buildPathDestination(failed(null, 'create_project'), true, 'c1')).toBe('/workbench');
@@ -99,7 +101,7 @@ describe('the outcome mapping', () => {
         true,
         'c1',
       ),
-    ).toBe(AUTHED_LANDING_PATH);
+    ).toBe(BUILD_PAGE_PATH);
     expect(
       buildPathDestination(
         { outcome: 'in_progress', projectId: null, entrance: 'onboarding_choice' },
