@@ -297,6 +297,16 @@ describe('triage read-exclusion — the exhaustive read-set guard (6.11.8)', () 
             )
           ).map((r) => r.id),
       },
+      {
+        name: 'findPlanTreeRows',
+        present: m.normalAll,
+        ids: async () =>
+          (
+            await withWorkspaceServiceContext(m.fx.workspaceId, (tx) =>
+              workItemRepository.findPlanTreeRows(fx.projectId, tx),
+            )
+          ).map((r) => r.id),
+      },
     ];
 
     for (const read of reads) {

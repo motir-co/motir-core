@@ -285,6 +285,20 @@ export async function bindWorkspaceContext(
 }
 
 /**
+ * Turn Postgres's JIT compiler off for the rest of `tx`. Not a tenant binding: a
+ * planner setting, bound the same way so it dies with the transaction and does not
+ * pin an RDS Proxy session.
+ *
+ * For a read that hands Postgres a whole project's ids. The policy subquery makes the
+ * planner price such a statement far above `jit_above_cost`, so it compiles the plan
+ * before the first row: on 13,000 work items, about 0.8 s of compiling for a query
+ * that then runs in 0.4 s, repeated by every concurrent reader (MOTIR-13259).
+ */
+export async function disableJit(tx: Prisma.TransactionClient): Promise<void> {
+  await tx.$executeRaw`SELECT app_bind_local('jit', 'off')`;
+}
+
+/**
  * Run `fn` with the PROJECT narrowing lifted, on a transaction that is already
  * bound to one — then rebind it. The workspace gate is untouched throughout, so
  * this WIDENS from one project to the workspace and never past it.

@@ -1026,6 +1026,26 @@ function escapeRegexLiteral(value: string): string {
   return value.replace(/[\\^$.|?*+()[\]{}]/g, '\\$&');
 }
 
+/**
+ * What the plan-tree read selects from a work item (MOTIR-13259) — exactly the
+ * columns its skeleton row is built from, and no long text. `folderId` rides here
+ * so a filed item's placement costs no second read of the same rows.
+ */
+const PLAN_TREE_SELECT = {
+  id: true,
+  parentId: true,
+  kind: true,
+  identifier: true,
+  title: true,
+  status: true,
+  obsolescence: true,
+  subject: true,
+  folderId: true,
+} satisfies Prisma.WorkItemSelect;
+
+/** One row of {@link workItemRepository.findPlanTreeRows}. */
+export type PlanTreeRow = Pick<WorkItem, keyof typeof PLAN_TREE_SELECT>;
+
 export const workItemRepository = {
   async findById(id: string, tx?: Prisma.TransactionClient): Promise<WorkItem | null> {
     const client = tx ?? dbRead;
@@ -3065,6 +3085,24 @@ export const workItemRepository = {
         ...(filter.assigneeId !== undefined ? { assigneeId: filter.assigneeId } : {}),
       },
       orderBy: { key: 'asc' },
+    });
+  },
+
+  /**
+   * Every live work item in a project, as the PLAN-TREE read needs it
+   * (MOTIR-13259): the same set and order as `findByProjectFiltered` with no
+   * filter, and only the {@link PLAN_TREE_SELECT} columns.
+   *
+   * ⚠️ NO LONG TEXT, EVER. The planner reads the whole project here, several
+   * sessions at once, so a body in this projection costs every byte of every card
+   * per reader. With the bodies in it, 12 readers of a 13,000-item project filled
+   * the web task's CPU and expired their own transactions (P2028 → 500).
+   */
+  async findPlanTreeRows(projectId: string, tx: Prisma.TransactionClient): Promise<PlanTreeRow[]> {
+    return tx.workItem.findMany({
+      where: { projectId, archivedAt: null, triagedAt: null },
+      orderBy: { key: 'asc' },
+      select: PLAN_TREE_SELECT,
     });
   },
 
