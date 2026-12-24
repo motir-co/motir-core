@@ -98,7 +98,7 @@ import { workItemRevisionsService } from '@/lib/services/workItemRevisionsServic
 
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import { NoInitialStatusError } from '@/lib/workItems/errors';
-import { foldAppend } from '@/lib/plans/mergeModifyPatch';
+import { contestedBlockers, foldAppend } from '@/lib/plans/mergeModifyPatch';
 import {
   assertEdgeReasonsKeyed,
   foldEdgeReasons,
@@ -2110,6 +2110,37 @@ async function assertBlockedByAcyclicAtAppend(
     );
     assertBlockedByGraphAcyclic(nodes, liveById, existing);
   });
+}
+
+/**
+ * Which {@link contestedBlockers} are edges their card ALREADY has, per card
+ * (MOTIR-13444) — what `foldAppend` needs to tell a restated edge from one this
+ * plan added. An archived blocker's edge counts: approve would delete it all the
+ * same. One batched read, and only when a card's `modify`s name one ref in both
+ * lists.
+ */
+async function readCommittedContestedBlockers(
+  existing: readonly PlanItem[],
+  proposals: readonly ProposalInput[],
+  ctx: ServiceContext,
+  planProjectId: string,
+  tx: Prisma.TransactionClient,
+): Promise<Map<string, Set<string>>> {
+  const committed = new Map<string, Set<string>>();
+  const contested = contestedBlockers(existing, proposals);
+  if (contested.length === 0) return committed;
+  const edges = await withProjectNarrowingSuspended(tx, planProjectId, () =>
+    workItemLinkRepository.findBlockedByAmong(
+      contested.map((c) => c.workItemId),
+      [...new Set(contested.flatMap((c) => c.refs))],
+      ctx.workspaceId,
+      tx,
+    ),
+  );
+  for (const { fromId, toId } of edges) {
+    committed.set(fromId, (committed.get(fromId) ?? new Set()).add(toId));
+  }
+  return committed;
 }
 
 // ── ONE CORRECTION, AND A BATCH OF THEM (bug MOTIR-11225) ─────────────────────
@@ -7436,7 +7467,14 @@ export const plansService = {
           // `blockedByAdd` from another can close a cycle neither closes on its
           // own. Every other pairing on one target still throws
           // `DuplicatePlanTargetError`, before the first insert.
-          const fold = foldAppend(existing, proposals);
+          //
+          // A blocker named in both edge lists merges by whether the card already
+          // waits on it (MOTIR-13444), so those edges are read first.
+          const fold = foldAppend(
+            existing,
+            proposals,
+            await readCommittedContestedBlockers(existing, proposals, ctx, fresh.projectId, tx),
+          );
           const effectiveNodes: ProposalNode[] = [
             ...existing.map((row) => {
               const merged = fold.mergedExisting.get(row.id);
