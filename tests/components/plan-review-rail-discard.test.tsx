@@ -114,6 +114,22 @@ describe('the rail while a plan is GENERATING (MOTIR-3240)', () => {
   });
 });
 
+describe('the rail of a STOPPED plan says what finishes it (MOTIR-13457)', () => {
+  it.each([
+    [undefined, 'Resume it from its conversation'],
+    ['resume', 'Resume it from its conversation'],
+    ['reply', 'Answer or ask again in its conversation'],
+    ['discard', "Motir can't resume it. You can discard it"],
+  ] as const)('way on %s → "%s"', (stoppedWayOn, words) => {
+    renderRail({ status: 'stopped', plannedAt: null, stoppedWayOn });
+
+    expect(screen.getByText(new RegExp(words))).toBeTruthy();
+    expect(approveButton()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Discard this plan' })).toBeTruthy();
+    if (stoppedWayOn === 'reply') expect(screen.queryByText(/Resume/)).toBeNull();
+  });
+});
+
 describe('the other three statuses are unchanged (MOTIR-3240)', () => {
   it('`planned` still shows Approve + Decline, both enabled, with its own hint', () => {
     renderRail();

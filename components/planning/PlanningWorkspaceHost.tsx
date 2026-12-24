@@ -41,6 +41,7 @@ import { FollowPlannerControl } from '@/components/planning/FollowPlannerControl
 import type { ProjectRoadmapCanvasProps } from '@/components/planning/ProjectRoadmapCanvas';
 import { usePlanProgressReading } from '@/lib/hooks/usePlanProgressReading';
 import { providerLimitView } from '@/lib/planChange/providerLimitView';
+import { stoppedPlanWayOnOfThread, type StoppedPlanWayOn } from '@/lib/planChange/stoppedPlanWayOn';
 import {
   drivenFollowRequest,
   followDestination,
@@ -1194,8 +1195,15 @@ function PlanWorkspaceHost({
     !state.stalePlan?.outcome &&
     state.stalePlan?.planId === (state.review?.id ?? state.planId);
   // The plan in hand STOPPED before every card was written (Bug MOTIR-11701): the bar
-  // keeps its place, offers Discard and no Approve, and says Resume is what finishes it.
-  const planIsStopped = state.review?.status === 'stopped';
+  // keeps its place, offers Discard and no Approve, and says what finishes it (Bug
+  // MOTIR-13457) — read off the thread in hand when it is the plan's own, so the bar and the
+  // rail's failure line always agree; else as the review read it.
+  const stoppedWayOn: StoppedPlanWayOn | null =
+    state.review?.status !== 'stopped'
+      ? null
+      : state.session && state.session.id === state.review.conversation?.sessionId
+        ? stoppedPlanWayOnOfThread(state.session)
+        : (state.review.stoppedWayOn ?? 'resume');
 
   // WHAT APPROVE SAYS WHILE IT RUNS (MOTIR-5249; design Part XXV), derived ONCE and
   // handed to both doors. Running: both doors show it, and only the pressed one is the
@@ -1478,7 +1486,7 @@ function PlanWorkspaceHost({
                   staleRefused={staleRefusedAt === 'bar'}
                   approveProgress={approveProgressAt('bar')}
                   stale={planIsStale}
-                  stopped={planIsStopped}
+                  stopped={stoppedWayOn}
                 />
               </div>
             ) : null}

@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/lib/db';
 import type { ProjectContext } from '@/lib/projects';
 import { buildScope } from '@/lib/planChange/scope';
+import { SessionNotFailedError } from '@/lib/planChange/errors';
 import { PlanWalkIncompleteError } from '@/lib/plans/errors';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { makeWorkItemFixture, type WorkItemFixture } from '../../fixtures';
@@ -34,6 +35,7 @@ vi.mock('@/lib/ai/motirAiClient', async (importOriginal) => ({
 }));
 
 const { plansService } = await import('@/lib/services/plansService');
+const { planReviewService } = await import('@/lib/services/planReviewService');
 const { planDecisionService } = await import('@/lib/services/planDecisionService');
 const { approvalGatesService } = await import('@/lib/services/approvalGatesService');
 const { planChangeSessionsService } = await import('@/lib/services/planChangeSessionsService');
@@ -283,6 +285,41 @@ describe('the session and Resume (Bug MOTIR-11701)', () => {
       expect((await sessionRow(a.sessionId)).failedAt).toBeNull();
     },
   );
+
+  // Bug MOTIR-13457 — the review says what finishes the plan, and each answer is held
+  // against the door it names.
+  const wayOn = async (planId: string) =>
+    (await planReviewService.getPlanReview(planId, fx.ctx)).stoppedWayOn;
+
+  it('⚠️ the review names Resume only where Resume is accepted (MOTIR-13457)', T, async () => {
+    const failed = await attempt();
+    expect(await wayOn(failed.planId)).toBeNull();
+    await walk(failed.planId, ['Written', 'Never written'], 1);
+    await plansService.markPlanned(failed.planId, fx.ctx);
+    expect(await wayOn(failed.planId)).toBe('resume');
+
+    const returned = await attempt();
+    await walk(returned.planId, ['Written', 'Never written'], 1);
+    await plansService.markPlanned(returned.planId, fx.ctx, {
+      walkIncomplete: true,
+      walkReturned: true,
+    });
+    expect(await wayOn(returned.planId)).toBe('reply');
+    await expect(planSessionResumeService.resume(me(), returned.sessionId)).rejects.toBeInstanceOf(
+      SessionNotFailedError,
+    );
+
+    await planSessionResumeService.resume(me(), failed.sessionId);
+    expect((await planRow(failed.planId)).status).toBe('generating');
+    expect(await wayOn(failed.planId)).toBeNull();
+  });
+
+  it('a stopped plan with no conversation has neither (MOTIR-13457)', T, async () => {
+    const planId = await barePlan();
+    await walk(planId, ['Written', 'Never written'], 1);
+    await plansService.markPlanned(planId, fx.ctx);
+    expect(await wayOn(planId)).toBe('discard');
+  });
 
   it(
     '⚠️ REPLAY of cmwlyn36904nk01adfoofe26z: the owed cards are exactly MOTIR-11678 and ' +

@@ -416,6 +416,64 @@ describe('PlanningWorkspaceHost — the proposal is reviewed on the CANVAS', () 
     expect(screen.queryByTestId('plan-change-confirm-bar')).toBeNull();
   });
 
+  // Bug MOTIR-13457 — the bar of a `stopped` plan names Resume only where the thread beside
+  // it offers one.
+  it.each([
+    ['its own thread holds a resumable failure', 's1', {}, 'reply', 'Resume it to finish.'],
+    [
+      'its own thread refuses Resume and takes a message',
+      's1',
+      { resumable: false },
+      'resume',
+      'Answer or ask again in the conversation',
+    ],
+    ['its own thread holds no failure', 's1', null, 'resume', 'Answer or ask again'],
+    [
+      'its own thread has no job to resume',
+      's1',
+      { hasResumableJob: false },
+      'resume',
+      "Motir can't resume it.",
+    ],
+    ['another thread is open', 's9', null, 'resume', 'Resume it to finish.'],
+    ['another thread is open', 's9', {}, 'reply', 'Answer or ask again'],
+    ['the review does not say', 's9', null, undefined, 'Resume it to finish.'],
+  ] as const)(
+    'a STOPPED plan: %s (session %s) → %s',
+    (_name, sessionId, failure, stoppedWayOn, words) => {
+      renderHost(
+        { mode: 'replan', from: 'project' },
+        {
+          state: {
+            ...REVIEWING,
+            session: {
+              ...IDLE.session!,
+              failure: failure && {
+                failedAt: '2026-12-24T10:00:00.000Z',
+                reason: 'stopped',
+                stopPhase: null,
+                stopRef: null,
+                stopTitle: null,
+                ...failure,
+              },
+            },
+            review: {
+              ...REVIEWING.review!,
+              status: 'stopped',
+              conversation: { sessionId, hasTurns: true, targetKeys: [] },
+              stoppedWayOn,
+            },
+          },
+        },
+      );
+
+      const bar = screen.getByTestId('plan-change-confirm-bar');
+      expect(bar.getAttribute('data-plan-state')).toBe('stopped');
+      expect(bar.textContent).toContain(words);
+      expect(within(bar).queryByRole('button', { name: /Approve/ })).toBeNull();
+    },
+  );
+
   it("hands the proposal to the PLAN PAGE'S OWN views and raises the confirm-to-persist gate", () => {
     renderHost({ mode: 'replan', from: 'project' }, { state: REVIEWING });
 

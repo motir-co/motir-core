@@ -448,7 +448,11 @@
       "fixing": "Corrigiendo"
     },
     "status_stopped": "Detenido",
-    "stoppedHint": "Este plan se detuvo antes de que se escribieran todos los elementos. Reanúdalo desde su conversación para terminarlo, o descártalo: nada cambia en tu backlog."
+    "stoppedHint": "Este plan se detuvo antes de que se escribieran todos los elementos. Reanúdalo desde su conversación para terminarlo, o descártalo: nada cambia en tu backlog.",
+    "stoppedHintReply": "Este plan se detuvo antes de que se escribieran todos los elementos. Responde o vuelve a pedirlo en su conversación para terminarlo, o descártalo: nada cambia en tu backlog.",
+    "stoppedHintDiscard": "Este plan se detuvo antes de que se escribieran todos los elementos. Motir no puede reanudarlo. Puedes descartarlo: nada cambia en tu backlog.",
+    "stoppedBarReply": "Este plan se detuvo antes de que se escribieran todos los elementos. Responde o vuelve a pedirlo en la conversación para terminarlo.",
+    "stoppedBarDiscard": "Este plan se detuvo antes de que se escribieran todos los elementos. Motir no puede reanudarlo."
   },
   "projectAccess": {
     "noAccessTitle": "No tienes acceso a este proyecto",

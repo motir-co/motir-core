@@ -448,7 +448,11 @@
       "fixing": "Wordt hersteld"
     },
     "status_stopped": "Gestopt",
-    "stoppedHint": "Dit plan is gestopt voordat alle items waren geschreven. Hervat het vanuit het gesprek om het af te maken, of verwerp het — er verandert niets in je backlog."
+    "stoppedHint": "Dit plan is gestopt voordat alle items waren geschreven. Hervat het vanuit het gesprek om het af te maken, of verwerp het — er verandert niets in je backlog.",
+    "stoppedHintReply": "Dit plan is gestopt voordat alle items waren geschreven. Antwoord of vraag het opnieuw in het gesprek om het af te maken, of verwerp het — er verandert niets in je backlog.",
+    "stoppedHintDiscard": "Dit plan is gestopt voordat alle items waren geschreven. Motir kan het niet hervatten. Je kunt het verwerpen — er verandert niets in je backlog.",
+    "stoppedBarReply": "Dit plan is gestopt voordat alle items waren geschreven. Antwoord of vraag het opnieuw in het gesprek om het af te maken.",
+    "stoppedBarDiscard": "Dit plan is gestopt voordat alle items waren geschreven. Motir kan het niet hervatten."
   },
   "projectAccess": {
     "noAccessTitle": "Je hebt geen toegang tot dit project",

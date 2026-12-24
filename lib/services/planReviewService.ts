@@ -47,6 +47,7 @@ import {
 import { workflowsService } from '@/lib/services/workflowsService';
 import { resolveWorkItemRefSummaries } from '@/lib/workItems/resolveWorkItemRefs';
 import { parseWorkItemTokenIds } from '@/lib/mentions/workItemRefs';
+import { stoppedPlanWayOn } from '@/lib/planChange/stoppedPlanWayOn';
 import { planStatusChangeOf } from '@/lib/plans/planStatusRow';
 import { planTargetLockRepository } from '@/lib/repositories/planTargetLockRepository';
 import type { WorkflowStatusDto } from '@/lib/dto/workflows';
@@ -1203,36 +1204,55 @@ export const planReviewService = {
     // and every `withWorkspaceServiceContext` is a BEGIN, an `app_bind_local` and a COMMIT around its
     // statements: three round trips of overhead apiece, paid on every tick of the poll. None of them
     // reads what another wrote, so they share the one.
-    const { revisions, lastActivityAt, inFlightSteps, inFlightDrafts, conversation, narration } =
-      await withWorkspaceServiceContext(ctx.workspaceId, async (tx) => {
-        const trail = await planRevisionRepository.listByPlan(planId, tx);
-        const row = await planRepository.findById(planId, ctx.workspaceId, tx);
-        const steps =
-          plan.status === 'generating' ? await planStepRepository.listByPlan(planId, tx) : [];
-        const conversation = await readPlanConversation(planId, tx);
-        const sessions = await planNarrationRepository.listSessionsByPlan(planId, tx);
-        const rows = await planNarrationRepository.listLatestByPlan(
-          planId,
-          PLAN_NARRATION_READ_WINDOW,
-          tx,
-        );
-        const entries = rows.map(toPlanNarrationDto);
-        const narration: PlanNarrationReadDto = {
-          sessions: sessions.map(toPlanNarrationSessionDto),
-          entries,
-          earlierCount: earlierCountOf(entries),
-        };
-        return {
-          revisions: trail,
-          lastActivityAt: (row?.lastActivityAt ?? new Date(plan.createdAt)).toISOString(),
-          inFlightSteps: steps.map(toPlanStepDto),
-          // The in-flight cards (MOTIR-11199), off the SAME generating-gated rows:
-          // no extra query, and `[]` whenever the plan is not being written.
-          inFlightDrafts: inFlightDraftsOf(steps),
-          conversation,
-          narration,
-        };
-      });
+    const {
+      revisions,
+      lastActivityAt,
+      inFlightSteps,
+      inFlightDrafts,
+      conversation,
+      stoppedWayOn,
+      narration,
+    } = await withWorkspaceServiceContext(ctx.workspaceId, async (tx) => {
+      const trail = await planRevisionRepository.listByPlan(planId, tx);
+      const row = await planRepository.findById(planId, ctx.workspaceId, tx);
+      const steps =
+        plan.status === 'generating' ? await planStepRepository.listByPlan(planId, tx) : [];
+      const conversation = await readPlanConversation(planId, tx);
+      // Off the row just read, not the DTO above: a Resume landing between the two
+      // reads would pair one's status with the other's session.
+      const stoppedWayOn =
+        row?.status === 'stopped'
+          ? stoppedPlanWayOn(
+              row,
+              row.sessionId
+                ? await planChangeSessionRepository.findById(row.sessionId, ctx.workspaceId, tx)
+                : null,
+            )
+          : null;
+      const sessions = await planNarrationRepository.listSessionsByPlan(planId, tx);
+      const rows = await planNarrationRepository.listLatestByPlan(
+        planId,
+        PLAN_NARRATION_READ_WINDOW,
+        tx,
+      );
+      const entries = rows.map(toPlanNarrationDto);
+      const narration: PlanNarrationReadDto = {
+        sessions: sessions.map(toPlanNarrationSessionDto),
+        entries,
+        earlierCount: earlierCountOf(entries),
+      };
+      return {
+        revisions: trail,
+        lastActivityAt: (row?.lastActivityAt ?? new Date(plan.createdAt)).toISOString(),
+        inFlightSteps: steps.map(toPlanStepDto),
+        // The in-flight cards (MOTIR-11199), off the SAME generating-gated rows:
+        // no extra query, and `[]` whenever the plan is not being written.
+        inFlightDrafts: inFlightDraftsOf(steps),
+        conversation,
+        stoppedWayOn,
+        narration,
+      };
+    });
 
     // ── THE REVISION, read off the SAME trail (Subtask MOTIR-3601) ────────────
     // The lease IS a `revision_started` with no `revision_ended` after it, inside
@@ -2510,6 +2530,7 @@ export const planReviewService = {
       progress,
       gate,
       conversation,
+      stoppedWayOn,
       narration,
       history,
       versions,

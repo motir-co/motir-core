@@ -448,7 +448,11 @@
       "fixing": "In correzione"
     },
     "status_stopped": "Interrotto",
-    "stoppedHint": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Riprendilo dalla sua conversazione per completarlo, oppure scartalo: nel tuo backlog non cambia nulla."
+    "stoppedHint": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Riprendilo dalla sua conversazione per completarlo, oppure scartalo: nel tuo backlog non cambia nulla.",
+    "stoppedHintReply": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Rispondi o chiedi di nuovo nella sua conversazione per completarlo, oppure scartalo: nel tuo backlog non cambia nulla.",
+    "stoppedHintDiscard": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Motir non può riprenderlo. Puoi scartarlo: nel tuo backlog non cambia nulla.",
+    "stoppedBarReply": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Rispondi o chiedi di nuovo nella conversazione per completarlo.",
+    "stoppedBarDiscard": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Motir non può riprenderlo."
   },
   "projectAccess": {
     "noAccessTitle": "Non hai accesso a questo progetto",

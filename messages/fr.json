@@ -448,7 +448,11 @@
       "fixing": "Correction"
     },
     "status_stopped": "Arrêté",
-    "stoppedHint": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Reprenez-le depuis sa conversation pour le terminer, ou abandonnez-le — rien ne change dans votre backlog."
+    "stoppedHint": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Reprenez-le depuis sa conversation pour le terminer, ou abandonnez-le — rien ne change dans votre backlog.",
+    "stoppedHintReply": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Répondez ou écrivez de nouveau dans sa conversation pour le terminer, ou abandonnez-le — rien ne change dans votre backlog.",
+    "stoppedHintDiscard": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Motir ne peut pas le reprendre. Vous pouvez l’abandonner — rien ne change dans votre backlog.",
+    "stoppedBarReply": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Répondez ou écrivez de nouveau dans la conversation pour le terminer.",
+    "stoppedBarDiscard": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Motir ne peut pas le reprendre."
   },
   "projectAccess": {
     "noAccessTitle": "Vous n’avez pas accès à ce projet",

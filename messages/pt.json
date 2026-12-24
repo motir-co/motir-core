@@ -448,7 +448,11 @@
       "fixing": "Corrigindo"
     },
     "status_stopped": "Interrompido",
-    "stoppedHint": "Este plano foi interrompido antes de todos os itens serem escritos. Retome-o a partir da conversa para concluí-lo ou descarte-o — nada muda no seu backlog."
+    "stoppedHint": "Este plano foi interrompido antes de todos os itens serem escritos. Retome-o a partir da conversa para concluí-lo ou descarte-o — nada muda no seu backlog.",
+    "stoppedHintReply": "Este plano foi interrompido antes de cada item ser escrito. Responda ou peça de novo na conversa para concluí-lo ou descarte-o — nada muda no seu backlog.",
+    "stoppedHintDiscard": "Este plano foi interrompido antes de cada item ser escrito. O Motir não pode retomá-lo. Você pode descartá-lo — nada muda no seu backlog.",
+    "stoppedBarReply": "Este plano foi interrompido antes de cada item ser escrito. Responda ou peça de novo na conversa para concluí-lo.",
+    "stoppedBarDiscard": "Este plano foi interrompido antes de cada item ser escrito. O Motir não pode retomá-lo."
   },
   "projectAccess": {
     "noAccessTitle": "Você não tem acesso a este projeto",
