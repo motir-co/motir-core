@@ -152,7 +152,9 @@ const REMEDY =
   'Use `page.getByRole(<role>, { name })` — the accessibility tree excludes the streamed and ' +
   'outgoing copies, which is the whole of why this class cannot touch it. Where the node carries ' +
   'no role, scope to the LIVE subtree instead (a dialog, a named region, `page.getByRole("main")`). ' +
-  '`.first()` / `.nth()` / `.last()` also resolve to one element and are exempt by name.\n\n' +
+  '`.first()` / `.nth()` / `.last()` also resolve to one element and are exempt by name. ' +
+  'Rewriting the site as `page.locator("[data-…]")` changes nothing: a CSS selector matches the ' +
+  'hidden copy too, and is ruled the same way (MOTIR-13432).\n\n' +
   '⚠️ IF YOUR ASSERTION IS A `toHaveCount`, THIS GUARD IS NOT ABOUT YOU AND SHOULD NOT HAVE ' +
   'FIRED — the matcher resolves the whole match set rather than asking for one element, so strict ' +
   'mode has nothing to violate, and MOTIR-5186 made the scanner exempt it. Scoping an absence ' +
@@ -269,6 +271,18 @@ describe('the guard BITES — demonstrated against the real scanner, not assumed
           "await expect(page.getByText('an absence nobody should convert')).toHaveCount(0);",
           "await expect(page.getByTestId('motir-5186-msg'), 'with a message').toHaveCount(2);",
           "await expect(page.getByTestId('motir-5186-chain').getByText('inner')).toHaveCount(0);",
+          // MOTIR-13432 — `page.locator(…)`. The first is the shape that threw in
+          // CI while this guard stayed green; the next two leave the document root
+          // behind, so each can double.
+          "await expect(page.locator('[data-motir-13432]').filter({ hasText: 'x' })).toBeVisible();",
+          "await expect(page.locator('body').getByText('motir-13432 inner')).toBeVisible();",
+          "await expect(page.locator('body > div')).toBeVisible();",
+          // …and the four that cannot: the root itself, narrowed or not, and the
+          // two exemptions every arm shares.
+          "await expect(page.locator('html')).toHaveAttribute('lang', 'en');",
+          "await page.locator('body[data-motir-13432]').filter({ hasText: 'x' }).click();",
+          "await page.locator('.motir-13432-first').first().click();",
+          "await expect(page.locator('.motir-13432-count')).toHaveCount(0);",
           '',
         ].join('\n'),
       );
@@ -285,7 +299,13 @@ describe('the guard BITES — demonstrated against the real scanner, not assumed
         isProbe(r.file),
       );
 
-      expect(caught.map((r) => r.method).sort()).toEqual(['getByTestId', 'getByText']);
+      expect(caught.map((r) => `${r.method} ${r.arg}`).sort()).toEqual([
+        "getByTestId 'motir-5037-probe'",
+        "getByText 'a locator nobody should write'",
+        "locator '[data-motir-13432]'",
+        "locator 'body > div'",
+        "locator 'body'",
+      ]);
       // …and the alert arm fires on the same probe, independently of the list.
       expect(
         pageRootedAlertCounts(sabotaged.alertAudit.rows).filter((r) => isProbe(r.file)),
@@ -301,10 +321,17 @@ describe('the guard BITES — demonstrated against the real scanner, not assumed
         (r) => isProbe(r.file) && r.exempt === '.toHaveCount()',
       );
       expect(probeCounts.map((r) => r.arg).sort()).toEqual([
+        "'.motir-13432-count'",
         "'an absence nobody should convert'",
         "'motir-5186-chain'",
         "'motir-5186-msg'",
       ]);
+      // MOTIR-13432 — the same positive check for the document root: seen, and
+      // exempt for that reason rather than dropped.
+      const probeRoots = sabotaged.rows.filter(
+        (r) => isProbe(r.file) && r.exempt === 'document root',
+      );
+      expect(probeRoots.map((r) => r.arg).sort()).toEqual(["'body[data-motir-13432]'", "'html'"]);
 
       // GREEN again the moment it is gone — the other half of the demonstration,
       // and the half that proves the red was the probe rather than the weather.

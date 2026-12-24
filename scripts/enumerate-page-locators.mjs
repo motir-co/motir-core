@@ -46,8 +46,38 @@ import { dirname } from 'node:path';
  *  ⚠️ `getByPlaceholder` is here and MOTIR-5035 did not originally name it. A
  *  placeholder is an accessible name of last resort, so the locator is page-level
  *  and strict in exactly the way the other three are — 63 sites the card's own
- *  predicate would have missed. Name the aliases, and let the union win. */
-const METHODS = ['getByTestId', 'getByText', 'getByLabel', 'getByPlaceholder'];
+ *  predicate would have missed. Name the aliases, and let the union win.
+ *
+ *  ⚠️ `locator` is the FIFTH arm, and the family is no longer only `getBy*`
+ *  (MOTIR-13432). A CSS selector matches React's hidden copy exactly as a test id
+ *  does: `page.locator('[data-review-to-run]').filter({ hasText })` threw on the
+ *  live row and its `S:0` copy (MOTIR-13430) while this list stayed silent. */
+const METHODS = ['getByTestId', 'getByText', 'getByLabel', 'getByPlaceholder', 'locator'];
+
+/** The FIFTH exemption: a selector for the document's own root. A document holds
+ *  one `<html>` and one `<body>`, and React streams its copies INSIDE the body, so
+ *  neither can resolve to two elements. Attributes, classes and an id on that one
+ *  element change nothing; a combinator (`body > div`) selects something else and
+ *  is ruled like any other selector. */
+const DOCUMENT_ROOT = /^(['"`])(?:html|body)(?:[.#][\w-]+|\[[^\]]*\])*\1$/;
+
+/** A chain that leaves the root behind. `page.locator('body').getByText(X)`
+ *  resolves X, which doubles as it would from `page`, and `.or()` can add a second
+ *  match. `.filter()` and `.and()` only narrow, so they stay on the one element. */
+const NARROWS = /^\s*\.\s*(?:filter|and)\s*\(/;
+const DESCENDS = /^\s*\.\s*(?:getBy[A-Z]\w*|locator|or)\s*\(/;
+
+/** Is this call the document root itself, still the root at the end of its chain? */
+function isDocumentRoot(method, arg, tail) {
+  if (method !== 'locator' || arg === null || !DOCUMENT_ROOT.test(arg)) return false;
+  let rest = tail;
+  while (NARROWS.test(rest)) {
+    const end = endOfCall(rest, rest.indexOf('('));
+    if (end === -1) return false;
+    rest = rest.slice(end);
+  }
+  return !DESCENDS.test(rest);
+}
 
 /** `.first()` / `.nth()` / `.last()` resolve to ONE element, so strict mode
  *  cannot fire on them. They are ENUMERATED and marked exempt rather than
@@ -246,7 +276,7 @@ for (const file of files) {
   const lines = src.split('\n');
 
   lines.forEach((line, i) => {
-    // The non-role family.
+    // The non-role family: the `getBy*` four and `page.locator(…)`.
     for (const method of METHODS) {
       const needle = `page.${method}(`;
       let from = 0;
@@ -278,7 +308,9 @@ for (const file of files) {
           ? `.${resolver}()`
           : endsInCountAssertion(tail)
             ? '.toHaveCount()'
-            : null;
+            : isDocumentRoot(method, arg, tail)
+              ? 'document root'
+              : null;
 
         const key = `${file}::${method}::${arg ?? '<multiline>'}`;
         const n = (seen.get(key) ?? 0) + 1;
@@ -299,8 +331,8 @@ for (const file of files) {
       }
     }
 
-    // The FOURTH member of the family, different in mechanism and identical in
-    // shape: Radix's `Toast.Provider` keeps an empty `role="alert"` live region
+    // The ALERT arm, different in mechanism and identical in shape to the family
+    // above: Radix's `Toast.Provider` keeps an empty `role="alert"` live region
     // mounted for the life of the authed shell, so a PAGE-LEVEL
     // `toHaveCount(0)` against it can never pass.
     let from = 0;
@@ -363,6 +395,9 @@ const inventory = {
     'of 1189 ruled rows (14.2%, 78 files) out of the ruled set at faeb26e61;',
     '`totals.ruled` and `byMethod.*.ruled` drop by exactly that and `totals.rows`',
     'is unchanged, because an exempt row is enumerated rather than dropped.',
+    '⚠️ `page.locator(…)` JOINED AS THE FIFTH ARM ON 2026-12-24 (MOTIR-13432),',
+    'so counts taken before that date cover four arms and are not comparable. A',
+    'selector for the document root (`html`, `body`) is `exempt: "document root"`.',
   ].join(' '),
   remedy:
     "getByRole(<role>, { name }) — the accessibility tree excludes the streamed and outgoing copies. Where the node carries no role, scope to a live subtree instead (a dialog, a named region, page.getByRole('main')).",
