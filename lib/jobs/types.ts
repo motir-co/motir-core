@@ -869,6 +869,10 @@ export interface JobEventDataMap {
    *  `grace` serverless or Fly application whose `stopsAt` has passed, one step
    *  per application. Cross-tenant by design. */
   'system.hosting-application-grace-stop': SystemScheduledData;
+  /** The expiry sweep of directly built apps (Story MOTIR-8365 · MOTIR-13397) — takes down
+   *  each app whose build record's expiry has passed, one step per record. Cross-tenant by
+   *  design. */
+  'system.direct-build-expiry-sweep': SystemScheduledData;
   /** The grace-window reminder sweep (Story MOTIR-9800 · MOTIR-12136) —
    *  enqueues the 7-day and 1-day notice of each `grace` application whose
    *  `stopsAt` is that close. Cross-tenant by design. */

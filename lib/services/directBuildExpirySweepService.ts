@@ -1,0 +1,200 @@
+import { motirOwnedOrgLogins } from '@/lib/ciMetering/ownedOrgs';
+import type { BuildRecordDTO } from '@/lib/dto/buildRecord';
+import { revokeGatewayAppKey } from '@/lib/gateway/appKeyClient';
+import { isMotirHostedOwner } from '@/lib/git/hostOwnership';
+import { archiveMotirRepository } from '@/lib/github/repoArchive';
+import type { ProjectRepoWithRealized } from '@/lib/mappers/projectRepoMappers';
+import { canTransition } from '@/lib/projectRepos/transitions';
+import { isOrganizationSeedSource } from '@/lib/projectRepos/vocabulary';
+import { githubInstallationRepository } from '@/lib/repositories/githubInstallationRepository';
+import {
+  hostedApplicationRepository,
+  type HostedApplicationTeardown,
+} from '@/lib/repositories/hostedApplicationRepository';
+import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
+import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
+import { buildDirectlyExpiryService } from '@/lib/services/buildDirectlyExpiryService';
+import { buildRecordService } from '@/lib/services/buildRecordService';
+import { productionTeardownService } from '@/lib/services/productionTeardownService';
+import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
+
+// THE EXPIRY SWEEP (Story MOTIR-8365 · MOTIR-13397): it takes down each directly built app
+// whose expiry has passed, in one fixed order:
+//
+//   1. revoke the app's gateway key, so it can spend nothing more;
+//   2. destroy the running release and mark the application no longer served;
+//   3. archive the repository Motir created and mark its row released;
+//   4. mark the build record expired.
+//
+// Every step reads the state it acts on, so a release cut off anywhere is finished by the
+// next fire with nothing done twice; the record leaves the due set only at step 4.
+//
+// ⚠️ THE ADDRESS IS KEPT. Nothing here clears `productionAddress` or the slug: the host still
+// resolves to this application, which is how the address can say the app has expired.
+//
+// ⚠️ THE ONLY QUESTION ASKED IS WHETHER THE RECORD'S EXPIRY HAS PASSED. Not the project's
+// kind, not the hosting use case, not how long a lifetime is.
+
+/** One due record. The workspace travels beside the id: the record's DTO drops it, and every
+ *  read and write of a record needs it bound. */
+export interface DueBuildRecord {
+  recordId: string;
+  workspaceId: string;
+}
+
+export type ReleaseOutcome =
+  | 'released'
+  /** The builder pays now, so the expiry was lifted instead. */
+  | 'lifted'
+  /** Someone else finished it, or a new launch gave the record a later expiry. */
+  | 'not_due'
+  /** A takeover is moving the application; its own flow ends that. */
+  | 'in_takeover';
+
+/** The states in which a takeover owns the application and nothing here touches it. */
+const TAKEOVER_STATES: readonly string[] = ['handing_over', 'grace'];
+
+interface Target {
+  repository: ProjectRepoWithRealized | null;
+  application: HostedApplicationTeardown | null;
+}
+
+async function readTarget(record: BuildRecordDTO, workspaceId: string): Promise<Target> {
+  const { repositoryId } = record;
+  if (repositoryId === null) return { repository: null, application: null };
+  return withWorkspaceServiceContext(workspaceId, async (tx) => ({
+    repository: await projectRepoRepository.findById(repositoryId, workspaceId, tx),
+    application: await hostedApplicationRepository.findTeardownByProjectRepository(
+      repositoryId,
+      tx,
+    ),
+  }));
+}
+
+/** Step 2. Only a `live` application is Motir's to destroy: one handed over already may be
+ *  running in the organisation's own account. */
+async function stopServing(
+  application: HostedApplicationTeardown | null,
+  workspaceId: string,
+  now: Date,
+): Promise<void> {
+  if (application?.state !== 'live') return;
+  await productionTeardownService.removeProductionApp(application, workspaceId);
+  await withWorkspaceServiceContext(workspaceId, (tx) =>
+    hostedApplicationRepository.setStateIfIn(
+      application.id,
+      ['live'],
+      'handed_over',
+      { handedOverAt: now },
+      tx,
+    ),
+  );
+}
+
+/** GitHub's own id for the installation a mirror row names (MOTIR-10062). */
+async function hostInstallationId(installationRowId: string): Promise<string> {
+  const ids = await withSystemContext((tx) =>
+    githubInstallationRepository.findHostInstallationIdsByIds([installationRowId], tx),
+  );
+  const id = ids.get(installationRowId);
+  if (!id) {
+    throw new Error('the GitHub installation this repository lives in is no longer on record');
+  }
+  return id;
+}
+
+/**
+ * Step 3. A row the organisation brought, one never realised on GitHub, one in any state but
+ * `created` and one whose repository has left Motir's org hold nothing of Motir's to archive.
+ */
+async function archiveRepository(
+  repository: ProjectRepoWithRealized | null,
+  workspaceId: string,
+): Promise<void> {
+  const mirror = repository?.githubRepo;
+  if (!repository || !mirror) return;
+  if (isOrganizationSeedSource(repository.seedSource)) return;
+  if (!canTransition(repository.state, 'released')) return;
+  if (!isMotirHostedOwner(mirror.owner, await motirOwnedOrgLogins())) return;
+
+  await archiveMotirRepository({
+    installationId: await hostInstallationId(mirror.installationId),
+    owner: mirror.owner,
+    repo: mirror.name,
+  });
+  await withWorkspaceServiceContext(workspaceId, async (tx) => {
+    const current = await projectRepoRepository.findById(repository.id, workspaceId, tx);
+    if (!current || !canTransition(current.state, 'released')) return;
+    await projectRepoRepository.update(current.id, { state: 'released' }, tx);
+  });
+}
+
+/** At most one page of due records per workspace: what a fire releases leaves the due set. */
+async function listDue(now: Date = new Date()): Promise<DueBuildRecord[]> {
+  const workspaceIds = await withSystemContext((tx) => workspaceRepository.listIds(tx));
+  const due: DueBuildRecord[] = [];
+  for (const workspaceId of workspaceIds) {
+    const records = await buildRecordService.listDueForExpiry(now, { workspaceId });
+    due.push(...records.map(({ id }) => ({ recordId: id, workspaceId })));
+  }
+  return due;
+}
+
+/** Release one due record's app. Throws when a step fails; the record then stays due. */
+async function releaseOne(due: DueBuildRecord, now: Date = new Date()): Promise<ReleaseOutcome> {
+  const { recordId, workspaceId } = due;
+  const scope = { workspaceId };
+  // The standing first: it is also what catches a plan stored since the expiry was written.
+  const { record } = await buildDirectlyExpiryService.reapplyExpiryForStanding(
+    recordId,
+    scope,
+    now,
+  );
+  if (record.expiresAt === null) return 'lifted';
+  if (record.expiredAt !== null || record.expiresAt > now) return 'not_due';
+
+  const { repository, application } = await readTarget(record, workspaceId);
+  if (application && TAKEOVER_STATES.includes(application.state)) return 'in_takeover';
+
+  if (record.gatewayKeyRef !== null) await revokeGatewayAppKey(record.gatewayKeyRef);
+  await stopServing(application, workspaceId, now);
+  await archiveRepository(repository, workspaceId);
+  const { moved } = await buildRecordService.markExpired(recordId, now, scope);
+  return moved ? 'released' : 'not_due';
+}
+
+/** What a failed release logs and answers: one record's failure never ends the run. */
+async function tryReleaseOne(
+  due: DueBuildRecord,
+  now: Date = new Date(),
+): Promise<{ outcome: ReleaseOutcome | 'failed' }> {
+  try {
+    return { outcome: await releaseOne(due, now) };
+  } catch (err) {
+    console.error('[directBuildExpirySweep] a release failed; the next sweep retries it', {
+      recordId: due.recordId,
+      detail: err instanceof Error ? err.name : 'unknown',
+    });
+    return { outcome: 'failed' };
+  }
+}
+
+export interface ExpirySweepResult {
+  selected: number;
+  released: number;
+  failed: number;
+}
+
+/** One whole pass, for a caller that is not the job engine. */
+async function sweep(options: { now?: Date } = {}): Promise<ExpirySweepResult> {
+  const now = options.now ?? new Date();
+  const due = await listDue(now);
+  const result: ExpirySweepResult = { selected: due.length, released: 0, failed: 0 };
+  for (const record of due) {
+    const { outcome } = await tryReleaseOne(record, now);
+    if (outcome === 'released' || outcome === 'failed') result[outcome] += 1;
+  }
+  return result;
+}
+
+export const directBuildExpirySweepService = { listDue, releaseOne, tryReleaseOne, sweep };
