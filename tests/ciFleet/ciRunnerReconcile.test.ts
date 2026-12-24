@@ -16,11 +16,8 @@ import {
   coverPartitions,
 } from '@/lib/services/ciRunnerReconcileService';
 import { ciRunnerAdmissionService } from '@/lib/services/ciRunnerAdmissionService';
-import {
-  fleetQueueClient,
-  MAX_RECENT_RUN_PAGES,
-  RECENT_RUNS_WINDOW_MS,
-} from '@/lib/github/fleetQueue';
+import { MAX_RECENT_RUN_PAGES, RECENT_RUNS_WINDOW_MS } from '@/lib/github/activeRuns';
+import { fleetQueueClient } from '@/lib/github/fleetQueue';
 import {
   MOTIR_ARM64_RUNNER_LABEL,
   MOTIR_ON_DEMAND_RUNNER_LABEL,
@@ -1068,7 +1065,7 @@ describe('a run GitHub’s status filter leaves out (MOTIR-13374)', () => {
 
   it('keeps every run that has not finished, by the run’s own status', async () => {
     stubRunPages([
-      ['requested', 'waiting', 'pending', 'queued', 'in_progress', 'completed'].map(
+      ['requested', 'pending', 'waiting', 'queued', 'in_progress', 'completed'].map(
         (status, i) => ({ id: i + 1, status, created_at: OLD }),
       ),
     ]);

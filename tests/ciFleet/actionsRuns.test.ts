@@ -43,20 +43,71 @@ afterEach(() => {
 });
 
 describe('actionsRunsClient.listActiveRuns', () => {
-  it('asks for in_progress AND queued runs, and returns both', async () => {
-    fetchMock.mockResolvedValueOnce(runs(1, 2)).mockResolvedValueOnce(runs(3));
+  /** Answers each runs-list read by its `status` (or its page), as GitHub does. */
+  function listing(lists: Record<string, { id: number; status: string }[]>): void {
+    fetchMock.mockImplementation(async (input: string) => {
+      const params = new URL(input).searchParams;
+      const rows = lists[params.get('status') ?? `page ${params.get('page')}`] ?? [];
+      return new Response(JSON.stringify({ workflow_runs: rows }), { status: 200 });
+    });
+  }
 
-    const active = await actionsRunsClient.listActiveRuns(REPO);
+  it('asks for queued and in_progress runs and the recent ones unfiltered, each run once', async () => {
+    listing({
+      queued: [{ id: 3, status: 'queued' }],
+      in_progress: [
+        { id: 1, status: 'in_progress' },
+        { id: 2, status: 'in_progress' },
+      ],
+      'page 1': [
+        { id: 3, status: 'queued' },
+        { id: 2, status: 'in_progress' },
+      ],
+    });
 
-    expect(active.map((r) => r.id)).toEqual([1, 2, 3]);
-    const urls = fetchMock.mock.calls.map(([url]) => String(url));
-    expect(urls).toEqual([
-      'https://api.github.com/repos/motir-projects/acme-web/actions/runs?status=in_progress&per_page=100',
-      'https://api.github.com/repos/motir-projects/acme-web/actions/runs?status=queued&per_page=100',
+    expect(await actionsRunsClient.listActiveRuns(REPO)).toEqual([3, 1, 2]);
+
+    const runsUrl = 'https://api.github.com/repos/motir-projects/acme-web/actions/runs';
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      `${runsUrl}?status=queued&per_page=100`,
+      `${runsUrl}?status=in_progress&per_page=100`,
+      `${runsUrl}?page=1&per_page=100`,
     ]);
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(init.method).toBe('GET');
     expect((init.headers as Record<string, string>)['authorization']).toBe('Bearer ghs_test');
+  });
+
+  it('finds the active runs GitHub’s status filter leaves out, and only those (MOTIR-13380)', async () => {
+    listing({
+      'page 1': ['in_progress', 'queued', 'pending', 'completed'].map((status, i) => ({
+        id: i + 1,
+        status,
+      })),
+    });
+    expect(await actionsRunsClient.listActiveRuns(REPO)).toEqual([2, 1]);
+  });
+
+  it('reads the recent runs no further back than a day before `now`', async () => {
+    const now = new Date('2026-12-24T12:00:00Z');
+    const page = (created_at: string) =>
+      Array.from({ length: 100 }, (_, i) => ({ id: i, status: 'completed', created_at }));
+    listing({
+      'page 1': page('2026-12-24T11:00:00Z'),
+      'page 2': page('2026-12-23T11:00:00Z'),
+      'page 3': [{ id: 999, status: 'queued' }],
+    });
+    expect(await actionsRunsClient.listActiveRuns(REPO, now)).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('raises the typed error when only the unfiltered list is refused', async () => {
+    fetchMock.mockImplementation(async (input: string) =>
+      input.includes('?page=') ? new Response('{}', { status: 502 }) : runs(1),
+    );
+    const err = await actionsRunsClient.listActiveRuns(REPO).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ActionsRunsError);
+    expect((err as ActionsRunsError).status).toBe(502);
   });
 
   it('answers an empty list for a repository that is gone (404)', async () => {

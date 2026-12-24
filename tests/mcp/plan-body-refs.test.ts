@@ -213,6 +213,99 @@ describe('update_plan_item — the DEEPEN door', () => {
   });
 });
 
+// Bug MOTIR-13382 — a well-formed link whose id is a typo of a proposal is still
+// refused, naming the proposal it was meant to be.
+describe('a mistyped `planItem:` id names the proposal it was meant to be', () => {
+  const typoOf = (id: string) => `${id.slice(0, -1)}${id.endsWith('x') ? 'y' : 'x'}`;
+
+  async function setup() {
+    const fx = await makeWorkItemFixture();
+    const client = await connectClient(fx.ctx);
+    const planId = await openPlan(client, fx);
+    const sibling = await appendSibling(client, planId);
+    const target = await createTestWorkItem(fx, { title: 'A committed leaf', kind: 'task' });
+    const appended = await call(client, ADD_PLAN_ITEMS_TOOL_NAME, {
+      planId,
+      proposals: [
+        { op: 'add', proposedFields: { title: 'The linker', kind: 'task' } },
+        { op: 'modify', workItemId: target.id, patch: { priority: 'low' } },
+      ],
+    });
+    const [linker, modify] = ids(appended);
+    return { client, planId, sibling, linker: linker!, modify: modify! };
+  }
+
+  it('update_plan_item refuses it with the id and title, on a plain body and on `sections`, and stores nothing', async () => {
+    const { client, planId, sibling, linker } = await setup();
+    const link = `[the sibling](motir-ref:planItem:${typoOf(sibling)})`;
+    for (const body of [
+      { descriptionMd: `Needs ${link}.` },
+      {
+        sections: {
+          framing: 'The linker needs the sibling.',
+          contextRefs: [{ ref: link, why: 'it owns the sweep' }],
+          scopeBoundary: 'Stops at the sibling.',
+          acceptanceCriteria: ['The linker runs after the sibling.'],
+        },
+      },
+    ]) {
+      const result = await call(client, UPDATE_PLAN_ITEM_TOOL_NAME, {
+        planId,
+        planItemId: linker,
+        ...body,
+      });
+      expect(result.isError).toBe(true);
+      expect(text(result)).toContain(
+        `\`planItem:${typoOf(sibling)}\` (did you mean \`planItem:${sibling}\` («The sibling»)?)`,
+      );
+    }
+    const row = await adminDb.planItem.findUniqueOrThrow({ where: { id: linker } });
+    expect((row.proposedFields as { descriptionMd?: string }).descriptionMd).toBeUndefined();
+    await client.close();
+  });
+
+  it('update_plan_item keeps the plain refusal when no proposal is near', async () => {
+    const { client, planId, linker } = await setup();
+    const result = await call(client, UPDATE_PLAN_ITEM_TOOL_NAME, {
+      planId,
+      planItemId: linker,
+      descriptionMd: 'Needs [gone](motir-ref:planItem:pi_does_not_exist).',
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain(
+      'links `planItem:pi_does_not_exist`, which names no proposal in this plan',
+    );
+    expect(text(result)).not.toContain('did you mean');
+    await client.close();
+  });
+
+  it('the append and the correction, of an `add` and of a `modify`, name it too', async () => {
+    const { client, planId, sibling, linker, modify } = await setup();
+    const descriptionMd = `Needs [the sibling](motir-ref:planItem:${typoOf(sibling)}).`;
+    const results = [
+      await call(client, ADD_PLAN_ITEMS_TOOL_NAME, {
+        planId,
+        proposals: [{ op: 'add', proposedFields: { title: 'New', kind: 'task', descriptionMd } }],
+      }),
+      await call(client, UPDATE_PLAN_PROPOSAL_TOOL_NAME, {
+        planId,
+        planItemId: linker,
+        descriptionMd,
+      }),
+      await call(client, UPDATE_PLAN_PROPOSAL_TOOL_NAME, {
+        planId,
+        planItemId: modify,
+        patch: { descriptionMd },
+      }),
+    ];
+    for (const result of results) {
+      expect(result.isError).toBe(true);
+      expect(text(result)).toContain(`did you mean \`planItem:${sibling}\` («The sibling»)?`);
+    }
+    await client.close();
+  });
+});
+
 describe('update_plan_proposal — the CORRECTION door', () => {
   it('keeps a correction of an `add` and of a `modify`’s patch on a CLOSED plan, warning on each — and approve refuses until it is fixed', async () => {
     const fx = await makeWorkItemFixture();

@@ -1,3 +1,4 @@
+import { listActiveRunIds, type ActiveRunStatus } from '@/lib/github/activeRuns';
 import { githubFetch } from '@/lib/github/githubFetch';
 import { mintInstallationToken } from '@/lib/github/appAuth';
 import { resolveOrgAuth, type GithubOrgTarget } from '@/lib/github/orgTarget';
@@ -22,12 +23,12 @@ const GITHUB_API = 'https://api.github.com';
  *  its own (`docs/jobs.md` rule 3). */
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** The run statuses a stop cancels: everything GitHub has not finished. */
-export const ACTIVE_RUN_STATUSES = ['in_progress', 'queued'] as const;
+/** GitHub's page maximum, for the jobs of one attempt. */
+const JOBS_PER_PAGE = 100;
 
-/** One page is GitHub's maximum; an org's repo with more live runs than this is
- *  stopped again on the next pass, which finds the rest. */
-const RUNS_PER_PAGE = 100;
+/** What a stop cancels, in the order a run passes through them: a run that starts
+ *  between the two reads is then in the second. */
+const LIVE_RUN_STATUSES = ['queued', 'in_progress'] as const satisfies readonly ActiveRunStatus[];
 
 /** Every failure this module raises. No raw GitHub body ever escapes. */
 export class ActionsRunsError extends Error {
@@ -86,11 +87,6 @@ export interface JobRerunRefusal {
   readonly mayClear: boolean;
 }
 
-export interface ActiveWorkflowRun {
-  id: number;
-  status: string;
-}
-
 /** The job a Spot-reclaimed runner was working, as {@link actionsRunsClient.resolveRerunJob}
  *  looks it up in the run's latest attempt (MOTIR-12788). */
 export interface InterruptedJob {
@@ -147,26 +143,23 @@ interface AttemptJob {
 
 export const actionsRunsClient = {
   /**
-   * Every run on one repository that is `in_progress` or `queued`.
+   * The ids of every run on one repository that is `queued` or `in_progress`, each
+   * once — by {@link listActiveRunIds}, which does not trust GitHub's `status`
+   * filter alone: a run the filter left out was not cancelled, and asked the fleet
+   * for a runner again after the stop (Bug MOTIR-13380).
    *
    * A `404` answers an empty list: the repository is gone (deleted, or handed off
    * out of Motir's org), so nothing on it is Motir's to cancel.
    */
-  async listActiveRuns(ref: ActionsRepoRef): Promise<ActiveWorkflowRun[]> {
+  async listActiveRuns(ref: ActionsRepoRef, now: Date = new Date()): Promise<number[]> {
     const token = await mintToken(ref.installationId);
-    const runs: ActiveWorkflowRun[] = [];
-    for (const status of ACTIVE_RUN_STATUSES) {
-      const res = await call(
-        `${repoUrl(ref)}/actions/runs?status=${status}&per_page=${RUNS_PER_PAGE}`,
-        'GET',
-        token,
-      );
-      if (res.status === 404) return [];
+    const readPage = async (query: string): Promise<unknown> => {
+      const res = await call(`${repoUrl(ref)}/actions/runs?${query}`, 'GET', token);
+      if (res.status === 404) return null;
       if (res.status !== 200) throw new ActionsRunsError(res.status, await errorDetail(res));
-      const body = (await res.json()) as { workflow_runs?: { id: number; status: string }[] };
-      for (const run of body.workflow_runs ?? []) runs.push({ id: run.id, status: run.status });
-    }
-    return runs;
+      return readJson(res);
+    };
+    return (await listActiveRunIds(readPage, now, LIVE_RUN_STATUSES)) ?? [];
   },
 
   /**
@@ -407,7 +400,7 @@ async function readAttemptJobs(
   for (let page = 1; page <= ATTEMPT_JOB_PAGES; page += 1) {
     const res = await call(
       `${repoUrl(ref)}/actions/runs/${encodeURIComponent(runId)}/attempts/${attempt}/jobs` +
-        `?per_page=${RUNS_PER_PAGE}&page=${page}`,
+        `?per_page=${JOBS_PER_PAGE}&page=${page}`,
       'GET',
       token,
     );
@@ -415,7 +408,7 @@ async function readAttemptJobs(
     const listed = (await readJson(res))['jobs'];
     const pageJobs = Array.isArray(listed) ? listed.filter(isAttemptJob) : [];
     jobs.push(...pageJobs);
-    if (!Array.isArray(listed) || listed.length < RUNS_PER_PAGE) break;
+    if (!Array.isArray(listed) || listed.length < JOBS_PER_PAGE) break;
   }
   return jobs;
 }
