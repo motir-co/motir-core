@@ -1,5 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { db } from '@/lib/db';
 import {
   BUILD_DIRECTLY_LIMITS,
@@ -22,7 +31,7 @@ import { truncateAuthTables } from '../helpers/db';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 let f: Awaited<ReturnType<typeof makeWorkItemFixture>>;
-let readPlan: ReturnType<typeof vi.spyOn<typeof orgPlanReader, 'readOrgPlan'>>;
+let readPlan: MockInstance<typeof orgPlanReader.readOrgPlan>;
 
 const subscription = (status: string | null) =>
   ({ kind: 'subscription', subscription: { status } }) as unknown as OrgPlanRead;
@@ -166,7 +175,8 @@ describe('a standing that cannot be read', () => {
     ['organisation', workspaceRepository, 'findOrganizationId'],
   ] as const)('fails closed when the %s read throws', async (_name, repository, method) => {
     plan({ kind: 'exempt' });
-    vi.spyOn(repository as never, method as never).mockRejectedValue(new Error('down') as never);
+    const reads = repository as unknown as Record<string, () => Promise<unknown>>;
+    vi.spyOn(reads, method).mockRejectedValue(new Error('down'));
     expect(await limitsFor(builder())).toEqual(FAILED_CLOSED());
   });
 
