@@ -759,7 +759,27 @@ describe('the establish machine — the transitions it REJECTS', () => {
     });
   });
 
-  it('refuses EVERY hop out of a SETTLED row (created / connected / skipped)', async () => {
+  it('releases a created row ONCE, and no row in any other state (MOTIR-13392)', async () => {
+    const fx = await makeWorkItemFixture();
+    const row = await projectRepoSetService.addRow(
+      fx.projectId,
+      { role: 'web', name: 'w' },
+      fx.ctx,
+    );
+    const release = () => projectRepoSetService.transitionRow(row.id, 'released', fx.ctx);
+    for (const state of ['proposed', 'creating', 'connected', 'skipped', 'failed'] as const) {
+      await adminDb.projectRepo.update({ where: { id: row.id }, data: { state } });
+      await expect(release()).rejects.toMatchObject({ from: state, to: 'released' });
+    }
+    await adminDb.projectRepo.update({ where: { id: row.id }, data: { state: 'created' } });
+    expect((await release()).state).toBe('released');
+
+    const written = await adminDb.projectRepo.findUniqueOrThrow({ where: { id: row.id } });
+    await expect(release()).rejects.toBeInstanceOf(ProjectRepoStateTransitionError);
+    expect(await adminDb.projectRepo.findUniqueOrThrow({ where: { id: row.id } })).toEqual(written);
+  });
+
+  it('refuses EVERY hop out of a SETTLED row (connected / skipped / released)', async () => {
     const fx = await makeWorkItemFixture();
     const row = await projectRepoSetService.addRow(
       fx.projectId,

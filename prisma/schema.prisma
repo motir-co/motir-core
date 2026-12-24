@@ -14053,7 +14053,7 @@ enum ProjectRepoRole {
 
 /// The per-row establish lifecycle (ADR §4.1):
 ///
-///   proposed ──create──▶ creating ──▶ created
+///   proposed ──create──▶ creating ──▶ created ──release──▶ released
 ///      │                    │
 ///      │                    └──error──▶ failed ──retry──▶ creating
 ///      │                                   │
@@ -14061,8 +14061,9 @@ enum ProjectRepoRole {
 ///      │                                   │
 ///      └──skip──▶ skipped ◀────────────────┘
 ///
-/// `created`, `connected` and `skipped` are SETTLED; `failed` is resumable. The
-/// legal-edge table lives in `lib/projectRepos/transitions.ts`.
+/// `connected`, `skipped` and `released` are SETTLED; `failed` is resumable, and
+/// `created` has one move left, its release. The legal-edge table lives in
+/// `lib/projectRepos/transitions.ts`.
 enum ProjectRepoState {
   /// Derived or hand-added, nothing created yet, fully editable.
   proposed
@@ -14070,6 +14071,9 @@ enum ProjectRepoState {
   creating
   /// Motir created the repository.
   created
+  /// Motir took the app down and archived the repository it had created
+  /// (MOTIR-13392). The archive still exists; nothing serves or builds from it.
+  released
   /// An existing repository was connected instead (this is how a MONOREPO
   /// collapses the set to one row).
   connected
