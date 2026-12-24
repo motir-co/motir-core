@@ -1,13 +1,11 @@
 // WHICH RUNS OF A REPOSITORY ARE STILL GOING (Bugs MOTIR-13374 · MOTIR-13380) — the
 // one walk over GitHub's runs list that the reconcile sweep (`fleetQueue.ts`) and
 // the fleet stop (`actionsRuns.ts`) both answer from. Each brings its own token,
-// timeout and typed error in the `readPage` it passes; this module owns which pages
-// are asked for and which rows count.
+// timeout and typed error in the `readPage` it passes, and says which statuses it
+// counts as active (MOTIR-13385); this module owns which pages are asked for.
 
-/** The statuses of a run that can hold a queued or a running job. A run still
- *  `pending` behind a concurrency group has no jobs yet. `queued` is asked for
- *  first: a run that starts between the two reads is then in the second. */
-const ACTIVE_RUN_STATUSES = ['queued', 'in_progress'] as const;
+/** Every status of a run that has not finished — all of GitHub's but `completed`. */
+export type ActiveRunStatus = 'requested' | 'waiting' | 'pending' | 'queued' | 'in_progress';
 
 /** GitHub's page maximum. A repository with more runs than this under one status is
  *  finished by the caller's next pass, which sees what is left. */
@@ -30,8 +28,13 @@ export const MAX_RECENT_RUN_PAGES = 10;
 export type ReadRunsPage = (query: string) => Promise<unknown>;
 
 /**
- * The ids of every run of one repository that is queued or in progress, each once,
- * or `null` when GitHub answers `404`.
+ * The ids of every run of one repository in one of `statuses`, each once, or `null`
+ * when GitHub answers `404`.
+ *
+ * The ids come GROUPED IN THE ORDER OF `statuses`, whichever read found the run, so
+ * a caller that acts on them one by one can put one status before another. Name the
+ * statuses in the order a run passes through them: each is asked for in turn, and a
+ * run that moves on between two reads is then in the later one.
  *
  * ⚠️ THE `status` FILTER IS NOT A COMPLETE LIST (Bug MOTIR-13374). GitHub answers
  * `?status=` from an index that can lag behind the run itself: a production deploy
@@ -46,12 +49,13 @@ export type ReadRunsPage = (query: string) => Promise<unknown>;
 export async function listActiveRunIds(
   readPage: ReadRunsPage,
   now: Date,
-): Promise<Set<number> | null> {
-  const ids = new Set<number>();
-  for (const status of ACTIVE_RUN_STATUSES) {
+  statuses: readonly ActiveRunStatus[],
+): Promise<number[] | null> {
+  const statusOf = new Map<number, ActiveRunStatus>();
+  for (const status of statuses) {
     const runs = await listRuns(readPage, `status=${status}`);
     if (runs === null) return null;
-    for (const run of runs) if (typeof run['id'] === 'number') ids.add(run['id']);
+    for (const run of runs) if (typeof run['id'] === 'number') statusOf.set(run['id'], status);
   }
 
   // Newest first. A run created while the pages are read pushes the others down,
@@ -61,16 +65,15 @@ export async function listActiveRunIds(
     const runs = await listRuns(readPage, `page=${page}`);
     if (runs === null) return null;
     for (const run of runs) {
-      if (typeof run['id'] === 'number' && isActiveRunStatus(run['status'])) ids.add(run['id']);
+      const status = statuses.find((active) => active === run['status']);
+      if (typeof run['id'] === 'number' && status) statusOf.set(run['id'], status);
     }
     const oldest = new Date(String(runs.at(-1)?.['created_at'] ?? '')).getTime();
     if (runs.length < PER_PAGE || oldest < since) break;
   }
-  return ids;
-}
-
-function isActiveRunStatus(status: unknown): boolean {
-  return ACTIVE_RUN_STATUSES.some((active) => active === status);
+  return statuses.flatMap((status) =>
+    [...statusOf].filter(([, runStatus]) => runStatus === status).map(([id]) => id),
+  );
 }
 
 /** The rows of one page of the runs list, or `null` for a `404`. */

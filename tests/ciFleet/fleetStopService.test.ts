@@ -177,6 +177,9 @@ let liveRuns: Map<string, number[]>;
 let cancels: string[];
 /** Runs GitHub's `status` filter leaves out while the unfiltered list has them. */
 let filterMisses: Set<number>;
+/** Runs waiting behind the repository's running one, by the status GitHub gives
+ *  them. They start once no other run is left (MOTIR-13385). */
+let waitingRuns: Map<number, 'requested' | 'waiting' | 'pending'>;
 let refuse: Set<string>;
 
 function fakeGithub(): void {
@@ -196,21 +199,23 @@ function fakeGithub(): void {
       if (init?.method === 'POST') {
         const runId = Number(match[3]);
         if (!runs.includes(runId)) return new Response(null, { status: 409 });
-        liveRuns.set(
-          repo,
-          runs.filter((id) => id !== runId),
-        );
+        const left = runs.filter((id) => id !== runId);
+        liveRuns.set(repo, left);
+        // The cancelled run frees its concurrency group: what waited on it starts.
+        if (!waitingRuns.has(runId) && left.every((id) => waitingRuns.has(id))) {
+          for (const id of left) waitingRuns.delete(id);
+        }
         cancels.push(`${repo}#${runId}`);
         return new Response(null, { status: 202 });
       }
-      // Each live run is reported under ONE status, as GitHub does.
+      // Each live run has ONE status, as on GitHub; the unfiltered list has them all.
       const status = url.searchParams.get('status');
-      // The unfiltered list has them all.
-      const byStatus = status === 'in_progress' ? runs.slice(0, 1) : runs.slice(1);
-      const listed = (status === null ? runs : byStatus).filter(
-        (id) => status === null || !filterMisses.has(id),
-      );
-      const rows = listed.map((id) => ({ id, status: status ?? 'in_progress' }));
+      const rows = runs
+        .map((id, i) => ({
+          id,
+          status: waitingRuns.get(id) ?? (i === 0 ? 'in_progress' : 'queued'),
+        }))
+        .filter((run) => status === null || (run.status === status && !filterMisses.has(run.id)));
       return new Response(JSON.stringify({ workflow_runs: rows }), { status: 200 });
     }),
   );
@@ -228,6 +233,7 @@ beforeEach(async () => {
   vi.stubEnv('GITHUB_FALLBACK_ORG', MOTIR_ORG);
   liveRuns = new Map();
   filterMisses = new Set();
+  waitingRuns = new Map();
   cancels = [];
   minted.length = 0;
   refuse = new Set();
@@ -296,6 +302,21 @@ describe('fleetStopService.stopOrganization', () => {
       failures: 0,
     });
     expect(cancels.sort()).toEqual([`${MOTIR_ORG}/alpha-web#101`, `${MOTIR_ORG}/alpha-web#102`]);
+  });
+
+  it('cancels the runs that have not started BEFORE the running one, so none starts (MOTIR-13385)', async () => {
+    const fx = await seedTenant();
+    await seedRepo(fx, 'alpha-web');
+    // 104 is waiting too, and only the unfiltered list has it.
+    liveRuns.set(`${MOTIR_ORG}/alpha-web`, [101, 102, 103, 104]);
+    waitingRuns.set(102, 'pending').set(103, 'waiting').set(104, 'pending');
+    filterMisses.add(104);
+
+    expect(await fleetStopService.stopOrganization(fx.organizationId, 'credits_exhausted')).toEqual(
+      { runsCancelled: 4, containersStopped: 0, failures: 0 },
+    );
+    expect(liveRuns.get(`${MOTIR_ORG}/alpha-web`)).toEqual([]);
+    expect(cancels.at(-1)).toBe(`${MOTIR_ORG}/alpha-web#101`);
   });
 
   it('CANCELS BEFORE IT TEARS DOWN, so no job re-requests a runner', async () => {

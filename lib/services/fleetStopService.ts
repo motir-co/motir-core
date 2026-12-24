@@ -45,6 +45,10 @@ import {
 // the very thing it just destroyed. Cancelling first ends the jobs, so nothing
 // re-requests a runner by the time the containers go.
 //
+// The same holds between runs: a run waiting on a concurrency group starts once the
+// run ahead of it is cancelled, so `listActiveRuns` answers the runs that have not
+// started first, and they are cancelled in that order (Bug MOTIR-13385).
+//
 // ⚠️ EVERY FAILURE IS LOGGED AND SKIPPED, never thrown. One repository GitHub
 // refuses must not leave the other repositories' runs going, and one container
 // the provider will not destroy must not leave the rest running on a zero

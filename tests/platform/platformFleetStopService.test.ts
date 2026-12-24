@@ -146,6 +146,8 @@ async function runningInstance(t: WorkItemFixture, name: string): Promise<string
 let liveRuns: Map<string, number[]>;
 /** Runs GitHub's `status` filter leaves out while the unfiltered list has them. */
 let filterMisses: Set<number>;
+/** Runs `pending` behind a concurrency group; every other live run is running. */
+let pendingRuns: Set<number>;
 let refuseRuns: Set<string>;
 function fakeGithubRuns(): void {
   const inner = globalThis.fetch;
@@ -172,10 +174,9 @@ function fakeGithubRuns(): void {
         return new Response(null, { status: 202 });
       }
       const status = url.searchParams.get('status');
-      const listed = (status === 'queued' ? [] : runs).filter(
-        (id) => status === null || !filterMisses.has(id),
-      );
-      const rows = listed.map((id) => ({ id, status: status ?? 'in_progress' }));
+      const rows = runs
+        .map((id) => ({ id, status: pendingRuns.has(id) ? 'pending' : 'in_progress' }))
+        .filter((run) => status === null || (run.status === status && !filterMisses.has(run.id)));
       return new Response(JSON.stringify({ workflow_runs: rows }), { status: 200 });
     }),
   );
@@ -222,6 +223,7 @@ beforeEach(async () => {
   vi.stubEnv('GITHUB_FALLBACK_ORG', MOTIR_ORG);
   liveRuns = new Map();
   filterMisses = new Set();
+  pendingRuns = new Set();
   refuseRuns = new Set();
   fakeGithubRuns();
   vi.spyOn(runnerJitConfigClient, 'deleteRunner').mockResolvedValue(undefined);
@@ -501,6 +503,17 @@ describe('preview', () => {
   it('counts a run GitHub’s status filter leaves out (MOTIR-13380)', async () => {
     await seedBusyOrg(fx);
     filterMisses.add(101);
+    const preview = await platformFleetStopService.preview(
+      currentPrincipal,
+      fx.workspace.organizationId,
+      clock.now(),
+    );
+    expect(preview.ciRuns).toBe(2);
+  });
+
+  it('counts a run that waits behind a concurrency group (MOTIR-13385)', async () => {
+    await seedBusyOrg(fx);
+    pendingRuns.add(101);
     const preview = await platformFleetStopService.preview(
       currentPrincipal,
       fx.workspace.organizationId,

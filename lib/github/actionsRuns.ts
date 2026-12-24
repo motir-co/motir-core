@@ -1,4 +1,4 @@
-import { listActiveRunIds } from '@/lib/github/activeRuns';
+import { listActiveRunIds, type ActiveRunStatus } from '@/lib/github/activeRuns';
 import { githubFetch } from '@/lib/github/githubFetch';
 import { mintInstallationToken } from '@/lib/github/appAuth';
 import { resolveOrgAuth, type GithubOrgTarget } from '@/lib/github/orgTarget';
@@ -25,6 +25,18 @@ const REQUEST_TIMEOUT_MS = 15_000;
 
 /** GitHub's page maximum, for the jobs of one attempt. */
 const JOBS_PER_PAGE = 100;
+
+/** What a stop cancels: every status of a run that has not finished, in the order a
+ *  run passes through them. The first three have no job on the fleet yet, and come
+ *  FIRST because a run `pending` behind a concurrency group starts as soon as the
+ *  run ahead of it is cancelled (Bug MOTIR-13385). */
+const UNFINISHED_RUN_STATUSES = [
+  'requested',
+  'waiting',
+  'pending',
+  'queued',
+  'in_progress',
+] as const satisfies readonly ActiveRunStatus[];
 
 /** Every failure this module raises. No raw GitHub body ever escapes. */
 export class ActionsRunsError extends Error {
@@ -139,10 +151,12 @@ interface AttemptJob {
 
 export const actionsRunsClient = {
   /**
-   * The ids of every run on one repository that is `queued` or `in_progress`, each
-   * once — by {@link listActiveRunIds}, which does not trust GitHub's `status`
-   * filter alone: a run the filter left out was not cancelled, and asked the fleet
-   * for a runner again after the stop (Bug MOTIR-13380).
+   * The ids of every run on one repository that has not finished, each once and in
+   * the order to CANCEL them: the runs that have not started yet, then the queued
+   * and running ones ({@link UNFINISHED_RUN_STATUSES}). Read by
+   * {@link listActiveRunIds}, which does not trust GitHub's `status` filter alone: a
+   * run the filter left out was not cancelled, and asked the fleet for a runner
+   * again after the stop (Bug MOTIR-13380).
    *
    * A `404` answers an empty list: the repository is gone (deleted, or handed off
    * out of Motir's org), so nothing on it is Motir's to cancel.
@@ -155,7 +169,7 @@ export const actionsRunsClient = {
       if (res.status !== 200) throw new ActionsRunsError(res.status, await errorDetail(res));
       return readJson(res);
     };
-    return [...((await listActiveRunIds(readPage, now)) ?? [])];
+    return (await listActiveRunIds(readPage, now, UNFINISHED_RUN_STATUSES)) ?? [];
   },
 
   /**
