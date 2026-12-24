@@ -337,7 +337,10 @@ describe('judgeBodyLinks', () => {
 
 // Bug MOTIR-9175 — a well-formed link whose id names no proposal on the plan.
 describe('findUnresolvedIntraPlanRefIds / assertBodyRefsResolve', () => {
-  const plan = new Set(['pi_a', 'pi_b']);
+  const plan = new Map([
+    ['pi_a', 'A'],
+    ['pi_b', 'B'],
+  ]);
 
   it('returns the ids the plan does not hold, first-seen order, deduplicated', () => {
     expect(
@@ -378,5 +381,70 @@ describe('findUnresolvedIntraPlanRefIds / assertBodyRefsResolve', () => {
         assertBodyRefsResolve({ descriptionMd: '[a](motir-ref:planItem:pi_a)' }, plan, 'P'),
       ),
     ).toBeNull();
+  });
+
+  it('passes an id the stored body already linked, and never suggests one', () => {
+    const body = { descriptionMd: '[a](motir-ref:planItem:cmy1jyv6b0n3v01ad06c1nfhg)' };
+    const inherited = new Set(['cmy1jyv6b0n3v01ad06c1nfhg']);
+    expect(refusal(() => assertBodyRefsResolve(body, plan, 'P', inherited))).toBeNull();
+    const err = refusal(() =>
+      assertBodyRefsResolve(
+        { descriptionMd: '[a](motir-ref:planItem:cmy1jyv6b0n3v01ad06c1nfhh)' },
+        plan,
+        'P',
+        inherited,
+      ),
+    );
+    expect(err!.message).not.toContain('did you mean');
+  });
+});
+
+// Bug MOTIR-13382 — an id a few characters off a proposal is refused naming it.
+describe('assertBodyRefsResolve — the proposal a mistyped id was meant to be', () => {
+  const ID = 'cmy1jyv6b0n3v01ad06c1nfhg';
+  const OTHER = 'cmy1jzhr00n5z01ad41wt3xrv';
+  const plan = new Map([
+    [OTHER, 'Another card'],
+    [ID, 'The expiry sweep'],
+  ]);
+  const messageFor = (body: string, adds: ReadonlyMap<string, string> = plan) =>
+    refusal(() => assertBodyRefsResolve({ descriptionMd: body }, adds, 'Proposal "X"'))!.message;
+  const link = (id: string) => `[x](motir-ref:planItem:${id})`;
+  const plain = (id: string) =>
+    `Proposal "X": \`descriptionMd\` links \`planItem:${id}\`, which names no proposal in this ` +
+    'plan — approve would leave the link as dead text and wire no edge. Use an id ' +
+    '`add_plan_items` returned for an `add` already on this plan.';
+
+  it.each([
+    ['one character replaced', 'cmy1jyv6b0n3v01ad06c1nfhx'],
+    ['one character dropped', 'cmy1jyv6b0n3v01ad06c1nfh'],
+    ['the reported slip, four characters doubled', 'cmy1jyv6b0n3v01ad01ad06c1nfhg'],
+  ])('names the id and title: %s', (_, typo) => {
+    expect(messageFor(link(typo))).toContain(
+      `links \`planItem:${typo}\` (did you mean \`planItem:${ID}\` («The expiry sweep»)?), which names no proposal`,
+    );
+  });
+
+  it('names nothing past four edits, or for an id too short to be near one: today’s refusal', () => {
+    const far = 'cmy1jyv6b0n3v01ad06cxxxxx';
+    expect(messageFor(link(far))).toBe(plain(far));
+    expect(messageFor(link('pi_x'), new Map([['pi_a', 'A']]))).toBe(plain('pi_x'));
+  });
+
+  it('picks the closest of two near proposals, whichever comes first', () => {
+    const typo = 'cmy1jyv6b0n3v01ad06c1nfhx';
+    const further: [string, string] = ['cmy1jyv6b0n3v01ad06c1nfab', 'Further'];
+    const closest: [string, string] = [ID, 'Closest'];
+    for (const adds of [new Map([further, closest]), new Map([closest, further])]) {
+      const message = messageFor(link(typo), adds);
+      expect(message).toContain('«Closest»');
+      expect(message).not.toContain('«Further»');
+    }
+  });
+
+  it('answers each unresolved id on its own', () => {
+    expect(messageFor(`${link(`${ID}x`)} ${link('pi_gone')}`)).toContain(
+      `links \`planItem:${ID}x\` (did you mean \`planItem:${ID}\` («The expiry sweep»)?), \`planItem:pi_gone\`, which`,
+    );
   });
 });

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
+import { editDistance } from '@/lib/utils/editDistance';
+
 // The UNKNOWN-ARGUMENT GATE at the MCP registration seam (bug MOTIR-3342).
 //
 // ── What was wrong ─────────────────────────────────────────────────────────
@@ -48,24 +50,6 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 type AnySchema = z.ZodTypeAny;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-
-/** Levenshtein distance, bounded by the shorter of the two words' length + 1.
- * Small inputs (argument names), so the plain DP table is the right shape. */
-function editDistance(a: string, b: string): number {
-  const row: number[] = [];
-  for (let j = 0; j <= b.length; j += 1) row[j] = j;
-  for (let i = 1; i <= a.length; i += 1) {
-    let diagonal = row[0] as number;
-    row[0] = i;
-    for (let j = 1; j <= b.length; j += 1) {
-      const above = row[j] as number;
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      row[j] = Math.min(above + 1, (row[j - 1] as number) + 1, diagonal + cost);
-      diagonal = above;
-    }
-  }
-  return row[b.length] as number;
-}
 
 /**
  * The valid field `unknown` was most likely meant to be, or `null` when nothing

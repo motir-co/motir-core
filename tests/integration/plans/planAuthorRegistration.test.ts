@@ -66,6 +66,27 @@ const rename = {
   codeFact: '`infra/storage.ts` already exports `assetsBucket` for the CDN logs bucket.',
 };
 
+const owned = {
+  op: 'register',
+  id: 'r-3',
+  kind: 'already_owned',
+  session: 'planItem:floors',
+  level: 'planItem:story',
+  owner: 'planItem:stacks',
+  what: 'the scaling row in `clusterScaling`',
+};
+
+const need = {
+  op: 'register',
+  id: 'r-4',
+  kind: 'needs_from_blocker',
+  session: 'planItem:room',
+  level: 'planItem:story',
+  blocker: 'planItem:read',
+  what: 'the read calls `assertPermission`',
+  codeFact: 'the evidence test reads the service source',
+};
+
 describe('recordPlanRegistrations — a registration is on the plan before the next session opens', () => {
   it('records each register with a plan-wide seq, in call order, unrelayed', async () => {
     const fx = await makeWorkItemFixture();
@@ -110,6 +131,54 @@ describe('recordPlanRegistrations — a registration is on the plan before the n
       renameTo: 'staticAssetsBucket',
       codeFact: rename.codeFact,
     });
+  });
+
+  it('keeps an already-owned change and a need from a blocker, and reads both back', async () => {
+    const fx = await makeWorkItemFixture();
+    const planId = await generatingPlan(fx);
+    const written = await plansService.recordPlanRegistrations(
+      planId,
+      { sessionKey: 's', registrations: [owned, need] },
+      fx.ctx,
+    );
+    expect(written.registered).toEqual(['r-3', 'r-4']);
+    await plansService.recordPlanRegistrations(
+      planId,
+      {
+        sessionKey: 'amend',
+        registrations: [{ op: 'relay', id: 'r-3', outcome: 'applied', reason: 'left to stacks' }],
+      },
+      fx.ctx,
+    );
+
+    const none = { receiver: null, reason: null, from: null, to: null };
+    expect(await plansService.listPlanAuthorRegistrations(planId, fx.ctx)).toMatchObject([
+      {
+        ...none,
+        id: 'r-3',
+        kind: 'already_owned',
+        session: 'planItem:floors',
+        level: 'planItem:story',
+        owner: 'planItem:stacks',
+        blocker: null,
+        what: owned.what,
+        codeFact: null,
+        relayed: true,
+        outcome: { kind: 'applied', reason: 'left to stacks' },
+      },
+      {
+        ...none,
+        id: 'r-4',
+        kind: 'needs_from_blocker',
+        session: 'planItem:room',
+        owner: null,
+        blocker: 'planItem:read',
+        what: need.what,
+        codeFact: need.codeFact,
+        relayed: false,
+        outcome: null,
+      },
+    ]);
   });
 
   it('drops a field of the other kind rather than storing it', async () => {
@@ -248,6 +317,8 @@ describe('recordPlanRegistrations — a registration is on the plan before the n
       })),
       [{ ...handOff, receiver: '  ' }],
       [{ ...rename, codeFact: undefined }],
+      [{ ...owned, owner: '' }],
+      [{ ...need, blocker: undefined }],
       [{ ...handOff, kind: 'move' }],
       [{ ...handOff, op: 'close' }],
       [{ op: 'relay', id: 'r-1', outcome: 'done' }],
