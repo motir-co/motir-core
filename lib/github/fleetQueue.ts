@@ -19,9 +19,16 @@ const REQUEST_TIMEOUT_MS = 15_000;
 /** GitHub's page maximum. */
 const PER_PAGE = 100;
 
-/** The statuses of a run that can hold a queued job. A run still `pending` behind a
- *  concurrency group has no jobs yet, so there is nothing in it to serve. */
+/** The statuses of a run that can hold a queued job: every status but `completed`,
+ *  in the order a run passes through them. `pending` is one of them (Bug
+ *  MOTIR-13406): GitHub can keep a run `pending` for as long as its job waits, after
+ *  the run's concurrency group has released it and the job is `queued`. The run's
+ *  status only says which runs to look into; the job's own status decides what is
+ *  counted, so a run the group still holds, which has no jobs, adds nothing. */
 const SERVABLE_RUN_STATUSES = [
+  'requested',
+  'pending',
+  'waiting',
   'queued',
   'in_progress',
 ] as const satisfies readonly ActiveRunStatus[];
@@ -97,7 +104,8 @@ export const fleetQueueClient = {
   /**
    * Every job of one repository that is `queued` AND asks for the fleet label.
    * A run that is `in_progress` can still hold queued jobs (PR #785's `CI complete`
-   * sat behind finished siblings), so both active run statuses are read — by
+   * sat behind finished siblings), and so can one that reads `pending` (Bug
+   * MOTIR-13406), so every run that has not finished is read — by
    * {@link listActiveRunIds}, which does not trust GitHub's `status` filter alone
    * (Bug MOTIR-13374). A `404` answers an empty list marked `unreadable`: the repository is gone, or the
    * credential cannot see it because the fleet App is not installed on it

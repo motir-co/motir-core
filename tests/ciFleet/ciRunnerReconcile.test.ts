@@ -78,6 +78,9 @@ let failingRunLists: Record<string, number>;
 /** Runs GitHub's `?status=` filter leaves out though they are queued — only the
  *  unfiltered list shows them (MOTIR-13374). */
 let runsTheFilterMisses: Set<number>;
+/** The status GitHub gives a run itself, by run id — `queued` for every other run
+ *  (MOTIR-13406). */
+let runStatuses: Record<number, string>;
 let urls: string[];
 /** The provisioning App's installation per org login (lowercase), beyond motir-projects. */
 let orgInstallations: Record<string, number>;
@@ -115,7 +118,7 @@ function stubGithub(): void {
         const status = new URL(url).searchParams.get('status');
         const rows = [...new Set(jobs.map((j) => j.run_id))].map((id) => ({
           id,
-          status: 'queued',
+          status: runStatuses[id] ?? 'queued',
           created_at: OLD,
         }));
         if (status === null) return json({ workflow_runs: rows });
@@ -236,6 +239,7 @@ beforeEach(async () => {
   failingRunJobs = {};
   failingRunLists = {};
   runsTheFilterMisses = new Set();
+  runStatuses = {};
   orgInstallations = {};
   urls = [];
   captureMessage.mockReset();
@@ -1059,15 +1063,13 @@ describe('a run GitHub’s status filter leaves out (MOTIR-13374)', () => {
     expect(urls.filter((u) => u.includes('/actions/runs/961/jobs'))).toHaveLength(1);
   });
 
-  it('keeps queued and in-progress runs only, by the run’s own status', async () => {
+  it('keeps every run that has not finished, by the run’s own status', async () => {
     stubRunPages([
-      ['queued', 'in_progress', 'pending', 'waiting', 'completed'].map((status, i) => ({
-        id: i + 1,
-        status,
-        created_at: OLD,
-      })),
+      ['requested', 'pending', 'waiting', 'queued', 'in_progress', 'completed'].map(
+        (status, i) => ({ id: i + 1, status, created_at: OLD }),
+      ),
     ]);
-    expect((await read()).jobs.map((j) => j.runId)).toEqual(['1', '2']);
+    expect((await read()).jobs.map((j) => j.runId)).toEqual(['1', '2', '3', '4', '5']);
   });
 
   it('reads on to the page that reaches the end of the window, and no further', async () => {
@@ -1102,6 +1104,48 @@ describe('a run GitHub’s status filter leaves out (MOTIR-13374)', () => {
     await expect(read()).rejects.toMatchObject({ code: 'FLEET_QUEUE_API_FAILED', status: 502 });
     answerUnfiltered(404);
     expect(await read()).toEqual({ jobs: [], skippedRuns: [], unreadable: true });
+  });
+});
+
+describe('a run GitHub keeps `pending` after its concurrency group released it (MOTIR-13406)', () => {
+  it.each([
+    { list: 'both lists return', missed: false },
+    { list: 'the status filter leaves out', missed: true },
+  ])('boots an on-demand runner for the queued deploy job of a run $list', async ({ missed }) => {
+    const fx = await seedTenant();
+    await seedIntent(fx, { jobId: 9701, runId: 970, requestedLabels: ON_DEMAND });
+    queuedJobs[`${MOTIR_ORG}/acme-web`] = [{ ...stranded(9701, 970), labels: ON_DEMAND }];
+    runStatuses[970] = 'pending';
+    if (missed) runsTheFilterMisses.add(970);
+
+    const outcome = await reconcile();
+
+    expect(outcome.orgs).toEqual([
+      {
+        org: MOTIR_ORG,
+        queued: 1,
+        idleRunners: 0,
+        awaiting: 0,
+        added: 1,
+        onDemand: { queued: 1, idleRunners: 0, awaiting: 0, added: 1 },
+      },
+    ]);
+    const minted = await adminDb.ciRunnerProvisioningIntent.findFirstOrThrow({
+      where: { jobId: '9701', reconcileGeneration: 1 },
+    });
+    expect(minted.requestedLabels).toEqual(ON_DEMAND);
+    expect(bootEvents()).toHaveLength(1);
+  });
+
+  it('boots nothing for a run whose job is not queued yet', async () => {
+    const fx = await seedTenant();
+    await seedIntent(fx, { jobId: 9702, runId: 971 });
+    queuedJobs[`${MOTIR_ORG}/acme-web`] = [{ ...stranded(9702, 971), status: 'pending' }];
+    runStatuses[971] = 'pending';
+
+    expect((await reconcile()).added).toBe(0);
+    expect(urls.filter((u) => u.includes('/actions/runs/971/jobs'))).toHaveLength(1);
+    expect(bootEvents()).toHaveLength(0);
   });
 });
 
