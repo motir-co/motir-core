@@ -8231,6 +8231,10 @@
         "exhausted": {
           "heading": "Hai esaurito il budget",
           "body": "«Costruisci direttamente» richiede un budget che non ti è rimasto. Puoi comunque scegliere «Crea un piano»."
+        },
+        "liveAppCap": {
+          "heading": "Hai raggiunto il limite di «Costruisci direttamente»",
+          "body": "Hai già tante app attive quante ne consente «Costruisci direttamente». Puoi comunque scegliere «Crea un piano»."
         }
       }
     },
@@ -8463,7 +8467,8 @@
     "build": {
       "refusal": {
         "noCredit": "Motir non ha avviato la realizzazione: nella tua area di lavoro non c’è credito. Non è stato creato nulla.",
-        "exhausted": "Motir non ha avviato la realizzazione: hai esaurito il budget. Non è stato creato nulla."
+        "exhausted": "Motir non ha avviato la realizzazione: hai esaurito il budget. Non è stato creato nulla.",
+        "liveAppCap": "Motir non ha avviato la realizzazione: hai già tante app attive quante ne consente «Costruisci direttamente». Non è stato creato nulla."
       }
     }
   },

@@ -8228,6 +8228,10 @@
         "exhausted": {
           "heading": "Your budget is used up",
           "body": "Building directly needs budget you don't have left. You can still make a plan."
+        },
+        "liveAppCap": {
+          "heading": "You've reached the limit for building directly",
+          "body": "You already have as many live apps as building directly allows. You can still make a plan."
         }
       }
     },
@@ -8460,7 +8464,8 @@
     "build": {
       "refusal": {
         "noCredit": "Motir did not start the build: your workspace has no credit. Nothing was created.",
-        "exhausted": "Motir did not start the build: your budget is used up. Nothing was created."
+        "exhausted": "Motir did not start the build: your budget is used up. Nothing was created.",
+        "liveAppCap": "Motir did not start the build: you already have as many live apps as building directly allows. Nothing was created."
       }
     }
   },

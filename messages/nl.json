@@ -8231,6 +8231,10 @@
         "exhausted": {
           "heading": "Je budget is op",
           "body": "‘Direct bouwen’ vraagt budget dat je niet meer hebt. ‘Een plan maken’ kan nog wel."
+        },
+        "liveAppCap": {
+          "heading": "Je hebt de limiet voor ‘Direct bouwen’ bereikt",
+          "body": "Je hebt al zoveel actieve apps als ‘Direct bouwen’ toestaat. ‘Een plan maken’ kan nog wel."
         }
       }
     },
@@ -8463,7 +8467,8 @@
     "build": {
       "refusal": {
         "noCredit": "Motir is niet begonnen met bouwen: je werkruimte heeft geen tegoed. Er is niets aangemaakt.",
-        "exhausted": "Motir is niet begonnen met bouwen: je budget is op. Er is niets aangemaakt."
+        "exhausted": "Motir is niet begonnen met bouwen: je budget is op. Er is niets aangemaakt.",
+        "liveAppCap": "Motir is niet begonnen met bouwen: je hebt al zoveel actieve apps als ‘Direct bouwen’ toestaat. Er is niets aangemaakt."
       }
     }
   },
