@@ -79,6 +79,10 @@ the four non-role `page.getBy*` methods — `getByTestId`, `getByText`,
 which resolve to one element and so cannot throw. `.filter()` is deliberately NOT
 exempt: it narrows without guaranteeing one element.
 
+> **Since [ADDENDUM 4](#addendum-4-2026-12-24--pagelocator-joined-as-the-fifth-arm-and-its-standing-sites-were-seeded-once)
+> the predicate rules a fifth call, `page.locator(…)`.** Every figure measured
+> before 2026-12-24 covers the four arms named here.
+
 It has two entry points and ONE predicate. `--ref` reads a commit through
 `git ls-tree` + `git show`, so a count cannot pick up uncommitted edits from
 whichever worktree it ran in; `--worktree` reads the checked-out tree and exists
@@ -468,15 +472,67 @@ The two `toHaveCount` sites in the file (`approval-frame-*`, and the English
 literal's absence on the `zh` page) stay page-rooted: they are exempt by the
 predicate (ADDENDUM 2) and were never on the list.
 
+### ADDENDUM 4 (2026-12-24) — `page.locator(…)` joined as the fifth arm, and its standing sites were seeded once
+
+Appended, like the three above. **MOTIR-13432 widens the predicate; the
+disposition stays**: the sites already in the tree are permitted, and the list may
+only shrink.
+
+**What happened.** `tests/e2e/regression-review-to-run-chip.spec.ts` failed the
+Acceptance lane in strict mode (run `51653798040`, job `159674375953`) on
+
+```ts
+page.locator('[data-review-to-run]').filter({ hasText });
+```
+
+The trace held one row under `main#main` and one under `div[hidden]#S:0`
+(MOTIR-13430, #4628). This is the third shape in [Context](#context), and the
+guard was green on it, because the scanner looked for the four `getBy*` calls and
+nothing else. A CSS selector reads the DOM, not the accessibility tree, so it
+matches the hidden copy exactly as a test id does. Leaving it out also made
+`page.locator('[data-testid="x"]')` a way to write a refused locator unrefused.
+
+**What cannot double is exempt, not dropped.** A document has one `<html>` and one
+`<body>`, and React streams its copies inside the body. So `page.locator('html')`
+and `page.locator('body')`, with or without attributes, classes or an id on that
+element, are marked `exempt: "document root"`. The exemption ends where the chain
+leaves the root: `page.locator('body').getByText(X)` and `page.locator('body > div')`
+are ruled. The existing exemptions apply to this arm unchanged.
+
+**The seed.** Measured with `node scripts/enumerate-page-locators.mjs --worktree`
+on `main` at `1f33e2e57` with #4628 applied, which converts the site above:
+
+| arm            | total | ruled   | document root | `toHaveCount` | `.first()` |
+| -------------- | ----- | ------- | ------------- | ------------- | ---------- |
+| `page.locator` | 398   | **219** | 85            | 66            | 28         |
+
+Without #4628, `--ref origin/main` at `1f33e2e57` gives 399 and 220: the one site
+it converts. That run is the regenerated `tests/helpers/pageLocatorInventory.json`.
+
+The allow-list goes from 867 to 1086 ids: those 219, in 116 files, and nothing
+else. The four older arms neither gained nor lost a row.
+
+**Why this is not the row the table below forbids.** That rule stops a NEW site
+from being banked. These 219 were on `main` before the predicate could see them,
+so they are the baseline of this arm, by the same reasoning as the re-measured
+seed in [ADDENDUM 1](#addendum-2026-09-11--the-seed-was-re-measured-once-and-the-window-proved-itself-again).
+The seed is taken once. From the merge of MOTIR-13432 the arm is bound like the
+others.
+
+**219 is not 219 defects.** Some selectors address an element that is mounted once
+by construction, and some sites read the whole match set (`.count()`, `.all()`),
+which cannot throw. The scanner does not tell those apart for any arm, and
+over-reporting stays the safe direction.
+
 ### What a future reader should do, by case
 
 | you are…                                        | do this                                                                                                                                                                                                                                                                                                                     |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | editing a spec that has rows on the allow-list  | convert its page-rooted sites to `getByRole(<role>, { name })`, or scope them to a live subtree, and DELETE those rows                                                                                                                                                                                                      |
-| writing a NEW spec                              | never write a page-rooted `getByTestId` / `getByText` / `getByLabel` / `getByPlaceholder` assertion; the guard will refuse a new row                                                                                                                                                                                        |
+| writing a NEW spec                              | never write a page-rooted `getByTestId` / `getByText` / `getByLabel` / `getByPlaceholder` / `locator` assertion; the guard will refuse a new row                                                                                                                                                                            |
 | holding an ABSENCE assertion (`toHaveCount(0)`) | leave it page-rooted — and the guard now agrees: the scanner marks it `exempt` and it is not on the allow-list at all (ADDENDUM 2). A comment beside it is still welcome and no longer load-bearing. If the guard DOES fire on one, the tail parse missed your shape; widen `endsInCountAssertion`, do not convert the site |
 | looking at 1157 and reaching for a sweep        | read this record; the disposition is taken                                                                                                                                                                                                                                                                                  |
-| about to add a row to the allow-list            | you cannot. The list only shrinks — the ONE re-measurement, taken before the guard landed, is the ADDENDUM above and is closed                                                                                                                                                                                              |
+| about to add a row to the allow-list            | you cannot. The list only shrinks — the re-measurement taken before the guard landed (ADDENDUM 1) and the seed of the `page.locator` arm (ADDENDUM 4) are both closed                                                                                                                                                       |
 
 ### No code changes with this decision
 
@@ -528,6 +584,7 @@ a confident wrong answer.
 | **169 of 1189 (14.2%)** in 78 files end in a `toHaveCount` assertion, and are now `exempt` (ADDENDUM 2)     | `node scripts/enumerate-page-locators.mjs --ref origin/main`, the scanner's own tail parse rather than a line window                                                         | `faeb26e61`                                                                  |
 | the allow-list shrank 1189 → 1020, removing those 169 and nothing else                                      | `comm -23` = 169 / `comm -13` = 0 over the id sets, both sides `LC_ALL=C sort`                                                                                               | `faeb26e61`                                                                  |
 | 6 ruled rows added since the last conversion                                                                | row-id set difference between the two enumerations                                                                                                                           | `3c16a6aaf` → `65116fb19`                                                    |
+| 398 `page.locator` rows / **219 ruled** in 116 files; the allow-list 867 → 1086 (ADDENDUM 4)                | `node scripts/enumerate-page-locators.mjs --worktree`                                                                                                                        | `1f33e2e57` with #4628 applied                                               |
 | the six incident arms                                                                                       | `git show <fix sha>` for each of the six                                                                                                                                     | `f9e7c1ced`, `3dd63c87e`, `e18a50a3b`, `4b67a68c1`, `cf3226dfa`, `300d0ab43` |
 
 ---
@@ -543,6 +600,7 @@ a confident wrong answer.
   ratchet CONSTANT behaves when siblings merge under it
 - Cards: MOTIR-5035 (enumerate) · MOTIR-5056 (`getByLabel` arm) · MOTIR-5114 /
   MOTIR-5115 / MOTIR-5116 (the three surfaces) · MOTIR-5037 (the guard) ·
-  MOTIR-5109 (the planning bug) · MOTIR-5057 (this record)
+  MOTIR-5109 (the planning bug) · MOTIR-5057 (this record) · MOTIR-13432 (the
+  `page.locator` arm, ADDENDUM 4)
 - Incidents: MOTIR-2033 · MOTIR-3692 · MOTIR-3725 · MOTIR-3737 · MOTIR-3929 ·
-  MOTIR-4822 · MOTIR-5386 (ADDENDUM 3)
+  MOTIR-4822 · MOTIR-5386 (ADDENDUM 3) · MOTIR-13430 (ADDENDUM 4)
