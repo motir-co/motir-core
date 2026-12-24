@@ -14,11 +14,12 @@
 // the generator's container, as `acceptance-build-directly-build.spec.ts` does. The sweep is
 // the real job in the lane's worker: its schedule is held off and one run due now is enqueued.
 // A lifetime cannot be waited out, so an app's life is moved back in time instead. The address
-// is asked at the host contract, the answer the edge draws its page from.
+// is asked at the host contract, the answer the edge acts on: for an expired app it names
+// Motir's own page, which the walk opens in English and in Chinese.
 //
 // NOT WALKED, AND WHOSE IT IS: the Expiry block, the keep-it action and the expired state on
-// the app's own surface (MOTIR-13134, not shipped); the expired page as the edge draws it (the
-// edge application's own tests; no lane runs it); a sweep cut off between two steps and a
+// the app's own surface (MOTIR-13134, not shipped); the edge's redirect to the expired page
+// (`tests/hosting/edgeForwarder.test.ts`; no lane runs the edge); a sweep cut off between two steps and a
 // standing that cannot be read (`tests/hosting/buildDirectlyExpiryLimits.test.ts`); converting
 // the project (MOTIR-13099, not shipped, and the epic's MOTIR-8368); and the refusal of a
 // revoked key, which is the gateway's own.
@@ -274,14 +275,29 @@ async function expectAnswersApp(request: APIRequestContext, address: string, id:
   }
 }
 
-async function expectAnswersGone(request: APIRequestContext, address: string) {
-  for (const answer of await askAddress(request, address)) {
+/** The address is gone for everyone, and names the page of Motir's that says so. */
+async function expectAnswersGone(request: APIRequestContext, address: string): Promise<string> {
+  const answers = await askAddress(request, address);
+  for (const answer of answers) {
     expect(answer).toEqual({
       kind: 'expired_application',
       workspace: { name: expect.any(String) },
       keptForHours: FREE.lifetimeMs / HOUR_MS,
+      pageUrl: expect.stringMatching(/^http.+\/expired\?host=/),
     });
   }
+  return answers[0]!['pageUrl'] as string;
+}
+
+/** Motir's page for the expired app, in the reader's language, with its two ways on. */
+async function expectExpiredPage(page: Page, copy: Copy, duration: string) {
+  const { heading, body, startAgain, choosePlan } = copy.expiredApp;
+  await expect(main(page).getByRole('heading', { name: heading })).toBeVisible();
+  await expect(main(page).getByText(body.replace('{duration}', duration))).toBeVisible();
+  await expect(main(page).getByRole('link', { name: startAgain })).toBeVisible();
+  await expect(main(page).getByRole('link', { name: choosePlan })).toBeVisible();
+  expect(await main(page).innerText()).not.toMatch(FORBIDDEN);
+  await assertNoRawKeys(page, 'the expired app page');
 }
 
 // ── The sweep and what it moves ─────────────────────────────────────────────
@@ -387,7 +403,8 @@ test('a free account’s app is taken down at its expiry, and the live-app cap r
   acceptanceStory,
 }) => {
   acceptanceStory('MOTIR-8365');
-  const account = await signUpAs(page, 'expiry-walk@example.com');
+  const email = 'expiry-walk@example.com';
+  const account = await signUpAs(page, email);
   let build!: Build;
   let online!: Awaited<ReturnType<typeof putOnline>>;
 
@@ -430,10 +447,15 @@ test('a free account’s app is taken down at its expiry, and the live-app cap r
     expect(await adminDb.projectRepo.findUniqueOrThrow({ where: { id: brought.id } })).toEqual(
       brought,
     );
-    await expectAnswersGone(request, online.address);
-    await page.goto(`/api/public/hosts/${encodeURIComponent(online.address)}`);
-    await expect(page.locator('body')).toContainText('expired_application');
+    const days = FREE.lifetimeMs / HOUR_MS / 24;
+    await page.goto(await expectAnswersGone(request, online.address));
+    await expectExpiredPage(page, en, `${days} days`);
     await beat();
+    await setReaderLanguage(page, email, 'zh');
+    await page.reload();
+    await expectExpiredPage(page, zh, `${days} 天`);
+    await beat();
+    await setReaderLanguage(page, email, 'en');
   });
 
   await chapter('A second sweep finds nothing left to do', async () => {
