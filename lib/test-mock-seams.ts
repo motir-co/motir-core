@@ -109,8 +109,9 @@ export const E2E_MOCK_SEAMS: readonly MockSeam[] = [
     // Story MOTIR-8363 · MOTIR-13214 — the gateway's tenant-app key API, which the
     // build-directly launch mints through (and revokes through when its job never
     // starts). Matched on pathname, so it cannot shadow the self-serve-keys or
-    // run-keys rows on the same origin. Not mirrored into the job worker: the mint
-    // and the revoke are made inside the launch request in the web server.
+    // run-keys rows on the same origin. The job worker installs it too: the expiry
+    // sweep of directly built apps revokes there (MOTIR-13400), and the seam's state
+    // is files, so both processes hold one ledger and one journal.
     flag: 'E2E_TEST_APP_KEYS',
     message: 'The gateway tenant-app key API mocked.',
     install: async (agent) => {
@@ -132,6 +133,18 @@ export const E2E_MOCK_SEAMS: readonly MockSeam[] = [
     install: async (agent) => {
       const { installGithubTakeoverMock } = await import('@/lib/test-github-takeover-mock');
       installGithubTakeoverMock(agent);
+    },
+  },
+  {
+    // Story MOTIR-8365 · MOTIR-13400 — the archive of a directly built app's
+    // repository, asked for by the expiry sweep in the job WORKER. It claims one
+    // method, one path and one body, so its place among the GitHub seams is free;
+    // stateless, with a file journal.
+    flag: 'E2E_TEST_GITHUB_ARCHIVE',
+    message: 'GitHub repository archive mocked.',
+    install: async (agent) => {
+      const { installGithubArchiveMock } = await import('@/lib/test-github-archive-mock');
+      installGithubArchiveMock(agent);
     },
   },
   {

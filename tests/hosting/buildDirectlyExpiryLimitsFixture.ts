@@ -97,7 +97,8 @@ async function seedRecord(
   sequence += 1;
   return adminDb.buildRecord.create({
     data: {
-      ...builder,
+      userId: builder.userId,
+      workspaceId: builder.workspaceId,
       ...expiry,
       choiceId: `seeded-choice-${sequence}-${Date.now()}`,
       outcome: 'launched',
