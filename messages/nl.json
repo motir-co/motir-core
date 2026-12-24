@@ -8468,7 +8468,8 @@
       "refusal": {
         "noCredit": "Motir is niet begonnen met bouwen: je werkruimte heeft geen tegoed. Er is niets aangemaakt.",
         "exhausted": "Motir is niet begonnen met bouwen: je budget is op. Er is niets aangemaakt.",
-        "liveAppCap": "Motir is niet begonnen met bouwen: je hebt al zoveel actieve apps als ‘Direct bouwen’ toestaat. Er is niets aangemaakt."
+        "liveAppCap": "Motir is niet begonnen met bouwen: je hebt al zoveel actieve apps als ‘Direct bouwen’ toestaat. Er is niets aangemaakt.",
+        "expired": "Deze app is verlopen. Begin opnieuw vanuit het idee."
       }
     }
   },
@@ -19992,6 +19993,17 @@
       "title": "We konden deze pagina niet laden",
       "body": "Er is niets gewijzigd. Probeer het zo opnieuw.",
       "retry": "Opnieuw proberen"
+    }
+  },
+  "expiredApp": {
+    "metaTitle": "App verlopen",
+    "heading": "Deze app is verlopen",
+    "body": "Deze app is met een gratis account gebouwd en {duration} bewaard. Die tijd is voorbij en de app is niet meer beschikbaar op dit adres.",
+    "startAgain": "Opnieuw beginnen vanuit een idee",
+    "choosePlan": "Kies een abonnement",
+    "duration": {
+      "days": "{n, plural, one {# dag} other {# dagen}}",
+      "hours": "{n, plural, one {# uur} other {# uur}}"
     }
   }
 }

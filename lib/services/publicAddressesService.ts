@@ -4,6 +4,7 @@ import type { PublicHostResolutionDto, PublicProjectAddressesDto } from '@/lib/d
 import { applicationAccessOf } from '@/lib/publicAddresses/applicationAccess';
 import { resolveApplicationTarget } from '@/lib/publicAddresses/applicationTarget';
 import { PublicAddressesUnavailableError } from '@/lib/publicAddresses/errors';
+import { expiredAppPageUrl } from '@/lib/publicAddresses/expiredAppPage';
 import { RESERVED_SEPARATOR } from '@/lib/publicAddresses/reservedNames';
 import { isTenantDomainConfigured, tenantBaseDomain } from '@/lib/publicAddresses/tenantDomain';
 import { publicProjectPath, publicSiteOrigin } from '@/lib/publicProjects/urls';
@@ -101,6 +102,7 @@ async function expiredAfterHours(application: HostContractApplication): Promise<
  * rules cannot drift between them.
  */
 async function applicationOutcome(
+  host: string,
   workspace: { name: string },
   application: HostContractApplication | null,
   workspaceId: string,
@@ -116,7 +118,12 @@ async function applicationOutcome(
   // expired one would otherwise read as never published.
   const keptForHours = await expiredAfterHours(application);
   if (keptForHours !== null) {
-    return { kind: 'expired_application', workspace: { name: workspace.name }, keptForHours };
+    return {
+      kind: 'expired_application',
+      workspace: { name: workspace.name },
+      keptForHours,
+      pageUrl: expiredAppPageUrl(host),
+    };
   }
 
   // No production release yet.
@@ -199,6 +206,7 @@ async function resolveTenantNamespaceHost(
   });
   if (!resolved) throw new PublicHostNotFoundError();
   return applicationOutcome(
+    host,
     resolved.workspace,
     resolved.application,
     resolved.workspace.id,
@@ -266,7 +274,7 @@ export const publicAddressesService = {
         : null,
     }));
     if (!workspace) throw new PublicHostNotFoundError();
-    return applicationOutcome(workspace, application, address.workspaceId, options);
+    return applicationOutcome(host, workspace, application, address.workspaceId, options);
   },
 
   /**

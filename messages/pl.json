@@ -8468,7 +8468,8 @@
       "refusal": {
         "noCredit": "Motir nie rozpoczął budowy: Twój obszar roboczy nie ma kredytów. Nic nie zostało utworzone.",
         "exhausted": "Motir nie rozpoczął budowy: Twój budżet został wyczerpany. Nic nie zostało utworzone.",
-        "liveAppCap": "Motir nie rozpoczął budowy: masz już tyle działających aplikacji, na ile pozwala opcja „Zbuduj od razu”. Nic nie zostało utworzone."
+        "liveAppCap": "Motir nie rozpoczął budowy: masz już tyle działających aplikacji, na ile pozwala opcja „Zbuduj od razu”. Nic nie zostało utworzone.",
+        "expired": "Ta aplikacja wygasła. Zacznij ponownie od pomysłu."
       }
     }
   },
@@ -19992,6 +19993,17 @@
       "title": "Nie udało się wczytać tej strony",
       "body": "Nic nie zostało zmienione. Spróbuj ponownie za chwilę.",
       "retry": "Spróbuj ponownie"
+    }
+  },
+  "expiredApp": {
+    "metaTitle": "Aplikacja wygasła",
+    "heading": "Ta aplikacja wygasła",
+    "body": "Ta aplikacja została zbudowana na darmowym koncie i była przechowywana przez {duration}. Ten czas minął i aplikacja nie jest już dostępna pod tym adresem.",
+    "startAgain": "Zacznij ponownie od pomysłu",
+    "choosePlan": "Wybierz plan",
+    "duration": {
+      "days": "{n, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}",
+      "hours": "{n, plural, one {# godzinę} few {# godziny} many {# godzin} other {# godziny}}"
     }
   }
 }

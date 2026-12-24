@@ -8468,7 +8468,8 @@
       "refusal": {
         "noCredit": "Motir no inició la construcción: tu espacio de trabajo no tiene crédito. No se creó nada.",
         "exhausted": "Motir no inició la construcción: has agotado tu presupuesto. No se creó nada.",
-        "liveAppCap": "Motir no inició la construcción: ya tienes tantas aplicaciones activas como permite “Construir directamente”. No se creó nada."
+        "liveAppCap": "Motir no inició la construcción: ya tienes tantas aplicaciones activas como permite “Construir directamente”. No se creó nada.",
+        "expired": "Esta app ha caducado. Vuelve a empezar desde la idea."
       }
     }
   },
@@ -19992,6 +19993,17 @@
       "title": "No pudimos cargar esta página",
       "body": "No se cambió nada. Vuelve a intentarlo en un momento.",
       "retry": "Reintentar"
+    }
+  },
+  "expiredApp": {
+    "metaTitle": "App caducada",
+    "heading": "Esta app ha caducado",
+    "body": "Esta app se creó con una cuenta gratuita y se conservó durante {duration}. Ese tiempo ha terminado y la app ya no está disponible en esta dirección.",
+    "startAgain": "Volver a empezar desde una idea",
+    "choosePlan": "Elige un plan",
+    "duration": {
+      "days": "{n, plural, one {# día} other {# días}}",
+      "hours": "{n, plural, one {# hora} other {# horas}}"
     }
   }
 }

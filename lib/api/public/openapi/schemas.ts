@@ -129,6 +129,9 @@ export const publicHostResolutionSchema = z
         keptForHours: z.number().int().min(1).meta({
           description: 'How many whole hours the app was kept before it expired.',
         }),
+        pageUrl: z.string().meta({
+          description: "Motir's own page for this address, where a visitor is sent.",
+        }),
       })
       .strict()
       .meta({

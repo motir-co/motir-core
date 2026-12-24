@@ -8468,7 +8468,8 @@
       "refusal": {
         "noCredit": "Motir non ha avviato la realizzazione: nella tua area di lavoro non c’è credito. Non è stato creato nulla.",
         "exhausted": "Motir non ha avviato la realizzazione: hai esaurito il budget. Non è stato creato nulla.",
-        "liveAppCap": "Motir non ha avviato la realizzazione: hai già tante app attive quante ne consente «Costruisci direttamente». Non è stato creato nulla."
+        "liveAppCap": "Motir non ha avviato la realizzazione: hai già tante app attive quante ne consente «Costruisci direttamente». Non è stato creato nulla.",
+        "expired": "Questa app è scaduta. Ricomincia dall’idea."
       }
     }
   },
@@ -19992,6 +19993,17 @@
       "title": "Non è stato possibile caricare questa pagina",
       "body": "Non è stato modificato nulla. Riprova tra un momento.",
       "retry": "Riprova"
+    }
+  },
+  "expiredApp": {
+    "metaTitle": "App scaduta",
+    "heading": "Questa app è scaduta",
+    "body": "Questa app è stata creata con un account gratuito e conservata per {duration}. Quel periodo è terminato e l’app non è più disponibile a questo indirizzo.",
+    "startAgain": "Ricomincia da un’idea",
+    "choosePlan": "Scegli un piano",
+    "duration": {
+      "days": "{n, plural, one {# giorno} other {# giorni}}",
+      "hours": "{n, plural, one {# ora} other {# ore}}"
     }
   }
 }

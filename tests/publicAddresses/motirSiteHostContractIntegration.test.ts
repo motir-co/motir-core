@@ -515,11 +515,12 @@ describe('an expired app, read through the workspace-only policy on build_record
     });
   }
 
-  const expiredAnswer = {
+  const expiredAnswer = (host: string) => ({
     kind: 'expired_application',
     workspace: { name: 'Acme' },
     keptForHours: 720,
-  };
+    pageUrl: `http://localhost:3000/expired?host=${host}`,
+  });
 
   it('every arm answers expired_application, and the target is never asked', async () => {
     const w = await seedWorld({ access: 'public' });
@@ -538,12 +539,12 @@ describe('an expired app, read through the workspace-only policy on build_record
     for (const host of [`shop--acme.${BASE}`, `acme.${BASE}`, 'shop.acme.test']) {
       for (const options of [ANON, EDGE]) {
         expect(await publicAddressesService.resolveHost(host, options), host).toEqual(
-          expiredAnswer,
+          expiredAnswer(host),
         );
       }
       const res = await viaRoute(host, true);
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual(expiredAnswer);
+      expect(await res.json()).toEqual(expiredAnswer(host));
     }
     expect(callsMade()).toBe(before);
     // The proof that the binding is what admits the read: the row is there, and unbound it

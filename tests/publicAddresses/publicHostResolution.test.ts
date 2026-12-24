@@ -302,6 +302,10 @@ describe('an EXPIRED app (MOTIR-13398)', () => {
     workspace: { name: 'Acme' },
     keptForHours: 720,
   } as const;
+  const expiredAt = (name: string) => ({
+    ...EXPIRED,
+    pageUrl: `http://localhost:3000/expired?host=${name}`,
+  });
 
   /** One application reachable on all three arms, with the record its launch wrote. */
   async function seedBuilt(options: {
@@ -359,7 +363,7 @@ describe('an EXPIRED app (MOTIR-13398)', () => {
     for (const name of ARMS) {
       for (const credentialed of [false, true]) {
         expect(await publicAddressesService.resolveHost(name, { credentialed }), name).toEqual(
-          EXPIRED,
+          expiredAt(name),
         );
       }
     }
@@ -384,7 +388,7 @@ describe('an EXPIRED app (MOTIR-13398)', () => {
       record: { expiresAt: CLAIMED, expiredAt: DAYS_30 },
     });
     expect(await publicAddressesService.resolveHost(APP_HOST)).toEqual({
-      ...EXPIRED,
+      ...expiredAt(APP_HOST),
       keptForHours: 1,
     });
   });
@@ -461,8 +465,8 @@ describe('an EXPIRED app (MOTIR-13398)', () => {
     expect(res.headers.get('cache-control')).toBe(HOST_CONTRACT_CACHE_CONTROL);
     expect(res.headers.get('vary')).toBe('Authorization');
     const body = await res.json();
-    expect(body).toEqual(EXPIRED);
-    expect(publicHostResolutionSchema.parse(body)).toEqual(EXPIRED);
+    expect(body).toEqual(expiredAt(APP_HOST));
+    expect(publicHostResolutionSchema.parse(body)).toEqual(expiredAt(APP_HOST));
   });
 });
 
@@ -475,7 +479,14 @@ describe('the published schema is total over the route’s outcomes (MOTIR-13398
     [{ kind: 'application', workspace, application }],
     [{ kind: 'application', workspace, application, upstream: UPSTREAM }],
     [{ kind: 'members_only_application', workspace, application, opensAt: null }],
-    [{ kind: 'expired_application', workspace, keptForHours: 720 }],
+    [
+      {
+        kind: 'expired_application',
+        workspace,
+        keptForHours: 720,
+        pageUrl: 'https://app.motir.co/expired?host=shop--acme.motir.site',
+      },
+    ],
   ])('accepts %j', (body) => {
     expect(publicHostResolutionSchema.parse(body)).toEqual(body);
   });

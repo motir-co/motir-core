@@ -263,7 +263,8 @@ export const PUBLIC_OPERATIONS: readonly PublicOperation[] = [
       'before a page exists. Answers one of four shapes: `application`, a public application ' +
       'to serve; `members_only_application`, one only its members can open; ' +
       '`expired_application`, an app that reached its expiry and was taken down, with how long ' +
-      'it was kept; and `no_application`, a live host with nothing to serve yet. ' +
+      "it was kept and Motir's own page to send a visitor to; " +
+      'and `no_application`, a live host with nothing to serve yet. ' +
       '**Every other case is the same 404** — an unknown host, a renamed-away-from or released ' +
       'subdomain (it stops answering at once, with no redirect), a customer domain whose ' +
       'certificate has not issued, the base domain itself, and `motir.co`. That is deliberate: a ' +

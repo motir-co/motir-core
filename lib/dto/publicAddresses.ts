@@ -118,6 +118,8 @@ export interface PublicHostExpiredApplicationDto {
    * expiry, rounded down and never below 1.
    */
   readonly keptForHours: number;
+  /** Motir's own page for this address, where the edge sends the visitor. */
+  readonly pageUrl: string;
 }
 
 /**

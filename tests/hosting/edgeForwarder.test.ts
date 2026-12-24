@@ -308,32 +308,47 @@ describe('the contract call', () => {
 });
 
 describe('an expired app (MOTIR-13398)', () => {
+  const pageUrl = 'https://app.motir.test/expired?host=shop.acme.com';
   const expired = (over: object = {}) => ({
     kind: 'expired_application',
     workspace: { name: 'Acme' },
     keptForHours: 720,
+    pageUrl,
     ...over,
   });
 
   it('is read into its own outcome', () => {
-    expect(parseOutcome(expired())).toEqual({
+    expect(parseOutcome(expired(), CONFIG.baseUrl)).toEqual({
       kind: 'expired-application',
       name: 'Acme',
       keptForHours: 720,
+      pageUrl,
     });
   });
 
-  it('answers the Expired page at 410, with no request to any origin', async () => {
+  it('sends the visitor to Motir’s page, with no page of its own and no request to any origin', async () => {
     answer = () => ({ status: 200, body: expired() });
-    const res = await send();
-    expect(res.status).toBe(410);
-    expect(res.body).toContain('This app has expired');
-    expect(res.body).toContain('kept for 30 days');
-    expect(res.body).toContain('href="https://app.motir.test/onboarding"');
-    expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
+    const res = await send({ path: '/cart?item=7' });
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(pageUrl);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(res.body).toBe('');
     expect(received).toEqual([]);
+  });
+
+  it('answers an upgrade the same way, and never upgrades', async () => {
+    answer = () => ({ status: 200, body: expired() });
+    const socket = connect(edgePort, '127.0.0.1');
+    sockets.push(socket);
+    await once(socket, 'connect');
+    socket.write(
+      'GET /ws HTTP/1.1\r\nHost: shop.acme.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n',
+    );
+    const [first] = (await once(socket, 'data')) as [Buffer];
+    expect(first.toString()).toMatch(/^HTTP\/1\.1 302 /);
+    expect(first.toString()).toContain(`location: ${pageUrl}\r\n`);
+    expect(upgraded).toEqual([]);
   });
 
   it.each([
@@ -342,10 +357,16 @@ describe('an expired app (MOTIR-13398)', () => {
     ['a zero duration', { keptForHours: 0 }],
     ['a fractional duration', { keptForHours: 1.5 }],
     ['a duration that is not a number', { keptForHours: '720' }],
+    ['no page', { pageUrl: undefined }],
+    ['a page that is not a URL', { pageUrl: '/expired?host=shop.acme.com' }],
+    ['a page on another site', { pageUrl: 'https://evil.example/expired' }],
+    ['a page not over https', { pageUrl: 'http://app.motir.test/expired' }],
+    ['a page with credentials', { pageUrl: 'https://a:b@app.motir.test/expired' }],
   ])('%s is still the Not-found page', async (_label, over) => {
     answer = () => ({ status: 200, body: expired(over) });
     const res = await send();
     expect(res.status).toBe(404);
+    expect(res.headers.location).toBeUndefined();
     expect(res.body).toContain('There’s no site here');
     expect(received).toEqual([]);
   });
@@ -409,7 +430,7 @@ describe('refusals — never a forward', () => {
   });
 
   it('`aws_sigv4` over a malformed origin is still the 404, not the 503', () => {
-    expect(parseOutcome(application('aws_sigv4', 'http://x.fly.dev'))).toEqual({
+    expect(parseOutcome(application('aws_sigv4', 'http://x.fly.dev'), CONFIG.baseUrl)).toEqual({
       kind: 'not-found',
     });
   });

@@ -10,7 +10,8 @@
 // Every answer this file cannot read with certainty is `not-found`: a 404, any
 // other status, a body that is not JSON, an unknown `kind`, an `application`
 // with no `upstream`, an origin that is not an `https:` URL, a network error and
-// a timeout. The origin comes from this answer and ONLY from it — nothing a
+// a timeout; so is an `expired_application` with no name, no whole number of
+// hours, or no page on Motir's own origin. The origin comes from this answer and ONLY from it — nothing a
 // request carries can choose where the edge connects, so a crafted `Host` cannot
 // turn it into an open proxy.
 //
@@ -38,7 +39,13 @@ export type EdgeOutcome =
     }
   | { readonly kind: 'no-application'; readonly name: string }
   | { readonly kind: 'members-only'; readonly name: string; readonly opensAt: string | null }
-  | { readonly kind: 'expired-application'; readonly name: string; readonly keptForHours: number }
+  | {
+      readonly kind: 'expired-application';
+      readonly name: string;
+      readonly keptForHours: number;
+      /** Motir's page for it, on the contract's own origin. */
+      readonly pageUrl: string;
+    }
   | { readonly kind: 'unavailable'; readonly name: string }
   | { readonly kind: 'not-found' };
 
@@ -76,7 +83,7 @@ export function createContractClient(options: ContractClientOptions) {
     } catch {
       return NOT_FOUND;
     }
-    return parseOutcome(body);
+    return parseOutcome(body, options.baseUrl);
   };
 }
 
@@ -102,8 +109,24 @@ export function httpsOrigin(raw: unknown): URL | null {
   return new URL(url.origin);
 }
 
+/**
+ * A page on Motir's own origin, or null. The origin is the one the contract was
+ * asked at, so no answer can send a visitor anywhere but Motir.
+ */
+export function motirPageUrl(raw: unknown, baseUrl: string): string | null {
+  if (typeof raw !== 'string' || raw === '') return null;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.origin !== new URL(baseUrl).origin || url.username || url.password) return null;
+  return url.href;
+}
+
 /** The contract's answer, read into the edge's six outcomes. */
-export function parseOutcome(body: unknown): EdgeOutcome {
+export function parseOutcome(body: unknown, baseUrl: string): EdgeOutcome {
   if (!isRecord(body) || !isRecord(body.workspace)) return NOT_FOUND;
   const name = body.workspace.name;
   if (typeof name !== 'string') return NOT_FOUND;
@@ -119,8 +142,10 @@ export function parseOutcome(body: unknown): EdgeOutcome {
       };
     case 'expired_application': {
       const hours = body.keptForHours;
+      const pageUrl = motirPageUrl(body.pageUrl, baseUrl);
       if (typeof hours !== 'number' || !Number.isSafeInteger(hours) || hours < 1) return NOT_FOUND;
-      return { kind: 'expired-application', name, keptForHours: hours };
+      if (!pageUrl) return NOT_FOUND;
+      return { kind: 'expired-application', name, keptForHours: hours, pageUrl };
     }
     case 'application': {
       const upstream = body.upstream;

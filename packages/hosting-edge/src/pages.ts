@@ -2,12 +2,11 @@
 // `design/edge-pages/edge-pages.mock.html` and specified in
 // `design/edge-pages/design-notes.md` (MOTIR-10124): the Document frame, the
 // Token block, and four pages — No-application, Members-only (two sentences),
-// Unavailable and Not-found. The fifth, Expired (MOTIR-13398), is drawn by
-// MOTIR-13401 in the same grammar and is the only page that links to Motir.
+// Unavailable and Not-found.
 //
 // The strings are the notes' `edge.*` table, literal here: the image has no
-// i18n pipeline. Only `workspace.name`, `opensAt`, the time an expired app was
-// kept and Motir's own base URL are interpolated, all HTML-escaped; the requested `Host` is never echoed. The Not-found page is ONE
+// i18n pipeline. Only `workspace.name` and `opensAt` are interpolated, both
+// HTML-escaped; the requested `Host` is never echoed. The Not-found page is ONE
 // byte-identical document for every reason it answers, so it reveals nothing
 // about which reason applied.
 
@@ -41,14 +40,6 @@ const STRINGS = {
       `${name} opens this site to its members at ${address}.`,
     sentenceWithoutAddress: (name: string) =>
       `${name} has made this site available to its members only.`,
-  },
-  expired: {
-    title: 'App expired',
-    heading: 'This app has expired',
-    sentence: (duration: string) =>
-      `This app was built on a free account and was kept for ${duration}. That time is up, and the app is no longer served at this address.`,
-    startAgain: 'Start again from an idea',
-    choosePlan: 'Choose a plan',
   },
   unavailable: {
     title: 'Temporarily unavailable',
@@ -132,41 +123,6 @@ a:focus-visible {
   outline-offset: 2px;
 }`;
 
-/** The Expired page's two links, the only rules it adds to the Token block. */
-const EXPIRED_STYLE = `
-.ways {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
-  margin: 28px 0 0;
-}
-.ways a {
-  padding: 12px 0;
-  font-family: inherit;
-  line-height: 20px;
-  text-underline-offset: 3px;
-}
-.ways a.start {
-  padding: 12px 18px;
-  border-radius: 8px;
-  background: var(--el-accent);
-  color: var(--el-page-bg);
-  font-weight: 600;
-  text-decoration: none;
-}`;
-
-/** Where the Expired page's links lead, under the app's own base URL. */
-const START_AGAIN_PATH = '/onboarding';
-const CHOOSE_PLAN_PATH = '/settings/organization/billing';
-
-const counted = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-
-/** Whole days as days; anything else in hours, never rounded up to a day. */
-export function keptFor(hours: number): string {
-  return hours % 24 === 0 ? counted(hours / 24, 'day') : counted(hours, 'hour');
-}
-
 /** Text and attribute values, escaped for HTML. */
 export function escapeHtml(value: string): string {
   return value
@@ -203,7 +159,7 @@ export function addressOf(opensAt: string | null): string | null {
   return HOSTNAME.test(host) ? host.toLowerCase() : null;
 }
 
-function documentOf(title: string, main: string, extraStyle = ''): string {
+function documentOf(title: string, main: string): string {
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -212,7 +168,7 @@ function documentOf(title: string, main: string, extraStyle = ''): string {
     <meta name="robots" content="noindex, nofollow">
     <title>${title}</title>
     <style>
-${TOKEN_BLOCK}${extraStyle}
+${TOKEN_BLOCK}
     </style>
   </head>
   <body>
@@ -237,13 +193,10 @@ const NOT_FOUND_PAGE: EdgePage = {
   ),
 };
 
-/**
- * The page an outcome answers with; `forward` has none. Total over the rest.
- * `baseUrl` is Motir's own origin, which only the Expired page links to.
- */
+/** The page an outcome answers with; `forward` and `expired-application` have
+ *  none. Total over the rest. */
 export function pageFor(
-  outcome: Exclude<EdgeOutcome, { kind: 'forward' }>,
-  baseUrl: string,
+  outcome: Exclude<EdgeOutcome, { kind: 'forward' | 'expired-application' }>,
 ): EdgePage {
   switch (outcome.kind) {
     case 'no-application': {
@@ -275,27 +228,6 @@ export function pageFor(
         body: documentOf(
           s.title,
           [eyebrow(outcome.name), heading(s.heading), sentence(text)].join('\n'),
-        ),
-      };
-    }
-    case 'expired-application': {
-      const s = STRINGS.expired;
-      const link = (path: string) => escapeHtml(`${baseUrl}${path}`);
-      return {
-        // The app existed and is gone for good, which is what 410 says.
-        status: 410,
-        body: documentOf(
-          s.title,
-          [
-            eyebrow(outcome.name),
-            heading(s.heading),
-            sentence(s.sentence(keptFor(outcome.keptForHours))),
-            '      <p class="ways">',
-            `        <a class="start" href="${link(START_AGAIN_PATH)}">${s.startAgain}</a>`,
-            `        <a href="${link(CHOOSE_PLAN_PATH)}">${s.choosePlan}</a>`,
-            '      </p>',
-          ].join('\n'),
-          EXPIRED_STYLE,
         ),
       };
     }

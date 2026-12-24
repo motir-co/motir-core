@@ -1,28 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { EdgeOutcome } from '../../packages/hosting-edge/src/contract';
-import {
-  addressOf,
-  keptFor,
-  pageFor as pageForAt,
-  pageHeaders,
-} from '../../packages/hosting-edge/src/pages';
+import { addressOf, pageFor, pageHeaders } from '../../packages/hosting-edge/src/pages';
 
 // THE EDGE PAGES (MOTIR-10127), rendered to `design/edge-pages/design-notes.md`
 // (MOTIR-10124): total over the outcomes that answer a page, each with its own
 // status and the shared response headers, the names escaped, and none of Motir's
 // chrome.
 
-type PageOutcome = Exclude<EdgeOutcome, { kind: 'forward' }>;
-
-const BASE_URL = 'https://app.motir.co';
-const pageFor = (outcome: PageOutcome) => pageForAt(outcome, BASE_URL);
+type PageOutcome = Exclude<EdgeOutcome, { kind: 'forward' | 'expired-application' }>;
 
 /** Every page-answering outcome, one per variant. */
 const OUTCOMES: Record<string, PageOutcome> = {
   noApplication: { kind: 'no-application', name: 'Acme' },
   membersWithAddress: { kind: 'members-only', name: 'Acme', opensAt: 'shop--acme.motir.site' },
   membersWithoutAddress: { kind: 'members-only', name: 'Acme', opensAt: null },
-  expired: { kind: 'expired-application', name: 'Acme', keptForHours: 720 },
   unavailable: { kind: 'unavailable', name: 'Acme' },
   notFound: { kind: 'not-found' },
 };
@@ -34,7 +25,6 @@ describe('outcome → page', () => {
     ['noApplication', 200, 'Nothing is published here yet'],
     ['membersWithAddress', 200, 'This site is for members only'],
     ['membersWithoutAddress', 200, 'This site is for members only'],
-    ['expired', 410, 'This app has expired'],
     ['unavailable', 503, 'This site can’t be reached right now'],
     ['notFound', 404, 'There’s no site here'],
   ])('%s answers %i with its heading', (key, status, heading) => {
@@ -60,42 +50,6 @@ describe('outcome → page', () => {
   });
 });
 
-describe('the Expired page (MOTIR-13398, drawn by MOTIR-13401)', () => {
-  const { body } = pageFor(OUTCOMES.expired!);
-
-  it('names the owner and says how long the app was kept', () => {
-    expect(body).toContain('<title>App expired</title>');
-    expect(body).toContain('<p class="eyebrow">Acme</p>');
-    expect(body).toContain(
-      'This app was built on a free account and was kept for 30 days. That time is up, and the app is no longer served at this address.',
-    );
-  });
-
-  it('offers two ways on, under Motir’s own base URL', () => {
-    expect(count(body, /<a /g)).toBe(2);
-    expect(body).toContain(
-      '<a class="start" href="https://app.motir.co/onboarding">Start again from an idea</a>',
-    );
-    expect(body).toContain(
-      '<a href="https://app.motir.co/settings/organization/billing">Choose a plan</a>',
-    );
-  });
-
-  it('names no repository, no use case and no prototype', () => {
-    expect(body).not.toMatch(/repositor|github|prototype|\bMVP\b|internal tool/i);
-  });
-
-  it.each([
-    [24, '1 day'],
-    [720, '30 days'],
-    [1, '1 hour'],
-    [36, '36 hours'],
-    [719, '719 hours'],
-  ])('%i hours reads %s, never rounded up to a day', (hours, words) => {
-    expect(keptFor(hours)).toBe(words);
-  });
-});
-
 describe('the document frame and responses', () => {
   it.each(Object.keys(OUTCOMES))('%s: one main, one h1, noindex, and no chrome', (key) => {
     const { body } = pageFor(OUTCOMES[key]!);
@@ -112,8 +66,7 @@ describe('the document frame and responses', () => {
       /<header/i,
       /<nav/i,
       /<footer/i,
-      // The Expired page's two links are its one exception (MOTIR-13401).
-      ...(key === 'expired' ? [] : [/motir\.co/i, /<a [^>]*class=/i, /class="ways"/i]),
+      /motir\.co/i,
       /@font-face/i,
     ]) {
       expect(body).not.toMatch(absent);
@@ -141,9 +94,6 @@ describe('interpolation', () => {
         'Ben &amp; Jerry&#39;s &lt;script&gt;alert(1)&lt;/script&gt; &quot;Shop&quot;',
       );
     }
-    const expired = pageFor({ kind: 'expired-application', name, keptForHours: 720 }).body;
-    expect(expired).not.toContain('<script>');
-    expect(expired).toContain('Ben &amp; Jerry&#39;s');
     const members = pageFor({ kind: 'members-only', name, opensAt: null }).body;
     expect(members).not.toContain('<script>');
   });

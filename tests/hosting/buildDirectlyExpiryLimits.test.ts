@@ -598,6 +598,7 @@ describe('the address of an expired app', () => {
         kind: 'expired_application',
         workspace: { name: 'Acme' },
         keptForHours: FREE_ROW.lifetimeMs / HOUR_MS,
+        pageUrl: `http://localhost:3000/expired?host=${gone.address}`,
       });
       const payload = JSON.stringify(answer);
       expect(payload).not.toContain(gone.repository.name);

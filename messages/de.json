@@ -8468,7 +8468,8 @@
       "refusal": {
         "noCredit": "Motir hat die Umsetzung nicht gestartet: Für Ihren Arbeitsbereich ist kein Guthaben verfügbar. Es wurde nichts erstellt.",
         "exhausted": "Motir hat die Umsetzung nicht gestartet: Ihr Budget ist aufgebraucht. Es wurde nichts erstellt.",
-        "liveAppCap": "Motir hat die Umsetzung nicht gestartet: Sie haben bereits so viele aktive Apps, wie „Direkt bauen“ erlaubt. Es wurde nichts erstellt."
+        "liveAppCap": "Motir hat die Umsetzung nicht gestartet: Sie haben bereits so viele aktive Apps, wie „Direkt bauen“ erlaubt. Es wurde nichts erstellt.",
+        "expired": "Diese App ist abgelaufen. Beginnen Sie erneut mit der Idee."
       }
     }
   },
@@ -19992,6 +19993,17 @@
       "title": "Diese Seite konnte nicht geladen werden",
       "body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.",
       "retry": "Erneut versuchen"
+    }
+  },
+  "expiredApp": {
+    "metaTitle": "App abgelaufen",
+    "heading": "Diese App ist abgelaufen",
+    "body": "Diese App wurde mit einem kostenlosen Konto erstellt und {duration} lang aufbewahrt. Diese Zeit ist um, und die App ist unter dieser Adresse nicht mehr erreichbar.",
+    "startAgain": "Erneut mit einer Idee beginnen",
+    "choosePlan": "Plan wählen",
+    "duration": {
+      "days": "{n, plural, one {# Tag} other {# Tage}}",
+      "hours": "{n, plural, one {# Stunde} other {# Stunden}}"
     }
   }
 }
