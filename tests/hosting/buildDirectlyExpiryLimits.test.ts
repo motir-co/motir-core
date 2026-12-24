@@ -95,7 +95,7 @@ import {
   seedOrganizationRepository,
   seedReleasedRecord,
   seedWorkspaceAddress,
-} from './buildDirectlyExpiryLimitsFixture';
+} from '../fixtures/hosting/buildDirectlyExpiryLimits';
 
 const BASE = 'motir.site';
 const HOUR_MS = 60 * 60 * 1000;

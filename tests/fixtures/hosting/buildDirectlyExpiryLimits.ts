@@ -7,8 +7,8 @@
 import type { BuildRecord, HostedApplication, ProjectRepo } from '@/generated/prisma/client';
 import { BUILD_DIRECTLY_LIMITS } from '@/lib/hosting/buildDirectlyLimits';
 import { SEED_SOURCE_ORGANIZATION } from '@/lib/projectRepos/vocabulary';
-import { adminDb } from '../helpers/adminDb';
-import { seedMotirRepository } from '../helpers/motirRepository';
+import { adminDb } from '../../helpers/adminDb';
+import { seedMotirRepository } from '../../helpers/motirRepository';
 
 /** The row a builder on a free account gets, read from the module and never copied. */
 export const FREE_ROW = BUILD_DIRECTLY_LIMITS.free;

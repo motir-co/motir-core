@@ -61,7 +61,7 @@ import {
   seedLiveApplication,
   seedLiveInScopeRecords,
   seedOrganizationRepository,
-} from '../hosting/buildDirectlyExpiryLimitsFixture';
+} from '../fixtures/hosting/buildDirectlyExpiryLimits';
 import { MOTIR_SYSTEM_USER_EMAIL, MOTIR_SYSTEM_USER_NAME } from '@/lib/ai/systemPrincipal';
 import type { HostedApplication } from '@/generated/prisma/client';
 import { builtAppPageHref } from '@/lib/hosting/builtAppPage';
@@ -255,8 +255,12 @@ const isRunning = ({ target, appRef }: { target: HostedApplication['target']; ap
 
 /** The host contract's answer for an address, as anyone and as the edge asks it. */
 async function askAddress(request: APIRequestContext, address: string) {
+  const callers: Record<string, string>[] = [
+    {},
+    { authorization: `Bearer ${E2E_EDGE_CONTRACT_TOKEN}` },
+  ];
   const answers = [];
-  for (const headers of [{}, { authorization: `Bearer ${E2E_EDGE_CONTRACT_TOKEN}` }]) {
+  for (const headers of callers) {
     const res = await request.get(`/api/public/hosts/${encodeURIComponent(address)}`, { headers });
     expect(res.status()).toBe(200);
     answers.push((await res.json()) as Record<string, unknown>);
