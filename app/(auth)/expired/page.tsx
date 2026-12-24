@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { buttonVariants } from '@/components/ui/Button';
 import type { PublicHostExpiredApplicationDto } from '@/lib/dto/publicAddresses';
+import { ONBOARDING_ENTRY_PATH } from '@/lib/navigation/landing';
 import { PublicAddressesUnavailableError } from '@/lib/publicAddresses/errors';
 import {
   PublicHostNotFoundError,
@@ -22,7 +23,6 @@ import { AuthShell } from '../_components/AuthShell';
 
 export const dynamic = 'force-dynamic';
 
-const START_AGAIN_PATH = '/onboarding';
 const CHOOSE_PLAN_PATH = '/settings/organization/billing';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -67,7 +67,7 @@ export default async function ExpiredAppPage({ searchParams }: { searchParams: S
     >
       <div className="flex flex-col gap-3">
         <Link
-          href={START_AGAIN_PATH}
+          href={ONBOARDING_ENTRY_PATH}
           className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'w-full')}
         >
           {t('startAgain')}
