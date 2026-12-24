@@ -11,7 +11,11 @@ import type {
 // mapping — `buildRecordService` owns those and opens the workspace context every call
 // here runs inside.
 
-/** The columns a launch may write onto its row while it holds the claim. */
+/**
+ * The columns a launch may write onto its row while it holds the claim. The expiry, the
+ * expired time and the standing flag are deliberately NOT here: each has one writer below,
+ * so a guarded progress write can never set one.
+ */
 export interface BuildRecordWrite {
   projectId?: string | null;
   repositoryId?: string | null;
@@ -45,6 +49,11 @@ export const buildRecordRepository = {
       skipDuplicates: true,
     });
     return result.count;
+  },
+
+  /** Resolve a record by id; null when the bound workspace cannot see it. */
+  async findById(id: string, tx: Prisma.TransactionClient): Promise<BuildRecord | null> {
+    return tx.buildRecord.findUnique({ where: { id } });
   },
 
   /** Resolve a record by its choice id; null when the bound workspace cannot see it. */
@@ -102,5 +111,68 @@ export const buildRecordRepository = {
       data,
     });
     return result.count;
+  },
+
+  /**
+   * Set or (with null) lift a record's expiry. It matches only a record not marked expired,
+   * and a lift only one whose expiry is still set, so a change arriving after the app was
+   * released writes nothing and one of two racing lifts does. Returns the rows moved.
+   */
+  async setExpiresAt(
+    id: string,
+    expiresAt: Date | null,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    const result = await tx.buildRecord.updateMany({
+      where: { id, expiredAt: null, ...(expiresAt === null ? { expiresAt: { not: null } } : {}) },
+      data: { expiresAt },
+    });
+    return result.count;
+  },
+
+  /** Record that the builder's standing could not be read. Returns the rows matched. */
+  async setStandingUnreadable(id: string, tx: Prisma.TransactionClient): Promise<number> {
+    const result = await tx.buildRecord.updateMany({
+      where: { id },
+      data: { standingUnreadable: true },
+    });
+    return result.count;
+  },
+
+  /**
+   * Mark a record expired at `at`. It matches only a record that is due at that instant and
+   * not marked already, so a repeat or an early call moves nothing. Returns the rows moved.
+   */
+  async markExpired(id: string, at: Date, tx: Prisma.TransactionClient): Promise<number> {
+    const result = await tx.buildRecord.updateMany({
+      where: { id, expiredAt: null, expiresAt: { lte: at } },
+      data: { expiredAt: at },
+    });
+    return result.count;
+  },
+
+  /** One workspace's records due at `now` and not marked expired, oldest due first. */
+  async listDueForExpiry(
+    workspaceId: string,
+    now: Date,
+    limit: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<BuildRecord[]> {
+    return tx.buildRecord.findMany({
+      where: { workspaceId, expiredAt: null, expiresAt: { lte: now } },
+      orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+  },
+
+  /** How many of one account's records in a workspace carry an expiry and are not expired. */
+  async countLiveInScope(
+    userId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    return tx.buildRecord.count({
+      where: { userId, workspaceId, expiredAt: null, expiresAt: { not: null } },
+    });
   },
 };
