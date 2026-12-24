@@ -1287,6 +1287,15 @@ function mergeProposedFields(
   return next;
 }
 
+/** The plan's `add` proposals, id → title: what a body's `planItem:` link can name. */
+function addTitlesOf(items: readonly PlanItem[]): ReadonlyMap<string, string> {
+  return new Map(
+    items
+      .filter((i) => i.op === 'add')
+      .map((i) => [i.id, ((i.proposedFields ?? {}) as unknown as PlanItemProposedFields).title]),
+  );
+}
+
 /**
  * Refuse an `add` edit whose bodies link a `planItem:` id the plan does not hold
  * (bug MOTIR-9175), judged on the bodies the edit WRITES (bug MOTIR-9836). A
@@ -1301,22 +1310,23 @@ function assertEditBodyRefsResolve(
   current: PlanItemProposedFields,
   input: UpdateProposalInput,
   next: PlanItemProposedFields,
-  addIds: ReadonlySet<string>,
+  addTitles: ReadonlyMap<string, string>,
   label: string,
 ): void {
   if (!hasSectionsInput(input)) {
     assertBodyRefsResolve(
       { descriptionMd: input.descriptionMd, explanationMd: input.explanationMd },
-      addIds,
+      addTitles,
       label,
     );
     return;
   }
-  const inherited = findUnresolvedIntraPlanRefIds(current.descriptionMd ?? '', addIds);
+  const inherited = findUnresolvedIntraPlanRefIds(current.descriptionMd ?? '', addTitles);
   assertBodyRefsResolve(
     { descriptionMd: next.descriptionMd, explanationMd: input.explanationMd },
-    new Set([...addIds, ...inherited]),
+    addTitles,
     label,
+    new Set(inherited),
   );
 }
 
@@ -2373,7 +2383,7 @@ async function buildCorrection(
       current,
       input,
       next,
-      new Set(all.filter((i) => i.op === 'add').map((i) => i.id)),
+      addTitlesOf(all),
       proposalLabel({ op: item.op, workItemId: item.workItemId, title: next.title }),
     );
     // A card written by hand is stamped as its body lands (MOTIR-10490).
@@ -2469,7 +2479,7 @@ async function buildCorrection(
       // (MOTIR-10104); a canonical link to no proposal is refused (MOTIR-9175).
       assertBodyRefsResolve(
         input.patch ?? {},
-        new Set(all.filter((i) => i.op === 'add').map((i) => i.id)),
+        addTitlesOf(all),
         proposalLabel({ op: item.op, workItemId: item.workItemId }),
       );
       // The replacement patch's PRIORITY (MOTIR-10656) — membership, as the
@@ -6384,11 +6394,7 @@ async function applyAddProposalEdit(
     current,
     input,
     next,
-    new Set(
-      (await planItemRepository.findByPlan(fresh.id, tx))
-        .filter((i) => i.op === 'add')
-        .map((i) => i.id),
-    ),
+    addTitlesOf(await planItemRepository.findByPlan(fresh.id, tx)),
     proposalLabel({ op: item.op, workItemId: item.workItemId, title: next.title }),
   );
   // And a RE-KIND, held to what the new kind owes (bug MOTIR-8192 ·
@@ -7508,15 +7514,13 @@ export const plansService = {
           // is refused here rather than shipped as dead text at approve. Same
           // resolvable set as the structural refs above, so the two cannot
           // disagree about what "on the plan" means.
-          const resolvableBodyRefIds = new Set(
-            existing.filter((i) => i.op === 'add').map((i) => i.id),
-          );
+          const existingAddTitles = addTitlesOf(existing);
           for (const p of proposals) {
             const bodies = p.op === 'add' ? p.proposedFields : p.op === 'modify' ? p.patch : null;
             if (!bodies) continue;
             assertBodyRefsResolve(
               bodies,
-              resolvableBodyRefIds,
+              existingAddTitles,
               proposalLabel({ op: p.op, workItemId: p.workItemId, title: p.proposedFields?.title }),
             );
           }
