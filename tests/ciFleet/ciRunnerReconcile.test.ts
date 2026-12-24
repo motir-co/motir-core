@@ -16,7 +16,11 @@ import {
   coverPartitions,
 } from '@/lib/services/ciRunnerReconcileService';
 import { ciRunnerAdmissionService } from '@/lib/services/ciRunnerAdmissionService';
-import { fleetQueueClient } from '@/lib/github/fleetQueue';
+import {
+  fleetQueueClient,
+  MAX_RECENT_RUN_PAGES,
+  RECENT_RUNS_WINDOW_MS,
+} from '@/lib/github/fleetQueue';
 import {
   MOTIR_ARM64_RUNNER_LABEL,
   MOTIR_ON_DEMAND_RUNNER_LABEL,
@@ -74,6 +78,9 @@ let orgRunners: Record<string, GhRunner[]>;
 let failingRunJobs: Record<number, number>;
 /** `owner/repo`s whose runs list GitHub refuses, → HTTP status. */
 let failingRunLists: Record<string, number>;
+/** Runs GitHub's `?status=` filter leaves out though they are queued — only the
+ *  unfiltered list shows them (MOTIR-13374). */
+let runsTheFilterMisses: Set<number>;
 let urls: string[];
 /** The provisioning App's installation per org login (lowercase), beyond motir-projects. */
 let orgInstallations: Record<string, number>;
@@ -109,8 +116,15 @@ function stubGithub(): void {
         if (refused) return json({ message: 'Server Error' }, refused);
         const jobs = queuedJobs[runs[1]!] ?? [];
         const status = new URL(url).searchParams.get('status');
-        const ids = [...new Set(jobs.map((j) => j.run_id))];
-        return json({ workflow_runs: status === 'queued' ? ids.map((id) => ({ id })) : [] });
+        const rows = [...new Set(jobs.map((j) => j.run_id))].map((id) => ({
+          id,
+          status: 'queued',
+          created_at: OLD,
+        }));
+        if (status === null) return json({ workflow_runs: rows });
+        return json({
+          workflow_runs: rows.filter((r) => r.status === status && !runsTheFilterMisses.has(r.id)),
+        });
       }
       const runJobs = path.match(/^\/repos\/([^/]+\/[^/]+)\/actions\/runs\/(\d+)\/jobs$/);
       if (runJobs) {
@@ -224,6 +238,7 @@ beforeEach(async () => {
   orgRunners = {};
   failingRunJobs = {};
   failingRunLists = {};
+  runsTheFilterMisses = new Set();
   orgInstallations = {};
   urls = [];
   captureMessage.mockReset();
@@ -972,6 +987,124 @@ describe('the new intents go through the admission gate', () => {
       (await adminDb.ciRunnerProvisioningIntent.findUniqueOrThrow({ where: { id: minted.id } }))
         .status,
     ).toBe('pending');
+  });
+});
+
+describe('a run GitHub’s status filter leaves out (MOTIR-13374)', () => {
+  /** A runs list answered page by page, the filtered lists always empty. */
+  function stubRunPages(pages: { id: number; status: string; created_at: string }[][]) {
+    const pagesRead: number[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(String(input));
+        if (url.pathname.includes('/access_tokens')) {
+          return json({ token: 't', expires_at: new Date(Date.now() + 3_600_000).toISOString() });
+        }
+        if (url.pathname.endsWith(`/orgs/${MOTIR_ORG}/installation`)) {
+          return json({ id: Number(PROVISIONING_INSTALLATION) });
+        }
+        const runJobs = url.pathname.match(/\/actions\/runs\/(\d+)\/jobs$/);
+        if (runJobs) {
+          const id = Number(runJobs[1]);
+          return json({
+            jobs: [{ id, status: 'queued', labels: [MOTIR_RUNNER_LABEL], created_at: OLD }],
+          });
+        }
+        if (url.searchParams.has('status')) return json({ total_count: 0, workflow_runs: [] });
+        const page = Number(url.searchParams.get('page'));
+        pagesRead.push(page);
+        return json({ workflow_runs: pages[page - 1] ?? [] });
+      }),
+    );
+    return pagesRead;
+  }
+  const fullPage = (firstId: number, createdAt: string) =>
+    Array.from({ length: 100 }, (_, i) => ({
+      id: firstId + i,
+      status: 'completed',
+      created_at: createdAt,
+    }));
+  const read = () =>
+    fleetQueueClient.listQueuedFleetJobs({ owner: MOTIR_ORG, repo: 'r' }, undefined, NOW);
+
+  it('still boots an on-demand runner for its stranded deploy job', async () => {
+    const fx = await seedTenant();
+    await seedIntent(fx, { jobId: 9601, runId: 960, requestedLabels: ON_DEMAND });
+    queuedJobs[`${MOTIR_ORG}/acme-web`] = [{ ...stranded(9601, 960), labels: ON_DEMAND }];
+    runsTheFilterMisses.add(960);
+
+    const outcome = await reconcile();
+
+    expect(outcome.orgs).toEqual([
+      {
+        org: MOTIR_ORG,
+        queued: 1,
+        idleRunners: 0,
+        awaiting: 0,
+        added: 1,
+        onDemand: { queued: 1, idleRunners: 0, awaiting: 0, added: 1 },
+      },
+    ]);
+    const minted = await adminDb.ciRunnerProvisioningIntent.findFirstOrThrow({
+      where: { jobId: '9601', reconcileGeneration: 1 },
+    });
+    expect(minted.requestedLabels).toEqual(ON_DEMAND);
+    expect(bootEvents()).toHaveLength(1);
+  });
+
+  it('counts a run both lists return once', async () => {
+    const fx = await seedTenant();
+    await seedIntent(fx, { jobId: 9602, runId: 961 });
+    queuedJobs[`${MOTIR_ORG}/acme-web`] = [stranded(9602, 961)];
+
+    expect((await reconcile()).orgs[0]).toMatchObject({ queued: 1, added: 1 });
+    expect(urls.filter((u) => u.includes('/actions/runs/961/jobs'))).toHaveLength(1);
+  });
+
+  it('keeps queued and in-progress runs only, by the run’s own status', async () => {
+    stubRunPages([
+      ['queued', 'in_progress', 'pending', 'waiting', 'completed'].map((status, i) => ({
+        id: i + 1,
+        status,
+        created_at: OLD,
+      })),
+    ]);
+    expect((await read()).jobs.map((j) => j.runId)).toEqual(['1', '2']);
+  });
+
+  it('reads on to the page that reaches the end of the window, and no further', async () => {
+    const beyond = new Date(NOW.getTime() - RECENT_RUNS_WINDOW_MS - 60_000).toISOString();
+    const second = fullPage(200, beyond);
+    second[0] = { id: 200, status: 'queued', created_at: OLD };
+    const pagesRead = stubRunPages([fullPage(100, OLD), second, fullPage(300, beyond)]);
+
+    expect((await read()).jobs.map((j) => j.runId)).toEqual(['200']);
+    expect(pagesRead).toEqual([1, 2]);
+  });
+
+  it('stops at the page bound when the window holds more runs than that', async () => {
+    const pagesRead = stubRunPages(
+      Array.from({ length: MAX_RECENT_RUN_PAGES + 2 }, (_, i) => fullPage(1000 * (i + 1), OLD)),
+    );
+    expect((await read()).jobs).toEqual([]);
+    expect(pagesRead).toHaveLength(MAX_RECENT_RUN_PAGES);
+  });
+
+  it('fails the read on a refused unfiltered list, and reads a 404 there as unreadable', async () => {
+    const answerUnfiltered = (status: number) => {
+      stubRunPages([]);
+      const inner = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (input, init) =>
+        String(input).includes('/actions/runs?page=')
+          ? json({ message: 'nope' }, status)
+          : inner(input, init),
+      );
+    };
+    answerUnfiltered(502);
+    await expect(read()).rejects.toMatchObject({ code: 'FLEET_QUEUE_API_FAILED', status: 502 });
+    answerUnfiltered(404);
+    expect(await read()).toEqual({ jobs: [], skippedRuns: [], unreadable: true });
   });
 });
 

@@ -19,6 +19,19 @@ const REQUEST_TIMEOUT_MS = 15_000;
  *  next tick, which sees what is left. */
 const PER_PAGE = 100;
 
+/** The statuses of a run that can hold a queued job. A run still `pending` behind a
+ *  concurrency group has no jobs yet, so there is nothing in it to serve. */
+const ACTIVE_RUN_STATUSES = ['queued', 'in_progress'] as const;
+
+/** How far back the unfiltered runs list is read (MOTIR-13374): GitHub cancels a
+ *  self-hosted job that has been queued for 24 hours. */
+export const RECENT_RUNS_WINDOW_MS = 24 * 60 * 60_000;
+
+/** Pages of the unfiltered runs list read per repository. A bound on one tick's
+ *  calls, above the busiest repository's day of runs; the window ends the walk
+ *  first everywhere else. */
+export const MAX_RECENT_RUN_PAGES = 10;
+
 /** Pages of the org runner list read per org — the fleet's pool is bounded well
  *  below this. */
 const MAX_RUNNER_PAGES = 5;
@@ -90,8 +103,9 @@ export const fleetQueueClient = {
   /**
    * Every job of one repository that is `queued` AND asks for the fleet label.
    * A run that is `in_progress` can still hold queued jobs (PR #785's `CI complete`
-   * sat behind finished siblings), so both active run statuses are read. A `404`
-   * answers an empty list marked `unreadable`: the repository is gone, or the
+   * sat behind finished siblings), so both active run statuses are read — by
+   * {@link listActiveRunIds}, which does not trust GitHub's `status` filter alone
+   * (Bug MOTIR-13374). A `404` answers an empty list marked `unreadable`: the repository is gone, or the
    * credential cannot see it because the fleet App is not installed on it
    * (MOTIR-11437).
    *
@@ -106,23 +120,12 @@ export const fleetQueueClient = {
   async listQueuedFleetJobs(
     ref: FleetQueueRepoRef,
     target?: GithubOrgTarget,
+    now: Date = new Date(),
   ): Promise<QueuedFleetJobsRead> {
     const { token } = await resolveOrgAuth(target);
     const repoUrl = `${GITHUB_API}/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`;
-    const runIds = new Set<number>();
-    for (const status of ['queued', 'in_progress'] as const) {
-      const res = await call(
-        `${repoUrl}/actions/runs?status=${status}&per_page=${PER_PAGE}`,
-        token,
-      );
-      if (res.status === 404) return { jobs: [], skippedRuns: [], unreadable: true };
-      if (!res.ok) throw new FleetQueueApiError(res.status, await errorDetail(res));
-      const body = asRecord(await res.json());
-      for (const run of asArray(body?.['workflow_runs'])) {
-        const id = asRecord(run)?.['id'];
-        if (typeof id === 'number') runIds.add(id);
-      }
-    }
+    const runIds = await listActiveRunIds(repoUrl, token, now);
+    if (runIds === null) return { jobs: [], skippedRuns: [], unreadable: true };
 
     const jobs: QueuedFleetJob[] = [];
     const skippedRuns: SkippedFleetRun[] = [];
@@ -210,6 +213,61 @@ export const fleetQueueClient = {
     return runners;
   },
 };
+
+/**
+ * The ids of every run of one repository that is queued or in progress, or `null`
+ * when GitHub answers `404`.
+ *
+ * ⚠️ THE `status` FILTER IS NOT A COMPLETE LIST (Bug MOTIR-13374). GitHub answers
+ * `?status=` from an index that can lag behind the run itself: a production deploy
+ * that had waited on a concurrency group read `queued` on its own page and in the
+ * unfiltered list while `?status=queued` answered `total_count: 0` for 39 minutes,
+ * so its job was never counted and never got a runner. Asking for more statuses
+ * does not help: a run the index holds under a stale status is dropped from that
+ * status's rows too. So the recent runs are also read UNFILTERED and their own
+ * `status` decides. The filtered reads stay, because they alone reach an active
+ * run older than the window.
+ */
+async function listActiveRunIds(
+  repoUrl: string,
+  token: string,
+  now: Date,
+): Promise<Set<number> | null> {
+  const ids = new Set<number>();
+  for (const status of ACTIVE_RUN_STATUSES) {
+    const runs = await listRuns(`${repoUrl}/actions/runs?status=${status}`, token);
+    if (runs === null) return null;
+    for (const run of runs) if (typeof run['id'] === 'number') ids.add(run['id']);
+  }
+
+  // Newest first. A run created while the pages are read pushes the others down,
+  // so a page can repeat a run and never skips one.
+  const since = now.getTime() - RECENT_RUNS_WINDOW_MS;
+  for (let page = 1; page <= MAX_RECENT_RUN_PAGES; page++) {
+    const runs = await listRuns(`${repoUrl}/actions/runs?page=${page}`, token);
+    if (runs === null) return null;
+    for (const run of runs) {
+      if (typeof run['id'] === 'number' && isActiveRunStatus(run['status'])) ids.add(run['id']);
+    }
+    const oldest = new Date(String(runs.at(-1)?.['created_at'] ?? '')).getTime();
+    if (runs.length < PER_PAGE || oldest < since) break;
+  }
+  return ids;
+}
+
+function isActiveRunStatus(status: unknown): boolean {
+  return ACTIVE_RUN_STATUSES.some((active) => active === status);
+}
+
+/** One page of a runs list, or `null` for a `404`; any other refusal throws. */
+async function listRuns(url: string, token: string): Promise<Record<string, unknown>[] | null> {
+  const res = await call(`${url}&per_page=${PER_PAGE}`, token);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new FleetQueueApiError(res.status, await errorDetail(res));
+  return asArray(asRecord(await res.json())?.['workflow_runs'])
+    .map(asRecord)
+    .filter((run) => run !== null);
+}
 
 async function call(url: string, token: string): Promise<Response> {
   try {
