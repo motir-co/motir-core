@@ -19,6 +19,7 @@ import type { SprintBlockerDto } from '@/lib/dto/sprints';
 import type { SectionFindingDto } from '@/lib/dto/workItems';
 import type { PlanSessionOriginDto } from '@/lib/dto/planChange';
 import type { Locale } from '@/lib/i18n/locales';
+import type { PlanRegistrationKind } from '@/lib/plans/planAuthorRegistration';
 import type { WorkItemSections } from '@/lib/workItems/sections/registry';
 
 /** Wire form of the Prisma `PlanStatus` enum, as a VALUE — so a surface that
@@ -1049,21 +1050,24 @@ export interface PlanGapsRecordedDto {
 }
 
 /**
- * One HAND-OFF or RENAME a plan's author session registered for its level's amend
- * (MOTIR-11085), and whether that amend has been handed it. `kind` says which of the
- * kind fields are set: `receiver` / `what` / `reason` for a `hand_off`, `from` / `to` /
- * `codeFact` for a `rename`; the others are null.
+ * One registration a plan's author session made for its level's amend (MOTIR-11085),
+ * and whether that amend has been handed it. `kind` says which of the kind fields are
+ * set: `receiver` / `what` / `reason` for a `hand_off`, `from` / `to` / `codeFact` for a
+ * `rename`, `owner` / `what` for an `already_owned`, `blocker` / `what` / `codeFact` for
+ * a `needs_from_blocker` (MOTIR-13367); the others are null.
  */
 export interface PlanAuthorRegistrationDto {
   /** The planner's own id for the registration — what its `relay` entry names. */
   id: string;
   seq: number;
   sessionKey: string;
-  kind: 'hand_off' | 'rename';
+  kind: PlanRegistrationKind;
   /** The card whose author session registered it. */
   session: string;
   level: string | null;
   receiver: string | null;
+  owner: string | null;
+  blocker: string | null;
   what: string | null;
   reason: string | null;
   from: string | null;

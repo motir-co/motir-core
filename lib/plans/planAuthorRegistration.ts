@@ -1,33 +1,41 @@
-// The HAND-OFFS AND RENAMES a planner's author sessions registered, as a value
-// (MOTIR-11085): the caps both write doors enforce and the one parser every stored
-// registration goes through. Pure: no I/O.
+// What a planner's author sessions REGISTERED for their level's amend, as a value
+// (MOTIR-11085): a hand-off, a rename, a change another card already owns, or a need
+// from a card the author's own waits on (MOTIR-13367). Holds the caps both write doors
+// enforce and the one parser every stored registration goes through. Pure: no I/O.
 //
 // ⚠️ WHY A REGISTRATION IS ON THE PLAN AT ALL. Once every author of a laid level
 // writes at once (MOTIR-11064), an author that must hand work to a card waiting on
 // its own — or change a name the level's boundaries settled, because the code
-// forces it — REGISTERS it, and the level's ONE amend applies it after the level's
-// authors end. The hosted planner used to keep its registrations only in the walk's
-// memory, so a walk that died after a registration and before its level's amend was
-// resumed from the plan alone and the amend never applied it: the same loss raised
-// gaps had before `planRaisedGap.ts` (MOTIR-10176). A registration is therefore
-// declared on the plan the moment it is made, and stamped once its level's amend has
-// been handed it, so a resumed walk hands the amend exactly the ones it has not.
+// forces it, or say that a card it waits on already owns a change or must add one —
+// REGISTERS it, and the level's ONE amend applies it after the level's authors end.
+// The hosted planner used to keep its registrations only in the walk's memory, so a
+// walk that died after a registration and before its level's amend was resumed from
+// the plan alone and the amend never applied it: the same loss raised gaps had
+// before `planRaisedGap.ts` (MOTIR-10176). A registration is therefore declared on
+// the plan the moment it is made, and stamped once its level's amend has been handed
+// it, so a resumed walk hands the amend exactly the ones it has not.
 //
 // ⚠️ THE PLANNER NAMES EACH REGISTRATION (`id`). The register and the relay that
 // settles it are two calls, often from two different jobs (a resume is a new job), so
 // the registration needs an identity both can name. A repeated `register` of the same
 // id is a no-op — a report that timed out and was sent again must not record it twice.
 //
-// ⚠️ REFS AND WORDS ARE THE PLANNER'S OWN. `session`, `level`, `receiver` and the
-// hand-off's `reason` are stored as sent: the registration is read back by the planner
-// that wrote it, which resolves its own spellings and owns its own vocabulary, so core
-// checks only the SHAPE a resume needs — which kind it is, and that kind's fields.
+// ⚠️ REFS AND WORDS ARE THE PLANNER'S OWN. The refs (`session`, `level`, `receiver`,
+// `owner`, `blocker`) and the hand-off's `reason` are stored as sent: the
+// registration is read back by the planner that wrote it, which resolves its own
+// spellings and owns its own vocabulary, so core checks only the SHAPE a resume
+// needs — which kind it is, and that kind's fields.
 
 /** The most entries one call may carry. */
 export const PLAN_REGISTRATION_BATCH_MAX = 50;
 
-/** The two kinds of registration — what the amend applies differs by kind. */
-export const PLAN_REGISTRATION_KINDS = ['hand_off', 'rename'] as const;
+/** The kinds of registration — what the amend applies differs by kind. */
+export const PLAN_REGISTRATION_KINDS = [
+  'hand_off',
+  'rename',
+  'already_owned',
+  'needs_from_blocker',
+] as const;
 export type PlanRegistrationKind = (typeof PLAN_REGISTRATION_KINDS)[number];
 
 /** How a level's amend settled a registration it was handed. */
@@ -40,6 +48,8 @@ export const PLAN_REGISTRATION_FIELD_MAX = {
   session: 200,
   level: 200,
   receiver: 200,
+  owner: 200,
+  blocker: 200,
   what: 4000,
   reason: 200,
   from: 500,
@@ -50,7 +60,33 @@ export const PLAN_REGISTRATION_FIELD_MAX = {
 
 type Field = keyof typeof PLAN_REGISTRATION_FIELD_MAX;
 
-/** A registration being MADE: an author session handed work on, or was forced to rename. */
+/**
+ * The fields each kind is stored with, and why each is required. A field another kind
+ * carries is dropped, never stored.
+ */
+const KIND_FIELDS: Record<PlanRegistrationKind, Partial<Record<Field, string>>> = {
+  hand_off: {
+    receiver: 'a hand-off names the card that takes the work',
+    what: 'a hand-off says what is handed on',
+    reason: 'a hand-off says why it is handed on',
+  },
+  rename: {
+    from: 'a rename names the settled name it changes',
+    to: 'a rename names the name the code forces',
+    codeFact: 'a rename names the code fact that forces it',
+  },
+  already_owned: {
+    owner: 'an already-owned change names the card that owns it',
+    what: 'an already-owned change says what is owned',
+  },
+  needs_from_blocker: {
+    blocker: 'a need names the card that must meet it',
+    what: 'a need says what that card must add',
+    codeFact: 'a need names the code fact that makes it needed',
+  },
+};
+
+/** A registration being MADE by an author session. */
 export interface PlanRegistrationRegister {
   op: 'register';
   id: string;
@@ -61,7 +97,11 @@ export interface PlanRegistrationRegister {
   level: string | null;
   /** `hand_off`: the card that takes the work. */
   receiver: string | null;
-  /** `hand_off`: what is handed on. */
+  /** `already_owned`: the card that owns the change already. */
+  owner: string | null;
+  /** `needs_from_blocker`: the card that must add the work. */
+  blocker: string | null;
+  /** What is handed on (`hand_off`), owned (`already_owned`) or needed (`needs_from_blocker`). */
   what: string | null;
   /** `hand_off`: why it is handed on, in the planner's vocabulary. */
   reason: string | null;
@@ -69,7 +109,7 @@ export interface PlanRegistrationRegister {
   from: string | null;
   /** `rename`: the name the code forces. */
   to: string | null;
-  /** `rename`: the code fact that forces it. */
+  /** The code fact that forces a `rename`, or makes a `needs_from_blocker` needed. */
   codeFact: string | null;
   /**
    * Registered AFTER its level's amend had already been handed the level's
@@ -159,8 +199,11 @@ function parseRegister(r: Raw, at: string): PlanRegistrationRegister {
   if (r.relayed !== undefined && typeof r.relayed !== 'boolean') {
     throw new PlanRegistrationRefusal(`${at}.relayed must be a boolean.`);
   }
-  const handOff = r.kind === 'hand_off';
-  const need = (field: Field, why: string): string | null => requiredText(r, field, at, why);
+  const fields = KIND_FIELDS[r.kind];
+  const kindText = (field: Field): string | null => {
+    const why = fields[field];
+    return why === undefined ? null : requiredText(r, field, at, why);
+  };
   return {
     op: 'register',
     id: requiredText(
@@ -172,12 +215,14 @@ function parseRegister(r: Raw, at: string): PlanRegistrationRegister {
     kind: r.kind,
     session: requiredText(r, 'session', at, 'the card whose author session registered it'),
     level: optionalText(r, 'level', 'level', at),
-    receiver: handOff ? need('receiver', 'a hand-off names the card that takes the work') : null,
-    what: handOff ? need('what', 'a hand-off says what is handed on') : null,
-    reason: handOff ? need('reason', 'a hand-off says why it is handed on') : null,
-    from: handOff ? null : need('from', 'a rename names the settled name it changes'),
-    to: handOff ? null : need('to', 'a rename names the name the code forces'),
-    codeFact: handOff ? null : need('codeFact', 'a rename names the code fact that forces it'),
+    receiver: kindText('receiver'),
+    owner: kindText('owner'),
+    blocker: kindText('blocker'),
+    what: kindText('what'),
+    reason: kindText('reason'),
+    from: kindText('from'),
+    to: kindText('to'),
+    codeFact: kindText('codeFact'),
     relayed: r.relayed === true,
   };
 }

@@ -10,6 +10,8 @@ export interface PlanAuthorRegistrationCreateRow {
   registeredBy: string;
   level: string | null;
   receiver: string | null;
+  owner: string | null;
+  blocker: string | null;
   what: string | null;
   handOffReason: string | null;
   renameFrom: string | null;
