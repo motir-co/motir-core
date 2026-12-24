@@ -32,6 +32,7 @@
 
 import { InvalidProposalError } from '@/lib/plans/errors';
 import { parseIntraPlanRefIds } from '@/lib/mentions/workItemRefs';
+import { editDistance } from '@/lib/utils/editDistance';
 import { labelWorkItemKeys } from '@/lib/workItems/proseVsGraph';
 
 /** Where a link's label ends and a `motir-ref:` destination begins. */
@@ -395,9 +396,43 @@ export function bodyLinkWarningLine(w: BodyLinkWarning): string {
  */
 export function findUnresolvedIntraPlanRefIds(
   text: string,
-  resolvableIds: ReadonlySet<string>,
+  resolvableIds: Pick<ReadonlySet<string>, 'has'>,
 ): string[] {
   return parseIntraPlanRefIds(withoutCode(text)).filter((id) => !resolvableIds.has(id));
+}
+
+/**
+ * How far a mistyped id may be from the proposal it meant (MOTIR-13382), the
+ * limit the hosted planner's own check uses (MOTIR-13372): at most four edits,
+ * because the slip this was written for doubled four characters, and one per six
+ * characters of the id, because a short id is near everything.
+ */
+const MAX_ID_EDITS = 4;
+const CHARS_PER_ID_EDIT = 6;
+
+/** The proposal `id` is most likely a typo of — the closest near enough — or `null`. */
+function nearestProposalId(id: string, proposalIds: Iterable<string>): string | null {
+  let best: string | null = null;
+  let bestDistance = MAX_ID_EDITS + 1;
+  for (const candidate of proposalIds) {
+    const limit = Math.min(
+      MAX_ID_EDITS,
+      Math.floor(Math.max(id.length, candidate.length) / CHARS_PER_ID_EDIT),
+    );
+    if (Math.abs(id.length - candidate.length) > limit) continue;
+    const distance = editDistance(id, candidate);
+    if (distance > limit || distance >= bestDistance) continue;
+    best = candidate;
+    bestDistance = distance;
+  }
+  return best;
+}
+
+/** An unresolved id as the refusal names it, with the proposal it was meant to be when one is near. */
+function unresolvedIdText(id: string, addTitles: ReadonlyMap<string, string>): string {
+  const near = nearestProposalId(id, addTitles.keys());
+  if (near === null) return `\`planItem:${id}\``;
+  return `\`planItem:${id}\` (did you mean \`planItem:${near}\` («${addTitles.get(near)}»)?)`;
 }
 
 /**
@@ -406,25 +441,32 @@ export function findUnresolvedIntraPlanRefIds(
  * The form check above only tests the token's SHAPE; a well-formed link to an id
  * the plan does not hold passed every door and shipped as dead text, because
  * approve leaves an unresolved token verbatim and wires no `relates_to` edge.
- * This is the body-link twin of MOTIR-3539's structural-ref refusal.
+ * This is the body-link twin of MOTIR-3539's structural-ref refusal. An id a few
+ * characters off a proposal of the plan is refused naming that proposal
+ * (MOTIR-13382), so its author need not look the right id up again.
  *
- * @param resolvableIds the ids of the `add` proposals the plan holds. A proposal
+ * @param addTitles the `add` proposals the plan holds, id → title. A proposal
  *   appended in the SAME call has no id until that call returns, so a link to
  *   one cannot be written and is refused like any other id the plan lacks.
  * @param label how the proposal is named in a refusal
+ * @param inheritedIds ids the stored body already linked, which this write is not
+ *   judged on; they name no proposal, so they are never suggested
  */
 export function assertBodyRefsResolve(
   bodies: ProposedBodies,
-  resolvableIds: ReadonlySet<string>,
+  addTitles: ReadonlyMap<string, string>,
   label: string,
+  inheritedIds: ReadonlySet<string> = new Set(),
 ): void {
   for (const field of ['descriptionMd', 'explanationMd'] as const) {
     const text = bodies[field];
     if (typeof text !== 'string') continue;
-    const unresolved = findUnresolvedIntraPlanRefIds(text, resolvableIds);
+    const unresolved = findUnresolvedIntraPlanRefIds(text, addTitles).filter(
+      (id) => !inheritedIds.has(id),
+    );
     if (unresolved.length === 0) continue;
     throw new InvalidProposalError(
-      `${label}: \`${field}\` links ${unresolved.map((id) => `\`planItem:${id}\``).join(', ')}, ` +
+      `${label}: \`${field}\` links ${unresolved.map((id) => unresolvedIdText(id, addTitles)).join(', ')}, ` +
         `which names no proposal in this plan — approve would leave the link as dead text ` +
         `and wire no edge. Use an id \`add_plan_items\` returned for an \`add\` already on this plan.`,
     );
