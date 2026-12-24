@@ -279,11 +279,33 @@ export const SUPPRESSED_DIFF_KEYS = ['position', 'backlogRank', 'key', 'identifi
 
 const suppressed: RegistryEntry = { disposition: 'suppressed' };
 
+/**
+ * One `links.changed` element (MOTIR-13428): an edge kept, with a new reason. Each
+ * side leads with the linked item's key, because a card can wait on several and
+ * the sentence names only the field. With no key to show (the item is deleted, or
+ * withheld from this reader) the texts stay out too: they describe that item.
+ */
+function linkReasonPart(key: string, el: unknown, r: DisplayResolvers): ActivityEntryPartDto {
+  const cell = isRecord(el) ? asCell(el['reason']) : null;
+  if (!cell || !isRecord(el) || typeof el['toId'] !== 'string') return genericPart(key, el);
+  const target = r.issue(el['toId']);
+  const itemKey = target.type === 'issue' ? target.identifier : null;
+  if (itemKey === null) return { kind: 'fieldEdited', field: 'dependencyReason' };
+  const side = (v: unknown): ActivityValueDto =>
+    noneOr(v, (p) => textValue(`${itemKey}: ${safeString(p)}`));
+  return {
+    kind: 'field',
+    field: 'dependencyReason',
+    from: side(cell.from),
+    to: side(cell.to),
+  };
+}
+
 const linksEntry: RegistryEntry = {
   disposition: 'renderable',
   collectRefs: (value, refs) => {
     if (!isRecord(value)) return;
-    for (const op of ['added', 'removed'] as const) {
+    for (const op of ['added', 'changed', 'removed'] as const) {
       const items = value[op];
       if (!Array.isArray(items)) continue;
       for (const el of items) {
@@ -309,6 +331,10 @@ const linksEntry: RegistryEntry = {
           target: r.issue(el['toId']),
         });
       }
+    }
+    const changed = value['changed'];
+    if (Array.isArray(changed)) {
+      for (const el of changed) parts.push(linkReasonPart(key, el, r));
     }
     return parts.length > 0 ? parts : [genericPart(key, value)];
   },

@@ -4757,7 +4757,7 @@ Each proposal is `{ op, proposedFields?, workItemId?, patch?, parentRef?, blocke
 The append splits it off onto the plan item's`edgeReasons`(ref → reason,
 re-keyed with the ref when a key resolves to an id),`get_plan`prints it beside
 the edge,`get_work_item`with`planId`shows it on the projected blocker row,
-and approve writes it onto the`work_item_link.reason`it creates, so the card's`blockedBy`row says why it waits. A blank, multi-line or over-long reason is
+and approve writes it onto the`work_item_link.reason`it creates, so the card's`blockedBy`row says why it waits. A `modify` that names an edge the card already has rewrites the stored reason (recorded in its history); with a bare ref the stored reason stays. A blank, multi-line or over-long reason is
 refused as`INVALID_PROPOSAL`, naming the edge. `update_plan_proposal`'s
 `blockedByRefs` takes the same entries and replaces the reasons with the edges.
   A bare ref stays accepted and carries no reason.

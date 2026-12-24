@@ -16,7 +16,7 @@
 //   * `targetRepoRole` — a PLAN-proposal field only; materialize resolves it to a
 //     repository and records `targetRepo` / `targetRepos`. Those are the keys.
 //   * "a blocked_by edge" / "a CHILD added or removed" — neither is a key of its
-//     own. An edge is a `links: { added?, removed? }` cell whose entries carry a
+//     own. An edge is a `links: { added?, changed?, removed? }` cell whose entries carry a
 //     `kind`; only `is_blocked_by` entries are a shape change (a mention's
 //     `relates_to` is not). A child added under a container writes NO row on the
 //     container at all (the child's own `created` / `parentId` row carries it),
@@ -125,11 +125,15 @@ export interface ClassifyRevisionOptions {
   approvedArchived?: boolean;
 }
 
-/** True when a `links` cell adds or removes at least one `is_blocked_by` edge. */
+/** True when a `links` cell adds, removes or re-explains at least one `is_blocked_by` edge. */
 function touchesBlockedBy(cell: unknown): boolean {
   if (!cell || typeof cell !== 'object' || Array.isArray(cell)) return false;
-  const { added, removed } = cell as { added?: unknown; removed?: unknown };
-  return [added, removed].some(
+  const { added, changed, removed } = cell as {
+    added?: unknown;
+    changed?: unknown;
+    removed?: unknown;
+  };
+  return [added, changed, removed].some(
     (list) =>
       Array.isArray(list) &&
       list.some(

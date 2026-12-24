@@ -11,6 +11,7 @@ import {
 import { GET_PLAN_TOOL_NAME } from '@/lib/mcp/tools/getPlan';
 import { EDGE_REASON_MAX } from '@/lib/plans/edgeReasons';
 import { InvalidProposalError } from '@/lib/plans/errors';
+import { activityService } from '@/lib/services/activityService';
 import { plansService } from '@/lib/services/plansService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import type { ProposalInput } from '@/lib/dto/plans';
@@ -267,6 +268,98 @@ describe('approve writes each reason onto the link it creates', () => {
     expect(plan.items).toHaveLength(1);
     expect(plan.items[0]!.patch?.blockedByAdd).toEqual([c.id]);
     expect(plan.items[0]!.edgeReasons).toEqual({ [c.id]: 'consumes: C' });
+  });
+});
+
+// ── a `modify` that names an edge the work item already has (MOTIR-13428) ──
+
+describe('approve on an edge the work item already has', () => {
+  const OLD = 'consumes: the publish job and its bench gate';
+  const NEW = 'consumes: the publish job';
+
+  /** A waiter whose edge to its blocker is already committed with `stored`. */
+  async function committedEdge(stored: string | null) {
+    const fx = await makeWorkItemFixture();
+    const blocker = await createTestWorkItem(fx, { kind: 'task', title: 'Publish the image' });
+    const waiter = await createTestWorkItem(fx, { kind: 'task', title: 'Deploy the image' });
+    const link = await adminDb.workItemLink.create({
+      data: {
+        workspaceId: fx.workspaceId,
+        fromId: waiter.id,
+        toId: blocker.id,
+        kind: 'is_blocked_by',
+        reason: stored,
+        createdById: fx.ctx.userId,
+      },
+    });
+    return { fx, blocker, waiter, link };
+  }
+
+  /** Approve a plan whose one `modify` names `edge` on the waiter. */
+  async function approveModify(fx: WorkItemFixture, waiterId: string, edge: unknown) {
+    const planId = await openPlan(fx);
+    await plansService.addProposals(
+      planId,
+      [{ op: 'modify', workItemId: waiterId, patch: { blockedByAdd: [edge] as string[] } }],
+      fx.ctx,
+    );
+    await plansService.markPlanned(planId, fx.ctx);
+    await plansService.approvePlan(planId, fx.ctx);
+  }
+
+  const edgesOf = (waiterId: string) =>
+    adminDb.workItemLink.findMany({
+      where: { fromId: waiterId, kind: 'is_blocked_by' },
+      select: { id: true, toId: true, reason: true },
+    });
+
+  /** Every `links` cell the waiter's revisions recorded. */
+  async function linkCells(waiterId: string): Promise<unknown[]> {
+    const rows = await adminDb.workItemRevision.findMany({ where: { workItemId: waiterId } });
+    return rows.map((r) => (r.diff as { links?: unknown }).links).filter((c) => c !== undefined);
+  }
+
+  it.each([
+    ['a different reason', OLD],
+    ['no reason', null],
+  ])(
+    'a new reason replaces %s on the same edge, and the revision records it',
+    async (_n, stored) => {
+      const { fx, blocker, waiter, link } = await committedEdge(stored);
+      await approveModify(fx, waiter.id, { ref: blocker.id, reason: NEW });
+
+      expect(await edgesOf(waiter.id)).toEqual([{ id: link.id, toId: blocker.id, reason: NEW }]);
+      expect(await linkCells(waiter.id)).toEqual([
+        {
+          changed: [{ toId: blocker.id, kind: 'is_blocked_by', reason: { from: stored, to: NEW } }],
+        },
+      ]);
+
+      const page = await activityService.listHistory(waiter.id, {}, fx.ctx);
+      const itemKey = `${fx.projectIdentifier}-${blocker.key}`;
+      expect(page.entries.flatMap((e) => e.parts)).toContainEqual({
+        kind: 'field',
+        field: 'dependencyReason',
+        from: stored === null ? { type: 'none' } : { type: 'text', text: `${itemKey}: ${stored}` },
+        to: { type: 'text', text: `${itemKey}: ${NEW}` },
+      });
+    },
+  );
+
+  it('a bare ref leaves the stored reason alone and records no edge change', async () => {
+    const { fx, blocker, waiter, link } = await committedEdge(OLD);
+    await approveModify(fx, waiter.id, blocker.id);
+
+    expect(await edgesOf(waiter.id)).toEqual([{ id: link.id, toId: blocker.id, reason: OLD }]);
+    expect(await linkCells(waiter.id)).toEqual([]);
+  });
+
+  it('the reason the edge already has records no edge change', async () => {
+    const { fx, blocker, waiter, link } = await committedEdge(OLD);
+    await approveModify(fx, waiter.id, { ref: blocker.id, reason: OLD });
+
+    expect(await edgesOf(waiter.id)).toEqual([{ id: link.id, toId: blocker.id, reason: OLD }]);
+    expect(await linkCells(waiter.id)).toEqual([]);
   });
 });
 

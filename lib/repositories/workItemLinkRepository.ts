@@ -809,6 +809,18 @@ export const workItemLinkRepository = {
   },
 
   /**
+   * Rewrite a link's `reason` (MOTIR-13428) and answer whether the row was there.
+   * `updateMany`, not `update`: a link deleted since the caller read it is a
+   * `false`, not a P2025 that would abort the caller's transaction. The triggers
+   * watch `fromId` / `toId` / `kind` / `workspaceId` only, so none fires here.
+   * Required `tx`.
+   */
+  async updateReason(id: string, reason: string, tx: Prisma.TransactionClient): Promise<boolean> {
+    const { count } = await tx.workItemLink.updateMany({ where: { id }, data: { reason } });
+    return count > 0;
+  },
+
+  /**
    * Delete a link by id. Required `tx`. Returns the deleted row. The repo
    * does not soft-delete links: revoking a dependency edge is a data-model
    * operation, not a history-preserving one (revision audit on links lives
