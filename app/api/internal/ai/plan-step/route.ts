@@ -68,13 +68,14 @@ import {
 //
 // REGISTRATIONS (MOTIR-11085): the body may carry `registrations` INSTEAD — an array of
 // `{ op: 'register', id, kind: 'hand_off' | 'rename' | 'already_owned' |
-// 'needs_from_blocker', session, level?, receiver?, owner?, blocker?, what?, reason?,
-// from?, to?, codeFact?, relayed? }` (what an author session registered for its level's
-// amend — a `hand_off` carries `receiver`, `what` and `reason`, a `rename` carries `from`,
-// `to` and `codeFact`, an `already_owned` carries `owner` and `what`, a
-// `needs_from_blocker` carries `blocker`, `what` and `codeFact`) or `{ op: 'relay', id,
-// outcome: 'applied' | 'raised_as_gap' | 'unsettled', reason? }` (one the level's amend
-// was handed, with how it settled it). Shape and caps are the store's
+// 'needs_from_blocker' | 'no_longer_consumes', session, level?, receiver?, owner?,
+// blocker?, what?, reason?, from?, to?, codeFact?, relayed? }` (what an author session
+// registered for its level's amend — a `hand_off` carries `receiver`, `what` and `reason`, a
+// `rename` carries `from`, `to` and `codeFact`, an `already_owned` carries `owner` and
+// `what`, a `needs_from_blocker` or a `no_longer_consumes` carries `blocker`, `what` and
+// `codeFact`) or `{ op: 'relay', id, outcome: 'applied' | 'raised_as_gap' |
+// 'unsettled', reason? }` (one the level's amend was handed, with how it settled it).
+// Shape and caps are the store's
 // (`plansService.recordPlanRegistrations`, `lib/plans/planAuthorRegistration.ts`),
 // refused 422; it names no `target` and needs no step. Answers `{ planId, registrations:
 // { registered, alreadyRegistered, relayed } }`. A resumed walk reads them back on

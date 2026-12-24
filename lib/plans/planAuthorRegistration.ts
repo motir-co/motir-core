@@ -1,13 +1,15 @@
 // What a planner's author sessions REGISTERED for their level's amend, as a value
-// (MOTIR-11085): a hand-off, a rename, a change another card already owns, or a need
-// from a card the author's own waits on (MOTIR-13367). Holds the caps both write doors
-// enforce and the one parser every stored registration goes through. Pure: no I/O.
+// (MOTIR-11085): a hand-off, a rename, a change another card already owns, a need from
+// a card the author's own waits on (MOTIR-13367), or work the author's own no longer
+// takes from such a card (MOTIR-13427). Holds the caps both write doors enforce and the
+// one parser every stored registration goes through. Pure: no I/O.
 //
 // ⚠️ WHY A REGISTRATION IS ON THE PLAN AT ALL. Once every author of a laid level
 // writes at once (MOTIR-11064), an author that must hand work to a card waiting on
 // its own — or change a name the level's boundaries settled, because the code
-// forces it, or say that a card it waits on already owns a change or must add one —
-// REGISTERS it, and the level's ONE amend applies it after the level's authors end.
+// forces it, or say that a card it waits on already owns a change, must add one or
+// hands on something its own no longer takes — REGISTERS it, and the level's ONE
+// amend applies it after the level's authors end.
 // The hosted planner used to keep its registrations only in the walk's memory, so a
 // walk that died after a registration and before its level's amend was resumed from
 // the plan alone and the amend never applied it: the same loss raised gaps had
@@ -35,6 +37,7 @@ export const PLAN_REGISTRATION_KINDS = [
   'rename',
   'already_owned',
   'needs_from_blocker',
+  'no_longer_consumes',
 ] as const;
 export type PlanRegistrationKind = (typeof PLAN_REGISTRATION_KINDS)[number];
 
@@ -84,6 +87,11 @@ const KIND_FIELDS: Record<PlanRegistrationKind, Partial<Record<Field, string>>> 
     what: 'a need says what that card must add',
     codeFact: 'a need names the code fact that makes it needed',
   },
+  no_longer_consumes: {
+    blocker: 'work no longer taken names the card it was taken from',
+    what: 'work no longer taken says what is not taken any more',
+    codeFact: 'work no longer taken names the code fact that makes it unneeded',
+  },
 };
 
 /** A registration being MADE by an author session. */
@@ -99,9 +107,15 @@ export interface PlanRegistrationRegister {
   receiver: string | null;
   /** `already_owned`: the card that owns the change already. */
   owner: string | null;
-  /** `needs_from_blocker`: the card that must add the work. */
+  /**
+   * `needs_from_blocker`: the card that must add the work. `no_longer_consumes`: the
+   * card whose work is no longer taken.
+   */
   blocker: string | null;
-  /** What is handed on (`hand_off`), owned (`already_owned`) or needed (`needs_from_blocker`). */
+  /**
+   * What is handed on (`hand_off`), owned (`already_owned`), needed (`needs_from_blocker`)
+   * or no longer taken (`no_longer_consumes`).
+   */
   what: string | null;
   /** `hand_off`: why it is handed on, in the planner's vocabulary. */
   reason: string | null;
@@ -109,7 +123,10 @@ export interface PlanRegistrationRegister {
   from: string | null;
   /** `rename`: the name the code forces. */
   to: string | null;
-  /** The code fact that forces a `rename`, or makes a `needs_from_blocker` needed. */
+  /**
+   * The code fact that forces a `rename`, makes a `needs_from_blocker` needed, or makes
+   * the work of a `no_longer_consumes` unneeded.
+   */
   codeFact: string | null;
   /**
    * Registered AFTER its level's amend had already been handed the level's
