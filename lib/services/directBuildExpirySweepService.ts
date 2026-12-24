@@ -30,6 +30,9 @@ import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces
 // before that mark: once an app has lost its key or its release it cannot be given back, so a
 // plan bought in between changes nothing and the next fire finishes the release.
 //
+// A release begins only on a standing that was READ. When the plan cannot be read the builder
+// may be paying, so the record is left due and the next fire asks again.
+//
 // Every step reads the state it acts on, so a release cut off anywhere is finished by the
 // next fire with nothing done twice; the record leaves the due set only at step 4.
 //
@@ -52,6 +55,8 @@ export type ReleaseOutcome =
   | 'lifted'
   /** Someone else finished it, or its expiry was moved or lifted meanwhile. */
   | 'not_due'
+  /** The builder's plan could not be read; the record stays due and the next fire asks again. */
+  | 'standing_unreadable'
   /** A takeover is moving the application; its own flow ends that. */
   | 'in_takeover';
 
@@ -149,13 +154,20 @@ async function releaseOne(due: DueBuildRecord, now: Date = new Date()): Promise<
   const { recordId, workspaceId } = due;
   const scope = { workspaceId };
   // The standing first: it is also what catches a plan stored since the expiry was written.
-  const { record } = await buildDirectlyExpiryService.reapplyExpiryForStanding(
+  const { record, standingUnreadable } = await buildDirectlyExpiryService.reapplyExpiryForStanding(
     recordId,
     scope,
     now,
   );
   if (record.expiresAt === null) return 'lifted';
   if (record.expiredAt !== null || record.expiresAt > now) return 'not_due';
+
+  if (standingUnreadable) {
+    console.warn('[directBuildExpirySweep] the plan could not be read; the next sweep asks again', {
+      recordId,
+    });
+    return 'standing_unreadable';
+  }
 
   const { repository, application } = await readTarget(record, workspaceId);
   if (application && TAKEOVER_STATES.includes(application.state)) return 'in_takeover';

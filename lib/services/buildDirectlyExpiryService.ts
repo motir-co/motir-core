@@ -23,6 +23,14 @@ import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
 export type ExpiryAction = 'released' | 'extended' | 'unchanged';
 
+export interface ExpiryReapplication {
+  record: BuildRecordDTO;
+  action: ExpiryAction;
+  /** The standing was asked for and could not be read. `unchanged` alone cannot say so: it is
+   *  also the answer for a free builder, whose overdue app the sweep may take down. */
+  standingUnreadable: boolean;
+}
+
 export interface OrganizationExpiryPass {
   checked: number;
   released: number;
@@ -54,30 +62,39 @@ async function releaseExpiry(
 /**
  * Read the builder's standing now and apply the rule for it to one record: a paying builder
  * or a member has the expiry lifted; a free one has an expiry still ahead moved to a full
- * lifetime from now when that is later; a standing that cannot be read changes nothing.
+ * lifetime from now when that is later; a standing that cannot be read changes nothing and
+ * is reported, so that no caller takes an app down on it.
  */
 async function reapplyExpiryForStanding(
   recordId: string,
   scope: BuildRecordScope,
   now: Date = new Date(),
-): Promise<{ record: BuildRecordDTO; action: ExpiryAction }> {
+): Promise<ExpiryReapplication> {
   const record = await readRecord(recordId, scope);
-  const unchanged = { record, action: 'unchanged' } as const;
+  const unchanged = { record, action: 'unchanged', standingUnreadable: false } as const;
   if (record.expiresAt === null || record.expiredAt !== null) return unchanged;
   if (record.releaseStartedAt !== null) return unchanged;
 
   const limits = await limitsFor({ userId: record.userId, workspaceId: scope.workspaceId });
-  if (limits.standingUnreadable) return unchanged;
+  if (limits.standingUnreadable) return { ...unchanged, standingUnreadable: true };
   if (!limits.inScope || limits.lifetimeMs === null) {
     const lifted = await releaseExpiry(recordId, scope);
-    return { record: lifted.record, action: lifted.released ? 'released' : 'unchanged' };
+    return {
+      record: lifted.record,
+      action: lifted.released ? 'released' : 'unchanged',
+      standingUnreadable: false,
+    };
   }
 
   if (record.expiresAt <= now) return unchanged;
   const fullLifetime = new Date(now.getTime() + limits.lifetimeMs);
   if (fullLifetime <= record.expiresAt) return unchanged;
   const extended = await buildRecordService.recordExpiry(recordId, fullLifetime, scope);
-  return { record: extended.record, action: extended.moved ? 'extended' : 'unchanged' };
+  return {
+    record: extended.record,
+    action: extended.moved ? 'extended' : 'unchanged',
+    standingUnreadable: false,
+  };
 }
 
 /**

@@ -199,6 +199,7 @@ describe('reapplyExpiryForStanding', () => {
     const { id } = await seed();
     expect(await reapplyExpiryForStanding(id, scope, NOW)).toMatchObject({
       action: 'unchanged',
+      standingUnreadable: true,
       record: { expiresAt: at(HOUR) },
     });
   });

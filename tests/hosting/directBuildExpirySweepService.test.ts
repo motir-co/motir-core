@@ -289,6 +289,47 @@ describe('releasing one app', () => {
     expect((await appOf(app)).state).toBe('live');
   });
 
+  describe('when the plan cannot be read', () => {
+    const unreadableOnce = () =>
+      vi.mocked(orgPlanReader.readOrgPlan).mockResolvedValueOnce({ kind: 'unknown' });
+
+    it.each([
+      ['lifts the expiry once the plan reads as paying', 'active', 'lifted'],
+      ['takes the app down once the plan reads as free', null, 'released'],
+    ] as const)('takes nothing down, stays due, and %s', async (_name, status, outcome) => {
+      const app = await seedApp();
+      planStatus = status;
+      unreadableOnce();
+      expect(await releaseOne(app.due, NOW)).toBe('standing_unreadable');
+      expect(calls).toEqual([]);
+      expect(await recordOf(app)).toMatchObject({
+        expiresAt: PAST,
+        expiredAt: null,
+        releaseStartedAt: null,
+      });
+      expect((await appOf(app)).state).toBe('live');
+      expect((await rowOf(app)).state).toBe('created');
+      expect(await listDue(NOW)).toEqual([app.due]);
+
+      expect(await releaseOne(app.due, NOW)).toBe(outcome);
+    });
+
+    it('counts it as neither released nor failed', async () => {
+      await seedApp();
+      unreadableOnce();
+      expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 0, failed: 0 });
+    });
+
+    it('still finishes a release that has begun', async () => {
+      const app = await seedApp();
+      vi.mocked(getHostingDeployPort('fly').destroyApp).mockRejectedValueOnce(new Error('cut off'));
+      expect(await sweep({ now: NOW })).toMatchObject({ failed: 1 });
+      vi.mocked(orgPlanReader.readOrgPlan).mockResolvedValue({ kind: 'unknown' });
+      expect(await releaseOne(app.due, NOW)).toBe('released');
+      await expectReleased(app);
+    });
+  });
+
   it('leaves a record whose expiry moved ahead after it was listed', async () => {
     const app = await seedApp({ expiresAt: FUTURE });
     expect(await releaseOne(app.due, NOW)).toBe('not_due');
