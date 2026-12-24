@@ -9488,8 +9488,8 @@ export const plansService = {
   },
 
   /**
-   * Record the HAND-OFFS AND RENAMES a planner's author sessions registered, and stamp
-   * the ones their level's amend was handed (MOTIR-11085) — `recordPlanGaps`' shape, for
+   * Record what a planner's author sessions REGISTERED for their level's amend, and stamp
+   * the ones that amend was handed (MOTIR-11085) — `recordPlanGaps`' shape, for
    * the registrations a level's amend applies before it answers its gaps. A `register`
    * entry declares a registration ON THE PLAN the moment it is made, so a walk that dies
    * and is resumed can hand its level's amend what the dead attempt registered; a `relay`
@@ -9559,6 +9559,8 @@ export const plansService = {
           registeredBy: e.session,
           level: e.level,
           receiver: e.receiver,
+          owner: e.owner,
+          blocker: e.blocker,
           what: e.what,
           handOffReason: e.reason,
           renameFrom: e.from,
@@ -9594,7 +9596,7 @@ export const plansService = {
   },
 
   /**
-   * Every HAND-OFF and RENAME a plan's author sessions registered (MOTIR-11085), in
+   * Everything a plan's author sessions REGISTERED (MOTIR-11085), of every kind, in
    * registration order, each with whether its level's amend has been handed it.
    * Reader-gated exactly as `get_plan` (`admitPlanReader`: an unknown or unreadable plan
    * is not-found), and readable on a plan in ANY status. A resumed walk hands its amend

@@ -33,6 +33,7 @@ import type {
 } from '@/lib/dto/plans';
 import { redactNativeActor, redactNativeProvenance } from '@/lib/plans/redactNativeModel';
 import { readEdgeReasons } from '@/lib/plans/edgeReasons';
+import type { PlanRegistrationKind } from '@/lib/plans/planAuthorRegistration';
 
 /**
  * The stored proposed fields as a tenant may read them: a native `add`'s
@@ -212,10 +213,13 @@ export function toPlanAuthorRegistrationDto(
     id: row.registrationId,
     seq: row.seq,
     sessionKey: row.sessionKey,
-    kind: row.kind === 'rename' ? 'rename' : 'hand_off',
+    // Every stored kind passed `parsePlanRegistrationEntry`, the table's one writer.
+    kind: row.kind as PlanRegistrationKind,
     session: row.registeredBy,
     level: row.level,
     receiver: row.receiver,
+    owner: row.owner,
+    blocker: row.blocker,
     what: row.what,
     reason: row.handOffReason,
     from: row.renameFrom,
