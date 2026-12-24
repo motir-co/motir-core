@@ -339,3 +339,31 @@ describe("a `steps` section on a person's card (MOTIR-11161)", () => {
     expect(parseSections(next, 'task', 'deploy').sections.steps).toBeUndefined();
   });
 });
+
+describe('a DRAFT write (MOTIR-13289)', () => {
+  it('stores a part, then adds to it, and refuses nothing for being missing', () => {
+    const first = apply({ scopeBoundary: base.scopeBoundary }, { draft: true });
+    expect(first).toBe(`## Scope BOUNDARY\n\n${base.scopeBoundary}\n`);
+    const second = apply(
+      { acceptanceCriteria: base.acceptanceCriteria },
+      { draft: true, currentBody: first },
+    );
+    expect(parseSections(second, 'task', 'code').sections).toMatchObject({
+      scopeBoundary: base.scopeBoundary,
+      acceptanceCriteria: base.acceptanceCriteria,
+    });
+  });
+
+  it('names only what is wrong with it, never what is still missing', () => {
+    const message = refusal(() => apply({ nope: 'x', contextRefs: 'no list' }, { draft: true }));
+    expect(message).toContain('nope');
+    expect(message).toContain('contextRefs');
+    expect(message).not.toContain('missing');
+  });
+
+  it('still names a stored section it cannot read, unless the draft resends it', () => {
+    const over = { draft: true, type: 'test', currentBody: '## Tier\n\nnot-a-tier\n' };
+    expect(refusal(() => apply({ scopeBoundary: 'Edge.' }, over))).toContain('in the stored body');
+    expect(apply({ tier: null, scopeBoundary: 'Edge.' }, over)).not.toContain('not-a-tier');
+  });
+});

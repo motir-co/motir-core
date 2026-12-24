@@ -1029,6 +1029,17 @@ const updatePlanItemInputSchema = {
         'its boundary while no planner session is live is marked finished by Motir itself. ' +
         'Do not send it when writing a card by hand.',
     ),
+  draft: z
+    .boolean()
+    .optional()
+    .describe(
+      'Set true to store a PART of the card: `sections` may then leave required sections out, ' +
+        'the ones already stored are kept, and the card is never marked written by this call. ' +
+        'An unknown section, or one that cannot be read into its shape, is still refused by ' +
+        'name. Refused on a card that is already written (`authorFinished` is true), together ' +
+        'with `authorFinished: true`, and together with `descriptionMd`. Without it a ' +
+        '`sections` write that leaves a required section missing is refused, as before.',
+    ),
   revision: z
     .boolean()
     .optional()
@@ -1073,10 +1084,12 @@ const correctionRefField = z
 // `planned` plan already and takes no such flag, so it is dropped from the spread.
 // `authorFinished` is a DRIVER's key (MOTIR-10490), carried by the deepen door
 // alone — a correction is judged by core's hand-written stamp instead — so it is
-// dropped from the spread beside `revision`.
+// dropped from the spread beside `revision`. So is `draft` (MOTIR-13289): writing a
+// card part by part is the deepen door's act, and the correction refuses it.
 const {
   revision: _updatePlanItemRevision,
   authorFinished: _updatePlanItemAuthorFinished,
+  draft: _updatePlanItemDraft,
   ...updatePlanItemFieldsSchema
 } = updatePlanItemInputSchema;
 
@@ -1713,6 +1726,7 @@ interface UpdatePlanItemArgs {
   difficulty?: WorkItemDifficultyDto | null;
   todos?: ProposedTodoInput[] | null;
   authorFinished?: true | null;
+  draft?: boolean;
   revision?: boolean;
 }
 
@@ -1935,7 +1949,7 @@ function summarizeDeepen(
   plan: PlanWithItemsDto,
   planItemId: string,
   changed: readonly string[],
-  revision = false,
+  { revision, draft }: { revision: boolean; draft: boolean },
 ): string {
   const closing =
     plan.status === 'planned'
@@ -1953,6 +1967,7 @@ function summarizeDeepen(
     changed.length > 0
       ? `Fields set by this call: ${changed.join(', ')}. Every other field was left as it was.`
       : 'No fields were sent, so nothing changed.',
+    ...(draft ? ['Stored as a DRAFT: the card is not marked written.'] : []),
     '',
     closing,
     '',
@@ -2312,6 +2327,8 @@ export async function runUpdatePlanItem(
     (input as Record<string, unknown>)[key] = args[key];
     changed.push(key);
   }
+  // How to judge the write, not a field it sets — so it is never in `changed`.
+  if (args.draft === true) input.draft = true;
 
   // ⚠️ The flag is passed through as the CHOICE of service method, not derived
   // from a status this adapter never read — the same reason `add_plan_items`
@@ -2322,7 +2339,10 @@ export async function runUpdatePlanItem(
     : await plansService.deepenProposal(args.planId, args.planItemId, input, ctx);
 
   return toolOk(
-    summarizeDeepen(plan, args.planItemId, changed, args.revision === true) +
+    summarizeDeepen(plan, args.planItemId, changed, {
+      revision: args.revision === true,
+      draft: args.draft === true,
+    }) +
       linkWarningsText(plan.warnings) +
       rescopeWarningsText(plan.rescopeWarnings),
     derived(planPayload, presentMcpPlan(plan)),
@@ -2966,7 +2986,9 @@ export function registerAuthorPlan(server: McpServer, resolveContext: McpContext
         'dependency edges are wired. Phase two: call this once per proposal to write its ' +
         'description and explanation, its work type, priority, executor and sizing — now that ' +
         'you can see every sibling you proposed. The patch is SPARSE: a field you omit is left ' +
-        'exactly as it was, and an explicit `null` clears it. Address the proposal by the id ' +
+        'exactly as it was, and an explicit `null` clears it. To write a card part by part, send ' +
+        'its `sections` with `draft: true`: the parts add up, and required ones may still be ' +
+        'missing. Address the proposal by the id ' +
         `\`${ADD_PLAN_ITEMS_TOOL_NAME}\` returned for it in \`planItemIds\`. While the plan ` +
         'is `generating` it just works. Once you send `final: true` it is in front of a ' +
         'reviewer, and an edit is refused UNLESS it carries `revision: true`: a REVISION ' +

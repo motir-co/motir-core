@@ -151,6 +151,11 @@ import { validateProposedPriority } from '@/lib/plans/validateProposedPriority';
 import { validateProposedExecutor } from '@/lib/plans/validateProposedExecutor';
 import { applySectionsInput, hasSectionsInput } from '@/lib/plans/applySectionsInput';
 import {
+  assertDraftWriteLegal,
+  assertNoDraftOnCorrection,
+  isDraftWrite,
+} from '@/lib/plans/draftWrite';
+import {
   languageFor,
   mergeProposalLanguages,
   validateProposedLanguages,
@@ -1160,15 +1165,19 @@ function liveSessionReader(
  *    ({@link hasBodyBeyondBoundary});
  * 4. no session is live on the plan ({@link liveSessionReader}).
  *
+ * A `draft` write (MOTIR-13289) stamps nothing on any plan, live or not: it says
+ * itself that the card is not finished.
+ *
  * It only SETS. A state already set is returned unchanged whatever the body
  * now says; only a write naming `null` clears it (in `mergeProposedFields`).
  */
 async function stampHandWrittenBody(
-  write: { authorFinished?: unknown; descriptionMd?: unknown; sections?: unknown },
+  write: { authorFinished?: unknown; descriptionMd?: unknown; sections?: unknown; draft?: unknown },
   next: PlanItemProposedFields,
   liveSession: () => Promise<boolean>,
 ): Promise<PlanItemProposedFields> {
   if (write.authorFinished !== undefined) return next;
+  if (isDraftWrite(write)) return next;
   if (write.descriptionMd === undefined && write.sections === undefined) return next;
   if (next.authorFinished === true) return next;
   if (!hasBodyBeyondBoundary(next.descriptionMd, next.kind ?? DEFAULT_PROPOSED_KIND, next.type)) {
@@ -1182,10 +1191,11 @@ async function stampHandWrittenBody(
  * The keys an `edited` revision row records for an edit (MOTIR-10490): every
  * key the write supplied EXCEPT `authorFinished`, which is planner state about
  * the card and not a change to it — the timeline renders an `edited` row as a
- * proposal changing under a reviewer.
+ * proposal changing under a reviewer — and `draft` (MOTIR-13289), which says how
+ * the write was judged and is no field at all.
  */
 function editedFieldsOf(keys: readonly string[]): string[] {
-  return keys.filter((k) => k !== 'authorFinished');
+  return keys.filter((k) => k !== 'authorFinished' && k !== 'draft');
 }
 
 /**
@@ -1270,6 +1280,7 @@ function mergeProposedFields(
       // The executor the card will be created with (`materialize` writes it
       // as stored): a person's card refuses a sent `steps` (MOTIR-11161).
       executor: next.executor,
+      draft: isDraftWrite(input),
       label: proposalLabel({ op: 'add', title: next.title }),
     });
   }
@@ -2225,6 +2236,7 @@ async function buildCorrection(
   let mergedAdd: PlanItemProposedFields | undefined;
   const data: PlanItemUpdateInput = {};
   const touched: string[] = [];
+  assertNoDraftOnCorrection(input);
 
   if (item.op === 'add') {
     if (input.patch !== undefined) {
@@ -6315,6 +6327,11 @@ async function applyAddProposalEdit(
   // The language statement (MOTIR-8743), refused where it is written.
   validateProposedLanguages(
     input.languages,
+    proposalLabel({ op: item.op, workItemId: item.workItemId, title: current.title }),
+  );
+  assertDraftWriteLegal(
+    current,
+    input,
     proposalLabel({ op: item.op, workItemId: item.workItemId, title: current.title }),
   );
   const next = mergeProposedFields(current, input);

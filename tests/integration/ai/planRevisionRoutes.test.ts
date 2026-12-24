@@ -726,7 +726,10 @@ describe('PATCH — `mode: "correct"` reaches the correction door', () => {
     // Whether the author session finished the card (MOTIR-10490) — planner
     // state the route carries by PRESENCE, asserted stored as sent.
     authorFinished: true,
-  } satisfies Record<Exclude<UpdateProposalKey, 'sections'>, unknown>;
+    // `draft` (MOTIR-13289) says how a write is JUDGED, is never stored, and the
+    // correction refuses it — so it cannot ride in this sample. Its transport is
+    // asserted by `tests/integration/plans/proposalDraftWrites.test.ts`.
+  } satisfies Record<Exclude<UpdateProposalKey, 'sections' | 'draft'>, unknown>;
 
   /** Each STRUCTURAL key → where the correction lands it, or `null` for a key
    *  this test does not exercise (with the reason, by name). */
@@ -782,7 +785,7 @@ describe('PATCH — `mode: "correct"` reaches the correction door', () => {
         { revision: true },
       )
     ).appendedItemIds[0]!;
-    expect([...Object.keys(CONTENT_SAMPLE), 'sections'].sort()).toEqual(
+    expect([...Object.keys(CONTENT_SAMPLE), 'sections', 'draft'].sort()).toEqual(
       [...UPDATE_PROPOSAL_KEYS].sort(),
     );
     expect(Object.keys(STRUCTURAL_LANDS_IN).sort()).toEqual(

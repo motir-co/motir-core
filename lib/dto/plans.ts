@@ -1630,6 +1630,14 @@ export interface UpdateProposalInput {
    * included, is taken at its word and never stamped by core.
    */
   authorFinished?: true | null;
+  /**
+   * `true` stores a PART of the card (MOTIR-13289): the write may leave required
+   * sections missing, and never marks the card written, whether or not a planner
+   * session is live. An unknown section, or one that cannot be read into its
+   * shape, is still refused. Says how to JUDGE this write and is never stored;
+   * its refusals are in `lib/plans/draftWrite.ts`.
+   */
+  draft?: boolean;
 }
 
 /**
@@ -1780,6 +1788,8 @@ export const UPDATE_PROPOSAL_KEYS = [
   'languages',
   // Whether an author session finished the card (MOTIR-10490) — planner state.
   'authorFinished',
+  // Whether this write stores a PART of the card (MOTIR-13289) — never stored.
+  'draft',
 ] as const;
 
 export type UpdateProposalKey = (typeof UPDATE_PROPOSAL_KEYS)[number];

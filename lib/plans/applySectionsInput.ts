@@ -58,6 +58,9 @@ export interface ApplySectionsArgs {
    *  whether a PERSON does the card, which refuses a sent `steps` section
    *  (MOTIR-11161). `undefined` / `null` reads as no executor. */
   executor?: string | null;
+  /** `true` when the write stores a PART of the card (MOTIR-13289): a missing
+   *  required section is not refused, everything else still is. */
+  draft?: boolean;
   /** How the proposal is named in a plan-door refusal (`proposalLabel(...)`).
    *  The work-item doors raise their own typed errors and never read it. */
   label: string;
@@ -141,6 +144,8 @@ function refuse(
  *  4. A `steps` section SENT on a person's card (`executor: human` or `type:
  *     manual`) → refused by name, pointing at `todos` (MOTIR-11161). An agent's
  *     card keeps `steps` wherever its cell defines it.
+ *  5. `draft` → rules 1 and 2 without the missing-section refusal, so a planner
+ *     can store the parts it has settled so far (MOTIR-13289).
  */
 export function resolveSectionsInput(args: ApplySectionsArgs): SectionsOutcome {
   if (!isPlainObject(args.sections)) {
@@ -199,8 +204,9 @@ export function resolveSectionsInput(args: ApplySectionsArgs): SectionsOutcome {
   const personSteps = sendsStepsOnPersonsCard(sent, type, args.executor);
   const unknown = personSteps ? check.unknown.filter((s) => s !== 'steps') : [...check.unknown];
   const problems: string[] = [];
-  if (check.missing.length > 0) {
-    problems.push(`missing required section(s): ${check.missing.join(', ')}`);
+  const missing = args.draft === true ? [] : [...check.missing];
+  if (missing.length > 0) {
+    problems.push(`missing required section(s): ${missing.join(', ')}`);
   }
   if (unknown.length > 0) {
     problems.push(
@@ -214,7 +220,7 @@ export function resolveSectionsInput(args: ApplySectionsArgs): SectionsOutcome {
   // A section the stored body carries but the parser could not read into its
   // shape is never silently fixed: unless the caller resends it, it is named.
   for (const i of parsed?.invalid ?? []) {
-    if (!(i.section in sent) && !check.missing.includes(i.section)) {
+    if (!(i.section in sent) && !missing.includes(i.section)) {
       invalid.push({ section: i.section, message: `${i.message} in the stored body — resend it` });
     }
   }
@@ -228,7 +234,7 @@ export function resolveSectionsInput(args: ApplySectionsArgs): SectionsOutcome {
       ok: false,
       reason: 'sections',
       detail: `sections ${problems.join('; ')}.`,
-      missing: [...check.missing],
+      missing,
       unknown,
       invalid,
     };

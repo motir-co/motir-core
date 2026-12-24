@@ -4967,11 +4967,12 @@ applies each `modify` in sequence. Three things upstream do:
 forbids the strategy Motir's own generator uses, so this tool is the other half —
 **write the tree's SHAPE first, then fill each card in.**
 
-| Input                                                                                                                                                        | Type   | Required | Notes                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | -------- | ----------------------------------------------------------- |
-| `planId`                                                                                                                                                     | string | yes      | The id `create_plan` returned.                              |
-| `planItemId`                                                                                                                                                 | string | yes      | One of the ids `add_plan_items` returned in `planItemIds`.  |
-| `title`, `kind`, `descriptionMd`, `explanationMd`, `type`, `priority`, `executor`, `storyPoints`, `estimateMinutes`, `difficulty`, `todos`, `authorFinished` | —      | no       | The sparse patch. Everything except `title` accepts `null`. |
+| Input                                                                                                                                                        | Type    | Required | Notes                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | -------- | ------------------------------------------------------------------------- |
+| `planId`                                                                                                                                                     | string  | yes      | The id `create_plan` returned.                                            |
+| `planItemId`                                                                                                                                                 | string  | yes      | One of the ids `add_plan_items` returned in `planItemIds`.                |
+| `title`, `kind`, `descriptionMd`, `explanationMd`, `type`, `priority`, `executor`, `storyPoints`, `estimateMinutes`, `difficulty`, `todos`, `authorFinished` | —       | no       | The sparse patch. Everything except `title` accepts `null`.               |
+| `draft`                                                                                                                                                      | boolean | no       | `true` stores a PART of the card: required sections may still be missing. |
 
 **The patch is SPARSE, and absent is not the same as `null`.** A field you omit is
 left exactly as it was; an explicit `null` clears it. So a deepen turn sends only
@@ -4994,6 +4995,24 @@ that omits it is judged by Motir instead: when its body goes beyond its
 by hand and Motir sets the state itself. The state stays on the plan — `get_plan`
 returns it in `proposedFields`, approve carries nothing of it to the work item —
 and a write carrying only this key records no `edited` row on the timeline.
+
+**`draft: true`** (MOTIR-13289) stores a PART of the card. A `sections` write
+normally has to leave every required section filled in; with `draft: true` it may
+leave required ones out, so a planner can store each part as soon as it is
+settled. The parts add up: a section already stored is kept until a later write
+sends it again. What is still refused, by name, is a section the card's kind and
+type do not define and one that cannot be read into its shape. A draft never marks
+the card written, whether or not a planner session is live, so `validate_plan`
+keeps listing it under `notYetWritten`. It is refused on a card that is already
+written (`authorFinished` is `true`), together with `authorFinished: true`, and
+together with `descriptionMd`. `update_plan_proposal` does not take it.
+
+```jsonc
+update_plan_item({ planId, planItemId: "ck_subtask", draft: true,
+  sections: { scopeBoundary: "Starts at the door and ends at the store." } })
+update_plan_item({ planId, planItemId: "ck_subtask", draft: true,
+  sections: { acceptanceCriteria: ["A failed job is retried once."] } })
+```
 
 **`todos` is the one member that is sparse at the KEY and whole at the VALUE.**
 It is the card's ordered steps (the shape and the caps are under
