@@ -127,7 +127,11 @@ test.describe('the review-to-run command chip', () => {
     await awaitReviewGate(card, 'agent_review', reviewDeliveryVersion([[PR, sha]]));
 
     await page.goto('/workbench?tab=approvals');
-    const row = page.locator('[data-review-to-run]').filter({ hasText: card.identifier });
+    // By ROLE, never by the row's attribute: the list streams through a `<Suspense>` boundary, so
+    // React's hidden `S:0` staging copy of this row is in the DOM beside the live one for a moment,
+    // and an attribute selector matches both (MOTIR-13430). The accessibility tree leaves the
+    // hidden copy out.
+    const row = page.getByRole('row').filter({ hasText: card.identifier });
     await expect(row).toBeVisible({ timeout: FIRST_PAINT_MS });
     const line = row.getByTestId(`review-to-run-line-${card.identifier}`);
     const command = `motir review ${card.identifier}`;
