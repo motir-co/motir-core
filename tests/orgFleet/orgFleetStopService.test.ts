@@ -141,6 +141,8 @@ async function runningInstance(t: WorkItemFixture, name: string): Promise<string
 let liveRuns: Map<string, number[]>;
 /** Runs GitHub's `status` filter leaves out while the unfiltered list has them. */
 let filterMisses: Set<number>;
+/** Runs `pending` behind a concurrency group; every other live run is running. */
+let pendingRuns: Set<number>;
 let refuseRuns: Set<string>;
 let githubCalls: string[];
 function fakeGithubRuns(): void {
@@ -169,10 +171,9 @@ function fakeGithubRuns(): void {
         return new Response(null, { status: 202 });
       }
       const status = url.searchParams.get('status');
-      const listed = (status === 'queued' ? [] : runs).filter(
-        (id) => status === null || !filterMisses.has(id),
-      );
-      const rows = listed.map((id) => ({ id, status: status ?? 'in_progress' }));
+      const rows = runs
+        .map((id) => ({ id, status: pendingRuns.has(id) ? 'pending' : 'in_progress' }))
+        .filter((run) => status === null || (run.status === status && !filterMisses.has(run.id)));
       return new Response(JSON.stringify({ workflow_runs: rows }), { status: 200 });
     }),
   );
@@ -305,6 +306,7 @@ beforeEach(async () => {
   vi.stubEnv('GITHUB_FALLBACK_ORG', MOTIR_ORG);
   liveRuns = new Map();
   filterMisses = new Set();
+  pendingRuns = new Set();
   refuseRuns = new Set();
   githubCalls = [];
   fakeGithubRuns();
@@ -361,6 +363,12 @@ describe('previewStopEverything', () => {
 
   it('counts a run GitHub’s status filter leaves out (MOTIR-13380)', async () => {
     filterMisses.add(101);
+    const preview = await orgFleetStopService.previewStopEverything(actor(fx), clock.now());
+    expect(preview.ciRuns).toBe(2);
+  });
+
+  it('counts a run that waits behind a concurrency group (MOTIR-13385)', async () => {
+    pendingRuns.add(101);
     const preview = await orgFleetStopService.previewStopEverything(actor(fx), clock.now());
     expect(preview.ciRuns).toBe(2);
   });

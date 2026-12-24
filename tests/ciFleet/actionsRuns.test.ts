@@ -52,8 +52,9 @@ describe('actionsRunsClient.listActiveRuns', () => {
     });
   }
 
-  it('asks for queued and in_progress runs and the recent ones unfiltered, each run once', async () => {
+  it('asks for every unfinished status and the recent runs unfiltered, each run once', async () => {
     listing({
+      pending: [{ id: 4, status: 'pending' }],
       queued: [{ id: 3, status: 'queued' }],
       in_progress: [
         { id: 1, status: 'in_progress' },
@@ -65,10 +66,13 @@ describe('actionsRunsClient.listActiveRuns', () => {
       ],
     });
 
-    expect(await actionsRunsClient.listActiveRuns(REPO)).toEqual([3, 1, 2]);
+    expect(await actionsRunsClient.listActiveRuns(REPO)).toEqual([4, 3, 1, 2]);
 
     const runsUrl = 'https://api.github.com/repos/motir-projects/acme-web/actions/runs';
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      `${runsUrl}?status=requested&per_page=100`,
+      `${runsUrl}?status=pending&per_page=100`,
+      `${runsUrl}?status=waiting&per_page=100`,
       `${runsUrl}?status=queued&per_page=100`,
       `${runsUrl}?status=in_progress&per_page=100`,
       `${runsUrl}?page=1&per_page=100`,
@@ -78,14 +82,38 @@ describe('actionsRunsClient.listActiveRuns', () => {
     expect((init.headers as Record<string, string>)['authorization']).toBe('Bearer ghs_test');
   });
 
-  it('finds the active runs GitHub’s status filter leaves out, and only those (MOTIR-13380)', async () => {
+  it('finds the unfinished runs GitHub’s status filter leaves out, and only those (MOTIR-13380)', async () => {
     listing({
-      'page 1': ['in_progress', 'queued', 'pending', 'completed'].map((status, i) => ({
+      'page 1': ['completed', 'in_progress', 'queued', 'pending'].map((status, i) => ({
         id: i + 1,
         status,
       })),
     });
-    expect(await actionsRunsClient.listActiveRuns(REPO)).toEqual([1, 2]);
+    expect(await actionsRunsClient.listActiveRuns(REPO)).toEqual([4, 3, 2]);
+  });
+
+  it('answers a pending run before any that can hold it back, whichever read found them (MOTIR-13385)', async () => {
+    listing({
+      waiting: [{ id: 5, status: 'waiting' }],
+      in_progress: [{ id: 1, status: 'in_progress' }],
+      'page 1': [
+        { id: 1, status: 'in_progress' },
+        { id: 2, status: 'pending' },
+        { id: 3, status: 'requested' },
+      ],
+    });
+    expect(await actionsRunsClient.listActiveRuns(REPO)).toEqual([3, 2, 5, 1]);
+  });
+
+  it('takes the unfiltered row’s status for a run that has started since its status was read', async () => {
+    listing({
+      pending: [
+        { id: 1, status: 'pending' },
+        { id: 2, status: 'pending' },
+      ],
+      'page 1': [{ id: 1, status: 'in_progress' }],
+    });
+    expect(await actionsRunsClient.listActiveRuns(REPO)).toEqual([2, 1]);
   });
 
   it('reads the recent runs no further back than a day before `now`', async () => {
@@ -98,7 +126,7 @@ describe('actionsRunsClient.listActiveRuns', () => {
       'page 3': [{ id: 999, status: 'queued' }],
     });
     expect(await actionsRunsClient.listActiveRuns(REPO, now)).toEqual([]);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(7);
   });
 
   it('raises the typed error when only the unfiltered list is refused', async () => {

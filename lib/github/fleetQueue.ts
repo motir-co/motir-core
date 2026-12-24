@@ -1,5 +1,5 @@
 import { githubFetch } from '@/lib/github/githubFetch';
-import { listActiveRunIds } from '@/lib/github/activeRuns';
+import { listActiveRunIds, type ActiveRunStatus } from '@/lib/github/activeRuns';
 import { isMotirFleetJob } from '@/lib/ciFleet/config';
 import { resolveOrgAuth, type GithubOrgTarget } from '@/lib/github/orgTarget';
 
@@ -18,6 +18,13 @@ const REQUEST_TIMEOUT_MS = 15_000;
 
 /** GitHub's page maximum. */
 const PER_PAGE = 100;
+
+/** The statuses of a run that can hold a queued job. A run still `pending` behind a
+ *  concurrency group has no jobs yet, so there is nothing in it to serve. */
+const SERVABLE_RUN_STATUSES = [
+  'queued',
+  'in_progress',
+] as const satisfies readonly ActiveRunStatus[];
 
 /** Pages of the org runner list read per org — the fleet's pool is bounded well
  *  below this. */
@@ -111,7 +118,11 @@ export const fleetQueueClient = {
   ): Promise<QueuedFleetJobsRead> {
     const { token } = await resolveOrgAuth(target);
     const repoUrl = `${GITHUB_API}/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`;
-    const runIds = await listActiveRunIds((query) => readRunsPage(repoUrl, query, token), now);
+    const runIds = await listActiveRunIds(
+      (query) => readRunsPage(repoUrl, query, token),
+      now,
+      SERVABLE_RUN_STATUSES,
+    );
     if (runIds === null) return { jobs: [], skippedRuns: [], unreadable: true };
 
     const jobs: QueuedFleetJob[] = [];
