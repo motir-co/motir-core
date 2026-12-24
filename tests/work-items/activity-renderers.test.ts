@@ -149,6 +149,54 @@ describe('links — malformed and partial shapes', () => {
   });
 });
 
+// MOTIR-13428 — an edge kept, with a new reason.
+describe('links.changed — a dependency given a new reason', () => {
+  const change = (reason: unknown, toId: unknown = 'a') => ({
+    links: { changed: [{ toId, kind: 'is_blocked_by', reason }] },
+  });
+
+  it('reads as a named field, each side led by the linked item', () => {
+    expect(parts('updated', change({ from: 'consumes: A', to: 'consumes: B' }))).toEqual([
+      {
+        kind: 'field',
+        field: 'dependencyReason',
+        from: { type: 'text', text: 'PROD-a: consumes: A' },
+        to: { type: 'text', text: 'PROD-a: consumes: B' },
+      },
+    ]);
+    expect(parts('updated', change({ from: null, to: 'consumes: B' }))).toEqual([
+      expect.objectContaining({ from: { type: 'none' } }),
+    ]);
+  });
+
+  it('keeps the texts out when the linked item is deleted or withheld', () => {
+    const withheld: DisplayResolvers = {
+      ...resolvers,
+      issue: (id) => ({ type: 'issue', workItemId: id, identifier: null }),
+    };
+    expect(
+      buildEntryParts('updated', change({ from: 'consumes: A', to: 'consumes: B' }), withheld),
+    ).toEqual([{ kind: 'fieldEdited', field: 'dependencyReason' }]);
+  });
+
+  it('a malformed element degrades to generic', () => {
+    for (const diff of [change('junk'), change({ from: 'a', to: 'b' }, 7)]) {
+      expect(parts('updated', diff)).toEqual([
+        { kind: 'generic', key: 'links', from: null, to: JSON.stringify(diff.links.changed[0]) },
+      ]);
+    }
+    expect(parts('updated', { links: { changed: ['junk'] } })).toEqual([
+      { kind: 'generic', key: 'links', from: null, to: 'junk' },
+    ]);
+  });
+
+  it('gathers the linked item for the batched lookup', () => {
+    const refs = emptyDiffRefs();
+    collectDiffRefs('updated', change({ from: null, to: 'b' }), refs);
+    expect([...refs.issues]).toEqual(['a']);
+  });
+});
+
 describe('comment deletions — malformed shapes', () => {
   it('a cell without an authorId (or no cell at all) degrades to generic', () => {
     expect(parts('comment_deleted', { comment: { from: null, to: null } })).toEqual([

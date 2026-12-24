@@ -1949,6 +1949,7 @@
       "explanationSource": "Bron van de toelichting",
       "archivedAt": "Gearchiveerd",
       "pageLinks": "Pagina",
+      "dependencyReason": "Reden van afhankelijkheid",
       "labels": "{count, plural, one {Label} other {Labels}}",
       "components": "{count, plural, one {Component} other {Componenten}}",
       "todos": "{count, plural, one {Stap} other {Stappen}}"

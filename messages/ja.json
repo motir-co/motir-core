@@ -1949,6 +1949,7 @@
       "explanationSource": "理由の出所",
       "archivedAt": "アーカイブ",
       "pageLinks": "ページ",
+      "dependencyReason": "依存関係の理由",
       "labels": "{count, plural, other {ラベル}}",
       "components": "{count, plural, other {コンポーネント}}",
       "todos": "{count, plural, other {手順}}"

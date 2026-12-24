@@ -91,6 +91,7 @@ const FIELD_NAME_KEYS: Record<string, string> = {
   explanationSource: 'explanationSource',
   archivedAt: 'archivedAt',
   pageLinks: 'pageLinks',
+  dependencyReason: 'dependencyReason',
 };
 
 /** The stored `WorkItemLinkKindDto` values + the renderer's `blocks` default

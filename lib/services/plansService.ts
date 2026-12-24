@@ -5714,26 +5714,34 @@ async function applyModify(
   // alone, an `implemented` card goes on claiming the OLD body is on the remote,
   // and readiness, the board, the parent rollup and dispatch all read that claim.
   const linkAdded: Array<{ toId: string; kind: string }> = [];
+  const linkChanged: LinkReasonChange[] = [];
   const edgeReasons = readEdgeReasons(item.edgeReasons);
   for (const ref of patch.blockedByAdd ?? []) {
     const toId = resolveRef(ref);
+    const reason = edgeReasons[ref] ?? null;
     // `createIfAbsent`, not `create` (MOTIR-8147): naming an edge the card already
     // has is a statement of the wanted end state, and the unique
     // `(fromId, toId, kind)` would otherwise abort the WHOLE approve with a
     // `DuplicateLinkError` nothing catches. Same no-op the `add` path's edges and
     // the `supersedes` edges below already give a repeat. Only an edge actually
-    // inserted is recorded in the revision diff.
+    // inserted is recorded as `added` in the revision diff.
     const created = await workItemLinkRepository.createIfAbsent(
       {
         workspaceId: ctx.workspaceId,
         fromId: item.workItemId,
         toId,
         kind: 'is_blocked_by',
-        reason: edgeReasons[ref] ?? null,
+        reason,
         createdById: ctx.userId,
       },
       tx,
     );
+    // The insert skipped an edge that already exists, and the reason with it
+    // (MOTIR-13428). No reason in the plan says nothing about the stored one.
+    if (!created && reason !== null) {
+      const change = await rewriteBlockedByReason(item.workItemId, toId, reason, tx);
+      if (change) linkChanged.push(change);
+    }
     if (created) {
       linkAdded.push({ toId, kind: 'is_blocked_by' });
       // An open prerequisite takes the manual-work question off the card too
@@ -5801,9 +5809,10 @@ async function applyModify(
       }
     }
   }
-  if (linkAdded.length > 0 || linkRemoved.length > 0) {
+  if (linkAdded.length > 0 || linkChanged.length > 0 || linkRemoved.length > 0) {
     diff.links = {
       ...(linkAdded.length > 0 ? { added: linkAdded } : {}),
+      ...(linkChanged.length > 0 ? { changed: linkChanged } : {}),
       ...(linkRemoved.length > 0 ? { removed: linkRemoved } : {}),
     };
   }
@@ -5891,6 +5900,32 @@ async function applyModify(
   // (MOTIR-5646). It reports whether the patch RE-SCOPED the card, which the
   // re-scope move decides from (MOTIR-10102).
   return { reparent, rescoped, askedQuestion: askedQuestionOf(current) };
+}
+
+/** One entry of the `links.changed` diff list: an edge kept, with a new reason. */
+interface LinkReasonChange {
+  toId: string;
+  kind: string;
+  reason: { from: string | null; to: string };
+}
+
+/**
+ * Give the existing `is_blocked_by` edge the reason an approved `modify` states
+ * for it (MOTIR-13428). Answers the change for the revision diff, or `null` when
+ * the stored reason already reads that way or the edge is gone.
+ */
+async function rewriteBlockedByReason(
+  fromId: string,
+  toId: string,
+  reason: string,
+  tx: Prisma.TransactionClient,
+): Promise<LinkReasonChange | null> {
+  const link = await workItemLinkRepository.findReciprocal(fromId, toId, 'is_blocked_by', tx);
+  if (!link || link.reason === reason) return null;
+  const updated = await workItemLinkRepository.updateReason(link.id, reason, tx);
+  return updated
+    ? { toId, kind: 'is_blocked_by', reason: { from: link.reason, to: reason } }
+    : null;
 }
 
 /**
