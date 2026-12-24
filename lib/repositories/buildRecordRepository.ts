@@ -125,9 +125,10 @@ export const buildRecordRepository = {
   },
 
   /**
-   * Set or (with null) lift a record's expiry. It matches only a record not marked expired,
-   * and a lift only one whose expiry is still set, so a change arriving after the app was
-   * released writes nothing and one of two racing lifts does. Returns the rows moved.
+   * Set or (with null) lift a record's expiry. It matches only a record whose release has not
+   * begun and that is not marked expired, and a lift only one whose expiry is still set, so a
+   * change arriving once the app is being taken down writes nothing and one of two racing
+   * lifts does. Returns the rows moved.
    */
   async setExpiresAt(
     id: string,
@@ -135,8 +136,26 @@ export const buildRecordRepository = {
     tx: Prisma.TransactionClient,
   ): Promise<number> {
     const result = await tx.buildRecord.updateMany({
-      where: { id, expiredAt: null, ...(expiresAt === null ? { expiresAt: { not: null } } : {}) },
+      where: {
+        id,
+        expiredAt: null,
+        releaseStartedAt: null,
+        ...(expiresAt === null ? { expiresAt: { not: null } } : {}),
+      },
       data: { expiresAt },
+    });
+    return result.count;
+  },
+
+  /**
+   * Record that a due record's release began at `at`. It matches only a record due at that
+   * instant, not marked expired and not begun already, so it and a lift never both win.
+   * Returns the rows moved.
+   */
+  async markReleaseStarted(id: string, at: Date, tx: Prisma.TransactionClient): Promise<number> {
+    const result = await tx.buildRecord.updateMany({
+      where: { id, expiredAt: null, releaseStartedAt: null, expiresAt: { lte: at } },
+      data: { releaseStartedAt: at },
     });
     return result.count;
   },

@@ -240,6 +240,46 @@ describe('releasing one app', () => {
     await expectReleased(app);
   });
 
+  it.each([
+    ['the revoke', () => vi.mocked(getHostingDeployPort('fly').destroyApp), 1],
+    ['the destroy', () => vi.mocked(repoArchive.archiveMotirRepository), 2],
+    ['the archive', () => vi.spyOn(buildRecordService, 'markExpired'), 3],
+  ] as const)(
+    'finishes a release cut off after %s, though the builder pays in between',
+    async (_name, next, done) => {
+      const app = await seedApp();
+      next().mockRejectedValueOnce(new Error('cut off'));
+      expect(await sweep({ now: NOW })).toMatchObject({ failed: 1 });
+      expect((await recordOf(app)).releaseStartedAt).toEqual(NOW);
+
+      planStatus = 'active';
+      expect(
+        await buildDirectlyExpiryService.reapplyExpiryForOrganization(
+          f.workspace.organizationId,
+          NOW,
+        ),
+      ).toMatchObject({ checked: 1, released: 0, extended: 0 });
+      expect((await recordOf(app)).expiresAt).toEqual(PAST);
+
+      calls = [];
+      expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 1, failed: 0 });
+      expect(calls).toEqual([order(app)[0], ...order(app).slice(done)]);
+      await expectReleased(app);
+    },
+  );
+
+  it('takes nothing down when the expiry is lifted as the release begins', async () => {
+    const app = await seedApp();
+    const realBegin = buildRecordService.beginRelease;
+    vi.spyOn(buildRecordService, 'beginRelease').mockImplementationOnce(async (id, at, scope) => {
+      await buildDirectlyExpiryService.releaseExpiry(id, scope);
+      return realBegin(id, at, scope);
+    });
+    expect(await releaseOne(app.due, NOW)).toBe('not_due');
+    expect(calls).toEqual([]);
+    expect(await recordOf(app)).toMatchObject({ expiresAt: null, releaseStartedAt: null });
+  });
+
   it('lifts the expiry of a builder who pays now, and takes nothing down', async () => {
     const app = await seedApp();
     planStatus = 'active';

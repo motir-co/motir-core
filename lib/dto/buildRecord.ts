@@ -20,6 +20,8 @@ export interface BuildRecordDTO {
   createdAt: Date;
   /** When the app is due to be taken down; null for an app that carries no expiry. */
   expiresAt: Date | null;
+  /** When taking the app down began; from then on its expiry no longer moves. */
+  releaseStartedAt: Date | null;
   /** When the app was taken down; null until then. The outcome is left as it was. */
   expiredAt: Date | null;
   /** The builder's standing could not be read at launch, so the free limits applied. */

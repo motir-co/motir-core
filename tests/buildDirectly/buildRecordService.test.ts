@@ -71,6 +71,7 @@ describe('claim', () => {
       failureMessage: null,
       createdAt: expect.any(Date),
       expiresAt: null,
+      releaseStartedAt: null,
       expiredAt: null,
       standingUnreadable: false,
     });

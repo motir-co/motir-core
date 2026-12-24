@@ -18,7 +18,8 @@ import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 //
 // A re-application only ever gives time. It never shortens an expiry, never writes one onto
 // a record that has none, never moves one already due (the sweep must still find it) and
-// never touches a record already marked expired.
+// never touches a record already marked expired, or one whose release has begun: an app that
+// is half taken down cannot be given back, so its release is finished instead.
 
 export type ExpiryAction = 'released' | 'extended' | 'unchanged';
 
@@ -63,6 +64,7 @@ async function reapplyExpiryForStanding(
   const record = await readRecord(recordId, scope);
   const unchanged = { record, action: 'unchanged' } as const;
   if (record.expiresAt === null || record.expiredAt !== null) return unchanged;
+  if (record.releaseStartedAt !== null) return unchanged;
 
   const limits = await limitsFor({ userId: record.userId, workspaceId: scope.workspaceId });
   if (limits.standingUnreadable) return unchanged;

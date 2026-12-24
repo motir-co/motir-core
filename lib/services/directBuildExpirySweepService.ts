@@ -26,6 +26,10 @@ import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces
 //   3. archive the repository Motir created and mark its row released;
 //   4. mark the build record expired.
 //
+// Before step 1 the record is marked as being released. The builder's standing is asked only
+// before that mark: once an app has lost its key or its release it cannot be given back, so a
+// plan bought in between changes nothing and the next fire finishes the release.
+//
 // Every step reads the state it acts on, so a release cut off anywhere is finished by the
 // next fire with nothing done twice; the record leaves the due set only at step 4.
 //
@@ -46,7 +50,7 @@ export type ReleaseOutcome =
   | 'released'
   /** The builder pays now, so the expiry was lifted instead. */
   | 'lifted'
-  /** Someone else finished it, or a new launch gave the record a later expiry. */
+  /** Someone else finished it, or its expiry was moved or lifted meanwhile. */
   | 'not_due'
   /** A takeover is moving the application; its own flow ends that. */
   | 'in_takeover';
@@ -155,6 +159,12 @@ async function releaseOne(due: DueBuildRecord, now: Date = new Date()): Promise<
 
   const { repository, application } = await readTarget(record, workspaceId);
   if (application && TAKEOVER_STATES.includes(application.state)) return 'in_takeover';
+
+  // The mark and a lift are guarded against each other, so exactly one of them wins.
+  if (record.releaseStartedAt === null) {
+    const begun = await buildRecordService.beginRelease(recordId, now, scope);
+    if (!begun.moved && begun.record.releaseStartedAt === null) return 'not_due';
+  }
 
   if (record.gatewayKeyRef !== null) await revokeGatewayAppKey(record.gatewayKeyRef);
   await stopServing(application, workspaceId, now);

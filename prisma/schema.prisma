@@ -17992,6 +17992,9 @@ model BuildRecord {
   /// When the app is due to be taken down (MOTIR-13390). Null for an app that never expires;
   /// always supplied by a caller, so no lifetime is written here.
   expiresAt          DateTime?          @map("expires_at")
+  /// When taking the app down began (MOTIR-13397). From then on the release is finished: the
+  /// expiry can no longer be lifted or moved, whatever the builder's standing becomes.
+  releaseStartedAt   DateTime?          @map("release_started_at")
   /// When the app was taken down. A timestamp rather than a fourth outcome: a released app
   /// still reads as launched.
   expiredAt          DateTime?          @map("expired_at")

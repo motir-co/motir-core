@@ -263,6 +263,20 @@ export const buildRecordService = {
   },
 
   /**
+   * Record that a due record's release began at `at`, which fixes its expiry for good. A
+   * release begun already, a record not due and one lifted meanwhile answer `moved: false`.
+   */
+  async beginRelease(
+    recordId: string,
+    at: Date,
+    scope: BuildRecordScope,
+  ): Promise<{ record: BuildRecordDTO; moved: boolean }> {
+    return writeById(recordId, scope, (tx) =>
+      buildRecordRepository.markReleaseStarted(recordId, at, tx),
+    );
+  },
+
+  /**
    * Mark a due record expired at `at`. Its outcome and its expiry stay as they were. A
    * repeat, a record not yet due and a record with no expiry each answer `moved: false`.
    */

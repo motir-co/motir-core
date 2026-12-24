@@ -66,6 +66,7 @@ function seed(
   over: {
     expiresAt?: Date | null;
     expiredAt?: Date;
+    releaseStartedAt?: Date;
     workspaceId?: string;
     projectId?: string;
   } = {},
@@ -103,6 +104,14 @@ describe('releaseExpiry', () => {
     expect(await releaseExpiry(id, scope)).toMatchObject({
       released: false,
       record: { expiresAt: at(-HOUR), expiredAt: NOW },
+    });
+  });
+
+  it('refuses once the app’s release has begun', async () => {
+    const { id } = await seed({ expiresAt: at(-HOUR), releaseStartedAt: NOW });
+    expect(await releaseExpiry(id, scope)).toMatchObject({
+      released: false,
+      record: { expiresAt: at(-HOUR), releaseStartedAt: NOW },
     });
   });
 
@@ -148,6 +157,16 @@ describe('reapplyExpiryForStanding', () => {
       action: 'unchanged',
       record: { expiresAt: at(LIFETIME + HOUR) },
     });
+  });
+
+  it('leaves an app whose release has begun to the sweep, though its builder pays now', async () => {
+    status = 'active';
+    const { id } = await seed({ expiresAt: at(-HOUR), releaseStartedAt: at(-1) });
+    expect(await reapplyExpiryForStanding(id, scope, NOW)).toMatchObject({
+      action: 'unchanged',
+      record: { expiresAt: at(-HOUR) },
+    });
+    expect(await buildRecordService.listDueForExpiry(NOW, scope)).toHaveLength(1);
   });
 
   it('leaves a free builder’s due record due', async () => {
