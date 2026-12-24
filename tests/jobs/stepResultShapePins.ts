@@ -716,14 +716,16 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ outcome: "already_stopped" | "stopped" } | { outcome: "failed" } | { outcome: "skipped" }',
   },
-  // MOTIR-13397 — the expiry sweep of directly built apps.
+  // MOTIR-13397 — the expiry sweep of directly built apps. `standing_unreadable` joined the
+  // shape before the job first shipped, so no stored result predates it and the id stays.
   'list-direct-builds-due': {
     file: 'lib/jobs/definitions/directBuildExpirySweep.ts',
     shape: 'Array<{ recordId: string; workspaceId: string }>',
   },
   '`direct-build-expiry:${record.recordId}`': {
     file: 'lib/jobs/definitions/directBuildExpirySweep.ts',
-    shape: '{ outcome: "failed" | "in_takeover" | "lifted" | "not_due" | "released" }',
+    shape:
+      '{ outcome: "failed" | "in_takeover" | "lifted" | "not_due" | "released" | "standing_unreadable" }',
   },
   // MOTIR-12134 — the grace-window exports' expiry sweep.
   'sweep-expired-hosting-exports': {
