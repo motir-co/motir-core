@@ -106,3 +106,25 @@ export async function listOwnDeliveriesWithChecks(
   const linked = await workItemDeliveryRepository.listByWorkItemWithChecks(workItemId, tx);
   return ownDeliveriesOf(workItemId, linked, tx);
 }
+
+/**
+ * Which of these cards are JUDGED ON this pull request — the ones a push to it, or a check
+ * running on it, takes out of In Review (MOTIR-13431). It is the same own set the head-move
+ * and rerun withdrawals measure, so the card and its question move together: a child with a
+ * pull request of its own keeps both when only its story's pull request moves. A card with
+ * NO pull request of its own is delivered by the shared one alone, so it is judged on that.
+ */
+export async function cardsJudgedOn<T extends { id: string }>(
+  pullRequestId: string,
+  cards: readonly T[],
+  tx: Prisma.TransactionClient,
+): Promise<T[]> {
+  const judged: T[] = [];
+  for (const card of cards) {
+    const own = await listOwnDeliveriesWithChecks(card.id, tx);
+    if (own.length === 0 || own.some((d) => d.githubPullRequestId === pullRequestId)) {
+      judged.push(card);
+    }
+  }
+  return judged;
+}

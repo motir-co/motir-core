@@ -40,6 +40,7 @@ import { raisePullRequestApprovalGate } from '@/lib/services/pullRequestApproval
 import { resolveRunTargetFor } from '@/lib/services/runTarget';
 import { reconcileGatesFor } from '@/lib/services/gateSetFor';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
+import { workspaceMembershipRepository } from '@/lib/repositories/workspaceMembershipRepository';
 import { _resetInstallationTokenCache } from '@/lib/github/appAuth';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
 import { adminDb } from '../helpers/adminDb';
@@ -1089,12 +1090,14 @@ describe('an OUT-OF-DATE member is not a merge candidate (MOTIR-12356)', () => {
       'pull_request',
       pullRequestPayload('synchronize', 54, headRef, { head: { ref: headRef, sha: 'sha-b' } }),
     );
+    // The push itself took the card out of review (MOTIR-13431), so the reading holds nothing more.
+    expect(await statusOf(item.id)).toBe('implemented');
     await ci({ conclusion: 'success', headSha: 'sha-b', number: 54 });
 
     stubHostReading({ mergeable: true, mergeableState: 'behind', headSha: 'sha-b' });
     const { result } = await runHeadMovedJob(s.workspace.id, 54, 'sha-b');
 
-    expect(result).toMatchObject({ outcome: 'out_of_date', held: 1 });
+    expect(result).toMatchObject({ outcome: 'out_of_date', held: 0 });
     expect(await statusOf(item.id)).toBe('implemented');
     expect(await awaitingVersions(item.id)).toEqual([]);
     expect(await fixReasonOf(item.id)).toBe('out_of_date');
@@ -1219,7 +1222,8 @@ describe('a push is asked about at its NEW head (MOTIR-7063)', () => {
     stubHostReading({ mergeable: true, mergeableState: 'clean', headSha: 'sha-b' });
     const { result } = await runHeadMovedJob(s.workspace.id, 45, 'sha-b');
 
-    expect(result).toMatchObject({ outcome: 'clean', gatesRaised: 1 });
+    // Promoted again from Implemented, where the push put it (MOTIR-13431).
+    expect(result).toMatchObject({ outcome: 'clean', promoted: 1 });
     expect(await statusOf(item.id)).toBe('in_review');
     expect(await awaitingVersions(item.id)).toEqual(['moooon/acme#45@sha-b']);
   });
@@ -1269,5 +1273,200 @@ describe('a push is asked about at its NEW head (MOTIR-7063)', () => {
 
     expect(await statusOf(item.id)).toBe('in_review');
     expect(await awaitingVersions(item.id)).toEqual(['moooon/acme#48@sha-a']);
+  });
+});
+
+// A PUSH TAKES THE CARD OUT OF IN REVIEW (Bug MOTIR-13431). `in_review` says CI spoke on
+// these commits and somebody should look; a push makes both false until the next green. The
+// push used to withdraw the question and leave the card where it was, so it sat In Review
+// for the whole CI run with nothing awaiting.
+describe('a push moves an In Review card back to Implemented until the next green (MOTIR-13431)', () => {
+  const push = (item: { identifier: string }, number: number, sha: string) => {
+    const headRef = `subtask/${item.identifier}-${number}`;
+    return githubWebhookService.handleEvent(
+      'pull_request',
+      pullRequestPayload('synchronize', number, headRef, { head: { ref: headRef, sha } }),
+    );
+  };
+  /** Green at `sha`, answered clean by the host — what brings a card back to In Review. */
+  const goGreen = async (s: Scenario, number: number, sha: string) => {
+    await ci({ conclusion: 'success', headSha: sha, number });
+    stubHostReading({ mergeable: true, mergeableState: 'clean', headSha: sha });
+    await runHeadMovedJob(s.workspace.id, number, sha);
+  };
+  const setStatus = (workItemId: string, status: string) =>
+    adminDb.workItem.update({ where: { id: workItemId }, data: { status } });
+  const moves = (workItemId: string) =>
+    sent
+      .filter((e) => e.name === 'work-item/transitioned' && e.data['workItemId'] === workItemId)
+      .map((e) => [e.data['fromStatusKey'], e.data['toStatusKey']]);
+
+  it('withdraws the awaiting question and moves the card, announcing the move once', async () => {
+    const { item } = await reviewedWithOneGate('mg-13431-awaiting@example.com');
+    sent.length = 0;
+
+    await push(item, 11, 'sha-a2');
+
+    expect((await gatesOf(item.id)).map((g) => [g.state, g.supersededCause])).toEqual([
+      ['superseded', 'head_moved'],
+    ]);
+    expect(await statusOf(item.id)).toBe('implemented');
+    expect(moves(item.id)).toEqual([['in_review', 'implemented']]);
+  });
+
+  it('the next all-green verdict at the new head returns it with exactly ONE fresh question', async () => {
+    const { s, item } = await reviewedWithOneGate('mg-13431-green@example.com');
+    await push(item, 11, 'sha-a2');
+    await ci({ conclusion: null, status: 'in_progress', headSha: 'sha-a2', number: 11 });
+    expect(await statusOf(item.id)).toBe('implemented');
+
+    await goGreen(s, 11, 'sha-a2');
+
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(await awaitingVersions(item.id)).toEqual(['moooon/acme#11@sha-a2,moooon/acme#12@sha-b']);
+  });
+
+  it('a card with NO question at all (an `auto` project) moves too, and returns on green', async () => {
+    const s = await makeScenario('mg-13431-auto@example.com');
+    await adminDb.project.update({
+      where: { id: s.project.id },
+      data: { prMergeMode: 'auto', prMergeModeDecidedAt: new Date() },
+    });
+    const item = await cardWithPrs(s, 'Auto', [61]);
+    await ci({ conclusion: 'success', headSha: 'sha-a', number: 61 });
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(await gatesOf(item.id)).toEqual([]);
+
+    await push(item, 61, 'sha-b');
+    expect(await statusOf(item.id)).toBe('implemented');
+
+    await goGreen(s, 61, 'sha-b');
+    expect(await statusOf(item.id)).toBe('in_review');
+  });
+
+  it('a REDELIVERED push for the recorded head leaves a card that returned to In Review alone', async () => {
+    const { s, item } = await reviewedWithOneGate('mg-13431-redelivered@example.com');
+    await push(item, 11, 'sha-a2');
+    await goGreen(s, 11, 'sha-a2');
+    const asked = await awaitingVersions(item.id);
+    sent.length = 0;
+
+    await push(item, 11, 'sha-a2');
+
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(await awaitingVersions(item.id)).toEqual(asked);
+    expect(moves(item.id)).toEqual([]);
+  });
+
+  it.each(['approved', 'done', 'blocked', 'planning', 'in_progress'])(
+    'leaves a card at %s where it is',
+    async (status) => {
+      const { item } = await reviewedWithOneGate(`mg-13431-${status}@example.com`);
+      await setStatus(item.id, status);
+
+      await push(item, 11, 'sha-a2');
+      await ci({ conclusion: null, status: 'in_progress', headSha: 'sha-a2', number: 11 });
+
+      expect(await statusOf(item.id)).toBe(status);
+    },
+  );
+
+  it('a head first learned from its CHECK moves a card holding no question', async () => {
+    const { item } = await reviewedWithOneGate('mg-13431-check-first@example.com');
+    // A question already answered: the running set retires nothing on this card.
+    await adminDb.approvalGate.updateMany({
+      where: { workItemId: item.id },
+      data: { state: 'superseded', supersededCause: 'head_moved' },
+    });
+
+    await ci({ conclusion: null, status: 'in_progress', headSha: 'sha-a2', number: 11 });
+
+    expect(await statusOf(item.id)).toBe('implemented');
+  });
+
+  it('a check still running on a CLOSED member takes nothing out of review', async () => {
+    const { item } = await reviewedWithOneGate('mg-13431-closed@example.com');
+    await adminDb.githubPullRequest.update({
+      where: { id: await prId(11) },
+      data: { state: 'closed' },
+    });
+    await adminDb.approvalGate.updateMany({
+      where: { workItemId: item.id },
+      data: { state: 'superseded', supersededCause: 'member_closed' },
+    });
+
+    await ci({ conclusion: null, status: 'in_progress', headSha: 'sha-a2', number: 11 });
+
+    expect(await statusOf(item.id)).toBe('in_review');
+  });
+
+  it('a workflow with no Implemented keeps the card, and the push is still recorded', async () => {
+    const { s, item } = await reviewedWithOneGate('mg-13431-no-rung@example.com');
+    await adminDb.workflowStatus.deleteMany({
+      where: { projectId: s.project.id, key: 'implemented' },
+    });
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await push(item, 11, 'sha-a2');
+
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(await awaitingVersions(item.id)).toEqual([]);
+    expect(
+      (await adminDb.githubPullRequest.findFirstOrThrow({ where: { number: 11 } })).headSha,
+    ).toBe('sha-a2');
+    expect(warned.mock.calls.map((c) => String(c[0]))).toContain(
+      '[mergeQueueExitService] could not hold a card at Implemented',
+    );
+  });
+
+  it('a workspace with nobody to act as withdraws the question and moves nothing', async () => {
+    const { item } = await reviewedWithOneGate('mg-13431-no-actor@example.com');
+    vi.spyOn(workspaceMembershipRepository, 'findStandInManagerByWorkspace').mockResolvedValue(
+      null,
+    );
+
+    await push(item, 11, 'sha-a2');
+
+    expect(await awaitingVersions(item.id)).toEqual([]);
+    expect(await statusOf(item.id)).toBe('in_review');
+  });
+
+  it('a card marked outdated stays where it was: the mark refuses every system move', async () => {
+    const { item } = await reviewedWithOneGate('mg-13431-marked@example.com');
+    await adminDb.workItem.update({ where: { id: item.id }, data: { obsolescence: 'outdated' } });
+
+    await push(item, 11, 'sha-a2');
+
+    expect(await statusOf(item.id)).toBe('in_review');
+  });
+
+  it('an unexpected failure undoes the whole push, so nothing is half recorded', async () => {
+    const { item } = await reviewedWithOneGate('mg-13431-failure@example.com');
+    const asked = await awaitingVersions(item.id);
+    vi.spyOn(workItemsService, 'applyStatusTransition').mockRejectedValueOnce(new Error('boom'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await push(item, 11, 'sha-a2');
+
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(await awaitingVersions(item.id)).toEqual(asked);
+    const row = await adminDb.githubPullRequest.findFirstOrThrow({ where: { number: 11 } });
+    expect(row.headSha).not.toBe('sha-a2');
+  });
+
+  it('a conflict in a workspace with nobody to act as withdraws the question and moves nothing', async () => {
+    const { s, item } = await reviewedWithOneGate('mg-13431-conflict-no-actor@example.com');
+    vi.spyOn(workspaceMembershipRepository, 'findStandInManagerByWorkspace').mockResolvedValue(
+      null,
+    );
+
+    await pullRequestMergeabilityService.settleReading(s.workspace.id, await prId(11), {
+      mergeable: false,
+      mergeableState: 'dirty',
+      headSha: 'sha-a',
+    });
+
+    expect(await awaitingVersions(item.id)).toEqual([]);
+    expect(await statusOf(item.id)).toBe('in_review');
   });
 });

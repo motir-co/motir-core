@@ -50,6 +50,7 @@ import { githubPrHeadIndexService } from './githubPrHeadIndexService';
 import { repoDeploymentService } from './repoDeploymentService';
 import { productionMergeReleaseService } from './productionMergeReleaseService';
 import { withdrawPullRequestApprovalGatesOnHeadMove } from './pullRequestApprovalGates';
+import { cardsJudgedOn } from '@/lib/approvalGates/ownDeliveries';
 import { resolveDeliveredWorkItems } from './changeRequestWorkItems';
 import { recomputeWorkItemFixReason } from './fixReasonService';
 import { githubPullRequestReviewRepository } from '@/lib/repositories/githubPullRequestReviewRepository';
@@ -59,13 +60,16 @@ import { workItemDeliveryRepository } from '@/lib/repositories/workItemDeliveryR
 import { evaluateForPullRequest } from './pullRequestReviewSync';
 import { ProviderPermissionReadError } from '@/lib/git/errors';
 import {
+  holdReviewedCards,
   mergeQueueExitService,
+  queueExitCardMoves,
   type MergeQueueEntryResult,
   type MergeQueueExitResult,
 } from './mergeQueueExitService';
 import { githubBranchApprovalService } from './githubBranchApprovalService';
 import { mergeQueueCheckService, type MergeGroupResult } from './mergeQueueCheckService';
 import { changeRequestChecksUrl } from '@/lib/git/checksUrl';
+import type { ServiceContext } from '@/lib/workItems/serviceContext';
 
 // githubWebhookService (Story 7.10 · MOTIR-892) — the inbound-webhook logic
 // layer: the `installation` / `installation_repositories` grant-mirror + the
@@ -1524,6 +1528,16 @@ async function requestApprovalReadOnSettingChange(
   }
 }
 
+/** Who a push's status write runs as: the workspace's stand-in manager, as every system
+ *  move is. `null` (a workspace with nobody to act as) moves nothing. */
+async function standInActor(
+  workspaceId: string,
+  tx: Prisma.TransactionClient,
+): Promise<ServiceContext | null> {
+  const owner = await workspaceMembershipRepository.findStandInManagerByWorkspace(workspaceId, tx);
+  return owner ? { userId: owner.userId, workspaceId } : null;
+}
+
 /**
  * WITHDRAW the merge gates a PUSH made stale (Story MOTIR-4882 · MOTIR-5515): a
  * `synchronize` delivery carries the new head, so any awaiting merge gate on that pull
@@ -1531,6 +1545,12 @@ async function requestApprovalReadOnSettingChange(
  * mergeability reading, which was about the old head, is replaced by "pending at the
  * new head" (MOTIR-5913 · MOTIR-7063), which the enqueued `pull-request/head-moved`
  * re-read answers.
+ *
+ * ⚠️ AND IT TAKES THE CARD OUT OF IN REVIEW (Bug MOTIR-13431), in the same transaction and
+ * whether or not a gate was awaiting: In Review says CI spoke on these commits, and a push
+ * makes that false until the next green. ONLY A PUSH THAT MOVED THE STORED HEAD does so —
+ * `setHeadSha` matches nothing for a head already recorded, so a redelivered `synchronize`
+ * leaves a card alone that has since gone green and returned.
  *
  * The CI event for the new head withdraws it too; this is the earlier of the two, and
  * the only one for the minutes before any check has reported. SWALLOWS EVERYTHING, for
@@ -1568,22 +1588,28 @@ async function withdrawGatesOnSynchronize(body: Record<string, unknown>): Promis
       // reads the set, because the check rows are not: a push to a conflicting pull
       // request gets no CI, and a head read off the rows would stay at the old green
       // commit for ever.
-      await githubPullRequestRepository.setHeadSha(row.id, headSha, tx);
+      const headMoved = (await githubPullRequestRepository.setHeadSha(row.id, headSha, tx)) > 0;
       // A NEW HEAD'S MERGEABILITY IS UNCOMPUTED (MOTIR-5913) — and OWED (MOTIR-7063).
       // The old head's reading goes BEFORE the withdrawal's re-ask reads the set, so a
       // push that resolves a conflict makes the member a merge candidate again; what
       // replaces it is "pending at this head", not nothing, so a green build cannot
       // promote the card before the host has said whether this head still merges.
       await githubPullRequestRepository.markMergeabilityPending(row.id, headSha, tx);
+      // LOCK ORDER — each card's awaiting gates, then the card, before the withdrawal, as
+      // every other path that withdraws and then moves takes them.
+      const delivered = await resolveDeliveredWorkItems(row.id, tx);
+      for (const ref of delivered) await queueExitCardMoves.lockCard(ref.id, tx);
       // The approve-and-merge gate over the set this pull request belongs to
       // (MOTIR-5482) — the card's only gate since MOTIR-5611.
       await withdrawPullRequestApprovalGatesOnHeadMove(row.id, tx, headSha);
+      const actor = headMoved ? await standInActor(repo.workspaceId, tx) : null;
+      const held = actor
+        ? await holdReviewedCards(await cardsJudgedOn(row.id, delivered, tx), actor, tx)
+        : [];
       // A replaced reading ends a CONFLICTED to-fix reason, and a new head ends a
-      // standing Request changes (MOTIR-6602).
-      for (const ref of await resolveDeliveredWorkItems(row.id, tx)) {
-        await recomputeWorkItemFixReason(ref.id, tx);
-      }
-      return { workspaceId: repo.workspaceId, pullRequestId: row.id };
+      // standing Request changes (MOTIR-6602). After the move, so it reads the status.
+      for (const ref of delivered) await recomputeWorkItemFixReason(ref.id, tx);
+      return { workspaceId: repo.workspaceId, pullRequestId: row.id, actor, held };
     });
     // ⚠️ AND ASK THE HOST ABOUT THE NEW HEAD (MOTIR-7063). A conflict does not only arrive
     // when the BASE moves: a head pushed onto a base that already moved past it — the
@@ -1593,6 +1619,9 @@ async function withdrawGatesOnSynchronize(body: Record<string, unknown>): Promis
     // failure, and the tick re-reads the member (and fills the pending reading) if this
     // never runs.
     if (moved) {
+      for (const move of moved.held) {
+        await queueExitCardMoves.emitMoved(move.workItemId, move, moved.actor!);
+      }
       await sendEvent('pull-request/head-moved', {
         workspaceId: moved.workspaceId,
         pullRequestId: moved.pullRequestId,
