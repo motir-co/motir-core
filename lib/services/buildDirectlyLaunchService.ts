@@ -217,7 +217,8 @@ type KeyLimits = Pick<
 /**
  * Read the builder's limits once and write the expiry onto the record: the row's lifetime in
  * scope, none out of scope, which also clears one an earlier attempt wrote. The value written
- * is the value the key is minted with. A key needs an expiry even where the app has none, so
+ * is the value the key is minted with, and both are counted from the claim, so an app's
+ * lifetime is exactly the row's. A key needs an expiry even where the app has none, so
  * out of scope it gets the rotation horizon.
  */
 async function applyLimits(run: Run, recordId: string): Promise<KeyLimits> {
@@ -225,7 +226,7 @@ async function applyLimits(run: Run, recordId: string): Promise<KeyLimits> {
     userId: run.input.userId,
     workspaceId: run.input.workspaceId,
   });
-  const now = Date.now();
+  const now = run.claim.claimedAt.getTime();
   const expiresAt = limits.lifetimeMs === null ? null : new Date(now + limits.lifetimeMs);
   const { record } = await buildRecordService.recordExpiry(recordId, expiresAt, run.scope);
   if (record.expiredAt) {

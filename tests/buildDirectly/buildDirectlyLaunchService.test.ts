@@ -416,7 +416,9 @@ describe('the limits', () => {
     const from = Date.now();
     const id = await makeChoice();
     expect((await launch(id)).outcome).toBe('launched');
-    const { expiresAt, standingUnreadable } = await record(id);
+    const { claimedAt, expiresAt, standingUnreadable } = await record(id);
+    // Counted from the claim, to the millisecond (MOTIR-13395).
+    expect(expiresAt!.getTime()).toBe(claimedAt.getTime() + FREE.lifetimeMs);
     expect(expiresAt!.getTime()).toBeGreaterThanOrEqual(from + FREE.lifetimeMs);
     expect(expiresAt!.getTime()).toBeLessThanOrEqual(Date.now() + FREE.lifetimeMs);
     expect(standingUnreadable).toBe(false);
