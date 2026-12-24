@@ -165,6 +165,14 @@ export const buildRecordRepository = {
     });
   },
 
+  /** One workspace's records that carry an expiry and are not marked expired. */
+  async listExpiring(workspaceId: string, tx: Prisma.TransactionClient): Promise<BuildRecord[]> {
+    return tx.buildRecord.findMany({
+      where: { workspaceId, expiredAt: null, expiresAt: { not: null } },
+      orderBy: { id: 'asc' },
+    });
+  },
+
   /** How many of one account's records in a workspace carry an expiry and are not expired. */
   async countLiveInScope(
     userId: string,
