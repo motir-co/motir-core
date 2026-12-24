@@ -3999,8 +3999,9 @@ model WorkItemLink {
   source      WorkItemLinkSource @default(manual)
   /// WHY the edge exists (MOTIR-9827): one short line saying what the waiting
   /// card consumes from its blocker. Written only on an `is_blocked_by` row an
-  /// approved plan created from an edge that carried a reason; null on every
-  /// other row and on every edge drawn before reasons existed.
+  /// approved plan created from an edge that carried a reason, or on one it
+  /// named again with a new reason (MOTIR-13428); null on every other row and on
+  /// every edge drawn before reasons existed and never explained since.
   reason      String?
   createdById String
   createdAt   DateTime           @default(now())

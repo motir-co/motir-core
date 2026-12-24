@@ -1949,6 +1949,7 @@
       "explanationSource": "Origen de la explicación",
       "archivedAt": "Archivado",
       "pageLinks": "Página",
+      "dependencyReason": "Motivo de la dependencia",
       "labels": "{count, plural, one {Etiqueta} other {Etiquetas}}",
       "components": "{count, plural, one {Componente} other {Componentes}}",
       "todos": "{count, plural, one {Paso} other {Pasos}}"

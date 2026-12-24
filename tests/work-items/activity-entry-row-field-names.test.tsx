@@ -106,6 +106,18 @@ describe('ActivityEntryRow — the changed field is named by its label (MOTIR-61
     ]);
   });
 
+  it('a dependency given a new reason names the field, not the links key (MOTIR-13428)', () => {
+    const [part] = buildEntryParts(
+      'updated',
+      {
+        links: { changed: [{ toId: 'w2', kind: 'is_blocked_by', reason: { from: 'a', to: 'b' } }] },
+      },
+      resolvers,
+    );
+    expect(renderedFieldName(part!, enMessages)).toBe('Dependency reason');
+    expect(renderedFieldName(part!, zhMessages)).toBe('依赖原因');
+  });
+
   it('fields that were already named are unchanged', () => {
     const [points] = namedFieldParts('storyPoints');
     const [labels] = namedFieldParts('labels');
