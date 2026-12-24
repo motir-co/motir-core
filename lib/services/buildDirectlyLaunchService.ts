@@ -342,6 +342,7 @@ async function runLaunch(
       hosting,
     },
     ctx,
+    { directBuild: true },
   );
   if (created.outcome === 'failed') {
     throw new LaunchFailure(
