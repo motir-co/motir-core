@@ -19,9 +19,13 @@ const REQUEST_TIMEOUT_MS = 15_000;
  *  next tick, which sees what is left. */
 const PER_PAGE = 100;
 
-/** The statuses of a run that can hold a queued job. A run still `pending` behind a
- *  concurrency group has no jobs yet, so there is nothing in it to serve. */
-const ACTIVE_RUN_STATUSES = ['queued', 'in_progress'] as const;
+/** The statuses of a run that can hold a queued job: every status but `completed`,
+ *  in the order a run passes through them, so a run that moves on between two reads
+ *  is in the later one. `pending` is one of them (Bug MOTIR-13406): GitHub can keep
+ *  a run `pending` for as long as its job waits, after the run's concurrency group
+ *  has released it and the job is `queued`. The run's status only says which runs
+ *  to look into; the job's own status decides what is counted. */
+const ACTIVE_RUN_STATUSES = ['requested', 'waiting', 'pending', 'queued', 'in_progress'] as const;
 
 /** How far back the unfiltered runs list is read (MOTIR-13374): GitHub cancels a
  *  self-hosted job that has been queued for 24 hours. */
@@ -103,7 +107,8 @@ export const fleetQueueClient = {
   /**
    * Every job of one repository that is `queued` AND asks for the fleet label.
    * A run that is `in_progress` can still hold queued jobs (PR #785's `CI complete`
-   * sat behind finished siblings), so both active run statuses are read — by
+   * sat behind finished siblings), and so can one that reads `pending` (Bug
+   * MOTIR-13406), so every run that has not finished is read — by
    * {@link listActiveRunIds}, which does not trust GitHub's `status` filter alone
    * (Bug MOTIR-13374). A `404` answers an empty list marked `unreadable`: the repository is gone, or the
    * credential cannot see it because the fleet App is not installed on it
@@ -215,18 +220,18 @@ export const fleetQueueClient = {
 };
 
 /**
- * The ids of every run of one repository that is queued or in progress, or `null`
- * when GitHub answers `404`.
+ * The ids of every run of one repository that has not finished, or `null` when
+ * GitHub answers `404`.
  *
  * ⚠️ THE `status` FILTER IS NOT A COMPLETE LIST (Bug MOTIR-13374). GitHub answers
  * `?status=` from an index that can lag behind the run itself: a production deploy
  * that had waited on a concurrency group read `queued` on its own page and in the
  * unfiltered list while `?status=queued` answered `total_count: 0` for 39 minutes,
- * so its job was never counted and never got a runner. Asking for more statuses
- * does not help: a run the index holds under a stale status is dropped from that
- * status's rows too. So the recent runs are also read UNFILTERED and their own
- * `status` decides. The filtered reads stay, because they alone reach an active
- * run older than the window.
+ * so its job was never counted and never got a runner. Asking the filter for more
+ * statuses does not close that gap: a run the index holds under a stale status is
+ * dropped from that status's rows too. So the recent runs are also read UNFILTERED
+ * and their own `status` decides. The filtered reads stay, because they alone reach
+ * an active run older than the window.
  */
 async function listActiveRunIds(
   repoUrl: string,
