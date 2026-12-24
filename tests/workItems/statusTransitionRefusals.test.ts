@@ -72,6 +72,7 @@ const INSTANCES: Record<string, () => Error> = {
       workItemId: 'wi_1',
       planId: 'plan_1',
       planStatus: 'planned',
+      stoppedWayOn: null,
       sessionId: 'session_1',
       anchorKey: 'ACME-4',
     }),

@@ -539,6 +539,7 @@ describe('a drag across cells on a grouped board', () => {
             kind: 'plan',
             planId: 'pln_a',
             planStatus: 'planned',
+            stoppedWayOn: null,
             sessionId: 'pcs_a',
             anchorKey: 'PROD-10',
             itemKey: 'PROD-1',

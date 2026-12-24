@@ -381,6 +381,7 @@ describe('CoreFieldsPanel — a PLAN holds the status (MOTIR-6267)', () => {
     workItemId: 'wi_1',
     planId: 'pln_1',
     planStatus: 'generating',
+    stoppedWayOn: null,
     sessionId: 'pcs_1',
     anchorKey: 'PROD-7',
   };

@@ -1,5 +1,10 @@
 import { escapeLikePattern } from './escapeLikePattern';
-import { Prisma, type Plan, type PlanStatus } from '@/generated/prisma/client';
+import {
+  Prisma,
+  type Plan,
+  type PlanChangeSession,
+  type PlanStatus,
+} from '@/generated/prisma/client';
 import { dbRead } from '@/lib/db';
 import {
   FAILED_WAITING_WHERE,
@@ -654,23 +659,47 @@ export const planRepository = {
    * What THE PLAN HOLD reads about the plan a `plan_target_lock` names (Story
    * MOTIR-6017 · MOTIR-6265; `agent-authored-plans.md` AMENDMENT 21 §§1–2): its
    * status, which decides whether it holds, and its session + that session's
-   * anchor keys, which are where its Review plan door goes. One read, on the
+   * anchor keys, which are where its Review plan door goes. The job and the session's
+   * waiting columns say what finishes a `stopped` plan (Bug MOTIR-13462). One read, on the
    * caller's `tx` — the status funnel makes it while holding the item `FOR UPDATE`.
    */
   async findHoldSubject(
     id: string,
     tx: Prisma.TransactionClient,
-  ): Promise<{
-    status: Plan['status'];
-    sessionId: string | null;
-    session: { targetKeys: string[]; grillMe: boolean } | null;
-  } | null> {
+  ): Promise<
+    | (Pick<Plan, 'id' | 'status' | 'sessionId' | 'sourceJobId' | 'createdAt'> & {
+        session: Pick<
+          PlanChangeSession,
+          | 'targetKeys'
+          | 'grillMe'
+          | 'endedAt'
+          | 'failedAt'
+          | 'awaitingPersonSince'
+          | 'failedJobId'
+          | 'failureResumable'
+        > | null;
+      })
+    | null
+  > {
     return tx.plan.findUnique({
       where: { id },
       select: {
+        id: true,
         status: true,
         sessionId: true,
-        session: { select: { targetKeys: true, grillMe: true } },
+        sourceJobId: true,
+        createdAt: true,
+        session: {
+          select: {
+            targetKeys: true,
+            grillMe: true,
+            endedAt: true,
+            failedAt: true,
+            awaitingPersonSince: true,
+            failedJobId: true,
+            failureResumable: true,
+          },
+        },
       },
     });
   },

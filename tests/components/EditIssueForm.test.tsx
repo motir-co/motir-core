@@ -211,6 +211,7 @@ describe('EditIssueForm', () => {
     workItemId: 'wi_1',
     planId: 'pln_9',
     planStatus: 'planned',
+    stoppedWayOn: null,
     sessionId: 'pcs_9',
     anchorKey: 'WFD-7',
   };

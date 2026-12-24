@@ -17920,6 +17920,8 @@
         "stale": "Dit plan heeft aandacht nodig voordat het kan worden goedgekeurd.",
         "stopped": "Dit plan is gestopt voordat alle items waren geschreven. Hervat het om het af te maken."
       },
+      "planStoppedReply": "Dit plan is gestopt voordat alle items waren geschreven. Antwoord of vraag het opnieuw in het gesprek om het af te maken, of verwerp het om dit item vrij te geven.",
+      "planStoppedDiscard": "Dit plan is gestopt voordat alle items waren geschreven. Motir kan het niet afmaken. Verwerp het om dit item vrij te geven.",
       "reviewPlan": "Plan bekijken",
       "planHeldOption": "tegengehouden door plan",
       "sessionHeld": "Wordt gepland in een gesprek — de status kan niet veranderen totdat het eindigt.",

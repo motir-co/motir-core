@@ -27,7 +27,7 @@ import { decisionBesideReview, reviewedFormOf } from '@/lib/dto/reviewState';
 import { planHoldKey, type PlanHoldDTO } from '@/lib/dto/plans';
 import { shallowPush } from '@/lib/navigation/shallowUrl';
 import { planRowDestination, sessionHoldDestination } from '@/lib/planning/planDestination';
-import { sessionHolderSentence } from '@/components/issues/StatusHeldNotice';
+import { planStateSentence, sessionHolderSentence } from '@/components/issues/StatusHeldNotice';
 import { WorkItemActionsMenu } from '@/components/issues/actions/WorkItemActionsMenu';
 import { Avatar, PriorityValue } from '../../items/_components/issueCellPrimitives';
 import { useProjectAccess } from '../../_components/ProjectAccessProvider';
@@ -387,9 +387,7 @@ function PlanFooterDoor({ plan }: { plan: PlanHoldDTO }) {
   const highlight = () => onPlanFooterHover?.(key);
   const clear = () => onPlanFooterHover?.(null);
   const title =
-    plan.kind === 'session'
-      ? sessionHolderSentence(plan, tHeld)
-      : tHeld(`planState.${plan.planStatus}`);
+    plan.kind === 'session' ? sessionHolderSentence(plan, tHeld) : planStateSentence(plan, tHeld);
   const props = {
     title,
     'data-plan-footer': key,

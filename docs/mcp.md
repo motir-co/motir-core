@@ -1625,12 +1625,13 @@ the way out is a decision somebody makes in Motir, not a workflow edit:
   (MOTIR-5526). The message names whose decision it is; every other move stays
   open.
 - `PLAN_TARGET_HELD` — the item sits at `planning` under an **undecided plan**
-  (`generating`, `planned` or `stale`), which is rewriting it, so **every** move
+  (`generating`, `stopped`, `planned` or `stale`), which is rewriting it, so **every** move
   out of `planning` is refused until the plan is approved or declined, or the
   proposal naming the item is withdrawn (MOTIR-6265;
   `docs/decisions/agent-authored-plans.md` AMENDMENT 21). The message names the
-  plan and its state. A card parked by a planning SESSION with no plan is not
-  held.
+  plan and its state, and for a `stopped` plan what finishes it — resuming it,
+  answering in its conversation, or only declining it. A card parked by a planning
+  SESSION with no plan is not held.
 - `MARKED_CARD_CANNOT_REOPEN` — the item carries an
   [obsolescence mark](#the-obsolescence-mark), and a marked card stays finished: a
   move to any status outside the done category is refused until the mark is cleared

@@ -19,6 +19,7 @@ import type { SprintBlockerDto } from '@/lib/dto/sprints';
 import type { SectionFindingDto } from '@/lib/dto/workItems';
 import type { PlanSessionOriginDto } from '@/lib/dto/planChange';
 import type { Locale } from '@/lib/i18n/locales';
+import type { StoppedPlanWayOn } from '@/lib/planChange/stoppedPlanWayOn';
 import type { PlanRegistrationKind } from '@/lib/plans/planAuthorRegistration';
 import type { WorkItemSections } from '@/lib/workItems/sections/registry';
 
@@ -2374,6 +2375,9 @@ export interface PlanHeldByPlanDTO {
   planId: string;
   /** Only an UNDECIDED status holds — the second line's copy key. */
   planStatus: 'generating' | 'stopped' | 'planned' | 'approving' | 'stale';
+  /** What finishes a `stopped` plan (Bug MOTIR-13462) — it picks the second line's
+   *  copy, because Resume is refused for some stopped plans. Null at every other status. */
+  stoppedWayOn: StoppedPlanWayOn | null;
   /** The plan's session, or null when it has none. */
   sessionId: string | null;
   /** The plan's first anchor key (its session's `targetKeys[0]`), or null. */

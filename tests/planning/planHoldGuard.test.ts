@@ -114,6 +114,7 @@ async function expectHeldRefusal(
     workItemId: card.id,
     planId,
     planStatus,
+    stoppedWayOn: null,
     sessionId: plan.sessionId,
     anchorKey: expect.toSatisfy((v: unknown) => v === null || typeof v === 'string'),
   });
@@ -427,6 +428,7 @@ describe('readPlanHold — the up-front read', () => {
       workItemId: card.id,
       planId,
       planStatus: 'planned',
+      stoppedWayOn: null,
       sessionId: plan.sessionId,
       anchorKey: expect.toSatisfy((v: unknown) => v === null || typeof v === 'string'),
     });
@@ -443,6 +445,107 @@ describe('readPlanHold — the up-front read', () => {
       const planId = await plannedModify(card.id);
       await adminDb.plan.update({ where: { id: planId }, data: { status: 'declined' } });
       expect(await planTargetLockService.readPlanHold(card.id, fx.ctx)).toBeNull();
+    },
+  );
+});
+
+// Bug MOTIR-13462 — a plan can close `stopped` with nothing to resume, and the held card's
+// words follow what finishes the plan, on the single read, the board's and the MCP refusal.
+describe('a `stopped` plan names Resume only where Resume is accepted (MOTIR-13462)', () => {
+  /** The bug's own reproduction: an MCP-written plan with a `modify` of the card, two laid
+   *  items and only one of them finished, then closed. */
+  async function stoppedModify(workItemId: string, walkReturned = false): Promise<string> {
+    const planId = await generatingModify(workItemId);
+    await plansService.recordPlanStep(
+      planId,
+      { sessionKey: 'lay', kind: 'lay', targetRef: null },
+      fx.ctx,
+    );
+    const { appendedItemIds } = await plansService.addProposals(
+      planId,
+      ['Written', 'Never written'].map((title) => ({
+        op: 'add' as const,
+        proposedFields: { title, kind: 'task' as const },
+      })),
+      fx.ctx,
+    );
+    await plansService.deepenProposal(
+      planId,
+      appendedItemIds![0]!,
+      { authorFinished: true },
+      fx.ctx,
+    );
+    await plansService.endPlanStep(planId, 'lay', fx.ctx);
+    await plansService.markPlanned(
+      planId,
+      fx.ctx,
+      walkReturned ? { walkIncomplete: true, walkReturned } : undefined,
+    );
+    return planId;
+  }
+
+  /** Both reads agree on the way on, and the MCP refusal's words. */
+  async function saysOf(card: { id: string; identifier: string }) {
+    const single = await planTargetLockService.readPlanHold(card.id, fx.ctx);
+    const { byItemId } = await planTargetLockService.readBoardPlanHolds(
+      fx.projectId,
+      [{ ...card, status: PLANNING_STATUS_KEY }],
+      fx.ctx,
+    );
+    expect(byItemId.get(card.id)).toEqual(single);
+    expect(single).toMatchObject({ kind: 'plan', planStatus: 'stopped' });
+    const res = await runTransitionStatus({ key: card.identifier, status: 'todo' }, fx.ctx);
+    expect(res.isError).toBe(true);
+    return {
+      wayOn: single?.kind === 'plan' ? single.stoppedWayOn : undefined,
+      mcp: JSON.stringify(res.content),
+    };
+  }
+
+  it(
+    'a plan with no Motir job behind it cannot be resumed — the refusal says to decline it',
+    { timeout: DB_TEST_TIMEOUT_MS },
+    async () => {
+      const card = await seedCard();
+      await stoppedModify(card.id);
+      const { wayOn, mcp } = await saysOf(card);
+      expect(wayOn).toBe('discard');
+      expect(mcp).not.toMatch(/resume/i);
+      expect(mcp).toContain('Motir cannot finish it — decline it to release this card');
+    },
+  );
+
+  it(
+    'a walk that returned with a question is answered in its conversation, or declined',
+    { timeout: DB_TEST_TIMEOUT_MS },
+    async () => {
+      const card = await seedCard();
+      await stoppedModify(card.id, true);
+      const { wayOn, mcp } = await saysOf(card);
+      expect(wayOn).toBe('reply');
+      expect(mcp).not.toMatch(/resume/i);
+      expect(mcp).toContain('answer or ask again in its planning conversation to finish it');
+      expect(mcp).toContain('or decline it to release this card');
+    },
+  );
+
+  it(
+    'a failure with a job to continue keeps the Resume words',
+    { timeout: DB_TEST_TIMEOUT_MS },
+    async () => {
+      const card = await seedCard();
+      const planId = await stoppedModify(card.id);
+      const plan = await adminDb.plan.update({
+        where: { id: planId },
+        data: { sourceJobId: 'job-1' },
+      });
+      await adminDb.planChangeSession.update({
+        where: { id: plan.sessionId! },
+        data: { failedJobId: 'job-1' },
+      });
+      const { wayOn, mcp } = await saysOf(card);
+      expect(wayOn).toBe('resume');
+      expect(mcp).toContain('resume it to finish, or decline it to release this card');
     },
   );
 });

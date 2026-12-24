@@ -11,6 +11,7 @@ import {
 } from '@/lib/workItems/errors';
 import { approvalGatesService } from '@/lib/services/approvalGatesService';
 import { isPromotionStillWarranted } from '@/lib/services/ciPromotion';
+import type { StoppedPlanWayOn } from '@/lib/planChange/stoppedPlanWayOn';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import type { WorkItemDto } from '@/lib/dto/workItems';
 import type { WorkflowDto, WorkflowStatusDto } from '@/lib/dto/workflows';
@@ -100,6 +101,25 @@ function approvalPendingResult(
   return toolError(err.code, `${err.message} ${who}`);
 }
 
+/** What finishes a `stopped` plan, in the refusal's words — Resume only where Resume is
+ *  accepted (Bug MOTIR-13462). */
+function stoppedPlanState(wayOn: StoppedPlanWayOn | null): string {
+  switch (wayOn) {
+    case 'reply':
+      return (
+        'stopped before every card was written — answer or ask again in its planning ' +
+        'conversation to finish it, or decline it to release this card'
+      );
+    case 'discard':
+      return (
+        'stopped before every card was written, and Motir cannot finish it — decline it to ' +
+        'release this card'
+      );
+    default:
+      return 'stopped before every card was written — resume it to finish, or decline it to release this card';
+  }
+}
+
 /** Build the enriched PLAN_TARGET_HELD tool error naming the plan and its state
  *  (MOTIR-6265; `agent-authored-plans.md` AMENDMENT 21 §2). */
 function planHeldResult(err: PlanTargetHeldError): CallToolResult {
@@ -110,8 +130,8 @@ function planHeldResult(err: PlanTargetHeldError): CallToolResult {
         ? 'is waiting for approval'
         : err.planStatus === 'approving'
           ? 'is being approved — its approval releases this card when it finishes'
-          : err.planStatus === 'stopped'
-            ? 'stopped before every card was written — resume it to finish, or decline it to release this card'
+          : err.hold.planStatus === 'stopped'
+            ? stoppedPlanState(err.hold.stoppedWayOn)
             : 'is stale and needs attention before it can be approved';
   return toolError(err.code, `${err.message} Plan ${err.planId} ${state}.`);
 }

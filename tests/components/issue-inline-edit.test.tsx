@@ -215,6 +215,7 @@ describe('Inline row edits (Subtask 2.5.5)', () => {
       workItemId: 'wi_1',
       planId: 'pln_a',
       planStatus: 'planned' as const,
+      stoppedWayOn: null,
       sessionId: 'pcs_1',
       anchorKey: 'PROD-9',
     };

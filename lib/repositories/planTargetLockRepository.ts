@@ -1,4 +1,9 @@
-import { Prisma, type Plan, type PlanTargetLock } from '@/generated/prisma/client';
+import {
+  Prisma,
+  type Plan,
+  type PlanChangeSession,
+  type PlanTargetLock,
+} from '@/generated/prisma/client';
 
 // Single Prisma operations on the `plan_target_lock` table (Story MOTIR-2786 ·
 // MOTIR-2787) — the lease behind the `planning` status lock. No business logic,
@@ -16,12 +21,19 @@ export interface PlanHeldLockRow {
   workItemId: string;
   planId: string | null;
   expiresAt: Date;
-  plan: {
-    status: Plan['status'];
-    title: string | null;
-    sessionId: string | null;
-    session: { targetKeys: string[] } | null;
-  } | null;
+  plan:
+    | (Pick<Plan, 'id' | 'status' | 'title' | 'sessionId' | 'sourceJobId' | 'createdAt'> & {
+        session: Pick<
+          PlanChangeSession,
+          | 'targetKeys'
+          | 'endedAt'
+          | 'failedAt'
+          | 'awaitingPersonSince'
+          | 'failedJobId'
+          | 'failureResumable'
+        > | null;
+      })
+    | null;
 }
 
 /** A session-held lease with the session columns the session hold reads. */
@@ -127,10 +139,22 @@ export const planTargetLockRepository = {
         expiresAt: true,
         plan: {
           select: {
+            id: true,
             status: true,
             title: true,
             sessionId: true,
-            session: { select: { targetKeys: true } },
+            sourceJobId: true,
+            createdAt: true,
+            session: {
+              select: {
+                targetKeys: true,
+                endedAt: true,
+                failedAt: true,
+                awaitingPersonSince: true,
+                failedJobId: true,
+                failureResumable: true,
+              },
+            },
           },
         },
       },

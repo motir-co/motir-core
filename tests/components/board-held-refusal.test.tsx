@@ -52,6 +52,7 @@ const plan = (over: Partial<PlanHeldByPlanDTO> = {}): PlanHeldByPlanDTO => ({
   workItemId: 'wi_a',
   planId: 'pln_a',
   planStatus: 'planned',
+  stoppedWayOn: null,
   sessionId: 'pcs_1',
   anchorKey: 'PROD-10',
   ...over,

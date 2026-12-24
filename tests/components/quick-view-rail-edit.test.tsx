@@ -520,6 +520,7 @@ describe('the status field when a PLAN holds the card (MOTIR-6267)', () => {
     workItemId: DATA.id,
     planId: 'pln_3',
     planStatus: 'generating',
+    stoppedWayOn: null,
     sessionId: 'pcs_3',
     anchorKey: 'PROD-7',
   };
