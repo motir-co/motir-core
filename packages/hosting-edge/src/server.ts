@@ -1,7 +1,7 @@
 // THE EDGE FORWARDER (MOTIR-10127), the process `motir-edge` runs: every
 // request to a customer domain makes ONE call to the host contract and is
 // dispatched on the answer — forwarded to the application it names, or answered
-// with one of the edge's four pages. Total over the five outcomes `contract.ts`
+// with one of the edge's five pages. Total over the six outcomes `contract.ts`
 // reads, with no fall-through to a forward.
 //
 // Dependency-free (`node:http`, `node:https`, `node:tls`, `node:crypto`), so the
@@ -40,14 +40,22 @@ export function visitorHostOf(req: IncomingMessage): string | null {
   return host === '' ? null : host;
 }
 
-function answerPage(res: ServerResponse, outcome: Exclude<EdgeOutcome, { kind: 'forward' }>) {
-  const page = pageFor(outcome);
+function answerPage(
+  res: ServerResponse,
+  outcome: Exclude<EdgeOutcome, { kind: 'forward' }>,
+  baseUrl: string,
+) {
+  const page = pageFor(outcome, baseUrl);
   res.writeHead(page.status, pageHeaders(page.body));
   res.end(page.body);
 }
 
-function refuseUpgrade(socket: Duplex, outcome: Exclude<EdgeOutcome, { kind: 'forward' }>) {
-  const page = pageFor(outcome);
+function refuseUpgrade(
+  socket: Duplex,
+  outcome: Exclude<EdgeOutcome, { kind: 'forward' }>,
+  baseUrl: string,
+) {
+  const page = pageFor(outcome, baseUrl);
   const headers = { ...pageHeaders(page.body), connection: 'close' };
   let head = `HTTP/1.1 ${page.status} ${STATUS_CODES[page.status]}\r\n`;
   for (const [name, value] of Object.entries(headers)) head += `${name}: ${value}\r\n`;
@@ -86,7 +94,7 @@ export function createEdgeServer(config: EdgeConfig, deps: EdgeDeps): Server {
         return;
       }
       req.resume();
-      answerPage(res, outcome.kind === 'forward' ? { kind: 'not-found' } : outcome);
+      answerPage(res, outcome.kind === 'forward' ? { kind: 'not-found' } : outcome, config.baseUrl);
     });
   });
 
@@ -97,7 +105,11 @@ export function createEdgeServer(config: EdgeConfig, deps: EdgeDeps): Server {
         forwardUpgrade(transport, targetOf(outcome, host), req, socket, head);
         return;
       }
-      refuseUpgrade(socket, outcome.kind === 'forward' ? { kind: 'not-found' } : outcome);
+      refuseUpgrade(
+        socket,
+        outcome.kind === 'forward' ? { kind: 'not-found' } : outcome,
+        config.baseUrl,
+      );
     });
   });
   return server;

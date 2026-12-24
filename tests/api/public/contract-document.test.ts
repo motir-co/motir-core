@@ -203,7 +203,8 @@ describe('the public contract document', () => {
     // declared a 503 on those three reads, a MINOR for a new declared status.
     // 2.0.0 (MOTIR-9511) is the MAJOR for resolvePublicHost's breaking reshape;
     // it left these deprecations exactly as they were.
-    expect(PUBLIC_CONTRACT_VERSION).toBe('2.0.0');
+    // 2.1.0 (MOTIR-13398) adds resolvePublicHost's expired_application outcome.
+    expect(PUBLIC_CONTRACT_VERSION).toBe('2.1.0');
   });
 });
 

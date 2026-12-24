@@ -41,6 +41,7 @@ const {
   HOST_CONTRACT_MAX_AGE_SECONDS,
   NOT_FOUND_CACHE_CONTROL,
 } = await import('@/lib/publicAddresses/hostContractCache');
+const { publicHostResolutionSchema } = await import('@/lib/api/public/openapi/schemas');
 const { createTestWorkspace } = await import('../fixtures');
 const { hostedApplicationRepository } =
   await import('@/lib/repositories/hostedApplicationRepository');
@@ -288,6 +289,202 @@ describe('the APPLICATION outcome (ADR MOTIR-9521 §3)', () => {
     await expect(publicAddressesService.resolveHost('shop.acme.test')).rejects.toBeInstanceOf(
       PublicHostNotFoundError,
     );
+  });
+});
+
+describe('an EXPIRED app (MOTIR-13398)', () => {
+  const APP_HOST = `shop--acme.${BASE}`;
+  const DOMAIN = 'shop.acme.test';
+  const CLAIMED = new Date('2026-11-01T09:00:00.000Z');
+  const DAYS_30 = new Date('2026-12-01T09:00:04.000Z');
+  const EXPIRED = {
+    kind: 'expired_application',
+    workspace: { name: 'Acme' },
+    keptForHours: 720,
+  } as const;
+
+  /** One application reachable on all three arms, with the record its launch wrote. */
+  async function seedBuilt(options: {
+    state: 'live' | 'handed_over';
+    released: boolean;
+    record: { expiresAt: Date | null; expiredAt: Date | null } | null;
+  }) {
+    await seedSubdomain(host, `acme.${BASE}`);
+    const app = await seedApplication(host, { released: options.released });
+    await adminDb.hostedApplication.update({
+      where: { id: app.id },
+      data: { state: options.state },
+    });
+    await adminDb.workspace.update({
+      where: { id: host.workspaceId },
+      data: { defaultApplicationId: app.id },
+    });
+    await seedCustomDomain(host, DOMAIN, 'issued', app.id);
+    if (options.record) {
+      await seedBuildRecord(app.projectRepositoryId, { claimedAt: CLAIMED, ...options.record });
+    }
+    return app;
+  }
+
+  async function seedBuildRecord(
+    repositoryId: string,
+    data: { claimedAt: Date; expiresAt: Date | null; expiredAt: Date | null; createdAt?: Date },
+  ) {
+    const choice = await adminDb.onboardingChoice.create({
+      data: {
+        workspaceId: host.workspaceId,
+        userId: host.ownerId,
+        ideaText: 'A shop for our members',
+        choice: 'build_directly',
+      },
+    });
+    return adminDb.buildRecord.create({
+      data: {
+        choiceId: choice.id,
+        workspaceId: host.workspaceId,
+        projectId: host.projectId,
+        repositoryId,
+        userId: host.ownerId,
+        outcome: 'launched',
+        ...data,
+      },
+    });
+  }
+
+  const ARMS = [APP_HOST, `acme.${BASE}`, DOMAIN];
+  const taken = { expiresAt: DAYS_30, expiredAt: new Date('2026-12-01T09:05:00.000Z') };
+
+  it('answers expired_application on every arm, to anyone and to the edge, with no upstream', async () => {
+    await seedBuilt({ state: 'handed_over', released: false, record: taken });
+    for (const name of ARMS) {
+      for (const credentialed of [false, true]) {
+        expect(await publicAddressesService.resolveHost(name, { credentialed }), name).toEqual(
+          EXPIRED,
+        );
+      }
+    }
+    expect(resolveApplicationTarget).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing: the record and the application read back as they were', async () => {
+    const app = await seedBuilt({ state: 'handed_over', released: false, record: taken });
+    const read = async () => [
+      await adminDb.buildRecord.findMany(),
+      await adminDb.hostedApplication.findUnique({ where: { id: app.id } }),
+    ];
+    const before = await read();
+    for (const name of ARMS) await publicAddressesService.resolveHost(name);
+    expect(await read()).toEqual(before);
+  });
+
+  it('a record kept for less than a full hour says one hour, never none', async () => {
+    await seedBuilt({
+      state: 'handed_over',
+      released: false,
+      record: { expiresAt: CLAIMED, expiredAt: DAYS_30 },
+    });
+    expect(await publicAddressesService.resolveHost(APP_HOST)).toEqual({
+      ...EXPIRED,
+      keptForHours: 1,
+    });
+  });
+
+  it('reads the NEWEST record of the repository', async () => {
+    const app = await seedBuilt({ state: 'handed_over', released: false, record: taken });
+    await seedBuildRecord(app.projectRepositoryId, {
+      claimedAt: CLAIMED,
+      expiresAt: null,
+      expiredAt: null,
+      createdAt: new Date(Date.now() + 60_000),
+    });
+    expect(await publicAddressesService.resolveHost(APP_HOST)).toMatchObject({
+      kind: 'no_application',
+    });
+  });
+
+  it.each([
+    ['no build record', null],
+    ['a record that carries no expiry', { expiresAt: null, expiredAt: null }],
+    ['a record past its expiry but not marked', { expiresAt: DAYS_30, expiredAt: null }],
+  ])('handed over with %s answers no_application on every arm', async (_label, record) => {
+    await seedBuilt({ state: 'handed_over', released: false, record });
+    for (const name of ARMS) {
+      expect(await publicAddressesService.resolveHost(name, { credentialed: true }), name).toEqual({
+        kind: 'no_application',
+        workspace: { name: 'Acme' },
+      });
+    }
+  });
+
+  it('a LIVE application whose record is marked expired answers exactly as before', async () => {
+    const app = await seedBuilt({ state: 'live', released: true, record: taken });
+    for (const name of ARMS) {
+      expect(await publicAddressesService.resolveHost(name), name).toEqual({
+        kind: 'application',
+        workspace: { name: 'Acme' },
+        application: { id: app.id, slug: 'shop' },
+      });
+    }
+    await adminDb.hostedApplication.update({
+      where: { id: app.id },
+      data: { access: 'members_only' },
+    });
+    expect(await publicAddressesService.resolveHost(APP_HOST)).toMatchObject({
+      kind: 'members_only_application',
+    });
+  });
+
+  it('a TAKEN-OVER application with its addresses released keeps its 404 and its no_application', async () => {
+    const app = await seedBuilt({ state: 'handed_over', released: false, record: null });
+    await adminDb.hostedApplication.update({
+      where: { id: app.id },
+      data: { productionAddress: null },
+    });
+    await adminDb.publicAddress.updateMany({
+      where: { hostname: DOMAIN },
+      data: { applicationId: null },
+    });
+    await expect(publicAddressesService.resolveHost(APP_HOST)).rejects.toBeInstanceOf(
+      PublicHostNotFoundError,
+    );
+    expect(await publicAddressesService.resolveHost(DOMAIN)).toMatchObject({
+      kind: 'no_application',
+    });
+  });
+
+  it('the route answers 200 with the shipped cache bound, as the published schema declares', async () => {
+    await seedBuilt({ state: 'handed_over', released: false, record: taken });
+    const res = await resolveRoute(new Request(`https://app.test/api/public/hosts/${APP_HOST}`), {
+      params: Promise.resolve({ host: APP_HOST }),
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe(HOST_CONTRACT_CACHE_CONTROL);
+    expect(res.headers.get('vary')).toBe('Authorization');
+    const body = await res.json();
+    expect(body).toEqual(EXPIRED);
+    expect(publicHostResolutionSchema.parse(body)).toEqual(EXPIRED);
+  });
+});
+
+describe('the published schema is total over the route’s outcomes (MOTIR-13398)', () => {
+  const workspace = { name: 'Acme' };
+  const application = { id: 'app_1', slug: 'shop' };
+
+  it.each([
+    [{ kind: 'no_application', workspace }],
+    [{ kind: 'application', workspace, application }],
+    [{ kind: 'application', workspace, application, upstream: UPSTREAM }],
+    [{ kind: 'members_only_application', workspace, application, opensAt: null }],
+    [{ kind: 'expired_application', workspace, keptForHours: 720 }],
+  ])('accepts %j', (body) => {
+    expect(publicHostResolutionSchema.parse(body)).toEqual(body);
+  });
+
+  it('no longer declares the retired project outcome', () => {
+    const project = { identifier: 'ACME', name: 'Acme' };
+    expect(
+      publicHostResolutionSchema.safeParse({ kind: 'project', project, primary: true }).success,
+    ).toBe(false);
   });
 });
 

@@ -1,7 +1,7 @@
 // The edge's ONE call per request (MOTIR-10127): `GET {MOTIR_BASE_URL}/api/public/hosts/{host}`
-// with the edge's bearer, parsed into exactly five outcomes.
+// with the edge's bearer, parsed into exactly six outcomes.
 //
-// The contract (`app/api/public/hosts/[host]/route.ts`) answers three kinds and
+// The contract (`app/api/public/hosts/[host]/route.ts`) answers four kinds and
 // one 404. Only a credentialed `application` answer carries `upstream`, so the
 // bearer is what makes a forward possible at all.
 //
@@ -38,6 +38,7 @@ export type EdgeOutcome =
     }
   | { readonly kind: 'no-application'; readonly name: string }
   | { readonly kind: 'members-only'; readonly name: string; readonly opensAt: string | null }
+  | { readonly kind: 'expired-application'; readonly name: string; readonly keptForHours: number }
   | { readonly kind: 'unavailable'; readonly name: string }
   | { readonly kind: 'not-found' };
 
@@ -101,7 +102,7 @@ export function httpsOrigin(raw: unknown): URL | null {
   return new URL(url.origin);
 }
 
-/** The contract's answer, read into the edge's five outcomes. */
+/** The contract's answer, read into the edge's six outcomes. */
 export function parseOutcome(body: unknown): EdgeOutcome {
   if (!isRecord(body) || !isRecord(body.workspace)) return NOT_FOUND;
   const name = body.workspace.name;
@@ -116,6 +117,11 @@ export function parseOutcome(body: unknown): EdgeOutcome {
         name,
         opensAt: typeof body.opensAt === 'string' ? body.opensAt : null,
       };
+    case 'expired_application': {
+      const hours = body.keptForHours;
+      if (typeof hours !== 'number' || !Number.isSafeInteger(hours) || hours < 1) return NOT_FOUND;
+      return { kind: 'expired-application', name, keptForHours: hours };
+    }
     case 'application': {
       const upstream = body.upstream;
       if (!isRecord(upstream)) return NOT_FOUND;

@@ -75,6 +75,17 @@ export const buildRecordRepository = {
     });
   },
 
+  /** The newest record whose launch created this project repository row; else null. */
+  async findByRepositoryId(
+    repositoryId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<BuildRecord | null> {
+    return tx.buildRecord.findFirst({
+      where: { repositoryId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+  },
+
   /** The record by id, only when it belongs to `projectId`; else null. */
   async findByIdInProject(
     id: string,

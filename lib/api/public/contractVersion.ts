@@ -119,8 +119,15 @@
  *   operation's only consumer is `motir-marketing`'s host router, moved to the
  *   new outcomes in the same story (MOTIR-9512). Every other operation, path,
  *   field and status is served exactly as at 1.8.0.
+ * - `2.1.0` — MOTIR-13398 (Story MOTIR-8365) adds an outcome to `resolvePublicHost`:
+ *   `expired_application`, a host whose app reached its expiry and was taken down,
+ *   with how long it was kept. The same entry brings the DECLARATION level with the
+ *   route: `application` and `members_only_application`, answered since 2.0.0 and
+ *   never declared, are now in the schema, and `project`, which the route stopped
+ *   answering, is out of it. Additive under §D: no outcome the route already
+ *   answered changed its shape or its status.
  */
-export const PUBLIC_CONTRACT_VERSION = '2.0.0';
+export const PUBLIC_CONTRACT_VERSION = '2.1.0';
 
 /** The MAJOR, for the document's own identity. */
 export const PUBLIC_API_MAJOR = 2;

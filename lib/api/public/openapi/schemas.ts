@@ -59,7 +59,8 @@ const publicProjectLinks = z
  */
 /**
  * What `GET /api/public/hosts/{host}` answers (Story MOTIR-3878 · MOTIR-4217;
- * reshaped by Story MOTIR-4528 · MOTIR-9511 in 2.0.0).
+ * reshaped by Story MOTIR-4528 · MOTIR-9511 in 2.0.0, and total over the route's
+ * four outcomes since MOTIR-13398 in 2.1.0).
  *
  * A DISCRIMINATED UNION on `kind`, not one shape with nullable halves. The cases
  * share nothing but the discriminator, and a consumer that has to check which
@@ -85,14 +86,57 @@ export const publicHostResolutionSchema = z
       }),
     z
       .object({
-        kind: z.literal('project'),
-        project: z.object({ identifier: z.string(), name: z.string() }).strict(),
-        primary: z.boolean().meta({
-          description: "Whether this address is the project's canonical one (ADR §7).",
+        kind: z.literal('application'),
+        workspace: z.object({ name: z.string() }).strict(),
+        application: z.object({ id: z.string(), slug: z.string() }).strict(),
+        upstream: z
+          .object({
+            origin: z.string(),
+            appRef: z.string(),
+            credential: z.enum(['origin_secret', 'aws_sigv4', 'none']),
+          })
+          .strict()
+          .optional()
+          .meta({
+            description:
+              "Where the application lives. Present only when Motir's own edge asks; an anonymous " +
+              'caller never receives it.',
+          }),
+      })
+      .strict()
+      .meta({
+        id: 'PublicHostApplication',
+        description: 'A host serving a public application with a production release.',
+      }),
+    z
+      .object({
+        kind: z.literal('members_only_application'),
+        workspace: z.object({ name: z.string() }).strict(),
+        application: z.object({ id: z.string(), slug: z.string() }).strict(),
+        opensAt: z.string().nullable().meta({
+          description: "The application's own address, where its members open it.",
         }),
       })
       .strict()
-      .meta({ id: 'PublicHostProject' }),
+      .meta({
+        id: 'PublicHostMembersOnlyApplication',
+        description: 'A host naming an application that only its members can open.',
+      }),
+    z
+      .object({
+        kind: z.literal('expired_application'),
+        workspace: z.object({ name: z.string() }).strict(),
+        keptForHours: z.number().int().min(1).meta({
+          description: 'How many whole hours the app was kept before it expired.',
+        }),
+      })
+      .strict()
+      .meta({
+        id: 'PublicHostExpiredApplication',
+        description:
+          'A host naming an app that reached its expiry and was taken down. It carries no ' +
+          'application and no upstream.',
+      }),
   ])
   .meta({ id: 'PublicHostResolution' });
 

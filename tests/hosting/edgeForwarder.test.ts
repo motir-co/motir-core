@@ -307,6 +307,50 @@ describe('the contract call', () => {
   });
 });
 
+describe('an expired app (MOTIR-13398)', () => {
+  const expired = (over: object = {}) => ({
+    kind: 'expired_application',
+    workspace: { name: 'Acme' },
+    keptForHours: 720,
+    ...over,
+  });
+
+  it('is read into its own outcome', () => {
+    expect(parseOutcome(expired())).toEqual({
+      kind: 'expired-application',
+      name: 'Acme',
+      keptForHours: 720,
+    });
+  });
+
+  it('answers the Expired page at 410, with no request to any origin', async () => {
+    answer = () => ({ status: 200, body: expired() });
+    const res = await send();
+    expect(res.status).toBe(410);
+    expect(res.body).toContain('This app has expired');
+    expect(res.body).toContain('kept for 30 days');
+    expect(res.body).toContain('href="https://app.motir.test/onboarding"');
+    expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(received).toEqual([]);
+  });
+
+  it.each([
+    ['no name', { workspace: {} }],
+    ['no duration', { keptForHours: undefined }],
+    ['a zero duration', { keptForHours: 0 }],
+    ['a fractional duration', { keptForHours: 1.5 }],
+    ['a duration that is not a number', { keptForHours: '720' }],
+  ])('%s is still the Not-found page', async (_label, over) => {
+    answer = () => ({ status: 200, body: expired(over) });
+    const res = await send();
+    expect(res.status).toBe(404);
+    expect(res.body).toContain('There’s no site here');
+    expect(received).toEqual([]);
+  });
+});
+
 describe('refusals — never a forward', () => {
   it.each([
     ['no upstream', { ...application('origin_secret'), upstream: undefined }],

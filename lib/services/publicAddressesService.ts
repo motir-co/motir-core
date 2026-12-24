@@ -7,10 +7,11 @@ import { PublicAddressesUnavailableError } from '@/lib/publicAddresses/errors';
 import { RESERVED_SEPARATOR } from '@/lib/publicAddresses/reservedNames';
 import { isTenantDomainConfigured, tenantBaseDomain } from '@/lib/publicAddresses/tenantDomain';
 import { publicProjectPath, publicSiteOrigin } from '@/lib/publicProjects/urls';
+import { buildRecordRepository } from '@/lib/repositories/buildRecordRepository';
 import { hostedApplicationRepository } from '@/lib/repositories/hostedApplicationRepository';
 import { publicAddressRepository } from '@/lib/repositories/publicAddressRepository';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
-import { withSystemContext } from '@/lib/workspaces/context';
+import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
 // HOST RESOLUTION — Story MOTIR-3878 · Subtask MOTIR-4217.
 //
@@ -71,6 +72,29 @@ type HostContractApplication = NonNullable<
   Awaited<ReturnType<typeof hostedApplicationRepository.findForHostContract>>
 >;
 
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * How many whole hours an app was kept before Motir took it down at its expiry,
+ * or null when it was not taken down that way (MOTIR-13398).
+ *
+ * BOTH signals must hold. `handed_over` says Motir no longer serves the app, but
+ * a takeover ends there too; the build record's `expiredAt` says why.
+ *
+ * ⚠️ The record is read under a WORKSPACE binding: `build_record`'s one policy has
+ * no system arm, so a read under `withSystemContext` answers no row and raises
+ * nothing. The id is the stored one the application row carries.
+ */
+async function expiredAfterHours(application: HostContractApplication): Promise<number | null> {
+  if (application.state !== 'handed_over') return null;
+  const record = await withWorkspaceServiceContext(application.workspaceId, (tx) =>
+    buildRecordRepository.findByRepositoryId(application.projectRepositoryId, tx),
+  );
+  if (!record?.expiredAt || !record.expiresAt) return null;
+  const keptMs = record.expiresAt.getTime() - record.claimedAt.getTime();
+  return Math.max(1, Math.floor(keptMs / HOUR_MS));
+}
+
 /**
  * The one outcome path for an application a host names — the customer-domain
  * arm and both motir.site arms answer through it, so the access and upstream
@@ -84,11 +108,19 @@ async function applicationOutcome(
 ): Promise<PublicHostResolutionDto> {
   const noApplication = { kind: 'no_application', workspace: { name: workspace.name } } as const;
 
-  // Unbound, someone else's (never, by the FK and the add check — but the
-  // contract does not take that on trust), or no production release yet.
-  if (!application || application.workspaceId !== workspaceId || !application.currentReleaseId) {
-    return noApplication;
+  // Unbound, or someone else's (never, by the FK and the add check — but the
+  // contract does not take that on trust).
+  if (!application || application.workspaceId !== workspaceId) return noApplication;
+
+  // ⚠️ ABOVE the no-release answer: taking an app down clears its release, so an
+  // expired one would otherwise read as never published.
+  const keptForHours = await expiredAfterHours(application);
+  if (keptForHours !== null) {
+    return { kind: 'expired_application', workspace: { name: workspace.name }, keptForHours };
   }
+
+  // No production release yet.
+  if (!application.currentReleaseId) return noApplication;
 
   // ⚠️ A MEMBERS-ONLY APPLICATION IS NEVER SERVED A WAY AROUND ITS GATE
   // (MOTIR-9819). Fails closed — an absent or unknown setting is members only —
