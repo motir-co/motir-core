@@ -51,6 +51,14 @@ describe('classifyRevision — one left-column key makes it a shape change', () 
     ['deleted (a child destroyed)', { deleted: cell(null, 'MOTIR-1: x') }],
     ['an ARCHIVE', { archivedAt: cell('2026-09-01T00:00:00.000Z') }],
     ['a blocked_by edge added', { links: { added: [{ toId: 'x', kind: 'is_blocked_by' }] } }],
+    [
+      'a blocked_by edge given a new reason',
+      {
+        links: {
+          changed: [{ toId: 'x', kind: 'is_blocked_by', reason: { from: 'a', to: 'b' } }],
+        },
+      },
+    ],
     ['a blocked_by edge removed', { links: { removed: [{ toId: 'x', kind: 'is_blocked_by' }] } }],
   ])('%s → shape', (_label, diff) => {
     expect(classifyRevision(diff)).toBe('shape');

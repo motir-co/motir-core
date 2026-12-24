@@ -50,6 +50,17 @@ const need = {
   codeFact: 'the evidence test reads the service source',
 };
 
+const drop = {
+  op: 'register',
+  id: 'reg-5',
+  kind: 'no_longer_consumes',
+  session: 'planItem:page',
+  level: 'planItem:story',
+  blocker: ' planItem:route ',
+  what: 'the `count` the route answers',
+  codeFact: 'the page already reads `count` from `listItems`',
+};
+
 const NO_KIND_FIELDS = {
   receiver: null,
   owner: null,
@@ -105,7 +116,7 @@ describe('parsePlanRegistrationEntry — a hand-off', () => {
     [{ ...handOff, op: 'close' }, /\.op must be one of: register, relay/],
     [
       { ...handOff, kind: 'move' },
-      /\.kind must be one of: hand_off, rename, already_owned, needs_from_blocker/,
+      /\.kind must be one of: hand_off, rename, already_owned, needs_from_blocker, no_longer_consumes\./,
     ],
     [{ ...handOff, id: ' ' }, /\.id is required/],
     [{ ...handOff, session: undefined }, /\.session is required/],
@@ -199,6 +210,41 @@ describe('parsePlanRegistrationEntry — a need from a blocker', () => {
     [{ ...need, what: '' }, /\.what is required/],
     [{ ...need, codeFact: undefined }, /\.codeFact is required/],
   ])('refuses %j', (raw, message) => {
+    expect(() => parsePlanRegistrationEntry(raw)).toThrow(message);
+  });
+});
+
+describe('parsePlanRegistrationEntry — work no longer taken from a blocker', () => {
+  it('keeps its blocker, what and code fact, and drops every other kind’s field', () => {
+    expect(
+      parsePlanRegistrationEntry({
+        ...drop,
+        receiver: 'r',
+        owner: 'o',
+        reason: 'x',
+        from: 'f',
+        to: 't',
+      }),
+    ).toEqual({
+      ...NO_KIND_FIELDS,
+      op: 'register',
+      id: 'reg-5',
+      kind: 'no_longer_consumes',
+      session: 'planItem:page',
+      level: 'planItem:story',
+      blocker: 'planItem:route',
+      what: drop.what,
+      codeFact: drop.codeFact,
+      relayed: false,
+    });
+  });
+
+  it.each([
+    [{ ...drop, blocker: ' ' }, /\.blocker is required/],
+    [{ ...drop, what: undefined }, /\.what is required/],
+    [{ ...drop, codeFact: null }, /\.codeFact is required/],
+  ])('refuses %j', (raw, message) => {
+    expect(() => parsePlanRegistrationEntry(raw)).toThrow(PlanRegistrationRefusal);
     expect(() => parsePlanRegistrationEntry(raw)).toThrow(message);
   });
 });

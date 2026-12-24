@@ -463,6 +463,33 @@ describe('workItemLinkRepository.createIfAbsent — idempotent insert (5.8.3)', 
   });
 });
 
+describe('workItemLinkRepository.updateReason — an existing edge re-explained (MOTIR-13428)', () => {
+  it('rewrites the reason and answers true; a link that is gone answers false, never a P2025', async () => {
+    const fx = await makeFixture();
+    const a = await createWorkItem(fx, { kind: 'task', title: 'A' });
+    const b = await createWorkItem(fx, { kind: 'task', title: 'B' });
+    const link = await withWorkspaceContext(fx.ctx, (tx) =>
+      workItemLinkRepository.create(
+        {
+          workspaceId: fx.workspace.id,
+          fromId: a.id,
+          toId: b.id,
+          kind: 'is_blocked_by',
+          createdById: fx.owner.id,
+        },
+        tx,
+      ),
+    );
+
+    await withWorkspaceContext(fx.ctx, async (tx) => {
+      expect(await workItemLinkRepository.updateReason(link.id, 'consumes: B', tx)).toBe(true);
+      expect((await workItemLinkRepository.findById(link.id, tx))?.reason).toBe('consumes: B');
+      await workItemLinkRepository.delete(link.id, tx);
+      expect(await workItemLinkRepository.updateReason(link.id, 'consumes: C', tx)).toBe(false);
+    });
+  });
+});
+
 // The BATCH form (MOTIR-3396). `createIfAbsent` was an array API called with an
 // array of one, so `plansService.materialize` wired a plan's whole `blocked_by`
 // graph one round trip per edge — 27 sequential Fly→Neon waits inside an
