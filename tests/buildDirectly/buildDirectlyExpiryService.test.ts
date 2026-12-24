@@ -209,7 +209,7 @@ it('answers a record the workspace cannot see as not found', async () => {
 
 describe('the organisation pass', () => {
   it('re-applies every live app of the organisation’s workspaces and no other’s', async () => {
-    const second = await createTestWorkspace({ name: 'Second', ownerUserId: f.ownerId });
+    const second = await createTestWorkspace({ name: 'Second' });
     await adminDb.workspace.update({
       where: { id: second.workspace.id },
       data: { organizationId },
