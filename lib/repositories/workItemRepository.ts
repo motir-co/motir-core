@@ -36,6 +36,7 @@ import type { ColumnCursor } from '@/lib/boards/columnCursor';
 // The ONE declaration of the ready order. The Workbench reads it rather than
 // re-typing it — see `deriveKindSortOrder`.
 import { READY_KIND_RANK } from '@/lib/workItems/readyFilter';
+import type { LadderRung } from '@/lib/workItems/statusLadder';
 import { quickSearchNumber } from '@/lib/workItems/quickSearch';
 
 /**
@@ -4571,13 +4572,14 @@ export const workItemRepository = {
    * that state: every item is created in the workflow's initial status, and a
    * status that is IN USE cannot be deleted (`workflowsService.deleteStatus`).
    *
-   * `lastChangedAt` (MOTIR-2965) rides along because it answers a question about
-   * the SAME set in the SAME round-trip: WHEN did this child set last change?
-   * The backward arm of the recompute compares it against the parent's own last
-   * status change, so that a derived claim about these children cannot overwrite
-   * a status a person set knowing about them. It is `MAX(GREATEST(createdAt,
-   * updatedAt))` over the live children and `null` for an empty set — which is
-   * the same set the counts describe, deliberately: a row that LEFT the set
+   * `lastChangedAtByRung` (MOTIR-2965, split per rung by MOTIR-13325) rides along
+   * because it answers a question about the SAME set in the SAME round-trip: WHEN
+   * did the children at each rung last change? The backward arm of the recompute
+   * compares the rungs whose children make its claim against the parent's own
+   * last status change, so that a derived claim about those children cannot
+   * overwrite a status set knowing about them. Each entry is `MAX(GREATEST(createdAt,
+   * updatedAt))` over the live children in that bucket and `null` for an empty
+   * one — the same buckets the counts describe, deliberately: a row that LEFT the set
    * (archived, re-parented, deleted) is invisible here, which is exactly why the
    * child-set triggers pass their own instant instead (ADR §5).
    */
@@ -4598,7 +4600,7 @@ export const workItemRepository = {
     inReview: number;
     approved: number;
     done: number;
-    lastChangedAt: Date | null;
+    lastChangedAtByRung: Record<LadderRung, Date | null>;
   }> {
     const client = tx ?? dbRead;
     const { reviewStatusKey, implementedStatusKey } = ladderKeys;
@@ -4652,20 +4654,38 @@ export const workItemRepository = {
       inReview: 0,
       approved: 0,
       done: 0,
-      lastChangedAt: null as Date | null,
+      lastChangedAtByRung: {
+        todo: null,
+        in_progress: null,
+        implemented: null,
+        in_review: null,
+        approved: null,
+        done: null,
+      } as Record<LadderRung, Date | null>,
+    };
+    /** Count one GROUP BY row into its bucket and carry the bucket's newest edit.
+     *
+     *  The date is what a backward derivation's claim is dated FROM (MOTIR-2965):
+     *  a parent status written after it was written by someone who already knew
+     *  about these children. PER RUNG, because only some of the children make
+     *  that claim — folded over the whole set, a child the parent's own done
+     *  cascade had just completed made the claim look new (MOTIR-13325).
+     *  `updatedAt` is the honest signal — a transition, an archive-in and an
+     *  ordinary field edit all bump it, and over-freshness merely lets the
+     *  recompute apply, whereas under-freshness would suppress a legitimate one. */
+    const tally = (
+      bucket: 'todo' | 'inProgress' | 'implemented' | 'inReview' | 'approved' | 'done',
+      rung: LadderRung,
+      r: { count: number; last_changed_at: Date | null },
+    ) => {
+      out[bucket] += r.count;
+      const known = out.lastChangedAtByRung[rung];
+      if (r.last_changed_at && (!known || r.last_changed_at > known)) {
+        out.lastChangedAtByRung[rung] = r.last_changed_at;
+      }
     };
     for (const r of rows) {
       out.total += r.count;
-      // The NEWEST edit to the live child SET, folded across the GROUP BY's
-      // per-category rows (MOTIR-2965). It is what a backward derivation's claim
-      // is dated FROM: a parent status written after it was written by someone
-      // who already knew about these children. `updatedAt` is the honest signal —
-      // a transition, an archive-in and an ordinary field edit all bump it, and
-      // over-freshness merely leaves the shipped behaviour in place, whereas
-      // under-freshness would suppress a legitimate recompute.
-      if (r.last_changed_at && (!out.lastChangedAt || r.last_changed_at > out.lastChangedAt)) {
-        out.lastChangedAt = r.last_changed_at;
-      }
       // A review status is reported as `inReview` whatever category it sits in —
       // it is the caller's declared review stage, and splitting it out is the
       // entire reason this method takes the key.
@@ -4687,13 +4707,13 @@ export const workItemRepository = {
       // one decision and must not drift. `approved` outranks `in_review`, so on
       // the pathological project that aliased them onto one key this bucket
       // claims the row.
-      if (r.is_approved) out.approved += r.count;
-      else if (r.is_review) out.inReview += r.count;
-      else if (r.is_implemented) out.implemented += r.count;
-      else if (r.is_to_plan) out.todo += r.count;
-      else if (r.category === 'todo') out.todo += r.count;
-      else if (r.category === 'in_progress') out.inProgress += r.count;
-      else if (r.category === 'done') out.done += r.count;
+      if (r.is_approved) tally('approved', 'approved', r);
+      else if (r.is_review) tally('inReview', 'in_review', r);
+      else if (r.is_implemented) tally('implemented', 'implemented', r);
+      else if (r.is_to_plan) tally('todo', 'todo', r);
+      else if (r.category === 'todo') tally('todo', 'todo', r);
+      else if (r.category === 'in_progress') tally('inProgress', 'in_progress', r);
+      else if (r.category === 'done') tally('done', 'done', r);
     }
     return out;
   },

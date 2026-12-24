@@ -259,7 +259,7 @@ export interface WorkItemChildSetChangedData {
    * WHEN the edit committed, ISO-8601 (Bug MOTIR-2965). The recompute's backward
    * arm dates its claim from the newest edit to the child set, and every edit on
    * THIS event removes a row from that set — so unlike a create or a transition,
-   * it leaves nothing behind for `aggregateChildrenStatus.lastChangedAt` to read.
+   * it leaves nothing behind for `aggregateChildrenStatus.lastChangedAtByRung` to read.
    * Without it, archiving the started child of a parent a person had already
    * moved would read as a stale claim and be declined.
    */
@@ -1232,7 +1232,7 @@ export interface PullRequestAutoMergeRequestedData {
  * ⚠️ It carries NO `occurredAt`, unlike `work-item/child-set.changed`, and that
  * is deliberate. Per `RecomputeTrigger`, only an edit INVISIBLE to the aggregate
  * needs to date itself. A status pin leaves its mark on a live child row, so
- * `aggregateChildrenStatus.lastChangedAt` already dates it — and reading the date
+ * `aggregateChildrenStatus.lastChangedAtByRung` already dates it — and reading the date
  * off the SET rather than off the event is what keeps the recompute idempotent
  * under redelivery.
  */

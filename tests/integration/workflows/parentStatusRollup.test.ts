@@ -1060,6 +1060,42 @@ describe('a backward set vs a newer user write', () => {
     expect(await statusOf(story.id)).toBe('in_progress');
   });
 
+  it('is NOT re-dated by a child that reached the parent’s own rung (MOTIR-13325)', async () => {
+    // The parent was declared done knowing about both Implemented children. One of
+    // them completing since is agreement, not news about the other.
+    const fx = await makeWorkItemFixture();
+    const { story, children } = await storyWithChildren(fx, ['implemented', 'implemented']);
+    await setStatus(story.id, 'in_review');
+    await workItemsService.updateStatus(story.id, 'done', fx.ctx);
+    await workItemsService.updateStatus(children[0]!.id, 'done', fx.ctx);
+    sent.length = 0;
+
+    const out = await parentStatusRollupService.rollUpForChild(children[0]!.id, fx.workspaceId);
+
+    expect(out).toEqual({
+      outcome: 'stale_backward',
+      parentId: story.id,
+      toStatus: 'implemented',
+    });
+    expect(await statusOf(story.id)).toBe('done');
+    expect(sent).toHaveLength(0);
+  });
+
+  it('STILL returns to todo when the only STARTED child is cancelled past the parent', async () => {
+    // The one backward move a child causes by moving UP: the surviving `todo`
+    // child is older than the parent's status, and the claim "nothing here is
+    // started" is nonetheless new — the cancelled child made it.
+    const fx = await makeWorkItemFixture();
+    const { story, children } = await storyWithChildren(fx, ['todo', 'todo']);
+    await workItemsService.updateStatus(children[0]!.id, 'in_progress', fx.ctx);
+    await workItemsService.updateStatus(story.id, 'in_progress', fx.ctx);
+    await workItemsService.updateStatus(children[0]!.id, 'cancelled', fx.ctx);
+
+    const out = await parentStatusRollupService.rollUpForChild(children[0]!.id, fx.workspaceId);
+
+    expect(out).toEqual({ outcome: 'rolled_back', parentId: story.id, toStatus: 'todo' });
+  });
+
   it('a parent that has never moved has no date to beat — the shipped behaviour stands', async () => {
     // No status revision at all (the row was written directly, as an import or a
     // fixture does). With no evidence on one side the comparison must not

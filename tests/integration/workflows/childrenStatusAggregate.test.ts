@@ -9,6 +9,7 @@ import {
 } from '../../fixtures/workItemFixtures';
 import { truncateAuthTables } from '../../helpers/db';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
+import type { LadderRung } from '@/lib/workItems/statusLadder';
 
 // `workItemRepository.aggregateChildrenStatus` — the data primitive the upward
 // status rollup evaluates its ladder against (Story MOTIR-1615 · Subtask
@@ -69,6 +70,14 @@ const LADDER_KEYS = { reviewStatusKey: 'in_review', implementedStatusKey: 'imple
  *  which is exactly the behaviour that shipped for a year. */
 const REVIEW_ONLY = { reviewStatusKey: 'in_review', implementedStatusKey: null };
 
+/** The per-rung dates of a child set whose non-empty buckets are `rungs`. */
+function datesAt(...rungs: LadderRung[]) {
+  const all: LadderRung[] = ['todo', 'in_progress', 'implemented', 'in_review', 'approved', 'done'];
+  return Object.fromEntries(
+    all.map((rung) => [rung, rungs.includes(rung) ? expect.any(Date) : null]),
+  );
+}
+
 describe('aggregateChildrenStatus (MOTIR-1619)', () => {
   it('a parent with NO children aggregates to all-zero, not to "all done"', async () => {
     const fx = await makeWorkItemFixture();
@@ -86,7 +95,7 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
       inReview: 0,
       approved: 0,
       done: 0,
-      lastChangedAt: null,
+      lastChangedAtByRung: datesAt(),
     });
   });
 
@@ -112,7 +121,7 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
       inReview: 1,
       approved: 0,
       done: 2,
-      lastChangedAt: expect.any(Date),
+      lastChangedAtByRung: datesAt('todo', 'in_progress', 'in_review', 'done'),
     });
   });
 
@@ -153,7 +162,7 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
       inReview: 0,
       approved: 0,
       done: 0,
-      lastChangedAt: expect.any(Date),
+      lastChangedAtByRung: datesAt('in_progress'),
     });
     // …and the task's own aggregate sees exactly that grandchild.
     expect(
@@ -189,7 +198,7 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
       inReview: 0,
       approved: 0,
       done: 1,
-      lastChangedAt: expect.any(Date),
+      lastChangedAtByRung: datesAt('done'),
     });
   });
 
@@ -227,7 +236,7 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
       inReview: 1,
       approved: 0,
       done: 0,
-      lastChangedAt: expect.any(Date),
+      lastChangedAtByRung: datesAt('in_progress', 'in_review'),
     });
     // …and with NO review status declared, both count as plain in-progress (the
     // degenerate reading: that project simply never reaches the in-review rung).
@@ -247,7 +256,7 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
       inReview: 0,
       approved: 0,
       done: 0,
-      lastChangedAt: expect.any(Date),
+      lastChangedAtByRung: datesAt('in_progress'),
     });
   });
 
@@ -277,7 +286,7 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
       inReview: 0,
       approved: 0,
       done: 0,
-      lastChangedAt: expect.any(Date),
+      lastChangedAtByRung: datesAt('in_progress', 'implemented'),
     });
   });
 
@@ -302,7 +311,7 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
       inReview: 0,
       approved: 0,
       done: 0,
-      lastChangedAt: expect.any(Date),
+      lastChangedAtByRung: datesAt('in_progress'),
     });
   });
 
@@ -331,11 +340,11 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
       inReview: 1,
       approved: 0,
       done: 0,
-      lastChangedAt: expect.any(Date),
+      lastChangedAtByRung: datesAt('in_review'),
     });
   });
 
-  // ── `lastChangedAt` — WHEN this child set last changed (Bug MOTIR-2965) ──
+  // ── `lastChangedAtByRung` — WHEN each rung last changed (Bugs MOTIR-2965, MOTIR-13325) ──
   //
   // It rides this aggregate because the recompute's backward arm dates its claim
   // from it: a parent status written later than this was written by somebody who
@@ -351,14 +360,14 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
         await withWorkspaceServiceContext(fx.workspaceId, (tx) =>
           workItemRepository.aggregateChildrenStatus(story.id, REVIEW_ONLY, tx),
         )
-      ).lastChangedAt,
-    ).toBeNull();
+      ).lastChangedAtByRung,
+    ).toEqual(datesAt());
 
     await child(fx, story.id, 'a', 'todo');
     const before = await withWorkspaceServiceContext(fx.workspaceId, (tx) =>
       workItemRepository.aggregateChildrenStatus(story.id, REVIEW_ONLY, tx),
     );
-    expect(before.lastChangedAt).toBeInstanceOf(Date);
+    expect(before.lastChangedAtByRung.todo).toBeInstanceOf(Date);
 
     // A LATER edit to any live child moves it forward — the property the arm
     // relies on, since a transition and an archive-in both land as an update.
@@ -370,7 +379,9 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
     const after = await withWorkspaceServiceContext(fx.workspaceId, (tx) =>
       workItemRepository.aggregateChildrenStatus(story.id, REVIEW_ONLY, tx),
     );
-    expect(after.lastChangedAt!.getTime()).toBeGreaterThan(before.lastChangedAt!.getTime());
+    expect(after.lastChangedAtByRung.todo!.getTime()).toBeGreaterThan(
+      before.lastChangedAtByRung.todo!.getTime(),
+    );
 
     // An ARCHIVED child leaves the set entirely — counts AND date. This is the
     // blind spot the child-set triggers carry their own `occurredAt` for.
@@ -379,6 +390,43 @@ describe('aggregateChildrenStatus (MOTIR-1619)', () => {
       workItemRepository.aggregateChildrenStatus(story.id, REVIEW_ONLY, tx),
     );
     expect(excluded.total).toBe(1);
-    expect(excluded.lastChangedAt!.getTime()).toBe(before.lastChangedAt!.getTime());
+    expect(excluded.lastChangedAtByRung.todo!.getTime()).toBe(
+      before.lastChangedAtByRung.todo!.getTime(),
+    );
+  });
+
+  it('dates each rung by its OWN children — a completion does not re-date its siblings', async () => {
+    const fx = await makeWorkItemFixture();
+    const story = await storyIn(fx, 'Closing');
+    await child(fx, story.id, 'a', 'implemented');
+    const b = await child(fx, story.id, 'b', 'implemented');
+    // Two categories fold into the todo rung (`blocked` and the pulled-down
+    // `to_plan`): the rung carries the newer of the two.
+    await child(fx, story.id, 'c', 'to_plan');
+    const d = await child(fx, story.id, 'd', 'blocked');
+    const read = () =>
+      withWorkspaceServiceContext(fx.workspaceId, (tx) =>
+        workItemRepository.aggregateChildrenStatus(
+          story.id,
+          { ...LADDER_KEYS, toPlanStatusKey: 'to_plan' },
+          tx,
+        ),
+      );
+
+    const before = await read();
+    const blockedAt = (await adminDb.workItem.findUniqueOrThrow({ where: { id: d.id } })).updatedAt;
+    expect(before.lastChangedAtByRung).toEqual({
+      ...datesAt('todo', 'implemented'),
+      todo: blockedAt,
+    });
+
+    await setStatus(b.id, 'done');
+    const after = await read();
+    expect(after.lastChangedAtByRung.implemented!.getTime()).toBeLessThan(
+      after.lastChangedAtByRung.done!.getTime(),
+    );
+    expect(after.lastChangedAtByRung.implemented!.getTime()).toBeLessThanOrEqual(
+      before.lastChangedAtByRung.implemented!.getTime(),
+    );
   });
 });

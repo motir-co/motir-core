@@ -5,7 +5,10 @@ import { workItemsService } from '@/lib/services/workItemsService';
 import { boardsService } from '@/lib/services/boardsService';
 import { runCreateWorkItem } from '@/lib/mcp/tools/createWorkItem';
 import { runMoveToParent } from '@/lib/mcp/tools/moveToParent';
-import { parentStatusRollupService } from '@/lib/services/parentStatusRollupService';
+import {
+  parentStatusRollupService,
+  type RollupOutcome,
+} from '@/lib/services/parentStatusRollupService';
 import { workflowsService } from '@/lib/services/workflowsService';
 import { childStatusCascadeService } from '@/lib/services/childStatusCascadeService';
 import {
@@ -54,6 +57,10 @@ interface Emitted {
 
 const queue: Emitted[] = [];
 
+/** Runs INSIDE an emit, for a test whose point is what a consumer sees while the
+ *  emitting service is still working (MOTIR-13325). Null everywhere else. */
+let onEmit: ((event: Emitted) => Promise<void>) | null = null;
+
 /** Every event name `drain()` has played this test, in order — so a test can
  *  assert that a trigger produced NO derived transition, which an empty queue at
  *  the end cannot distinguish from one that produced several. */
@@ -61,7 +68,9 @@ const processed: string[] = [];
 
 vi.mock('@/lib/jobs/sendEvent', () => ({
   sendEvent: async (name: string, data: Record<string, unknown>) => {
-    queue.push({ name, data: data as Emitted['data'] });
+    const event = { name, data: data as Emitted['data'] };
+    queue.push(event);
+    await onEmit?.(event);
   },
 }));
 
@@ -142,6 +151,7 @@ beforeEach(async () => {
   await truncateAuthTables();
   queue.length = 0;
   processed.length = 0;
+  onEmit = null;
 });
 
 afterAll(async () => {
@@ -1160,6 +1170,113 @@ describe("a user's own write vs a derived backward set", () => {
     expect(await statusOf(story.id)).toBe('in_progress');
     await workItemsService.updateStatus(story.id, 'done', fx.ctx);
     expect(await statusOf(story.id)).toBe('done');
+  });
+});
+
+// ── The done cascade in flight vs the recompute it wakes (Bug MOTIR-13325) ──
+//
+// The cascade completes one child per transaction and emits after each, so on
+// production a recompute woken by the FIRST completion reads a child set whose
+// other members are still Implemented. `drain()` cannot play that: it runs each
+// cascade to its end before the next event. This pump runs the recompute from
+// inside the cascade's own emit, which is that interleaving made exact.
+describe('a done parent stays done while its cascade is still closing its children', () => {
+  /** The recompute outcomes, one per child completion, in cascade order. */
+  async function cascadeWithLiveRecomputes(
+    fx: WorkItemFixture,
+    storyId: string,
+    beforeRecompute: (done: number) => Promise<void> = async () => {},
+  ): Promise<RollupOutcome[]> {
+    const outcomes: RollupOutcome[] = [];
+    await workItemsService.updateStatus(storyId, 'done', fx.ctx);
+    const entry = queue.find((e) => e.name === 'work-item/transitioned')!;
+    queue.length = 0;
+    onEmit = async (event) => {
+      if (event.name !== 'work-item/transitioned' || event.data.workItemId === storyId) return;
+      await beforeRecompute(outcomes.length);
+      outcomes.push(
+        await parentStatusRollupService.rollUpForChild(
+          event.data.workItemId,
+          event.data.workspaceId,
+        ),
+      );
+    };
+    await childStatusCascadeService.cascadeToChildren(storyId, entry.data.workspaceId, {
+      fromStatusKey: entry.data.fromStatusKey!,
+      toStatusKey: entry.data.toStatusKey!,
+      revisionId: entry.data.revisionId,
+    });
+    onEmit = null;
+    return outcomes;
+  }
+
+  /** Every status the item was moved to, oldest first. */
+  async function statusTrail(id: string): Promise<string[]> {
+    const revisions = await adminDb.workItemRevision.findMany({
+      where: { workItemId: id },
+      orderBy: { changedAt: 'asc' },
+    });
+    return revisions
+      .map((r) => (r.diff as { status?: { to: string } }).status?.to)
+      .filter((to): to is string => to !== undefined);
+  }
+
+  it('⚠️ MOTIR-8364: no recompute woken by one of the completions moves it back', async () => {
+    const fx = await makeWorkItemFixture();
+    const { story, children } = await tree(fx, Array<string>(4).fill('implemented'));
+    await setStatus(story.id, 'in_review');
+
+    const outcomes = await cascadeWithLiveRecomputes(fx, story.id);
+
+    const stale = { outcome: 'stale_backward', parentId: story.id, toStatus: 'implemented' };
+    expect(outcomes).toEqual([
+      stale,
+      stale,
+      stale,
+      { outcome: 'already_there', parentId: story.id, toStatus: 'done' },
+    ]);
+    // Not merely done at the end: a later forward recompute would repair the
+    // status and hide the dip, so the trail is what proves it never left.
+    expect(await statusTrail(story.id)).toEqual(['done']);
+    expect(await statusOf(story.id)).toBe('done');
+    for (const c of children) expect(await statusOf(c.id)).toBe('done');
+  });
+
+  it('holds over children nobody had started, too', async () => {
+    // `todo` is the rung that also counts children above the parent; none can be
+    // above a done one, so the completed sibling must not date this claim either.
+    const fx = await makeWorkItemFixture();
+    const { story } = await tree(fx, ['todo', 'todo', 'todo']);
+    await setStatus(story.id, 'in_review');
+
+    const outcomes = await cascadeWithLiveRecomputes(fx, story.id);
+
+    expect(outcomes.map((o) => o.outcome)).toEqual([
+      'stale_backward',
+      'stale_backward',
+      'already_there',
+    ]);
+    expect(await statusTrail(story.id)).toEqual(['done']);
+  });
+
+  it('a child REOPENED mid-cascade still brings the parent back', async () => {
+    const fx = await makeWorkItemFixture();
+    const { story, children } = await tree(fx, ['implemented', 'implemented', 'implemented']);
+    await setStatus(story.id, 'in_review');
+
+    // After the first completion somebody puts the last child back to work. That
+    // edit is younger than the parent's Done, and nobody knew about it then.
+    const outcomes = await cascadeWithLiveRecomputes(fx, story.id, async (done) => {
+      if (done === 0) {
+        await workItemsService.updateStatus(children[2]!.id, 'in_progress', fx.ctx);
+      }
+    });
+
+    expect(outcomes[0]).toEqual({
+      outcome: 'rolled_back',
+      parentId: story.id,
+      toStatus: 'in_progress',
+    });
   });
 });
 
