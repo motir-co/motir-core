@@ -177,10 +177,14 @@ let liveRuns: Map<string, number[]>;
 let cancels: string[];
 /** Runs GitHub's `status` filter leaves out while the unfiltered list has them. */
 let filterMisses: Set<number>;
-/** Runs waiting behind the repository's running one, by the status GitHub gives
- *  them. They start once no other run is left (MOTIR-13385). */
-let waitingRuns: Map<number, 'requested' | 'waiting' | 'pending'>;
+/** Runs that have a status of their own. A `pending` one is behind the repository's
+ *  other runs, a `waiting` one included, and starts once none is left (MOTIR-13385). */
+let waitingRuns: Map<number, 'waiting' | 'pending'>;
+/** Runs GitHub answers `500` to the cancel of. */
+let refuseCancels: Set<number>;
 let refuse: Set<string>;
+/** Pending runs a cancel let start. */
+let started: number[];
 
 function fakeGithub(): void {
   vi.stubGlobal(
@@ -199,11 +203,16 @@ function fakeGithub(): void {
       if (init?.method === 'POST') {
         const runId = Number(match[3]);
         if (!runs.includes(runId)) return new Response(null, { status: 409 });
+        if (refuseCancels.has(runId)) return new Response('{}', { status: 500 });
         const left = runs.filter((id) => id !== runId);
         liveRuns.set(repo, left);
-        // The cancelled run frees its concurrency group: what waited on it starts.
-        if (!waitingRuns.has(runId) && left.every((id) => waitingRuns.has(id))) {
-          for (const id of left) waitingRuns.delete(id);
+        // The cancelled run frees its concurrency group: what was pending on it starts.
+        const pending = (id: number) => waitingRuns.get(id) === 'pending';
+        if (!pending(runId) && left.every(pending)) {
+          for (const id of left) {
+            waitingRuns.delete(id);
+            started.push(id);
+          }
         }
         cancels.push(`${repo}#${runId}`);
         return new Response(null, { status: 202 });
@@ -234,6 +243,8 @@ beforeEach(async () => {
   liveRuns = new Map();
   filterMisses = new Set();
   waitingRuns = new Map();
+  refuseCancels = new Set();
+  started = [];
   cancels = [];
   minted.length = 0;
   refuse = new Set();
@@ -304,6 +315,39 @@ describe('fleetStopService.stopOrganization', () => {
     expect(cancels.sort()).toEqual([`${MOTIR_ORG}/alpha-web#101`, `${MOTIR_ORG}/alpha-web#102`]);
   });
 
+  it('cancels a pending run BEFORE one waiting for approval, which holds the group (MOTIR-13385)', async () => {
+    const fx = await seedTenant();
+    await seedRepo(fx, 'alpha-web');
+    liveRuns.set(`${MOTIR_ORG}/alpha-web`, [101, 102]);
+    waitingRuns.set(101, 'waiting').set(102, 'pending');
+
+    await fleetStopService.stopOrganization(fx.organizationId, 'admin_stop');
+
+    expect(cancels).toEqual([`${MOTIR_ORG}/alpha-web#102`, `${MOTIR_ORG}/alpha-web#101`]);
+    expect(started).toEqual([]);
+  });
+
+  it('a run GitHub refuses to cancel does not leave the others going (MOTIR-13385)', async () => {
+    const fx = await seedTenant();
+    await seedRepo(fx, 'alpha-web');
+    liveRuns.set(`${MOTIR_ORG}/alpha-web`, [101, 102, 103]);
+    waitingRuns.set(102, 'pending').set(103, 'pending');
+    refuseCancels.add(102).add(103);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    // The repository counts once, however many of its runs were refused.
+    expect(await fleetStopService.stopOrganization(fx.organizationId, 'admin_stop')).toEqual({
+      runsCancelled: 1,
+      containersStopped: 0,
+      failures: 1,
+    });
+    expect(cancels).toEqual([`${MOTIR_ORG}/alpha-web#101`]);
+    expect(logged).toHaveBeenCalledWith(
+      '[fleetStopService] could not cancel a run',
+      expect.objectContaining({ repo: `${MOTIR_ORG}/alpha-web`, runId: 102, reason: 'admin_stop' }),
+    );
+  });
+
   it('cancels the runs that have not started BEFORE the running one, so none starts (MOTIR-13385)', async () => {
     const fx = await seedTenant();
     await seedRepo(fx, 'alpha-web');
@@ -317,6 +361,7 @@ describe('fleetStopService.stopOrganization', () => {
     );
     expect(liveRuns.get(`${MOTIR_ORG}/alpha-web`)).toEqual([]);
     expect(cancels.at(-1)).toBe(`${MOTIR_ORG}/alpha-web#101`);
+    expect(started).toEqual([]);
   });
 
   it('CANCELS BEFORE IT TEARS DOWN, so no job re-requests a runner', async () => {
@@ -399,7 +444,7 @@ describe('fleetStopService.stopOrganization', () => {
 
     expect(result).toEqual({ runsCancelled: 1, containersStopped: 1, failures: 1 });
     expect(error).toHaveBeenCalledWith(
-      '[fleetStopService] could not cancel the runs of a repository',
+      '[fleetStopService] could not list the runs of a repository',
       expect.objectContaining({ repo: `${MOTIR_ORG}/broken` }),
     );
   });
@@ -489,7 +534,7 @@ describe('the edges of a stop', () => {
 
     expect(result.failures).toBe(1);
     expect(error).toHaveBeenCalledWith(
-      '[fleetStopService] could not cancel the runs of a repository',
+      '[fleetStopService] could not list the runs of a repository',
       expect.objectContaining({ detail: 'unknown' }),
     );
   });

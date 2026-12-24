@@ -71,8 +71,8 @@ describe('actionsRunsClient.listActiveRuns', () => {
     const runsUrl = 'https://api.github.com/repos/motir-projects/acme-web/actions/runs';
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       `${runsUrl}?status=requested&per_page=100`,
-      `${runsUrl}?status=waiting&per_page=100`,
       `${runsUrl}?status=pending&per_page=100`,
+      `${runsUrl}?status=waiting&per_page=100`,
       `${runsUrl}?status=queued&per_page=100`,
       `${runsUrl}?status=in_progress&per_page=100`,
       `${runsUrl}?page=1&per_page=100`,
@@ -92,7 +92,7 @@ describe('actionsRunsClient.listActiveRuns', () => {
     expect(await actionsRunsClient.listActiveRuns(REPO)).toEqual([4, 3, 2]);
   });
 
-  it('answers the runs that have not started first, whichever read found them (MOTIR-13385)', async () => {
+  it('answers a pending run before any that can hold it back, whichever read found them (MOTIR-13385)', async () => {
     listing({
       waiting: [{ id: 5, status: 'waiting' }],
       in_progress: [{ id: 1, status: 'in_progress' }],
@@ -102,7 +102,7 @@ describe('actionsRunsClient.listActiveRuns', () => {
         { id: 3, status: 'requested' },
       ],
     });
-    expect(await actionsRunsClient.listActiveRuns(REPO)).toEqual([3, 5, 2, 1]);
+    expect(await actionsRunsClient.listActiveRuns(REPO)).toEqual([3, 2, 5, 1]);
   });
 
   it('takes the unfiltered row’s status for a run that has started since its status was read', async () => {

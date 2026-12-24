@@ -46,11 +46,11 @@ import {
 // re-requests a runner by the time the containers go.
 //
 // The same holds between runs: a run waiting on a concurrency group starts once the
-// run ahead of it is cancelled, so `listActiveRuns` answers the runs that have not
-// started first, and they are cancelled in that order (Bug MOTIR-13385).
+// run ahead of it is cancelled, so `listActiveRuns` answers it before that run, and
+// they are cancelled in that order (Bug MOTIR-13385).
 //
-// ⚠️ EVERY FAILURE IS LOGGED AND SKIPPED, never thrown. One repository GitHub
-// refuses must not leave the other repositories' runs going, and one container
+// ⚠️ EVERY FAILURE IS LOGGED AND SKIPPED, never thrown. One run or repository GitHub
+// refuses must not leave the other runs going, and one container
 // the provider will not destroy must not leave the rest running on a zero
 // balance. A container whose teardown failed stays IN FLIGHT, which is what hands
 // it to the reaper; settling it would hide a machine that may still be running.
@@ -67,8 +67,8 @@ export interface FleetStopResult {
   runsCancelled: number;
   /** CI containers torn down, and their intents settled. */
   containersStopped: number;
-  /** Repositories whose runs could not be listed or cancelled, and containers
-   *  that could not be torn down — each already logged. */
+  /** Repositories whose runs could not be listed or not all cancelled — each counted
+   *  once — and containers that could not be torn down. Every one already logged. */
   failures: number;
 }
 
@@ -100,12 +100,13 @@ export const fleetStopService = {
     // ── 1 · cancel the runs, so no job re-requests a runner ───────────────────
     for (const repo of await this.listHostedRepos(organizationId)) {
       try {
-        for (const runId of await actionsRunsClient.listActiveRuns(repo, now())) {
-          if (await actionsRunsClient.cancelRun(repo, runId)) result.runsCancelled += 1;
-        }
+        const runIds = await actionsRunsClient.listActiveRuns(repo, now());
+        const { cancelled, refused } = await cancelRuns(organizationId, repo, runIds, reason);
+        result.runsCancelled += cancelled;
+        if (refused > 0) result.failures += 1;
       } catch (err) {
         result.failures += 1;
-        console.error('[fleetStopService] could not cancel the runs of a repository', {
+        console.error('[fleetStopService] could not list the runs of a repository', {
           organizationId,
           repo: `${repo.owner}/${repo.repo}`,
           reason,
@@ -202,6 +203,34 @@ export const fleetStopService = {
     return repos;
   },
 };
+
+/** Cancel one repository's runs in the order given. A run GitHub refuses to cancel is
+ *  logged and passed over: the running runs come last, so stopping at the first
+ *  refusal would leave them live under the teardown. */
+async function cancelRuns(
+  organizationId: string,
+  repo: ActionsRepoRef,
+  runIds: readonly number[],
+  reason: FleetStopReason,
+): Promise<{ cancelled: number; refused: number }> {
+  let cancelled = 0;
+  let refused = 0;
+  for (const runId of runIds) {
+    try {
+      if (await actionsRunsClient.cancelRun(repo, runId)) cancelled += 1;
+    } catch (err) {
+      refused += 1;
+      console.error('[fleetStopService] could not cancel a run', {
+        organizationId,
+        repo: `${repo.owner}/${repo.repo}`,
+        runId,
+        reason,
+        detail: detailOf(err),
+      });
+    }
+  }
+  return { cancelled, refused };
+}
 
 /**
  * Stop one in-flight intent. `stopped` when a container was torn down (or there

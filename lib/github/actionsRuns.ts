@@ -27,13 +27,14 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const JOBS_PER_PAGE = 100;
 
 /** What a stop cancels: every status of a run that has not finished, in the order a
- *  run passes through them. The first three have no job on the fleet yet, and come
- *  FIRST because a run `pending` behind a concurrency group starts as soon as the
- *  run ahead of it is cancelled (Bug MOTIR-13385). */
+ *  run passes through them. A run `pending` behind a concurrency group starts as soon
+ *  as the run ahead of it is cancelled, so it comes BEFORE every status that can hold
+ *  the group (Bug MOTIR-13385). `waiting` is one of those: a run held for an
+ *  environment's approval has its group already. */
 const UNFINISHED_RUN_STATUSES = [
   'requested',
-  'waiting',
   'pending',
+  'waiting',
   'queued',
   'in_progress',
 ] as const satisfies readonly ActiveRunStatus[];
@@ -152,8 +153,8 @@ interface AttemptJob {
 export const actionsRunsClient = {
   /**
    * The ids of every run on one repository that has not finished, each once and in
-   * the order to CANCEL them: the runs that have not started yet, then the queued
-   * and running ones ({@link UNFINISHED_RUN_STATUSES}). Read by
+   * the order to CANCEL them: a run held behind another before the run that holds
+   * it back ({@link UNFINISHED_RUN_STATUSES}). Read by
    * {@link listActiveRunIds}, which does not trust GitHub's `status` filter alone: a
    * run the filter left out was not cancelled, and asked the fleet for a runner
    * again after the stop (Bug MOTIR-13380).
