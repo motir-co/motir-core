@@ -17,6 +17,7 @@ import {
 import { ProjectAccessDeniedError, ProjectNotFoundError } from '@/lib/projects/errors';
 import {
   LADDER as SHARED_LADDER,
+  RUNG_RANK,
   rankOfStatus,
   type LadderRung,
 } from '@/lib/workItems/statusLadder';
@@ -77,10 +78,10 @@ import {
 // the one that can silently overwrite a status a person just set; the cost lands
 // on their NEXT click, as a bare 422, because the status they were moving from is
 // no longer the one the row holds. So the arm compares the parent's own last
-// status change against the newest edit to the child set it is reasoning about,
-// and declines (`stale_backward`) when the row is the younger of the two. The
-// children's reading is not what is wrong in that case — it is accurate; what is
-// wrong is telling somebody something they already knew when they wrote the row.
+// status change against the newest edit to the children that MAKE the claim, not
+// the whole set (MOTIR-13325), and declines (`stale_backward`) when the row is the
+// younger of the two. The children's reading is not what is wrong in that case —
+// it is accurate; what is wrong is telling somebody something they already knew when they wrote the row.
 // The same ordering hole MOTIR-2957 closed on the cascade's side.
 //
 // Direct parent only. The grandparent recomputes when the parent's OWN transition
@@ -108,7 +109,7 @@ import {
  *
  * ⚠️ ONLY the triggers whose edit is invisible to the aggregate need to pass it.
  * A create and a transition both leave their mark ON a live child row, so
- * `aggregateChildrenStatus`'s `lastChangedAt` already dates them — and reading it
+ * `aggregateChildrenStatus`'s `lastChangedAtByRung` already dates them — and reading it
  * off the SET rather than off the event is what keeps the recompute idempotent
  * under redelivery, the same property ADR §3's rejected "carry the event's
  * `toStatusKey`" alternative gave up. An archive, a re-parent or a delete removes
@@ -160,8 +161,9 @@ export type RollupOutcome =
    *  children are all todo. Neither forward nor backward, so nothing moves and a
    *  human's `blocked` marker survives the next child event (MOTIR-2891). */
   | { outcome: 'same_rung'; parentId: string; toStatus: string }
-  /** A BACKWARD set was declined because the parent's status is NEWER than the
-   *  child-set edit that woke this recompute (Bug MOTIR-2965). Its own variant
+  /** A BACKWARD set was declined because the parent's status is NEWER than every
+   *  edit to the children that argue for the move (Bug MOTIR-2965, and
+   *  MOTIR-13325 for which children those are). Its own variant
    *  rather than folding into `same_rung`, for the reason `rolled_back` is one:
    *  a run log that cannot say "a derivation stood down in favour of a person's
    *  write" cannot answer why a parent is not where the ladder says it is. */
@@ -451,46 +453,6 @@ export const parentStatusRollupService = {
       let steps: string[];
       let system = false;
       if (wanted.rank < currentRank) {
-        // ⚠️ THE USER'S WRITE WINS ITS WINDOW (Bug MOTIR-2965, ADR §5). A
-        // backward set needs no legal edge, so it is the one arm that can
-        // overwrite a status the workflow would have protected — and the person
-        // then meets a 422 on their NEXT click, for a reason that lives in the
-        // previous one (`todo → done` is not an edge, deliberately).
-        //
-        // The reading of the children is not what is wrong here: it is accurate.
-        // What is stale is the claim's DATE against the row it would overwrite.
-        // A parent status written AFTER the newest edit to this child set was
-        // written by someone who already knew about these children, so the
-        // derivation has nothing to tell them. Decline, and say so in the log.
-        //
-        // This is deliberately the BACKWARD arm only. Forward is legality-gated,
-        // so it can only ever take moves the person could have taken themselves;
-        // `same_rung` already protects a deliberate `blocked` marker on the tie.
-        // And it can only ever SUPPRESS a move: no new backward set becomes
-        // possible, so the blast radius is one outcome variant.
-        const statusChangedAt = await workItemRevisionRepository.findLatestStatusChangeAt(
-          parentId,
-          tx,
-        );
-        // A row that LEFT the set (archived / re-parented / deleted) is invisible
-        // to the aggregate, so the child-set triggers pass their own instant and
-        // the later of the two dates this pass's claim.
-        //
-        // `lastChangedAt` is non-null HERE by construction: it is null only for an
-        // empty aggregate, and an empty aggregate returned `no_rung` above. A
-        // parent that has never moved is the case with no date to beat, and it is
-        // `statusChangedAt` that is null then — the arm proceeds, exactly as it
-        // shipped, because a comparison with no evidence must not suppress.
-        const fromSet = agg.lastChangedAt!;
-        const fromTrigger = trigger?.occurredAt ?? null;
-        const childSetChangedAt = fromTrigger && fromTrigger > fromSet ? fromTrigger : fromSet;
-        if (statusChangedAt && statusChangedAt > childSetChangedAt) {
-          return {
-            outcome: { outcome: 'stale_backward', parentId, toStatus: wanted.key },
-            emit: null,
-          };
-        }
-
         // ⚠️ A STORY RUN'S REVIEW RUNGS ARE ITS PULL REQUEST'S (Bug MOTIR-8327).
         // A container that delivers its own OPEN pull request reaches In Review
         // through its own green CI (`ciPromotion.promoteDeliveredCardsOnGreen`) and
@@ -509,6 +471,10 @@ export const parentStatusRollupService = {
         // and the merge question goes with it. And only on an OPEN delivery: once
         // the pull request has merged or closed, the review rung is the children's
         // to answer again.
+        //
+        // Asked BEFORE the date below, so the run log names the stronger reason: a
+        // child still at Implemented predates the story's own promotion, and both
+        // would decline the same move (MOTIR-13325).
         const builtRung = resolved.get('implemented');
         const onReviewRung =
           (reviewKey !== null && parent.status === reviewKey) ||
@@ -521,6 +487,65 @@ export const parentStatusRollupService = {
         ) {
           return {
             outcome: { outcome: 'delivery_owned', parentId, toStatus: wanted.key },
+            emit: null,
+          };
+        }
+
+        // ⚠️ THE USER'S WRITE WINS ITS WINDOW (Bug MOTIR-2965, ADR §5). A
+        // backward set needs no legal edge, so it is the one arm that can
+        // overwrite a status the workflow would have protected — and the person
+        // then meets a 422 on their NEXT click, for a reason that lives in the
+        // previous one (`todo → done` is not an edge, deliberately).
+        //
+        // The reading of the children is not what is wrong here: it is accurate.
+        // What is stale is the claim's DATE against the row it would overwrite.
+        // A parent status written AFTER the newest edit to the children the claim
+        // rests on was written by someone who already knew about them, so the
+        // derivation has nothing to tell them. Decline, and say so in the log.
+        //
+        // This is deliberately the BACKWARD arm only. Forward is legality-gated,
+        // so it can only ever take moves the person could have taken themselves;
+        // `same_rung` already protects a deliberate `blocked` marker on the tie.
+        // And it can only ever SUPPRESS a move: no new backward set becomes
+        // possible, so the blast radius is one outcome variant.
+        const statusChangedAt = await workItemRevisionRepository.findLatestStatusChangeAt(
+          parentId,
+          tx,
+        );
+        // ⚠️ DATED BY THE CHILDREN THAT MAKE THE CLAIM, NOT BY THE WHOLE SET (Bug
+        // MOTIR-13325). "This parent is further back than it says" is a statement
+        // about the children BELOW the parent's rung; one at or above it argues for
+        // nothing. The done cascade completes its children one transaction at a
+        // time, and each completion wakes this pass: dated by the whole set, the
+        // child it had just closed made its still-Implemented siblings look like
+        // news, and a merged story went `done → implemented` mid-cascade — to stay
+        // there behind an awaiting acceptance gate (MOTIR-8364). A child reopened
+        // since IS below the rung and IS younger, so it still brings the parent back.
+        //
+        // The `todo` rung also counts the children ABOVE the parent. It is the one
+        // rung a child can cause by moving UP: "nothing under here is started" turns
+        // true when the last started child finishes or is cancelled, and that child
+        // has then passed an In Progress parent. Never the children AT the parent's
+        // rung, which is where the done cascade puts each one.
+        //
+        // A row that LEFT the set (archived / re-parented / deleted) is invisible
+        // to the aggregate, so the child-set triggers pass their own instant and
+        // the later of the two dates this pass's claim.
+        //
+        // A parent that has never moved is the case with no date to beat: the arm
+        // proceeds, exactly as it shipped, because a comparison with no evidence
+        // must not suppress.
+        const claimedAt = newestOf([
+          ...LADDER.filter(({ rung }) =>
+            wanted.rank === RUNG_RANK.todo
+              ? RUNG_RANK[rung] !== currentRank
+              : RUNG_RANK[rung] < currentRank,
+          ).map(({ rung }) => agg.lastChangedAtByRung[rung]),
+          trigger?.occurredAt ?? null,
+        ]);
+        if (statusChangedAt && claimedAt && statusChangedAt > claimedAt) {
+          return {
+            outcome: { outcome: 'stale_backward', parentId, toStatus: wanted.key },
             emit: null,
           };
         }
@@ -797,6 +822,11 @@ function matchingRungs(agg: {
   if (started > 0) out.push(rungEntry('in_progress'));
   if (out.length === 0) out.push(rungEntry('todo')); // the fallthrough
   return out;
+}
+
+/** The newest of the instants that exist, or null when none does. */
+function newestOf(instants: ReadonlyArray<Date | null>): Date | null {
+  return instants.reduce((newest, at) => (at && (!newest || at > newest) ? at : newest), null);
 }
 
 /** The ladder entry for a rung — a lookup rather than an index, so the shared

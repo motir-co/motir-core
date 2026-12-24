@@ -64,6 +64,11 @@
   change to the ladder, no new toggle and NO `workflow_transition` row** — the arm declines
   a move it was making, and reports `stale_backward`. §3's BACKWARD bullet gains the date
   clause; §5 gains the parent-side half of its concurrency bullet.
+- **Amended:** 2026-12-24 (MOTIR-13325) — **a backward claim is dated by the children that
+  make it, not by the whole child set.** The done cascade's own completions made a stale claim
+  look new, so a merged story left `done` while its children were still being closed. §5's
+  concurrency bullet says which children count. No change to the ladder, no new outcome and no
+  new toggle.
 - **Amended:** 2026-08-20 (Yue · Bug MOTIR-3229, from MOTIR-1343's close-out) — **the
   ladder gains an `implemented` RUNG, a container's CLAIM is gated at the transition, and
   the downward cascade EXEMPTS a `bug` child.** Three changes, one defect: MOTIR-1343
@@ -383,11 +388,11 @@ Notes that are decisions, not detail:
     _(added 2026-08-17, MOTIR-2965)_. Needing no legal edge is exactly what makes this the
     one arm that can overwrite a status a person just set, and the cost of doing so lands on
     their NEXT click rather than this one. So before the system set, compare the parent's
-    **own last status change** with the **newest edit to the child set** this pass is
-    reasoning about: **when the parent's status is the younger of the two, decline** and
+    **own last status change** with the **newest edit to the children that make this claim**
+    (which ones: §5, amended by MOTIR-13325): **when the parent's status is the younger of the two, decline** and
     report `stale_backward`. What is wrong in that case is not the reading of the children —
     it is accurate — but the claim's date against the row: a status written after the newest
-    child-set edit was written by somebody who **already knew** about those children, so the
+    of those edits was written by somebody who **already knew** about those children, so the
     derivation has nothing to tell them. See §5's concurrency bullet for the mechanism and
     the two instants it compares. The FORWARD arm needs no counterpart: it is legality-gated,
     so it can only ever take moves the person could have taken by hand, and the `same_rung`
@@ -882,11 +887,11 @@ asymmetries on two axes.)_
   child-set edit that triggered the pass.** Two instants, both compared inside the locked
   transaction:
 
-  | instant              | where it comes from                                                                                                          |
-  | -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-  | the parent's status  | the `changedAt` of its most recent revision carrying a `status` diff (`workItemRevisionRepository.findLatestStatusChangeAt`) |
-  | the child-set edit   | `aggregateChildrenStatus.lastChangedAt` — `MAX(GREATEST(createdAt, updatedAt))` over the LIVE children                       |
-  | …for a row that LEFT | the trigger's own `occurredAt`, carried on `work-item/child-set.changed`; the later of the two is used                       |
+  | instant              | where it comes from                                                                                                           |
+  | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+  | the parent's status  | the `changedAt` of its most recent revision carrying a `status` diff (`workItemRevisionRepository.findLatestStatusChangeAt`)  |
+  | the child-set edit   | `aggregateChildrenStatus.lastChangedAtByRung` — `MAX(GREATEST(createdAt, updatedAt))` over the LIVE children making the claim |
+  | …for a row that LEFT | the trigger's own `occurredAt`, carried on `work-item/child-set.changed`; the later of the two is used                        |
 
   Three properties this deliberately has. **It reads the SET, not the event, wherever it
   can** — the same idempotence-under-redelivery §3a's aggregate-only read buys, and the
@@ -900,8 +905,27 @@ asymmetries on two axes.)_
 
   **What this does NOT change.** The ladder's semantics are untouched: a `done` parent given
   a fresh `todo` child still comes back, because the create is then the younger instant. The
-  rule bites only when a person has moved the parent SINCE — and a later child-set edit
-  re-dates the claim, so the parent is never permanently stranded.
+  rule bites only when the parent has moved SINCE — and a later edit to a child that makes
+  the claim re-dates it, so the parent is never permanently stranded.
+
+  **Which children date the claim** _(added 2026-12-24, MOTIR-13325)_. The child-set instant
+  used to be the newest edit over the WHOLE set, and the downward cascade broke that: it
+  completes its children one transaction at a time (MOTIR-7989), each completion wakes a
+  recompute, and the child just completed was newer than the parent's Done. So the claim made
+  by its still-`implemented` siblings, all older than that Done, read as news, and a merged
+  story went `done → implemented` while its own cascade was closing them. It then stayed there,
+  because the awaiting acceptance gate owns the way back to `done` (MOTIR-8364). A claim is
+  dated by the children that MAKE it:
+  - a child **below** the parent's rung always does;
+  - a child **at** the parent's rung never does: it agrees with the parent. This is where the
+    cascade puts each child it completes;
+  - a child **above** the parent's rung does only when the target is `todo`, the one rung a
+    child can cause by moving UP. The last started child finishing or being cancelled is what
+    makes "nothing here is started" true.
+
+  A child reopened after the parent's Done is below its rung and younger, so it still brings
+  the parent back. `delivery_owned` (MOTIR-8327) is now asked before the date: both decline the
+  same move there, and the run log names the pull request rather than the timing.
 
 - **Derived transitions are REAL transitions.** They fire the automation engine and the
   watcher/bell notifications exactly like a board move, because that is what they are —
