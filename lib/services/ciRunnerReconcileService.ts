@@ -335,6 +335,7 @@ async function reconcileOrg(
     const read = await fleetQueueClient.listQueuedFleetJobs(
       { owner: repo.base.repoOwner, repo: repo.base.repoName },
       target,
+      now,
     );
     queued.push(...read.jobs);
     skippedRuns.push(...read.skippedRuns);
