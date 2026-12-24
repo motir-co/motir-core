@@ -9,6 +9,7 @@ import {
   deriveHostingUseCase,
   matchBuildDirectlyStarter,
 } from '@/lib/hosting/buildDirectlyUseCase';
+import { limitsFor } from '@/lib/hosting/buildDirectlyLimits';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import { PLANNER_MODEL_FALLBACK } from '@/lib/ai/types';
 import { getMessagesFor } from '@/lib/i18n/messages';
@@ -42,9 +43,11 @@ import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 //      nothing behind;
 //   2. the CLAIM on the choice, before the first thing is created — the one thing that
 //      keeps a second launch from creating a second project, repository, key or job;
-//   3. project → repository row → gateway key → job, each written onto the record as it
+//   3. the LIMITS that apply to this builder: the expiry goes onto the record first, so an
+//      app whose launch then fails is still released at it, and the mint gets the same one;
+//   4. project → repository row → gateway key → job, each written onto the record as it
 //      comes to exist so a launch that dies leaves behind what a later one needs;
-//   4. the settle, last.
+//   5. the settle, last.
 //
 // ⚠️ THE KEY VALUE LIVES IN ONE LOCAL VARIABLE. It is handed to the job start and nowhere
 // else: not returned, not recorded (the record carries only the numeric key id), not
@@ -90,23 +93,6 @@ export interface BuildDirectlyLaunchInput {
   locale: Locale;
   /** How long a launch that did not get the claim waits for the other one. Tests shorten it. */
   wait?: { timeoutMs: number; intervalMs: number };
-}
-
-/**
- * The mint's three limits, produced in ONE place. `mintAppKey` requires all three and the
- * app-key client refuses to default any of them; the expiry-and-caps story replaces these
- * values without touching the launch's call site.
- */
-export function buildDirectlyAppKeyLimits(now: Date = new Date()): {
-  expiresAt: Date;
-  quota: number;
-  models: string[];
-} {
-  return {
-    expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
-    quota: 2_500_000,
-    models: [PLANNER_MODEL_FALLBACK],
-  };
 }
 
 /** A stated failure: the code and message the build record keeps. */
@@ -215,6 +201,40 @@ function refusalCopy(code: BuildDirectlyRefusalCode, locale: Locale): string {
   return t(code === 'no_credit' ? 'noCredit' : 'exhausted');
 }
 
+/** What the app's gateway key is minted with. */
+type KeyLimits = Pick<
+  Parameters<typeof tenantAppKeyService.mintAppKey>[0],
+  'expiresAt' | 'quota' | 'models'
+>;
+
+/**
+ * Read the builder's limits once and write the expiry onto the record: the row's lifetime in
+ * scope, none out of scope, which also clears one an earlier attempt wrote. The value written
+ * is the value the key is minted with. A key needs an expiry even where the app has none, so
+ * out of scope it gets the rotation horizon.
+ */
+async function applyLimits(run: Run, recordId: string): Promise<KeyLimits> {
+  const limits = await limitsFor({
+    userId: run.input.userId,
+    workspaceId: run.input.workspaceId,
+  });
+  const now = Date.now();
+  const expiresAt = limits.lifetimeMs === null ? null : new Date(now + limits.lifetimeMs);
+  const { record } = await buildRecordService.recordExpiry(recordId, expiresAt, run.scope);
+  if (record.expiredAt) {
+    // The app was taken down and its record says so for good; a new one needs a new choice.
+    throw new LaunchFailure('build_expired', 'This app has expired. Start again from the idea.');
+  }
+  if (limits.standingUnreadable) {
+    await buildRecordService.recordStandingUnreadable(recordId, run.scope);
+  }
+  return {
+    expiresAt: expiresAt ?? new Date(now + limits.keyExpiryHorizonMs),
+    quota: limits.perAppCreditBudget,
+    models: [PLANNER_MODEL_FALLBACK],
+  };
+}
+
 /** Everything a running launch holds. */
 interface Run {
   input: BuildDirectlyLaunchInput;
@@ -271,6 +291,8 @@ async function runLaunch(
     );
     return resultOf(settled.record, run.entrance);
   }
+
+  const keyLimits = await applyLimits(run, record.id);
 
   // PROJECT — reused when the record carries one.
   let projectId = record.projectId;
@@ -339,7 +361,7 @@ async function runLaunch(
   const minted = await tenantAppKeyService.mintAppKey({
     projectId,
     payingOrganizationId,
-    ...buildDirectlyAppKeyLimits(),
+    ...keyLimits,
   });
   run.mintedKeyId = minted.keyId;
   await progress(run, { gatewayKeyRef: minted.keyId });

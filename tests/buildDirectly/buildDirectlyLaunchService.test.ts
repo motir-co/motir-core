@@ -7,9 +7,15 @@ import {
 import { getMessagesFor } from '@/lib/i18n/messages';
 import { AiPlanRequiredError } from '@/lib/projectRepos/errors';
 import { TenantAppKeyNotMintedError } from '@/lib/tenantAppKeys/errors';
+import { PLANNER_MODEL_FALLBACK } from '@/lib/ai/types';
+import {
+  BUILD_DIRECTLY_LIMITS,
+  KEY_ROTATION_HORIZON_MS,
+  ORDINARY_APP_CREDIT_BUDGET,
+} from '@/lib/hosting/buildDirectlyLimits';
+import * as orgPlanReader from '@/lib/services/orgPlanReader';
 import { billingService } from '@/lib/services/billingService';
 import {
-  buildDirectlyAppKeyLimits,
   buildDirectlyLaunchService,
   buildDirectlyProjectName,
   buildDirectlyRepositoryName,
@@ -326,8 +332,8 @@ describe('a launch with credit', () => {
     expect(calls.mint[0]).toMatchObject({
       projectId: project.id,
       payingOrganizationId: workspace.organizationId,
-      quota: buildDirectlyAppKeyLimits().quota,
-      models: buildDirectlyAppKeyLimits().models,
+      quota: ORDINARY_APP_CREDIT_BUDGET,
+      models: [PLANNER_MODEL_FALLBACK],
     });
     expect((calls.mint[0]!.expiresAt as Date).getTime()).toBeGreaterThan(Date.now());
 
@@ -383,6 +389,109 @@ describe('a launch with credit', () => {
     mode.access = { applicable: false, balance: 0, hasPaidAiPlan: false };
     const result = await launch(await makeChoice());
     expect(result.outcome).toBe('launched');
+  });
+});
+
+/** The builder's standing, at the plan read behind it; no project makes them a member. */
+async function buildsAs(standing: 'free' | 'paying' | 'member' | 'unknown') {
+  await adminDb.projectMembership.deleteMany({ where: { userId: f.ownerId } });
+  if (standing === 'member') {
+    await adminDb.projectMembership.create({
+      data: { projectId: f.projectId, userId: f.ownerId, workspaceId: f.workspaceId },
+    });
+  }
+  const status = standing === 'paying' ? 'active' : null;
+  vi.spyOn(orgPlanReader, 'readOrgPlan').mockResolvedValue(
+    standing === 'unknown'
+      ? { kind: 'unknown' }
+      : ({ kind: 'subscription', subscription: { status } } as never),
+  );
+}
+
+describe('the limits', () => {
+  const FREE = BUILD_DIRECTLY_LIMITS.free;
+
+  it('writes a free builder’s expiry and mints the key with it and the free budget', async () => {
+    await buildsAs('free');
+    const from = Date.now();
+    const id = await makeChoice();
+    expect((await launch(id)).outcome).toBe('launched');
+    const { expiresAt, standingUnreadable } = await record(id);
+    expect(expiresAt!.getTime()).toBeGreaterThanOrEqual(from + FREE.lifetimeMs);
+    expect(expiresAt!.getTime()).toBeLessThanOrEqual(Date.now() + FREE.lifetimeMs);
+    expect(standingUnreadable).toBe(false);
+    expect(calls.mint[0]).toMatchObject({
+      expiresAt,
+      quota: FREE.perAppCreditBudget,
+      models: [PLANNER_MODEL_FALLBACK],
+    });
+  });
+
+  it.each(['paying', 'member'] as const)(
+    'gives a %s builder no expiry and a key at the rotation horizon',
+    async (standing) => {
+      await buildsAs(standing);
+      const from = Date.now();
+      const id = await makeChoice();
+      await launch(id);
+      expect((await record(id)).expiresAt).toBeNull();
+      const { expiresAt, quota } = calls.mint[0] as { expiresAt: Date; quota: number };
+      expect(expiresAt.getTime()).toBeGreaterThanOrEqual(from + KEY_ROTATION_HORIZON_MS);
+      expect(quota).toBe(ORDINARY_APP_CREDIT_BUDGET);
+    },
+  );
+
+  it('applies the free row and says so when the standing cannot be read', async () => {
+    await buildsAs('unknown');
+    const id = await makeChoice();
+    expect((await launch(id)).outcome).toBe('launched');
+    const rec = await record(id);
+    expect(rec).toMatchObject({ standingUnreadable: true, expiresAt: expect.any(Date) });
+    expect(calls.mint[0]).toMatchObject({
+      expiresAt: rec.expiresAt,
+      quota: FREE.perAppCreditBudget,
+    });
+  });
+
+  it('keeps the expiry when the first create fails, and a retry rewrites it with the key', async () => {
+    await buildsAs('free');
+    vi.spyOn(projectsService, 'createProject').mockRejectedValueOnce(new Error('down'));
+    const id = await makeChoice();
+    expect((await launch(id)).outcome).toBe('failed');
+    const failedAt = (await record(id)).expiresAt!;
+    expect(failedAt).toEqual(expect.any(Date));
+
+    expect((await launch(id)).outcome).toBe('launched');
+    const { expiresAt } = await record(id);
+    expect(expiresAt!.getTime()).toBeGreaterThan(failedAt.getTime());
+    expect(calls.mint.map((m) => m.expiresAt)).toEqual([expiresAt]);
+  });
+
+  it('clears the expiry when the retry’s builder is paying', async () => {
+    await buildsAs('free');
+    mode.mint = 'refused';
+    const id = await makeChoice();
+    await launch(id);
+    expect((await record(id)).expiresAt).not.toBeNull();
+    await buildsAs('paying');
+    mode.mint = 'ok';
+    expect((await launch(id)).outcome).toBe('launched');
+    expect((await record(id)).expiresAt).toBeNull();
+  });
+
+  it('never starts again a build whose app has expired', async () => {
+    await buildsAs('free');
+    mode.repo = 'failed';
+    const id = await makeChoice();
+    await launch(id);
+    await adminDb.buildRecord.update({
+      where: { choiceId: id },
+      data: { expiredAt: new Date() },
+    });
+    mode.repo = 'ok';
+    expect(await launch(id)).toMatchObject({ outcome: 'failed', failureCode: 'build_expired' });
+    expect(calls.create).toHaveLength(1);
+    expect(calls.mint).toEqual([]);
   });
 });
 
@@ -808,14 +917,6 @@ describe('the pure rules', () => {
     });
     expect(launchFailureOf(new Error('raw'))).toMatchObject({ failureCode: 'launch_failed' });
     expect(launchFailureOf('text')).toMatchObject({ failureCode: 'launch_failed' });
-  });
-
-  it('produces a future expiry, a positive integer quota and a non-empty model list', () => {
-    const now = new Date('2026-12-01T00:00:00Z');
-    const limits = buildDirectlyAppKeyLimits(now);
-    expect(limits.expiresAt.getTime()).toBeGreaterThan(now.getTime());
-    expect(Number.isSafeInteger(limits.quota) && limits.quota > 0).toBe(true);
-    expect(limits.models.length).toBeGreaterThan(0);
   });
 });
 
