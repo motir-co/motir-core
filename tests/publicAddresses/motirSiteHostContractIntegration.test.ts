@@ -546,7 +546,9 @@ describe('an expired app, read through the workspace-only policy on build_record
       expect(await res.json()).toEqual(expiredAnswer);
     }
     expect(callsMade()).toBe(before);
-    // The proof that the binding is what admits the read: unbound, there is no row.
+    // The proof that the binding is what admits the read: the row is there, and unbound it
+    // is not seen.
+    expect(await adminDb.buildRecord.count()).toBe(1);
     expect(await db.buildRecord.findMany()).toEqual([]);
   });
 
