@@ -39,8 +39,8 @@ import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 // build record — and re-decides none of what they decide. It owns only the ORDER and the
 // COMPENSATION:
 //
-//   1. both gates (the choice, then the credit) before any write, so a refusal leaves
-//      nothing behind;
+//   1. the gates (the choice, then the credit, then the live-app cap) before any write, so
+//      a refusal leaves nothing behind;
 //   2. the CLAIM on the choice, before the first thing is created — the one thing that
 //      keeps a second launch from creating a second project, repository, key or job;
 //   3. the LIMITS that apply to this builder: the expiry goes onto the record first, so an
@@ -64,7 +64,7 @@ const FALLBACK_REPO_NAME = 'app';
 /** Where a refused choice is sent back to. */
 export type BuildDirectlyEntrance = 'onboarding_choice' | 'create_project';
 
-export type BuildDirectlyRefusalCode = 'no_credit' | 'budget_exhausted';
+export type BuildDirectlyRefusalCode = 'no_credit' | 'budget_exhausted' | 'live_app_cap';
 
 export type BuildDirectlyLaunchResult =
   | { outcome: 'launched'; projectId: string; repositoryId: string | null; jobId: string }
@@ -192,13 +192,20 @@ async function waitForOutcome(
     : { outcome: 'in_progress', projectId: null, entrance };
 }
 
+/** Each refusal's own sentence in the catalogue: total, so no code borrows another's words. */
+const REFUSAL_COPY_KEYS: Readonly<Record<BuildDirectlyRefusalCode, string>> = {
+  no_credit: 'noCredit',
+  budget_exhausted: 'exhausted',
+  live_app_cap: 'liveAppCap',
+};
+
 function refusalCopy(code: BuildDirectlyRefusalCode, locale: Locale): string {
   const t = createTranslator({
     locale,
     messages: getMessagesFor(locale),
     namespace: 'onboarding.build.refusal',
   }) as unknown as (key: string) => string;
-  return t(code === 'no_credit' ? 'noCredit' : 'exhausted');
+  return t(REFUSAL_COPY_KEYS[code]);
 }
 
 /** What the app's gateway key is minted with. */
@@ -429,6 +436,39 @@ async function failHeld(run: Run, err: unknown): Promise<BuildDirectlyLaunchResu
   return resultOf(settled.record, run.entrance);
 }
 
+/** Record the refusal on the choice, in the person's language, and send them back. */
+async function refuse(
+  input: BuildDirectlyLaunchInput,
+  code: BuildDirectlyRefusalCode,
+  entrance: BuildDirectlyEntrance,
+): Promise<BuildDirectlyLaunchResult> {
+  const message = refusalCopy(code, input.locale);
+  await onboardingChoiceService.recordRefusal(
+    input.choiceId,
+    { code, message },
+    { workspaceId: input.workspaceId },
+  );
+  return { outcome: 'refused', choiceId: input.choiceId, code, message, entrance };
+}
+
+/**
+ * Does the builder already hold as many live apps as their row allows? Someone outside the
+ * limits is never counted. The record this choice already holds takes no slot from its own
+ * retry. It is a check and not a lock: launches started at the same instant can overshoot
+ * the cap by the number in flight.
+ */
+async function isAtLiveAppCap(
+  input: BuildDirectlyLaunchInput,
+  own: BuildRecordDTO | null,
+): Promise<boolean> {
+  const { userId, workspaceId } = input;
+  const { liveAppCap } = await limitsFor({ userId, workspaceId });
+  if (liveAppCap === null) return false;
+  const live = await buildRecordService.countLiveInScope(userId, { workspaceId });
+  const ownSlot = own !== null && own.expiresAt !== null && own.expiredAt === null ? 1 : 0;
+  return live - ownSlot >= liveAppCap;
+}
+
 async function resolveLaunch(input: BuildDirectlyLaunchInput): Promise<BuildDirectlyLaunchResult> {
   const scope = { workspaceId: input.workspaceId };
   const wait = input.wait ?? { timeoutMs: WAIT_TIMEOUT_MS, intervalMs: WAIT_INTERVAL_MS };
@@ -466,16 +506,11 @@ async function resolveLaunch(input: BuildDirectlyLaunchInput): Promise<BuildDire
     accessFailed = true;
   }
   if (refusal !== null) {
-    const message = refusalCopy(refusal, input.locale);
-    await onboardingChoiceService.recordRefusal(choice.id, { code: refusal, message }, scope);
-    return {
-      outcome: 'refused',
-      choiceId: choice.id,
-      code: refusal,
-      message,
-      entrance,
-    };
+    return refuse(input, refusal, entrance);
   }
+
+  // GATE 3 — the live-app cap, before the claim, so a refusal leaves no record behind.
+  if (await isAtLiveAppCap(input, existing)) return refuse(input, 'live_app_cap', entrance);
 
   // THE CLAIM — before anything is created.
   const claimed = await buildRecordService.claim(

@@ -42,7 +42,7 @@ import { truncateAuthTables } from '../helpers/db';
 // the gateway app-key mint and the motir-ai billing read, and the job's container boot.
 
 /** The catalogue's refusal copy for a locale, read the way the launch reads it. */
-function copyOf(locale: 'en' | 'zh', key: 'noCredit' | 'exhausted'): string {
+function copyOf(locale: 'en' | 'zh', key: 'noCredit' | 'exhausted' | 'liveAppCap'): string {
   const messages = getMessagesFor(locale) as unknown as {
     onboarding: { build: { refusal: Record<string, string> } };
   };
@@ -560,6 +560,102 @@ describe('the credit gate', () => {
     });
     expect(await onboardingChoiceService.getChoice(id, f.ctx)).toMatchObject({ refusalCode: null });
     expect(calls.mint).toEqual([]);
+  });
+});
+
+describe('the live-app cap', () => {
+  const CAP = BUILD_DIRECTLY_LIMITS.free.liveAppCap;
+
+  async function liveApps(count: number, over: Record<string, unknown> = {}) {
+    for (let i = 0; i < count; i += 1) {
+      await adminDb.buildRecord.create({
+        data: {
+          workspaceId: f.workspaceId,
+          userId: f.ownerId,
+          choiceId: `live-${i}-${Math.random()}`,
+          outcome: 'launched',
+          claimedAt: new Date(),
+          expiresAt: new Date(Date.now() + 60_000),
+          ...over,
+        },
+      });
+    }
+  }
+
+  it('launches one below the cap and refuses at it, creating nothing', async () => {
+    await buildsAs('free');
+    await liveApps(CAP - 1);
+    expect((await launch(await makeChoice())).outcome).toBe('launched');
+
+    const before = await counts();
+    const id = await makeChoice();
+    for (const locale of ['en', 'zh'] as const) {
+      const message = copyOf(locale, 'liveAppCap');
+      expect(await launch(id, { locale })).toEqual({
+        outcome: 'refused',
+        choiceId: id,
+        code: 'live_app_cap',
+        message,
+        entrance: 'create_project',
+      });
+      expect(await onboardingChoiceService.getChoice(id, f.ctx)).toMatchObject({
+        refusalCode: 'live_app_cap',
+        refusalMessage: message,
+      });
+    }
+    expect(await counts()).toEqual(before);
+    expect(calls.mint).toHaveLength(1);
+
+    // An app that was taken down frees its slot, and the same choice launches.
+    await adminDb.buildRecord.updateMany({
+      where: { choiceId: { startsWith: 'live-0' } },
+      data: { expiredAt: new Date() },
+    });
+    expect((await launch(id)).outcome).toBe('launched');
+  });
+
+  it('counts only the builder’s own apps that expire', async () => {
+    await buildsAs('free');
+    const other = await createTestUser({ email: 'other@example.com' });
+    await liveApps(CAP, { userId: other.id });
+    await liveApps(CAP, { expiresAt: null });
+    expect((await launch(await makeChoice())).outcome).toBe('launched');
+  });
+
+  it.each(['paying', 'member'] as const)('never counts a %s builder', async (standing) => {
+    await buildsAs(standing);
+    await liveApps(CAP);
+    const count = vi.spyOn(buildRecordService, 'countLiveInScope');
+    expect((await launch(await makeChoice())).outcome).toBe('launched');
+    expect(count).not.toHaveBeenCalled();
+  });
+
+  it('applies to a builder whose standing cannot be read', async () => {
+    await buildsAs('unknown');
+    await liveApps(CAP - 1);
+    expect((await launch(await makeChoice())).outcome).toBe('launched');
+    expect(await launch(await makeChoice())).toMatchObject({ code: 'live_app_cap' });
+  });
+
+  it('lets a choice retry into its own slot, and refuses a different one', async () => {
+    await buildsAs('free');
+    await liveApps(CAP - 1);
+    mode.mint = 'refused';
+    const id = await makeChoice();
+    expect((await launch(id)).outcome).toBe('failed');
+    expect(await launch(await makeChoice())).toMatchObject({ code: 'live_app_cap' });
+    mode.mint = 'ok';
+    expect((await launch(id)).outcome).toBe('launched');
+  });
+
+  it('gives no slot back to a retry whose own record holds none', async () => {
+    await buildsAs('free');
+    mode.access = new Error('billing down');
+    const id = await makeChoice();
+    expect((await launch(id)).outcome).toBe('failed');
+    mode.access = { applicable: true, balance: 100, hasPaidAiPlan: false };
+    await liveApps(CAP);
+    expect(await launch(id)).toMatchObject({ code: 'live_app_cap' });
   });
 });
 
