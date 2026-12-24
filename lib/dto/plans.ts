@@ -1054,7 +1054,8 @@ export interface PlanGapsRecordedDto {
  * and whether that amend has been handed it. `kind` says which of the kind fields are
  * set: `receiver` / `what` / `reason` for a `hand_off`, `from` / `to` / `codeFact` for a
  * `rename`, `owner` / `what` for an `already_owned`, `blocker` / `what` / `codeFact` for
- * a `needs_from_blocker` (MOTIR-13367); the others are null.
+ * a `needs_from_blocker` (MOTIR-13367) or a `no_longer_consumes` (MOTIR-13427); the
+ * others are null.
  */
 export interface PlanAuthorRegistrationDto {
   /** The planner's own id for the registration — what its `relay` entry names. */

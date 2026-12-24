@@ -8551,8 +8551,9 @@ model PlanRaisedGap {
 
 /// One registration a planner's author session made for its level's amend (MOTIR-11085):
 /// work its card hands to a card waiting on it, a name the level's boundaries settled
-/// that the code forces it to change, a change a card it waits on already owns, or one
-/// that card must add (MOTIR-13367). Written through the step
+/// that the code forces it to change, a change a card it waits on already owns, one
+/// that card must add (MOTIR-13367), or work it no longer takes from that card
+/// (MOTIR-13427). Written through the step
 /// doors' `registrations` arm the moment it is registered, so it is on the plan
 /// before the next session opens; a walk that dies and resumes reads the unrelayed
 /// ones back and hands them to the level's amend, as `PlanRaisedGap` does for gaps.
@@ -8568,8 +8569,8 @@ model PlanAuthorRegistration {
   sessionKey     String    @map("session_key")
   /// Per-plan registration order, gapless from 1, taken under the plan row lock.
   seq            Int
-  /// `hand_off`, `rename`, `already_owned` or `needs_from_blocker` — which of the kind
-  /// fields below are set.
+  /// `hand_off`, `rename`, `already_owned`, `needs_from_blocker` or `no_longer_consumes`
+  /// — which of the kind fields below are set.
   kind           String
   /// The card whose author session registered it.
   registeredBy   String    @map("registered_by")
@@ -8579,10 +8580,11 @@ model PlanAuthorRegistration {
   receiver       String?
   /// `already_owned`: the card that owns the change already.
   owner          String?
-  /// `needs_from_blocker`: the card that must add the work.
+  /// `needs_from_blocker`: the card that must add the work. `no_longer_consumes`: the
+  /// card whose work is no longer taken.
   blocker        String?
-  /// What is handed on (`hand_off`), owned (`already_owned`) or needed
-  /// (`needs_from_blocker`), in the author's words.
+  /// What is handed on (`hand_off`), owned (`already_owned`), needed
+  /// (`needs_from_blocker`) or no longer taken (`no_longer_consumes`), in the author's words.
   what           String?
   /// `hand_off`: why it is handed on, in the planner's vocabulary.
   handOffReason  String?   @map("hand_off_reason")
@@ -8590,7 +8592,8 @@ model PlanAuthorRegistration {
   renameFrom     String?   @map("rename_from")
   /// `rename`: the name the code forces.
   renameTo       String?   @map("rename_to")
-  /// The code fact that forces a `rename`, or makes a `needs_from_blocker` needed.
+  /// The code fact that forces a `rename`, makes a `needs_from_blocker` needed, or makes
+  /// the work of a `no_longer_consumes` unneeded.
   codeFact       String?   @map("code_fact")
   /// When the level's amend was handed this registration (or, registered after the
   /// amend, when it was registered). NULL while no amend has seen it — the ones a

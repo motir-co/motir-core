@@ -87,6 +87,17 @@ const need = {
   codeFact: 'the evidence test reads the service source',
 };
 
+const drop = {
+  op: 'register',
+  id: 'r-5',
+  kind: 'no_longer_consumes',
+  session: 'planItem:page',
+  level: 'planItem:story',
+  blocker: 'planItem:route',
+  what: 'the `count` the route answers',
+  codeFact: 'the page already reads `count` from `listItems`',
+};
+
 describe('recordPlanRegistrations — a registration is on the plan before the next session opens', () => {
   it('records each register with a plan-wide seq, in call order, unrelayed', async () => {
     const fx = await makeWorkItemFixture();
@@ -178,6 +189,47 @@ describe('recordPlanRegistrations — a registration is on the plan before the n
         relayed: false,
         outcome: null,
       },
+    ]);
+  });
+
+  it('keeps work no longer taken from a blocker, and reads it back until its amend settles it', async () => {
+    const fx = await makeWorkItemFixture();
+    const planId = await generatingPlan(fx);
+    const written = await plansService.recordPlanRegistrations(
+      planId,
+      { sessionKey: 's', registrations: [drop] },
+      fx.ctx,
+    );
+    expect(written.registered).toEqual(['r-5']);
+
+    const stored = {
+      id: 'r-5',
+      kind: 'no_longer_consumes',
+      session: 'planItem:page',
+      level: 'planItem:story',
+      receiver: null,
+      owner: null,
+      blocker: 'planItem:route',
+      what: drop.what,
+      reason: null,
+      from: null,
+      to: null,
+      codeFact: drop.codeFact,
+    };
+    expect(await plansService.listPlanAuthorRegistrations(planId, fx.ctx)).toMatchObject([
+      { ...stored, relayed: false, outcome: null },
+    ]);
+
+    await plansService.recordPlanRegistrations(
+      planId,
+      {
+        sessionKey: 'amend',
+        registrations: [{ op: 'relay', id: 'r-5', outcome: 'applied', reason: 'edge removed' }],
+      },
+      fx.ctx,
+    );
+    expect(await plansService.listPlanAuthorRegistrations(planId, fx.ctx)).toMatchObject([
+      { ...stored, relayed: true, outcome: { kind: 'applied', reason: 'edge removed' } },
     ]);
   });
 
@@ -319,6 +371,9 @@ describe('recordPlanRegistrations — a registration is on the plan before the n
       [{ ...rename, codeFact: undefined }],
       [{ ...owned, owner: '' }],
       [{ ...need, blocker: undefined }],
+      [{ ...drop, blocker: undefined }],
+      [{ ...drop, what: '' }],
+      [{ ...drop, codeFact: '  ' }],
       [{ ...handOff, kind: 'move' }],
       [{ ...handOff, op: 'close' }],
       [{ op: 'relay', id: 'r-1', outcome: 'done' }],
