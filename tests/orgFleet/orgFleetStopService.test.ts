@@ -139,6 +139,8 @@ async function runningInstance(t: WorkItemFixture, name: string): Promise<string
 /** A fake GitHub for the Actions runs API, delegating everything else to the
  *  instance harness's stub. */
 let liveRuns: Map<string, number[]>;
+/** Runs GitHub's `status` filter leaves out while the unfiltered list has them. */
+let filterMisses: Set<number>;
 let refuseRuns: Set<string>;
 let githubCalls: string[];
 function fakeGithubRuns(): void {
@@ -167,10 +169,11 @@ function fakeGithubRuns(): void {
         return new Response(null, { status: 202 });
       }
       const status = url.searchParams.get('status');
-      const listed = status === 'in_progress' ? runs : [];
-      return new Response(JSON.stringify({ workflow_runs: listed.map((id) => ({ id, status })) }), {
-        status: 200,
-      });
+      const listed = (status === 'queued' ? [] : runs).filter(
+        (id) => status === null || !filterMisses.has(id),
+      );
+      const rows = listed.map((id) => ({ id, status: status ?? 'in_progress' }));
+      return new Response(JSON.stringify({ workflow_runs: rows }), { status: 200 });
     }),
   );
 }
@@ -301,6 +304,7 @@ beforeEach(async () => {
   fakeOrchestrator.reset();
   vi.stubEnv('GITHUB_FALLBACK_ORG', MOTIR_ORG);
   liveRuns = new Map();
+  filterMisses = new Set();
   refuseRuns = new Set();
   githubCalls = [];
   fakeGithubRuns();
@@ -353,6 +357,12 @@ describe('previewStopEverything', () => {
       runningAgents: 2,
     });
     await expectNoLeak(preview, mine);
+  });
+
+  it('counts a run GitHub’s status filter leaves out (MOTIR-13380)', async () => {
+    filterMisses.add(101);
+    const preview = await orgFleetStopService.previewStopEverything(actor(fx), clock.now());
+    expect(preview.ciRuns).toBe(2);
   });
 
   it('a count that cannot be read is null, never 0; the others still read', async () => {

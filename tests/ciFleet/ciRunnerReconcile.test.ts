@@ -16,11 +16,8 @@ import {
   coverPartitions,
 } from '@/lib/services/ciRunnerReconcileService';
 import { ciRunnerAdmissionService } from '@/lib/services/ciRunnerAdmissionService';
-import {
-  fleetQueueClient,
-  MAX_RECENT_RUN_PAGES,
-  RECENT_RUNS_WINDOW_MS,
-} from '@/lib/github/fleetQueue';
+import { MAX_RECENT_RUN_PAGES, RECENT_RUNS_WINDOW_MS } from '@/lib/github/activeRuns';
+import { fleetQueueClient } from '@/lib/github/fleetQueue';
 import {
   MOTIR_ARM64_RUNNER_LABEL,
   MOTIR_ON_DEMAND_RUNNER_LABEL,

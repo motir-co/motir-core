@@ -96,8 +96,8 @@ export const fleetStopService = {
     // ── 1 · cancel the runs, so no job re-requests a runner ───────────────────
     for (const repo of await this.listHostedRepos(organizationId)) {
       try {
-        for (const run of await actionsRunsClient.listActiveRuns(repo)) {
-          if (await actionsRunsClient.cancelRun(repo, run.id)) result.runsCancelled += 1;
+        for (const runId of await actionsRunsClient.listActiveRuns(repo, now())) {
+          if (await actionsRunsClient.cancelRun(repo, runId)) result.runsCancelled += 1;
         }
       } catch (err) {
         result.failures += 1;

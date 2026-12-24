@@ -175,6 +175,8 @@ async function seedIntent(
 /** A fake GitHub: live run ids per repository, and a record of every cancel. */
 let liveRuns: Map<string, number[]>;
 let cancels: string[];
+/** Runs GitHub's `status` filter leaves out while the unfiltered list has them. */
+let filterMisses: Set<number>;
 let refuse: Set<string>;
 
 function fakeGithub(): void {
@@ -203,10 +205,13 @@ function fakeGithub(): void {
       }
       // Each live run is reported under ONE status, as GitHub does.
       const status = url.searchParams.get('status');
-      const listed = status === 'in_progress' ? runs.slice(0, 1) : runs.slice(1);
-      return new Response(JSON.stringify({ workflow_runs: listed.map((id) => ({ id, status })) }), {
-        status: 200,
-      });
+      // The unfiltered list has them all.
+      const byStatus = status === 'in_progress' ? runs.slice(0, 1) : runs.slice(1);
+      const listed = (status === null ? runs : byStatus).filter(
+        (id) => status === null || !filterMisses.has(id),
+      );
+      const rows = listed.map((id) => ({ id, status: status ?? 'in_progress' }));
+      return new Response(JSON.stringify({ workflow_runs: rows }), { status: 200 });
     }),
   );
 }
@@ -222,6 +227,7 @@ beforeEach(async () => {
   vi.stubEnv('MOTIR_CLOUD', 'true');
   vi.stubEnv('GITHUB_FALLBACK_ORG', MOTIR_ORG);
   liveRuns = new Map();
+  filterMisses = new Set();
   cancels = [];
   minted.length = 0;
   refuse = new Set();
@@ -276,6 +282,20 @@ describe('fleetStopService.stopOrganization', () => {
     expect(runnerJitConfigClient.deleteRunner).toHaveBeenCalledWith(9001, undefined);
     // And each container's cost is recorded, so a stop is still billed.
     expect(await adminDb.ciContainerUsage.count()).toBe(3);
+  });
+
+  it('cancels a live run GitHub’s status filter leaves out (MOTIR-13380)', async () => {
+    const fx = await seedTenant();
+    await seedRepo(fx, 'alpha-web');
+    liveRuns.set(`${MOTIR_ORG}/alpha-web`, [101, 102]);
+    filterMisses.add(102);
+
+    expect(await fleetStopService.stopOrganization(fx.organizationId, 'admin_stop')).toEqual({
+      runsCancelled: 2,
+      containersStopped: 0,
+      failures: 0,
+    });
+    expect(cancels.sort()).toEqual([`${MOTIR_ORG}/alpha-web#101`, `${MOTIR_ORG}/alpha-web#102`]);
   });
 
   it('CANCELS BEFORE IT TEARS DOWN, so no job re-requests a runner', async () => {
