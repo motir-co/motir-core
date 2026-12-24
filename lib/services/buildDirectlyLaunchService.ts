@@ -199,13 +199,18 @@ const REFUSAL_COPY_KEYS: Readonly<Record<BuildDirectlyRefusalCode, string>> = {
   live_app_cap: 'liveAppCap',
 };
 
-function refusalCopy(code: BuildDirectlyRefusalCode, locale: Locale): string {
+/** One sentence of the launch's copy, in the builder's language. */
+function launchCopy(key: string, locale: Locale): string {
   const t = createTranslator({
     locale,
     messages: getMessagesFor(locale),
     namespace: 'onboarding.build.refusal',
   }) as unknown as (key: string) => string;
-  return t(REFUSAL_COPY_KEYS[code]);
+  return t(key);
+}
+
+function refusalCopy(code: BuildDirectlyRefusalCode, locale: Locale): string {
+  return launchCopy(REFUSAL_COPY_KEYS[code], locale);
 }
 
 /** What the app's gateway key is minted with. */
@@ -229,9 +234,10 @@ async function applyLimits(run: Run, recordId: string): Promise<KeyLimits> {
   const now = run.claim.claimedAt.getTime();
   const expiresAt = limits.lifetimeMs === null ? null : new Date(now + limits.lifetimeMs);
   const { record } = await buildRecordService.recordExpiry(recordId, expiresAt, run.scope);
-  if (record.expiredAt) {
-    // The app was taken down and its record says so for good; a new one needs a new choice.
-    throw new LaunchFailure('build_expired', 'This app has expired. Start again from the idea.');
+  if (record.expiredAt || record.releaseStartedAt) {
+    // The app was taken down, or is being, and its record says so for good; a new one needs a
+    // new choice.
+    throw new LaunchFailure('build_expired', launchCopy('expired', run.input.locale));
   }
   if (limits.standingUnreadable) {
     await buildRecordService.recordStandingUnreadable(recordId, run.scope);

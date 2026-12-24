@@ -42,7 +42,10 @@ import { truncateAuthTables } from '../helpers/db';
 // the gateway app-key mint and the motir-ai billing read, and the job's container boot.
 
 /** The catalogue's refusal copy for a locale, read the way the launch reads it. */
-function copyOf(locale: 'en' | 'zh', key: 'noCredit' | 'exhausted' | 'liveAppCap'): string {
+function copyOf(
+  locale: 'en' | 'zh',
+  key: 'noCredit' | 'exhausted' | 'liveAppCap' | 'expired',
+): string {
   const messages = getMessagesFor(locale) as unknown as {
     onboarding: { build: { refusal: Record<string, string> } };
   };
@@ -481,17 +484,21 @@ describe('the limits', () => {
     expect((await record(id)).expiresAt).toBeNull();
   });
 
-  it('never starts again a build whose app has expired', async () => {
+  it.each([
+    ['has expired', { expiredAt: new Date() }],
+    ['is being taken down', { releaseStartedAt: new Date() }],
+  ])('never starts again a build whose app %s, and says so in the language', async (_l, data) => {
     await buildsAs('free');
     mode.repo = 'failed';
     const id = await makeChoice();
     await launch(id);
-    await adminDb.buildRecord.update({
-      where: { choiceId: id },
-      data: { expiredAt: new Date() },
-    });
+    await adminDb.buildRecord.update({ where: { choiceId: id }, data });
     mode.repo = 'ok';
-    expect(await launch(id)).toMatchObject({ outcome: 'failed', failureCode: 'build_expired' });
+    expect(await launch(id, { locale: 'zh' })).toMatchObject({
+      outcome: 'failed',
+      failureCode: 'build_expired',
+    });
+    expect((await record(id)).failureMessage).toBe(copyOf('zh', 'expired'));
     expect(calls.create).toHaveLength(1);
     expect(calls.mint).toEqual([]);
   });
