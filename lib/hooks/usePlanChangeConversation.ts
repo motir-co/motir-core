@@ -3616,11 +3616,18 @@ export function usePlanChangeConversation({
   /**
    * After a refused decision, re-read the review when the refusal is a fact about the
    * PLAN (MOTIR-6038): a stale stamp means the proposals moved under the reader, so the
-   * next press must carry the stamp of what they are now shown. Best-effort — a failed
-   * re-read leaves the review in hand, and the press is refused stale again.
+   * next press must carry the stamp of what they are now shown. A walk that is not
+   * finished (Bug MOTIR-13477) means the plan closed `stopped` under the reader: the bar
+   * drops Approve and names what finishes the plan, which the refusal does not say. Best-effort
+   * — a failed re-read leaves the review in hand, and the press is refused again.
    */
   const rereadAfterRefusal = useCallback(async (planId: string, err: unknown) => {
-    if (!(err instanceof PlanRequestError) || err.code !== 'APPROVAL_GATE_STALE_SUBJECT') return;
+    if (
+      !(err instanceof PlanRequestError) ||
+      (err.code !== 'APPROVAL_GATE_STALE_SUBJECT' && err.code !== 'PLAN_WALK_INCOMPLETE')
+    ) {
+      return;
+    }
     try {
       const fresh = await fetchPlanReview(planId);
       if (!mountedRef.current) return;
@@ -3755,6 +3762,11 @@ export function usePlanChangeConversation({
         decisionRefusal: planDecisionRefusal(err, s.review),
       }));
       await rereadAfterRefusal(planId, err);
+      // The thread says HOW the walk ended — a failure Resume continues, or a question — so
+      // it is brought current with the plan (Bug MOTIR-13477).
+      if (err instanceof PlanRequestError && err.code === 'PLAN_WALK_INCOMPLETE') {
+        await rereadThread();
+      }
     }
   }, [rereadAfterRefusal, adoptApprovalInProgress, adoptDecidedElsewhere, rereadThread]);
 

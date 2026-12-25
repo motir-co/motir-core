@@ -9398,7 +9398,7 @@
         "notAuthorised": "Nie możesz decydować o tym planie — do zatwierdzenia lub odrzucenia potrzebne jest uprawnienie, którego nie masz w tym projekcie. Nic nie zostało zmienione.",
         "refused": "Motir odrzucił tę decyzję{hasItem, select, yes { dotyczącą proponowanego elementu roboczego „{item}”} other {}}, więc nic nie zostało zmienione — samo ponowne kliknięcie nie pomoże.",
         "refusalReason": "Podany powód: {reason}",
-        "walkIncomplete": "Tego planu nie można jeszcze zatwierdzić — zatrzymał się, zanim wszystkie elementy zostały napisane. Wznów go, aby napisać resztę. Nic nie zostało zmienione."
+        "walkIncomplete": "Tego planu nie można jeszcze zatwierdzić — zatrzymał się, zanim wszystkie elementy zostały napisane. Nic nie zostało zmienione."
       },
       "answeredFrom": "{count, plural, =0 {Odpowiedź bez powoływania się na źródła} one {Odpowiedź na podstawie # elementu roboczego} few {Odpowiedź na podstawie # elementów roboczych} many {Odpowiedź na podstawie # elementów roboczych} other {Odpowiedź na podstawie # elementu roboczego}}",
       "correctToAsk": "Zamiast tego odpowiedz na to",

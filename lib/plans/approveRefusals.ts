@@ -124,7 +124,7 @@ export const APPROVE_REFUSALS: Readonly<Record<string, RefusalClassification>> =
   PLAN_WALK_INCOMPLETE: {
     cause: 'plan-internal',
     justification:
-      "Whether every card the walk owes is written is the plan's own authoring state, and the CLOSE already decides it: `plansService.markPlanned` closes an unfinished walk `stopped`, never `planned` (Bug MOTIR-11701). What reaches approve is a `stopped` plan (Resume is its answer) or a LEGACY `planned` row that closed before that rule existed.",
+      "Whether every card the walk owes is written is the plan's own authoring state, and the CLOSE already decides it: `plansService.markPlanned` closes an unfinished walk `stopped`, never `planned` (Bug MOTIR-11701). What reaches approve is a `stopped` plan (its answer is finishing the walk) or a LEGACY `planned` row that closed before that rule existed.",
   },
   PLAN_ITEM_FIELD_REJECTED: {
     cause: 'plan-internal',

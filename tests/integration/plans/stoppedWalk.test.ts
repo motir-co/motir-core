@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import type { ProjectContext } from '@/lib/projects';
 import { buildScope } from '@/lib/planChange/scope';
 import { SessionNotFailedError } from '@/lib/planChange/errors';
-import { PlanWalkIncompleteError } from '@/lib/plans/errors';
+import { PlanNotDecidableYetError, PlanWalkIncompleteError } from '@/lib/plans/errors';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { workspacesService } from '@/lib/services/workspacesService';
 import { createTestUser, makeWorkItemFixture, type WorkItemFixture } from '../../fixtures';
@@ -202,6 +202,10 @@ describe('approve and decline of an unfinished walk (Bug MOTIR-11701)', () => {
       actual: 'stopped',
       unwritten: [expect.objectContaining({ title: 'Never written', key: null })],
     });
+    // Resume refuses a walk that recorded no failure, so the refusal never names it (Bug
+    // MOTIR-13477).
+    expect((refusal as Error).message).not.toMatch(/resume/i);
+    expect((refusal as Error).message).toContain('1 not written yet');
     expect((await planRow(planId)).status).toBe('stopped');
     expect(await adminDb.workItem.count({ where: { projectId: fx.projectId } })).toBe(before);
   });
@@ -228,6 +232,28 @@ describe('approve and decline of an unfinished walk (Bug MOTIR-11701)', () => {
     );
     expect(assessed).toBe('walk_incomplete');
   });
+
+  it(
+    'an UNGATED `planned` plan owed a card is refused with no way on that is itself refused',
+    T,
+    async () => {
+      // Bug MOTIR-13477: nobody was asked about this row, so Decline refuses it as well.
+      const planId = await barePlan();
+      await walk(planId, ['Written', 'Never written'], 1);
+      await adminDb.plan.update({ where: { id: planId }, data: { status: 'planned' } });
+
+      const refusal = await planDecisionService
+        .approve({ planId, stamp: null, source: 'api' }, fx.ctx)
+        .catch((e: unknown) => e);
+
+      expect(refusal).toBeInstanceOf(PlanWalkIncompleteError);
+      expect((refusal as PlanWalkIncompleteError).actual).toBe('planned');
+      expect((refusal as Error).message).not.toMatch(/resume|decline/i);
+      await expect(
+        planDecisionService.decline({ planId, stamp: null, source: 'api' }, fx.ctx),
+      ).rejects.toBeInstanceOf(PlanNotDecidableYetError);
+    },
+  );
 
   it('decline of a `stopped` plan is the plain discard — nobody was asked', T, async () => {
     const planId = await barePlan();

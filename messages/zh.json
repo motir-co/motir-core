@@ -9389,7 +9389,7 @@
         "notAuthorised": "你无法决定这份计划 —— 批准或拒绝它需要你在这个项目中没有的权限。没有任何改动。",
         "refused": "Motir 拒绝了{hasItem, select, yes {关于提议的工作项“{item}”的} other {}}这项决定，因此没有任何改动 —— 仅再次点击无法解决。",
         "refusalReason": "给出的原因：{reason}",
-        "walkIncomplete": "这份计划暂时还不能批准 —— 它在所有工作项写完之前就停止了。继续它以写完其余部分。没有任何改动。"
+        "walkIncomplete": "这份计划暂时还不能批准 —— 它在所有工作项写完之前就停止了。没有任何改动。"
       },
       "answeredFrom": "{count, plural, =0 {回答未引用任何内容} other {依据 # 个工作项作答}}",
       "correctToAsk": "改为回答这个问题",

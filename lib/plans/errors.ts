@@ -143,8 +143,12 @@ export class PlanNotInExpectedStatusError extends Error {
  * (the rail, `POST /api/v1/work-items/{key}/plan-approval`, the gate's decide over
  * MCP) commits a half-written plan. Nothing is written. → 409
  *
- * `unwritten` names what is still owed, so a caller can say which cards a Resume
- * will write; `actual` is the plan's status, as {@link PlanNotInExpectedStatusError}
+ * The message names no way to finish the plan (Bug MOTIR-13477): the status does not
+ * decide it. Resume continues only a walk whose session recorded a failure; one that
+ * returned with a question is continued by a message, and Resume refuses it.
+ * Nor does it offer Decline, which refuses a `planned` plan nobody was asked about.
+ *
+ * `unwritten` names what is still owed; `actual` is the plan's status, as {@link PlanNotInExpectedStatusError}
  * carries it, for the loop that reads `planStatus` (MOTIR-3025).
  */
 export class PlanWalkIncompleteError extends Error {
@@ -156,8 +160,8 @@ export class PlanWalkIncompleteError extends Error {
   ) {
     super(
       `Plan ${planId} cannot be approved: its walk ended before every card was written ` +
-        `(${unwritten.length} not written yet). Nothing has been changed; resume the plan ` +
-        `to write the rest, or decline it.`,
+        `(${unwritten.length} not written yet). Nothing has been changed; it can be approved ` +
+        `once the rest is written.`,
     );
     this.name = 'PlanWalkIncompleteError';
   }

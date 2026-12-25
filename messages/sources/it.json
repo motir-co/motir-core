@@ -7467,7 +7467,7 @@
   "planningWorkspace.conversation.error.notAuthorised": "You can’t decide this plan — approving or declining it needs a permission you don’t have in this project. Nothing was changed.",
   "planningWorkspace.conversation.error.refused": "Motir refused this decision{hasItem, select, yes { about the proposed work item “{item}”} other {}}, so nothing was changed — pressing again won’t help on its own.",
   "planningWorkspace.conversation.error.refusalReason": "Reason given: {reason}",
-  "planningWorkspace.conversation.error.walkIncomplete": "This plan can’t be approved yet — it stopped before every item was written. Resume it to write the rest. Nothing was changed.",
+  "planningWorkspace.conversation.error.walkIncomplete": "This plan can’t be approved yet — it stopped before every item was written. Nothing was changed.",
   "planningWorkspace.conversation.answeredFrom": "{count, plural, =0 {Answered without citing anything} one {Answered from # work item} other {Answered from # work items}}",
   "planningWorkspace.conversation.correctToAsk": "Answer this instead",
   "planningWorkspace.conversation.correcting": "Re-reading…",
