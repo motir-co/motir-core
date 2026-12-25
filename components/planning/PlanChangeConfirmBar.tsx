@@ -9,7 +9,7 @@ import {
   PlanApproveProgress,
   type PlanApproveProgressView,
 } from '@/components/planning/PlanApproveProgress';
-import type { StoppedPlanWayOn } from '@/lib/planChange/stoppedPlanWayOn';
+import type { StoppedPlanWayOnForViewer } from '@/lib/planChange/stoppedPlanWayOn';
 import type { PlanChangeDiffIndex } from '@/lib/planning/planChangeDiff';
 import type { PlanGateView } from '@/lib/planning/planGateView';
 
@@ -86,8 +86,15 @@ export interface PlanChangeConfirmBarProps {
   /** The plan STOPPED before every card was written (Bug MOTIR-11701): the bar keeps
    *  Discard, drops Approve, and says what finishes it — a Resume, a message in the
    *  conversation, or neither (Bug MOTIR-13457). Null for a plan that did not stop. */
-  stopped?: StoppedPlanWayOn | null;
+  stopped?: StoppedPlanWayOnForViewer | null;
 }
+
+/** The bar's sentence where Resume is not the way on (Bug MOTIR-13457). */
+const STOPPED_BAR = {
+  reply: 'stoppedBarReply',
+  starter: 'stoppedBarStarter',
+  discard: 'stoppedBarDiscard',
+} as const satisfies Record<Exclude<StoppedPlanWayOnForViewer, 'resume'>, string>;
 
 export function PlanChangeConfirmBar({
   index,
@@ -119,9 +126,7 @@ export function PlanChangeConfirmBar({
       >
         <CirclePause className="size-3.5 flex-none" aria-hidden="true" />
         <span className="min-w-0 flex-1">
-          {stopped === 'resume'
-            ? tHeld('planState.stopped')
-            : tReview(stopped === 'reply' ? 'stoppedBarReply' : 'stoppedBarDiscard')}
+          {stopped === 'resume' ? tHeld('planState.stopped') : tReview(STOPPED_BAR[stopped])}
         </span>
         <Button variant="ghost" size="sm" onClick={onDiscard} disabled={deciding}>
           {t('discard')}

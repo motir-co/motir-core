@@ -450,8 +450,10 @@
     "status_stopped": "Angehalten",
     "stoppedHint": "Dieser Plan wurde angehalten, bevor alle Elemente geschrieben waren. Setzen Sie ihn in seiner Unterhaltung fort, um ihn fertigzustellen, oder verwerfen Sie ihn – an Ihrem Backlog ändert sich nichts.",
     "stoppedHintReply": "Dieser Plan wurde angehalten, bevor alle Elemente geschrieben waren. Antworten Sie in seiner Unterhaltung oder fragen Sie dort erneut, um ihn fertigzustellen, oder verwerfen Sie ihn – an Ihrem Backlog ändert sich nichts.",
+    "stoppedHintStarter": "Dieser Plan wurde angehalten, bevor alle Elemente geschrieben waren. Nur die Person, die seine Unterhaltung gestartet hat, kann ihn weiterführen. Sie können ihn verwerfen – an Ihrem Backlog ändert sich nichts.",
     "stoppedHintDiscard": "Dieser Plan wurde angehalten, bevor alle Elemente geschrieben waren. Motir kann ihn nicht fortsetzen. Sie können ihn verwerfen – an Ihrem Backlog ändert sich nichts.",
     "stoppedBarReply": "Dieser Plan wurde angehalten, bevor alle Elemente geschrieben waren. Antworten Sie in der Unterhaltung oder fragen Sie dort erneut, um ihn fertigzustellen.",
+    "stoppedBarStarter": "Dieser Plan wurde angehalten, bevor alle Elemente geschrieben waren. Nur die Person, die die Unterhaltung gestartet hat, kann ihn weiterführen.",
     "stoppedBarDiscard": "Dieser Plan wurde angehalten, bevor alle Elemente geschrieben waren. Motir kann ihn nicht fortsetzen."
   },
   "projectAccess": {
