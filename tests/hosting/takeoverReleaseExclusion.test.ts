@@ -278,6 +278,24 @@ describe('the two crossing', () => {
     expect(await stateOf(app)).toBe('handed_over');
   });
 
+  it('a takeover that read the application before a release finished finds it gone, and withdraws nothing', async () => {
+    const app = await seedApp();
+    const read = hostedApplicationRepository.findByProjectRepository;
+    vi.spyOn(hostedApplicationRepository, 'findByProjectRepository').mockImplementationOnce(
+      async (...args) => {
+        const seen = await read(...args);
+        expect(await releaseOne(app.due, NOW)).toBe('released');
+        return seen;
+      },
+    );
+    calls = [];
+    expect(await prepareForTransfer(app.rowId)).toEqual({ outcome: 'past_transfer' });
+    // Only the release's own calls: the takeover withdrew no credentials.
+    expect(calls).not.toContain('withdraw_credentials');
+    expect(calls.some((call) => call.startsWith('destroy:'))).toBe(true);
+    expect(await stateOf(app)).toBe('handed_over');
+  });
+
   it('started at the same moment, exactly one of them holds the application, every time', async () => {
     const winners = new Set<string>();
     for (let round = 0; round < 12; round += 1) {
@@ -299,13 +317,15 @@ describe('the two crossing', () => {
         expect(calls).toEqual(['withdraw_credentials']);
         expect((await recordOf(app)).expiredAt).toBeNull();
       } else {
-        // The release won, finished, and the takeover was refused with nothing withdrawn.
+        // The release won and finished, and the takeover withdrew nothing: it was refused
+        // while the release ran, or found the application gone once it had finished.
         expect(holder).toBe('release');
         expect(release).toMatchObject({ status: 'fulfilled', value: 'released' });
-        expect(takeover.status).toBe('rejected');
-        expect((takeover as PromiseRejectedResult).reason).toBeInstanceOf(
-          ApplicationReleaseInProgressError,
-        );
+        if (takeover.status === 'rejected') {
+          expect(takeover.reason).toBeInstanceOf(ApplicationReleaseInProgressError);
+        } else {
+          expect(takeover.value).toEqual({ outcome: 'past_transfer' });
+        }
         expect(calls).toEqual([`revoke:${app.keyRef}`, `destroy:mh-${app.name}`]);
         expect(await stateOf(app)).toBe('handed_over');
       }

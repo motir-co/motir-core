@@ -167,18 +167,24 @@ export const hostedApplicationHandoverService = {
     if (!PREPARABLE_STATES.includes(app.state)) return { outcome: 'past_transfer' };
 
     const claim = await step(repoRowId, 'set_state', () =>
-      withWorkspaceServiceContext(app.workspaceId, (tx) =>
-        takeoverReleaseExclusionService.tryMove(
+      withWorkspaceServiceContext(app.workspaceId, async (tx) => {
+        const moved = await takeoverReleaseExclusionService.tryMove(
           app,
           ['live'],
           'handing_over',
           { stopsAt: null },
           tx,
-        ),
-      ),
+        );
+        if (moved !== 'unmoved') return moved;
+        // Unmoved is a re-run only while the takeover still holds the application. The
+        // read above was taken before the lock: a release or a stop may have finished since.
+        const state = await hostedApplicationRepository.lockState(app.id, tx);
+        return state === 'handing_over' ? moved : 'past_transfer';
+      }),
     );
     // A refusal, not a failed step: the caller reads its type.
     if (claim === 'release_in_progress') throw new ApplicationReleaseInProgressError(app.id);
+    if (claim === 'past_transfer') return { outcome: 'past_transfer' };
     await step(repoRowId, 'revoke_credential', () =>
       getHostingDeployPort(app.target).revokeDeployCredentials({
         pushNamespace: productionPushNamespace(repoRowId, app.productionAppName),
