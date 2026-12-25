@@ -19,6 +19,7 @@ const stubs = vi.hoisted(() => ({
   getApplication: vi.fn(),
   getChoice: vi.fn(),
   canDeploy: vi.fn(),
+  canCreate: vi.fn(),
 }));
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
@@ -44,6 +45,9 @@ vi.mock('@/lib/services/hostedApplicationService', () => ({
 }));
 vi.mock('@/lib/services/onboardingChoiceService', () => ({
   onboardingChoiceService: { getChoice: stubs.getChoice },
+}));
+vi.mock('@/lib/services/projectsService', () => ({
+  projectsService: { canOfferCreateProject: stubs.canCreate },
 }));
 vi.mock('@/lib/services/projectAccessService', () => ({
   projectAccessService: { canActorDeployApp: stubs.canDeploy },
@@ -89,6 +93,7 @@ beforeEach(() => {
   stubs.getApplication.mockResolvedValue(null);
   stubs.getChoice.mockResolvedValue({ ideaText: 'A booking page' });
   stubs.canDeploy.mockResolvedValue(true);
+  stubs.canCreate.mockResolvedValue(true);
 });
 afterEach(() => {
   cleanup();
@@ -165,6 +170,15 @@ describe('the build', () => {
     expect(document.body.innerHTML).not.toContain(deploy.failureDetail);
   });
 
+  it.each([true, false])('offers the ways on from a stop by that answer alone: %s', async (may) => {
+    stubs.readJobProgress.mockResolvedValue(buildReading(4, { state: 'failed' }));
+    stubs.canCreate.mockResolvedValue(may);
+    await show();
+    expect(stubs.canCreate).toHaveBeenCalledWith('user-1', 'workspace-1');
+    expect(screen.queryAllByRole('button')).toHaveLength(may ? 2 : 0);
+    expect(screen.queryByText(en.shell.project.whoCanCreate) === null).toBe(may);
+  });
+
   it('keeps an expired app’s address, where its visitors read that it has expired', async () => {
     stubs.readProjectBuild.mockResolvedValue({ ...build, expiredAt: new Date() });
     stubs.readJobProgress.mockResolvedValue(buildReading(5, { state: 'succeeded' }));
@@ -193,6 +207,7 @@ describe('the build', () => {
     'getProjectDeploy',
     'getApplication',
     'canDeploy',
+    'canCreate',
   ] as const)(
     'shows the read error, not an empty or a starting page, when %s throws',
     async (read) => {

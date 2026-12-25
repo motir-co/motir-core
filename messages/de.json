@@ -1315,7 +1315,8 @@
       "nameLabel": "Projektname",
       "namePlaceholder": "Mobile App",
       "identifierLabel": "Kennung",
-      "identifierHelper": "3–5 Großbuchstaben. Arbeitselemente erhalten die Schlüssel {preview}-1, {preview}-2, …"
+      "identifierHelper": "3–5 Großbuchstaben. Arbeitselemente erhalten die Schlüssel {preview}-1, {preview}-2, …",
+      "whoCanCreate": "Nur ein Manager des Workspace kann ein Projekt erstellen. Wenden Sie sich an einen Manager des Workspace."
     },
     "workspaceSwitcher": {
       "created": "Arbeitsbereich erstellt",
@@ -8247,7 +8248,8 @@
           "heading": "Sie haben das Limit für „Direkt bauen“ erreicht",
           "body": "Sie haben bereits so viele aktive Apps, wie „Direkt bauen“ erlaubt. „Plan erstellen“ können Sie weiterhin wählen."
         }
-      }
+      },
+      "unread": "Ihre Auswahl konnte nicht geladen werden"
     },
     "createProjectQuestion": {
       "prompt": "Was möchten Sie bauen?",

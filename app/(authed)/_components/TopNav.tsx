@@ -15,6 +15,7 @@ import { SidebarToggle } from '@/components/ui/SidebarToggle';
 import { AUTHED_LANDING_PATH } from '@/lib/navigation/landing';
 import type { WorkspaceSummaryDTO } from '@/lib/dto/workspaces';
 import type { ProjectDTO } from '@/lib/dto/projects';
+import type { CreateProjectOffer } from '@/lib/projects/createProjectOffer';
 import type { OrganizationDTO } from '@/lib/dto/organizations';
 import type { OrgControlActiveOrg } from './OrgControl';
 
@@ -93,10 +94,9 @@ export interface TopNavProps {
    *  the tier then reads "No project", its switcher opens empty, and the bar's
    *  work-item Create is not rendered — there is no project to create into. */
   activeProject: ProjectDTO | null;
-  /** Whether the empty switcher offers "Create project" (MOTIR-6548 · S2 / S3) —
-   *  `projectsService.canOfferCreateProject`. Read only while there is no active
-   *  project; defaults to the door being offered, as it always was. */
-  canCreateProject?: boolean;
+  /** Whether the switcher offers a way to create a project (MOTIR-13490) —
+   *  `projectsService.canOfferCreateProject`, with or without an active project. */
+  canCreateProject?: CreateProjectOffer;
   /** Non-archived projects in the workspace — the project tier's switch
    *  targets. */
   projects: ProjectDTO[];

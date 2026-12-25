@@ -1315,7 +1315,8 @@
       "nameLabel": "프로젝트 이름",
       "namePlaceholder": "모바일 앱",
       "identifierLabel": "식별자",
-      "identifierHelper": "대문자 3–5자. 작업 항목의 키는 {preview}-1, {preview}-2, … 형식이 됩니다"
+      "identifierHelper": "대문자 3–5자. 작업 항목의 키는 {preview}-1, {preview}-2, … 형식이 됩니다",
+      "whoCanCreate": "워크스페이스 매니저만 프로젝트를 만들 수 있습니다. 워크스페이스 매니저에게 문의하세요."
     },
     "workspaceSwitcher": {
       "created": "워크스페이스를 만들었습니다",
@@ -8241,7 +8242,8 @@
           "heading": "“바로 구축하기”의 한도에 도달했습니다",
           "body": "운영 중인 앱의 수가 “바로 구축하기”의 한도에 도달했습니다. “계획 만들기”는 계속 사용할 수 있습니다."
         }
-      }
+      },
+      "unread": "선택지를 불러오지 못했습니다"
     },
     "createProjectQuestion": {
       "prompt": "무엇을 만들고 싶으신가요?",

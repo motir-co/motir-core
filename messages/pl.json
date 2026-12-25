@@ -1315,7 +1315,8 @@
       "nameLabel": "Nazwa projektu",
       "namePlaceholder": "Aplikacja mobilna",
       "identifierLabel": "Identyfikator",
-      "identifierHelper": "3–5 wielkich liter. Elementy robocze otrzymają klucze {preview}-1, {preview}-2, …"
+      "identifierHelper": "3–5 wielkich liter. Elementy robocze otrzymają klucze {preview}-1, {preview}-2, …",
+      "whoCanCreate": "Projekt może utworzyć tylko menedżer obszaru roboczego. Zwróć się do menedżera obszaru roboczego."
     },
     "workspaceSwitcher": {
       "created": "Utworzono obszar roboczy",
@@ -8247,7 +8248,8 @@
           "heading": "Osiągnięto limit opcji „Zbuduj od razu”",
           "body": "Masz już tyle działających aplikacji, na ile pozwala opcja „Zbuduj od razu”. Nadal możesz wybrać „Stwórz plan”."
         }
-      }
+      },
+      "unread": "Nie udało się wczytać opcji"
     },
     "createProjectQuestion": {
       "prompt": "Co chcesz zbudować?",

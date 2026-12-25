@@ -1315,7 +1315,8 @@
       "nameLabel": "Nom du projet",
       "namePlaceholder": "Application mobile",
       "identifierLabel": "Identifiant",
-      "identifierHelper": "3 à 5 caractères majuscules. Les éléments de travail auront pour clés {preview}-1, {preview}-2, …"
+      "identifierHelper": "3 à 5 caractères majuscules. Les éléments de travail auront pour clés {preview}-1, {preview}-2, …",
+      "whoCanCreate": "Seul un gestionnaire de l’espace de travail peut créer un projet. Adressez-vous à un gestionnaire de l’espace de travail."
     },
     "workspaceSwitcher": {
       "created": "Espace de travail créé",
@@ -8247,7 +8248,8 @@
           "heading": "Vous avez atteint la limite de « Construire directement »",
           "body": "Vous avez déjà autant d’applications en ligne que « Construire directement » le permet. Vous pouvez toujours choisir « Faire un plan »."
         }
-      }
+      },
+      "unread": "Impossible de charger vos choix"
     },
     "createProjectQuestion": {
       "prompt": "Que voulez-vous construire ?",

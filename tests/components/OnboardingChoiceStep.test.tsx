@@ -30,7 +30,13 @@ function renderStep(
   opts?: Parameters<typeof renderWithIntl>[1],
 ) {
   return renderWithIntl(
-    <OnboardingChoiceStep ideaText={IDEA} recommendation={null} blocked={null} {...props} />,
+    <OnboardingChoiceStep
+      ideaText={IDEA}
+      recommendation={null}
+      blocked={null}
+      canCreateProject
+      {...props}
+    />,
     opts,
   );
 }

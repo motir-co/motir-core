@@ -7,9 +7,11 @@ import { Check, ChevronDown, Plus, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Pill } from '@/components/ui/Pill';
 import { Popover } from '@/components/ui/Popover';
+import { CreateProjectNotAllowed } from '@/components/projects/CreateProjectNotAllowed';
 import { cn } from '@/lib/utils/cn';
 import { afterContextSwitchTarget } from '@/lib/navigation/afterContextSwitch';
 import type { ProjectDTO } from '@/lib/dto/projects';
+import type { CreateProjectOffer } from '@/lib/projects/createProjectOffer';
 import {
   readCreateProjectChoiceAction,
   setActiveProjectAction,
@@ -39,12 +41,13 @@ export interface ProjectSwitcherProps {
    */
   aiConfigured?: boolean;
   /**
-   * Whether the "start a project" doors render (MOTIR-6548 · no-project shell
-   * S2 / S3). False only for a reader with no active project who could not enter
-   * a project they created — a Limited member; the tier passes true whenever
-   * there IS an active project, so the everyday switcher is unchanged.
+   * Whether the "start a project" doors render (MOTIR-13490). Both of them create
+   * a project, so for a person who may not they are absent, with who can said in
+   * their place. Null when the answer could not be read: the Create project row
+   * stands and its question shows the error, and the AI door, which would create a
+   * project at once, does not.
    */
-  canCreateProject?: boolean;
+  canCreateProject?: CreateProjectOffer;
   /** The active workspace's name, for the empty list's sentence (MOTIR-6548). */
   workspaceName?: string;
 }
@@ -114,7 +117,8 @@ export function ProjectSwitcher({
   }
 
   // A refused build returns the person here with `?createProjectChoice=<id>`: reopen the
-  // question with their idea and the refusal, then drop the parameter. The shell can mount
+  // question with their idea and the refusal, then drop the parameter — for a person who
+  // may no longer create a project the parameter alone goes. The shell can mount
   // the switcher more than once; the read answers null for a record that is not the
   // caller's, and each id is handled once per instance.
   const handledChoice = useRef<string | null>(null);
@@ -125,15 +129,19 @@ export function ProjectSwitcher({
     const createProjectChoice = params.get('createProjectChoice');
     if (!createProjectChoice || handledChoice.current === createProjectChoice) return;
     handledChoice.current = createProjectChoice;
+    const dropParameter = () => {
+      params.delete('createProjectChoice');
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname);
+    };
+    if (canCreateProject === false) return dropParameter();
     void readCreateProjectChoiceAction(createProjectChoice).then((read) => {
       if (!read) return;
       setReopen({ idea: read.ideaText, refusal: read.refusal });
       setQuestionOpen(true);
-      params.delete('createProjectChoice');
-      const qs = params.toString();
-      router.replace(qs ? `${pathname}?${qs}` : pathname);
+      dropParameter();
     });
-  }, [router, pathname]);
+  }, [router, pathname, canCreateProject]);
 
   return (
     <>
@@ -246,9 +254,13 @@ export function ProjectSwitcher({
               })}
             </ul>
           )}
-          {canCreateProject ? (
+          <div className="my-1 h-px bg-(--el-border)" />
+          {canCreateProject === false ? (
+            <div className="px-3 py-2">
+              <CreateProjectNotAllowed message={t('project.whoCanCreate')} />
+            </div>
+          ) : (
             <>
-              <div className="my-1 h-px bg-(--el-border)" />
               {/* Two peer "start a project" doors (MOTIR-1485 / 1486): the accent
               AI door LEADS (Motir is chat-first, Principle #1). It mints a fresh
               DRAFT project and hands off to the shipped /onboarding fork
@@ -258,7 +270,7 @@ export function ProjectSwitcher({
               backend is configured (same gate as the "Plan with AI" launcher);
               otherwise just the manual door renders. */}
               <div className="flex flex-col px-1 pb-1">
-                {aiConfigured ? (
+                {aiConfigured && canCreateProject ? (
                   <form action={startNewAiProjectAction}>
                     <button
                       type="submit"
@@ -279,18 +291,23 @@ export function ProjectSwitcher({
                 </button>
               </div>
             </>
-          ) : null}
+          )}
         </Popover.Content>
       </Popover>
 
-      <CreateProjectQuestion
-        open={questionOpen}
-        onOpenChange={setQuestionOpen}
-        initialIdea={reopen?.idea ?? ''}
-        refusal={reopen?.refusal ?? null}
-        onSkip={skipQuestion}
-      />
-      <CreateProjectModal open={createOpen} onOpenChange={setCreateOpen} />
+      {canCreateProject === false ? null : (
+        <>
+          <CreateProjectQuestion
+            open={questionOpen}
+            onOpenChange={setQuestionOpen}
+            canCreateProject={canCreateProject}
+            initialIdea={reopen?.idea ?? ''}
+            refusal={reopen?.refusal ?? null}
+            onSkip={skipQuestion}
+          />
+          <CreateProjectModal open={createOpen} onOpenChange={setCreateOpen} />
+        </>
+      )}
     </>
   );
 }

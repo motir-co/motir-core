@@ -1315,7 +1315,8 @@
       "nameLabel": "Projectnaam",
       "namePlaceholder": "Mobiele app",
       "identifierLabel": "Identificatie",
-      "identifierHelper": "3–5 hoofdletters. Werkitems krijgen de sleutels {preview}-1, {preview}-2, …"
+      "identifierHelper": "3–5 hoofdletters. Werkitems krijgen de sleutels {preview}-1, {preview}-2, …",
+      "whoCanCreate": "Alleen een manager van de werkruimte kan een project aanmaken. Vraag het een manager van de werkruimte."
     },
     "workspaceSwitcher": {
       "created": "Werkruimte aangemaakt",
@@ -8247,7 +8248,8 @@
           "heading": "Je hebt de limiet voor ‘Direct bouwen’ bereikt",
           "body": "Je hebt al zoveel actieve apps als ‘Direct bouwen’ toestaat. ‘Een plan maken’ kan nog wel."
         }
-      }
+      },
+      "unread": "Je keuzes konden niet worden geladen"
     },
     "createProjectQuestion": {
       "prompt": "Wat wil je bouwen?",

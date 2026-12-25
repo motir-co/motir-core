@@ -71,7 +71,7 @@ async function queueRun(
   });
 }
 
-interface StartInput {
+export interface StartInput {
   workspaceId: string;
   projectRepositoryId: string;
   commitSha: string;

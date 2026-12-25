@@ -1315,7 +1315,8 @@
       "nameLabel": "Project name",
       "namePlaceholder": "Mobile App",
       "identifierLabel": "Identifier",
-      "identifierHelper": "3–5 uppercase characters. Work items will be keyed {preview}-1, {preview}-2, …"
+      "identifierHelper": "3–5 uppercase characters. Work items will be keyed {preview}-1, {preview}-2, …",
+      "whoCanCreate": "Only a workspace manager can create a project. Ask a workspace manager."
     },
     "workspaceSwitcher": {
       "created": "Workspace created",
@@ -8244,7 +8245,8 @@
           "heading": "You've reached the limit for building directly",
           "body": "You already have as many live apps as building directly allows. You can still make a plan."
         }
-      }
+      },
+      "unread": "We couldn’t load your choices"
     },
     "createProjectQuestion": {
       "prompt": "What do you want to build?",

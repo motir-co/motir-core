@@ -4,6 +4,7 @@ import { directBuildDeployService } from '@/lib/services/directBuildDeployServic
 import { hostedApplicationService } from '@/lib/services/hostedApplicationService';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
+import { projectsService } from '@/lib/services/projectsService';
 import type { WorkspaceContext } from '@/lib/workspaces/context';
 import { AppsReadError } from './AppsReadError';
 import type { BuildDeploy, RunningApp } from './buildPhase';
@@ -44,14 +45,16 @@ async function readBuild(projectId: string, scope: WorkspaceContext) {
   const reading = jobId
     ? await buildProgressService.readJobProgress(jobId, projectId, { workspaceId })
     : null;
-  const [deploy, choice, canDeploy] = await Promise.all([
+  const [deploy, choice, canDeploy, canCreateProject] = await Promise.all([
     readDeploy(projectId, scope),
     build ? onboardingChoiceService.getChoice(build.choiceId, scope) : null,
     projectAccessService.canActorDeployApp(workspaceId, scope),
+    projectsService.canOfferCreateProject(scope.userId, workspaceId),
   ]);
   // Last for the same reason: a deploy read as online has a running version to find.
   const running = await readRunning(workspaceId, build);
-  return { build, jobId, reading, deploy, running, canDeploy, idea: choice?.ideaText ?? null };
+  const idea = choice?.ideaText ?? null;
+  return { build, jobId, reading, deploy, running, canDeploy, canCreateProject, idea };
 }
 
 /** The streamed half. A project whose launch has not recorded its build yet is starting. */

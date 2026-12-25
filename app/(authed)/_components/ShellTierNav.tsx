@@ -4,6 +4,7 @@ import { ProjectTier } from './ProjectTier';
 import type { WorkspaceSummaryDTO } from '@/lib/dto/workspaces';
 import type { OrganizationDTO } from '@/lib/dto/organizations';
 import type { ProjectDTO } from '@/lib/dto/projects';
+import type { CreateProjectOffer } from '@/lib/projects/createProjectOffer';
 import { isWorkspaceTierRevealed } from '@/lib/workspaces/tierDisclosure';
 import { orgCan } from '@/lib/organizations/capabilities';
 
@@ -94,7 +95,7 @@ export interface ShellTierNavProps {
   aiConfigured?: boolean;
   /** Whether the empty switcher offers "Create project" when there is no active
    *  project (MOTIR-6548). Bar only. */
-  canCreateProject?: boolean;
+  canCreateProject?: CreateProjectOffer;
 }
 
 /** The `›` between two tiers. `aria-hidden`: the path's meaning is carried by

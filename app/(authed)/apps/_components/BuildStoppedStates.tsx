@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Pill';
+import { CreateProjectNotAllowed } from '@/components/projects/CreateProjectNotAllowed';
 import type { BuildRecordDTO } from '@/lib/dto/buildRecord';
 import type { GenerationJobProgressDto } from '@/lib/dto/buildProgress';
 import { ActionFailedAlert } from './ActionFailedAlert';
@@ -139,17 +140,21 @@ export function BuildStoppedStates({
   state,
   reading,
   launchFailureMessage,
+  canCreateProject,
 }: {
   state: StoppedState;
   reading: GenerationJobProgressDto | null;
   /** The build record's recorded failure, for a launch that made no job. */
   launchFailureMessage: string | null;
+  /** False withholds both ways on, which each start a new project, and says who can. */
+  canCreateProject: boolean;
 }) {
+  const t = useTranslations('shell.project');
   const reason = state === 'launch_failed' ? launchFailureMessage : (reading?.reason ?? null);
   return (
     <>
       <StoppedNotice state={state} reading={reading} reason={reason} />
-      <WaysOn />
+      {canCreateProject ? <WaysOn /> : <CreateProjectNotAllowed message={t('whoCanCreate')} />}
     </>
   );
 }

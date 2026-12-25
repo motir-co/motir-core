@@ -1315,7 +1315,8 @@
       "nameLabel": "项目名称",
       "namePlaceholder": "移动应用",
       "identifierLabel": "标识",
-      "identifierHelper": "3–5个大写字符。工作项将以 {preview}-1、{preview}-2…… 的形式编号"
+      "identifierHelper": "3–5个大写字符。工作项将以 {preview}-1、{preview}-2…… 的形式编号",
+      "whoCanCreate": "只有工作区管理者可以创建项目。请联系工作区管理者。"
     },
     "workspaceSwitcher": {
       "created": "工作区已创建",
@@ -8238,7 +8239,8 @@
           "heading": "直接构建的数量已达上限",
           "body": "你已有的在线应用数量已达直接构建的上限。你仍然可以做一份计划。"
         }
-      }
+      },
+      "unread": "无法加载你的选项"
     },
     "createProjectQuestion": {
       "prompt": "你想构建什么？",
@@ -20000,7 +20002,7 @@
         "imageBuildFailed": "应用的代码无法打包运行。",
         "releaseFailed": "新版本无法启动。",
         "releaseInProgress": "这个应用的另一个版本当时正在上线。",
-        "unknown": "Motir 这边出了问题。"
+        "unknown": "Motir 这边发生了错误。"
       },
       "trail": "项目 · 构建",
       "stage": "部署到 motir.site",

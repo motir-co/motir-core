@@ -31,7 +31,10 @@ function renderQuestion(
   props: Partial<React.ComponentProps<typeof CreateProjectQuestion>> = {},
   opts?: Parameters<typeof renderWithIntl>[1],
 ) {
-  return renderWithIntl(<CreateProjectQuestion open onOpenChange={() => {}} {...props} />, opts);
+  return renderWithIntl(
+    <CreateProjectQuestion open onOpenChange={() => {}} canCreateProject {...props} />,
+    opts,
+  );
 }
 
 function field() {

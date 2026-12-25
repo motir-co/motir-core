@@ -80,7 +80,9 @@ function expectPageGround(bg: string, what: string) {
 
 describe('the (onboarding) full-viewport surfaces paint a page ground', () => {
   it('OnboardingEntrance paints --el-page-bg, resolved in light AND dark', () => {
-    const { container } = renderWithIntl(<OnboardingEntrance carriedIdea={null} />);
+    const { container } = renderWithIntl(
+      <OnboardingEntrance canCreateProject carriedIdea={null} />,
+    );
     const bg = bgTokenOf(pageRoot(container));
     expect(bg).toBe('--el-page-bg');
     expectPageGround(bg, 'OnboardingEntrance');

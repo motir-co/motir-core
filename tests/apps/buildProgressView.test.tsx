@@ -75,6 +75,7 @@ const props = (over: Partial<BuildProgressViewProps> = {}): BuildProgressViewPro
   deploy: { id: 'deploy-1', state: 'online', failureReason: null },
   running: { releaseId: 'release-1', address: null },
   canDeploy: true,
+  canCreateProject: true,
   ...over,
 });
 const show = (over: Partial<BuildProgressViewProps> = {}, intl = {}) =>

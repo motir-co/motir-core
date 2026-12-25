@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { findFirst, renderTree, textOf } from '../../helpers/serverPageHarness';
+import { findFirst, renderTree } from '../../helpers/serverPageHarness';
 
 // Story MOTIR-6169 · MOTIR-6548 — the no-project landing (`/no-project`) and the
 // shell it renders (`design/shell/no-project--limited.mock.html` S1 / S3). The
@@ -43,6 +44,7 @@ vi.mock('@/lib/services/workspacesService', () => ({
 import NoProjectPage from '@/app/(authed)/no-project/page';
 import { NoProjectShell } from '@/app/(authed)/_components/NoProjectShell';
 import { NoProjectCreateButton } from '@/app/(authed)/_components/NoProjectCreateButton';
+import { CreateProjectNotAllowed } from '@/components/projects/CreateProjectNotAllowed';
 import { EmptyState } from '@/components/ui/EmptyState';
 
 afterEach(() => {
@@ -115,7 +117,9 @@ describe('NoProjectShell', () => {
     const empty = findFirst(tree, EmptyState)!;
     expect(empty.props['title']).toBe('title');
     expect(empty.props['action']).toBeUndefined();
-    expect(textOf(tree)).not.toContain('create');
+    expect(findFirst(tree, NoProjectCreateButton)).toBeUndefined();
+    const line = findFirst(empty.props['description'] as ReactNode, CreateProjectNotAllowed);
+    expect(line?.props).toEqual({ message: 'whoCanCreate' });
   });
 
   it('offers the primary "Create a project" to someone who may', async () => {
@@ -124,5 +128,6 @@ describe('NoProjectShell', () => {
     const action = empty.props['action'] as React.ReactElement<{ label: string }>;
     expect(action.type).toBe(NoProjectCreateButton);
     expect(action.props.label).toBe('create');
+    expect(empty.props['description']).toBe('body');
   });
 });

@@ -1315,7 +1315,8 @@
       "nameLabel": "プロジェクト名",
       "namePlaceholder": "モバイルアプリ",
       "identifierLabel": "識別子",
-      "identifierHelper": "大文字 3〜5 文字。作業項目のキーは {preview}-1、{preview}-2、… になります"
+      "identifierHelper": "大文字 3〜5 文字。作業項目のキーは {preview}-1、{preview}-2、… になります",
+      "whoCanCreate": "プロジェクトを作成できるのは、ワークスペースのマネージャーだけです。ワークスペースのマネージャーに依頼してください。"
     },
     "workspaceSwitcher": {
       "created": "ワークスペースを作成しました",
@@ -8244,7 +8245,8 @@
           "heading": "「直接構築する」の上限に達しました",
           "body": "公開中のアプリの数が「直接構築する」の上限に達しています。「計画を作る」は引き続き選べます。"
         }
-      }
+      },
+      "unread": "選択肢を読み込めませんでした"
     },
     "createProjectQuestion": {
       "prompt": "何を作りたいですか？",

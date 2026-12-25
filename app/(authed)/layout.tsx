@@ -12,6 +12,7 @@ import { organizationsService } from '@/lib/services/organizationsService';
 import { entitlementsService } from '@/lib/services/entitlementsService';
 import { ORGANIZATION_COOKIE_NAME } from '@/lib/organizations/cookie';
 import { orgCan } from '@/lib/organizations/capabilities';
+import { offerUnread } from '@/lib/projects/createProjectOffer';
 import { projectsService } from '@/lib/services/projectsService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { onboardingSubstrateService } from '@/lib/services/onboardingSubstrateService';
@@ -278,14 +279,14 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
   const activeProject = ctx
     ? await projectsService.getActiveProject(session.user.id, ctx.workspaceId)
     : null;
-  // With NO active project — a reader who can enter none of the workspace's
-  // projects (Story MOTIR-6169 · MOTIR-6548) — the empty switcher offers
-  // "Create project" only to someone who could enter what they made. Read only
-  // in that state, so the everyday request pays nothing for it.
-  const canCreateProject =
-    ctx && !activeProject
-      ? await projectsService.canOfferCreateProject(session.user.id, ctx.workspaceId)
-      : true;
+  // Whether the switcher offers a way to create a project (MOTIR-13490): asked with
+  // and without an active project, because the server refuses both alike. A failed
+  // read is null, which the create-project question shows as an error.
+  const canCreateProject = ctx
+    ? await projectsService
+        .canOfferCreateProject(session.user.id, ctx.workspaceId)
+        .catch(offerUnread)
+    : true;
 
   // The actor's PERMISSION SET on the active project — ONE round-trip
   // (`getPermissionsDTO`, Story MOTIR-2255) feeding three consumers:

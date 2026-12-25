@@ -41,6 +41,8 @@ export interface BuildProgressViewProps {
   running: RunningApp | null;
   /** The reader may put this app online. */
   canDeploy: boolean;
+  /** The reader may create a project, which is what both ways on from a stop do. */
+  canCreateProject: boolean;
 }
 
 /** The app to preview. A build still running owns no version of it yet, and an app that is
@@ -61,6 +63,7 @@ export function BuildProgressView({
   deploy,
   running,
   canDeploy,
+  canCreateProject,
 }: BuildProgressViewProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const { reading, unreadable } = useGenerationProgress({
@@ -92,6 +95,7 @@ export function BuildProgressView({
             state={stopped}
             reading={reading}
             launchFailureMessage={failureMessage}
+            canCreateProject={canCreateProject}
           />
         ) : undeployed ? (
           <BuildDeployNotice

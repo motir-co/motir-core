@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // MOTIR-13278 — the stopped states inside the progress view, with the two actions stubbed.
-import { Component, type ReactNode } from 'react';
+import { cloneElement, Component, type ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
@@ -55,6 +55,7 @@ const view = (over: Partial<BuildProgressViewProps>) => (
     deploy={null}
     running={null}
     canDeploy
+    canCreateProject
     {...over}
   />
 );
@@ -111,6 +112,23 @@ describe('each stopped state', () => {
     expect(screen.getByRole('heading').textContent).toBe(words[HEADINGS[state]]);
     expect(screen.getByRole('button', { name: words.tryAgain })).toBeTruthy();
     expect(screen.getByRole('button', { name: words.makePlan })).toBeTruthy();
+  });
+
+  it.each(STATES)('%s offers no way on to a person who may not create a project', (state) => {
+    for (const [messages, locale] of [
+      [en, 'en'],
+      [zh, 'zh'],
+    ] as const) {
+      const { container, unmount } = renderWithIntl(
+        cloneElement(FACES[state], { canCreateProject: false }),
+        { locale, messages },
+      );
+      expect(screen.getByText(messages.shell.project.whoCanCreate)).toBeTruthy();
+      expect(screen.queryByRole('button')).toBeNull();
+      const notice = within(container.querySelector<HTMLElement>('[data-stopped]')!);
+      expect(notice.getByRole('heading').textContent).toBe(messages.apps.stopped[HEADINGS[state]]);
+      unmount();
+    }
   });
 
   it('interrupts for a stop, and is polite about a stall', () => {

@@ -151,10 +151,21 @@ const heading = (markup: string) => /<h1[^>]*>([^<]*)<\/h1>/.exec(markup)?.[1];
 const words = (markup: string) =>
   markup.replace(/(role="timer"[^>]*>)[^<]*/g, '$1').replace(/<[^>]*>/g, '\n');
 
+/** The hosted app of a repository, at its address. */
+async function host(repositoryId: string): Promise<string> {
+  await adminDb.projectRepo.update({
+    where: { id: repositoryId },
+    data: { seedSource: 'initialised', state: 'created', hostingTarget: 'fly' },
+  });
+  const app = await hostedApplicationService.ensureApplication(repositoryId);
+  expect(app.productionAddress).toMatch(/--acme\.motir\.site$/);
+  return app.productionAddress!;
+}
+
 const REACHED = GENERATION_STAGES.slice(0, 3);
 
 describe('the build page over stored rows', () => {
-  it('draws the five stages in order from the events the job’s recorder stored', async () => {
+  it('draws the five stages and the deploy in order from the events the job’s recorder stored', async () => {
     await writeLaunch(mine, { stages: REACHED });
     const markup = await buildPage();
     expect(rows(markup)).toEqual([
@@ -163,6 +174,7 @@ describe('the build page over stored rows', () => {
       ['writing_schema', 'inProgress', true],
       ['writing_screens', 'waiting', false],
       ['finishing', 'waiting', false],
+      ['deploy', 'waiting', false],
     ]);
     expect(heading(markup)).toBe(en.apps.progress.stage.writing_schema);
   });
@@ -171,7 +183,7 @@ describe('the build page over stored rows', () => {
     await writeLaunch(mine);
     const markup = await buildPage();
     expect(heading(markup)).toBe(en.apps.progress.starting);
-    expect(rows(markup).map(([, mark]) => mark)).toEqual(Array(5).fill('waiting'));
+    expect(rows(markup).map(([, mark]) => mark)).toEqual(Array(6).fill('waiting'));
   });
 
   it('shows the same progress when it is opened again, and writes nothing', async () => {
@@ -192,13 +204,34 @@ describe('the build page over stored rows', () => {
   });
 
   it('opens the build’s own app once the job succeeded', async () => {
-    const { buildId } = await writeLaunch(mine, {
+    const { buildId, repositoryId } = await writeLaunch(mine, {
       stages: GENERATION_STAGES,
       job: { status: 'succeeded', endedAt: new Date() },
     });
+    const address = await host(repositoryId);
+    const app = await adminDb.hostedApplication.findFirstOrThrow();
+    const at = { workspaceId: mine.workspaceId, commitSha: 'a'.repeat(40) };
+    const release = await adminDb.hostedRelease.create({
+      data: { ...at, applicationId: app.id, state: 'live', cause: 'direct_build' },
+    });
+    await adminDb.hostedApplication.update({
+      where: { id: app.id },
+      data: { currentReleaseId: release.id },
+    });
+    await adminDb.directDeploy.create({
+      data: {
+        ...at,
+        projectRepositoryId: repositoryId,
+        buildRecordId: buildId,
+        requestedByUserId: mine.ownerId,
+        state: 'online',
+      },
+    });
     const markup = await buildPage();
-    expect(heading(markup)).toBe(en.apps.progress.completed);
+    expect(heading(markup)).toBe(en.apps.deploy.heading.online);
+    expect(rows(markup).map(([, mark]) => mark)).toEqual(Array(6).fill('done'));
     expect(markup).toContain(`href="${builtAppPageHref(buildId)}"`);
+    expect(markup).toContain(`https://${address}`);
   });
 
   it('says in words why a launch failed, with no spinner and no success', async () => {
@@ -208,7 +241,7 @@ describe('the build page over stored rows', () => {
     expect(heading(markup)).toBe(en.apps.stopped.launchFailed);
     expect(markup).toContain(en.apps.stopped.reason.replace('{reason}', failureMessage));
     expect(markup).not.toContain('animate-');
-    for (const claim of [en.apps.progress.starting, en.apps.progress.completed]) {
+    for (const claim of [en.apps.progress.starting, en.apps.deploy.heading.online]) {
       expect(markup).not.toContain(claim);
     }
   });
@@ -221,16 +254,6 @@ describe('the build page over stored rows', () => {
 });
 
 describe('the built app’s page over stored rows', () => {
-  async function host(repositoryId: string): Promise<string> {
-    await adminDb.projectRepo.update({
-      where: { id: repositoryId },
-      data: { seedSource: 'initialised', state: 'created', hostingTarget: 'fly' },
-    });
-    const app = await hostedApplicationService.ensureApplication(repositoryId);
-    expect(app.productionAddress).toMatch(/--acme\.motir\.site$/);
-    return app.productionAddress!;
-  }
-
   it.each([
     ['a build-directly project', () => mine],
     ['a regular project', () => regular],

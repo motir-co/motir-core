@@ -48,6 +48,7 @@ const view = (over: Partial<BuildProgressViewProps>) => (
     deploy={null}
     running={null}
     canDeploy
+    canCreateProject
     {...over}
   />
 );
