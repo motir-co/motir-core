@@ -5,7 +5,7 @@
 // leaked, one release in flight per application, and a failed build recorded.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostingShape, HostingTarget } from '@/generated/prisma/client';
-import type { FakeHostingControls } from '@motir/orchestrator';
+import { ReleaseCommandUnsupportedError, type FakeHostingControls } from '@motir/orchestrator';
 import { db } from '@/lib/db';
 import { environmentConfigCrypto } from '@/lib/environmentConfig/crypto';
 import {
@@ -17,6 +17,10 @@ import {
 import type { HostingManifest } from '@/lib/hosting/manifest';
 import { getDatabasePort, resetDatabaseFakes } from '@/lib/orchestrator/database';
 import { getHostingDeployPort, resetHostingFakes } from '@/lib/orchestrator/hosting';
+import {
+  resetServerlessReleaseCommandFake,
+  serverlessReleaseCommandFake,
+} from '@/lib/orchestrator/releaseCommand';
 import { hostedApplicationService } from '@/lib/services/hostedApplicationService';
 import { hostedRepositoryAccessService } from '@/lib/services/hostedRepositoryAccessService';
 import {
@@ -66,6 +70,7 @@ beforeEach(async () => {
   vi.stubEnv('MOTIR_FLEET_ORCHESTRATOR', 'fake');
   vi.stubEnv('ENVIRONMENT_CONFIG_ENCRYPTION_KEY', KEY);
   resetHostingFakes();
+  resetServerlessReleaseCommandFake();
   resetDatabaseFakes();
   logged = [];
   for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
@@ -253,6 +258,58 @@ describe('deployProductionRelease', () => {
 
     expect(failed).toMatchObject({ state: 'failed', failureReason: 'migrate: timed out' });
     expect((await application(id)).currentReleaseId).toBeNull();
+  });
+
+  it('fails a directly built app’s release on each ending of its migration, the previous one serving (MOTIR-13494)', async () => {
+    const fx = await workspace();
+    await adminDb.project.update({ where: { id: fx.projectId }, data: { kind: 'build_directly' } });
+    const id = await repo(fx, { target: 'serverless' });
+    const first = await service.deployProductionRelease(release(id, SHA_A), deps());
+    expect(first.state).toBe('live');
+
+    const oneOff = serverlessReleaseCommandFake();
+    const endings: Array<[() => void, string]> = [
+      [() => oneOff.setNextResult({ exitCode: 1, timedOut: false }), 'migrate: exit 1'],
+      [() => oneOff.setNextResult({ exitCode: null, timedOut: true }), 'migrate: timed out'],
+      [
+        () => oneOff.failNext(new ReleaseCommandUnsupportedError('serverless')),
+        'migrate: HOSTING_RELEASE_COMMAND_UNSUPPORTED',
+      ],
+    ];
+    for (const [arm, failureReason] of endings) {
+      arm();
+      const failed = await service.deployProductionRelease(release(id, SHA_B), deps());
+      expect(failed).toMatchObject({ state: 'failed', failureReason });
+    }
+
+    expect(hosting('serverless').calls.filter((c) => c.operation === 'deploy')).toHaveLength(1);
+    expect((await application(id)).currentReleaseId).toBe(first.id);
+    expect(logged.join('\n')).not.toMatch(CONNECTION_STRING);
+  });
+
+  it('runs a directly built app’s migration itself, before the deploy, and never through the port (MOTIR-13494)', async () => {
+    const fx = await workspace();
+    await adminDb.project.update({ where: { id: fx.projectId }, data: { kind: 'build_directly' } });
+    const id = await repo(fx, { target: 'serverless' });
+
+    const done = await service.deployProductionRelease(release(id), deps());
+
+    expect(done.state).toBe('live');
+    const { calls } = serverlessReleaseCommandFake();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      imageRef: release(id).artifactRef,
+      command: 'node migrate.js deploy',
+      timeoutSeconds: PRODUCTION_MIGRATION_TIMEOUT_SECONDS,
+    });
+    expect(calls[0]!.env.map((v) => v.name)).toEqual(
+      expect.arrayContaining(['DATABASE_URL', 'DIRECT_URL', 'DATABASE_URL_UNPOOLED']),
+    );
+    expect(hosting('serverless').calls.map((c) => c.operation)).toEqual(['ensureApp', 'deploy']);
+
+    const plain = await repo(fx, { role: 'api', target: 'serverless' });
+    await service.deployProductionRelease(release(plain), deps(NO_DATABASE));
+    expect(serverlessReleaseCommandFake().calls).toHaveLength(1);
   });
 
   it('fails the release on a deploy failure without leaking what the provider said', async () => {

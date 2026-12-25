@@ -1,6 +1,7 @@
 import type { Prisma } from '@/generated/prisma/client';
 import {
   OrchestratorApiError,
+  ReleaseCommandUnsupportedError,
   type HostingDeployPort,
   type ReleaseEnvVar,
 } from '@motir/orchestrator';
@@ -19,10 +20,15 @@ import {
   idlePolicyOfRow,
   type HostedIdlePolicy,
 } from '@/lib/hosting/idlePolicy';
+import {
+  directBuildMigrationEnv,
+  runDirectBuildMigration,
+} from '@/lib/hosting/directBuildMigration';
 import type { HostingManifest } from '@/lib/hosting/manifest';
 import { mergeProductionEnvironment } from '@/lib/hosting/releaseEnvironment';
 import type { HostedReleaseCause } from '@/lib/hosting/vocabulary';
 import { getHostingDeployPort } from '@/lib/orchestrator/hosting';
+import { runServerlessReleaseCommand } from '@/lib/orchestrator/releaseCommand';
 import { hostedApplicationRepository } from '@/lib/repositories/hostedApplicationRepository';
 import { hostedReleaseRepository } from '@/lib/repositories/hostedReleaseRepository';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
@@ -47,7 +53,10 @@ import { withSystemContext } from '@/lib/workspaces/context';
 //      the first release that needs one), and the environment.
 //   3. The manifest's migration, as a one-off run of the release image, BEFORE
 //      the deploy: a failed or timed-out migration fails the release and the
-//      deploy is never called, so the previous release keeps serving.
+//      deploy is never called, so the previous release keeps serving. A directly
+//      built project's runs through `runDirectBuildMigration` (MOTIR-13494), its
+//      serverless target's port having no one-off command; every other project's
+//      runs through its port.
 //   4. The deploy. Only on success does the release go `live` and become the
 //      application's current release, the old one `replaced`.
 // Every state move is `transitionRelease` (one conditional UPDATE) and every
@@ -60,10 +69,6 @@ import { withSystemContext } from '@/lib/workspaces/context';
 
 /** How long a migration may run before it is stopped and the release failed. */
 export const PRODUCTION_MIGRATION_TIMEOUT_SECONDS = 15 * 60;
-
-/** The starter's name for the direct (unpooled) string its migration reads
- *  (`prisma.config.ts`); passed beside the port's own `DIRECT_URL`. */
-const MIGRATION_DIRECT_ENV_ALIAS = 'DATABASE_URL_UNPOOLED';
 
 /** A code is passed on only when it looks like one, so a message cannot ride
  *  in its place. */
@@ -170,6 +175,79 @@ async function openRelease(
   });
 }
 
+/** One release's migrate step, as both ways of running it need it. */
+interface MigrateStep {
+  readonly releaseId: string;
+  readonly applicationId: string;
+  readonly input: DeployProductionReleaseInput;
+  readonly manifest: HostingManifest;
+  /** The release's own environment, without the direct string. */
+  readonly env: readonly ReleaseEnvVar[];
+}
+
+/** A directly built project's migration, run by Motir (MOTIR-13494). */
+async function migrateDirectBuild({
+  releaseId,
+  applicationId,
+  input,
+  manifest,
+  env,
+}: MigrateStep): Promise<void> {
+  const result = await inStep(releaseId, 'migrate', () =>
+    runDirectBuildMigration(
+      {
+        applicationId,
+        projectRepositoryId: input.projectRepositoryId,
+        commitSha: input.commitSha,
+        artifactRef: input.artifactRef,
+        env,
+        timeoutSeconds: PRODUCTION_MIGRATION_TIMEOUT_SECONDS,
+        manifest,
+      },
+      {
+        readManifest: hostedRepositoryAccessService.readManifestAt,
+        readMigrationEnv: productionDatabaseService.getProductionMigrationEnv,
+        runCommand: runServerlessReleaseCommand,
+      },
+    ),
+  );
+  switch (result.outcome) {
+    case 'exited':
+      throw new ReleaseMigrationFailedError(releaseId, result.exitCode, false);
+    case 'timed_out':
+      throw new ReleaseMigrationFailedError(releaseId, null, true);
+    case 'unavailable':
+      throw failureOf(releaseId, 'migrate', new ReleaseCommandUnsupportedError(result.target));
+  }
+}
+
+/** Every other project's migration: a one-off run of the image on its own target. */
+async function migrateThroughPort(
+  { releaseId, applicationId, input, manifest, env }: MigrateStep,
+  port: HostingDeployPort,
+  appRef: string,
+): Promise<void> {
+  const command =
+    manifest.database.kind === 'postgres' ? manifest.database.migrateCommand : undefined;
+  if (!command) return;
+  const migrationEnv = await inStep(releaseId, 'migrate', async () => {
+    const { DIRECT_URL } = await productionDatabaseService.getProductionMigrationEnv(applicationId);
+    return directBuildMigrationEnv(env, DIRECT_URL);
+  });
+  const result = await inStep(releaseId, 'migrate', () =>
+    port.runReleaseCommand({
+      appRef,
+      artifact: { kind: 'image', ref: input.artifactRef },
+      command,
+      env: migrationEnv,
+      timeoutSeconds: PRODUCTION_MIGRATION_TIMEOUT_SECONDS,
+    }),
+  );
+  if (result.timedOut || result.exitCode !== 0) {
+    throw new ReleaseMigrationFailedError(releaseId, result.exitCode, result.timedOut);
+  }
+}
+
 async function deployProductionRelease(
   input: DeployProductionReleaseInput,
   deps: ProductionReleaseDeps = {},
@@ -198,15 +276,20 @@ async function deployProductionRelease(
         database,
       ),
     );
-    // The row's recorded hosting decision: its size, and on `aws` its SHAPE
+    // The project's kind, which decides who runs the migration (MOTIR-13494), and
+    // the row's recorded hosting decision: its size, and on `aws` its SHAPE
     // (MOTIR-12093, MOTIR-5769 §4). The shape is passed exactly as recorded and
     // never inferred — an `aws` row with none is refused by the port by name
     // (`deploy: HOSTING_SHAPE_REQUIRED`), and every other target ignores it.
-    const { size, shape } = await inStep(id, 'environment', async () => {
+    const { size, shape, projectKind } = await inStep(id, 'environment', async () => {
       const facts = await withSystemContext((tx) =>
         projectRepoRepository.findDeployFactsInTx(input.projectRepositoryId, tx),
       );
-      return { size: facts?.hostingSize ?? 'small', shape: facts?.hostingShape ?? null };
+      return {
+        size: facts?.hostingSize ?? 'small',
+        shape: facts?.hostingShape ?? null,
+        projectKind: facts?.projectKind ?? 'regular',
+      };
     });
 
     const port: HostingDeployPort = getHostingDeployPort(app.target);
@@ -218,29 +301,15 @@ async function deployProductionRelease(
     );
     const artifact = { kind: 'image', ref: input.artifactRef } as const;
 
-    const migrateCommand = needsDatabase ? manifest.database.migrateCommand : undefined;
-    if (migrateCommand) {
-      const migrationEnv = await inStep(id, 'migrate', async () => {
-        const { DIRECT_URL } = await productionDatabaseService.getProductionMigrationEnv(app.id);
-        const direct: ReleaseEnvVar[] = [
-          { name: 'DIRECT_URL', value: DIRECT_URL, secret: true },
-          { name: MIGRATION_DIRECT_ENV_ALIAS, value: DIRECT_URL, secret: true },
-        ];
-        return [...env.filter((v) => !direct.some((d) => d.name === v.name)), ...direct];
-      });
-      const result = await inStep(id, 'migrate', () =>
-        port.runReleaseCommand({
-          appRef,
-          artifact,
-          command: migrateCommand,
-          env: migrationEnv,
-          timeoutSeconds: PRODUCTION_MIGRATION_TIMEOUT_SECONDS,
-        }),
-      );
-      if (result.timedOut || result.exitCode !== 0) {
-        throw new ReleaseMigrationFailedError(id, result.exitCode, result.timedOut);
-      }
-    }
+    const migration: MigrateStep = {
+      releaseId: id,
+      applicationId: app.id,
+      input,
+      manifest,
+      env,
+    };
+    if (projectKind === 'build_directly') await migrateDirectBuild(migration);
+    else await migrateThroughPort(migration, port, appRef);
 
     // Close the serving release's usage window while it still serves: once the
     // deploy replaces it the port need not answer for its handle (MOTIR-10034).
