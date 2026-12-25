@@ -9,6 +9,7 @@ import {
   codeGraphHandoffSourceUrl,
 } from '@/lib/codeGraph/sourceDoor';
 import { getGitProvider, type ChangedFilesResult } from '@/lib/git';
+import type { CommitComparison } from '@/lib/git/types';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { CODE_GRAPH_HANDOFF_INDEXED_BY } from '@/lib/repositories/jobRunRepository';
 import { aiPlanGateService } from '@/lib/services/aiPlanGateService';
@@ -137,6 +138,10 @@ export const INDEX_HANDOFF_REGISTRATION_RETRY_MS = 3_000;
 
 /** The pause before re-asking a plan gate that could not answer. */
 export const INDEX_HANDOFF_PLAN_UNKNOWN_RETRY_MS = 30_000;
+
+/** The pause before re-asking a git host that could not compare a published commit with
+ *  the handed one (MOTIR-13501): a host that is down is not asked at every poll. */
+export const INDEX_HANDOFF_COMPARE_RETRY_MS = 60_000;
 
 /**
  * A handed-off index that did not publish: the service failed the handed commit, or
@@ -333,11 +338,20 @@ export async function runIndexHandoffSteps(
   });
 
   // ⚠️ ANOTHER COMMIT SETTLES THIS RUN ONLY WHEN IT IS NEWER (MOTIR-13501).
-  const supersededBy =
-    settled.kind === 'other_published' &&
-    (await supersedesHanded(ctx, input, target, handed.commitSha, settled.publishedCommit))
-      ? settled.publishedCommit
-      : null;
+  let supersededBy: string | null = null;
+  if (settled.kind === 'other_published') {
+    const newer = await supersedesHanded(
+      ctx,
+      input,
+      target,
+      handed.commitSha,
+      settled.publishedCommit,
+    );
+    if (newer === 'unknown') {
+      return waitOrTimeOut(target.repoRef, handed, status, INDEX_HANDOFF_COMPARE_RETRY_MS);
+    }
+    if (newer) supersededBy = settled.publishedCommit;
+  }
 
   if (settled.kind === 'published' || supersededBy !== null) {
     // ⚠️ THE STAMP IS WHAT WAS PUBLISHED. A superseded handoff's own commit never
@@ -415,9 +429,10 @@ export interface SupersedeCheckMemo {
  * when the host says it descends from the handed commit.
  *
  * The row is read on every pass, because a push moves it while the run waits. The host
- * is asked once per published commit, in a step: the answer about two commits does not
- * change. A host that could not answer reads as "not newer", so the run keeps waiting,
- * bounded by {@link handoffOverdue}.
+ * is asked in a step per published commit, because its answer about two commits does not
+ * change. ⚠️ ONLY AN ANSWER IS RECORDED: a host that could not answer throws out of the
+ * step, which records nothing, and this answers `unknown`, so a later pass asks again.
+ * The caller spaces the asks and keeps the {@link handoffOverdue} bound.
  */
 async function supersedesHanded(
   ctx: JobContext,
@@ -425,13 +440,30 @@ async function supersedesHanded(
   target: Extract<IndexTarget, { indexed: true }>,
   handed: string,
   published: string,
-): Promise<boolean> {
+): Promise<boolean | 'unknown'> {
   const row = await readRepoRow(input, target);
   if (row?.defaultBranchHeadSha === published) return true;
-  const check = await ctx.step.run(`index-supersede-check-v1:${published}`, () =>
-    compareWithHanded(input, target, handed, published),
-  );
-  return check.newer;
+  try {
+    const check = await ctx.step.run(`index-supersede-check-v1:${published}`, () =>
+      compareWithHanded(input, target, handed, published),
+    );
+    return check.newer;
+  } catch (err) {
+    if (!(err instanceof ComparisonUnansweredError)) throw err;
+    console.warn(
+      `[index-handoff] ${target.repoRef}: the git host could not compare a published commit with the handed one`,
+      err.cause,
+    );
+    return 'unknown';
+  }
+}
+
+/** The host did not say how two commits relate. Never leaves {@link supersedesHanded}. */
+class ComparisonUnansweredError extends Error {
+  constructor(cause: unknown) {
+    super('The git host did not answer the comparison', { cause });
+    this.name = 'ComparisonUnansweredError';
+  }
 }
 
 /** The supersede check's body: `published` holds commits `handed` lacks, and `handed`
@@ -443,28 +475,29 @@ async function compareWithHanded(
   handed: string,
   published: string,
 ): Promise<SupersedeCheckMemo> {
-  const compare = (base: string, head: string) =>
-    getGitProvider(target.providerId).compareCommits(
-      input.installationId,
-      input.repoOwner,
-      input.repoName,
-      base,
-      head,
-    );
-  try {
-    const ahead = await compare(handed, published);
-    if (ahead.behindBy === null || ahead.behindBy === 0) return { newer: false };
-    const behind = await compare(published, handed);
-    // GitLab answers an EMPTY list for "nothing the other lacks", which its provider
-    // reports as `no_common_ancestor`; with commits listed the other way it means zero.
-    return { newer: behind.behindBy === 0 || behind.reason === 'no_common_ancestor' };
-  } catch (err) {
-    console.warn(
-      `[index-handoff] ${target.repoRef}: could not compare a published commit with the handed one`,
-      err,
-    );
-    return { newer: false };
-  }
+  const compare = async (base: string, head: string): Promise<number | 'unrelated'> => {
+    let answer: CommitComparison;
+    try {
+      answer = await getGitProvider(target.providerId).compareCommits(
+        input.installationId,
+        input.repoOwner,
+        input.repoName,
+        base,
+        head,
+      );
+    } catch (err) {
+      throw new ComparisonUnansweredError(err);
+    }
+    if (answer.behindBy !== null) return answer.behindBy;
+    if (answer.reason === 'no_common_ancestor') return 'unrelated';
+    throw new ComparisonUnansweredError(answer.reason);
+  };
+  const ahead = await compare(handed, published);
+  if (ahead === 'unrelated' || ahead === 0) return { newer: false };
+  const behind = await compare(published, handed);
+  // GitLab answers an EMPTY list for "nothing the other lacks", which its provider
+  // reports as `no_common_ancestor`; with commits listed the other way it means zero.
+  return { newer: behind === 0 || behind === 'unrelated' };
 }
 
 /** The connected repository row, read fresh. */
@@ -479,12 +512,13 @@ function readRepoRow(input: IndexRepoInput, target: Extract<IndexTarget, { index
   );
 }
 
-/** The pending arm: give the run back for another read, or end it when the handoff is
- *  overdue. */
+/** The pending arm: give the run back for another read, no sooner than `minWaitMs`, or
+ *  end it when the handoff is overdue. */
 function waitOrTimeOut(
   repoRef: string,
   handed: IndexHandoffMemo,
   status: CodeGraphIndexStatus,
+  minWaitMs = 0,
 ): never {
   const now = Date.now();
   if (handoffOverdue(status, handed, now)) {
@@ -496,10 +530,9 @@ function waitOrTimeOut(
     );
   }
   const longWait = now >= Date.parse(handed.handedAt) + INDEX_HANDOFF_DEADLINE_MS;
+  const poll = longWait ? INDEX_HANDOFF_QUEUED_POLL_INTERVAL_MS : INDEX_HANDOFF_POLL_INTERVAL_MS;
   return deferRun(
-    new Date(
-      now + (longWait ? INDEX_HANDOFF_QUEUED_POLL_INTERVAL_MS : INDEX_HANDOFF_POLL_INTERVAL_MS),
-    ),
+    new Date(now + Math.max(poll, minWaitMs)),
     'index handoff: waiting for motir-codegraph',
   );
 }

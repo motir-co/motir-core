@@ -10,6 +10,7 @@ import type { EngineJobDefinition, JobContext } from '@/lib/jobs/defineJob';
 import { isJobRunDefer } from '@/lib/jobs/engine/defer';
 import {
   handoffOverdue,
+  INDEX_HANDOFF_COMPARE_RETRY_MS,
   INDEX_HANDOFF_DEADLINE_MS,
   INDEX_HANDOFF_MAX_WAIT_MS,
   INDEX_HANDOFF_POLL_INTERVAL_MS,
@@ -860,26 +861,54 @@ describe('the run settles on the HANDED commit', () => {
         return answer;
       });
 
-    it.each<[string, CommitComparison | Error, CommitComparison | Error]>([
-      ['both sides have commits of their own (a force-push)', { behindBy: 2 }, { behindBy: 1 }],
-      [
-        'the host could not answer',
-        { behindBy: null, reason: 'unreachable' },
-        { behindBy: null, reason: 'unreachable' },
-      ],
-      [
-        'the host could not answer the second half',
-        { behindBy: 2 },
-        { behindBy: null, reason: 'unreachable' },
-      ],
-      ['the comparison throws', new Error('no token'), new Error('no token')],
-    ])('keeps waiting when %s', async (_name, fromHanded, fromPublished) => {
+    const UNANSWERED: CommitComparison = { behindBy: null, reason: 'unreachable' };
+
+    it.each<[string, CommitComparison]>([
+      ['has commits of its own beside the handed one’s (a force-push)', { behindBy: 2 }],
+      ['shares no history with the handed one', { behindBy: null, reason: 'no_common_ancestor' }],
+    ])('keeps waiting when the published commit %s', async (_name, fromHanded) => {
       const { passAt } = await handedRefresh('handoff-not-newer');
-      spyCompare({ [HANDOFF_HEAD]: fromHanded, [PREVIOUS]: fromPublished });
-      expect(await passAt(2, beside(PREVIOUS, '2026-11-22T10:01:00.000Z'))).toEqual({
-        kind: 'deferred',
-      });
+      const compare = spyCompare({ [HANDOFF_HEAD]: fromHanded, [PREVIOUS]: { behindBy: 1 } });
+      const published = beside(PREVIOUS, '2026-11-22T10:01:00.000Z');
+      expect(await passAt(2, published)).toEqual({ kind: 'deferred' });
       expect((await repoRow()).indexingRunId).not.toBeNull();
+      // It is an answer, so it is recorded.
+      const asked = compare.mock.calls.length;
+      expect(await passAt(3, published)).toEqual({ kind: 'deferred' });
+      expect(compare).toHaveBeenCalledTimes(asked);
+    });
+
+    it.each<[string, CommitComparison | Error, CommitComparison | Error]>([
+      ['does not answer', UNANSWERED, UNANSWERED],
+      ['does not answer the second half', { behindBy: 2 }, UNANSWERED],
+      ['gives no exact count', { behindBy: null, reason: 'inexact' }, { behindBy: 0 }],
+      ['cannot be asked', new Error('no token'), new Error('no token')],
+    ])('asks again when the host %s, and settles once it answers', async (_n, first, second) => {
+      const { passAt, waits } = await handedRefresh('handoff-host-down');
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      spyCompare({ [HANDOFF_HEAD]: first, [NEWER]: second });
+      const published = beside(NEWER, '2026-11-22T10:01:00.000Z');
+      expect(await passAt(2, published)).toEqual({ kind: 'deferred' });
+      // A host that is down is not asked at every poll.
+      expect(waits.at(-1)).toBe(INDEX_HANDOFF_COMPARE_RETRY_MS);
+      expect(warn).toHaveBeenCalled();
+
+      spyCompare({ [HANDOFF_HEAD]: { behindBy: 1 }, [NEWER]: { behindBy: 0 } });
+      expect(await passAt(3, published)).toMatchObject({
+        kind: 'done',
+        result: { supersededBy: NEWER },
+      });
+    });
+
+    it('ends as timed out when the host never answers', async () => {
+      const { passAt } = await handedRefresh('handoff-host-gone');
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      spyCompare({ [HANDOFF_HEAD]: UNANSWERED });
+      const ended = await passAt(
+        INDEX_HANDOFF_MAX_WAIT_MS / 60_000,
+        beside(NEWER, '2026-11-22T10:01:00.000Z'),
+      );
+      expect(ended).toMatchObject({ kind: 'threw', error: { reason: 'timed_out' } });
     });
 
     it('reads GitLab’s empty reverse comparison as a newer commit', async () => {

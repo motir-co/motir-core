@@ -26,7 +26,7 @@ import type { CodeGraphRefreshData } from '../types';
 // calls), so coalescing here would only delay the newest push by the window: every
 // event is due the moment it is enqueued, and each run hands off. A run whose handed
 // commit the service superseded or overtook settles on the newer PUBLISHED head
-// (`settledOutcome`'s superseded arm) instead of waiting out its deadline for a
+// (`settledOutcome`'s `other_published` arm) instead of waiting out its deadline for a
 // commit that is never published. Comparing the STAMPED head with the live head
 // covers every push since the last published index, however many runs race, so no
 // run needs an earlier push's payload.
