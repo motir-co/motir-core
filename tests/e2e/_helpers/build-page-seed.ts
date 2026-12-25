@@ -11,8 +11,8 @@ export { giveAppAddress };
 //
 //  - `seedBuildPage` is the state a spec starts from when it does not drive a launch: a
 //    build-directly project with its build record, its job and an ordered set of stage events.
-//  - `giveAppAddress` puts a built repository online as far as Motir's own records go. A
-//    launch creates no hosted application, so the walk does it after the build succeeds.
+//  - `giveAppAddress` answers the address of a built repository's app, creating Motir's own
+//    record of it for a seed. A build that succeeds in a lane has one from its own deploy.
 //  - `AppDocument` stands in for the running app. No app is reachable from a test lane, so
 //    what it proves is the page's frame and its states, never a deployed app.
 

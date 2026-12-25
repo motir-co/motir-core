@@ -53,13 +53,13 @@ import {
   postJobReport,
   postSucceededResult,
 } from './_helpers/generation-job-boundary';
-import { AppDocument, APP_DOCUMENT_HEADING, giveAppAddress } from './_helpers/build-page-seed';
+import { AppDocument, APP_DOCUMENT_HEADING } from './_helpers/build-page-seed';
+import { deployReaches, giveManifest, servingApp } from './_helpers/direct-deploy';
 import { E2E_EDGE_CONTRACT_TOKEN } from './_helpers/edge-contract-token';
 import { previewHostingFake, resetPreviewHosting } from './_helpers/preview-hosting';
 import { holdScheduledJob } from './_helpers/scheduled-job-hold';
 import {
   backdateExpiry,
-  seedLiveApplication,
   seedLiveInScopeRecords,
   seedOrganizationRepository,
 } from '../fixtures/hosting/buildDirectlyExpiryLimits';
@@ -190,7 +190,9 @@ async function launch(page: Page, account: Account): Promise<Build> {
 }
 
 /** The container posts how the build ended and exits; the worker settles the job. */
-async function endBuild(page: Page, jobId: string, outcome: 'succeeded' | 'failed') {
+async function endBuild(page: Page, build: Build, outcome: 'succeeded' | 'failed') {
+  const { jobId } = build;
+  await giveManifest(build.repositoryId);
   await expect.poll(() => fakeContainerForJob(jobId) !== undefined, { timeout: 60_000 }).toBe(true);
   const status =
     outcome === 'succeeded'
@@ -215,40 +217,17 @@ async function endBuild(page: Page, jobId: string, outcome: 'succeeded' | 'faile
 
 // ── The running app ─────────────────────────────────────────────────────────
 
-/** Put the built app online: a live release at its address, open to everyone. */
-async function putOnline(build: Build) {
-  const address = await giveAppAddress(build.repositoryId);
-  const repository = await adminDb.projectRepo.findUniqueOrThrow({
-    where: { id: build.repositoryId },
+/** The app the finished build put online by itself. Who may open a new app is MOTIR-9817's;
+ *  this walk opens it to everyone, so its address answers with the app until it expires. */
+async function online(build: Build) {
+  await deployReaches(build.repositoryId, 'online');
+  await adminDb.hostedApplication.update({
+    where: { projectRepositoryId: build.repositoryId },
+    data: { access: 'public' },
   });
-  const { slug, target } = await adminDb.hostedApplication.findUniqueOrThrow({
-    where: { projectRepositoryId: repository.id },
-  });
-  const port = previewHostingFake(target);
-  const environment = { kind: 'production' as const };
-  const { appRef } = await port.ensureApp({ repositoryId: repository.id, environment });
-  await port.deploy({
-    appRef,
-    environment,
-    artifact: { kind: 'image', ref: `registry.fly.io/${appRef}:${'a'.repeat(40)}` },
-    runtime: {
-      port: 3000,
-      healthCheck: { path: '/api/health' },
-      startCommand: 'node server.js',
-      database: { kind: 'none' },
-      requires: { websockets: false, backgroundWork: false },
-    },
-    env: [],
-    idle: { mode: 'always_on' },
-  });
-  port.setHealth(appRef, 'healthy');
-  const application = await seedLiveApplication({
-    repository,
-    slug,
-    address,
-    productionAppName: appRef,
-  });
-  return { address, application, appRef, target };
+  const application = await servingApp(build.repositoryId);
+  const { address, target, productionAppName } = application;
+  return { address, application, appRef: productionAppName!, target };
 }
 
 const isRunning = ({ target, appRef }: { target: HostedApplication['target']; appRef: string }) =>
@@ -406,7 +385,7 @@ test('a free account’s app is taken down at its expiry, and the live-app cap r
   const email = 'expiry-walk@example.com';
   const account = await signUpAs(page, email);
   let build!: Build;
-  let online!: Awaited<ReturnType<typeof putOnline>>;
+  let running!: Awaited<ReturnType<typeof online>>;
 
   await chapter('A free account builds an app directly, and it gets one lifetime', async () => {
     build = await launch(page, account);
@@ -421,19 +400,19 @@ test('a free account’s app is taken down at its expiry, and the live-app cap r
   });
 
   await chapter('The running app is the page’s only content, with no expiry on it', async () => {
-    await endBuild(page, build.jobId, 'succeeded');
-    online = await putOnline(build);
-    await AppDocument.at(page.context(), online.address);
+    await endBuild(page, build, 'succeeded');
+    running = await online(build);
+    await AppDocument.at(page.context(), running.address);
     await main(page).getByRole('link', { name: en.apps.progress.openApp }).click();
     await page.waitForURL((url) => url.pathname === builtAppPageHref(build.recordId));
-    const frame = main(page).getByTitle(online.address).contentFrame();
+    const frame = main(page).getByTitle(running.address).contentFrame();
     await expect(frame.getByRole('heading', { name: APP_DOCUMENT_HEADING })).toBeVisible();
     const { addressLabel, reload, openInNewTab } = en.apps.appPage;
     await expect
       .poll(async () => (await main(page).innerText()).split(/\s+/).filter(Boolean).join(' '))
-      .toBe([addressLabel, online.address, reload, openInNewTab].join(' '));
+      .toBe([addressLabel, running.address, reload, openInNewTab].join(' '));
     await expect(main(page).getByRole('heading')).toHaveCount(0);
-    await expectAnswersApp(request, online.address, online.application.id);
+    await expectAnswersApp(request, running.address, running.application.id);
     await beat();
   });
 
@@ -442,13 +421,13 @@ test('a free account’s app is taken down at its expiry, and the live-app cap r
     await backdateExpiry(build.recordId);
     await sweep();
     await expectReleased(build);
-    expect(isRunning(online)).toBe(false);
+    expect(isRunning(running)).toBe(false);
     // What the organisation brought is not the build's to touch.
     expect(await adminDb.projectRepo.findUniqueOrThrow({ where: { id: brought.id } })).toEqual(
       brought,
     );
     const days = FREE.lifetimeMs / HOUR_MS / 24;
-    await page.goto(await expectAnswersGone(request, online.address));
+    await page.goto(await expectAnswersGone(request, running.address));
     await expectExpiredPage(page, en, `${days} days`);
     await beat();
     await setReaderLanguage(page, email, 'zh');
@@ -541,15 +520,15 @@ test('a paying account’s app has no expiry, and a sweep leaves it alone', asyn
   });
 
   await chapter('After a sweep the app is as it was', async () => {
-    await endBuild(page, build.jobId, 'succeeded');
-    const online = await putOnline(build);
+    await endBuild(page, build, 'succeeded');
+    const running = await online(build);
     const before = await rowsOf(build);
     await sweep();
     expect(await rowsOf(build)).toEqual(before);
     expect(revokes()).toEqual([]);
     expect(readGithubArchiveJournal()).toEqual([]);
-    expect(isRunning(online)).toBe(true);
-    await expectAnswersApp(request, online.address, online.application.id);
+    expect(isRunning(running)).toBe(true);
+    await expectAnswersApp(request, running.address, running.application.id);
     await expect(main(page).getByRole('link', { name: en.apps.progress.openApp })).toBeVisible();
     await beat();
   });
@@ -565,7 +544,7 @@ test('a failed build is released at its expiry too, with no key left behind', as
 
   await chapter('A free account’s build fails', async () => {
     build = await launch(page, account);
-    await endBuild(page, build.jobId, 'failed');
+    await endBuild(page, build, 'failed');
     const { generationFailed } = en.apps.stopped;
     await expect(
       main(page).getByRole('heading', { level: 1, name: generationFailed }),
@@ -590,12 +569,12 @@ test('an account that starts paying keeps its app past the expiry', async ({
 }) => {
   const account = await signUpAs(page, 'expiry-upgraded@example.com');
   let build!: Build;
-  let online!: Awaited<ReturnType<typeof putOnline>>;
+  let running!: Awaited<ReturnType<typeof online>>;
 
   await chapter('A free account’s app is online and will expire', async () => {
     build = await launch(page, account);
-    await endBuild(page, build.jobId, 'succeeded');
-    online = await putOnline(build);
+    await endBuild(page, build, 'succeeded');
+    running = await online(build);
     expect((await buildDto(build)).expiresAt).not.toBeNull();
     await beat();
   });
@@ -618,8 +597,8 @@ test('an account that starts paying keeps its app past the expiry', async ({
     expect(revokes()).toEqual([]);
     expect(readGithubArchiveJournal()).toEqual([]);
     expect(await buildDto(build)).toMatchObject({ expiresAt: null, expiredAt: null });
-    expect(isRunning(online)).toBe(true);
-    await expectAnswersApp(request, online.address, online.application.id);
+    expect(isRunning(running)).toBe(true);
+    await expectAnswersApp(request, running.address, running.application.id);
     await page.reload();
     await beat();
   });

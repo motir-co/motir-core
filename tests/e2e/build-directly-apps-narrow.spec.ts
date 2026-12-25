@@ -71,12 +71,13 @@ const stages = (page: Page) =>
 
 async function expectStageRowsFit(page: Page) {
   const rows = stages(page).getByRole('listitem');
-  await expect(rows).toHaveCount(GENERATION_STAGES.length);
+  await expect(rows).toHaveCount(GENERATION_STAGES.length + 1);
   for (const [i, stage] of GENERATION_STAGES.entries()) {
     const sentence = rows.nth(i).getByText(copy.progress.stage[stage], { exact: true });
     await expectFitsAcross(rows.nth(i), `the ${stage} row`);
     await expectFitsAcross(sentence, `the ${stage} sentence`);
   }
+  await expectFitsAcross(rows.last().getByText(copy.deploy.stage), 'the deploy row');
 }
 
 test('the progress view fits a phone while a build runs', async ({ page }) => {
