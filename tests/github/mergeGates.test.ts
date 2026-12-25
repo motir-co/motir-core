@@ -40,6 +40,7 @@ import { raisePullRequestApprovalGate } from '@/lib/services/pullRequestApproval
 import { resolveRunTargetFor } from '@/lib/services/runTarget';
 import { reconcileGatesFor } from '@/lib/services/gateSetFor';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
+import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
 import { workspaceMembershipRepository } from '@/lib/repositories/workspaceMembershipRepository';
 import { _resetInstallationTokenCache } from '@/lib/github/appAuth';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
@@ -1356,6 +1357,108 @@ describe('a push moves an In Review card back to Implemented until the next gree
     expect(await statusOf(item.id)).toBe('in_review');
     expect(await awaitingVersions(item.id)).toEqual(asked);
     expect(moves(item.id)).toEqual([]);
+  });
+
+  // A MERGEABILITY READ CAN LEARN THE NEW HEAD BEFORE THE PUSH'S `synchronize` IS HANDLED
+  // (Bug MOTIR-13478): the re-read after the base branch moves, or the reconcile tick. It
+  // stores the head and, for a clean or uncomputed answer, moves no card. The push then
+  // finds its head already recorded, and it used to be taken for a redelivery.
+  it.each([
+    ['clean', { mergeable: true, mergeableState: 'clean' }],
+    ['uncomputed', { mergeable: null, mergeableState: null }],
+  ] as const)(
+    'a push whose new head a %s mergeability read stored first still moves the card',
+    async (_name, answer) => {
+      const { s, item } = await reviewedWithOneGate(`mg-13478-${_name}@example.com`);
+      await pullRequestMergeabilityService.settleReading(s.workspace.id, await prId(11), {
+        ...answer,
+        headSha: 'sha-a2',
+      });
+      const row = await adminDb.githubPullRequest.findFirstOrThrow({ where: { number: 11 } });
+      expect(row.headSha).toBe('sha-a2');
+      expect(await statusOf(item.id)).toBe('in_review');
+      sent.length = 0;
+
+      await push(item, 11, 'sha-a2');
+
+      expect(await awaitingVersions(item.id)).toEqual([]);
+      expect(await statusOf(item.id)).toBe('implemented');
+      expect(moves(item.id)).toEqual([['in_review', 'implemented']]);
+    },
+  );
+
+  it('and the next green at that head returns it with exactly ONE fresh question', async () => {
+    const { s, item } = await reviewedWithOneGate('mg-13478-green@example.com');
+    await pullRequestMergeabilityService.settleReading(s.workspace.id, await prId(11), {
+      mergeable: true,
+      mergeableState: 'clean',
+      headSha: 'sha-a2',
+    });
+    await push(item, 11, 'sha-a2');
+    expect(await statusOf(item.id)).toBe('implemented');
+
+    await goGreen(s, 11, 'sha-a2');
+
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(await awaitingVersions(item.id)).toEqual(['moooon/acme#11@sha-a2,moooon/acme#12@sha-b']);
+  });
+
+  it('a REDELIVERED push for a head whose checks are RUNNING moves a card still in review', async () => {
+    const { item } = await reviewedWithOneGate('mg-13478-running@example.com');
+    await push(item, 11, 'sha-a2');
+    await ci({ conclusion: null, status: 'in_progress', headSha: 'sha-a2', number: 11 });
+    // Put back by hand, as a person can: CI has still not spoken on these commits.
+    await setStatus(item.id, 'in_review');
+    sent.length = 0;
+
+    await push(item, 11, 'sha-a2');
+
+    expect(await statusOf(item.id)).toBe('implemented');
+    expect(moves(item.id)).toEqual([['in_review', 'implemented']]);
+  });
+
+  it('a REDELIVERED push for a head whose checks went RED moves nothing: CI decided there', async () => {
+    const { item } = await reviewedWithOneGate('mg-13478-red@example.com');
+    await push(item, 11, 'sha-a2');
+    await ci({ conclusion: 'failure', headSha: 'sha-a2', number: 11 });
+    await setStatus(item.id, 'in_review');
+    sent.length = 0;
+
+    await push(item, 11, 'sha-a2');
+
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(moves(item.id)).toEqual([]);
+  });
+
+  it('a recorded head on a pull request CI never reported on moves nothing: no check is owed', async () => {
+    const s = await makeScenario('mg-13478-no-ci@example.com');
+    const item = await cardWithPrs(s, 'No CI', [71]);
+    await setStatus(item.id, 'in_review');
+    await pullRequestMergeabilityService.settleReading(s.workspace.id, await prId(71), {
+      mergeable: true,
+      mergeableState: 'clean',
+      headSha: 'sha-n2',
+    });
+    sent.length = 0;
+
+    await push(item, 71, 'sha-n2');
+
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(moves(item.id)).toEqual([]);
+  });
+
+  it('a recorded head whose row can no longer be read moves nothing', async () => {
+    const { s, item } = await reviewedWithOneGate('mg-13478-gone@example.com');
+    await pullRequestMergeabilityService.settleReading(s.workspace.id, await prId(11), {
+      mergeable: true,
+      mergeableState: 'clean',
+      headSha: 'sha-a2',
+    });
+    vi.spyOn(githubPullRequestRepository, 'findByIdWithInstallation').mockResolvedValue(null);
+
+    await push(item, 11, 'sha-a2');
+
+    expect(await statusOf(item.id)).toBe('in_review');
   });
 
   it.each(['approved', 'done', 'blocked', 'planning', 'in_progress'])(

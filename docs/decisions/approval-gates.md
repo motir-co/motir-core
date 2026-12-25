@@ -4979,13 +4979,28 @@ repositories produce no preview has two paths rather than three, and says so.
 >   head takes each card at `in_review` to Implemented, in the transaction
 >   that withdraws the gates (`githubWebhookService.withdrawGatesOnSynchronize`), and
 >   **whether or not a gate was awaiting**: a decided review and an `auto` project hold
->   none. A redelivery for a head already recorded moves nothing, so a card that has
->   gone green and returned stays there.
+>   none. ~~A redelivery for a head already recorded moves nothing, so a card that has
+>   gone green and returned stays there.~~ _(Corrected by Bug MOTIR-13478, 2026-12-25:
+>   see 1a.)_
+> - **1a — a head already recorded is not always a redelivery (Bug MOTIR-13478,
+>   2026-12-25).** A mergeability read stores the head too
+>   (`pullRequestMergeabilityService.settleReading`: the re-read after the base moves,
+>   the reconcile tick) and moves no card for a clean or uncomputed answer. When it is
+>   handled before the push's `synchronize`, that delivery finds its head recorded. So
+>   a `synchronize` moves the card when it moved the stored head **or when CI is
+>   undecided at the stored head** (`isCiUndecidedAtHead`: a check is running there, or
+>   none has reported there on a pull request CI has reported on before). A redelivery
+>   for a head CI has decided, green or red, moves nothing, so a card that has gone
+>   green and returned stays there. A pull request CI has never reported on has no
+>   check owed, so a recorded head moves nothing there.
 > - **2 — a set whose checks are running moves it too, whatever the event was.** The
->   SEVENTH AMENDMENT's narrowing to a just-retired question is struck. This covers a new
->   head first learned from a check row, before its `synchronize` arrives. A check
->   running on a member that is no longer open still moves only a card whose question it
->   retired.
+>   SEVENTH AMENDMENT's narrowing to a just-retired question is struck. ~~This covers a
+>   new head first learned from a check row, before its `synchronize` arrives.~~
+>   _(Corrected by Bug MOTIR-13478: that holds only while NO head is stored on the
+>   pull request. With one stored, `prCiStateAtHead` reads the rows at the stored head,
+>   so a check running at a newer commit moves nothing and the push's `synchronize`
+>   moves the card, by 1 or 1a.)_ A check running on a member that is no longer open
+>   still moves only a card whose question it retired.
 > - **3 — the card and its question move together.** A child with a pull request of its
 >   own keeps its question when only its story's pull request is pushed to
 >   (MOTIR-11695), so it keeps its status too (`cardsJudgedOn`). A child delivered by
@@ -5000,7 +5015,8 @@ repositories produce no preview has two paths rather than three, and says so.
 > One composer, `mergeQueueExitService.holdReviewedCards`, makes the move for a push, a
 > red build, a running set, a conflict and an out-of-date member.
 >
-> **Asserted** — `tests/github/mergeGates.test.ts` (the MOTIR-13431 cases) and
+> **Asserted** — `tests/github/mergeGates.test.ts` (the MOTIR-13431 cases, and the
+> MOTIR-13478 ones for 1a) and
 > `tests/approvalGates/agentReviewGate.test.ts` (§12.4: a push after _Request changes_)
 > and `tests/approvalGates/childSharedPullRequestReaders.test.ts` (a child and its story).
 

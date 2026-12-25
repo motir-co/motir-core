@@ -446,11 +446,12 @@ export async function promoteDeliveredCardsOnGreen(args: {
       }
     }
 
-    // ⚠️ AND THE CARDS ALREADY IN REVIEW (MOTIR-5515). A card that went green, was
-    // promoted and had a gate withdrawn by a push stays in review — so the green
-    // verdict for its new head is the moment its fresh gate is owed, and the
-    // source filter above would never reach it. Their verdict is judged under
-    // the card's lock, in `reRaiseMergeGates`.
+    // ⚠️ AND THE CARDS ALREADY IN REVIEW (MOTIR-5515). A push moves a card out of review
+    // (MOTIR-13431), so a card still there holds a green set and may hold no gate: one
+    // whose workflow has no Implemented status, one a person put back by hand, one whose
+    // gate was withdrawn for another cause. The green verdict is the moment its gate is
+    // owed, and the source filter above would never reach it. Their verdict is judged
+    // under the card's lock, in `reRaiseMergeGates`.
     const reRaise = set.items
       .filter((item) => REVIEW_STATUSES.includes(item.status))
       .map((item) => item.id);
@@ -513,8 +514,14 @@ export async function withdrawDeliveredCardsOnRed(args: {
  * spoke on these commits, and a running set says it has not. A card whose review was
  * already answered, one in an `auto` project, and one whose question the head move just
  * withdrew all hold no gate for this path to retire, and used to sit In Review for the
- * whole run. It is also what moves a card whose new head was learned from a check before
- * its `synchronize` arrived.
+ * whole run.
+ *
+ * ⚠️ IT MOVES A CARD WHOSE NEW HEAD A CHECK ANNOUNCED FIRST ONLY WHILE NO HEAD IS STORED
+ * (MOTIR-13478). `prCiStateAtHead` reads the rows at the STORED head, so on a row that has
+ * one a check running at a newer commit is not "running at the head" and moves nothing
+ * here; that push's `synchronize` moves the card
+ * (`githubWebhookService.withdrawGatesOnSynchronize`). A row with no stored head falls back
+ * to the newest check row's commit, and there this path is the earlier of the two.
  */
 export async function withdrawDeliveredCardsOnRerun(args: {
   changeRequestId: string;
