@@ -11,6 +11,7 @@ import {
 } from '@/lib/workItems/errors';
 import { approvalGatesService } from '@/lib/services/approvalGatesService';
 import { isPromotionStillWarranted } from '@/lib/services/ciPromotion';
+import type { StoppedPlanWayOnForViewer } from '@/lib/planChange/stoppedPlanWayOn';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import type { PlanHeldByPlanDTO } from '@/lib/dto/plans';
 import type { WorkItemDto } from '@/lib/dto/workItems';
@@ -101,14 +102,36 @@ function approvalPendingResult(
   return toolError(err.code, `${err.message} ${who}`);
 }
 
-/** What a plan holding a card is doing. Keyed by every holding state, so a new one
+/** What finishes a `stopped` plan, in the refusal's words — Resume only where Resume is
+ *  accepted (Bug MOTIR-13462). */
+function stoppedPlanState(wayOn: StoppedPlanWayOnForViewer | null): string {
+  switch (wayOn) {
+    case 'reply':
+      return (
+        'stopped before every card was written — answer or ask again in its planning ' +
+        'conversation to finish it, or decline it to release this card'
+      );
+    case 'starter':
+      return (
+        'stopped before every card was written — only the person who started its planning ' +
+        'conversation can continue it, or decline it to release this card'
+      );
+    case 'discard':
+      return (
+        'stopped before every card was written, and Motir cannot finish it — decline it to ' +
+        'release this card'
+      );
+    default:
+      return 'stopped before every card was written — resume it to finish, or decline it to release this card';
+  }
+}
+
+/** What a plan holding a card is doing. Keyed by every other holding state, so a new one
  *  fails the type check here instead of borrowing another state's sentence. */
-const PLAN_STATE_SENTENCE: Record<PlanHeldByPlanDTO['planStatus'], string> = {
+const PLAN_STATE_SENTENCE: Record<Exclude<PlanHeldByPlanDTO['planStatus'], 'stopped'>, string> = {
   generating: 'is still being written',
   planned: 'is waiting for approval',
   approving: 'is being approved — its approval releases this card when it finishes',
-  stopped:
-    'stopped before every card was written — resume it to finish, or decline it to release this card',
   stale: 'is stale and needs attention before it can be approved',
 };
 
@@ -119,10 +142,11 @@ const PLAN_STATE_SENTENCE: Record<PlanHeldByPlanDTO['planStatus'], string> = {
 function planHeldResult(err: PlanTargetHeldError): CallToolResult {
   const { hold } = err;
   if (hold.kind === 'session') return toolError(err.code, err.message);
-  return toolError(
-    err.code,
-    `${err.message} Plan ${hold.planId} ${PLAN_STATE_SENTENCE[hold.planStatus]}.`,
-  );
+  const state =
+    hold.planStatus === 'stopped'
+      ? stoppedPlanState(hold.stoppedWayOn)
+      : PLAN_STATE_SENTENCE[hold.planStatus];
+  return toolError(err.code, `${err.message} Plan ${hold.planId} ${state}.`);
 }
 
 /** The adapter: resolve project + item + target status, then transition. */

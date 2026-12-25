@@ -17947,6 +17947,9 @@
         "stale": "Questo piano richiede attenzione prima di poter essere approvato.",
         "stopped": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Riprendilo per completarlo."
       },
+      "planStoppedReply": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Rispondi o chiedi di nuovo nella sua conversazione per completarlo, oppure scartalo per liberare questo elemento.",
+      "planStoppedStarter": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Solo la persona che ha avviato la conversazione può continuarlo. Scartalo per liberare questo elemento.",
+      "planStoppedDiscard": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Motir non può completarlo. Scartalo per liberare questo elemento.",
       "reviewPlan": "Rivedi il piano",
       "planHeldOption": "bloccato dal piano",
       "sessionHeld": "In pianificazione in una conversazione — lo stato non può cambiare finché non termina.",

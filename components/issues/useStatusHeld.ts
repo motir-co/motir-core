@@ -76,6 +76,7 @@ function planSignature(plan: PlanHoldDTO | null): string {
         plan.kind,
         plan.planId ?? '',
         plan.planStatus ?? '',
+        (plan.kind === 'plan' && plan.stoppedWayOn) || '',
         plan.sessionId ?? '',
         plan.anchorKey ?? '',
       ].join('\u0000')

@@ -67,6 +67,7 @@ describe('the transitions door refuses a move out of Planning an undecided plan 
       workItemId: item.id,
       planId: plan.id,
       planStatus: 'planned',
+      stoppedWayOn: null,
     });
     expect((await adminDb.workItem.findUniqueOrThrow({ where: { id: item.id } })).status).toBe(
       'planning',

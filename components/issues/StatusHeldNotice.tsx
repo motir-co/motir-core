@@ -232,6 +232,19 @@ export function sessionHolderSentence(
   return t('sessionByUnknown');
 }
 
+/** WHAT the holding plan is doing — the plan line's second sentence, shared with the
+ *  board's footer `title` and its `aria-live` announcement. A `stopped` plan names Resume
+ *  only when Resume is accepted (Bug MOTIR-13462). */
+export function planStateSentence(
+  hold: Pick<PlanHeldByPlanDTO, 'planStatus' | 'stoppedWayOn'>,
+  t: (key: string) => string,
+): string {
+  if (hold.stoppedWayOn === 'reply') return t('planStoppedReply');
+  if (hold.stoppedWayOn === 'starter') return t('planStoppedStarter');
+  if (hold.stoppedWayOn === 'discard') return t('planStoppedDiscard');
+  return t(`planState.${hold.planStatus}`);
+}
+
 /** The mark's door — to the Obsolescence field, never a write. */
 function ClearTheMarkLink({ itemKey, fieldId }: { itemKey: string; fieldId: string }) {
   const routes = useReaderRoutes();
@@ -351,7 +364,7 @@ export function StatusHeldNotice({
           <div className="flex min-w-0 flex-col items-start gap-2">
             <p className="m-0 text-[13px] leading-snug text-(--el-text-strong)">{t('planHeld')}</p>
             <p className="m-0 mt-0.5 text-xs leading-snug text-(--el-text-secondary)">
-              {t(`planState.${plan.planStatus}`)}
+              {planStateSentence(plan, t)}
             </p>
             <ReviewPlanLink plan={plan} />
           </div>

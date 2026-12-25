@@ -138,6 +138,7 @@ describe('StatusHeldNotice — a plan hold', () => {
     workItemId: 'wi_7',
     planId: 'pln_7c3a91',
     planStatus: 'generating',
+    stoppedWayOn: null,
     sessionId: 'pcs_41f8',
     anchorKey: 'PROD-7',
     ...over,
@@ -176,6 +177,31 @@ describe('StatusHeldNotice — a plan hold', () => {
       expect(withApprovalOverlay).not.toHaveBeenCalled();
     },
   );
+
+  // Bug MOTIR-13462 — Resume is refused for some stopped plans.
+  it.each([
+    ['resume', 'This plan stopped before every item was written. Resume it to finish.'],
+    [
+      'reply',
+      'Answer or ask again in its conversation to finish it, or discard it to release this item.',
+    ],
+    [
+      'starter',
+      'Only the person who started its conversation can continue it. Discard it to release this item.',
+    ],
+    ['discard', "Motir can't finish it. Discard it to release this item."],
+  ] as const)('a stopped plan whose way on is %s', (stoppedWayOn, words) => {
+    render(
+      <StatusHeldNotice
+        itemKey="PROD-7"
+        lines={[]}
+        plan={plan({ planStatus: 'stopped', stoppedWayOn })}
+      />,
+    );
+    const text = screen.getByTestId('status-held-notice').textContent ?? '';
+    expect(text).toContain(words);
+    expect(/resume/i.test(text)).toBe(stoppedWayOn === 'resume');
+  });
 
   it('a plan with NO session opens /plans/<id> as an ordinary link — same copy', () => {
     const hold = plan({ planStatus: 'planned', sessionId: null });

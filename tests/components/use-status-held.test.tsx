@@ -147,6 +147,7 @@ describe('useStatusHeld', () => {
     workItemId: 'wi_1',
     planId: 'pln_1',
     planStatus: 'planned',
+    stoppedWayOn: null,
     sessionId: 'pcs_1',
     anchorKey: 'PROD-1',
     ...over,
@@ -185,6 +186,20 @@ describe('useStatusHeld', () => {
     act(() => result.current.onMoved('in_review'));
     expect(result.current.plan).toBeNull();
     expect(result.current.held).toEqual([]);
+  });
+
+  // Bug MOTIR-13462 — the way on can change with nothing else in the hold moving: a closed
+  // conversation can no longer be resumed.
+  it('a newer read whose only change is how a stopped plan is finished replaces the folded plan', () => {
+    const { result, rerender } = renderHook(
+      ({ read }) => useStatusHeld(undefined, withPlanning, 'planning', read),
+      { initialProps: { read: hold({ planStatus: 'stopped', stoppedWayOn: 'resume' }) } },
+    );
+    act(() =>
+      result.current.onPlanHeldRefused(hold({ planStatus: 'stopped', stoppedWayOn: 'resume' })),
+    );
+    rerender({ read: hold({ planStatus: 'stopped', stoppedWayOn: 'discard' }) });
+    expect(result.current.plan).toMatchObject({ stoppedWayOn: 'discard' });
   });
 
   it('the hold drops at READ time once the card is no longer at Planning, whatever moved it', () => {
@@ -419,6 +434,7 @@ describe('useStatusHeld — the mark (MOTIR-6676)', () => {
           workItemId: 'wi_1',
           planId: 'pln_1',
           planStatus: 'planned',
+          stoppedWayOn: null,
           sessionId: 'pcs_1',
           anchorKey: 'PROD-1',
         },

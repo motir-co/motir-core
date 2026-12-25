@@ -44,15 +44,14 @@ import {
   planStalenessService,
   planStatusCanBeStale,
 } from '@/lib/services/planStalenessService';
-import { projectAccessService } from '@/lib/services/projectAccessService';
 import { workflowsService } from '@/lib/services/workflowsService';
 import { resolveWorkItemRefSummaries } from '@/lib/workItems/resolveWorkItemRefs';
 import { parseWorkItemTokenIds } from '@/lib/mentions/workItemRefs';
+import type { StoppedPlanWayOnForViewer } from '@/lib/planChange/stoppedPlanWayOn';
 import {
-  stoppedPlanWayOn,
-  stoppedPlanWayOnForViewer,
-  type StoppedPlanWayOnForViewer,
-} from '@/lib/planChange/stoppedPlanWayOn';
+  readStoppedPlanWayOn,
+  type StoppedPlanFacts,
+} from '@/lib/services/stoppedPlanWayOnService';
 import { planStatusChangeOf } from '@/lib/plans/planStatusRow';
 import { planTargetLockRepository } from '@/lib/repositories/planTargetLockRepository';
 import type { WorkflowStatusDto } from '@/lib/dto/workflows';
@@ -2561,30 +2560,14 @@ async function readPlanGate(
 
 /** What finishes this `stopped` plan, as this reader sees it (Bug MOTIR-13457). */
 async function readStoppedWayOn(
-  plan: {
-    id: string;
-    projectId: string;
-    sessionId: string | null;
-    sourceJobId: string | null;
-    createdAt: Date;
-  },
+  plan: StoppedPlanFacts & { sessionId: string | null },
   ctx: ServiceContext,
   tx: Prisma.TransactionClient,
 ): Promise<StoppedPlanWayOnForViewer> {
   const session = plan.sessionId
     ? await planChangeSessionRepository.findById(plan.sessionId, ctx.workspaceId, tx)
     : null;
-  const wayOn = stoppedPlanWayOn(plan, session);
-  // Who is reading matters only once the conversation has ended.
-  if (!session?.endedAt || wayOn !== 'reply') return wayOn;
-  const startedByViewer = session.createdById === ctx.userId;
-  return stoppedPlanWayOnForViewer(wayOn, {
-    sessionEnded: true,
-    startedByViewer,
-    mayPlan:
-      startedByViewer &&
-      (await projectAccessService.getPermissions(plan.projectId, ctx, tx)).has('ai:plan'),
-  });
+  return readStoppedPlanWayOn(plan, session, ctx.userId, tx);
 }
 
 /** The plan's planning session, as {@link PlanConversationDto} — or null when it has

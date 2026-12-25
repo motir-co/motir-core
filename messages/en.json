@@ -17944,6 +17944,9 @@
         "stale": "This plan needs attention before it can be approved.",
         "stopped": "This plan stopped before every item was written. Resume it to finish."
       },
+      "planStoppedReply": "This plan stopped before every item was written. Answer or ask again in its conversation to finish it, or discard it to release this item.",
+      "planStoppedStarter": "This plan stopped before every item was written. Only the person who started its conversation can continue it. Discard it to release this item.",
+      "planStoppedDiscard": "This plan stopped before every item was written. Motir can't finish it. Discard it to release this item.",
       "reviewPlan": "Review plan",
       "planHeldOption": "held by plan",
       "sessionHeld": "Being planned in a conversation — status can't change until it ends.",
