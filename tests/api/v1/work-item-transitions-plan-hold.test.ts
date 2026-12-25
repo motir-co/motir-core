@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetRateLimitStore } from '@/lib/api/v1/rateLimit';
 import { planTargetHeldSchema } from '@/lib/api/v1/workItems/schema';
+import { UNDECIDED_PLAN_STATUSES } from '@/lib/plans/planHold';
 import { plansService } from '@/lib/services/plansService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { createV1ProjectCaller, type V1ProjectCaller } from '../../fixtures/apiV1Fixtures';
@@ -71,4 +72,44 @@ describe('the transitions door refuses a move out of Planning an undecided plan 
       'planning',
     );
   });
+
+  // Bug MOTIR-13470 — the contract left `approving` out, so a client validating the
+  // refusal rejected a correct one. Driven from the hold rule's own list, so a status
+  // that starts to hold a card fails here until the published schema names it.
+  it.each(UNDECIDED_PLAN_STATUSES)(
+    'the published refusal schema accepts a hold by a plan at `%s`',
+    async (planStatus) => {
+      const item = await workItemsService.createWorkItem(
+        { projectId: caller.fixture.projectId, kind: 'task', title: 'Held' },
+        caller.ctx,
+      );
+      const plan = await plansService.createPlan(
+        caller.fixture.projectId,
+        { title: 'Re-plan' },
+        caller.ctx,
+      );
+      await plansService.addProposals(
+        plan.id,
+        [{ op: 'modify', workItemId: item.id, patch: { descriptionMd: 'Re-scoped.' } }],
+        caller.ctx,
+      );
+      await plansService.markPlanned(plan.id, caller.ctx);
+      await adminDb.plan.update({
+        where: { id: plan.id },
+        data: {
+          status: planStatus,
+          approvingAt: planStatus === 'approving' ? new Date() : null,
+        },
+      });
+
+      const res = await post(item.identifier, caller, 'in_progress');
+
+      expect(res.status).toBe(422);
+      const body = planTargetHeldSchema.parse(await res.json());
+      expect(body.plan).toMatchObject({ kind: 'plan', planId: plan.id, planStatus });
+      expect((await adminDb.workItem.findUniqueOrThrow({ where: { id: item.id } })).status).toBe(
+        'planning',
+      );
+    },
+  );
 });
