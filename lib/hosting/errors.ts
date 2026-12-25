@@ -228,6 +228,21 @@ export class ApplicationNotStoppableError extends Error {
   }
 }
 
+/**
+ * A takeover asked for an application whose directly built app's expiry release has begun
+ * and not finished (MOTIR-13526). The release is taking the application down and cannot be
+ * undone, so the takeover is refused and nothing was written; once the release has finished
+ * the application is no longer `live` and there is nothing left to take. It reaches a person
+ * as the reason a repository takeover was refused, or as an AWS handover step's `lastError`.
+ */
+export class ApplicationReleaseInProgressError extends Error {
+  readonly code = 'APPLICATION_RELEASE_IN_PROGRESS' as const;
+  constructor(readonly applicationId: string) {
+    super(`Application ${applicationId} has expired and is being taken down.`);
+    this.name = 'ApplicationReleaseInProgressError';
+  }
+}
+
 /** The step of a grace-window stop that failed (MOTIR-12135). */
 export type ApplicationStopStep = 'stop_serving' | 'final_export' | 'delete_database' | 'record';
 

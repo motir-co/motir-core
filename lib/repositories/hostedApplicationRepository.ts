@@ -869,6 +869,21 @@ export const hostedApplicationRepository = {
   },
 
   /**
+   * Lock the application's row until `tx` ends and answer the state it holds under that
+   * lock; null when there is no such row. What an expiry release and a takeover both take
+   * before either claims the application (MOTIR-13526).
+   */
+  async lockState(
+    id: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<HostedApplicationState | null> {
+    const rows = await tx.$queryRaw<Array<{ state: HostedApplicationState }>>`
+      SELECT "state" FROM "hosted_application" WHERE "id" = ${id} FOR UPDATE
+    `;
+    return rows[0]?.state ?? null;
+  },
+
+  /**
    * Serialize the rollbacks of ONE application (MOTIR-10035): a
    * transaction-scoped advisory lock, released when `tx` ends. Held across the
    * deploy port's rollback, which the row lock must never be.
