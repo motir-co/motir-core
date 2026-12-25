@@ -384,9 +384,10 @@ describe('a member the card no longer delivers at the approved head is NOT merge
     );
 
     expect(seam).not.toHaveBeenCalled();
-    // The `no_merge_gate` literal no longer names a gate — MOTIR-5615 renames it with the
-    // frame's copy. It means: this card has no pull request to merge at the approved head.
-    expect(result.members[0]).toMatchObject({ outcome: 'no_merge_gate', pullRequestId: null });
+    // ⚠️ AMENDED — MOTIR-13527. A pull request closed without merging is abandoned: it is
+    // not a member of the set the door re-resolves, so there is no member left to report
+    // (before, it answered `no_merge_gate`). The same shape as a delivery row that is gone.
+    expect(result.members).toEqual([]);
     expect((await gateRow(gate.id)).state).toBe('approved');
     expect(await prRow(pr.id)).toMatchObject({ mergeAuthority: null, mergeOutcomeRef: null });
   });

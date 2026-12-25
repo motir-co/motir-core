@@ -542,11 +542,13 @@ describe('resolveGateSet — the FOURTH AMENDMENT: a failure ejection re-asks th
     expect(set.awaited).toEqual([]);
   });
 
-  // ⚠️ CLOSED WITHOUT MERGING STILL BLOCKS — decided, not inherited (MOTIR-5901; the §4
-  // amendment says why). A closed member can be REOPENED or UNLINKED, and both put the
-  // question back; a merged one can do neither. Its commits will never land, so a gate
-  // naming them would ask a person to approve a merge the set cannot finish.
-  it('a member CLOSED WITHOUT MERGING still blocks — it is not settled (MOTIR-5901)', () => {
+  // ⚠️ REVERSED BY MOTIR-13527. MOTIR-5901 decided a member CLOSED WITHOUT MERGING
+  // "still blocks", and this case pinned it. A pull request closed and never merged is
+  // ABANDONED (MOTIR-5004's third outcome): the card's own-set definition
+  // (`ownDeliveries.ts`) leaves it out, so the predicate is never handed one. What stays
+  // true here is the predicate's own rule — an unmerged member that is not a merge
+  // candidate holds the question back, whatever made it so.
+  it('an UNMERGED member that is not a merge candidate holds the question back (MOTIR-5604)', () => {
     const set = resolveGateSet(
       input({
         members: [member(SET), { ...member('moooon/motir-ai#4@bbb2', false), merged: false }],
@@ -742,11 +744,11 @@ describe('resolveGateSet — the ACCEPTANCE question (MOTIR-5789; timing: MOTIR-
       expect(set).toEqual({ awaited: [], primary: null, primariesHeldByReview: false });
     });
 
-    it('a member CLOSED WITHOUT MERGING still holds the question back, however settled the subtree', () => {
-      const closed: GateSetMember = { ...member('moooon/motir-ai#4@bbb2', false), merged: false };
+    it('an UNMERGED member that is not a merge candidate still holds the question back, however settled the subtree', () => {
+      const unready: GateSetMember = { ...member('moooon/motir-ai#4@bbb2', false), merged: false };
       for (const members of [
-        [merged('moooon/motir-core#10@aaa1'), closed],
-        [{ ...closed, merged: undefined }],
+        [merged('moooon/motir-core#10@aaa1'), unready],
+        [{ ...unready, merged: undefined }],
       ]) {
         const set = resolveGateSet(
           input({ currentReceipt: RECEIPT, members, subtreeSettled: true }),
@@ -1124,5 +1126,68 @@ describe('resolveGateSet — a question a re-plan withdrew is not asked over the
       }),
     );
     expect(pushed.awaited.map((g) => g.kind)).toEqual(['pull_request_approval']);
+  });
+});
+
+// AN ABANDONED PULL REQUEST IS NOT A MEMBER (Bug MOTIR-13527; `approval-gates.md` §4,
+// decision 4 AMENDED AGAIN). MOTIR-5004's three outcomes — open is asked about, merged is
+// settled, closed without merging is abandoned — are decided ONCE, in the card's own-set
+// definition (`ownDeliveries.ts`), so every state below is the set the loader hands the
+// predicate after it left the abandoned member out. `abandonedMemberGates.test.ts` walks
+// the same states through the real loader and the real webhooks.
+describe('resolveGateSet — MOTIR-13527: the set an abandoned member leaves behind', () => {
+  const OPEN = 'moooon/motir-core#10@aaa1';
+  const REOPENED = 'moooon/motir-ai#4@bbb2';
+  const RECEIPT = { id: 'ae_1', commitSha: 'c0ffee1' };
+  const settled = (version: string): GateSetMember => ({ ...member(version, false), merged: true });
+  const NOTHING = { awaited: [], primary: null, primariesHeldByReview: false };
+
+  it('one open, green member beside an abandoned one: ONE merge question, naming the open member alone', () => {
+    const set = resolveGateSet(input({ members: [member(OPEN)] }));
+    expect(set.awaited).toEqual([
+      { kind: 'pull_request_approval', subjectId: WORK_ITEM, subjectVersion: OPEN },
+    ]);
+  });
+
+  it('a STORY RUN over the same set, with a current receipt, is asked its acceptance question at that moment', () => {
+    const set = resolveGateSet(input({ currentReceipt: RECEIPT, members: [member(OPEN)] }));
+    expect(set.awaited).toEqual([
+      { kind: 'acceptance_result', subjectId: 'ae_1', subjectVersion: 'c0ffee1' },
+      { kind: 'pull_request_approval', subjectId: WORK_ITEM, subjectVersion: OPEN },
+    ]);
+    expect(set.primary).toBe('acceptance_result');
+  });
+
+  it('a set whose ONLY members were abandoned is an empty set, and asks nothing', () => {
+    expect(resolveGateSet(input({ members: [] }))).toEqual(NOTHING);
+  });
+
+  it('one MERGED member beside an abandoned one asks nothing: there is no merge left to approve', () => {
+    expect(resolveGateSet(input({ members: [settled(OPEN)] }))).toEqual(NOTHING);
+  });
+
+  it('the question names exactly what the press will merge — the abandoned member is in no version', () => {
+    const [gate] = resolveGateSet(input({ members: [member(OPEN)] })).awaited;
+    expect(gate?.subjectVersion).toBe(deliverySetVersion([OPEN]));
+    expect(gate?.subjectVersion).not.toContain(REOPENED);
+  });
+
+  it('REOPENED, the member is back in the set: nothing is asked until it is green, then ONE question over both', () => {
+    const asked: ExistingGate = { state: 'superseded', subjectId: WORK_ITEM, subjectVersion: OPEN };
+    const waiting = resolveGateSet(
+      input({ latestMergeGate: asked, members: [member(OPEN), member(REOPENED, false)] }),
+    );
+    expect(waiting.awaited).toEqual([]);
+
+    const green = resolveGateSet(
+      input({ latestMergeGate: asked, members: [member(OPEN), member(REOPENED)] }),
+    );
+    expect(green.awaited).toEqual([
+      {
+        kind: 'pull_request_approval',
+        subjectId: WORK_ITEM,
+        subjectVersion: deliverySetVersion([OPEN, REOPENED]),
+      },
+    ]);
   });
 });

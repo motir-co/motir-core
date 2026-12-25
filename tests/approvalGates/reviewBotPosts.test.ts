@@ -737,12 +737,14 @@ describe('posting — one review per pull request per verdict record', () => {
 
   it('a closed pull request of the set is skipped', async () => {
     const { s, item } = await deliveredGateOff('closed', 108);
+    sent.length = 0;
+    await reviewVerdictService.submit(s.project.id, item.identifier, input(versionOf(108)), s.ctx);
+    // Closed AFTER the verdict: a pull request closed without merging is abandoned, so a
+    // card whose only pull request is already closed has nothing to review (MOTIR-13527).
     await adminDb.githubPullRequest.updateMany({
       where: { number: 108 },
       data: { state: 'closed' },
     });
-    sent.length = 0;
-    await reviewVerdictService.submit(s.project.id, item.identifier, input(versionOf(108)), s.ctx);
     expect(await reviewBotPostService.postVerdict(postRequest())).toEqual({
       outcome: 'posted',
       posted: 0,
