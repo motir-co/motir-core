@@ -303,6 +303,61 @@ evidence about work that happened; the repository set is a declaration about wor
 that was promised. A card can satisfy either without the other, and collapsing
 them would lose the distinction in the direction that closes a card early.
 
+### AMENDMENT (MOTIR-13530) — a close that releases a held merge is decided as a merge
+
+The order above is entered by a MERGE. A pull request closed without merging maps to
+`todo`, and the sync used to move every card it delivers to `in_progress` on it — the
+work was abandoned — without reading the rest of the card's set. But an abandoned member
+is in no list of the shortfall (MOTIR-5004), so a card with one member merged and held
+at step 3, whose other member is then closed unmerged, has nothing left to wait for and
+no event still to come. It sat at In Progress with its code on the trunk, and the same
+two events in the other order completed it.
+
+**So the close reads the set, and asks whether a merge was being held for it**
+(`mergeHeldForClosedDelivery`): nothing in the set is open, and at least one member
+merged **while the closed pull request was an open member of the card** (its
+`merged_at` is not before the later of the closed member's link and its last reopen,
+`github_pull_request.reopened_at`). That card is decided as the merge
+of its last member would have been: steps 3 and 4, the inherited-container hold
+(MOTIR-11835) and the transition to `done` with every refusal `applyStatusTransition`
+can raise. Every other close still returns the card to `in_progress`. The decision is
+per card: one close can complete one card and abandon another.
+
+**"Merged work and nothing open" is not enough, and the first cut of this amendment got
+that wrong.** It is also true of a card whose pull request merged and completed it, that
+a person then moved back to In Progress, and whose follow-up pull request is closed
+unmerged. No merge ever waited for that follow-up and nothing new shipped; completing
+the card there closes work a person reopened, unblocks what it blocks and can cascade
+Done over children, and a replacement pull request cannot move a card out of Done.
+Closing a card early is the costly direction, so the rule asks for the hold itself.
+
+**"Merged after the link" is not enough either.** The link time never moves, so a pull
+request that was closed when the other one merged, or whose held merge an earlier close
+already released, would satisfy it again on every later close once it is reopened and the
+card has been moved back by hand. The sync therefore stamps `reopened_at` when a row
+closed without merging goes back to open, and a merge older than that reopen never
+waited for this spell of the pull request.
+
+A merge whose time is unknown does not count as held: `merged_at` is null on rows
+mirrored before the column existed and, briefly, between a merge and the capture that
+stamps it. Such a card stays at In Progress, where a person can move it. The comparison
+is between the host's clock (`merged_at`) and Motir's (the link's `created_at`, the
+reopen's `reopened_at`), so events within one clock skew of each other can read either
+way.
+
+Three things differ from a merge, each because there is no merging pull request:
+
+- **The inherited-container hold asks the set.** A merge asks whether the container
+  delivers the merging pull request by inheritance. A close asks whether NONE of the
+  container's merged members is its own.
+- **A hold note names the close.** _"#12 was closed without merging, which leaves every
+  pull request delivering this item merged"_, never _"#12 merged"_. It is posted once per
+  close, read off the row as it stood before the delivery.
+- **Step 3 posts no second note.** A close can meet it only on a member merged off its
+  trunk or onto an unrecorded base, and that member's own merge already said so.
+
+Pinned by `tests/github/changeRequestAbandonedLastMember.test.ts`.
+
 ---
 
 ## What MOTIR-3673's exemption becomes

@@ -148,6 +148,75 @@ export function hasLandedDelivery(members: readonly DeliveryMember[]): boolean {
   return members.some((m) => m.state === 'merged' && reachedTrunk(m));
 }
 
+/** A stored delivery row, in the fields {@link mergeHeldForClosedDelivery} reads. */
+export interface StoredDeliveryTiming {
+  githubPullRequestId: string;
+  /** When the pull request was LINKED to the card. */
+  createdAt: Date;
+  pullRequest: {
+    state: string;
+    merged: boolean;
+    mergedAt: Date | null;
+    /** When it was last reopened after a close without a merge, null if never. */
+    reopenedAt: Date | null;
+  };
+}
+
+/**
+ * Whether a merge was being HELD for the pull request that just closed WITHOUT
+ * merging (Bug MOTIR-13530).
+ *
+ * A merge that finds another member of the card's set still open is held: the card
+ * waits for that member. When the member is then closed unmerged it is abandoned and
+ * in no list (MOTIR-5004), so the held merge has nothing left to wait for and no
+ * event still to come, and the close must be decided as the merge of the last member
+ * would have been. That is true when the set has nothing open and at least one
+ * member that merged WHILE the closed pull request was an OPEN member of the card:
+ * since the later of its link to the card and its last reopen.
+ *
+ * ⚠️ "Merged work and nothing open" alone is NOT the question. It is also true of a
+ * card that merged and completed long ago, was moved back by a person, and whose
+ * follow-up pull request is then abandoned: no merge ever waited for that follow-up,
+ * nothing new shipped, and completing the card would close work a person reopened.
+ * Such a close abandons the work, as does one that leaves nothing merged at all.
+ *
+ * ⚠️ Nor is "merged after the link" the question. The link time never moves, so a
+ * pull request that was CLOSED when the other one merged, or whose held merge was
+ * already released by an earlier close, would satisfy it again on every later close
+ * once it is reopened. The reopen is when it became an open member again, and a
+ * merge older than that never waited for this spell of it.
+ *
+ * A merge whose time is UNKNOWN does not count. `merged_at` is null on rows mirrored
+ * before the column existed and, briefly, between a merge and the capture that stamps
+ * it; a row that does not know when it merged is not evidence that it was held. That
+ * is the withholding direction: the card stays where a person can move it.
+ *
+ * The merge time is the host's (`merged_at`) and the other two are Motir's, as in
+ * `listRepoIdsWithAWatchedMergeWithoutChecks`. Events inside one clock skew of each
+ * other can read either way.
+ *
+ * It says nothing about WHERE the merges landed. {@link deliverySetShortfall}
+ * still holds a card whose merge never reached its trunk.
+ */
+export function mergeHeldForClosedDelivery(
+  rows: readonly StoredDeliveryTiming[],
+  closedPullRequestId: string,
+): boolean {
+  const closed = rows.find((row) => row.githubPullRequestId === closedPullRequestId);
+  if (!closed) return false;
+  if (rows.some((row) => deliveryMemberState(row.pullRequest) === 'open')) return false;
+  const openSince = Math.max(
+    closed.createdAt.getTime(),
+    closed.pullRequest.reopenedAt?.getTime() ?? 0,
+  );
+  return rows.some(
+    (row) =>
+      row.pullRequest.merged &&
+      row.pullRequest.mergedAt !== null &&
+      row.pullRequest.mergedAt.getTime() >= openSince,
+  );
+}
+
 export interface DeliverySetShortfall {
   /** Members still OPEN — work the card is genuinely waiting for. ⚠️ A CLOSED,
    *  unmerged member does NOT belong here (MOTIR-5004): it is abandoned, it
