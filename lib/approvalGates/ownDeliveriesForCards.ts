@@ -1,6 +1,7 @@
 import type { Prisma } from '@/generated/prisma/client';
 import { workItemDeliveryRepository } from '@/lib/repositories/workItemDeliveryRepository';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
+import { isLiveDelivery } from './ownDeliveries';
 
 // THE OWN DELIVERY SET OF MANY CARDS AT ONCE (Bug MOTIR-11695).
 //
@@ -14,16 +15,26 @@ import { workItemRepository } from '@/lib/repositories/workItemRepository';
 // ⚠️ THE SAME RULE ON INHERITANCE (Bug MOTIR-12091): a card's own `inherited` row is not its
 // question, and an ancestor's `inherited` row takes nothing from the card below it — only an
 // EXPLICIT ancestor row is the parent run's branch. See `ownDeliveries.ts`.
+//
+// ⚠️ AND THE SAME RULE ON ABANDONMENT (Bug MOTIR-13527): a pull request closed without
+// merging is not a member of the card's own set, here as there (`isLiveDelivery`).
 
 /**
  * `deliveries` — the delivery rows of any number of cards, each carrying its `workItemId` —
- * WITHOUT the inherited rows and the rows whose pull request an ancestor of that row's card
- * also delivers explicitly. Order is kept. Nothing is read when there is nothing to filter.
+ * WITHOUT the inherited rows, the rows whose pull request was abandoned, and the rows whose
+ * pull request an ancestor of that row's card also delivers explicitly. Order is kept. Nothing is read when there is nothing to filter.
  */
 export async function withoutAncestorDeliveriesForCards<
-  T extends { workItemId: string; githubPullRequestId: string; inherited: boolean },
+  T extends {
+    workItemId: string;
+    githubPullRequestId: string;
+    inherited: boolean;
+    // Nullable in fact, whatever the generated type says: a display read under RLS can
+    // return a row whose pull request the reader cannot see (MOTIR-8215).
+    pullRequest: { state: string; merged: boolean } | null;
+  },
 >(workspaceId: string, deliveries: readonly T[], tx: Prisma.TransactionClient): Promise<T[]> {
-  const explicit = deliveries.filter((delivery) => !delivery.inherited);
+  const explicit = deliveries.filter((delivery) => !delivery.inherited && isLiveDelivery(delivery));
   if (explicit.length === 0) return [];
   const cardIds = [...new Set(explicit.map((delivery) => delivery.workItemId))];
   const pullRequestIds = [...new Set(explicit.map((delivery) => delivery.githubPullRequestId))];

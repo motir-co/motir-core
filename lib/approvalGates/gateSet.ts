@@ -811,8 +811,16 @@ export function resolveGateSet(input: GateSetInput): GateSet {
   // every member, merged ones included.
   //
   // ⚠️ AND AT LEAST ONE MEMBER MUST STILL BE OPEN AND MERGEABLE. A set with nothing left
-  // to land asks nothing — ejection or not. A member CLOSED WITHOUT MERGING is neither,
-  // and still blocks: reopening or unlinking it is what puts the question back.
+  // to land asks nothing — ejection or not.
+  //
+  // ⚠️ A MEMBER CLOSED WITHOUT MERGING IS NOT HANDED IN (Bug MOTIR-13527, reversing
+  // MOTIR-5901's *"still blocks"*). It is ABANDONED — the third outcome the completion gate
+  // has read since MOTIR-5004 — and the card's own set leaves it out before this predicate
+  // sees the members (`ownDeliveries.ts`), so the set version does not name it and the
+  // question is about the members left. Decided there and not here, because every reader
+  // that names the set (the press, the review's subject, a verdict, a dismissal) measures
+  // that same own set. A member that is neither a candidate nor merged still blocks below:
+  // it is open, and red, running, drafted or conflicting.
   const everyMemberMergeable =
     input.members.some((member) => member.isMergeCandidate) &&
     input.members.every((member) => member.isMergeCandidate || member.merged === true);
@@ -862,8 +870,8 @@ export function resolveGateSet(input: GateSetInput): GateSet {
   // run's does: asked once nothing under the story is open. This is the shape
   // `acceptanceResultHandler` already reads (`hasOpenOwnDelivery` false ⇒ the approval is
   // terminal once the subtree is settled), so the question and its press agree. A member
-  // CLOSED WITHOUT MERGING is not merged, so it keeps the story-run branch, where it is not
-  // mergeable either, and still holds the question back.
+  // CLOSED WITHOUT MERGING is abandoned and never among the members (Bug MOTIR-13527), so a
+  // story with one merged and one abandoned pull request is a finished story's here too.
   const acceptanceTimely =
     storyRun && !everyMemberMerged
       ? everyMemberMergeable && input.cardInReview && !mergeRefusedAtVersion && !sentBack

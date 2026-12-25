@@ -8,7 +8,7 @@ import {
   type GateSet,
   type GateSetMember,
 } from '@/lib/approvalGates/gateSet';
-import { withoutAncestorDeliveries } from '@/lib/approvalGates/ownDeliveries';
+import { isLiveDelivery, withoutAncestorDeliveries } from '@/lib/approvalGates/ownDeliveries';
 import { routingTargetId } from '@/lib/approvalGates/routing';
 import { asksTheDecisionQuestion } from '@/lib/approvalGates/decisionDocument';
 import {
@@ -93,8 +93,9 @@ export interface GateSetForResult extends GateSet {
   readonly deliversPullRequests: boolean;
   /**
    * Whether the card has linked pull requests and OWNS NONE of them — a child riding its
-   * parent run's branch (Bug MOTIR-11624), or a card whose every row is an `inherited` copy
-   * of a descendant's link (Bug MOTIR-12091). Such a card owes no merge question, and
+   * parent run's branch (Bug MOTIR-11624), a card whose every row is an `inherited` copy
+   * of a descendant's link (Bug MOTIR-12091), or one whose every pull request was closed
+   * without merging (Bug MOTIR-13527). Such a card owes no merge question, and
    * {@link reconcileGatesFor} withdraws one it still holds as `set_changed`: a story asked
    * over an inherited-only set before MOTIR-12091 loses that question on the next
    * reconcile, the sweep's included, while its child is asked its own.
@@ -177,6 +178,12 @@ export async function gateSetFor(
   // it as well used to be asked the merge question the moment CI promoted it — an Approve
   // that merges the whole story from one child. Every input below reads the card's OWN
   // members only, so such a child is, for the gates, a card that delivers nothing.
+  //
+  // ⚠️ AND AN ABANDONED PULL REQUEST IS NOT A MEMBER (Bug MOTIR-13527). The same own-set
+  // rule leaves out a pull request closed without merging, as the completion gate has since
+  // MOTIR-5004: the question, its version and the settled-subtree read below are about the
+  // members that are open or merged. A card whose every pull request was abandoned
+  // delivers nothing, for the gates.
   const { own: deliveries } = await withoutAncestorDeliveries(item, linkedDeliveries, tx);
 
   const members: GateSetMember[] = [];
@@ -271,8 +278,18 @@ export async function gateSetFor(
   // question has nothing left to land, so the video cannot ride it; the predicate asks it
   // as a finished story's, on this same settled-subtree input. (`every` over an empty set
   // is the subtask-run case above.)
+  //
+  // ⚠️ BUT NOT FOR A STORY WHOSE EVERY PULL REQUEST WAS ABANDONED (Bug MOTIR-13527). Its
+  // own set is empty too, yet it is no subtask run: the code its video shows was closed
+  // without merging, and approving the video would set the story `done` with none of it
+  // landed. Nothing is asked until a pull request is reopened, linked or unlinked.
+  const everyOwnPullRequestAbandoned =
+    deliveries.length === 0 &&
+    linkedDeliveries.some((delivery) => !delivery.inherited && !isLiveDelivery(delivery));
   const subtreeSettled =
-    currentReceipt !== null && deliveries.every((delivery) => delivery.pullRequest.merged === true)
+    currentReceipt !== null &&
+    !everyOwnPullRequestAbandoned &&
+    deliveries.every((delivery) => delivery.pullRequest.merged === true)
       ? (await workItemRepository.findSubtreeMembersForValidity(item.id, item.workspaceId, tx))
           .filter((member) => member.id !== item.id)
           .every((member) =>
