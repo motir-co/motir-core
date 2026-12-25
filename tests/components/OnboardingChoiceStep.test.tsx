@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithIntl } from '../helpers/renderWithIntl';
+import enMessages from '@/messages/en.json';
 import zhMessages from '@/messages/zh.json';
 
 // The choice step (Story MOTIR-8360 / MOTIR-13105): every state the design draws, driven
@@ -154,6 +155,21 @@ describe('OnboardingChoiceStep', () => {
       screen.getByText('Why.');
     },
   );
+
+  it.each([
+    ['en', enMessages],
+    ['zh', zhMessages],
+  ] as const)('Blocked at the live-app cap uses the cap’s own words in %s', (locale, messages) => {
+    const { liveAppCap, noCredit } = messages.onboarding.choice.blocked;
+    renderStep(
+      { recommendation: 'build_directly', blocked: { code: 'live_app_cap', message: 'Why.' } },
+      { locale, messages },
+    );
+    screen.getByText(liveAppCap.heading);
+    screen.getByText(liveAppCap.body);
+    screen.getByText('Why.');
+    expect(screen.queryByText(noCredit.heading)).toBeNull();
+  });
 
   it('renders the zh copy', () => {
     renderStep({ recommendation: 'plan' }, { locale: 'zh', messages: zhMessages });

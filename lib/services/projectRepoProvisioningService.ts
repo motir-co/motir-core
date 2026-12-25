@@ -133,6 +133,14 @@ export interface EstablishSetOptions {
    * attempts nothing — the same honest answer as a set whose rows are all settled.
    */
   rowId?: string;
+  /**
+   * This run makes the repository of an app its builder asked Motir to build DIRECTLY
+   * (MOTIR-13411), so the organisation needs no paid AI plan: the launch's credit gate and
+   * the free row's limits (`lib/hosting/buildDirectlyLimits.ts`) bound it instead
+   * (`docs/decisions/fleet-per-org-pool.md` AMENDMENT 3). Only the launch sets it; no route
+   * or tool may take it from a caller.
+   */
+  directBuild?: boolean;
 }
 
 export interface EstablishSetResult {
@@ -188,7 +196,9 @@ export const projectRepoProvisioningService = {
     // on Motir's fleet, and the fleet is paid-AI-plan only — so an org without a
     // plan gets no repository to run it for. An unreadable plan refuses too: a
     // guessed yes would hand a free fleet to whoever motir-ai cannot see.
-    const organizationId = await assertPaidAiPlan(ctx);
+    const organizationId = options.directBuild
+      ? await organizationOf(ctx)
+      : await assertPaidAiPlan(ctx);
 
     // THE TENANT'S GITHUB ORG, BEFORE THE GROUP AND THE VARIABLE (MOTIR-8966 ·
     // `docs/decisions/fleet-per-org-pool.md` AMENDMENT 1). An organisation's first
@@ -359,12 +369,23 @@ async function completeInitCardsQuietly(
   }
 }
 
+function readWorkspace(ctx: ServiceContext) {
+  return withWorkspaceContext({ userId: ctx.userId, workspaceId: ctx.workspaceId }, (tx) =>
+    workspaceRepository.findByIdInTx(ctx.workspaceId, tx),
+  );
+}
+
+/** The workspace's organisation id, for a run that needs no plan (a direct build). */
+async function organizationOf(ctx: ServiceContext): Promise<string> {
+  const workspace = await readWorkspace(ctx);
+  /* v8 ignore next -- the caller has already read the project inside this workspace */
+  if (!workspace) throw new AiPlanUnknownError(PLAN_UNKNOWN_ESTABLISH_MESSAGE);
+  return workspace.organizationId;
+}
+
 /** The workspace's organisation id, once its paid AI plan is confirmed. */
 async function assertPaidAiPlan(ctx: ServiceContext): Promise<string> {
-  const workspace = await withWorkspaceContext(
-    { userId: ctx.userId, workspaceId: ctx.workspaceId },
-    (tx) => workspaceRepository.findByIdInTx(ctx.workspaceId, tx),
-  );
+  const workspace = await readWorkspace(ctx);
   const answer = workspace
     ? await aiPlanGateService.hasPaidAiPlan(workspace.organizationId)
     : ('unknown' as const);

@@ -1034,6 +1034,23 @@ describe('the paid-AI-plan gate at establish', () => {
 
     expect(result.rows[0]).toMatchObject({ rowId, outcome: 'created' });
   });
+
+  it.each([[false], ['unknown' as const]])(
+    'creates the repository of a direct build whatever the plan answers (%s)',
+    async (answer) => {
+      vi.stubEnv('MOTIR_CLOUD', 'true');
+      vi.spyOn(aiPlanGateService, 'hasPaidAiPlan').mockResolvedValue(answer);
+      const fx = await makeWorkItemFixture();
+      const rowId = await addRow(fx, 'web', 'acme-web');
+
+      const result = await projectRepoProvisioningService.establishSet(fx.projectId, fx.ctx, {
+        rowId,
+        directBuild: true,
+      });
+
+      expect(result.rows[0]).toMatchObject({ rowId, outcome: 'created' });
+    },
+  );
 });
 
 // THE TENANT'S ASSIGNED GITHUB ORG (Story MOTIR-8953 · MOTIR-8966). A GitHub that

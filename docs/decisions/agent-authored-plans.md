@@ -3447,7 +3447,8 @@ existing `modify` of card X with patch **E**, and an incoming `modify` of X with
 - **`blockedByAdd` / `blockedByRemove`:** each is the UNION of E's and N's list, de-duplicated. **A ref
   that ends up in BOTH lists cancels to NEITHER.** Add-then-remove of the same edge in one plan means
   "no change to that edge", and a patch that both adds and removes one ref would be ambiguous at
-  approve.
+  approve. **Narrowed by AMENDMENT 31:** a blocker the card ALREADY has does not cancel; the later
+  instruction wins.
 - **`baseRevision`:** the **EARLIER** one is kept, i.e. E's. Drift detection then compares against the
   revision the plan first read the card at. That is the conservative choice: a card that moved between
   the two appends is reported as drifted, never silently absorbed.
@@ -4470,3 +4471,29 @@ mid-check, and declined its plan.
 
 Unchanged: `PLAN_STALLED_AFTER_MS` and the rail, the sweep's cadence, the revision backstop's
 `REVISION_JOB_MAX_AGE_MS`, and motir-ai's lease and reaper.
+
+## AMENDMENT 31 — a merge never cancels a `blocked_by` edge the card already has: the later instruction wins (bug MOTIR-13444, 2026-12-24)
+
+AMENDMENT 18 §2 cancels a ref that ends up in both `blockedByAdd` and `blockedByRemove`, because
+"add-then-remove of the same edge in one plan means no change to that edge". That holds only for an
+edge the plan itself added. Since an edge carries a reason (MOTIR-9827), a planner also ADDS an edge
+the card already has, to state its reason, and approve writes that reason onto the existing link
+(MOTIR-13428). A later remove of that edge is then a real change, and the cancel dropped it: the plan
+held neither entry, the caller was told the write succeeded, and the card went on waiting.
+
+For a `blocked_by` ref the merge finds in both lists:
+
+| the edge                                    | the merged patch                                                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **not on the card** (or a `planItem:` ref)  | neither list, as before                                                                                       |
+| **on the card, the later patch removes it** | `blockedByRemove`, and the reason goes with the add                                                           |
+| **on the card, the later patch adds it**    | `blockedByAdd`, with its reason                                                                               |
+| **on the card, one patch names it in both** | `blockedByRemove`, which is what approve does with that patch unmerged: it applies the adds, then the removes |
+
+- **"On the card" is the committed link at the append**, read in the append's own transaction, under
+  the plan lock. An archived blocker's link counts, because approve would delete it too. The read runs
+  only when a card's `modify`s name one ref in both lists.
+- **The merge stays pure.** `foldAppend` (`lib/plans/mergeModifyPatch.ts`) is handed the committed
+  edges; `contestedBlockers` says which ones it needs.
+- **The `supersedes` pairs still cancel.** They carry no reason, so nothing asks a planner to restate
+  one.

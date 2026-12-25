@@ -193,8 +193,11 @@ const NOT_FOUND_PAGE: EdgePage = {
   ),
 };
 
-/** The page an outcome answers with; `forward` has none. Total over the rest. */
-export function pageFor(outcome: Exclude<EdgeOutcome, { kind: 'forward' }>): EdgePage {
+/** The page an outcome answers with; `forward` and `expired-application` have
+ *  none. Total over the rest. */
+export function pageFor(
+  outcome: Exclude<EdgeOutcome, { kind: 'forward' | 'expired-application' }>,
+): EdgePage {
   switch (outcome.kind) {
     case 'no-application': {
       const s = STRINGS.noApplication;

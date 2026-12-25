@@ -71,8 +71,12 @@ export function ProductionUsage({
           >
             {t('heading')}
           </h2>
+          {/* `suppressHydrationWarning`: Node and the browser carry different
+              locale data for a date RANGE — thin spaces around the dash in one,
+              plain ones in the other — so the two renders of one period differ. */}
           {periodLabel ? (
             <span
+              suppressHydrationWarning
               className="font-sans text-xs text-(--el-text-secondary)"
               data-testid="production-usage-period"
             >

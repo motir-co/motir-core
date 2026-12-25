@@ -1174,7 +1174,7 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     summary:
       'Append proposals to a plan — close it with an empty final batch, or add to one you already closed with `revision: true`; ids come back in order, so the next batch can hang children off them. A `modify` may also mark a FINISHED card outdated or deprecated, with a note and supersedes edges (an `add` names the cards it replaces in `supersedesRefs`), refs as a key, an id or a `planItem:` ref; marking an unfinished card is refused — remove it instead.',
     // Regenerated from a live `tools/list` handshake, never from the source.
-    descriptionFingerprint: '71733ed8eccf',
+    descriptionFingerprint: '953f6e1c8cb1',
   },
   update_plan_item: {
     // AMENDMENT 24 widened the door: on a plan already closed for review it now

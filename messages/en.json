@@ -8229,6 +8229,10 @@
         "exhausted": {
           "heading": "Your budget is used up",
           "body": "Building directly needs budget you don't have left. You can still make a plan."
+        },
+        "liveAppCap": {
+          "heading": "You've reached the limit for building directly",
+          "body": "You already have as many live apps as building directly allows. You can still make a plan."
         }
       }
     },
@@ -8461,7 +8465,9 @@
     "build": {
       "refusal": {
         "noCredit": "Motir did not start the build: your workspace has no credit. Nothing was created.",
-        "exhausted": "Motir did not start the build: your budget is used up. Nothing was created."
+        "exhausted": "Motir did not start the build: your budget is used up. Nothing was created.",
+        "liveAppCap": "Motir did not start the build: you already have as many live apps as building directly allows. Nothing was created.",
+        "expired": "This app has expired. Start again from the idea."
       }
     }
   },
@@ -19985,6 +19991,17 @@
       "title": "We couldn't load this page",
       "body": "Nothing was changed. Try again in a moment.",
       "retry": "Try again"
+    }
+  },
+  "expiredApp": {
+    "metaTitle": "App expired",
+    "heading": "This app has expired",
+    "body": "This app was built on a free account and was kept for {duration}. That time is up, and the app is no longer served at this address.",
+    "startAgain": "Start again from an idea",
+    "choosePlan": "Choose a plan",
+    "duration": {
+      "days": "{n, plural, one {# day} other {# days}}",
+      "hours": "{n, plural, one {# hour} other {# hours}}"
     }
   }
 }

@@ -21,6 +21,7 @@ export type ProjectRepoStateDto =
   | 'proposed'
   | 'creating'
   | 'created'
+  | 'released'
   | 'connected'
   | 'skipped'
   | 'failed';

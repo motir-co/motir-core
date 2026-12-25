@@ -52,6 +52,7 @@ export const PROJECT_REPO_STATES = [
   'proposed',
   'creating',
   'created',
+  'released',
   'connected',
   'skipped',
   'failed',
@@ -63,6 +64,10 @@ export const PROJECT_REPO_STATES = [
  * `creating`, `skipped` or `failed` row names no checkout that exists, so a work
  * item must never be pinned to one (§5.3's "matches no established row →
  * `targetRepo` stays null" is exactly this set being empty for a role).
+ *
+ * A `released` row is NOT established (MOTIR-13392): its repository is archived and
+ * the app's address no longer serves, so every read that filters on this set leaves
+ * it out for the reason it leaves out `skipped`.
  */
 export const ESTABLISHED_PROJECT_REPO_STATES = [
   'created',
