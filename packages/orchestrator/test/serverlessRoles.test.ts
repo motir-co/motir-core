@@ -20,6 +20,7 @@ import {
   SERVERLESS_EXEC_TRUST_POLICY,
   serverlessDeployPolicy,
   serverlessDeployTrustPolicy,
+  serverlessPushSessionPolicy,
   serverlessExecPolicy,
   SERVERLESS_DEPLOY_TRUST_PRINCIPALS,
   SERVERLESS_ONEOFF_EXEC_POLICY,
@@ -362,6 +363,7 @@ describe('the deploy role grants every action the serverless adapter sends', () 
     await api.stopTask('mh-oneoff', TASK);
     await api.deregisterTaskDefinition(REVISION);
     await api.describeDefaultNetwork();
+    await api.describeImageDigest('mh/repo1/production', 'a');
     await serverlessRegistryLogin({ config, clientFactory: factory });
 
     const scanned = new Set(ADAPTER_ACTIONS.map((a) => a.split(':')[1]));
@@ -562,6 +564,40 @@ describe('the definitions as they stood live on 2026-11-20', () => {
     );
     for (const arn of SERVERLESS_DEPLOY_TRUST_PRINCIPALS) {
       expect(arn).toMatch(/^arn:aws:iam::\d{12}:(role|user)\/[\w+=,.@/-]+$/);
+    }
+  });
+
+  // MOTIR-13493 — the identity a directly built app's image is pushed under is the
+  // caller's configuration: admitted once beside the list, and by nothing else.
+  it('admits a configured push principal to the deploy role alone, once', () => {
+    const push = 'arn:aws:iam::576360162297:role/push';
+    const [deploy, exec, oneOff] = serverlessRoleDefinitions(SCOPE, { pushPrincipalArn: push });
+    expect(deploy.trustPolicy.Statement).toEqual([
+      {
+        Effect: 'Allow',
+        Principal: { AWS: [...SERVERLESS_DEPLOY_TRUST_PRINCIPALS, push] },
+        Action: 'sts:AssumeRole',
+      },
+    ]);
+    expect(deploy.policy).toEqual(DEPLOY);
+    expect(exec.trustPolicy).toBe(SERVERLESS_EXEC_TRUST_POLICY);
+    expect(oneOff.trustPolicy).toBe(SERVERLESS_ONEOFF_EXEC_TRUST_POLICY);
+
+    const [again] = serverlessRoleDefinitions(SCOPE, { pushPrincipalArn: MANAGEMENT });
+    expect(again.trustPolicy).toEqual(serverlessDeployTrustPolicy());
+  });
+
+  it('narrows a push session to the login and one repository, inside the role policy', () => {
+    const session = serverlessPushSessionPolicy(SCOPE, 'mh/repo1/production');
+    const one = `arn:aws:ecr:${REGION}:${ACCOUNT}:repository/mh/repo1/production`;
+    expect(session.Statement.map((s) => s.Resource)).toEqual(['*', one]);
+    for (const statement of session.Statement) {
+      for (const action of [statement.Action].flat() as string[]) {
+        expect(allowedBy(DEPLOY, action, one), action).not.toEqual([]);
+        expect(allowedBy(session, action, one.replace('repo1', 'repo2'))).toEqual(
+          action === 'ecr:GetAuthorizationToken' ? ['Login'] : [],
+        );
+      }
     }
   });
 

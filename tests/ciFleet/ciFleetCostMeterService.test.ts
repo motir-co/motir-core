@@ -590,6 +590,7 @@ describe('the WORKLOAD axis — three lines in one shared fleet org (MOTIR-1995)
     expect(FLEET_WORKLOAD_KINDS.map((kind) => containerWorkloadFor(kind)).sort()).toEqual([
       'agent',
       'ci',
+      'image_build',
       'instance',
     ]);
     for (const kind of FLEET_WORKLOAD_KINDS) {

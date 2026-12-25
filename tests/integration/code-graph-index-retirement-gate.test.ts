@@ -131,6 +131,8 @@ const MIGRATIONS_DIR = path.join(process.cwd(), 'prisma/migrations');
 /** The two migrations of this story, found by name: the sibling cards created them. */
 const REHOME_MIGRATION = migrationNamed('_merged_host_account_rehome');
 const RETIRE_MIGRATION = migrationNamed('_retire_code_graph_index_fleet_kind');
+// An app image build (MOTIR-13493) runs on the process-wide fleet only: it has no
+// account pool, so no account, quota or growth row ever names it.
 const LIVE_KINDS = ['ci_runner', 'hosted_agent', 'agent_instance'] as const;
 
 function migrationNamed(suffix: string): string {
@@ -993,6 +995,6 @@ describe('the re-home and the retirement migrations, in order, over a pre-story 
         }),
       ).resolves.toMatchObject({ fleetKind: kind });
     }
-    expect([...FLEET_WORKLOAD_KINDS].sort()).toEqual([...LIVE_KINDS].sort());
+    expect([...FLEET_WORKLOAD_KINDS].sort()).toEqual([...LIVE_KINDS, 'direct_build_image'].sort());
   });
 });

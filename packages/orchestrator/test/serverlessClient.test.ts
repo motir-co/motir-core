@@ -20,6 +20,7 @@ import {
   OrchestratorNotConfiguredError,
   createServerlessHostingDeployPort,
   serverlessHostingConfig,
+  serverlessImageDigest,
   signFunctionUrlRequest,
   type ServerlessSdkClientFactory,
 } from '../src/index';
@@ -125,6 +126,70 @@ describe('the serverless client module', () => {
     expect(await provider()).toBe(first);
     clock += 3_590_000;
     expect((await provider()).accessKeyId).toBe('ASIASIM4');
+  });
+
+  // MOTIR-13493 — production holds no key: the management role is assumed from the
+  // workload's own identity, and a login handed on is narrowed on the scoped role.
+  it('assumes a management role with no key from the default chain, narrowing only the scoped role', async () => {
+    const assumed: Array<{ role: string; policy?: string; key?: string }> = [];
+    const factory: ServerlessSdkClientFactory = (_service, options) => ({
+      async send(command) {
+        const input = (command as { input: { RoleArn: string; Policy?: string } }).input;
+        const as = options.credentials as { accessKeyId: string } | undefined;
+        assumed.push({ role: input.RoleArn, policy: input.Policy, key: as?.accessKeyId });
+        return {
+          Credentials: {
+            AccessKeyId: `ASIA${assumed.length}`,
+            SecretAccessKey: 's',
+            SessionToken: 't',
+          },
+        };
+      },
+    });
+    const sessionPolicy = { Version: '2012-10-17' as const, Statement: [] };
+    await serverlessCredentialProvider(CONFIG, {
+      clientFactory: factory,
+      sourceCredentials: { roleArn: 'arn:aws:iam::576360162297:role/motir-pool-access' },
+      sessionPolicy,
+    })();
+    expect(assumed).toEqual([
+      {
+        role: 'arn:aws:iam::576360162297:role/motir-pool-access',
+        policy: undefined,
+        key: undefined,
+      },
+      { role: ROLE, policy: JSON.stringify(sessionPolicy), key: 'ASIA1' },
+    ]);
+  });
+
+  it('reads the digest at a tag, and null where the registry holds no image', async () => {
+    const asked: unknown[] = [];
+    const digest = (answer: () => unknown) =>
+      serverlessImageDigest(`${SIM_ACCOUNT}.dkr.ecr.${SIM_REGION}.amazonaws.com/mh/r1/x`, 'abc', {
+        config: { ...CONFIG, accountId: SIM_ACCOUNT, appPrefix: 'mh-' },
+        clientFactory: () => ({
+          async send(command) {
+            asked.push((command as { input: unknown }).input);
+            return answer();
+          },
+        }),
+      });
+    const refuse = (name: string) => () => {
+      throw Object.assign(new Error('x'), { name });
+    };
+    expect(await digest(() => ({ imageDetails: [{ imageDigest: 'sha256:1' }] }))).toBe('sha256:1');
+    expect(asked[0]).toEqual({ repositoryName: 'mh/r1/x', imageIds: [{ imageTag: 'abc' }] });
+    expect(await digest(() => ({}))).toBeNull();
+    expect(await digest(refuse('ImageNotFoundException'))).toBeNull();
+    expect(await digest(refuse('RepositoryNotFoundException'))).toBeNull();
+    await expect(digest(refuse('AccessDeniedException'))).rejects.toThrow(OrchestratorApiError);
+  });
+
+  it('reads the digest under the configured role when it is given no configuration', async () => {
+    vi.stubEnv('MOTIR_HOSTING_AWS_SERVERLESS_ROLE_ARN', '');
+    await expect(serverlessImageDigest('mh/r1/x', 'abc')).rejects.toThrow(
+      OrchestratorNotConfiguredError,
+    );
   });
 
   it('assumes the role with the bare key, or the default chain, and keeps a session with no expiry', async () => {

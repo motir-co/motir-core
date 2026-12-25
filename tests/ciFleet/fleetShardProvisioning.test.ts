@@ -326,8 +326,12 @@ describe('add-shard, first run', () => {
   });
 });
 
+/** Every kind an account may hold: an app image build runs on the process-wide
+ *  fleet only (MOTIR-13493). */
+const ACCOUNT_KINDS = FLEET_WORKLOAD_KINDS.filter((kind) => kind !== 'direct_build_image');
+
 describe('a primary is judged against its own kind’s target (MOTIR-10218)', () => {
-  it.each(FLEET_WORKLOAD_KINDS)(
+  it.each(ACCOUNT_KINDS)(
     '%s: at its kind’s target the quota is met and the row goes active',
     async (kind) => {
       const target = poolAccountRaiseTargetVcpu(kind);
@@ -347,7 +351,7 @@ describe('a primary is judged against its own kind’s target (MOTIR-10218)', ()
     },
   );
 
-  it.each(FLEET_WORKLOAD_KINDS)(
+  it.each(ACCOUNT_KINDS)(
     '%s: one vCPU under its kind’s target stays provisioning, and the step names that target',
     async (kind) => {
       const target = poolAccountRaiseTargetVcpu(kind);

@@ -9,7 +9,12 @@ import {
   DescribeSubnetsCommand,
   EC2Client,
 } from '@aws-sdk/client-ec2';
-import { CreateRepositoryCommand, DeleteRepositoryCommand, ECRClient } from '@aws-sdk/client-ecr';
+import {
+  CreateRepositoryCommand,
+  DeleteRepositoryCommand,
+  DescribeImagesCommand,
+  ECRClient,
+} from '@aws-sdk/client-ecr';
 import {
   CreateClusterCommand,
   DeregisterTaskDefinitionCommand,
@@ -46,6 +51,7 @@ import {
 } from '@aws-sdk/client-secrets-manager';
 import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
 import { OrchestratorApiError } from '../../errors';
+import type { AwsPolicyDocument } from '../aws/management';
 import type { ServerlessHostingConfig } from './config';
 import type { LambdaMetricSums } from './usage';
 
@@ -76,13 +82,16 @@ export type ServerlessAwsService =
   | 'ecs'
   | 'ec2';
 
-/** An access key, and optionally a role it first assumes (Motir's management
- *  role, which the scoped role trusts). */
-export interface ServerlessSourceCredentials {
-  readonly accessKeyId: string;
-  readonly secretAccessKey: string;
-  readonly roleArn?: string;
-}
+/** Who assumes the scoped role: an access key, a role assumed first (Motir's
+ *  management role, which the scoped role trusts), or the role assumed with the
+ *  key. A role with no key is assumed from the SDK's default chain. */
+export type ServerlessSourceCredentials =
+  | {
+      readonly accessKeyId: string;
+      readonly secretAccessKey: string;
+      readonly roleArn?: string;
+    }
+  | { readonly accessKeyId?: undefined; readonly roleArn: string };
 
 export interface AwsCredentialIdentity {
   readonly accessKeyId: string;
@@ -107,6 +116,9 @@ export interface ServerlessClientDeps {
   readonly clientFactory?: ServerlessSdkClientFactory;
   /** Who assumes the scoped role; absent means the SDK's default chain. */
   readonly sourceCredentials?: ServerlessSourceCredentials | null;
+  /** Narrows the scoped role's session to this policy, for a credential that is
+   *  handed on: the session holds what BOTH the role and this allow. */
+  readonly sessionPolicy?: AwsPolicyDocument;
   readonly now?: () => Date;
 }
 
@@ -164,6 +176,19 @@ const NOT_FOUND: ReadonlySet<string> = new Set([
   'ProvisionedConcurrencyConfigNotFoundException',
 ]);
 
+/** ECR's answers for a tag, or a whole repository, that is not there. */
+const IMAGE_ABSENT: ReadonlySet<string> = new Set([
+  'ImageNotFoundException',
+  'RepositoryNotFoundException',
+]);
+
+/** `<registry host>/<repository>` → `<repository>`; a bare name is itself. */
+function repositoryNameOf(imageRepository: string): string {
+  const slash = imageRepository.indexOf('/');
+  const host = slash < 0 ? '' : imageRepository.slice(0, slash);
+  return host.includes('.') ? imageRepository.slice(slash + 1) : imageRepository;
+}
+
 const EXISTS = Symbol('exists');
 
 const ROLE_SESSION_NAME = 'motir-hosting-serverless';
@@ -187,6 +212,7 @@ export function serverlessCredentialProvider(
   async function assume(
     roleArn: string,
     credentials: AwsCredentialIdentity | undefined,
+    policy?: AwsPolicyDocument,
   ): Promise<AwsCredentialIdentity> {
     const sts = factory('sts', { region: config.region, ...(credentials ? { credentials } : {}) });
     let response: unknown;
@@ -196,6 +222,7 @@ export function serverlessCredentialProvider(
           RoleArn: roleArn,
           RoleSessionName: ROLE_SESSION_NAME,
           DurationSeconds: ROLE_SESSION_SECONDS,
+          ...(policy ? { Policy: JSON.stringify(policy) } : {}),
         }),
       );
     } catch (err) {
@@ -222,10 +249,12 @@ export function serverlessCredentialProvider(
     if (session && expiresAt - now().getTime() > RENEW_BEFORE_MS) return session;
     let base: AwsCredentialIdentity | undefined;
     if (source) {
-      base = { accessKeyId: source.accessKeyId, secretAccessKey: source.secretAccessKey };
+      if (source.accessKeyId !== undefined) {
+        base = { accessKeyId: source.accessKeyId, secretAccessKey: source.secretAccessKey };
+      }
       if (source.roleArn) base = await assume(source.roleArn, base);
     }
-    session = await assume(config.roleArn, base);
+    session = await assume(config.roleArn, base, deps.sessionPolicy);
     return session;
   };
 }
@@ -325,6 +354,8 @@ export interface OneOffTaskView {
 export interface ServerlessAwsApi {
   ensureRepository(name: string): Promise<void>;
   deleteRepository(name: string): Promise<void>;
+  /** The digest the registry holds at a tag, or null when it holds no image there. */
+  describeImageDigest(imageRepository: string, tag: string): Promise<string | null>;
   /** The function, or null when it does not exist. */
   getFunction(name: string): Promise<LambdaFunctionView | null>;
   createFunction(spec: LambdaFunctionSpec, tags: Record<string, string>): Promise<void>;
@@ -445,6 +476,19 @@ export function createServerlessAwsApi(
         NOT_FOUND,
         undefined,
       );
+    },
+
+    async describeImageDigest(imageRepository, tag) {
+      const response = await sendOr<{ imageDetails?: { imageDigest?: string }[] }, null>(
+        'ecr',
+        new DescribeImagesCommand({
+          repositoryName: repositoryNameOf(imageRepository),
+          imageIds: [{ imageTag: tag }],
+        }),
+        IMAGE_ABSENT,
+        null,
+      );
+      return response?.imageDetails?.[0]?.imageDigest || null;
     },
 
     async getFunction(name) {

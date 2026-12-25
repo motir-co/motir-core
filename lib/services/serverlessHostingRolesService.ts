@@ -21,6 +21,10 @@ import {
 // file only finds the account and the session.
 // Nothing returned carries a credential.
 
+/** The identity that builds and pushes a directly built app's image (MOTIR-13493),
+ *  admitted by the deploy role's trust. Unset adds none. */
+const PUSH_PRINCIPAL_ENV = 'MOTIR_HOSTING_AWS_PUSH_PRINCIPAL_ARN';
+
 export interface ServerlessHostingRolesInput {
   /** Read and report only. */
   readonly dryRun: boolean;
@@ -51,6 +55,7 @@ export const serverlessHostingRolesService = {
         accountId,
         region,
         dryRun: input.dryRun,
+        pushPrincipalArn: process.env[PUSH_PRINCIPAL_ENV]?.trim() || null,
         credentials: {
           accessKeyId: session.accessKeyId,
           secretAccessKey: session.secretAccessKey,

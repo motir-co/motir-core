@@ -285,6 +285,44 @@ export function serverlessDeployTrustPolicy(
   };
 }
 
+/** The listed principals, and the configured push principal once. */
+function deployTrustPrincipals(pushPrincipalArn: string | null | undefined): readonly string[] {
+  if (!pushPrincipalArn) return SERVERLESS_DEPLOY_TRUST_PRINCIPALS;
+  return [...new Set([...SERVERLESS_DEPLOY_TRUST_PRINCIPALS, pushPrincipalArn])];
+}
+
+/**
+ * The SESSION policy of a push credential that leaves this process (MOTIR-13493):
+ * the registry login, and push and read-back on ONE repository. The deploy role's
+ * own policy covers every hosted app's repository, and a session keeps only what
+ * both allow, so a build that leaks its login can reach no other app's images.
+ */
+export function serverlessPushSessionPolicy(
+  scope: ServerlessRoleScope,
+  pushNamespace: string,
+): AwsPolicyDocument {
+  return {
+    Version: '2012-10-17',
+    Statement: [
+      { Sid: 'Login', Effect: 'Allow', Action: 'ecr:GetAuthorizationToken', Resource: '*' },
+      {
+        Sid: 'PushOne',
+        Effect: 'Allow',
+        Action: [
+          'ecr:BatchCheckLayerAvailability',
+          'ecr:BatchGetImage',
+          'ecr:CompleteLayerUpload',
+          'ecr:GetDownloadUrlForLayer',
+          'ecr:InitiateLayerUpload',
+          'ecr:PutImage',
+          'ecr:UploadLayerPart',
+        ],
+        Resource: `arn:aws:ecr:${scope.region}:${scope.accountId}:repository/${pushNamespace}`,
+      },
+    ],
+  };
+}
+
 /** The execution role's inline policy: its own log streams and its overflow
  *  environment secret (`./env`). */
 export function serverlessExecPolicy(scope: ServerlessRoleScope): AwsPolicyDocument {
@@ -357,16 +395,24 @@ export const SERVERLESS_ONEOFF_EXEC_TRUST_POLICY: AwsPolicyDocument = {
   ],
 };
 
+export interface ServerlessRoleDefinitionOptions {
+  /** The identity Motir builds and pushes a directly built app's image from
+   *  (MOTIR-13493), admitted beside {@link SERVERLESS_DEPLOY_TRUST_PRINCIPALS}.
+   *  The caller's configuration names it; this package reads no environment. */
+  readonly pushPrincipalArn?: string | null;
+}
+
 /** Every role's definition, deploy role first. */
 export function serverlessRoleDefinitions(
   scope: ServerlessRoleScope,
+  options: ServerlessRoleDefinitionOptions = {},
 ): [ServerlessRoleDefinition, ServerlessRoleDefinition, ServerlessRoleDefinition] {
   const { accountId, region } = scope;
   return [
     {
       roleName: SERVERLESS_DEPLOY_ROLE,
       policyName: SERVERLESS_DEPLOY_POLICY,
-      trustPolicy: serverlessDeployTrustPolicy(),
+      trustPolicy: serverlessDeployTrustPolicy(deployTrustPrincipals(options.pushPrincipalArn)),
       policy: serverlessDeployPolicy({ accountId, region }),
     },
     {

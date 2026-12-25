@@ -621,3 +621,30 @@ export class GenerationStageSequenceTakenError extends Error {
     this.name = 'GenerationStageSequenceTakenError';
   }
 }
+
+// ── The release image of a directly built app (Story MOTIR-13272 · MOTIR-13493) ──
+
+/** Where a release image build stopped. `container` covers a container that never
+ *  started, ended with no exit code, ran out of time, or failed to build. */
+export type DirectBuildImageStage =
+  | 'repository'
+  | 'namespace'
+  | 'source'
+  | 'credential'
+  | 'container'
+  | 'push'
+  | 'digest';
+
+/** No release image was produced. The detail names no secret: a source link or a
+ *  registry login is never part of it. */
+export class DirectBuildImageFailedError extends Error {
+  readonly code = 'DIRECT_BUILD_IMAGE_FAILED' as const;
+  constructor(
+    readonly stage: DirectBuildImageStage,
+    readonly detail: string,
+    options?: ErrorOptions,
+  ) {
+    super(`The app's image was not built (${stage}): ${detail}`, options);
+    this.name = 'DirectBuildImageFailedError';
+  }
+}

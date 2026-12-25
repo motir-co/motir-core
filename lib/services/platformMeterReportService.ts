@@ -44,6 +44,9 @@ export const METER_REPORT_WORKLOAD: Record<CiContainerWorkload, PlatformMeterWor
   instance: 'agent_instance',
   ci: 'ci',
   index: 'index',
+  // motir-ai's rollup has no line of its own for these: the build of the app an
+  // agent run just wrote is counted with agent compute (MOTIR-13493).
+  image_build: 'agent',
 };
 
 export type ContainerReportOutcome =

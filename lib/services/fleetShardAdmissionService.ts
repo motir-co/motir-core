@@ -110,6 +110,8 @@ export const OWN_ACCOUNT_CAPACITY_DETAIL_BY_KIND: Record<FleetWorkloadKind, stri
     "Your organization's own agent-run capacity is full right now. This run starts when another of your runs finishes.",
   agent_instance:
     "Your organization's own agent-hosting capacity is full right now. This agent starts when one of yours stops.",
+  direct_build_image:
+    "Your organization's own app-build capacity is full right now. This build starts when another of your builds finishes.",
 };
 
 /** Counts one kind's containers in flight on one account. */

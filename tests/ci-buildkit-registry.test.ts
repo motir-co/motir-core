@@ -101,6 +101,7 @@ describe('BuildKit pulls through a mirror, never anonymously from Docker Hub (MO
     expect(existsSync(ACTION_PATH)).toBe(true);
     expect(buildJobs.map((j) => `${j.file}:${j.id}`).sort()).toEqual([
       'aws-deploy.yml:aws-deploy',
+      'direct-build-image.yml:direct-build-image',
       'hosted-agent-image.yml:hosted-agent-image',
       'hosting-edge-image.yml:hosting-edge-image',
       'hosting-guard-image.yml:hosting-guard-image',

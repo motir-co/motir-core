@@ -140,6 +140,8 @@ export const FLEET_WORKLOADS: Record<FleetWorkloadKind, FleetWorkload> = {
   // machine runs (`docs/decisions/agent-instances.md` §6). Its OWN pool
   // (AMENDMENT 2): counted and slotted here, never summed into CI's ceiling.
   agent_instance: slotBackedWorkload('agent_instance', 'agent instances', 'own'),
+  // MOTIR-13493 — the container that builds a directly built app's release image.
+  direct_build_image: slotBackedWorkload('direct_build_image', 'app image builds'),
 };
 
 /** Every registered kind, in a stable order — the iteration order of the
@@ -175,6 +177,7 @@ export const CONTAINER_WORKLOAD_BY_FLEET_KIND: Record<FleetWorkloadKind, CiConta
   // Its OWN line (MOTIR-6872): an instance is not a hosted run, and the guard
   // below this map refuses two kinds collapsing onto one line.
   agent_instance: 'instance',
+  direct_build_image: 'image_build',
 };
 
 /** The cost line a container of this kind is recorded under. A function rather

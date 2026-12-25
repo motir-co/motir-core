@@ -225,6 +225,7 @@ export const PLAN_FIGURE_BY_WORKLOAD: Readonly<Record<FleetWorkloadKind, keyof P
     hosted_agent: 'agentRunsInParallel',
     ci_runner: 'ciBurstCap',
     agent_instance: null,
+    direct_build_image: null,
   });
 
 /** One of a workload, and many — what a `plan_cap` deferral counts. */
@@ -232,6 +233,7 @@ const PLAN_CAP_NOUN: Record<FleetWorkloadKind, readonly [string, string]> = {
   hosted_agent: ['agent run', 'agent runs'],
   ci_runner: ['CI job', 'CI jobs'],
   agent_instance: ['agent', 'agents'],
+  direct_build_image: ['app image build', 'app image builds'],
 };
 
 /**

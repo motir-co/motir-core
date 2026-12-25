@@ -60,6 +60,7 @@ export const FLEET_METADATA_VALUES: Record<FleetWorkloadKind, string> = {
   ci_runner: 'ci-runner',
   hosted_agent: 'hosted-agent',
   agent_instance: 'agent-instance',
+  direct_build_image: 'direct-build-image',
 };
 
 /** Every tag value the fleet answers to — what makes a machine one of OURS,
@@ -106,6 +107,7 @@ const FLEET_MACHINE_NAME_PREFIXES: Record<FleetWorkloadKind, string> = {
   ci_runner: 'motir-runner',
   hosted_agent: 'motir-agent',
   agent_instance: 'motir-instance',
+  direct_build_image: 'motir-image-build',
 };
 
 /** Fly machine names are lower-case alphanumerics and hyphens. */

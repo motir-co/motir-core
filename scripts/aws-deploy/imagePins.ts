@@ -11,7 +11,7 @@
  * is reverting its pull request.
  *
  * A pin's target is a Secrets Manager SECRET, `<prefix>/core/<file name>` — the
- * two GHCR image pins (`PINNED_SECRETS`). The indexer's SSM parameter pin
+ * GHCR image pins (`PINNED_SECRETS`). The indexer's SSM parameter pin
  * (MOTIR-10986) left with the container-based indexer (MOTIR-12044).
  *
  * ⚠️ ONLY THE NAMES IN `PINNED_SECRETS` MAY BE WRITTEN. The deploy role in
@@ -35,7 +35,11 @@ import type { DeployLog } from './migrateRun';
 export const IMAGE_PINS_DIR = 'infra/image-pins';
 
 /** Every secret a pin may write, by its name under `<prefix>/core/`. */
-export const PINNED_SECRETS = ['motir-hosted-agent-image', 'motir-runner-image'] as const;
+export const PINNED_SECRETS = [
+  'motir-direct-build-image',
+  'motir-hosted-agent-image',
+  'motir-runner-image',
+] as const;
 
 export type PinnedSecret = (typeof PINNED_SECRETS)[number];
 
@@ -52,6 +56,10 @@ export const IMAGE_REF_PATTERN =
 
 /** The reference shape each pin file must hold. */
 const PATTERN_OF: Record<PinnedSecret, { pattern: RegExp; shape: string }> = {
+  'motir-direct-build-image': {
+    pattern: IMAGE_REF_PATTERN,
+    shape: 'ghcr.io/<owner>/<name>@sha256:<64 hex>',
+  },
   'motir-hosted-agent-image': {
     pattern: IMAGE_REF_PATTERN,
     shape: 'ghcr.io/<owner>/<name>@sha256:<64 hex>',

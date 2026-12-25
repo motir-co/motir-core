@@ -171,8 +171,8 @@ task start. A failed roll puts the previous value back before it rolls the
 services back, so the tasks the rollback starts read the old image. The
 directory is the only place a pin is written: a release lane opens the pull
 request that changes it, and reverting that pull request rolls it back. The
-pins are `motir-runner-image` (MOTIR-10883) and `motir-hosted-agent-image`
-(MOTIR-10882); the daily health check's `hosted-agent-image-lag` step fails when
+pins are `motir-runner-image` (MOTIR-10883), `motir-hosted-agent-image`
+(MOTIR-10882) and `motir-direct-build-image` (MOTIR-13493); the daily health check's `hosted-agent-image-lag` step fails when
 the hosted-agent pin lags `main`'s newest build.
 
 The deploy role needs motir-infra's `WriteImagePins` statement for this. Until

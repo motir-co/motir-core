@@ -271,6 +271,19 @@ describe('convergeServerlessRoles', () => {
     expect(live.writes).toEqual([]);
   });
 
+  it('admits the push principal it is given to the deploy role (MOTIR-13493)', async () => {
+    const live = liveAccount();
+    const push = 'arn:aws:iam::576360162297:role/push';
+    const [deploy] = await convergeServerlessRoles(
+      { ...INPUT, pushPrincipalArn: push },
+      { iamClientFactory: live.factory },
+    );
+    expect(live.writes).toEqual([
+      { command: 'UpdateAssumeRolePolicy', role: 'motir-hosting-serverless-deploy' },
+    ]);
+    expect(deploy).toMatchObject({ trust: 'changed', policy: 'unchanged' });
+  });
+
   it('refuses a missing role and never creates it', async () => {
     const live = liveAccount();
     live.roles.delete('mh-shared-exec');

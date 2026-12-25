@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerlessIamClientFactory } from '@motir/orchestrator';
 import { serverlessRoleDefinitions } from '@motir/orchestrator';
 import { serverlessHostingRolesService } from '@/lib/services/serverlessHostingRolesService';
@@ -24,6 +24,8 @@ beforeEach(() => {
   out = [];
   err = [];
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 /** An account holding every role as defined, with `drift` applied. */
 function account(
@@ -225,5 +227,18 @@ describe('serverlessHostingRolesService defaults', () => {
     } finally {
       if (saved !== undefined) process.env['AWS_ORG_ADMIN_ROLE_ARN'] = saved;
     }
+  });
+});
+
+// MOTIR-13493 — who may push a directly built app's image is configuration.
+describe('the push principal', () => {
+  it('is admitted to the deploy role when it is configured', async () => {
+    vi.stubEnv(
+      'MOTIR_HOSTING_AWS_PUSH_PRINCIPAL_ARN',
+      ' arn:aws:iam::576360162297:role/motir-pool-access ',
+    );
+    const { writes, deps } = account();
+    await serverlessHostingRolesService.converge({ dryRun: false }, deps);
+    expect(writes).toEqual(['UpdateAssumeRolePolicy motir-hosting-serverless-deploy']);
   });
 });
