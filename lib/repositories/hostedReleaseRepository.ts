@@ -141,8 +141,8 @@ export const hostedReleaseRepository = {
     tx: Prisma.TransactionClient,
   ): Promise<void> {
     await tx.$executeRaw`
-      SELECT set_config('statement_timeout', ${String(statementMs)}, true),
-             set_config('idle_in_transaction_session_timeout', ${String(idleMs)}, true)`;
+      SELECT app_bind_local('statement_timeout', ${String(statementMs)}),
+             app_bind_local('idle_in_transaction_session_timeout', ${String(idleMs)})`;
   },
 
   /**
