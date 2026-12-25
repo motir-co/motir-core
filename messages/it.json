@@ -450,8 +450,10 @@
     "status_stopped": "Interrotto",
     "stoppedHint": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Riprendilo dalla sua conversazione per completarlo, oppure scartalo: nel tuo backlog non cambia nulla.",
     "stoppedHintReply": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Rispondi o chiedi di nuovo nella sua conversazione per completarlo, oppure scartalo: nel tuo backlog non cambia nulla.",
+    "stoppedHintStarter": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Solo la persona che ha avviato la sua conversazione può continuarlo. Puoi scartarlo: nel tuo backlog non cambia nulla.",
     "stoppedHintDiscard": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Motir non può riprenderlo. Puoi scartarlo: nel tuo backlog non cambia nulla.",
     "stoppedBarReply": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Rispondi o chiedi di nuovo nella conversazione per completarlo.",
+    "stoppedBarStarter": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Solo la persona che ha avviato la conversazione può continuarlo.",
     "stoppedBarDiscard": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Motir non può riprenderlo."
   },
   "projectAccess": {

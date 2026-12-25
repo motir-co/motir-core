@@ -44,10 +44,15 @@ import {
   planStalenessService,
   planStatusCanBeStale,
 } from '@/lib/services/planStalenessService';
+import { projectAccessService } from '@/lib/services/projectAccessService';
 import { workflowsService } from '@/lib/services/workflowsService';
 import { resolveWorkItemRefSummaries } from '@/lib/workItems/resolveWorkItemRefs';
 import { parseWorkItemTokenIds } from '@/lib/mentions/workItemRefs';
-import { stoppedPlanWayOn } from '@/lib/planChange/stoppedPlanWayOn';
+import {
+  stoppedPlanWayOn,
+  stoppedPlanWayOnForViewer,
+  type StoppedPlanWayOnForViewer,
+} from '@/lib/planChange/stoppedPlanWayOn';
 import { planStatusChangeOf } from '@/lib/plans/planStatusRow';
 import { planTargetLockRepository } from '@/lib/repositories/planTargetLockRepository';
 import type { WorkflowStatusDto } from '@/lib/dto/workflows';
@@ -1220,15 +1225,7 @@ export const planReviewService = {
       const conversation = await readPlanConversation(planId, tx);
       // Off the row just read, not the DTO above: a Resume landing between the two
       // reads would pair one's status with the other's session.
-      const stoppedWayOn =
-        row?.status === 'stopped'
-          ? stoppedPlanWayOn(
-              row,
-              row.sessionId
-                ? await planChangeSessionRepository.findById(row.sessionId, ctx.workspaceId, tx)
-                : null,
-            )
-          : null;
+      const stoppedWayOn = row?.status === 'stopped' ? await readStoppedWayOn(row, ctx, tx) : null;
       const sessions = await planNarrationRepository.listSessionsByPlan(planId, tx);
       const rows = await planNarrationRepository.listLatestByPlan(
         planId,
@@ -2560,6 +2557,34 @@ async function readPlanGate(
     canDecide: read.canDecide,
     routedToName: read.routedToLabel,
   };
+}
+
+/** What finishes this `stopped` plan, as this reader sees it (Bug MOTIR-13457). */
+async function readStoppedWayOn(
+  plan: {
+    id: string;
+    projectId: string;
+    sessionId: string | null;
+    sourceJobId: string | null;
+    createdAt: Date;
+  },
+  ctx: ServiceContext,
+  tx: Prisma.TransactionClient,
+): Promise<StoppedPlanWayOnForViewer> {
+  const session = plan.sessionId
+    ? await planChangeSessionRepository.findById(plan.sessionId, ctx.workspaceId, tx)
+    : null;
+  const wayOn = stoppedPlanWayOn(plan, session);
+  // Who is reading matters only once the conversation has ended.
+  if (!session?.endedAt || wayOn !== 'reply') return wayOn;
+  const startedByViewer = session.createdById === ctx.userId;
+  return stoppedPlanWayOnForViewer(wayOn, {
+    sessionEnded: true,
+    startedByViewer,
+    mayPlan:
+      startedByViewer &&
+      (await projectAccessService.getPermissions(plan.projectId, ctx, tx)).has('ai:plan'),
+  });
 }
 
 /** The plan's planning session, as {@link PlanConversationDto} — or null when it has

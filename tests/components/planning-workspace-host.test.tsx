@@ -437,6 +437,13 @@ describe('PlanningWorkspaceHost — the proposal is reviewed on the CANVAS', () 
     ],
     ['another thread is open', 's9', null, 'resume', 'Resume it to finish.'],
     ['another thread is open', 's9', {}, 'reply', 'Answer or ask again'],
+    [
+      'another thread is open',
+      's9',
+      null,
+      'starter',
+      'Only the person who started the conversation',
+    ],
     ['the review does not say', 's9', null, undefined, 'Resume it to finish.'],
   ] as const)(
     'a STOPPED plan: %s (session %s) → %s',
@@ -471,6 +478,43 @@ describe('PlanningWorkspaceHost — the proposal is reviewed on the CANVAS', () 
       expect(bar.getAttribute('data-plan-state')).toBe('stopped');
       expect(bar.textContent).toContain(words);
       expect(within(bar).queryByRole('button', { name: /Approve/ })).toBeNull();
+    },
+  );
+
+  // The bar of a `stopped` plan whose conversation ENDED agrees with the composer beside it,
+  // which carries the plan on for its starter alone.
+  it.each([
+    ['its starter', true, false, 'Answer or ask again in the conversation'],
+    ['another member', false, false, 'Only the person who started the conversation'],
+    ['its starter, who may not plan', true, true, "Motir can't resume it."],
+  ] as const)(
+    'a STOPPED plan of an ended conversation, to %s',
+    (_name, startedByViewer, readOnly, words) => {
+      renderHost(
+        { mode: 'replan', from: 'project' },
+        {
+          state: {
+            ...REVIEWING,
+            readOnly,
+            session: {
+              ...IDLE.session!,
+              origin: 'conversation',
+              endedAt: '2026-12-24T10:00:00.000Z',
+              endReason: 'restarted',
+              startedByViewer,
+              pendingPlanId: REVIEWING.review!.id,
+            },
+            review: {
+              ...REVIEWING.review!,
+              status: 'stopped',
+              conversation: { sessionId: 's1', hasTurns: true, targetKeys: [] },
+              stoppedWayOn: 'discard',
+            },
+          },
+        },
+      );
+
+      expect(screen.getByTestId('plan-change-confirm-bar').textContent).toContain(words);
     },
   );
 

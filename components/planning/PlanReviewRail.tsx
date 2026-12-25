@@ -20,7 +20,7 @@ import { PlanDeclineConfirm } from '@/components/planning/PlanDeclineConfirm';
 import { PlanStaleBand } from '@/components/planning/PlanChangeConfirmBar';
 import { PlanReviewNarration } from '@/components/planning/PlanReviewNarration';
 import type { PlanHistoryEventDto, PlanReviewDto } from '@/lib/dto/planReview';
-import type { StoppedPlanWayOn } from '@/lib/planChange/stoppedPlanWayOn';
+import type { StoppedPlanWayOnForViewer } from '@/lib/planChange/stoppedPlanWayOn';
 import type { PlanDecisionReasonDto } from '@/lib/dto/plans';
 import type { PlanStatusDto, StaleReason } from '@/lib/dto/plans';
 import { useReaderRoutes } from '@/lib/visitor/useReaderRoutes';
@@ -125,8 +125,9 @@ export interface PlanReviewRailProps {
 const STOPPED_HINT = {
   resume: 'stoppedHint',
   reply: 'stoppedHintReply',
+  starter: 'stoppedHintStarter',
   discard: 'stoppedHintDiscard',
-} as const satisfies Record<StoppedPlanWayOn, string>;
+} as const satisfies Record<StoppedPlanWayOnForViewer, string>;
 
 export function PlanReviewRail({
   review,

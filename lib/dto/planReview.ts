@@ -24,7 +24,7 @@ import type { EdgeDisposition } from '@/lib/workItems/edgeDisposition';
 import type { ApprovalGateStateDTO, PlanGateHeldDTO } from '@/lib/dto/approvalGate';
 import type { StatusCategoryDto } from '@/lib/dto/workflows';
 import type { PlanItemDraftDto, PlanNarrationReadDto, PlanStepDto } from '@/lib/dto/plans';
-import type { StoppedPlanWayOn } from '@/lib/planChange/stoppedPlanWayOn';
+import type { StoppedPlanWayOnForViewer } from '@/lib/planChange/stoppedPlanWayOn';
 import type { PlanProgressSnapshot } from '@/lib/plans/planProgress';
 import type { HostingChoice } from '@/lib/projectRepos/hostingChoice';
 import type { ExecutorDto, WorkItemDifficultyDto, WorkItemRefMap } from '@/lib/dto/workItems';
@@ -1313,11 +1313,11 @@ export interface PlanReviewDto {
 
   /**
    * WHAT FINISHES A `stopped` PLAN (Bug MOTIR-13457): Resume, a message in its
-   * conversation, or neither — read from its session, because the status alone does not
+   * conversation (the reader's, or only its starter's), or neither — read from its session, because the status alone does not
    * say. Null at every other status. OPTIONAL on the type only so hand-built review
    * fixtures stay valid; `getPlanReview` always sets it, and absent reads as `resume`.
    */
-  stoppedWayOn?: StoppedPlanWayOn | null;
+  stoppedWayOn?: StoppedPlanWayOnForViewer | null;
 
   /**
    * THE PLANNER'S NARRATION (MOTIR-8063) — every planner session's step words

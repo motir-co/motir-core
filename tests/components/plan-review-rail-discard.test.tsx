@@ -119,6 +119,7 @@ describe('the rail of a STOPPED plan says what finishes it (MOTIR-13457)', () =>
     [undefined, 'Resume it from its conversation'],
     ['resume', 'Resume it from its conversation'],
     ['reply', 'Answer or ask again in its conversation'],
+    ['starter', 'Only the person who started its conversation can continue it. You can discard it'],
     ['discard', "Motir can't resume it. You can discard it"],
   ] as const)('way on %s → "%s"', (stoppedWayOn, words) => {
     renderRail({ status: 'stopped', plannedAt: null, stoppedWayOn });
