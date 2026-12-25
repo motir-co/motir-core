@@ -40,7 +40,7 @@ import { hostedReleaseUsageService } from '@/lib/services/hostedReleaseUsageServ
 import { productionUsageMeterService } from '@/lib/services/productionUsageMeterService';
 import { hostedRepositoryAccessService } from '@/lib/services/hostedRepositoryAccessService';
 import { productionDatabaseService } from '@/lib/services/productionDatabaseService';
-import { withSystemContext } from '@/lib/workspaces/context';
+import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
 // PUT ONE COMMIT INTO PRODUCTION (Story MOTIR-9797 · MOTIR-10030). The one entry
 // point for a production release of a Motir repository: a merge (MOTIR-10031), a
@@ -361,6 +361,14 @@ async function deployProductionRelease(
         repositoryId: input.projectRepositoryId,
         environment: { kind: 'production' },
       }),
+    );
+    // Recorded as soon as the app exists: the address forwards to it by this name
+    // and a teardown destroys it by this name. Only the Fly enablement recorded it
+    // before, so an app deployed on another target had an address with no upstream.
+    await inStep(id, 'app', () =>
+      withWorkspaceServiceContext(app.workspaceId, (tx) =>
+        hostedApplicationRepository.setProductionAppName(app.id, appRef, tx),
+      ),
     );
     const artifact = { kind: 'image', ref: input.artifactRef } as const;
 

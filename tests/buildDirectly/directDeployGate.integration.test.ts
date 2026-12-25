@@ -34,6 +34,7 @@ import {
 import { generationJobService } from '@/lib/services/generationJobService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { projectsService } from '@/lib/services/projectsService';
+import { publicAddressesService } from '@/lib/services/publicAddressesService';
 import { workspaceNameClaimService } from '@/lib/services/workspaceNameClaimService';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
@@ -210,6 +211,22 @@ describe('an app that has just been built', () => {
     expect(await shown()).toBeNull();
   });
 
+  it('is what its address forwards to, for the edge alone', async () => {
+    await carry((await request()).id);
+    const { productionAddress, productionAppName } = await application();
+    await adminDb.hostedApplication.updateMany({ data: { access: 'public' } });
+
+    const edge = await publicAddressesService.resolveHost(productionAddress!, {
+      credentialed: true,
+    });
+    expect(edge).toMatchObject({
+      upstream: { origin: expect.stringContaining('https://'), appRef: productionAppName },
+    });
+    expect(await publicAddressesService.resolveHost(productionAddress!)).not.toHaveProperty(
+      'upstream',
+    );
+  });
+
   it('has one deploy per commit, however often and however close together it is asked', async () => {
     const first = await request();
     const again = await Promise.all([request(), request(), request()]);
@@ -235,7 +252,7 @@ describe('a deploy that fails', () => {
       () => ({
         ...DEPS,
         buildAndPushImage: async () => {
-          throw new DirectBuildImageFailedError('build', 'exit 1');
+          throw new DirectBuildImageFailedError('container', 'exit 1');
         },
       }),
     ],
@@ -248,6 +265,15 @@ describe('a deploy that fails', () => {
       },
     ],
   ];
+
+  it('on a first deploy leaves the app the target made named, so a teardown finds it', async () => {
+    serverlessReleaseCommandFake().setNextResult({ exitCode: 1, timedOut: false });
+    expect(await carry((await request()).id)).toMatchObject({ outcome: 'failed' });
+
+    const { currentReleaseId, productionAppName } = await application();
+    expect(currentReleaseId).toBeNull();
+    expect(productionAppName).toEqual(expect.any(String));
+  });
 
   it.each(failing)('because %s keeps the version before it serving', async (_why, code, deps) => {
     await carry((await request()).id);

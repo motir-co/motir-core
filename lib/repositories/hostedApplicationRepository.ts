@@ -321,6 +321,19 @@ export const hostedApplicationRepository = {
     await tx.hostedApplication.update({ where: { id }, data: pointers });
   },
 
+  /** Record the provider app the application runs on. A repeat with the same
+   *  name writes nothing. */
+  async setProductionAppName(
+    id: string,
+    appName: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.hostedApplication.updateMany({
+      where: { id, OR: [{ productionAppName: null }, { productionAppName: { not: appName } }] },
+      data: { productionAppName: appName },
+    });
+  },
+
   /** Record production switched on (MOTIR-10027): the app, when it was first
    *  enabled and when its deploy token was last minted. */
   async markProductionEnabled(
