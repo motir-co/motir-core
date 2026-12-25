@@ -26,7 +26,8 @@ import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces
 // whose expiry has passed, in one fixed order:
 //
 //   1. revoke the app's gateway key, so it can spend nothing more;
-//   2. destroy the running release and mark the application no longer served;
+//   2. destroy the running release, delete its production database, and only then mark the
+//      application no longer served;
 //   3. archive the repository Motir created and mark its row released;
 //   4. mark the build record expired.
 //
@@ -39,6 +40,12 @@ import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces
 //
 // Every step reads the state it acts on, so a release cut off anywhere is finished by the
 // next fire with nothing done twice; the record leaves the due set only at step 4.
+//
+// ⚠️ THE DATABASE IS DELETED AND NO COPY IS KEPT (MOTIR-13409): an expired app is gone, and
+// so is what its visitors entered into it. A takeover is the path that keeps a final export.
+// The delete runs while the application still reads `live`, because that state is the only
+// record that the database is Motir's to delete: an application a takeover handed over reads
+// `handed_over` too, and its database left with it.
 //
 // ⚠️ THE ADDRESS IS KEPT. Nothing here clears `productionAddress` or the slug: the host still
 // resolves to this application, which is how the address can say the app has expired.
@@ -81,24 +88,57 @@ async function readTarget(record: BuildRecordDTO, workspaceId: string): Promise<
   }));
 }
 
-/** Step 2. Only a `live` application is Motir's to destroy: one handed over already may be
- *  running in the organisation's own account. */
+/**
+ * The application as it stands NOW, when it is still Motir's to take down: `live`. A takeover
+ * that holds it answers `in_takeover`; null means there is nothing of Motir's left to act on
+ * (no application, or one handed over already, which may be running in the organisation's own
+ * account with its database).
+ */
+async function readLive(
+  application: HostedApplicationTeardown | null,
+  workspaceId: string,
+): Promise<HostedApplicationTeardown | 'in_takeover' | null> {
+  if (!application) return null;
+  const current = await withWorkspaceServiceContext(workspaceId, (tx) =>
+    hostedApplicationRepository.findTeardownById(application.id, tx),
+  );
+  if (current && TAKEOVER_STATES.includes(current.state)) return 'in_takeover';
+  return current?.state === 'live' ? current : null;
+}
+
+/**
+ * Step 2. Neither provider half can be undone, so each acts on its own fresh read: the
+ * destroy makes several outward calls, and a takeover that takes the application during
+ * them keeps its database for its own final export.
+ *
+ * Each half records what it did before it returns, and the state is written last. A step cut
+ * off anywhere therefore finds the application still `live` on the next fire and resumes at
+ * the half that is left, reaching nothing at the provider twice in effect.
+ */
 async function stopServing(
   application: HostedApplicationTeardown | null,
   workspaceId: string,
   now: Date,
-): Promise<void> {
-  if (application?.state !== 'live') return;
-  await productionTeardownService.removeProductionApp(application, workspaceId);
+): Promise<'done' | 'in_takeover'> {
+  const toDestroy = await readLive(application, workspaceId);
+  if (toDestroy === 'in_takeover') return 'in_takeover';
+  if (!toDestroy) return 'done';
+  await productionTeardownService.removeProductionApp(toDestroy, workspaceId);
+
+  const toDelete = await readLive(toDestroy, workspaceId);
+  if (toDelete === 'in_takeover') return 'in_takeover';
+  if (!toDelete) return 'done';
+  await productionTeardownService.deleteProductionDatabase(toDelete, workspaceId);
   await withWorkspaceServiceContext(workspaceId, (tx) =>
     hostedApplicationRepository.setStateIfIn(
-      application.id,
+      toDelete.id,
       ['live'],
       'handed_over',
       { handedOverAt: now },
       tx,
     ),
   );
+  return 'done';
 }
 
 /** GitHub's own id for the installation a mirror row names (MOTIR-10062). */
@@ -187,7 +227,8 @@ async function releaseOne(due: DueBuildRecord, now: Date = new Date()): Promise<
   }
 
   if (record.gatewayKeyRef !== null) await revokeGatewayAppKey(record.gatewayKeyRef);
-  await stopServing(application, workspaceId, now);
+  // A takeover may take the application at any point from here; the record then stays due.
+  if ((await stopServing(application, workspaceId, now)) === 'in_takeover') return 'in_takeover';
   await archiveRepository(repository, workspaceId);
   const { moved } = await buildRecordService.markExpired(recordId, now, scope);
   return moved ? 'released' : 'not_due';

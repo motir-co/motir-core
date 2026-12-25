@@ -10,7 +10,9 @@ import {
 import { jobDefinitions } from '@/lib/jobs/registry';
 import { SUB_HOURLY_CADENCE } from '@/lib/jobs/schedules';
 import { jobServices } from '@/lib/jobs/services';
+import { getDatabasePort, resetDatabaseFakes } from '@/lib/orchestrator/database';
 import { getHostingDeployPort, resetHostingFakes } from '@/lib/orchestrator/hosting';
+import { hostedApplicationRepository } from '@/lib/repositories/hostedApplicationRepository';
 import { buildDirectlyExpiryService } from '@/lib/services/buildDirectlyExpiryService';
 import { buildRecordService } from '@/lib/services/buildRecordService';
 import { directBuildExpirySweepService } from '@/lib/services/directBuildExpirySweepService';
@@ -19,8 +21,9 @@ import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 
-// THE EXPIRY SWEEP (MOTIR-13397) over the real Postgres. The gateway, GitHub and the hosting
-// provider are the outward seams: the first two are spies, the third the orchestrator's fake.
+// THE EXPIRY SWEEP (MOTIR-13397) over the real Postgres. The gateway, GitHub, the hosting
+// provider and the database provider are the outward seams: the first two are spies, the last
+// two the orchestrator's fakes.
 
 vi.mock('@/lib/jobs/sendEvent', () => ({ sendEvent: vi.fn(async () => undefined) }));
 
@@ -41,6 +44,7 @@ beforeEach(async () => {
   vi.stubEnv('MOTIR_FLEET_ORCHESTRATOR', 'fake');
   vi.stubEnv('GITHUB_FALLBACK_ORG', 'motir-projects');
   resetHostingFakes();
+  resetDatabaseFakes();
   resetOwnedOrgCache();
   f = await makeWorkItemFixture({ name: 'Alpha', identifier: 'ALP' });
   await adminDb.projectMembership.deleteMany({ where: { userId: f.ownerId } });
@@ -61,6 +65,12 @@ beforeEach(async () => {
   vi.spyOn(port, 'destroyApp').mockImplementation(async (input) => {
     calls.push(`destroy:${input.appRef}`);
     return destroy(input);
+  });
+  const databases = getDatabasePort();
+  const deleteDatabase = databases.deleteDatabase.bind(databases);
+  vi.spyOn(databases, 'deleteDatabase').mockImplementation(async (handle) => {
+    calls.push(`database:${handle.databaseRef}`);
+    return deleteDatabase(handle);
   });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -87,6 +97,8 @@ interface SeedOptions {
   expiresAt?: Date | null;
   repository?: boolean;
   outcome?: 'launched' | 'failed';
+  /** Give the application a production database at the provider (MOTIR-13409). */
+  database?: boolean;
 }
 
 async function installation() {
@@ -150,6 +162,13 @@ async function seedApp(o: SeedOptions = {}) {
         },
       });
       applicationId = app.id;
+      if (o.database) {
+        const { handle } = await getDatabasePort().createDatabase({ applicationRef: row.id });
+        await adminDb.hostedApplication.update({
+          where: { id: app.id },
+          data: { databaseProjectId: handle.databaseRef, databaseUrlCiphertext: 'sealed' },
+        });
+      }
     }
   }
   const record = await adminDb.buildRecord.create({
@@ -362,6 +381,160 @@ describe('releasing one app', () => {
       expect(calls).not.toContain(order(app)[1]);
     },
   );
+});
+
+// THE PRODUCTION DATABASE (MOTIR-13409): deleted at expiry, with no copy kept, after the
+// release is destroyed and before the application is marked no longer served.
+describe('the app’s production database', () => {
+  const databaseOf = async (a: App) => (await appOf(a)).databaseProjectId;
+  const atProvider = async () => (await getDatabasePort().list()).map((d) => d.handle.databaseRef);
+  /** The whole order for an app that has a database. */
+  const withDatabase = (a: App, ref: string) => [
+    ...order(a).slice(0, 2),
+    `database:${ref}`,
+    order(a)[2],
+  ];
+
+  async function seedWithDatabase(o: SeedOptions = {}) {
+    const app = await seedApp({ ...o, database: true });
+    const ref = (await databaseOf(app))!;
+    expect(await atProvider()).toEqual([ref]);
+    return { app, ref };
+  }
+
+  async function expectDatabaseGone(a: App) {
+    expect(await atProvider()).toEqual([]);
+    expect(await appOf(a)).toMatchObject({ databaseProjectId: null, databaseUrlCiphertext: null });
+  }
+
+  it('is deleted at the provider and forgotten on the row, after the destroy and once', async () => {
+    const { app, ref } = await seedWithDatabase();
+    expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 1, failed: 0 });
+    expect(calls).toEqual(withDatabase(app, ref));
+    await expectDatabaseGone(app);
+    await expectReleased(app);
+
+    expect(await releaseOne(app.due, NOW)).toBe('not_due');
+    expect(calls).toHaveLength(4);
+  });
+
+  it('is kept, and the app stays live and due, while its delete fails', async () => {
+    const { app, ref } = await seedWithDatabase();
+    vi.mocked(getDatabasePort().deleteDatabase).mockRejectedValueOnce(new Error('cut off'));
+    expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 0, failed: 1 });
+    expect(calls).toEqual(order(app).slice(0, 2));
+    expect(await appOf(app)).toMatchObject({ state: 'live', databaseProjectId: ref });
+    expect(await recordOf(app)).toMatchObject({ expiredAt: null, releaseStartedAt: NOW });
+    expect(await listDue(NOW)).toEqual([app.due]);
+
+    calls = [];
+    expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 1, failed: 0 });
+    // The app is already destroyed; the database step is where the next fire resumes.
+    expect(calls).toEqual([order(app)[0], `database:${ref}`, order(app)[2]]);
+    await expectDatabaseGone(app);
+    await expectReleased(app);
+  });
+
+  it.each([
+    [
+      'the application is marked no longer served',
+      () => vi.spyOn(hostedApplicationRepository, 'setStateIfIn'),
+      [0, 2],
+    ],
+    ['the archive', () => vi.mocked(repoArchive.archiveMotirRepository), [0, 2]],
+    ['the mark', () => vi.spyOn(buildRecordService, 'markExpired'), [0]],
+  ] as const)(
+    'is not deleted twice when the sweep is cut off after it, at %s',
+    async (_name, seam, resumed) => {
+      const { app, ref } = await seedWithDatabase();
+      seam().mockRejectedValueOnce(new Error('cut off'));
+      expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 0, failed: 1 });
+      expect(calls).toContain(`database:${ref}`);
+      await expectDatabaseGone(app);
+      // The record is marked expired only after the database step, never before.
+      expect((await recordOf(app)).expiredAt).toBeNull();
+
+      calls = [];
+      expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 1, failed: 0 });
+      expect(calls).toEqual(resumed.map((step) => order(app)[step]));
+      await expectReleased(app);
+    },
+  );
+
+  it('is asked for again, and is already gone, when the row was not cleared', async () => {
+    const { app, ref } = await seedWithDatabase();
+    vi.spyOn(hostedApplicationRepository, 'clearDatabase').mockRejectedValueOnce(
+      new Error('cut off'),
+    );
+    expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 0, failed: 1 });
+    expect(await atProvider()).toEqual([]);
+    expect(await appOf(app)).toMatchObject({ state: 'live', databaseProjectId: ref });
+
+    expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 1, failed: 0 });
+    await expectDatabaseGone(app);
+    await expectReleased(app);
+  });
+
+  it.each(['grace', 'handing_over'] as const)(
+    'is kept while a takeover holds the app in %s, and after that takeover ends',
+    async (appState) => {
+      const { app, ref } = await seedWithDatabase({ appState });
+      expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 0, failed: 0 });
+      expect(calls).toEqual([]);
+
+      // The takeover finishes: the database left with the organisation's account.
+      await adminDb.hostedApplication.update({
+        where: { id: app.applicationId! },
+        data: { state: 'handed_over', handedOverAccountId: '123456789012' },
+      });
+      expect(await releaseOne(app.due, NOW)).toBe('released');
+      expect(calls).toEqual([order(app)[0], order(app)[2]]);
+      expect(await atProvider()).toEqual([ref]);
+      expect(await databaseOf(app)).toBe(ref);
+    },
+  );
+
+  it.each([
+    ['finishes', 'handed_over', 'released'],
+    ['begins', 'handing_over', 'in_takeover'],
+  ] as const)(
+    'is kept when a takeover %s after the release began',
+    async (_name, movedTo, outcome) => {
+      const { app, ref } = await seedWithDatabase();
+      vi.mocked(appKeyClient.revokeGatewayAppKey).mockImplementationOnce(async (keyId) => {
+        await adminDb.hostedApplication.update({
+          where: { id: app.applicationId! },
+          data: { state: movedTo },
+        });
+        return { keyId, revoked: 1 };
+      });
+      expect(await releaseOne(app.due, NOW)).toBe(outcome);
+      expect(calls.filter((c) => !c.startsWith('archive:'))).toEqual([]);
+      expect(await atProvider()).toEqual([ref]);
+      expect(await appOf(app)).toMatchObject({ state: movedTo, databaseProjectId: ref });
+      expect((await recordOf(app)).expiredAt === null).toBe(outcome === 'in_takeover');
+    },
+  );
+  it('is kept when a takeover begins while the release is being destroyed', async () => {
+    const { app, ref } = await seedWithDatabase();
+    const port = getHostingDeployPort('fly');
+    const destroy = vi.mocked(port.destroyApp).getMockImplementation()!;
+    vi.mocked(port.destroyApp).mockImplementationOnce(async (input) => {
+      await adminDb.hostedApplication.update({
+        where: { id: app.applicationId! },
+        data: { state: 'handing_over' },
+      });
+      return destroy(input);
+    });
+    expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 0, failed: 0 });
+    expect(calls).toEqual(order(app).slice(0, 2));
+    expect(await atProvider()).toEqual([ref]);
+    expect(await appOf(app)).toMatchObject({ state: 'handing_over', databaseProjectId: ref });
+    // Nothing after the destroy ran: the repository is not archived and the record stays due.
+    expect((await rowOf(app)).state).toBe('created');
+    expect((await recordOf(app)).expiredAt).toBeNull();
+    expect(await listDue(NOW)).toEqual([app.due]);
+  });
 });
 
 describe('what there is to take down', () => {
