@@ -9386,7 +9386,7 @@
         "notAuthorised": "No puedes decidir sobre este plan: para aprobarlo o rechazarlo necesitas un permiso que no tienes en este proyecto. No se cambió nada.",
         "refused": "Motir rechazó esta decisión{hasItem, select, yes { sobre el elemento de trabajo propuesto “{item}”} other {}}, así que no se cambió nada; volver a pulsar no servirá por sí solo.",
         "refusalReason": "Motivo indicado: {reason}",
-        "walkIncomplete": "Este plan aún no se puede aprobar: se detuvo antes de que se escribieran todos los elementos. Reanúdalo para escribir el resto. No se cambió nada."
+        "walkIncomplete": "Este plan aún no se puede aprobar: se detuvo antes de que se escribieran todos los elementos. No se cambió nada."
       },
       "answeredFrom": "{count, plural, =0 {Respondido sin citar nada} one {Respondido a partir de # elemento de trabajo} other {Respondido a partir de # elementos de trabajo}}",
       "correctToAsk": "Responder esto en su lugar",

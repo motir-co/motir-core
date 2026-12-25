@@ -121,7 +121,7 @@ export function planDecisionErrorCode(err: unknown, fallback = 'APPROVE_ERROR'):
     return 'stale';
   }
   if (err.code === 'PLAN_NOT_DECIDABLE_YET') return 'notDecidable';
-  // Bug MOTIR-11701: the plan's walk is owed cards — Resume, never Approve.
+  // Bug MOTIR-11701: the plan's walk is owed cards, so it cannot be approved yet.
   if (err.code === 'PLAN_WALK_INCOMPLETE') return 'walkIncomplete';
   return planDecisionRefusalCode(err) ?? fallback;
 }

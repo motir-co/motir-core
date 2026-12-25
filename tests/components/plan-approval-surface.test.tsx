@@ -429,6 +429,14 @@ describe('NOT DECIDABLE YET — a planned plan nobody has been asked about', () 
     expect(within(bar()).getByRole('button', { name: /Approve changes/ })).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('can’t be decided yet');
   });
+
+  it('a plan that stopped part way is refused without naming Resume, which may be refused (Bug MOTIR-13477)', () => {
+    conversation.state = stateWith({ review: review(null), errorCode: 'walkIncomplete' });
+    renderHost();
+    const refusal = screen.getByRole('alert').textContent;
+    expect(refusal).toContain('it stopped before every item was written');
+    expect(refusal).not.toMatch(/resume/i);
+  });
 });
 
 describe('the HAND-OFF before generation (Panel 9)', () => {

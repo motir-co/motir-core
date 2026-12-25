@@ -9386,7 +9386,7 @@
         "notAuthorised": "Non puoi decidere su questo piano: per approvarlo o rifiutarlo serve un permesso che non hai in questo progetto. Non è stato modificato nulla.",
         "refused": "Motir ha rifiutato questa decisione{hasItem, select, yes { sull’elemento di lavoro proposto «{item}»} other {}}, quindi non è stato modificato nulla: premere di nuovo da solo non basta.",
         "refusalReason": "Motivo indicato: {reason}",
-        "walkIncomplete": "Questo piano non può ancora essere approvato: si è interrotto prima che tutti gli elementi fossero scritti. Riprendilo per scrivere il resto. Non è stato modificato nulla."
+        "walkIncomplete": "Questo piano non può ancora essere approvato: si è interrotto prima che tutti gli elementi fossero scritti. Non è stato modificato nulla."
       },
       "answeredFrom": "{count, plural, =0 {Risposta data senza citare nulla} one {Risposta basata su # elemento di lavoro} other {Risposta basata su # elementi di lavoro}}",
       "correctToAsk": "Rispondi invece a questo",

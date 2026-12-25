@@ -9386,7 +9386,7 @@
         "notAuthorised": "Sie können über diesen Plan nicht entscheiden – zum Genehmigen oder Ablehnen fehlt Ihnen in diesem Projekt eine Berechtigung. Es wurde nichts geändert.",
         "refused": "Motir hat diese Entscheidung{hasItem, select, yes { zum vorgeschlagenen Arbeitselement „{item}“} other {}} abgelehnt, daher wurde nichts geändert – erneutes Drücken allein hilft nicht.",
         "refusalReason": "Angegebener Grund: {reason}",
-        "walkIncomplete": "Dieser Plan kann noch nicht genehmigt werden – er wurde angehalten, bevor alle Elemente geschrieben waren. Setzen Sie ihn fort, um den Rest zu schreiben. Es wurde nichts geändert."
+        "walkIncomplete": "Dieser Plan kann noch nicht genehmigt werden – er wurde angehalten, bevor alle Elemente geschrieben waren. Es wurde nichts geändert."
       },
       "answeredFrom": "{count, plural, =0 {Ohne Quellenangabe beantwortet} one {Anhand von # Arbeitselement beantwortet} other {Anhand von # Arbeitselementen beantwortet}}",
       "correctToAsk": "Stattdessen beantworten",

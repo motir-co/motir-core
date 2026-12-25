@@ -1095,6 +1095,29 @@ describe('usePlanChangeConversation — an ASKED plan is decided through its gat
     expect(result.current.state.review?.gate?.stamp).toBe('stamp-old');
   });
 
+  // Bug MOTIR-13477 — the tab still draws the `planned` plan; its walk was asked again
+  // elsewhere and closed `stopped`. The refusal names no way on, so the bar has to.
+  it('an approve refused because the walk is unfinished re-reads the plan AND its thread', async () => {
+    const { result } = await withProposal(asked('gate-walk'));
+    const stopped: PlanReviewDto = { ...REVIEW, status: 'stopped', gate: null };
+    fetchReview.mockResolvedValue(stopped);
+    const held = result.current.state.session!;
+    const thread = { ...held, title: 'Read again after the refusal' };
+    readSession.mockResolvedValue(thread);
+    approve.mockRejectedValueOnce(new PlanRequestError(409, 'PLAN_WALK_INCOMPLETE'));
+
+    await act(async () => {
+      await result.current.approve();
+    });
+
+    expect(result.current.state.errorCode).toBe('walkIncomplete');
+    expect(result.current.state.phase).toBe('review');
+    expect(result.current.state.review?.status).toBe('stopped');
+    expect(readSession).toHaveBeenLastCalledWith(held.id);
+    expect(result.current.state.session).toEqual(thread);
+    expect(decidedState('gate-walk')).toBeNull();
+  });
+
   it('a HELD refusal (a revision in flight) does NOT re-read — the proposals have not moved', async () => {
     const { result } = await withProposal(asked('gate-held'));
     approve.mockRejectedValueOnce(new PlanRequestError(409, 'PLAN_REVISION_IN_FLIGHT'));

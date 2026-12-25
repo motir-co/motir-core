@@ -199,6 +199,10 @@ describe('approve and decline of an unfinished walk (Bug MOTIR-11701)', () => {
       actual: 'stopped',
       unwritten: [expect.objectContaining({ title: 'Never written', key: null })],
     });
+    // Resume refuses a walk that recorded no failure, so the refusal never names it (Bug
+    // MOTIR-13477).
+    expect((refusal as Error).message).not.toMatch(/resume/i);
+    expect((refusal as Error).message).toContain('1 not written yet');
     expect((await planRow(planId)).status).toBe('stopped');
     expect(await adminDb.workItem.count({ where: { projectId: fx.projectId } })).toBe(before);
   });
