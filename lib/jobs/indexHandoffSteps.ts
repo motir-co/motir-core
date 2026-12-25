@@ -9,6 +9,7 @@ import {
   codeGraphHandoffSourceUrl,
 } from '@/lib/codeGraph/sourceDoor';
 import { getGitProvider, type ChangedFilesResult } from '@/lib/git';
+import type { CommitComparison } from '@/lib/git/types';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { CODE_GRAPH_HANDOFF_INDEXED_BY } from '@/lib/repositories/jobRunRepository';
 import { aiPlanGateService } from '@/lib/services/aiPlanGateService';
@@ -56,6 +57,9 @@ import type { JobServices } from './services';
 //         ONE status read per pass, then settle or defer
 //   step  index-baseline-v1     the commit already indexed when the handoff was made,
 //                               read off the FIRST pass's status (MOTIR-13145)
+//   step  index-supersede-check-v1:<commit>
+//                               ANOTHER commit published: is it newer than the handed
+//                               one? Asked of the host once per commit (MOTIR-13501)
 //   step  cancel-offboarding    on the published arm only
 //
 // ⚠️ ONLY THE SIDE EFFECT IS CHECKPOINTED, NEVER THE WAIT
@@ -134,6 +138,10 @@ export const INDEX_HANDOFF_REGISTRATION_RETRY_MS = 3_000;
 
 /** The pause before re-asking a plan gate that could not answer. */
 export const INDEX_HANDOFF_PLAN_UNKNOWN_RETRY_MS = 30_000;
+
+/** The pause before re-asking a git host that could not compare a published commit with
+ *  the handed one (MOTIR-13501): a host that is down is not asked at every poll. */
+export const INDEX_HANDOFF_COMPARE_RETRY_MS = 60_000;
 
 /**
  * A handed-off index that did not publish: the service failed the handed commit, or
@@ -329,12 +337,27 @@ export async function runIndexHandoffSteps(
     ...(baseline?.known ? { indexedAtHandoff: baseline.commit } : {}),
   });
 
-  if (settled.kind === 'published' || settled.kind === 'superseded') {
+  // ⚠️ ANOTHER COMMIT SETTLES THIS RUN ONLY WHEN IT IS NEWER (MOTIR-13501).
+  let supersededBy: string | null = null;
+  if (settled.kind === 'other_published') {
+    const newer = await supersedesHanded(
+      ctx,
+      input,
+      target,
+      handed.commitSha,
+      settled.publishedCommit,
+    );
+    if (newer === 'unknown') {
+      return waitOrTimeOut(target.repoRef, handed, status, INDEX_HANDOFF_COMPARE_RETRY_MS);
+    }
+    if (newer) supersededBy = settled.publishedCommit;
+  }
+
+  if (settled.kind === 'published' || supersededBy !== null) {
     // ⚠️ THE STAMP IS WHAT WAS PUBLISHED. A superseded handoff's own commit never
     // was, so stamping it would make the next push compare against a graph that does
     // not exist; the newer published head is the graph that does.
-    const publishedCommit =
-      settled.kind === 'superseded' ? settled.publishedCommit : handed.commitSha;
+    const publishedCommit = supersededBy ?? handed.commitSha;
     await settleIndexingRepo(target.repoRef, target.organizationId, publishedCommit);
     await ctx.step.run('cancel-offboarding', async () => ({
       cancelled: await codeGraphOffboardingService.cancelQuietly({
@@ -348,7 +371,7 @@ export async function runIndexHandoffSteps(
       repoRef: target.repoRef,
       projectsIndexed: 1,
       indexedBy: CODE_GRAPH_HANDOFF_INDEXED_BY,
-      ...(settled.kind === 'superseded' ? { supersededBy: settled.publishedCommit } : {}),
+      ...(supersededBy !== null ? { supersededBy } : {}),
     };
   }
   if (settled.kind === 'failed') {
@@ -389,12 +412,113 @@ function baselineOf(status: CodeGraphIndexStatus, handed: IndexHandoffMemo): Ind
   return { known: true, commit: indexed.commit };
 }
 
-/** The pending arm: give the run back for another read, or end it when the handoff is
- *  overdue. */
+/** The supersede check's memo: whether the published commit is newer than the handed one. */
+export interface SupersedeCheckMemo {
+  newer: boolean;
+}
+
+/**
+ * Whether `published` — a commit other than the handed one, published after the
+ * handoff — takes the handed commit's place (MOTIR-13501).
+ *
+ * ⚠️ PUBLISHED LATER IS NOT NEWER. A push handed off while the previous one is still
+ * queued sees that previous one publish first. Settling on it stamped an older commit
+ * and ended the run, so the handed commit's own publish reached nobody and the
+ * repository read stale until the next push. It supersedes when it is the row's CURRENT
+ * default-branch head (which also covers a branch moved back to an earlier commit), or
+ * when the host says it descends from the handed commit.
+ *
+ * The row is read on every pass, because a push moves it while the run waits. The host
+ * is asked in a step per published commit, because its answer about two commits does not
+ * change. ⚠️ ONLY AN ANSWER IS RECORDED: a host that could not answer throws out of the
+ * step, which records nothing, and this answers `unknown`, so a later pass asks again.
+ * The caller spaces the asks and keeps the {@link handoffOverdue} bound.
+ */
+async function supersedesHanded(
+  ctx: JobContext,
+  input: IndexRepoInput,
+  target: Extract<IndexTarget, { indexed: true }>,
+  handed: string,
+  published: string,
+): Promise<boolean | 'unknown'> {
+  const row = await readRepoRow(input, target);
+  if (row?.defaultBranchHeadSha === published) return true;
+  try {
+    const check = await ctx.step.run(`index-supersede-check-v1:${published}`, () =>
+      compareWithHanded(input, target, handed, published),
+    );
+    return check.newer;
+  } catch (err) {
+    if (!(err instanceof ComparisonUnansweredError)) throw err;
+    console.warn(
+      `[index-handoff] ${target.repoRef}: the git host could not compare a published commit with the handed one`,
+      err.cause,
+    );
+    return 'unknown';
+  }
+}
+
+/** The host did not say how two commits relate. Never leaves {@link supersedesHanded}. */
+class ComparisonUnansweredError extends Error {
+  constructor(cause: unknown) {
+    super('The git host did not answer the comparison', { cause });
+    this.name = 'ComparisonUnansweredError';
+  }
+}
+
+/** The supersede check's body: `published` holds commits `handed` lacks, and `handed`
+ *  holds none `published` lacks. Both halves are needed: after a force-push each side
+ *  has commits of its own, and neither is the newer one. */
+async function compareWithHanded(
+  input: IndexRepoInput,
+  target: Extract<IndexTarget, { indexed: true }>,
+  handed: string,
+  published: string,
+): Promise<SupersedeCheckMemo> {
+  const compare = async (base: string, head: string): Promise<number | 'unrelated'> => {
+    let answer: CommitComparison;
+    try {
+      answer = await getGitProvider(target.providerId).compareCommits(
+        input.installationId,
+        input.repoOwner,
+        input.repoName,
+        base,
+        head,
+      );
+    } catch (err) {
+      throw new ComparisonUnansweredError(err);
+    }
+    if (answer.behindBy !== null) return answer.behindBy;
+    if (answer.reason === 'no_common_ancestor') return 'unrelated';
+    throw new ComparisonUnansweredError(answer.reason);
+  };
+  const ahead = await compare(handed, published);
+  if (ahead === 'unrelated' || ahead === 0) return { newer: false };
+  const behind = await compare(published, handed);
+  // GitLab answers an EMPTY list for "nothing the other lacks", which its provider
+  // reports as `no_common_ancestor`; with commits listed the other way it means zero.
+  return { newer: behind === 0 || behind === 'unrelated' };
+}
+
+/** The connected repository row, read fresh. */
+function readRepoRow(input: IndexRepoInput, target: Extract<IndexTarget, { indexed: true }>) {
+  return withSystemContext((tx) =>
+    githubRepoRepository.findConnectedByOrganizationAndName(
+      target.organizationId,
+      input.repoOwner,
+      input.repoName,
+      tx,
+    ),
+  );
+}
+
+/** The pending arm: give the run back for another read, no sooner than `minWaitMs`, or
+ *  end it when the handoff is overdue. */
 function waitOrTimeOut(
   repoRef: string,
   handed: IndexHandoffMemo,
   status: CodeGraphIndexStatus,
+  minWaitMs = 0,
 ): never {
   const now = Date.now();
   if (handoffOverdue(status, handed, now)) {
@@ -406,10 +530,9 @@ function waitOrTimeOut(
     );
   }
   const longWait = now >= Date.parse(handed.handedAt) + INDEX_HANDOFF_DEADLINE_MS;
+  const poll = longWait ? INDEX_HANDOFF_QUEUED_POLL_INTERVAL_MS : INDEX_HANDOFF_POLL_INTERVAL_MS;
   return deferRun(
-    new Date(
-      now + (longWait ? INDEX_HANDOFF_QUEUED_POLL_INTERVAL_MS : INDEX_HANDOFF_POLL_INTERVAL_MS),
-    ),
+    new Date(now + Math.max(poll, minWaitMs)),
     'index handoff: waiting for motir-codegraph',
   );
 }
@@ -510,14 +633,7 @@ async function comparePush(
   let stampedHead: string | null = null;
   let listing: ChangedFilesResult | { threw: true } | null = null;
   try {
-    const row = await withSystemContext((tx) =>
-      githubRepoRepository.findConnectedByOrganizationAndName(
-        target.organizationId,
-        input.repoOwner,
-        input.repoName,
-        tx,
-      ),
-    );
+    const row = await readRepoRow(input, target);
     stampedHead = row?.indexedHeadSha ?? null;
     if (comparable(stampedHead, head)) {
       listing = await getGitProvider(target.providerId).listChangedFiles(
@@ -585,7 +701,9 @@ async function handOff(
 
 type SettledOutcome =
   | { kind: 'published' }
-  | { kind: 'superseded'; publishedCommit: string }
+  /** Another commit published after the handoff. Whether it is a NEWER one is not in
+   *  the status: {@link supersedesHanded} decides. */
+  | { kind: 'other_published'; publishedCommit: string }
   | { kind: 'failed'; reason: string; message: string }
   | { kind: 'pending' };
 
@@ -599,18 +717,21 @@ type SettledOutcome =
  * and the service's queue supersedes a still-queued push of the same repository and
  * ref by a newer one — so the handed commit may never be published. When nothing is
  * in progress and the service published a DIFFERENT commit after this handoff, the
- * handed job was superseded or overtaken: the repository is indexed at a newer head,
- * and the run settles on that rather than waiting out the deadline for a commit that
- * will never come. While INDEXING work is in progress, the run keeps waiting.
+ * handed job MAY have been superseded or overtaken: this answers `other_published`, and
+ * {@link supersedesHanded} settles the run on that commit only when it is a newer one,
+ * rather than waiting out the deadline for a commit that will never come. While INDEXING
+ * work is in progress, the run keeps waiting.
  *
  * ⚠️ "IN PROGRESS" MEANS A JOB THAT CAN PUBLISH (MOTIR-13074). The service's
  * `inProgressJob` is also a maintenance job — a `release` handing itself back for days,
  * an upload parked on its commit's layer — and a busy repository always has one. Read
  * as "something is in progress", it kept every overtaken run of such a repository
  * pending for ever, so {@link indexingJobOf} decides instead. A maintenance job shown
- * may still hide the handed push queued behind it; settling on the newer published
- * head is then at worst a stamp one push early, which the push's own publish or the
- * drift sweep moves on — never a run that cannot end.
+ * may still hide the handed push queued behind it, so what published last can be the
+ * push BEFORE the handed one (MOTIR-13501). That is why another commit is only a
+ * candidate here. A run that settled on a newer commit, or ended, while a later one was
+ * still to publish is moved on by `system.code-graph-drift-sweep`
+ * (`codeGraphDriftService.restampIndexedHeads`).
  *
  * ⚠️ A NEWER COMMIT IS NOT A LATER `publishedAt` (MOTIR-13145). Compaction re-publishes
  * the commit that was ALREADY indexed as a new base layer, with a new `publishedAt`.
@@ -651,7 +772,7 @@ export function settledOutcome(
     Date.parse(published.publishedAt) > Date.parse(handed.handedAt) &&
     published.commit !== handed.indexedAtHandoff
   ) {
-    return { kind: 'superseded', publishedCommit: published.commit };
+    return { kind: 'other_published', publishedCommit: published.commit };
   }
   return { kind: 'pending' };
 }

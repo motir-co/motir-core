@@ -514,6 +514,11 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     // first pass's status; `known: false` when that status already shows a later publish.
     shape: '{ commit: null | string; known: boolean }',
   },
+  '`index-supersede-check-v1:${published}`': {
+    file: 'lib/jobs/indexHandoffSteps.ts',
+    // MOTIR-13501. One published commit against the handed one, asked of the host once.
+    shape: '{ newer: boolean }',
+  },
   'index-resume-watch-v1': {
     file: 'lib/jobs/indexHandoffSteps.ts',
     // MOTIR-12758. A resumed first index's watch: the handoff memo's shape, with the
@@ -807,6 +812,11 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     file: 'lib/jobs/definitions/previewLifecycle.ts',
     shape:
       '{ handle: { appRef: string; environment: { kind: "preview"; pullRequest: number } | { kind: "production" }; providerRef: string; releaseId: string; target: "aws" | "fly" | "serverless" }; status: "deployed" } | { reason: string; status: "failed" } | { status: "skipped" }',
+  },
+  'restamp-indexed-heads': {
+    file: 'lib/jobs/definitions/codeGraphDriftSweep.ts',
+    // MOTIR-13501. Counts only.
+    shape: '{ failed: number; restamped: number; scanned: number; unchanged: number }',
   },
   'recompute-code-graph-drift': {
     file: 'lib/jobs/definitions/codeGraphDriftSweep.ts',

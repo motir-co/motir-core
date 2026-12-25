@@ -1,4 +1,6 @@
 import { withSystemContext } from '@/lib/workspaces/context';
+import { readCodeGraphIndexStatus } from '@/lib/ai/motirAiClient';
+import { MotirAiUnavailableError } from '@/lib/ai/errors';
 import { getGitProvider } from '@/lib/git';
 import type { GitProviderId } from '@/lib/git/types';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
@@ -40,7 +42,78 @@ export interface DriftSweepSummary {
   skipped: number;
 }
 
+/** How many repositories one tick may ask motir-ai about (MOTIR-13501). One status read
+ *  each, in sequence; the pick is random, so a larger estate is covered over ticks. */
+export const RESTAMP_BATCH = 25;
+
+/** The deadline of one status read here: a tick reads up to {@link RESTAMP_BATCH}. */
+export const RESTAMP_STATUS_TIMEOUT_MS = 10_000;
+
+export interface RestampSweepSummary {
+  scanned: number;
+  /** The graph was already at the head; the row now says so. */
+  restamped: number;
+  /** The graph really is behind, or the row moved while it was being asked about. */
+  unchanged: number;
+  /** The status could not be read; the next tick asks again. */
+  failed: number;
+}
+
 export const codeGraphDriftService = {
+  /**
+   * Stamp the repositories whose graph is ALREADY at the default branch's head but
+   * whose row says otherwise (MOTIR-13501).
+   *
+   * An index run stamps the row when the commit it waits for publishes. A run that
+   * ended earlier — it settled on another commit, or timed out and was released — leaves
+   * nobody waiting, so the later publish reached nothing and the repository read `stale`
+   * until the next push. This is the owner of that re-stamp.
+   *
+   * ⚠️ IT STAMPS ONLY THE HEAD. A graph at any other commit is left as it reads: a push
+   * may be on its way, and only "the graph is at the head" is certain to be news.
+   *
+   * One repository's failure is counted and passed over; a motir-ai that cannot be
+   * reached ends the tick, because every other read would wait out the same outage.
+   */
+  async restampIndexedHeads(limit: number = RESTAMP_BATCH): Promise<RestampSweepSummary> {
+    const rows = await withSystemContext((tx) =>
+      githubRepoRepository.listIndexRestampCandidates(limit, tx),
+    );
+    const summary: RestampSweepSummary = {
+      scanned: rows.length,
+      restamped: 0,
+      unchanged: 0,
+      failed: 0,
+    };
+    for (const repo of rows) {
+      const repoRef = `${repo.owner}/${repo.name}`;
+      try {
+        const { indexedCommit } = await readCodeGraphIndexStatus({
+          coreOrganizationId: repo.organizationId,
+          repoRef,
+          timeoutMs: RESTAMP_STATUS_TIMEOUT_MS,
+        });
+        const written =
+          indexedCommit?.commit === repo.defaultBranchHeadSha
+            ? await withSystemContext((tx) =>
+                githubRepoRepository.restampIndexedHead(
+                  repo,
+                  new Date(indexedCommit.publishedAt),
+                  tx,
+                ),
+              )
+            : 0;
+        if (written > 0) summary.restamped += 1;
+        else summary.unchanged += 1;
+      } catch (err) {
+        console.error('[code-graph-drift] could not check the indexed head', { repoRef, err });
+        summary.failed += 1;
+        if (err instanceof MotirAiUnavailableError) break;
+      }
+    }
+    return summary;
+  },
+
   /**
    * Count the drift for every repository whose pair has moved since it was last
    * counted, up to {@link DRIFT_RECOMPUTE_BATCH}.
