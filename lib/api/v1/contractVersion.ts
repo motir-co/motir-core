@@ -1377,7 +1377,18 @@
  *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.95.0` after `1.94.0` above. If
  *   a sibling has taken it since, RENUMBER this entry — it names the ENUM MEMBER.
  *
- * - `1.96.0` — Bug MOTIR-13462 adds `stoppedWayOn` (`resume` · `reply` · `starter` · `discard`, or null)
+ * - `1.96.0` — Bug MOTIR-13470 adds `approving` to the `planStatus` of `PLAN_TARGET_HELD`'s
+ *   `plan` payload (`POST …/work-items/{key}/transitions`). A plan being approved holds its
+ *   cards until the approval lands, and the refusal has said so since `approving` shipped,
+ *   but the published enum left it out — so a client validating the body rejected a correct
+ *   refusal.
+ *
+ *   Additive: a new member of an enum every client must tolerate (§8's allowed list).
+ *
+ *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.96.0` after `1.95.0` above. If
+ *   a sibling has taken it since, RENUMBER this entry — it names the ENUM MEMBER.
+ *
+ * - `1.97.0` — Bug MOTIR-13462 adds `stoppedWayOn` (`resume` · `reply` · `starter` · `discard`, or null)
  *   to the plan form of `PLAN_TARGET_HELD`'s `plan` payload
  *   (`POST …/work-items/{key}/transitions`). A `stopped` plan holds its card however it
  *   stopped, but only some can be resumed, and nothing on the wire said which — so a client
@@ -1385,7 +1396,7 @@
  *
  *   Additive: a new field on an existing object (§8's allowed list).
  *
- *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.96.0` after `1.95.0` above. If
+ *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.97.0` after `1.96.0` above. If
  *   a sibling has taken it since, RENUMBER this entry — it names the FIELD.
  */
-export const V1_CONTRACT_VERSION = '1.96.0';
+export const V1_CONTRACT_VERSION = '1.97.0';
