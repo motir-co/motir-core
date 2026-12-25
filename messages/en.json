@@ -5341,7 +5341,26 @@
       "title": "Project type",
       "lede": "This project is built and changed from your idea. Here you can change it to a regular project.",
       "conversionCard": {
-        "place": "Change to a regular project"
+        "place": "Change to a regular project",
+        "heading": "Change to a regular project",
+        "line": "A regular project has the full project navigation and settings. The change is one-way: a regular project can’t be changed back.",
+        "control": "Change to a regular project"
+      },
+      "conversionNotice": {
+        "title": "Change to a regular project?",
+        "lede": "Here is what changes when you confirm.",
+        "consequence1": "The regular project navigation appears: work items, boards, plans, backlog, reports and the rest.",
+        "consequence2": "The regular project settings appear: access, workflow, automation and the rest.",
+        "consequence3": "The build-directly navigation and these settings go away.",
+        "consequence4": "This can’t be undone. A regular project can’t be changed back into a build-directly project.",
+        "consequence5": "Your app, its code and its repository stay exactly as they are.",
+        "cancel": "Cancel",
+        "confirm": "Change to a regular project",
+        "pending": "Changing…",
+        "error": "We couldn’t save the change. Nothing has changed.",
+        "retry": "Try again",
+        "done": "This project is now a regular project.",
+        "goToSettings": "Go to project settings"
       },
       "notFound": {
         "title": "Page not found",

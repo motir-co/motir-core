@@ -1,9 +1,10 @@
 import type { BrowserContext, Route } from '@playwright/test';
 import type { GenerationStage } from '@/lib/hosting/generationStageEvents';
-import { hostedApplicationService } from '@/lib/services/hostedApplicationService';
 import { writeLaunch } from '../../buildDirectly/buildProgressFixtures';
-import { BUILD_DIRECTLY_PASSWORD, seedBuildDirectly } from './build-directly-seed';
+import { BUILD_DIRECTLY_PASSWORD, giveAppAddress, seedBuildDirectly } from './build-directly-seed';
 import { adminDb } from './db-reset';
+
+export { giveAppAddress };
 
 // Seed and boundary for the two pages of Story MOTIR-8364 (Subtask MOTIR-13281): the build
 // page at `/apps` and the built app's page.
@@ -14,37 +15,6 @@ import { adminDb } from './db-reset';
 //    launch creates no hosted application, so the walk does it after the build succeeds.
 //  - `AppDocument` stands in for the running app. No app is reachable from a test lane, so
 //    what it proves is the page's frame and its states, never a deployed app.
-
-/** The base the lanes' tenant addresses hang on; no name under it resolves. */
-const TENANT_BASE = 'motir.e2e';
-
-/**
- * Claim a workspace subdomain when the workspace has none, create the repository's hosted
- * application and answer the address its record holds. The subdomain is written as the row
- * a claim writes, because the tenant domain is the SERVER's environment and this runs in
- * the test process.
- */
-export async function giveAppAddress(repositoryId: string): Promise<string> {
-  const { workspaceId } = await adminDb.projectRepo.findUniqueOrThrow({
-    where: { id: repositoryId },
-  });
-  const claimed = await adminDb.publicAddress.count({
-    where: { workspaceId, kind: 'workspace_subdomain', status: 'active' },
-  });
-  if (claimed === 0) {
-    await adminDb.publicAddress.create({
-      data: {
-        workspaceId,
-        hostname: `w${workspaceId.slice(-8).toLowerCase()}.${TENANT_BASE}`,
-        kind: 'workspace_subdomain',
-        status: 'active',
-      },
-    });
-  }
-  const { productionAddress } = await hostedApplicationService.ensureApplication(repositoryId);
-  if (!productionAddress) throw new Error(`repository ${repositoryId} got no production address`);
-  return productionAddress;
-}
 
 export interface BuildPageSeed {
   email: string;

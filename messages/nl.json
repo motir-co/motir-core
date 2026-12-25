@@ -5341,7 +5341,26 @@
       "title": "Projecttype",
       "lede": "Dit project wordt gebouwd en aangepast vanuit je idee. Hier kun je het omzetten naar een gewoon project.",
       "conversionCard": {
-        "place": "Omzetten naar een gewoon project"
+        "place": "Omzetten naar een gewoon project",
+        "heading": "Omzetten naar een gewoon project",
+        "line": "Een gewoon project heeft de volledige projectnavigatie en alle projectinstellingen. De wijziging gaat maar één kant op: een gewoon project kan niet worden teruggezet.",
+        "control": "Omzetten naar een gewoon project"
+      },
+      "conversionNotice": {
+        "title": "Omzetten naar een gewoon project?",
+        "lede": "Dit verandert er als je bevestigt.",
+        "consequence1": "De navigatie van een gewoon project verschijnt: werkitems, borden, plannen, backlog, rapporten en de rest.",
+        "consequence2": "De instellingen van een gewoon project verschijnen: toegang, workflow, automatisering en de rest.",
+        "consequence3": "De navigatie voor direct bouwen en deze instellingen verdwijnen.",
+        "consequence4": "Dit kan niet ongedaan worden gemaakt. Een gewoon project kan niet worden teruggezet naar een direct gebouwd project.",
+        "consequence5": "Je app, de code en de repository blijven precies zoals ze zijn.",
+        "cancel": "Annuleren",
+        "confirm": "Omzetten naar een gewoon project",
+        "pending": "Bezig met omzetten…",
+        "error": "We konden de wijziging niet opslaan. Er is niets veranderd.",
+        "retry": "Opnieuw proberen",
+        "done": "Dit project is nu een gewoon project.",
+        "goToSettings": "Naar projectinstellingen"
       },
       "notFound": {
         "title": "Pagina niet gevonden",
