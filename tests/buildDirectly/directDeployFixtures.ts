@@ -50,3 +50,25 @@ export async function addPerson(app: BuiltApp, workspaceRole: WorkspaceRole): Pr
   });
   return user.id;
 }
+
+/** Someone the workspace's organisation makes its owner or admin, with no membership in the
+ *  workspace. An organisation has one owner, so a new one takes the place of the old. */
+export async function addToOrganisation(
+  workspaceId: string,
+  role: 'owner' | 'admin',
+): Promise<string> {
+  const user = await createTestUser();
+  const { organizationId } = await adminDb.workspace.findUniqueOrThrow({
+    where: { id: workspaceId },
+  });
+  if (role === 'owner') {
+    await adminDb.organizationMembership.updateMany({
+      where: { organizationId, role },
+      data: { role: 'admin' },
+    });
+  }
+  await adminDb.organizationMembership.create({
+    data: { organizationId, userId: user.id, role },
+  });
+  return user.id;
+}

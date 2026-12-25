@@ -362,6 +362,35 @@ export async function withProjectNarrowingSuspended<T>(
 }
 
 /**
+ * Run `fn` with `userId` bound as the acting person on a transaction that is already
+ * open, then put back whoever was. For a permission question asked inside a transaction
+ * with no person, or another one: a person reads their own organization membership by
+ * `app.user_id` alone, so unbound, an organization owner or admin who is not a member of
+ * the workspace reads as a stranger to it (MOTIR-13491).
+ *
+ * ⚠️ `fn` holds the question and nothing else, and `userId` comes from a session or a
+ * stored row, never from request input. A failed statement has aborted the transaction,
+ * and the binding with it, so the restore may fail then and the first failure stands.
+ */
+export async function withActingUser<T>(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const [row] = await tx.$queryRaw<{ bound: string | null }[]>`
+    SELECT current_setting('app.user_id', true) AS bound
+  `;
+  const before = row?.bound ?? '';
+  if (before === userId) return fn();
+  await tx.$executeRaw`SELECT app_bind_local('app.user_id', ${userId})`;
+  try {
+    return await fn();
+  } finally {
+    await tx.$executeRaw`SELECT app_bind_local('app.user_id', ${before})`.catch(() => {});
+  }
+}
+
+/**
  * Opens a Prisma transaction binding ONLY the `app.workspace_id` GUC (no
  * `app.user_id`, no `app.system_admin`), then invokes `fn` with the transaction
  * client. This is the workspace-tier analogue of

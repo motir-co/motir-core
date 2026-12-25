@@ -7,7 +7,11 @@ import { workspaceMembershipRepository } from '@/lib/repositories/workspaceMembe
 import { composeOwnerReach } from '@/lib/workspaces/membershipGate';
 import { isMotirSystemUser } from '@/lib/ai/systemPrincipal';
 import { withOrgServiceWriteContext } from '@/lib/organizations/context';
-import { withWorkspaceContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
+import {
+  withActingUser,
+  withWorkspaceContext,
+  withWorkspaceServiceContext,
+} from '@/lib/workspaces/context';
 import { customRolePermissionsOf } from '@/lib/workspaces/roles';
 import type { Project, ProjectAccessMode } from '@/generated/prisma/client';
 import {
@@ -325,7 +329,7 @@ async function resolvePublicInputs(
  * workspace-scoped twin of {@link resolveInputs}, reading no project. A workspace
  * that is not the acting context's own is NOT FOUND, so the gate never answers
  * about a workspace other than the one the caller writes to. A `tx` must bind
- * `app.workspace_id`.
+ * `app.workspace_id`; the actor is bound here, for a caller whose transaction has none.
  */
 async function resolveWorkspaceInputs(
   workspaceId: string,
@@ -339,7 +343,9 @@ async function resolveWorkspaceInputs(
     workspaceId,
     tx,
   );
-  const workspaceRole = await composeOwnerReach(ctx.userId, workspaceId, membership, tx);
+  const workspaceRole = await withActingUser(tx, ctx.userId, () =>
+    composeOwnerReach(ctx.userId, workspaceId, membership, tx),
+  );
   return {
     workspaceRole,
     customRolePermissions: customRolePermissionsOf(workspaceRole, membership),
