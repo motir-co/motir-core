@@ -57,7 +57,8 @@ const getJobMock = vi.fn();
 // `tests/integration/ai/planPermissionGate.test.ts`; the refusal path has its own
 // case below.
 vi.mock('@/lib/services/projectAccessService', () => ({
-  projectAccessService: { assertPermission: vi.fn() },
+  // `assertCanCreateProject`: the fixtures create a project through the real service.
+  projectAccessService: { assertPermission: vi.fn(), assertCanCreateProject: vi.fn() },
 }));
 vi.mock('@/lib/ai/motirAiClient', () => ({
   streamJob: (jobId: string) => streamJobMock(jobId),

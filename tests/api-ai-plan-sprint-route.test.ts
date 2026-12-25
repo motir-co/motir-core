@@ -49,7 +49,8 @@ vi.mock('@/lib/ai/motirAiClient', () => ({
 // prove nothing about the boundary contract they are here for. The gate is
 // covered against real Postgres in `tests/integration/ai/planPermissionGate.test.ts`.
 vi.mock('@/lib/services/projectAccessService', () => ({
-  projectAccessService: { assertPermission: vi.fn() },
+  // `assertCanCreateProject`: the fixtures create a project through the real service.
+  projectAccessService: { assertPermission: vi.fn(), assertCanCreateProject: vi.fn() },
 }));
 
 const { POST: SUBMIT } = await import('@/app/api/ai/plan/sprint/route');

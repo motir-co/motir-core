@@ -153,7 +153,10 @@ test('an admin authors a role, assigns it, watches it bite, and deletes it with 
     // convenience so the author does not face 28 blank boxes.
     await page.getByRole('combobox', { name: 'Start from' }).selectOption('member');
     const count = page.getByTestId('role-editor-count');
-    const [seeded] = parseCount(await count.innerText());
+    const [seeded, offered] = parseCount(await count.innerText());
+    // The editor leaves out the one permission a custom role can never hold, creating
+    // a project (MOTIR-13485). The role list counts the whole catalogue.
+    expect(offered).toBe(total - 1);
     expect(seeded, 'Start from Member pre-ticked nothing').toBeGreaterThan(0);
     await beat();
 
@@ -164,7 +167,7 @@ test('an admin authors a role, assigns it, watches it bite, and deletes it with 
       await expect(box).toHaveAttribute('aria-checked', 'true');
       await box.click();
       await expect(box).toHaveAttribute('aria-checked', 'false');
-      await expect(count).toContainText(`${seeded - i - 1} of ${total} permissions`);
+      await expect(count).toContainText(`${seeded - i - 1} of ${offered} permissions`);
       await beat();
     }
 

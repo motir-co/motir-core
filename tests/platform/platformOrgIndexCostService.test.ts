@@ -240,6 +240,7 @@ describe('the ways this card can lie (AC 3)', () => {
         containerSeconds: 1840,
         costUsd: expect.any(String),
       },
+      { workload: 'image_build', containerCount: null, containerSeconds: null, costUsd: null },
     ]);
     const instance = dto.workloads.find((w) => w.workload === 'instance')!;
     expect(new Prisma.Decimal(instance.costUsd!).equals(new Prisma.Decimal('0.058210330160'))).toBe(

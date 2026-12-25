@@ -355,6 +355,7 @@ describe('pool-status', () => {
       'ci_runner: fly (no growth)',
       'hosted_agent: fly (no growth)',
       'agent_instance: fly (no growth)',
+      'direct_build_image: fly (no growth)',
     ]);
   });
 });
