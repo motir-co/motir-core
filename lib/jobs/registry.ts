@@ -58,6 +58,7 @@ import { hostAccountState } from './definitions/hostAccountState';
 import { hostingTenantAccountReconcile } from './definitions/hostingTenantAccountReconcile';
 import { hostingTenantHandoverAdvance } from './definitions/hostingTenantHandoverAdvance';
 import { productionHealthProbe } from './definitions/productionHealthProbe';
+import { hostedReleaseSweep } from './definitions/hostedReleaseSweep';
 import { productionUsageAccrual } from './definitions/productionUsageAccrual';
 import { hostedRunAdmit } from './definitions/hostedRunAdmit';
 import { generationFirstBuild } from './definitions/generationFirstBuild';
@@ -238,6 +239,7 @@ export const jobDefinitions = [
   productionHealthProbe,
   // Production hosting charged in credits (Story MOTIR-9799 · MOTIR-12108).
   productionUsageAccrual,
+  hostedReleaseSweep,
   codeGraphIndexCatchUp,
   jobRunReap,
   jobQueueRetention,

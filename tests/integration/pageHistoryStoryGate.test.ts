@@ -436,9 +436,20 @@ describe('seam: restore', () => {
     const added = rows.slice(2);
     expect(added.map((v) => v.authorId).sort()).toEqual([t.manager.userId, writer.userId].sort());
     expect(added.find((v) => v.authorId === t.manager.userId)!.restoredFromNumber).toBe(1);
-    // Neither write lost the other: the writer's paragraph merged either way.
+    // Neither write lost the other, whichever took the page's lock first. The
+    // writer's version always holds their paragraph. A save that lands SECOND
+    // merges onto the restored body; a restore that lands second makes v1's
+    // content current, as a restore does, and the paragraph stays in the history.
+    const last = added[1]!;
+    expect(added.find((v) => v.authorId === writer.userId)!.bodyMarkdown).toContain('Gamma.');
     const markdown = stateToMarkdown(await as(writer, () => currentState(id)));
-    expect(markdown).toContain('Gamma.');
+    expect(markdown).toBe(last.bodyMarkdown);
+    if (last.authorId === writer.userId) {
+      expect(markdown).toContain('Alpha.');
+      expect(markdown).toContain('Gamma.');
+    } else {
+      expect(markdown).toBe('Alpha.');
+    }
   });
 
   it('a restore row whose source the cap pruned reads restoredFromKept: false and keeps its number', async () => {

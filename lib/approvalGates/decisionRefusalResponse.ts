@@ -98,7 +98,7 @@ export function gateDecisionRefusalResponse(err: unknown): NextResponse | null {
  */
 export function planDecisionRefusalResponse(err: unknown): NextResponse | null {
   // Bug MOTIR-11701: the walk ended before every card was written. 409 with the plan's
-  // status and the cards still owed, so a caller can say which a Resume will write.
+  // status and the cards still owed, so a caller can say which are missing.
   if (err instanceof PlanWalkIncompleteError) {
     return NextResponse.json(
       {

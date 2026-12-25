@@ -246,8 +246,10 @@ const MCP_STATE: Record<PlanHeldByPlanDTO['planStatus'], string> = {
   planned: 'is waiting for approval',
   approving: 'is being approved — its approval releases this card when it finishes',
   stale: 'is stale and needs attention before it can be approved',
+  // This fixture's plan has no conversation a message could continue; `planHoldGuard` pins
+  // the words for a stopped plan that does (MOTIR-13462).
   stopped:
-    'stopped before every card was written — resume it to finish, or decline it to release this card',
+    'stopped before every card was written, and Motir cannot finish it — decline it to release this card',
 };
 
 /** Render the shipped notice for a plan and return the Review plan door's href. */

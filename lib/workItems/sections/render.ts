@@ -1,5 +1,6 @@
 import type { IssueType } from '@/lib/issues/parentRules';
 import { formatContextRef } from '@/lib/workItems/sections/contextRef';
+import { MANAGED_MARKER } from '@/lib/workItems/sections/parse';
 import {
   SECTION_CATALOGUE,
   sectionSetFor,
@@ -62,6 +63,30 @@ function bullet(text: string): string {
   return [`- ${first}`, ...rest.map((line) => (line.length > 0 ? `  ${line}` : ''))].join('\n');
 }
 
+/** The bullets of a list section, each managed-block marker on its own line.
+ *
+ *  The parser attaches a marker line to the item beside it. Written back inside
+ *  that item's bullet, the start marker would take the bullet's first line, and
+ *  the next write that replaces the block would leave a bullet with no text. So
+ *  the markers an item leads or ends with go outside it, with a blank line above
+ *  the block — the form `upsertSharpenedBlock` writes. */
+function bulletList(items: readonly string[]): string {
+  const out: string[] = [];
+  for (const item of items) {
+    const lines = item.trim().split('\n');
+    let from = 0;
+    let to = lines.length;
+    while (from < to && MANAGED_MARKER.test(lines[from]!)) from += 1;
+    while (to > from && MANAGED_MARKER.test(lines[to - 1]!)) to -= 1;
+    const leading = lines.slice(0, from).map((line) => line.trim());
+    if (leading.length > 0 && out.length > 0) out.push('');
+    out.push(...leading);
+    if (to > from) out.push(bullet(lines.slice(from, to).join('\n')));
+    out.push(...lines.slice(to).map((line) => line.trim()));
+  }
+  return out.join('\n');
+}
+
 const CHOICE_SITUATION_WORDS = (id: string): string => id.replace(/_/g, ' ');
 
 function renderValue(name: SectionName, value: unknown): string {
@@ -71,7 +96,7 @@ function renderValue(name: SectionName, value: unknown): string {
     case 'assumptions':
     case 'alternatives':
     case 'consumers':
-      return (value as string[]).map(bullet).join('\n');
+      return bulletList(value as string[]);
     case 'contextRefs':
       return (value as { ref: string; why: string }[])
         .map(({ ref, why }) => bullet(`${formatContextRef(ref)} — ${why.trim()}`))

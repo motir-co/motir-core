@@ -74,6 +74,7 @@ function hold(
     kind: 'plan',
     planId: 'pln_a',
     planStatus: 'planned',
+    stoppedWayOn: null,
     sessionId: 'pcs_a',
     anchorKey: 'PROD-10',
     ...over,
@@ -180,7 +181,10 @@ const projection: BoardProjectionDto = {
 };
 
 /** GET /api/board answers the projection; POST /api/board/move answers `move`. */
-function stubFetch(move: { status: number; body: unknown }) {
+function stubFetch(
+  move: { status: number; body: unknown },
+  board: BoardProjectionDto = projection,
+) {
   const fetchSpy = vi.fn(async (url: string) => {
     if (url.startsWith('/api/board/move')) {
       return new Response(JSON.stringify(move.body), {
@@ -188,7 +192,7 @@ function stubFetch(move: { status: number; body: unknown }) {
         headers: { 'content-type': 'application/json' },
       });
     }
-    return { ok: true, status: 200, json: async () => projection };
+    return { ok: true, status: 200, json: async () => board };
   });
   vi.stubGlobal('fetch', fetchSpy);
   return fetchSpy;
@@ -319,6 +323,38 @@ describe('the refused drag — 409 PLAN_TARGET_HELD', () => {
     expect(document.querySelector('[data-board-held]')).toBeTruthy();
     act(() => dnd.props!.onDragStart({ active: { id: 'w3' } }));
     expect(document.querySelector('[data-board-held]')).toBeNull();
+  });
+});
+
+// Bug MOTIR-13462 — a stopped plan Motir cannot resume, on the footer and on the refusal.
+describe('a stopped plan that cannot be resumed', () => {
+  it('neither the footer title nor the announcement says Resume; both say to discard it', async () => {
+    const words =
+      "This plan stopped before every item was written. Motir can't finish it. Discard it to release this item.";
+    const stopped = hold({
+      itemKey: 'PROD-1',
+      workItemId: 'w1',
+      planStatus: 'stopped',
+      stoppedWayOn: 'discard',
+    });
+    const [planning, ...rest] = projection.columns;
+    stubFetch(
+      { status: 409, body: { code: 'PLAN_TARGET_HELD', error: 'held', plan: stopped } },
+      {
+        ...projection,
+        columns: [
+          { ...planning!, cards: [card({ id: 'w1', key: 1, planHold: stopped })] },
+          ...rest,
+        ],
+      },
+    );
+    await renderBoard();
+    expect(footerOf('PROD-1').getAttribute('title')).toBe(words);
+
+    await dragOnto('w1', 'c2');
+    const announced = screen.getByTestId('board-held-announcement').textContent ?? '';
+    expect(announced).toContain(words);
+    expect(announced).not.toMatch(/resume/i);
   });
 });
 

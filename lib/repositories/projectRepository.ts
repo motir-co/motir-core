@@ -791,6 +791,15 @@ export const projectRepository = {
   },
 
   /**
+   * Set the project's KIND — `kind` and nothing else on the row. Which kind may
+   * become which is the service's rule (`convertProjectToRegularProject`), so
+   * this leaf asserts nothing about the change it is asked to write.
+   */
+  async updateKind(id: string, kind: ProjectKind, tx: Prisma.TransactionClient): Promise<Project> {
+    return tx.project.update({ where: { id }, data: { kind } });
+  },
+
+  /**
    * Soft-delete: stamp archivedAt = now(). Projects are NEVER hard-deleted
    * — work-item history (Story 1.4) must survive an archive.
    */

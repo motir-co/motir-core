@@ -24,6 +24,7 @@ import { PlanTargetLockedError, type PlanTargetWaitingCause } from '@/lib/planCh
 import { sessionWaitingState } from '@/lib/planChange/sessionWaitingState';
 import { restingStatusFor } from '@/lib/plans/restingStatus';
 import { PLAN_STALLED_AFTER_MS } from '@/lib/plans/planProgress';
+import { readStoppedPlanWayOn } from '@/lib/services/stoppedPlanWayOnService';
 import { holdsWhile, planHoldFor, sessionHoldFor } from '@/lib/plans/planHold';
 import { planHoldKey, type PlanHoldDTO } from '@/lib/dto/plans';
 import { classifyBlockerReadiness } from '@/lib/workItems/blockerReadiness';
@@ -728,15 +729,19 @@ export async function readPlanHoldWithin(
     planStatus: plan?.status ?? null,
     now,
   });
-  if (!hold.held) return null;
+  if (!plan || !hold.held) return null;
   return {
     kind: 'plan',
     itemKey: item.identifier,
     workItemId: item.id,
     planId: hold.planId,
     planStatus: hold.planStatus,
-    sessionId: plan?.sessionId ?? null,
-    anchorKey: plan?.session?.targetKeys[0] ?? null,
+    stoppedWayOn:
+      plan.status === 'stopped'
+        ? await readStoppedPlanWayOn(plan, plan.session, viewerId, tx)
+        : null,
+    sessionId: plan.sessionId,
+    anchorKey: plan.session?.targetKeys[0] ?? null,
   };
 }
 
@@ -774,6 +779,7 @@ export async function readPlanHoldsWithin(
     planning.map((item) => item.id),
     tx,
   );
+  const mayPlanIn = new Map<string, boolean>();
   for (const lock of locks) {
     // The read asked for exactly these items, and a plan-held lock's plan is a
     // cascading FK — both lookups resolve.
@@ -788,6 +794,10 @@ export async function readPlanHoldsWithin(
       workItemId: item.id,
       planId: hold.planId,
       planStatus: hold.planStatus,
+      stoppedWayOn:
+        plan.status === 'stopped'
+          ? await readStoppedPlanWayOn(plan, plan.session, viewerId, tx, mayPlanIn)
+          : null,
       sessionId: plan.sessionId,
       anchorKey,
     });

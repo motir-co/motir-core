@@ -448,7 +448,13 @@
       "fixing": "In correzione"
     },
     "status_stopped": "Interrotto",
-    "stoppedHint": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Riprendilo dalla sua conversazione per completarlo, oppure scartalo: nel tuo backlog non cambia nulla."
+    "stoppedHint": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Riprendilo dalla sua conversazione per completarlo, oppure scartalo: nel tuo backlog non cambia nulla.",
+    "stoppedHintReply": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Rispondi o chiedi di nuovo nella sua conversazione per completarlo, oppure scartalo: nel tuo backlog non cambia nulla.",
+    "stoppedHintStarter": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Solo la persona che ha avviato la sua conversazione può continuarlo. Puoi scartarlo: nel tuo backlog non cambia nulla.",
+    "stoppedHintDiscard": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Motir non può riprenderlo. Puoi scartarlo: nel tuo backlog non cambia nulla.",
+    "stoppedBarReply": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Rispondi o chiedi di nuovo nella conversazione per completarlo.",
+    "stoppedBarStarter": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Solo la persona che ha avviato la conversazione può continuarlo.",
+    "stoppedBarDiscard": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Motir non può riprenderlo."
   },
   "projectAccess": {
     "noAccessTitle": "Non hai accesso a questo progetto",
@@ -5346,7 +5352,26 @@
       "title": "Tipo di progetto",
       "lede": "Questo progetto viene creato e modificato a partire dalla tua idea. Qui puoi trasformarlo in un progetto normale.",
       "conversionCard": {
-        "place": "Passa a un progetto normale"
+        "place": "Passa a un progetto normale",
+        "heading": "Passa a un progetto normale",
+        "line": "Un progetto normale ha la navigazione e le impostazioni complete del progetto. La modifica è a senso unico: un progetto normale non può tornare com’era.",
+        "control": "Passa a un progetto normale"
+      },
+      "conversionNotice": {
+        "title": "Passare a un progetto normale?",
+        "lede": "Ecco cosa cambia quando confermi.",
+        "consequence1": "Compare la navigazione di un progetto normale: elementi di lavoro, bacheche, piani, backlog, report e tutto il resto.",
+        "consequence2": "Compaiono le impostazioni di un progetto normale: accesso, flusso di lavoro, automazione e tutto il resto.",
+        "consequence3": "La navigazione della costruzione diretta e queste impostazioni scompaiono.",
+        "consequence4": "Questa operazione non può essere annullata. Un progetto normale non può tornare a essere un progetto costruito direttamente.",
+        "consequence5": "La tua app, il suo codice e il suo repository restano esattamente come sono.",
+        "cancel": "Annulla",
+        "confirm": "Passa a un progetto normale",
+        "pending": "Modifica in corso…",
+        "error": "Non è stato possibile salvare la modifica. Non è cambiato nulla.",
+        "retry": "Riprova",
+        "done": "Questo progetto ora è un progetto normale.",
+        "goToSettings": "Vai alle impostazioni del progetto"
       },
       "notFound": {
         "title": "Pagina non trovata",
@@ -9404,7 +9429,7 @@
         "notAuthorised": "Non puoi decidere su questo piano: per approvarlo o rifiutarlo serve un permesso che non hai in questo progetto. Non è stato modificato nulla.",
         "refused": "Motir ha rifiutato questa decisione{hasItem, select, yes { sull’elemento di lavoro proposto «{item}»} other {}}, quindi non è stato modificato nulla: premere di nuovo da solo non basta.",
         "refusalReason": "Motivo indicato: {reason}",
-        "walkIncomplete": "Questo piano non può ancora essere approvato: si è interrotto prima che tutti gli elementi fossero scritti. Riprendilo per scrivere il resto. Non è stato modificato nulla."
+        "walkIncomplete": "Questo piano non può ancora essere approvato: si è interrotto prima che tutti gli elementi fossero scritti. Non è stato modificato nulla."
       },
       "answeredFrom": "{count, plural, =0 {Risposta data senza citare nulla} one {Risposta basata su # elemento di lavoro} other {Risposta basata su # elementi di lavoro}}",
       "correctToAsk": "Rispondi invece a questo",
@@ -17934,6 +17959,9 @@
         "stale": "Questo piano richiede attenzione prima di poter essere approvato.",
         "stopped": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Riprendilo per completarlo."
       },
+      "planStoppedReply": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Rispondi o chiedi di nuovo nella sua conversazione per completarlo, oppure scartalo per liberare questo elemento.",
+      "planStoppedStarter": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Solo la persona che ha avviato la conversazione può continuarlo. Scartalo per liberare questo elemento.",
+      "planStoppedDiscard": "Questo piano si è interrotto prima che tutti gli elementi fossero scritti. Motir non può completarlo. Scartalo per liberare questo elemento.",
       "reviewPlan": "Rivedi il piano",
       "planHeldOption": "bloccato dal piano",
       "sessionHeld": "In pianificazione in una conversazione — lo stato non può cambiare finché non termina.",

@@ -55,7 +55,11 @@ import { SwimlaneBoard } from './SwimlaneBoard';
 import { useBoardCellPages } from './useBoardCellPages';
 import { BoardHeldRefusalProvider, planHoldName, type BoardHeldRefusal } from './BoardHeldRefusal';
 import { heldLineFromRefusal, readHeldRefusal } from '@/components/issues/heldRefusal';
-import { heldSentence, sessionHolderSentence } from '@/components/issues/StatusHeldNotice';
+import {
+  heldSentence,
+  planStateSentence,
+  sessionHolderSentence,
+} from '@/components/issues/StatusHeldNotice';
 import type { WorkItemObsolescenceDto } from '@/lib/dto/workItems';
 import type { ApprovalGatePendingPayloadDTO } from '@/lib/dto/approvalGate';
 import { planHoldKey, type PlanHoldDTO } from '@/lib/dto/plans';
@@ -623,7 +627,7 @@ function BoardDnd({
       }
       const line = [
         tHeld('planHeld'),
-        tHeld(`planState.${plan.planStatus}`),
+        planStateSentence(plan, tHeld),
         t('planHold.siblings', { count: siblings }),
       ].join(' ');
       setHeldAnnouncement(

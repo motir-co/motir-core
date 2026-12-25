@@ -20,6 +20,7 @@ import { PlanDeclineConfirm } from '@/components/planning/PlanDeclineConfirm';
 import { PlanStaleBand } from '@/components/planning/PlanChangeConfirmBar';
 import { PlanReviewNarration } from '@/components/planning/PlanReviewNarration';
 import type { PlanHistoryEventDto, PlanReviewDto } from '@/lib/dto/planReview';
+import type { StoppedPlanWayOnForViewer } from '@/lib/planChange/stoppedPlanWayOn';
 import type { PlanDecisionReasonDto } from '@/lib/dto/plans';
 import type { PlanStatusDto, StaleReason } from '@/lib/dto/plans';
 import { useReaderRoutes } from '@/lib/visitor/useReaderRoutes';
@@ -120,6 +121,14 @@ export interface PlanReviewRailProps {
   revising?: boolean;
 }
 
+/** The hint under a `stopped` plan's Discard, by what finishes it (Bug MOTIR-13457). */
+const STOPPED_HINT = {
+  resume: 'stoppedHint',
+  reply: 'stoppedHintReply',
+  starter: 'stoppedHintStarter',
+  discard: 'stoppedHintDiscard',
+} as const satisfies Record<StoppedPlanWayOnForViewer, string>;
+
 export function PlanReviewRail({
   review,
   onApprove,
@@ -157,9 +166,9 @@ export function PlanReviewRail({
   // already tells the two apart on the row, and this button is where a reader
   // learns which one they are doing.
   // ⚠️ A `stopped` PLAN IS ENDED THE SAME WAY (Bug MOTIR-11701): its walk closed before
-  // every card was written, so it can be Resumed (from its conversation) or discarded —
-  // never approved. It takes `generating`'s Discard, and its Approve is NOT RENDERED:
-  // no wait turns it approvable, only a Resume that finishes its walk.
+  // every card was written, so it can be finished (`review.stoppedWayOn` says how, Bug
+  // MOTIR-13457) or discarded — never approved. It takes `generating`'s Discard, and its
+  // Approve is NOT RENDERED: no wait turns it approvable, only its walk being finished.
   const stoppedPlan = review.status === 'stopped';
   const generating = review.status === 'generating' || stoppedPlan;
   // ⚠️ THE PLAN PROPOSES NOTHING, SO THERE IS NOTHING TO APPROVE (MOTIR-4146).
@@ -615,7 +624,7 @@ export function PlanReviewRail({
                           ? t('approveHintStale', { n: review.staleCount })
                           : t('approveHint')
                       : stoppedPlan
-                        ? t('stoppedHint')
+                        ? t(STOPPED_HINT[review.stoppedWayOn ?? 'resume'])
                         : generating
                           ? t('discardHint')
                           : stalePlan

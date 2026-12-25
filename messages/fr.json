@@ -448,7 +448,13 @@
       "fixing": "Correction"
     },
     "status_stopped": "Arrêté",
-    "stoppedHint": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Reprenez-le depuis sa conversation pour le terminer, ou abandonnez-le — rien ne change dans votre backlog."
+    "stoppedHint": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Reprenez-le depuis sa conversation pour le terminer, ou abandonnez-le — rien ne change dans votre backlog.",
+    "stoppedHintReply": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Répondez ou écrivez de nouveau dans sa conversation pour le terminer, ou abandonnez-le — rien ne change dans votre backlog.",
+    "stoppedHintStarter": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Seule la personne qui a démarré sa conversation peut le continuer. Vous pouvez l’abandonner — rien ne change dans votre backlog.",
+    "stoppedHintDiscard": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Motir ne peut pas le reprendre. Vous pouvez l’abandonner — rien ne change dans votre backlog.",
+    "stoppedBarReply": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Répondez ou écrivez de nouveau dans la conversation pour le terminer.",
+    "stoppedBarStarter": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Seule la personne qui a démarré la conversation peut le continuer.",
+    "stoppedBarDiscard": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Motir ne peut pas le reprendre."
   },
   "projectAccess": {
     "noAccessTitle": "Vous n’avez pas accès à ce projet",
@@ -5346,7 +5352,26 @@
       "title": "Type de projet",
       "lede": "Ce projet est créé et modifié à partir de votre idée. Vous pouvez ici le convertir en projet classique.",
       "conversionCard": {
-        "place": "Passer à un projet classique"
+        "place": "Passer à un projet classique",
+        "heading": "Passer à un projet classique",
+        "line": "Un projet classique dispose de toute la navigation et de tous les paramètres du projet. Ce changement est à sens unique : un projet classique ne peut pas redevenir ce qu’il était.",
+        "control": "Passer à un projet classique"
+      },
+      "conversionNotice": {
+        "title": "Passer à un projet classique ?",
+        "lede": "Voici ce qui change lorsque vous confirmez.",
+        "consequence1": "La navigation d’un projet classique apparaît : éléments de travail, tableaux, plans, backlog, rapports et le reste.",
+        "consequence2": "Les paramètres d’un projet classique apparaissent : accès, workflow, automatisation et le reste.",
+        "consequence3": "La navigation de la construction directe et ces paramètres disparaissent.",
+        "consequence4": "Cette action est irréversible. Un projet classique ne peut pas redevenir un projet construit directement.",
+        "consequence5": "Votre application, son code et son dépôt restent exactement tels qu’ils sont.",
+        "cancel": "Annuler",
+        "confirm": "Passer à un projet classique",
+        "pending": "Changement en cours…",
+        "error": "Nous n’avons pas pu enregistrer le changement. Rien n’a changé.",
+        "retry": "Réessayer",
+        "done": "Ce projet est désormais un projet classique.",
+        "goToSettings": "Aller aux paramètres du projet"
       },
       "notFound": {
         "title": "Page introuvable",
@@ -9404,7 +9429,7 @@
         "notAuthorised": "Vous ne pouvez pas décider de ce plan — l’approuver ou le refuser requiert une autorisation que vous n’avez pas dans ce projet. Rien n’a été modifié.",
         "refused": "Motir a refusé cette décision{hasItem, select, yes { concernant l’élément de travail proposé « {item} »} other {}}, donc rien n’a été modifié — appuyer à nouveau ne suffira pas.",
         "refusalReason": "Motif indiqué : {reason}",
-        "walkIncomplete": "Ce plan ne peut pas encore être approuvé — il s'est arrêté avant que tous les éléments soient rédigés. Reprenez-le pour rédiger le reste. Rien n'a été modifié."
+        "walkIncomplete": "Ce plan ne peut pas encore être approuvé — il s'est arrêté avant que tous les éléments soient rédigés. Rien n'a été modifié."
       },
       "answeredFrom": "{count, plural, =0 {Répondu sans rien citer} one {Répondu à partir de # élément de travail} other {Répondu à partir de # éléments de travail}}",
       "correctToAsk": "Répondre plutôt à cette question",
@@ -17934,6 +17959,9 @@
         "stale": "Ce plan nécessite votre attention avant de pouvoir être approuvé.",
         "stopped": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Reprenez-le pour le terminer."
       },
+      "planStoppedReply": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Répondez ou écrivez de nouveau dans sa conversation pour le terminer, ou abandonnez-le pour libérer cet élément.",
+      "planStoppedStarter": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Seule la personne qui a démarré la conversation peut le continuer. Abandonnez-le pour libérer cet élément.",
+      "planStoppedDiscard": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Motir ne peut pas le terminer. Abandonnez-le pour libérer cet élément.",
       "reviewPlan": "Examiner le plan",
       "planHeldOption": "bloqué par un plan",
       "sessionHeld": "En cours de planification dans une conversation — le statut ne peut pas changer avant la fin de celle-ci.",

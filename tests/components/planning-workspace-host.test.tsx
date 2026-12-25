@@ -416,6 +416,108 @@ describe('PlanningWorkspaceHost — the proposal is reviewed on the CANVAS', () 
     expect(screen.queryByTestId('plan-change-confirm-bar')).toBeNull();
   });
 
+  // Bug MOTIR-13457 — the bar of a `stopped` plan names Resume only where the thread beside
+  // it offers one.
+  it.each([
+    ['its own thread holds a resumable failure', 's1', {}, 'reply', 'Resume it to finish.'],
+    [
+      'its own thread refuses Resume and takes a message',
+      's1',
+      { resumable: false },
+      'resume',
+      'Answer or ask again in the conversation',
+    ],
+    ['its own thread holds no failure', 's1', null, 'resume', 'Answer or ask again'],
+    [
+      'its own thread has no job to resume',
+      's1',
+      { hasResumableJob: false },
+      'resume',
+      "Motir can't resume it.",
+    ],
+    ['another thread is open', 's9', null, 'resume', 'Resume it to finish.'],
+    ['another thread is open', 's9', {}, 'reply', 'Answer or ask again'],
+    [
+      'another thread is open',
+      's9',
+      null,
+      'starter',
+      'Only the person who started the conversation',
+    ],
+    ['the review does not say', 's9', null, undefined, 'Resume it to finish.'],
+  ] as const)(
+    'a STOPPED plan: %s (session %s) → %s',
+    (_name, sessionId, failure, stoppedWayOn, words) => {
+      renderHost(
+        { mode: 'replan', from: 'project' },
+        {
+          state: {
+            ...REVIEWING,
+            session: {
+              ...IDLE.session!,
+              failure: failure && {
+                failedAt: '2026-12-24T10:00:00.000Z',
+                reason: 'stopped',
+                stopPhase: null,
+                stopRef: null,
+                stopTitle: null,
+                ...failure,
+              },
+            },
+            review: {
+              ...REVIEWING.review!,
+              status: 'stopped',
+              conversation: { sessionId, hasTurns: true, targetKeys: [] },
+              stoppedWayOn,
+            },
+          },
+        },
+      );
+
+      const bar = screen.getByTestId('plan-change-confirm-bar');
+      expect(bar.getAttribute('data-plan-state')).toBe('stopped');
+      expect(bar.textContent).toContain(words);
+      expect(within(bar).queryByRole('button', { name: /Approve/ })).toBeNull();
+    },
+  );
+
+  // The bar of a `stopped` plan whose conversation ENDED agrees with the composer beside it,
+  // which carries the plan on for its starter alone.
+  it.each([
+    ['its starter', true, false, 'Answer or ask again in the conversation'],
+    ['another member', false, false, 'Only the person who started the conversation'],
+    ['its starter, who may not plan', true, true, "Motir can't resume it."],
+  ] as const)(
+    'a STOPPED plan of an ended conversation, to %s',
+    (_name, startedByViewer, readOnly, words) => {
+      renderHost(
+        { mode: 'replan', from: 'project' },
+        {
+          state: {
+            ...REVIEWING,
+            readOnly,
+            session: {
+              ...IDLE.session!,
+              origin: 'conversation',
+              endedAt: '2026-12-24T10:00:00.000Z',
+              endReason: 'restarted',
+              startedByViewer,
+              pendingPlanId: REVIEWING.review!.id,
+            },
+            review: {
+              ...REVIEWING.review!,
+              status: 'stopped',
+              conversation: { sessionId: 's1', hasTurns: true, targetKeys: [] },
+              stoppedWayOn: 'discard',
+            },
+          },
+        },
+      );
+
+      expect(screen.getByTestId('plan-change-confirm-bar').textContent).toContain(words);
+    },
+  );
+
   it("hands the proposal to the PLAN PAGE'S OWN views and raises the confirm-to-persist gate", () => {
     renderHost({ mode: 'replan', from: 'project' }, { state: REVIEWING });
 

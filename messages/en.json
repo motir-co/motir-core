@@ -448,7 +448,13 @@
       "fixing": "Fixing"
     },
     "status_stopped": "Stopped",
-    "stoppedHint": "This plan stopped before every item was written. Resume it from its conversation to finish it, or discard it — nothing in your backlog changes."
+    "stoppedHint": "This plan stopped before every item was written. Resume it from its conversation to finish it, or discard it — nothing in your backlog changes.",
+    "stoppedHintReply": "This plan stopped before every item was written. Answer or ask again in its conversation to finish it, or discard it — nothing in your backlog changes.",
+    "stoppedHintStarter": "This plan stopped before every item was written. Only the person who started its conversation can continue it. You can discard it — nothing in your backlog changes.",
+    "stoppedHintDiscard": "This plan stopped before every item was written. Motir can't resume it. You can discard it — nothing in your backlog changes.",
+    "stoppedBarReply": "This plan stopped before every item was written. Answer or ask again in the conversation to finish it.",
+    "stoppedBarStarter": "This plan stopped before every item was written. Only the person who started the conversation can continue it.",
+    "stoppedBarDiscard": "This plan stopped before every item was written. Motir can't resume it."
   },
   "projectAccess": {
     "noAccessTitle": "You don’t have access to this project",
@@ -5346,7 +5352,26 @@
       "title": "Project type",
       "lede": "This project is built and changed from your idea. Here you can change it to a regular project.",
       "conversionCard": {
-        "place": "Change to a regular project"
+        "place": "Change to a regular project",
+        "heading": "Change to a regular project",
+        "line": "A regular project has the full project navigation and settings. The change is one-way: a regular project can’t be changed back.",
+        "control": "Change to a regular project"
+      },
+      "conversionNotice": {
+        "title": "Change to a regular project?",
+        "lede": "Here is what changes when you confirm.",
+        "consequence1": "The regular project navigation appears: work items, boards, plans, backlog, reports and the rest.",
+        "consequence2": "The regular project settings appear: access, workflow, automation and the rest.",
+        "consequence3": "The build-directly navigation and these settings go away.",
+        "consequence4": "This can’t be undone. A regular project can’t be changed back into a build-directly project.",
+        "consequence5": "Your app, its code and its repository stay exactly as they are.",
+        "cancel": "Cancel",
+        "confirm": "Change to a regular project",
+        "pending": "Changing…",
+        "error": "We couldn’t save the change. Nothing has changed.",
+        "retry": "Try again",
+        "done": "This project is now a regular project.",
+        "goToSettings": "Go to project settings"
       },
       "notFound": {
         "title": "Page not found",
@@ -9401,7 +9426,7 @@
         "notAuthorised": "You can’t decide this plan — approving or declining it needs a permission you don’t have in this project. Nothing was changed.",
         "refused": "Motir refused this decision{hasItem, select, yes { about the proposed work item “{item}”} other {}}, so nothing was changed — pressing again won’t help on its own.",
         "refusalReason": "Reason given: {reason}",
-        "walkIncomplete": "This plan can’t be approved yet — it stopped before every item was written. Resume it to write the rest. Nothing was changed."
+        "walkIncomplete": "This plan can’t be approved yet — it stopped before every item was written. Nothing was changed."
       },
       "answeredFrom": "{count, plural, =0 {Answered without citing anything} one {Answered from # work item} other {Answered from # work items}}",
       "correctToAsk": "Answer this instead",
@@ -17931,6 +17956,9 @@
         "stale": "This plan needs attention before it can be approved.",
         "stopped": "This plan stopped before every item was written. Resume it to finish."
       },
+      "planStoppedReply": "This plan stopped before every item was written. Answer or ask again in its conversation to finish it, or discard it to release this item.",
+      "planStoppedStarter": "This plan stopped before every item was written. Only the person who started its conversation can continue it. Discard it to release this item.",
+      "planStoppedDiscard": "This plan stopped before every item was written. Motir can't finish it. Discard it to release this item.",
       "reviewPlan": "Review plan",
       "planHeldOption": "held by plan",
       "sessionHeld": "Being planned in a conversation — status can't change until it ends.",

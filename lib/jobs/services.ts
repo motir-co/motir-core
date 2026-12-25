@@ -61,6 +61,7 @@ import { hostedApplicationExportService } from '@/lib/services/hostedApplication
 import { directBuildExpirySweepService } from '@/lib/services/directBuildExpirySweepService';
 import { hostedApplicationHandoverService } from '@/lib/services/hostedApplicationHandoverService';
 import { hostedApplicationGraceNotifier } from '@/lib/services/hostedApplicationGraceNotifier';
+import { hostedReleaseLeaseService } from '@/lib/services/hostedReleaseLeaseService';
 import { productionHealthService } from '@/lib/services/productionHealthService';
 import { productionUsageMeterService } from '@/lib/services/productionUsageMeterService';
 import { previewEnablementService } from '@/lib/services/previewEnablementService';
@@ -189,6 +190,7 @@ export const jobServices = {
   productionHealth: productionHealthService,
   // Production hosting charged in credits (Story MOTIR-9799 · MOTIR-12108).
   productionUsageMeter: productionUsageMeterService,
+  hostedReleaseLease: hostedReleaseLeaseService,
   // The preview enablement sweep (Story MOTIR-5766 · MOTIR-5775).
   previewEnablement: previewEnablementService,
   previewLifecycle: previewLifecycleService,

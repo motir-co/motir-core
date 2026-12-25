@@ -448,7 +448,13 @@
       "fixing": "Poprawianie"
     },
     "status_stopped": "Zatrzymany",
-    "stoppedHint": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Wznów go z jego rozmowy, aby go dokończyć, albo go odrzuć — w backlogu nic się nie zmieni."
+    "stoppedHint": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Wznów go z jego rozmowy, aby go dokończyć, albo go odrzuć — w backlogu nic się nie zmieni.",
+    "stoppedHintReply": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Odpowiedz lub poproś ponownie w jego rozmowie, aby go dokończyć, albo go odrzuć — w backlogu nic się nie zmieni.",
+    "stoppedHintStarter": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Tylko osoba, która rozpoczęła jego rozmowę, może go kontynuować. Możesz go odrzucić — w backlogu nic się nie zmieni.",
+    "stoppedHintDiscard": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Motir nie może go wznowić. Możesz go odrzucić — w backlogu nic się nie zmieni.",
+    "stoppedBarReply": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Odpowiedz lub poproś ponownie w rozmowie, aby go dokończyć.",
+    "stoppedBarStarter": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Tylko osoba, która rozpoczęła rozmowę, może go kontynuować.",
+    "stoppedBarDiscard": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Motir nie może go wznowić."
   },
   "projectAccess": {
     "noAccessTitle": "Nie masz dostępu do tego projektu",
@@ -5346,7 +5352,26 @@
       "title": "Typ projektu",
       "lede": "Ten projekt jest budowany i zmieniany na podstawie Twojego pomysłu. Tutaj możesz zmienić go na zwykły projekt.",
       "conversionCard": {
-        "place": "Zmień na zwykły projekt"
+        "place": "Zmień na zwykły projekt",
+        "heading": "Zmień na zwykły projekt",
+        "line": "Zwykły projekt ma pełną nawigację i wszystkie ustawienia projektu. Ta zmiana działa tylko w jedną stronę: zwykłego projektu nie można zmienić z powrotem.",
+        "control": "Zmień na zwykły projekt"
+      },
+      "conversionNotice": {
+        "title": "Zmienić na zwykły projekt?",
+        "lede": "Oto, co się zmieni po potwierdzeniu.",
+        "consequence1": "Pojawi się nawigacja zwykłego projektu: elementy robocze, tablice, plany, backlog, raporty i pozostałe.",
+        "consequence2": "Pojawią się ustawienia zwykłego projektu: dostęp, przepływ pracy, automatyzacja i pozostałe.",
+        "consequence3": "Nawigacja projektu budowanego od razu i te ustawienia znikną.",
+        "consequence4": "Tej operacji nie można cofnąć. Zwykłego projektu nie można zmienić z powrotem w projekt budowany od razu.",
+        "consequence5": "Twoja aplikacja, jej kod i jej repozytorium pozostaną dokładnie takie, jakie są.",
+        "cancel": "Anuluj",
+        "confirm": "Zmień na zwykły projekt",
+        "pending": "Zmienianie…",
+        "error": "Nie udało się zapisać zmiany. Nic się nie zmieniło.",
+        "retry": "Spróbuj ponownie",
+        "done": "Ten projekt jest teraz zwykłym projektem.",
+        "goToSettings": "Przejdź do ustawień projektu"
       },
       "notFound": {
         "title": "Nie znaleziono strony",
@@ -9404,7 +9429,7 @@
         "notAuthorised": "Nie możesz decydować o tym planie — do zatwierdzenia lub odrzucenia potrzebne jest uprawnienie, którego nie masz w tym projekcie. Nic nie zostało zmienione.",
         "refused": "Motir odrzucił tę decyzję{hasItem, select, yes { dotyczącą proponowanego elementu roboczego „{item}”} other {}}, więc nic nie zostało zmienione — samo ponowne kliknięcie nie pomoże.",
         "refusalReason": "Podany powód: {reason}",
-        "walkIncomplete": "Tego planu nie można jeszcze zatwierdzić — zatrzymał się, zanim wszystkie elementy zostały napisane. Wznów go, aby napisać resztę. Nic nie zostało zmienione."
+        "walkIncomplete": "Tego planu nie można jeszcze zatwierdzić — zatrzymał się, zanim wszystkie elementy zostały napisane. Nic nie zostało zmienione."
       },
       "answeredFrom": "{count, plural, =0 {Odpowiedź bez powoływania się na źródła} one {Odpowiedź na podstawie # elementu roboczego} few {Odpowiedź na podstawie # elementów roboczych} many {Odpowiedź na podstawie # elementów roboczych} other {Odpowiedź na podstawie # elementu roboczego}}",
       "correctToAsk": "Zamiast tego odpowiedz na to",
@@ -17934,6 +17959,9 @@
         "stale": "Ten plan wymaga uwagi, zanim będzie można go zatwierdzić.",
         "stopped": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Wznów go, aby go dokończyć."
       },
+      "planStoppedReply": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Odpowiedz lub poproś ponownie w jego rozmowie, aby go dokończyć, albo go odrzuć, aby zwolnić ten element.",
+      "planStoppedStarter": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Tylko osoba, która rozpoczęła rozmowę, może go kontynuować. Odrzuć go, aby zwolnić ten element.",
+      "planStoppedDiscard": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Motir nie może go dokończyć. Odrzuć go, aby zwolnić ten element.",
       "reviewPlan": "Przejrzyj plan",
       "planHeldOption": "wstrzymane przez plan",
       "sessionHeld": "Planowany w rozmowie — status nie może się zmienić, dopóki się nie zakończy.",

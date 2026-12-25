@@ -197,6 +197,15 @@ function isUniqueViolation(err: unknown): err is Prisma.PrismaClientKnownRequest
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 }
 
+/**
+ * What asking for the conversion to a regular project found:
+ *   converted        the project was a build-directly project and is now regular
+ *   already_regular  it was regular already, so nothing was written
+ */
+export interface ConvertProjectToRegularResult {
+  status: 'converted' | 'already_regular';
+}
+
 export interface CreateProjectInput {
   workspaceId: string;
   actorUserId: string;
@@ -869,6 +878,45 @@ export const projectsService = {
       coreProjectIds: [input.projectId],
       reason: 'project_archived',
     });
+  },
+
+  /**
+   * Turn a build-directly project into a REGULAR one — the project's kind and
+   * nothing else. No name, member, repository, build record or expiry is
+   * touched, and nothing is planned, enqueued, written to code or deployed: the
+   * built app is exactly what it was.
+   *
+   * ONE-WAY and IDEMPOTENT. `regular` is the only kind this writes, and the
+   * decision is taken on the row re-read AFTER its lock: a concurrent second
+   * confirm waits for the first, then reads `regular` and answers
+   * `already_regular`, so a double submit or a retry after a lost answer is one
+   * conversion and never an error.
+   *
+   * PROJECT-ADMIN gated inside the transaction, the same rule as archive.
+   */
+  async convertProjectToRegularProject(input: {
+    projectId: string;
+    workspaceId: string;
+    actorUserId: string;
+  }): Promise<ConvertProjectToRegularResult> {
+    await projectsService.assertMembership(input.actorUserId, input.workspaceId);
+    return withWorkspaceContext(
+      { userId: input.actorUserId, workspaceId: input.workspaceId },
+      async (tx) => {
+        await projectsService.assertProjectInWorkspaceInTx(input.projectId, input.workspaceId, tx);
+        await projectAccessService.assertCanManage(
+          input.projectId,
+          { userId: input.actorUserId, workspaceId: input.workspaceId },
+          tx,
+        );
+        await projectRepository.lockById(input.projectId, tx);
+        const project = await projectRepository.findById(input.projectId, tx);
+        if (!project) throw new ProjectNotFoundError(input.projectId);
+        if (project.kind === 'regular') return { status: 'already_regular' };
+        await projectRepository.updateKind(input.projectId, 'regular', tx);
+        return { status: 'converted' };
+      },
+    );
   },
 
   /**

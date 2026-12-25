@@ -448,7 +448,13 @@
       "fixing": "Wordt hersteld"
     },
     "status_stopped": "Gestopt",
-    "stoppedHint": "Dit plan is gestopt voordat alle items waren geschreven. Hervat het vanuit het gesprek om het af te maken, of verwerp het — er verandert niets in je backlog."
+    "stoppedHint": "Dit plan is gestopt voordat alle items waren geschreven. Hervat het vanuit het gesprek om het af te maken, of verwerp het — er verandert niets in je backlog.",
+    "stoppedHintReply": "Dit plan is gestopt voordat alle items waren geschreven. Antwoord of vraag het opnieuw in het gesprek om het af te maken, of verwerp het — er verandert niets in je backlog.",
+    "stoppedHintStarter": "Dit plan is gestopt voordat alle items waren geschreven. Alleen de persoon die het gesprek startte, kan ermee verdergaan. Je kunt het verwerpen — er verandert niets in je backlog.",
+    "stoppedHintDiscard": "Dit plan is gestopt voordat alle items waren geschreven. Motir kan het niet hervatten. Je kunt het verwerpen — er verandert niets in je backlog.",
+    "stoppedBarReply": "Dit plan is gestopt voordat alle items waren geschreven. Antwoord of vraag het opnieuw in het gesprek om het af te maken.",
+    "stoppedBarStarter": "Dit plan is gestopt voordat alle items waren geschreven. Alleen de persoon die het gesprek startte, kan ermee verdergaan.",
+    "stoppedBarDiscard": "Dit plan is gestopt voordat alle items waren geschreven. Motir kan het niet hervatten."
   },
   "projectAccess": {
     "noAccessTitle": "Je hebt geen toegang tot dit project",
@@ -5346,7 +5352,26 @@
       "title": "Projecttype",
       "lede": "Dit project wordt gebouwd en aangepast vanuit je idee. Hier kun je het omzetten naar een gewoon project.",
       "conversionCard": {
-        "place": "Omzetten naar een gewoon project"
+        "place": "Omzetten naar een gewoon project",
+        "heading": "Omzetten naar een gewoon project",
+        "line": "Een gewoon project heeft de volledige projectnavigatie en alle projectinstellingen. De wijziging gaat maar één kant op: een gewoon project kan niet worden teruggezet.",
+        "control": "Omzetten naar een gewoon project"
+      },
+      "conversionNotice": {
+        "title": "Omzetten naar een gewoon project?",
+        "lede": "Dit verandert er als je bevestigt.",
+        "consequence1": "De navigatie van een gewoon project verschijnt: werkitems, borden, plannen, backlog, rapporten en de rest.",
+        "consequence2": "De instellingen van een gewoon project verschijnen: toegang, workflow, automatisering en de rest.",
+        "consequence3": "De navigatie voor direct bouwen en deze instellingen verdwijnen.",
+        "consequence4": "Dit kan niet ongedaan worden gemaakt. Een gewoon project kan niet worden teruggezet naar een direct gebouwd project.",
+        "consequence5": "Je app, de code en de repository blijven precies zoals ze zijn.",
+        "cancel": "Annuleren",
+        "confirm": "Omzetten naar een gewoon project",
+        "pending": "Bezig met omzetten…",
+        "error": "We konden de wijziging niet opslaan. Er is niets veranderd.",
+        "retry": "Opnieuw proberen",
+        "done": "Dit project is nu een gewoon project.",
+        "goToSettings": "Naar projectinstellingen"
       },
       "notFound": {
         "title": "Pagina niet gevonden",
@@ -9404,7 +9429,7 @@
         "notAuthorised": "Je kunt niet over dit plan beslissen — goedkeuren of afwijzen vereist een recht dat je in dit project niet hebt. Er is niets gewijzigd.",
         "refused": "Motir heeft deze beslissing{hasItem, select, yes { over het voorgestelde werkitem ‘{item}’} other {}} geweigerd, dus er is niets gewijzigd — nogmaals drukken helpt op zichzelf niet.",
         "refusalReason": "Opgegeven reden: {reason}",
-        "walkIncomplete": "Dit plan kan nog niet worden goedgekeurd — het is gestopt voordat alle items waren geschreven. Hervat het om de rest te schrijven. Er is niets gewijzigd."
+        "walkIncomplete": "Dit plan kan nog niet worden goedgekeurd — het is gestopt voordat alle items waren geschreven. Er is niets gewijzigd."
       },
       "answeredFrom": "{count, plural, =0 {Beantwoord zonder iets aan te halen} one {Beantwoord op basis van # werkitem} other {Beantwoord op basis van # werkitems}}",
       "correctToAsk": "In plaats daarvan dit beantwoorden",
@@ -17934,6 +17959,9 @@
         "stale": "Dit plan heeft aandacht nodig voordat het kan worden goedgekeurd.",
         "stopped": "Dit plan is gestopt voordat alle items waren geschreven. Hervat het om het af te maken."
       },
+      "planStoppedReply": "Dit plan is gestopt voordat alle items waren geschreven. Antwoord of vraag het opnieuw in het gesprek om het af te maken, of verwerp het om dit item vrij te geven.",
+      "planStoppedStarter": "Dit plan is gestopt voordat alle items waren geschreven. Alleen de persoon die het gesprek startte, kan ermee verdergaan. Verwerp het om dit item vrij te geven.",
+      "planStoppedDiscard": "Dit plan is gestopt voordat alle items waren geschreven. Motir kan het niet afmaken. Verwerp het om dit item vrij te geven.",
       "reviewPlan": "Plan bekijken",
       "planHeldOption": "tegengehouden door plan",
       "sessionHeld": "Wordt gepland in een gesprek — de status kan niet veranderen totdat het eindigt.",

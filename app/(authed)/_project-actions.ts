@@ -6,7 +6,10 @@ import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/auth';
 import { getWorkspaceContext } from '@/lib/workspaces';
-import { projectsService } from '@/lib/services/projectsService';
+import {
+  projectsService,
+  type ConvertProjectToRegularResult,
+} from '@/lib/services/projectsService';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import type { ProjectDTO } from '@/lib/dto/projects';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
@@ -257,6 +260,24 @@ export async function readCreateProjectChoiceAction(
 export async function archiveProjectAction(projectId: string): Promise<void> {
   const { userId, workspaceId } = await requireContext();
   await projectsService.archiveProject({
+    projectId,
+    workspaceId,
+    actorUserId: userId,
+  });
+}
+
+/**
+ * Turn a build-directly project into a regular project. One-way and safe to
+ * repeat: a second submit answers `already_regular`. A refusal or a failed write
+ * is thrown to the caller, and nothing is revalidated here because the settings
+ * room this is called from stops existing with the write — the conversion notice
+ * decides when to leave it.
+ */
+export async function convertProjectToRegularAction(
+  projectId: string,
+): Promise<ConvertProjectToRegularResult> {
+  const { userId, workspaceId } = await requireContext();
+  return projectsService.convertProjectToRegularProject({
     projectId,
     workspaceId,
     actorUserId: userId,
