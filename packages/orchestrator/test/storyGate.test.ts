@@ -352,7 +352,10 @@ describe('the port boundary', () => {
         // boundary test. The AWS hosting fixture image (MOTIR-12561) is a
         // standalone container app, not core code: its entrypoint reads its
         // database secret through Secrets Manager the way a tenant's own app
-        // would, so it names that client.
+        // would, so it names that client. The adapter's one-off command
+        // (MOTIR-13496) brought the ECS client into this set, which core's own
+        // ECS readers already use on core's OWN services: the terminal relay's
+        // task-replacement read, the deployment-status adapter, and its test.
         allowed: [
           SERVERLESS,
           `${ORCHESTRATOR}/adapters/aws/`,
@@ -365,6 +368,9 @@ describe('the port boundary', () => {
           'tests/platform/platformServicesService.test.ts',
           'tests/ciFleet/fleetImagePull.test.ts',
           'tests/fixtures/hosting/aws-fixture-app/',
+          'lib/agentTerminal/relay/ecs/',
+          'lib/deployment/adapters/ecs/',
+          'tests/deployment/',
         ],
         modules: serverlessModules(),
         identifiers: new Set(),

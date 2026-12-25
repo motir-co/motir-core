@@ -33,6 +33,18 @@ export const SERVERLESS_LIVE_ALIAS = 'live';
 /** The shared execution role the scoped role may pass (MOTIR-9970). */
 export const SERVERLESS_EXEC_ROLE = 'mh-shared-exec';
 
+/** The ECS cluster and the task definition family every one-off command runs in
+ *  (MOTIR-13496): one fixed pair, a new revision per run. */
+export const SERVERLESS_ONEOFF_CLUSTER = 'mh-oneoff';
+export const SERVERLESS_ONEOFF_FAMILY = 'mh-oneoff';
+
+/** The one container of a one-off task, named so its overrides can address it. */
+export const SERVERLESS_ONEOFF_CONTAINER = 'command';
+
+/** The execution role ECS pulls a one-off task's image with. NEVER the shared one:
+ *  a hosted app's own code holds that role's credentials. */
+export const SERVERLESS_ONEOFF_EXEC_ROLE = 'mh-oneoff-exec';
+
 function kindOf(environment: HostingEnvironment): ServerlessNamespaceKind {
   return environment.kind === 'production' ? 'production' : 'preview';
 }
@@ -148,6 +160,23 @@ export function logGroupName(appRef: string): string {
 
 export function execRoleArn(accountId: string): string {
   return `arn:aws:iam::${accountId}:role/${SERVERLESS_EXEC_ROLE}`;
+}
+
+export function oneOffExecRoleArn(accountId: string): string {
+  return `arn:aws:iam::${accountId}:role/${SERVERLESS_ONEOFF_EXEC_ROLE}`;
+}
+
+/** Whether `imageRef` is an image of this account's own registry under the `mh`
+ *  root — the bound of the roles' ECR grants. */
+export function isServerlessReleaseImage(
+  config: { readonly accountId: string; readonly region: string },
+  imageRef: string,
+): boolean {
+  const lead = `${config.accountId}.dkr.ecr.${config.region}.amazonaws.com/${SERVERLESS_ECR_ROOT}/`;
+  if (!imageRef.startsWith(lead)) return false;
+  return /^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*(?::[\w.-]+)?(?:@sha256:[0-9a-f]{64})?$/.test(
+    imageRef.slice(lead.length),
+  );
 }
 
 export function environmentLabel(environment: HostingEnvironment): string {

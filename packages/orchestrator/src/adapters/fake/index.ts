@@ -544,4 +544,6 @@ export function createFakeOrchestrator(
   return fake;
 }
 
+export * from './serverlessOneOff';
+
 export const fakeOrchestrator = createFakeOrchestrator({ shareAcrossProcesses: true });

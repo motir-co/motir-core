@@ -6,7 +6,12 @@ import {
   createServerlessAwsApi,
   type ServerlessSdkClientFactory,
 } from '../src/adapters/serverless/client';
-import { execRoleArn, SERVERLESS_EXEC_ROLE } from '../src/adapters/serverless/names';
+import {
+  execRoleArn,
+  oneOffExecRoleArn,
+  SERVERLESS_EXEC_ROLE,
+  SERVERLESS_ONEOFF_EXEC_ROLE,
+} from '../src/adapters/serverless/names';
 import { serverlessRegistryLogin } from '../src/adapters/serverless/registry';
 import {
   SERVERLESS_DEPLOY_POLICY,
@@ -17,10 +22,13 @@ import {
   serverlessDeployTrustPolicy,
   serverlessExecPolicy,
   SERVERLESS_DEPLOY_TRUST_PRINCIPALS,
+  SERVERLESS_ONEOFF_EXEC_POLICY,
+  SERVERLESS_ONEOFF_EXEC_TRUST_POLICY,
+  serverlessOneOffExecPolicy,
   serverlessRoleDefinitions,
 } from '../src/adapters/serverless/roles';
 
-// MOTIR-11921 — the serverless account's two roles as code. The definitions
+// MOTIR-11921 — the serverless account's roles as code. The first two
 // carry every statement the live policies held on 2026-11-20, and the deploy
 // role's definition is tied to the adapter itself: every AWS action
 // `client.ts` and `registry.ts` can send, the actions a call needs beyond its
@@ -33,6 +41,7 @@ const REGION = 'us-east-1';
 const SCOPE = { accountId: ACCOUNT, region: REGION };
 const DEPLOY = serverlessDeployPolicy(SCOPE);
 const EXEC = serverlessExecPolicy(SCOPE);
+const ONEOFF_EXEC = serverlessOneOffExecPolicy(SCOPE);
 const OPERATOR = 'arn:aws:iam::576360162297:user/zhuyue';
 const MANAGEMENT = 'arn:aws:iam::576360162297:role/motir-add-shard';
 
@@ -97,6 +106,8 @@ const IAM_PREFIX: Record<string, string> = {
   'cloudwatch-logs': 'logs',
   cloudwatch: 'cloudwatch',
   sts: 'sts',
+  ecs: 'ecs',
+  ec2: 'ec2',
 };
 
 const SERVERLESS_SRC = join(__dirname, '../src/adapters/serverless');
@@ -106,7 +117,7 @@ function sentActions(file: string): string[] {
   const source = readFileSync(join(SERVERLESS_SRC, file), 'utf8');
   const actions: string[] = [];
   for (const match of source.matchAll(
-    /import\s*\{([^}]*)\}\s*from\s*'@aws-sdk\/client-([a-z-]+)'/g,
+    /import\s*\{([^}]*)\}\s*from\s*'@aws-sdk\/client-([a-z0-9-]+)'/g,
   )) {
     const prefix = IAM_PREFIX[match[2]!];
     if (!prefix)
@@ -127,15 +138,25 @@ const FUNCTION = `arn:aws:lambda:${REGION}:${ACCOUNT}:function:mh-repo1`;
 const QUALIFIED = `${FUNCTION}:live`;
 const REPOSITORY = `arn:aws:ecr:${REGION}:${ACCOUNT}:repository/mh/repo1/production`;
 const SECRET = `arn:aws:secretsmanager:${REGION}:${ACCOUNT}:secret:mh-repo1-AbCdEf`;
+const ECS = `arn:aws:ecs:${REGION}:${ACCOUNT}`;
+const CLUSTER = `${ECS}:cluster/mh-oneoff`;
+const REVISION = `${ECS}:task-definition/mh-oneoff:7`;
+const TASK = `${ECS}:task/mh-oneoff/0123456789abcdef`;
 const LOG_GROUP = `arn:aws:logs:${REGION}:${ACCOUNT}:log-group:/aws/lambda/mh-repo1:*`;
 
 /** The resource a hosted unit's call names; `*` for the actions IAM cannot scope. */
 function resourceOf(action: string): string {
   const [service, name] = action.split(':') as [string, string];
   if (
-    ['lambda:ListFunctions', 'ecr:GetAuthorizationToken', 'cloudwatch:GetMetricData'].includes(
-      action,
-    )
+    [
+      'lambda:ListFunctions',
+      'ecr:GetAuthorizationToken',
+      'cloudwatch:GetMetricData',
+      'ec2:DescribeSubnets',
+      'ec2:DescribeSecurityGroups',
+      // AWS defines no resource for it, so it is only ever checked against `*`.
+      'ecs:DeregisterTaskDefinition',
+    ].includes(action)
   ) {
     return '*';
   }
@@ -143,8 +164,20 @@ function resourceOf(action: string): string {
   if (service === 'ecr') return REPOSITORY;
   if (service === 'secretsmanager') return SECRET;
   if (service === 'logs') return LOG_GROUP;
+  if (service === 'ecs') {
+    if (name === 'CreateCluster') return CLUSTER;
+    return /Tasks?$/.test(name) && name !== 'RunTask' ? TASK : REVISION;
+  }
   throw new Error(`no resource known for ${action}`);
 }
+
+/** The pass a one-off task's execution role needs, tried on its own as well. */
+const ONEOFF_PASS = {
+  why: 'RegisterTaskDefinition and RunTask pass the one-off execution role',
+  action: 'iam:PassRole',
+  resource: oneOffExecRoleArn(ACCOUNT),
+  context: { 'iam:PassedToService': 'ecs-tasks.amazonaws.com' },
+};
 
 /** What a call needs beyond its own action, and the resource it needs it on. */
 const IMPLIED: ReadonlyArray<{
@@ -159,6 +192,7 @@ const IMPLIED: ReadonlyArray<{
     resource: execRoleArn(ACCOUNT),
     context: { 'iam:PassedToService': 'lambda.amazonaws.com' },
   },
+  ONEOFF_PASS,
   {
     why: 'CreateFunction lets Lambda pull the image (MOTIR-11920)',
     action: 'ecr:GetRepositoryPolicy',
@@ -265,6 +299,8 @@ describe('the deploy role grants every action the serverless adapter sends', () 
           FunctionVersion: '1',
           Status: 'READY',
           Configuration: { FunctionArn: FUNCTION },
+          taskDefinition: { taskDefinitionArn: REVISION },
+          Subnets: [{ SubnetId: 'subnet-1', VpcId: 'vpc-1' }],
         };
       },
     });
@@ -305,6 +341,27 @@ describe('the deploy role grants every action the serverless adapter sends', () 
     await api.putProvisionedConcurrency('mh-repo1', 'live', 1);
     await api.getProvisionedConcurrency('mh-repo1', 'live');
     await api.deleteProvisionedConcurrency('mh-repo1', 'live');
+    await api.ensureCluster('mh-oneoff');
+    await api.registerTaskDefinition({
+      family: 'mh-oneoff',
+      containerName: 'c',
+      imageUri: 'i',
+      command: [],
+      executionRoleArn: oneOffExecRoleArn(ACCOUNT),
+      cpu: 512,
+      memoryMb: 1024,
+    });
+    await api.runTask({
+      cluster: 'mh-oneoff',
+      taskDefinitionArn: REVISION,
+      containerName: 'c',
+      network: { subnetIds: ['subnet-1'], securityGroupId: 'sg-1' },
+      variables: {},
+    });
+    await api.describeTask('mh-oneoff', TASK, 'c');
+    await api.stopTask('mh-oneoff', TASK);
+    await api.deregisterTaskDefinition(REVISION);
+    await api.describeDefaultNetwork();
     await serverlessRegistryLogin({ config, clientFactory: factory });
 
     const scanned = new Set(ADAPTER_ACTIONS.map((a) => a.split(':')[1]));
@@ -338,15 +395,27 @@ describe('the deploy role grants every action the serverless adapter sends', () 
     ).toEqual([]);
   });
 
-  it('passes only the execution role, and only to Lambda', () => {
+  it('passes only its two execution roles, each only to its own service', () => {
     const pass = (DEPLOY.Statement as Statement[]).filter((s) =>
       list(s['Action']).includes('iam:PassRole'),
     );
-    expect(pass).toHaveLength(1);
+    expect(pass).toHaveLength(2);
     expect(list(pass[0]!['Resource'])).toEqual([execRoleArn(ACCOUNT)]);
     expect(pass[0]!['Condition']).toEqual({
       StringEquals: { 'iam:PassedToService': 'lambda.amazonaws.com' },
     });
+    expect(list(pass[1]!['Resource'])).toEqual([oneOffExecRoleArn(ACCOUNT)]);
+    expect(pass[1]!['Condition']).toEqual({
+      StringEquals: { 'iam:PassedToService': 'ecs-tasks.amazonaws.com' },
+    });
+    expect(allowedBy(DEPLOY, 'iam:PassRole', execRoleArn(ACCOUNT), ONEOFF_PASS.context)).toEqual(
+      [],
+    );
+    expect(
+      allowedBy(DEPLOY, 'iam:PassRole', oneOffExecRoleArn(ACCOUNT), {
+        'iam:PassedToService': 'lambda.amazonaws.com',
+      }),
+    ).toEqual([]);
     expect(
       allowedBy(DEPLOY, 'iam:PassRole', `arn:aws:iam::${ACCOUNT}:role/other`, {
         'iam:PassedToService': 'lambda.amazonaws.com',
@@ -381,15 +450,28 @@ describe('the deploy role grants every action the serverless adapter sends', () 
         `arn:aws:secretsmanager:${REGION}:${ACCOUNT}:secret:motir-x`,
       ),
     ).toEqual([]);
+    for (const [action, resource] of [
+      ['ecs:CreateCluster', `${ECS}:cluster/motir-core`],
+      ['ecs:RegisterTaskDefinition', `${ECS}:task-definition/motir-core:1`],
+      ['ecs:RunTask', `${ECS}:task-definition/motir-core:1`],
+      ['ecs:DescribeTasks', `${ECS}:task/motir-core/0123456789abcdef`],
+      ['ecs:StopTask', `${ECS}:task/motir-core/0123456789abcdef`],
+    ] as const) {
+      expect(allowedBy(DEPLOY, action, resource)).toEqual([]);
+    }
     const iam = (DEPLOY.Statement as Statement[])
       .flatMap((s) => list(s['Action']))
       .filter((a) => a.startsWith('iam:'));
-    expect(iam).toEqual(['iam:PassRole']);
+    expect(new Set(iam)).toEqual(new Set(['iam:PassRole']));
     const star = (DEPLOY.Statement as Statement[]).filter((s) => list(s['Resource']).includes('*'));
-    expect(star.map((s) => s['Sid'])).toEqual(['UnscopableReads']);
+    expect(star.map((s) => s['Sid'])).toEqual(['UnscopableReads', 'EcsOneOffDeregister']);
+    // The one write AWS lets no policy scope to a task definition.
+    expect(list(star[1]!['Action'])).toEqual(['ecs:DeregisterTaskDefinition']);
     expect(list(star[0]!['Action']).sort()).toEqual([
       'cloudwatch:GetMetricData',
       'cloudwatch:GetMetricStatistics',
+      'ec2:DescribeSecurityGroups',
+      'ec2:DescribeSubnets',
       'ecr:GetAuthorizationToken',
       'lambda:ListFunctions',
     ]);
@@ -397,7 +479,7 @@ describe('the deploy role grants every action the serverless adapter sends', () 
 });
 
 describe('the definitions as they stood live on 2026-11-20', () => {
-  it('names the deploy role statements by their live ids', () => {
+  it('names the deploy role statements by their live ids, then the one-off command’s', () => {
     expect((DEPLOY.Statement as Statement[]).map((s) => s['Sid'])).toEqual([
       'EcrMh',
       'SecretsMh',
@@ -407,6 +489,9 @@ describe('the definitions as they stood live on 2026-11-20', () => {
       'LogsDescribe',
       'UnscopableReads',
       'ServerlessFunctionUrlInvoke',
+      'EcsOneOff',
+      'EcsOneOffDeregister',
+      'PassOneOffExecRole',
     ]);
   });
 
@@ -481,7 +566,7 @@ describe('the definitions as they stood live on 2026-11-20', () => {
   });
 
   it('pairs each role with its policy name and trust, deploy role first', () => {
-    const [deploy, exec] = serverlessRoleDefinitions(SCOPE);
+    const [deploy, exec, oneOff] = serverlessRoleDefinitions(SCOPE);
     expect([deploy.roleName, deploy.policyName]).toEqual([
       SERVERLESS_DEPLOY_ROLE,
       SERVERLESS_DEPLOY_POLICY,
@@ -494,5 +579,47 @@ describe('the definitions as they stood live on 2026-11-20', () => {
     expect(deploy.policy).toEqual(DEPLOY);
     expect(exec.trustPolicy).toBe(SERVERLESS_EXEC_TRUST_POLICY);
     expect(exec.policy).toEqual(EXEC);
+    expect(oneOff).toEqual({
+      roleName: SERVERLESS_ONEOFF_EXEC_ROLE,
+      policyName: SERVERLESS_ONEOFF_EXEC_POLICY,
+      trustPolicy: SERVERLESS_ONEOFF_EXEC_TRUST_POLICY,
+      policy: ONEOFF_EXEC,
+    });
+  });
+});
+
+// MOTIR-13496 — the role ECS pulls a one-off command's image with.
+describe('the one-off execution role', () => {
+  it('is its own role, trusted by ECS tasks alone', () => {
+    expect(SERVERLESS_ONEOFF_EXEC_ROLE).toBe('mh-oneoff-exec');
+    expect(SERVERLESS_ONEOFF_EXEC_ROLE).not.toBe(SERVERLESS_EXEC_ROLE);
+    expect(SERVERLESS_ONEOFF_EXEC_TRUST_POLICY.Statement).toEqual([
+      {
+        Effect: 'Allow',
+        Principal: { Service: 'ecs-tasks.amazonaws.com' },
+        Action: 'sts:AssumeRole',
+      },
+    ]);
+  });
+
+  it('pulls hosted images and does nothing else', () => {
+    expect((ONEOFF_EXEC.Statement as Statement[]).flatMap((s) => list(s['Action'])).sort()).toEqual(
+      [
+        'ecr:BatchCheckLayerAvailability',
+        'ecr:BatchGetImage',
+        'ecr:GetAuthorizationToken',
+        'ecr:GetDownloadUrlForLayer',
+      ],
+    );
+    expect(allowedBy(ONEOFF_EXEC, 'ecr:BatchGetImage', REPOSITORY)).toEqual(['EcrPullMh']);
+    expect(
+      allowedBy(
+        ONEOFF_EXEC,
+        'ecr:BatchGetImage',
+        `arn:aws:ecr:${REGION}:${ACCOUNT}:repository/other`,
+      ),
+    ).toEqual([]);
+    // The shared role, whose credentials a hosted app's own code holds, pulls none.
+    expect(allowedBy(EXEC, 'ecr:BatchGetImage', REPOSITORY)).toEqual([]);
   });
 });

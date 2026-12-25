@@ -77,7 +77,16 @@ describe('serverlessHostingConfig', () => {
 
 describe('the serverless client module', () => {
   it('builds a real SDK client for every service it speaks to', () => {
-    for (const service of ['sts', 'lambda', 'ecr', 'secrets', 'logs', 'cloudwatch'] as const) {
+    for (const service of [
+      'sts',
+      'lambda',
+      'ecr',
+      'secrets',
+      'logs',
+      'cloudwatch',
+      'ecs',
+      'ec2',
+    ] as const) {
       expect(typeof defaultServerlessClientFactory(service, { region: SIM_REGION }).send).toBe(
         'function',
       );
@@ -242,6 +251,90 @@ describe('the serverless client module', () => {
       'The aws orchestrator could not be reached (lambda: ServiceUnavailable).',
     );
     await expect(api.deleteRepository('r')).rejects.toBeInstanceOf(OrchestratorApiError);
+  });
+});
+
+// MOTIR-13496 — the calls a one-off command is made of, in plain shapes.
+describe('the one-off command calls', () => {
+  const REVISION = 'arn:aws:ecs:us-east-1:1:task-definition/mh-oneoff:3';
+  const SPEC = {
+    family: 'mh-oneoff',
+    containerName: 'command',
+    imageUri: 'i',
+    command: [],
+    executionRoleArn: 'r',
+    cpu: 512,
+    memoryMb: 1024,
+  };
+  const apiOver = (answers: Record<string, unknown>) =>
+    createServerlessAwsApi(CONFIG, {
+      clientFactory: stubFactory((name) => answers[name.replace(/Command$/, '')] ?? {}),
+    });
+
+  it('answers plain values, and null for what ECS and EC2 do not show', async () => {
+    const api = apiOver({
+      RegisterTaskDefinition: { taskDefinition: { taskDefinitionArn: REVISION } },
+      RunTask: { tasks: [{ taskArn: 't1' }] },
+      DescribeTasks: {
+        tasks: [{ lastStatus: 'STOPPED', containers: [{ name: 'command', exitCode: 17 }] }],
+      },
+      DescribeSubnets: {
+        Subnets: [
+          { SubnetId: 's1', VpcId: 'v1' },
+          { SubnetId: 's2', VpcId: 'v1' },
+          { SubnetId: 's3', VpcId: 'v2' },
+        ],
+      },
+      DescribeSecurityGroups: { SecurityGroups: [{ GroupId: 'g1' }] },
+    });
+    await api.ensureCluster('mh-oneoff');
+    await api.stopTask('mh-oneoff', 't1');
+    await api.deregisterTaskDefinition(REVISION);
+    expect(await api.registerTaskDefinition(SPEC)).toBe(REVISION);
+    const network = await api.describeDefaultNetwork();
+    expect(network).toEqual({ subnetIds: ['s1', 's2'], securityGroupId: 'g1' });
+    const run = {
+      cluster: 'mh-oneoff',
+      taskDefinitionArn: REVISION,
+      containerName: 'command',
+      network: network!,
+      variables: {},
+    };
+    expect(await api.runTask(run)).toBe('t1');
+    expect(await api.describeTask('mh-oneoff', 't1', 'command')).toEqual({
+      status: 'STOPPED',
+      exitCode: 17,
+    });
+
+    const empty = apiOver({ DescribeTasks: { tasks: [{}] } });
+    await expect(empty.registerTaskDefinition(SPEC)).rejects.toThrow(/returned no revision/);
+    expect(await empty.runTask(run)).toBeNull();
+    expect(await empty.describeTask('mh-oneoff', 't1', 'command')).toEqual({
+      status: 'PENDING',
+      exitCode: null,
+    });
+    expect(await apiOver({}).describeTask('mh-oneoff', 't1', 'command')).toBeNull();
+    expect(await empty.describeDefaultNetwork()).toBeNull();
+    const noGroup = apiOver({ DescribeSubnets: { Subnets: [{ SubnetId: 's1', VpcId: 'v1' }] } });
+    expect(await noGroup.describeDefaultNetwork()).toBeNull();
+  });
+
+  it('carries the AWS error code of a refusal, never its message', async () => {
+    const api = createServerlessAwsApi(CONFIG, {
+      clientFactory: stubFactory(() => {
+        throw Object.assign(new Error('postgres://secret'), { name: 'AccessDeniedException' });
+      }),
+    });
+    for (const [service, call] of [
+      ['ecs', () => api.ensureCluster('mh-oneoff')],
+      ['ecs', () => api.stopTask('mh-oneoff', 't1')],
+      ['ec2', () => api.describeDefaultNetwork()],
+    ] as const) {
+      const err = await call().catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(OrchestratorApiError);
+      expect((err as Error).message).toContain(`${service}: AccessDeniedException`);
+      expect((err as Error).message).not.toContain('secret');
+    }
   });
 });
 
