@@ -49,7 +49,8 @@ export interface ParsedBody {
 const HEADING = /^(#{2,})\s+(.*?)\s*$/;
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
 const ESCAPED_HEADING = /^\\(#{1,6}\s)/;
-const MANAGED_MARKER = /^\s*<!--\s*motir:[^>]*-->\s*$/;
+/** A line that is only a managed-block marker, such as Sharpen's start and end. */
+export const MANAGED_MARKER = /^\s*<!--\s*motir:[^>]*-->\s*$/;
 const BULLET = /^(?:[-*+]|\d+[.)])\s+(.*)$/;
 const GUTTER = /^\s*[|>](\s|$)/;
 const CHIP = new RegExp(MARKDOWN_LINK.source);
