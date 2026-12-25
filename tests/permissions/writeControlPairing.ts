@@ -57,6 +57,10 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
   '_actions.ts#switchOrganizationAction': { kind: 'self', reason: 'the actor’s own active org' },
   '_actions.ts#switchWorkspaceAction': { kind: 'self', reason: 'the actor’s own active workspace' },
   '_project-actions.ts#archiveProjectAction': { kind: 'key', key: 'project:administer' },
+  '_project-actions.ts#convertProjectToRegularAction': {
+    kind: 'key',
+    key: 'project:administer',
+  },
   '_project-actions.ts#createProjectAction': {
     kind: 'self',
     reason: 'workspace membership creates a project (no project exists to hold a key yet)',
