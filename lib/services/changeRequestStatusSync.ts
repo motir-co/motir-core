@@ -14,7 +14,7 @@ import { githubPullRequestRepository } from '@/lib/repositories/githubPullReques
 import {
   deliveryMembersOf,
   deliverySetShortfall,
-  everyLiveDeliveryMerged,
+  mergeHeldForClosedDelivery,
   hasDeliverySetShortfall,
   EMPTY_DELIVERY_SHORTFALL,
   type DeliverySetShortfall,
@@ -125,9 +125,10 @@ import {
  *  in_progress` edge but no `in_review → todo`). The seam emits the
  *  provider-agnostic signal; this consumer picks the concrete status.
  *
- *  ⚠️ "Abandoned" is true of the CARD only when nothing it delivers has merged. A
- *  close that leaves the card's set with merged work and nothing open is decided as
- *  `done` instead (Bug MOTIR-13530, `closeLeavesSetMerged`). */
+ *  ⚠️ "Abandoned" is not true of a CARD whose merge was being held for the pull
+ *  request that closed: nothing is open and a member merged while this one was
+ *  linked. That close is decided as `done` instead (Bug MOTIR-13530,
+ *  `closeReleasesHeldMerge`). */
 /** The default key the OPENED lifecycle writes, and the default statuses past it
  *  that MOTIR-5630's backfill gave an edge back into it. */
 const IMPLEMENTED_KEY = 'implemented';
@@ -215,11 +216,11 @@ export interface DeliveredItemResult {
  *  under the row lock. Everything pull-request-scoped (the base ref, the actor,
  *  whether the merge was already recorded) is shared and lives beside it. */
 interface ItemDecision {
-  /** This delivery is a pull request closed WITHOUT merging that leaves the card's
-   *  set with merged work and nothing open (Bug MOTIR-13530). The card is then
-   *  decided as a merge decides it, through the same gates, instead of being pulled
-   *  back as abandoned work. `false` on every other delivery. */
-  closeLeavesSetMerged: boolean;
+  /** This delivery is a pull request closed WITHOUT merging that a merge of the
+   *  card's set was being held for (Bug MOTIR-13530, `mergeHeldForClosedDelivery`).
+   *  The card is then decided as a merge decides it, through the same gates, instead
+   *  of being pulled back as abandoned work. `false` on every other delivery. */
+  closeReleasesHeldMerge: boolean;
   workItemId: string;
   projectId: string;
   currentStatus: string;
@@ -566,19 +567,22 @@ async function syncOnce(
       // predates this table byte-identical: no links, no shortfall, no hold.
       //
       // Bug MOTIR-13530 — a pull request closed WITHOUT merging reads the set too.
-      // This row was just upserted closed, so it is abandoned and in no list; when
-      // what remains is merged work with nothing open, no further event is coming
-      // for the card, and this close is decided as the merge of its last member
-      // would have been — the same three gates below, the same transition. A close
-      // that leaves nothing merged still abandons the work (`LIFECYCLE_TARGET.todo`).
+      // This row was just upserted closed, so it is abandoned and in no list; when a
+      // merge was being HELD for it — nothing is open, and a member merged while
+      // this one was linked — no further event is coming for the card, and this
+      // close is decided as the merge of its last member would have been: the same
+      // three gates below, the same transition. Any other close still abandons the
+      // work (`LIFECYCLE_TARGET.todo`), including the close of a follow-up to a card
+      // that merged, completed and was reopened before the follow-up existed.
       const deliveryRows =
         lifecycle === 'todo' || (lifecycle === 'done' && !mergedIntoNonDefaultBase)
           ? await workItemDeliveryRepository.listByWorkItem(item.id, tx)
           : [];
       const deliveryMembers = deliveryMembersOf(deliveryRows);
-      const closeLeavesSetMerged = lifecycle === 'todo' && everyLiveDeliveryMerged(deliveryMembers);
+      const closeReleasesHeldMerge =
+        lifecycle === 'todo' && mergeHeldForClosedDelivery(deliveryRows, prId);
       const decidesCompletion =
-        closeLeavesSetMerged || (lifecycle === 'done' && !mergedIntoNonDefaultBase);
+        closeReleasesHeldMerge || (lifecycle === 'done' && !mergedIntoNonDefaultBase);
       const deliveryShortfall = decidesCompletion
         ? deliverySetShortfall(deliveryMembers)
         : EMPTY_DELIVERY_SHORTFALL;
@@ -600,7 +604,7 @@ async function syncOnce(
       // A close has no merging pull request to ask that of (MOTIR-13530), so it asks
       // the set: the container is reached by inheritance when NONE of its merged
       // members is its own.
-      const reachedByInheritance = closeLeavesSetMerged
+      const reachedByInheritance = closeReleasesHeldMerge
         ? deliveryRows.every((row) => !row.pullRequest.merged || row.inherited)
         : decidesCompletion && (await deliversByInheritance(item.id, prId, tx));
       const openChildrenOfInheritedMerge = reachedByInheritance
@@ -608,7 +612,7 @@ async function syncOnce(
         : [];
 
       decisions.push({
-        closeLeavesSetMerged,
+        closeReleasesHeldMerge,
         workItemId: item.id,
         projectId: item.projectId,
         currentStatus: item.status,
@@ -809,16 +813,16 @@ async function syncOnce(
   const perItem: DeliveredItemResult[] = [];
   const faults: DeliveredItemTransitionFailure[] = [];
   for (const decision of resolved.decisions) {
-    // A close that leaves this card's set merged is decided as a merge (MOTIR-13530).
+    // A close that releases a merge held for it is decided as a merge (MOTIR-13530).
     // Per card, because the same close can abandon one card and complete another.
-    const eventAlreadyRecorded = decision.closeLeavesSetMerged
+    const eventAlreadyRecorded = decision.closeReleasesHeldMerge
       ? resolved.closeAlreadyRecorded
       : resolved.mergeAlreadyRecorded;
     try {
       perItem.push(
         await applyToDeliveredItem(
           cr,
-          decision.closeLeavesSetMerged ? 'done' : lifecycle,
+          decision.closeReleasesHeldMerge ? 'done' : lifecycle,
           decision,
           {
             workspaceId: resolved.workspaceId,
@@ -839,7 +843,7 @@ async function syncOnce(
       });
       if (!eventAlreadyRecorded) {
         await noteTransitionFault(decision.workItemId, message, cr, {
-          byClose: decision.closeLeavesSetMerged,
+          byClose: decision.closeReleasesHeldMerge,
           provider: resolved.provider,
           actorCtx: { userId: actorUserId, workspaceId: resolved.workspaceId },
         });
@@ -931,7 +935,7 @@ async function applyToDeliveredItem(
     // unrecorded base (MOTIR-13530) — nothing is open by then — and that member's
     // own merge already put the note on the card, naming the base. The close has
     // nothing to add to it, so it holds without a second note.
-    if (!shared.eventAlreadyRecorded && !decision.closeLeavesSetMerged) {
+    if (!shared.eventAlreadyRecorded && !decision.closeReleasesHeldMerge) {
       try {
         await commentsService.addComment(
           workItemId,
@@ -998,7 +1002,7 @@ async function applyToDeliveredItem(
     actorUserId: shared.actorUserId,
     provider: shared.provider,
     eventAlreadyRecorded: shared.eventAlreadyRecorded,
-    byClose: decision.closeLeavesSetMerged,
+    byClose: decision.closeReleasesHeldMerge,
   };
 
   // MOTIR-11835 — the merge that completes this container's set is a CHILD's pull request
@@ -1068,6 +1072,11 @@ function completingEventClause(event: CompletingEvent): string {
     : `${event.noun} #${event.number} merged`;
 }
 
+/** The bold lead of a hold note. A close merged nothing, so it does not say "Merged". */
+function completingEventLead(event: CompletingEvent): string {
+  return event.byClose ? `Its last open ${event.noun} was closed, but` : 'Merged, but';
+}
+
 /** The event as the subject of "… does not move it". */
 function completingEventNoun(event: CompletingEvent): string {
   return event.byClose ? 'the close' : 'the merge';
@@ -1124,7 +1133,7 @@ function transitionFaultCommentBody(args: CompletingEvent & { message: string })
     : `the merge is replayed — Motir re-reads merged ${args.noun}s it could not finish, or the ` +
       `delivery can be redelivered from the provider — or when it is moved by hand.`;
   return (
-    `⚠️ **Merged, but this item could not be moved** — ${completingEventClause(args)}, ` +
+    `⚠️ **${completingEventLead(args)} this item could not be moved** — ${completingEventClause(args)}, ` +
     `and moving this item failed with an error, so its status is left unchanged:\n\n` +
     `> ${fault}\n\n` +
     `The other items this ${args.noun} delivers were still attempted. This one completes when ` +
@@ -1174,7 +1183,7 @@ async function reportTransitionRefusal(
     actorUserId: string;
     provider: GitProviderId;
     eventAlreadyRecorded: boolean;
-    /** The delivery is a close that leaves the card's set merged (MOTIR-13530), so
+    /** The delivery is a close that releases a held merge (MOTIR-13530), so
      *  the note must not say this pull request merged. */
     byClose: boolean;
   },
@@ -1271,7 +1280,7 @@ async function reportTransitionRefusal(
  *  status: the sync leaves the item exactly where it was. */
 function missingArtifactEvidenceCommentBody(args: CompletingEvent): string {
   return (
-    `⚠️ **Merged, but this release recorded nothing** — ${completingEventClause(args)}, ` +
+    `⚠️ **${completingEventLead(args)} this release recorded nothing** — ${completingEventClause(args)}, ` +
     `and this is a \`deploy\` item whose deliverable lives outside the repository, so the merge ` +
     `is not proof it shipped. No comment here records an artifact, so the item's status is left ` +
     `unchanged.\n\n` +
@@ -1296,7 +1305,7 @@ function missingArtifactEvidenceCommentBody(args: CompletingEvent): string {
  *  decision rather than a stuck integration. */
 function planHeldCommentBody(args: CompletingEvent): string {
   return (
-    `⚠️ **Merged, but a plan is open on this item** — ${completingEventClause(args)} ` +
+    `⚠️ **${completingEventLead(args)} a plan is open on this item** — ${completingEventClause(args)} ` +
     `while an undecided plan was rewriting this item, so ${completingEventNoun(args)} does **not** move it — ` +
     `its status is left at **Planning**.\n\n` +
     `The plan decides what happens next: approving or declining it releases the item.`
@@ -1305,7 +1314,7 @@ function planHeldCommentBody(args: CompletingEvent): string {
 
 function approvalPendingCommentBody(args: CompletingEvent & { gateKind: string }): string {
   return (
-    `⚠️ **Merged, but an approval is still waiting** — ${completingEventClause(args)} ` +
+    `⚠️ **${completingEventLead(args)} an approval is still waiting** — ${completingEventClause(args)} ` +
     `while a ${args.gateKind.replace(/_/g, ' ')} approval on this item had not been decided, ` +
     `so ${completingEventNoun(args)} does **not** move it to **Done** — its status is left unchanged.\n\n` +
     `It completes when that approval is approved in Motir: with the ${args.noun} merged, ` +

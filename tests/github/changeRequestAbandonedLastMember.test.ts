@@ -98,6 +98,7 @@ function prPayload(opts: {
   baseRef?: string;
   state?: 'open' | 'closed';
   merged?: boolean;
+  mergedAt?: string;
 }) {
   return {
     action: opts.action,
@@ -107,6 +108,7 @@ function prPayload(opts: {
       number: opts.number,
       state: opts.state ?? 'open',
       merged: opts.merged ?? false,
+      merged_at: opts.mergedAt ?? null,
       // No key in the title or the head: only the explicit link associates it.
       title: 'Some change',
       head: { ref: `work/a-change-${opts.number}` },
@@ -122,7 +124,17 @@ const open = (repo: RepoSpec, number: number) =>
 const merge = (repo: RepoSpec, number: number, baseRef?: string) =>
   githubWebhookService.handleEvent(
     'pull_request',
-    prPayload({ action: 'closed', repo, number, baseRef, state: 'closed', merged: true }),
+    prPayload({
+      action: 'closed',
+      repo,
+      number,
+      baseRef,
+      state: 'closed',
+      merged: true,
+      // The host's own merge time, which is what says whether the merge happened
+      // while another pull request of the card was already linked.
+      mergedAt: new Date().toISOString(),
+    }),
   );
 
 /** CLOSE a pull request WITHOUT merging it. */
@@ -254,6 +266,43 @@ describe('a close that leaves every remaining pull request of the card merged', 
   });
 });
 
+describe('a merge that was never held for the closed pull request completes nothing', () => {
+  it('sends a card that was completed, reopened, and whose FOLLOW-UP was closed back to In Progress', async () => {
+    const s = await makeScenario('reopened-follow-up@example.com');
+    await open(CORE, 11);
+    await declare(s, CORE, 11);
+    const merged = await merge(CORE, 11);
+    expect(merged).toMatchObject({ outcome: 'transitioned', toStatus: 'done' });
+
+    // A person reopens the card: the work was not finished. A second attempt follows.
+    await workItemsService.updateStatus(s.item.id, 'in_progress', s.ctx);
+    await open(CORE, 12);
+    await declare(s, CORE, 12);
+
+    const closed = await abandon(CORE, 12);
+
+    // #11 merged before #12 existed, so no merge was waiting on #12. The follow-up
+    // was abandoned and nothing new shipped.
+    expect(closed).toMatchObject({ outcome: 'transitioned', toStatus: 'in_progress' });
+    expect(await statusOf(s.item.id)).toBe('in_progress');
+  });
+
+  it('does not complete on a merge whose time was never recorded', async () => {
+    const s = await makeScenario('unknown-merge-time@example.com');
+    await twoPullRequests(s);
+    await merge(CORE, 11);
+    // A row mirrored before merge times were captured: unknown is not "held".
+    await adminDb.githubPullRequest.updateMany({
+      where: { number: 11 },
+      data: { mergedAt: null },
+    });
+
+    const closed = await abandon(CORE, 12);
+
+    expect(closed).toMatchObject({ outcome: 'transitioned', toStatus: 'in_progress' });
+  });
+});
+
 describe('a close that leaves nothing merged still abandons the work', () => {
   it('sends a card whose ONLY pull request was closed unmerged back to In Progress', async () => {
     const s = await makeScenario('only-one-closed@example.com');
@@ -315,7 +364,9 @@ describe('the completion passes the gates a merge passes', () => {
     const notes = await commentBodies(s.item.id);
     const note = notes[notes.length - 1]!;
     expect(note).toContain('#12 was closed without merging');
-    expect(note).toContain('this release recorded nothing');
+    expect(note).toContain(
+      '**Its last open pull request was closed, but this release recorded nothing**',
+    );
 
     // Once per close: a redelivery re-decides the hold and posts nothing more.
     await abandon(CORE, 12);
@@ -363,10 +414,13 @@ describe('a hold raised by the close names the close, once', () => {
     expect(await statusOf(s.item.id)).toBe('implemented');
     const notes = await commentBodies(s.item.id);
     const note = notes[notes.length - 1]!;
-    expect(note).toContain('an approval is still waiting');
+    expect(note).toContain(
+      '**Its last open pull request was closed, but an approval is still waiting**',
+    );
     expect(note).toContain('#12 was closed without merging');
     expect(note).toContain('so the close does **not** move it');
     expect(note).not.toContain('#12 merged');
+    expect(note).not.toContain('Merged, but');
 
     await abandon(CORE, 12);
     expect(await commentBodies(s.item.id)).toHaveLength(notes.length);
@@ -388,7 +442,9 @@ describe('a hold raised by the close names the close, once', () => {
     const notes = await commentBodies(s.item.id);
     expect(notes.filter((n) => n.includes('this item could not be moved'))).toHaveLength(1);
     const note = notes[notes.length - 1]!;
-    expect(note).toContain('this item could not be moved');
+    expect(note).toContain(
+      '**Its last open pull request was closed, but this item could not be moved**',
+    );
     expect(note).toContain('#12 was closed without merging');
     expect(note).toContain('the close is redelivered from the provider');
     expect(note).toContain('pool exhausted');

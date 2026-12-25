@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   deliverySetShortfall,
-  everyLiveDeliveryMerged,
+  mergeHeldForClosedDelivery,
   hasDeliverySetShortfall,
   hasLandedDelivery,
   type DeliveryMember,
@@ -172,27 +172,47 @@ describe('a merge onto a side branch that a trunk merge carried (MOTIR-13056)', 
   });
 });
 
-describe('a set with merged work and nothing open (MOTIR-13530)', () => {
-  it('is true once the open member of a merged-and-open pair is closed unmerged', () => {
-    const merged = member({ number: 11, state: 'merged' });
-    expect(everyLiveDeliveryMerged([merged, member({ number: 12, state: 'open' })])).toBe(false);
-    expect(everyLiveDeliveryMerged([merged, member({ number: 12, state: 'closed' })])).toBe(true);
+describe('a merge held for a pull request closed without merging (MOTIR-13530)', () => {
+  const LINKED = new Date('2026-12-25T10:00:00Z');
+  const AFTER = new Date('2026-12-25T11:00:00Z');
+  const BEFORE = new Date('2026-12-25T09:00:00Z');
+  const row = (
+    id: string,
+    pullRequest: { state: string; merged: boolean; mergedAt: Date | null },
+    createdAt = BEFORE,
+  ) => ({ githubPullRequestId: id, createdAt, pullRequest });
+  const closed = row('closed', { state: 'closed', merged: false, mergedAt: null }, LINKED);
+  const mergedAt = (at: Date | null) =>
+    row('merged', { state: 'closed', merged: true, mergedAt: at });
+
+  it('is true when a member merged while the closed one was linked', () => {
+    expect(mergeHeldForClosedDelivery([mergedAt(AFTER), closed], 'closed')).toBe(true);
+    expect(mergeHeldForClosedDelivery([mergedAt(LINKED), closed], 'closed')).toBe(true);
   });
 
-  it('is false with nothing merged — the work was abandoned, not finished', () => {
-    expect(everyLiveDeliveryMerged([member({ state: 'closed' })])).toBe(false);
-    expect(
-      everyLiveDeliveryMerged([
-        member({ number: 1, state: 'closed' }),
-        member({ state: 'closed' }),
-      ]),
-    ).toBe(false);
-    expect(everyLiveDeliveryMerged([])).toBe(false);
+  it('is false when the only merge predates the link — no merge ever waited for it', () => {
+    expect(mergeHeldForClosedDelivery([mergedAt(BEFORE), closed], 'closed')).toBe(false);
+  });
+
+  it('is false for a merge whose time was never recorded', () => {
+    expect(mergeHeldForClosedDelivery([mergedAt(null), closed], 'closed')).toBe(false);
+  });
+
+  it('is false while another member is still open', () => {
+    const open = row('open', { state: 'open', merged: false, mergedAt: null });
+    expect(mergeHeldForClosedDelivery([mergedAt(AFTER), open, closed], 'closed')).toBe(false);
+  });
+
+  it('is false with nothing merged, and for a pull request the card does not carry', () => {
+    const other = row('other', { state: 'closed', merged: false, mergedAt: null });
+    expect(mergeHeldForClosedDelivery([other, closed], 'closed')).toBe(false);
+    expect(mergeHeldForClosedDelivery([mergedAt(AFTER)], 'closed')).toBe(false);
+    expect(mergeHeldForClosedDelivery([], 'closed')).toBe(false);
   });
 
   it('does not ask where the merge landed — the shortfall still holds a stranded one', () => {
     const stranded = member({ state: 'merged', baseRef: 'release/1.x' });
-    expect(everyLiveDeliveryMerged([stranded])).toBe(true);
+    expect(mergeHeldForClosedDelivery([mergedAt(AFTER), closed], 'closed')).toBe(true);
     expect(hasDeliverySetShortfall(deliverySetShortfall([stranded]))).toBe(true);
   });
 });
