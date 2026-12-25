@@ -1447,6 +1447,57 @@ describe('a push moves an In Review card back to Implemented until the next gree
     expect(moves(item.id)).toEqual([]);
   });
 
+  // THE SAME PULL REQUEST, WITH THE PUSH HANDLED FIRST (Bug MOTIR-13525). Moving the stored
+  // head used to hold the card without asking whether a check was owed, so this card went to
+  // Implemented on every push and no green could ever return it.
+  it('a push that MOVES the head of a pull request CI never reported on moves nothing either', async () => {
+    const s = await makeScenario('mg-13525-no-ci@example.com');
+    const item = await cardWithPrs(s, 'No CI', [72]);
+    await setStatus(item.id, 'in_review');
+    sent.length = 0;
+
+    await push(item, 72, 'sha-n2');
+
+    const row = await adminDb.githubPullRequest.findFirstOrThrow({ where: { number: 72 } });
+    expect(row.headSha).toBe('sha-n2');
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(moves(item.id)).toEqual([]);
+  });
+
+  // A CHECK CAN REPORT AT THE NEW COMMIT BEFORE THE PUSH'S `synchronize` IS HANDLED. The push
+  // then moves the stored head onto a commit CI has already decided, and no check is owed.
+  it('a push that moves the head onto a commit CI already went GREEN at keeps the card in review', async () => {
+    const { s, item } = await reviewedWithOneGate('mg-13525-green-first@example.com');
+    await ci({ conclusion: 'success', headSha: 'sha-a2', number: 11 });
+    expect(await statusOf(item.id)).toBe('in_review');
+    sent.length = 0;
+
+    await push(item, 11, 'sha-a2');
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(moves(item.id)).toEqual([]);
+    // The old question is withdrawn and asked again about the new head, once.
+    const fresh = ['moooon/acme#11@sha-a2,moooon/acme#12@sha-b'];
+    expect(await awaitingVersions(item.id)).toEqual(fresh);
+
+    // The host's answer about the new head leaves that one question standing.
+    stubHostReading({ mergeable: true, mergeableState: 'clean', headSha: 'sha-a2' });
+    await runHeadMovedJob(s.workspace.id, 11, 'sha-a2');
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect(await awaitingVersions(item.id)).toEqual(fresh);
+  });
+
+  it("a commit CI already went RED at was the red build's move, and the push adds none", async () => {
+    const { item } = await reviewedWithOneGate('mg-13525-red-first@example.com');
+    await ci({ conclusion: 'failure', headSha: 'sha-a2', number: 11 });
+    expect(await statusOf(item.id)).toBe('implemented');
+    sent.length = 0;
+
+    await push(item, 11, 'sha-a2');
+
+    expect(await statusOf(item.id)).toBe('implemented');
+    expect(moves(item.id)).toEqual([]);
+  });
+
   it('a recorded head whose row can no longer be read moves nothing', async () => {
     const { s, item } = await reviewedWithOneGate('mg-13478-gone@example.com');
     await pullRequestMergeabilityService.settleReading(s.workspace.id, await prId(11), {
