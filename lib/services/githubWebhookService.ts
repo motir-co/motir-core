@@ -21,6 +21,7 @@ import { isOnlyItsSeed } from '@/lib/projectRepos/seedHead';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import { sendEvent } from '@/lib/jobs/sendEvent';
 import { listPullRequestFiles, type PullRequestFiles } from '@/lib/github/pullRequestFiles';
+import { isCiUndecidedAtHead } from '@/lib/github/pullRequestHead';
 import { captureDecisionDocument } from './decisionDocumentCaptureService';
 import { codeGraphIndexService } from '@/lib/services/codeGraphIndexService';
 import {
@@ -1548,9 +1549,15 @@ async function standInActor(
  *
  * ⚠️ AND IT TAKES THE CARD OUT OF IN REVIEW (Bug MOTIR-13431), in the same transaction and
  * whether or not a gate was awaiting: In Review says CI spoke on these commits, and a push
- * makes that false until the next green. ONLY A PUSH THAT MOVED THE STORED HEAD does so —
- * `setHeadSha` matches nothing for a head already recorded, so a redelivered `synchronize`
- * leaves a card alone that has since gone green and returned.
+ * makes that false until the next green. It does so when THIS DELIVERY MOVED THE STORED
+ * HEAD, or when CI IS UNDECIDED AT THE STORED HEAD (Bug MOTIR-13478, `isCiUndecidedAtHead`).
+ *
+ * ⚠️ "`setHeadSha` CHANGED THE ROW" DOES NOT MEAN "THIS PUSH IS NEW". A mergeability read
+ * stores the head too (`pullRequestMergeabilityService.settleReading`) and moves no card for
+ * a clean or uncomputed answer, so a push whose head that read recorded first matches
+ * nothing here. What tells such a push from a redelivery is CI: nothing has decided at a
+ * head just pushed, and a redelivered `synchronize` for a head that has gone green (or red)
+ * finds a verdict there and leaves a card alone that has since returned.
  *
  * The CI event for the new head withdraws it too; this is the earlier of the two, and
  * the only one for the minutes before any check has reported. SWALLOWS EVERYTHING, for
@@ -1602,7 +1609,12 @@ async function withdrawGatesOnSynchronize(body: Record<string, unknown>): Promis
       // The approve-and-merge gate over the set this pull request belongs to
       // (MOTIR-5482) — the card's only gate since MOTIR-5611.
       await withdrawPullRequestApprovalGatesOnHeadMove(row.id, tx, headSha);
-      const actor = headMoved ? await standInActor(repo.workspaceId, tx) : null;
+      // Read AFTER the head is stored, so the check rows are judged at this push's commit.
+      const atHead = headMoved
+        ? null
+        : await githubPullRequestRepository.findByIdWithInstallation(row.id, tx);
+      const leftReview = headMoved || (atHead !== null && isCiUndecidedAtHead(atHead));
+      const actor = leftReview ? await standInActor(repo.workspaceId, tx) : null;
       const held = actor
         ? await holdReviewedCards(await cardsJudgedOn(row.id, delivered, tx), actor, tx)
         : [];
