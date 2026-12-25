@@ -2,9 +2,11 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/lib/db';
 import type { ProjectContext } from '@/lib/projects';
 import { buildScope } from '@/lib/planChange/scope';
+import { SessionNotFailedError } from '@/lib/planChange/errors';
 import { PlanWalkIncompleteError } from '@/lib/plans/errors';
 import { workItemsService } from '@/lib/services/workItemsService';
-import { makeWorkItemFixture, type WorkItemFixture } from '../../fixtures';
+import { workspacesService } from '@/lib/services/workspacesService';
+import { createTestUser, makeWorkItemFixture, type WorkItemFixture } from '../../fixtures';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
 
@@ -34,6 +36,7 @@ vi.mock('@/lib/ai/motirAiClient', async (importOriginal) => ({
 }));
 
 const { plansService } = await import('@/lib/services/plansService');
+const { planReviewService } = await import('@/lib/services/planReviewService');
 const { planDecisionService } = await import('@/lib/services/planDecisionService');
 const { approvalGatesService } = await import('@/lib/services/approvalGatesService');
 const { planChangeSessionsService } = await import('@/lib/services/planChangeSessionsService');
@@ -283,6 +286,94 @@ describe('the session and Resume (Bug MOTIR-11701)', () => {
       expect((await sessionRow(a.sessionId)).failedAt).toBeNull();
     },
   );
+
+  // Bug MOTIR-13457 — the review says what finishes the plan, and each answer is held
+  // against the door it names.
+  const wayOn = async (planId: string) =>
+    (await planReviewService.getPlanReview(planId, fx.ctx)).stoppedWayOn;
+
+  it('⚠️ the review names Resume only where Resume is accepted (MOTIR-13457)', T, async () => {
+    const failed = await attempt();
+    expect(await wayOn(failed.planId)).toBeNull();
+    await walk(failed.planId, ['Written', 'Never written'], 1);
+    await plansService.markPlanned(failed.planId, fx.ctx);
+    expect(await wayOn(failed.planId)).toBe('resume');
+
+    const returned = await attempt();
+    await walk(returned.planId, ['Written', 'Never written'], 1);
+    await plansService.markPlanned(returned.planId, fx.ctx, {
+      walkIncomplete: true,
+      walkReturned: true,
+    });
+    expect(await wayOn(returned.planId)).toBe('reply');
+    await expect(planSessionResumeService.resume(me(), returned.sessionId)).rejects.toBeInstanceOf(
+      SessionNotFailedError,
+    );
+
+    await planSessionResumeService.resume(me(), failed.sessionId);
+    expect((await planRow(failed.planId)).status).toBe('generating');
+    expect(await wayOn(failed.planId)).toBeNull();
+  });
+
+  it('⚠️ a message carries on a stopped plan whose conversation ended', T, async () => {
+    const a = await attempt();
+    await walk(a.planId, ['Written', 'Never written'], 1);
+    await plansService.markPlanned(a.planId, fx.ctx, { walkIncomplete: true, walkReturned: true });
+    await planChangeSessionsService.restart(me(), { sessionId: a.sessionId });
+    expect((await sessionRow(a.sessionId)).endedAt).not.toBeNull();
+    expect((await planRow(a.planId)).status).toBe('stopped');
+
+    // Its starter is told to answer. Another member, whom the carry refuses, is not.
+    expect(await wayOn(a.planId)).toBe('reply');
+    const other = await createTestUser({ name: 'Other' });
+    await workspacesService.addMember({ userId: other.id, workspaceId: fx.workspaceId });
+    const theirs = await planReviewService.getPlanReview(a.planId, { ...fx.ctx, userId: other.id });
+    expect(theirs.stoppedWayOn).toBe('starter');
+    await expect(
+      planChangeSessionsService.startCopied({ ...me(), userId: other.id }, a.sessionId, {
+        body: 'the answer',
+      }),
+    ).rejects.toThrow();
+
+    const carried = await planChangeSessionsService.startCopied(me(), a.sessionId, {
+      body: 'the answer',
+    });
+    expect(carried.id).not.toBe(a.sessionId);
+    const again = await planChangeSessionsService.submit(me(), { sessionId: carried.id });
+    expect(again.planId).toBe(a.planId);
+    expect(await planRow(a.planId)).toMatchObject({ status: 'generating', sessionId: carried.id });
+  });
+
+  it.each(['generation', 'expand', 'cadence'] as const)(
+    '⚠️ a message does not finish a stopped plan of a %s session, so none is asked for',
+    T,
+    async (origin) => {
+      const plan = await plansService.createPlan(
+        fx.projectId,
+        { title: 'A plan', sourceJobId: `job-${origin}`, session: { origin } },
+        fx.ctx,
+      );
+      await walk(plan.id, ['Written', 'Never written'], 1);
+      await plansService.markPlanned(plan.id, fx.ctx, { walkIncomplete: true, walkReturned: true });
+      expect((await planRow(plan.id)).status).toBe('stopped');
+      expect(await wayOn(plan.id)).toBe('discard');
+
+      // The door it is held against: the answer starts a second plan.
+      const sessionId = (await planRow(plan.id)).sessionId!;
+      expect((await sessionRow(sessionId)).endedAt).toBeNull();
+      await planChangeSessionsService.appendTurn('the answer', me(), { sessionId });
+      const next = await planChangeSessionsService.submit(me(), { sessionId });
+      expect(next.planId).not.toBe(plan.id);
+      expect((await planRow(plan.id)).status).toBe('stopped');
+    },
+  );
+
+  it('a stopped plan with no conversation has neither (MOTIR-13457)', T, async () => {
+    const planId = await barePlan();
+    await walk(planId, ['Written', 'Never written'], 1);
+    await plansService.markPlanned(planId, fx.ctx);
+    expect(await wayOn(planId)).toBe('discard');
+  });
 
   it(
     '⚠️ REPLAY of cmwlyn36904nk01adfoofe26z: the owed cards are exactly MOTIR-11678 and ' +

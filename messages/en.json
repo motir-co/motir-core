@@ -448,7 +448,13 @@
       "fixing": "Fixing"
     },
     "status_stopped": "Stopped",
-    "stoppedHint": "This plan stopped before every item was written. Resume it from its conversation to finish it, or discard it — nothing in your backlog changes."
+    "stoppedHint": "This plan stopped before every item was written. Resume it from its conversation to finish it, or discard it — nothing in your backlog changes.",
+    "stoppedHintReply": "This plan stopped before every item was written. Answer or ask again in its conversation to finish it, or discard it — nothing in your backlog changes.",
+    "stoppedHintStarter": "This plan stopped before every item was written. Only the person who started its conversation can continue it. You can discard it — nothing in your backlog changes.",
+    "stoppedHintDiscard": "This plan stopped before every item was written. Motir can't resume it. You can discard it — nothing in your backlog changes.",
+    "stoppedBarReply": "This plan stopped before every item was written. Answer or ask again in the conversation to finish it.",
+    "stoppedBarStarter": "This plan stopped before every item was written. Only the person who started the conversation can continue it.",
+    "stoppedBarDiscard": "This plan stopped before every item was written. Motir can't resume it."
   },
   "projectAccess": {
     "noAccessTitle": "You don’t have access to this project",
