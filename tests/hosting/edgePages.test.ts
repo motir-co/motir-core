@@ -7,7 +7,7 @@ import { addressOf, pageFor, pageHeaders } from '../../packages/hosting-edge/src
 // status and the shared response headers, the names escaped, and none of Motir's
 // chrome.
 
-type PageOutcome = Exclude<EdgeOutcome, { kind: 'forward' }>;
+type PageOutcome = Exclude<EdgeOutcome, { kind: 'forward' | 'expired-application' }>;
 
 /** Every page-answering outcome, one per variant. */
 const OUTCOMES: Record<string, PageOutcome> = {

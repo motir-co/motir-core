@@ -8,6 +8,9 @@ import type { SetAiIncludedSeatInput } from '@/lib/billing/aiIncludedSeat';
 import type { ScaledTrackerStateDTO, AiIncludedSeatDTO } from '@/lib/dto/billing';
 import { agentInstanceLapseService } from '@/lib/services/agentInstanceLapseService';
 import { agentInstanceClock } from '@/lib/services/agentInstanceActivityService';
+import { aiPlanGateService } from '@/lib/services/aiPlanGateService';
+import { buildDirectlyExpiryService } from '@/lib/services/buildDirectlyExpiryService';
+import { forgetOrgPlan } from '@/lib/services/orgPlanReader';
 import { enqueueScaledTrackerSeatSync } from '@/lib/billing/seatSync';
 import type { ScaledTrackerSubscription } from '@/lib/billing/scaledTrackerState';
 
@@ -43,6 +46,25 @@ async function resyncSeats(organizationId: string): Promise<void> {
     await enqueueScaledTrackerSeatSync(organizationId);
   } catch (err) {
     console.error('[billing] seat resync enqueue failed after a billing push', {
+      organizationId,
+      err,
+    });
+  }
+}
+
+/**
+ * Lift the expiry of the organisation's directly built apps once its plan reads as paid
+ * (MOTIR-13394). Keyed on the plan, not on the seat flag, which is also on while a plan is
+ * trialing. motir-ai pushes before it stores the subscription, so this read can still show
+ * the old plan; the expiry sweep reads the standing again before it releases an app.
+ * Best-effort and post-commit, like the seat resync: a failure never fails the push.
+ */
+async function reapplyAppExpiries(organizationId: string): Promise<void> {
+  try {
+    if ((await aiPlanGateService.hasPaidAiPlan(organizationId)) !== true) return;
+    await buildDirectlyExpiryService.reapplyExpiryForOrganization(organizationId);
+  } catch (err) {
+    console.error('[billing] app expiry re-application failed after a billing push', {
       organizationId,
       err,
     });
@@ -112,7 +134,10 @@ export const billingPropagationService = {
         await agentInstanceLapseService.recordLapse(input.organizationId, agentInstanceClock.now());
       // A plan starting, ending or moving flips this flag, and the flag decides
       // whether the first member is billed: resync the seats now (MOTIR-8403).
-      if (before !== org.aiIncludedSeat) await resyncSeats(input.organizationId);
+      const flipped = before !== org.aiIncludedSeat;
+      if (flipped) await resyncSeats(input.organizationId);
+      if (input.included || flipped) forgetOrgPlan(input.organizationId);
+      if (input.included) await reapplyAppExpiries(input.organizationId);
       return toAiIncludedSeatDTO(org);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {

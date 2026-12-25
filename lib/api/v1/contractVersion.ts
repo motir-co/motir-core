@@ -1368,5 +1368,13 @@
  *
  *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.94.0` after `1.93.0` above. If
  *   a sibling has taken it since, RENUMBER this entry — it names the ENUM MEMBER.
+ *
+ * - `1.95.0` — MOTIR-13392 adds `released` to the project-repository resource's `state`:
+ *   Motir took the app down and archived the repository it had created.
+ *
+ *   Additive: a new member of an enum every client must tolerate (§8's allowed list).
+ *
+ *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.95.0` after `1.94.0` above. If
+ *   a sibling has taken it since, RENUMBER this entry — it names the ENUM MEMBER.
  */
-export const V1_CONTRACT_VERSION = '1.94.0';
+export const V1_CONTRACT_VERSION = '1.95.0';

@@ -20,12 +20,13 @@ import { SEED_SOURCE_ORGANIZATION } from '@/lib/projectRepos/vocabulary';
 // WHOLE ADR §4.1 enum. The row that matters is `created`: settled AND the step's
 // work, and therefore the single state at which "draw the band iff the set is
 // unsettled" silently drops a report Motir owes. Written as a total map so
-// adding a seventh state to the enum fails here rather than taking a default.
+// adding another state to the enum fails here rather than taking a default.
 
 const ALL_STATES = [
   'proposed',
   'creating',
   'created',
+  'released',
   'connected',
   'skipped',
   'failed',
@@ -35,9 +36,10 @@ const ALL_STATES = [
 const TABLE: Record<ProjectRepoStateDto, readonly [boolean, boolean]> = {
   proposed: [true, false],
   creating: [true, false],
-  // ⚠️ SETTLED **AND** THE STEP'S WORK. It has no legal move left, and the step
+  // ⚠️ FINISHED **AND** THE STEP'S WORK. The step has nothing left to do on it, and
   // still owes the report on the repository it just made.
   created: [true, true],
+  released: [false, true],
   connected: [false, true],
   skipped: [false, true],
   // ⚠️ NEITHER. Resumable at any later visit, so it is not settled — and it is
@@ -80,7 +82,7 @@ describe('isEstablishRow / isSettledRow — the two predicates, over every ADR �
     // The precise relationship, because "these two are different predicates" is
     // easy to say and easy to get subtly wrong. If `isEstablishRow` were merely
     // `!isSettledRow`, `establishes === !settled` would hold for every state.
-    // It holds for five and breaks on `created` — settled, and still the step's
+    // It holds for the rest and breaks on `created` — settled, and still the step's
     // work — so that single row is what forbids writing either in terms of the
     // other, and it is the row a builder reaching for "unsettled" would drop.
     const breaksTheNegation = ALL_STATES.filter((s) => {

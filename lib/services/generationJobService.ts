@@ -274,6 +274,8 @@ export const generationJobService = {
       region: fleet.region,
       size: FLEET_CONTAINER_SIZE,
       timeoutSeconds: GENERATION_JOB_TIMEOUT_SECONDS,
+      // Only a direct build's launch starts a generation job.
+      directBuild: true,
     };
 
     let mintedToken: string | null = null;

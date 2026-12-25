@@ -11,6 +11,7 @@ import { SEED_SOURCE_INITIALISED, isOrganizationSeedSource } from '@/lib/project
 import {
   projectRepoProvisioningService,
   type EstablishRowOutcome,
+  type EstablishSetOptions,
 } from '@/lib/services/projectRepoProvisioningService';
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import { projectsService } from '@/lib/services/projectsService';
@@ -93,6 +94,7 @@ export const projectRepoCreationService = {
   async createProjectRepositoryFromStarter(
     args: CreateProjectRepositoryArgs,
     ctx: ServiceContext,
+    options: Pick<EstablishSetOptions, 'directBuild'> = {},
   ): Promise<CreateProjectRepositoryResult> {
     // The same resolve the REST establish door makes: an unknown or other-tenant
     // key is not-found here, before anything is appended.
@@ -159,6 +161,7 @@ export const projectRepoCreationService = {
 
     const result = await projectRepoProvisioningService.establishSet(project.id, ctx, {
       rowId: row.id,
+      directBuild: options.directBuild,
     });
     const mine = result.rows.find((r) => r.rowId === row.id);
     // Total over the pass's closed five-member outcome.

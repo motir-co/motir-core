@@ -14064,7 +14064,7 @@ enum ProjectRepoRole {
 
 /// The per-row establish lifecycle (ADR §4.1):
 ///
-///   proposed ──create──▶ creating ──▶ created
+///   proposed ──create──▶ creating ──▶ created ──release──▶ released
 ///      │                    │
 ///      │                    └──error──▶ failed ──retry──▶ creating
 ///      │                                   │
@@ -14072,8 +14072,9 @@ enum ProjectRepoRole {
 ///      │                                   │
 ///      └──skip──▶ skipped ◀────────────────┘
 ///
-/// `created`, `connected` and `skipped` are SETTLED; `failed` is resumable. The
-/// legal-edge table lives in `lib/projectRepos/transitions.ts`.
+/// `connected`, `skipped` and `released` are SETTLED; `failed` is resumable, and
+/// `created` has one move left, its release. The legal-edge table lives in
+/// `lib/projectRepos/transitions.ts`.
 enum ProjectRepoState {
   /// Derived or hand-added, nothing created yet, fully editable.
   proposed
@@ -14081,6 +14082,9 @@ enum ProjectRepoState {
   creating
   /// Motir created the repository.
   created
+  /// Motir took the app down and archived the repository it had created
+  /// (MOTIR-13392). The archive still exists; nothing serves or builds from it.
+  released
   /// An existing repository was connected instead (this is how a MONOREPO
   /// collapses the set to one row).
   connected
@@ -17972,20 +17976,31 @@ enum OnboardingChoiceKind {
 /// link, a plan-card reference or a use-case answer. Workspace tenant data under RLS:
 /// `build_record_active_workspace` (the `current_setting('app.workspace_id', true)` gate).
 model BuildRecord {
-  id              String             @id @default(cuid())
-  workspaceId     String             @map("workspace_id")
-  choiceId        String             @unique @map("choice_id")
-  userId          String             @map("user_id")
-  projectId       String?            @map("project_id")
-  repositoryId    String?            @map("repository_id")
-  hostingUseCase  HostingUseCase?    @map("hosting_use_case")
-  gatewayKeyRef   Int?               @map("gateway_key_ref")
-  generationJobId String?            @map("generation_job_id")
-  outcome         BuildRecordOutcome
-  claimedAt       DateTime           @map("claimed_at")
-  failureCode     String?            @map("failure_code")
-  failureMessage  String?            @map("failure_message")
-  createdAt       DateTime           @default(now()) @map("created_at")
+  id                 String             @id @default(cuid())
+  workspaceId        String             @map("workspace_id")
+  choiceId           String             @unique @map("choice_id")
+  userId             String             @map("user_id")
+  projectId          String?            @map("project_id")
+  repositoryId       String?            @map("repository_id")
+  hostingUseCase     HostingUseCase?    @map("hosting_use_case")
+  gatewayKeyRef      Int?               @map("gateway_key_ref")
+  generationJobId    String?            @map("generation_job_id")
+  outcome            BuildRecordOutcome
+  claimedAt          DateTime           @map("claimed_at")
+  failureCode        String?            @map("failure_code")
+  failureMessage     String?            @map("failure_message")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  /// When the app is due to be taken down (MOTIR-13390). Null for an app that never expires;
+  /// always supplied by a caller, so no lifetime is written here.
+  expiresAt          DateTime?          @map("expires_at")
+  /// When taking the app down began (MOTIR-13397). From then on the release is finished: the
+  /// expiry can no longer be lifted or moved, whatever the builder's standing becomes.
+  releaseStartedAt   DateTime?          @map("release_started_at")
+  /// When the app was taken down. A timestamp rather than a fourth outcome: a released app
+  /// still reads as launched.
+  expiredAt          DateTime?          @map("expired_at")
+  /// The builder's standing could not be read at launch, so the free limits were applied.
+  standingUnreadable Boolean            @default(false) @map("standing_unreadable")
 
   workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -17997,6 +18012,8 @@ model BuildRecord {
   @@index([projectId])
   @@index([repositoryId])
   @@index([generationJobId])
+  @@index([expiresAt])
+  @@index([userId])
   @@map("build_record")
 }
 

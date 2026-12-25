@@ -8232,6 +8232,10 @@
         "exhausted": {
           "heading": "Votre budget est épuisé",
           "body": "« Construire directement » exige un budget qu’il ne vous reste plus. Vous pouvez toujours choisir « Faire un plan »."
+        },
+        "liveAppCap": {
+          "heading": "Vous avez atteint la limite de « Construire directement »",
+          "body": "Vous avez déjà autant d’applications en ligne que « Construire directement » le permet. Vous pouvez toujours choisir « Faire un plan »."
         }
       }
     },
@@ -8464,7 +8468,9 @@
     "build": {
       "refusal": {
         "noCredit": "Motir n’a pas lancé la construction : aucun crédit n’est disponible pour votre espace de travail. Rien n’a été créé.",
-        "exhausted": "Motir n’a pas lancé la construction : votre budget est épuisé. Rien n’a été créé."
+        "exhausted": "Motir n’a pas lancé la construction : votre budget est épuisé. Rien n’a été créé.",
+        "liveAppCap": "Motir n’a pas lancé la construction : vous avez déjà autant d’applications en ligne que « Construire directement » le permet. Rien n’a été créé.",
+        "expired": "Cette application a expiré. Recommencez à partir de l’idée."
       }
     }
   },
@@ -19988,6 +19994,17 @@
       "title": "Impossible de charger cette page",
       "body": "Rien n’a été modifié. Réessayez dans un instant.",
       "retry": "Réessayer"
+    }
+  },
+  "expiredApp": {
+    "metaTitle": "Application expirée",
+    "heading": "Cette application a expiré",
+    "body": "Cette application a été créée avec un compte gratuit et conservée pendant {duration}. Ce délai est écoulé, et l’application n’est plus disponible à cette adresse.",
+    "startAgain": "Recommencer à partir d’une idée",
+    "choosePlan": "Choisir un forfait",
+    "duration": {
+      "days": "{n, plural, one {# jour} other {# jours}}",
+      "hours": "{n, plural, one {# heure} other {# heures}}"
     }
   }
 }

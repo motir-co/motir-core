@@ -193,6 +193,8 @@ export const hostedApplicationRepository = {
   ): Promise<{
     id: string;
     workspaceId: string;
+    /** The row the launch created: the link to the app's build record. */
+    projectRepositoryId: string;
     slug: string;
     target: HostingTarget;
     productionAppName: string | null;
@@ -208,6 +210,7 @@ export const hostedApplicationRepository = {
       select: {
         id: true,
         workspaceId: true,
+        projectRepositoryId: true,
         slug: true,
         target: true,
         productionAppName: true,

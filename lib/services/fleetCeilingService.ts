@@ -28,6 +28,7 @@ import {
   AI_PLAN_REQUIRED_ADMISSION_DETAIL,
   PLAN_UNKNOWN_ADMISSION_DETAIL,
 } from '@/lib/services/aiPlanGateService';
+import { BUILD_DIRECTLY_LIMITS } from '@/lib/hosting/buildDirectlyLimits';
 import { planCapsService } from '@/lib/services/planCapsService';
 import type { PlanCaps } from '@/lib/billing/planCaps';
 
@@ -173,6 +174,14 @@ export interface FleetSlotRequest {
    * A guard that THROWS fails closed like any other count (`gate_unavailable`).
    */
   guard?: (tx: Prisma.TransactionClient, now: Date) => Promise<string | null>;
+  /**
+   * The container generates an app its builder asked Motir to build DIRECTLY
+   * (MOTIR-13411). An organisation with no paid plan, or an unreadable one, is then held to
+   * the free row's live-app cap of its containers at once instead of being refused
+   * (`docs/decisions/fleet-per-org-pool.md` AMENDMENT 3). A paying organisation's build is
+   * judged as any other run. Set by the generation job alone.
+   */
+  directBuild?: boolean;
 }
 
 /**
@@ -459,7 +468,13 @@ export const fleetCeilingService = {
     // workload (the agent instances) asks its own plan question at create and
     // wake, and is bounded by its guard alone.
     let cap: { planName: string; figure: number } | null = null;
-    if (shared) {
+    const unpaidDirectBuild =
+      shared &&
+      request.directBuild === true &&
+      (await aiPlanGateService.hasPaidAiPlan(request.organizationId)) !== true;
+    if (unpaidDirectBuild) {
+      cap = { planName: 'Free', figure: BUILD_DIRECTLY_LIMITS.free.liveAppCap };
+    } else if (shared) {
       const refused = await this.planDeferral(request.organizationId);
       if (refused) return refused;
       // The plan's figure for this workload (MOTIR-9373), read BEFORE the lock
