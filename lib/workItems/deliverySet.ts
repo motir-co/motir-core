@@ -82,6 +82,20 @@ export function deliveryMemberState(row: {
   return row.state === 'open' ? 'open' : 'closed';
 }
 
+/**
+ * Whether a delivery's pull request is ABANDONED — closed, and never merged (MOTIR-5004 ·
+ * Bug MOTIR-13527).
+ *
+ * The third of the three outcomes, named once for every reader that asks it. An abandoned
+ * pull request delivers nothing and never will: the completion gate holds no card for it
+ * ({@link deliverySetShortfall} puts it in no list), and the approval gates ask nobody
+ * about it (`lib/approvalGates/ownDeliveries.ts` leaves it out of the card's own set).
+ * Reopening it makes it an open member again, on the same row.
+ */
+export function isAbandonedDelivery(row: { state: string; merged: boolean }): boolean {
+  return deliveryMemberState(row) === 'closed';
+}
+
 /** A stored delivery row, in the fields {@link deliveryMembersOf} reads — the
  *  shape `workItemDeliveryRepository.listByWorkItem` returns. */
 export interface StoredDeliveryRow {

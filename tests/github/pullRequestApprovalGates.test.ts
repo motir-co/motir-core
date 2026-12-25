@@ -356,7 +356,10 @@ describe('WITHDRAW — superseded when the set the gate asked about changes', ()
     expect(await awaiting(item.id)).toHaveLength(1);
   });
 
-  it('a CLOSED member supersedes the gate', async () => {
+  // ⚠️ AMENDED — MOTIR-13527. The close still supersedes the gate that named #12. What
+  // is new is that a pull request closed WITHOUT merging is abandoned — no longer a
+  // member — so the same delivery asks again about the member still open.
+  it('a CLOSED member supersedes the gate, and the question comes back about the open one', async () => {
     const { item } = await reviewedWithGate('pa-closed@example.com');
 
     await githubWebhookService.handleEvent(
@@ -364,7 +367,10 @@ describe('WITHDRAW — superseded when the set the gate asked about changes', ()
       pullRequestPayload('closed', 12, `subtask/${item.identifier}-12`),
     );
 
-    expect(await awaiting(item.id)).toEqual([]);
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect((await awaiting(item.id)).map((g) => g.subjectVersion)).toEqual([
+      'moooon/acme#11@sha-a',
+    ]);
   });
 
   // ⚠️ MOTIR-5901 — a member MERGED ON GITHUB is settled, and the question comes back
@@ -415,24 +421,31 @@ describe('WITHDRAW — superseded when the set the gate asked about changes', ()
     expect(await awaiting(item.id)).toHaveLength(1);
   });
 
-  it('a member CLOSED WITHOUT MERGING still blocks — nothing is re-asked until it is unlinked (MOTIR-5901)', async () => {
+  // ⚠️ REVERSED — MOTIR-13527. MOTIR-5901 pinned "a member CLOSED WITHOUT MERGING still
+  // blocks — nothing is re-asked until it is unlinked". Nothing said so on the card, and
+  // nobody unlinked: the card sat in review asking nothing. A pull request closed and
+  // never merged is ABANDONED (MOTIR-5004's third outcome), so it leaves the set as an
+  // unlink would — the card stays in review and is asked about the open member alone.
+  it('a member CLOSED WITHOUT MERGING is abandoned — the question comes back over the open member, with no unlink (MOTIR-13527)', async () => {
     const { s, item } = await reviewedWithGate('pa-closed-unmerged@example.com');
 
     await githubWebhookService.handleEvent(
       'pull_request',
       pullRequestPayload('closed', 12, `subtask/${item.identifier}-12`),
     );
+    expect(await statusOf(item.id)).toBe('in_review');
+    expect((await awaiting(item.id)).map((g) => g.subjectVersion)).toEqual([
+      'moooon/acme#11@sha-a',
+    ]);
+    // A redelivered verdict for the open member asks nothing twice.
     await ci({ conclusion: 'success', headSha: 'sha-a', number: 11 });
-    expect(await awaiting(item.id)).toEqual([]);
+    expect(await awaiting(item.id)).toHaveLength(1);
 
+    // Unlinking the abandoned pull request changes nothing the question names.
     await githubPullRequestService.unlinkPullRequestByCoordinates(
       { workItemId: item.id, projectId: s.project.id, owner: 'moooon', name: 'acme', number: 12 },
       s.ctx,
     );
-    // The close pulled the card back to `in_progress` (MOTIR-6971). Since MOTIR-12094 an
-    // unlink that leaves the set green is itself an occasion to promote, and
-    // `in_progress` is a source: the card goes straight back to In Review, and the
-    // question comes back over the smaller set, once — no run has to settle it first.
     expect(await statusOf(item.id)).toBe('in_review');
     expect((await awaiting(item.id)).map((g) => g.subjectVersion)).toEqual([
       'moooon/acme#11@sha-a',
@@ -557,8 +570,10 @@ describe('AMENDMENT 6 Q5 — the withdrawal records WHY, and the three PR causes
       pullRequestPayload('closed', 12, `subtask/${item.identifier}-12`),
     );
 
+    // …and the abandoned member is out of the set, so the open one is asked about (MOTIR-13527).
     expect((await approvalGates(item.id)).map((g) => [g.state, g.supersededCause])).toEqual([
       ['superseded', 'member_closed'],
+      ['awaiting', null],
     ]);
   });
 

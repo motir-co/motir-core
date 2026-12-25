@@ -287,6 +287,11 @@ export async function withdrawPullRequestApprovalGatesOnHeadMove(
  * WITHDRAW on CLOSE, merged or not: a closed member means the set the question was asked
  * about is no longer the set anybody can merge. Every card the pull request delivers loses
  * its awaiting gate; a gate already decided is untouched.
+ *
+ * ⚠️ AND THE RE-ASK IS ABOUT WHAT IS LEFT (Bug MOTIR-13527). A member closed WITHOUT merging
+ * is abandoned and leaves the card's own set (`ownDeliveries.ts`), so the re-ask below asks
+ * at once about the members still open, when they are green — it used to ask nothing for as
+ * long as the closed pull request stayed linked.
  */
 export async function withdrawPullRequestApprovalGatesOnClose(
   pullRequestId: string,
@@ -313,6 +318,51 @@ export async function withdrawPullRequestApprovalGatesOnClose(
       );
     }
     await reraiseAfterWithdrawal(workItemId, tx);
+  }
+  return withdrawn;
+}
+
+/**
+ * WITHDRAW on a REOPEN (Bug MOTIR-13527): a pull request closed without merging was
+ * abandoned and out of every card's own set (`ownDeliveries.ts`); reopened, it is a member
+ * again. So a question asked while it was closed names a set the card no longer has, and is
+ * withdrawn as `set_changed` — the review agent's and a story run's acceptance question
+ * with it — and the re-ask raises a question over the whole set once every member is green.
+ *
+ * Only a question whose version is not the current own set's is withdrawn, so a card that
+ * does not own this pull request (its story's branch, an inherited row) keeps its question,
+ * and a redelivered `reopened` withdraws nothing. Returns the merge questions withdrawn.
+ */
+export async function withdrawPullRequestApprovalGatesOnReopen(
+  pullRequestId: string,
+  tx: Prisma.TransactionClient,
+): Promise<number> {
+  let withdrawn = 0;
+  for (const { workItemId } of await workItemDeliveryRepository.listByPullRequest(
+    pullRequestId,
+    tx,
+  )) {
+    const asked = (await approvalGateRepository.findAwaitingByWorkItem(workItemId, tx)).filter(
+      (row) => row.kind === KIND || row.kind === REVIEW_KIND,
+    );
+    if (asked.length === 0) {
+      // An `auto` project raises no merge gate, so a story run's acceptance question can
+      // stand alone over the set that just grew (MOTIR-5903).
+      if (await acceptanceNoLongerOwed(workItemId, tx)) {
+        await approvalGateRepository.supersedeAwaitingByWorkItem(
+          workItemId,
+          ACCEPTANCE_KIND,
+          'set_changed',
+          tx,
+        );
+        await reraiseAfterWithdrawal(workItemId, tx);
+      }
+      continue;
+    }
+    const deliveries = await listOwnDeliveriesWithChecks(workItemId, tx);
+    const current = deliverySetVersion(deliveries.map((d) => deliveryMemberVersion(d)));
+    if (asked.every((row) => row.subjectVersion === current)) continue;
+    withdrawn += await withdrawPullRequestApprovalGateOnSetChange(workItemId, tx);
   }
   return withdrawn;
 }

@@ -736,7 +736,9 @@ in_progress` through its own path, so an acceptance decision is invisible to
 > video rides the merge question, do not apply. A story run with ANY member still open
 > keeps the story-run row exactly as it was, and a member CLOSED WITHOUT MERGING is not
 > merged, so it keeps the story-run row too, where it is not mergeable either and
-> still holds the question back.
+> still holds the question back. _(Amended by MOTIR-13527, §8 decision 4: a member
+> closed without merging is abandoned and is no longer a member, so a story with one
+> merged and one abandoned pull request is a finished story under this rule.)_
 >
 > **Why this is the row, not a new one.** It is the shape the question's own
 > handler already read: `acceptanceResultHandler` treats a story with no OPEN
@@ -4113,6 +4115,67 @@ record holds then, and why a null FK would be the wrong answer.
 > Pinned by `tests/approvalGates/gateSet.test.ts` (the rewritten case and three
 > beside it) and, through the real webhook sequence, by
 > `tests/github/pullRequestApprovalGates.test.ts`'s MOTIR-5901 cases.
+>
+> **4 · AMENDED AGAIN (Bug MOTIR-13527, 2026-12-25) — a member CLOSED WITHOUT
+> MERGING is ABANDONED, and is not a member of the question.** This reverses the
+> third bullet above. As shipped, one closed pull request kept its card from ever
+> being asked the review or the merge question, and nothing on the card said why:
+> MOTIR-13386 sat at In Review with every check green and no gate, because
+> motir-ai#1341 had been closed after its work landed through another pull
+> request, while motir-meta#928 waited open and green. Closing a first attempt
+> and redoing it is an ordinary move, so every such card met it, and the only way
+> out was to know that the closed pull request had to be unlinked.
+>
+> The bullet's reason does not hold either. It kept the question back so that
+> approving _"would not complete the card without that member's work"_, but the
+> completion gate has completed such a card since MOTIR-5004: the merge of the
+> other members finishes it, whoever presses the host's button. So the two gates
+> disagreed about one row, and the stricter one only decided that nobody in Motir
+> could be asked.
+>
+> - **Three outcomes, the completion gate's own.** An OPEN member is asked about;
+>   a MERGED member is settled (the bullets above, unchanged); a member CLOSED
+>   WITHOUT MERGING is abandoned. It is not a member of the question, and
+>   `subjectVersion` does not name it.
+> - **Decided in the one definition of the set.** `lib/approvalGates/ownDeliveries.ts`
+>   (and its batch form) leaves an abandoned pull request out of the card's OWN set,
+>   which is the set the gate set, the approve-and-merge press, the review agent's
+>   subject, the verdict door, a dismissal and the review state all measure. So the
+>   press merges exactly the members the question named, and never tries the closed
+>   one. The predicate is unchanged: it is never handed the member.
+> - **Closing re-asks about what is left.** `member_closed` still withdraws the
+>   awaiting question, and the re-ask in the same transaction now raises one over
+>   the members still open, when they are green and the card is `in_review`.
+> - **And the close does not pull the card back while another of its pull requests
+>   is open.** A pull request closed without merging used to move its card to
+>   `in_progress` every time (_"the work was abandoned, not finished"_). That is
+>   true of the card only when the closed pull request was all of its open work,
+>   and it would leave the question just re-asked awaiting on a card outside
+>   review, which §8's eighth amendment forbids. So the status sync answers
+>   `abandoned_member` and leaves the card where it is, as an unlink of the same
+>   member would. A card whose only open pull request is closed still goes back to
+>   `in_progress`.
+> - **Reopening is a set change.** The pull request is a member again, so a
+>   question asked while it was closed is withdrawn as `set_changed`
+>   (`withdrawPullRequestApprovalGatesOnReopen`), and the question comes back over
+>   the whole set once every member is green.
+> - **A set with nothing left to ask about asks nothing.** Every member abandoned,
+>   or one merged and the rest abandoned, raises no merge question, as a set with
+>   nothing left to land does above.
+> - **A story whose every pull request was abandoned is not asked its acceptance
+>   question.** Its own set is empty, like a subtask run's, but the code its video
+>   shows was closed without merging. `gateSetFor` does not hand it the
+>   settled-subtree answer, so the question stays back as it did before.
+> - **The pull request stays on the card.** The delivery row is untouched and the
+>   Development block still lists it, as closed. Unlinking remains the way to say
+>   it was linked by mistake.
+> - **A card already held this way needs no backfill.** The open-delivery
+>   reconcile (`pullRequestReconcileService`, every thirty minutes) re-derives the
+>   gates of every card an open pull request delivers, so the first pass after the
+>   deploy asks the question.
+>
+> Pinned by `tests/approvalGates/gateSet.test.ts` and, over real rows and the real
+> webhook sequence, by `tests/approvalGates/abandonedMemberGates.test.ts`.
 >
 > **Why a withdraw needs its own trigger: at this amendment's base, no push moved a
 > card.** _(No longer true: since §8's amendment for MOTIR-13431 a push moves an In

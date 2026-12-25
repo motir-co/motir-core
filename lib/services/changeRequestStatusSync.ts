@@ -20,9 +20,11 @@ import {
   type DeliverySetShortfall,
 } from '@/lib/workItems/deliverySet';
 import { workItemDeliveryRepository } from '@/lib/repositories/workItemDeliveryRepository';
+import { listOwnDeliveriesWithChecks } from '@/lib/approvalGates/ownDeliveries';
 import {
   withdrawPullRequestApprovalGatesOnClose,
   withdrawPullRequestApprovalGatesOnDraft,
+  withdrawPullRequestApprovalGatesOnReopen,
 } from './pullRequestApprovalGates';
 import { promoteDeliveredCardsOnGreen } from './ciPromotion';
 import {
@@ -166,6 +168,7 @@ export type ChangeRequestSyncResult = {
     | 'noop'
     | 'deferred_incomplete_delivery_set' // a pull request DELIVERING this item has not landed — item stays In Review (MOTIR-3659)
     | 'deferred_open_pr' // a merge that is NOT the item's last open linked change request — item stays In Review (MOTIR-1604)
+    | 'abandoned_member' // a pull request closed WITHOUT merging while the card still has an OPEN one of its own — the card stays where it is (MOTIR-13527)
     | 'deferred_non_default_base' // a merge into a NON-default base — the work never reached the trunk, item stays In Review (MOTIR-1873)
     | 'missing_artifact_evidence' // a `deploy` item whose comments record no published artifact — item stays where it is (MOTIR-2709 / MOTIR-3364)
     | 'no_work_item'
@@ -226,6 +229,9 @@ interface ItemDecision {
   currentStatus: string;
   deliveryShortfall: DeliverySetShortfall;
   hasOtherOpenLinkedPr: boolean;
+  /** A pull request closed WITHOUT merging while the card's own set still holds an
+   *  OPEN one (MOTIR-13527). `false` on every other delivery. */
+  abandonedBesideOpenMember: boolean;
   /** The container's children still below the claim bar, when this merge reaches it
    *  only because a descendant's pull request was inherited into its set (MOTIR-11835).
    *  Empty on every other card and every other merge. */
@@ -477,6 +483,13 @@ async function syncOnce(
       // about (MOTIR-5482). The per-pull-request merge gate it used to withdraw
       // beside this retired with MOTIR-5611.
       await withdrawPullRequestApprovalGatesOnClose(prId, tx);
+    } else if (existingPr?.state === 'closed' && !existingPr.merged) {
+      // REOPENED (Bug MOTIR-13527): closed without merging, it was abandoned and out of
+      // every card's own set, so a question asked meanwhile is about a set that has just
+      // grown. Read off the row's previous state rather than the action, so a reopen the
+      // reconcile found is settled the same way. A draft reopened is a member again too,
+      // and the re-ask raises nothing while it stays a draft.
+      await withdrawPullRequestApprovalGatesOnReopen(prId, tx);
     } else if (cr.draft === true) {
       // An OPEN DRAFT is not a merge candidate (MOTIR-5699), so an awaiting
       // approve-and-merge gate over it asks a question the host cannot act on —
@@ -611,6 +624,18 @@ async function syncOnce(
         ? await openChildrenUnderCascade(item, repo.workspaceId, tx)
         : [];
 
+      // MOTIR-13527 — a pull request closed WITHOUT merging is abandoned: it is no
+      // longer a member of the card's set (`ownDeliveries.ts`). When the set still
+      // holds an OPEN pull request the card's work is not abandoned with it, so the
+      // close must not pull the card back — exactly as unlinking the member would not.
+      // Read over the OWN set, which this row (just upserted closed) has already left.
+      const abandonedBesideOpenMember =
+        lifecycle === 'todo'
+          ? (await listOwnDeliveriesWithChecks(item.id, tx)).some(
+              (delivery) => delivery.pullRequest.state === 'open',
+            )
+          : false;
+
       decisions.push({
         closeReleasesHeldMerge,
         workItemId: item.id,
@@ -618,6 +643,7 @@ async function syncOnce(
         currentStatus: item.status,
         deliveryShortfall,
         hasOtherOpenLinkedPr,
+        abandonedBesideOpenMember,
         openChildrenOfInheritedMerge,
       });
     }
@@ -965,6 +991,15 @@ async function applyToDeliveredItem(
   // delivering change request merges (MOTIR-1604).
   if (lifecycle === 'done' && decision.hasOtherOpenLinkedPr) {
     return { workItemId, outcome: 'deferred_open_pr' };
+  }
+
+  // A pull request closed WITHOUT merging beside an OPEN one of the card's own leaves
+  // the card where it is (MOTIR-13527). "The work was abandoned, not finished" is true
+  // of the card only when the closed pull request was all of its open work. Pulling the
+  // card back here would also strand the question the close just re-asked about the
+  // open member on a card that is no longer in review.
+  if (lifecycle === 'todo' && decision.abandonedBesideOpenMember) {
+    return { workItemId, outcome: 'abandoned_member' };
   }
 
   // Phase 2 — the status transition through the SHIPPED authority. Resolve the
