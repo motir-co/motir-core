@@ -8,9 +8,9 @@ import type { HostedReleaseDto } from '@/lib/dto/hostedApplications';
 import { resolveEnvironment } from '@/lib/environmentConfig/resolveEnvironment';
 import {
   ApplicationNotFoundError,
+  IllegalReleaseTransitionError,
   ProductionDatabaseUnreadableError,
   ReleaseDeployFailedError,
-  ReleaseInProgressError,
   ReleaseMigrationFailedError,
   type ReleaseStep,
 } from '@/lib/hosting/errors';
@@ -24,9 +24,12 @@ import { mergeProductionEnvironment } from '@/lib/hosting/releaseEnvironment';
 import type { HostedReleaseCause } from '@/lib/hosting/vocabulary';
 import { getHostingDeployPort } from '@/lib/orchestrator/hosting';
 import { hostedApplicationRepository } from '@/lib/repositories/hostedApplicationRepository';
-import { hostedReleaseRepository } from '@/lib/repositories/hostedReleaseRepository';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import { hostedApplicationService } from '@/lib/services/hostedApplicationService';
+import {
+  hostedReleaseLeaseService,
+  type ReleaseLeaseTimings,
+} from '@/lib/services/hostedReleaseLeaseService';
 import { hostedReleaseUsageService } from '@/lib/services/hostedReleaseUsageService';
 import { productionUsageMeterService } from '@/lib/services/productionUsageMeterService';
 import { hostedRepositoryAccessService } from '@/lib/services/hostedRepositoryAccessService';
@@ -50,6 +53,9 @@ import { withSystemContext } from '@/lib/workspaces/context';
 //      deploy is never called, so the previous release keeps serving.
 //   4. The deploy. Only on success does the release go `live` and become the
 //      application's current release, the old one `replaced`.
+// While it runs, this process HOLDS the release (`hostedReleaseLeaseService`,
+// MOTIR-13481): a release whose process stopped is settled to `failed` and the
+// next one opens. Any error after the row opens settles it too.
 // Every state move is `transitionRelease` (one conditional UPDATE) and every
 // pointer move `swapCurrentRelease`.
 //
@@ -94,6 +100,8 @@ export interface ProductionReleaseDeps {
   /** The hosting manifest at a commit; GitHub through the repository's
    *  credential by default. */
   readManifest?: (projectRepositoryId: string, commitSha: string) => Promise<HostingManifest>;
+  /** How long the release is held and how often that is renewed. */
+  lease?: ReleaseLeaseTimings;
 }
 
 /** The step, status and code of any failure — nothing else of it. */
@@ -141,13 +149,13 @@ async function storedIdlePolicy(applicationId: string): Promise<HostedIdlePolicy
 async function openRelease(
   applicationId: string,
   input: DeployProductionReleaseInput,
+  lease?: ReleaseLeaseTimings,
 ): Promise<HostedReleaseDto> {
   return withSystemContext(async (tx: Prisma.TransactionClient) => {
     if (!(await hostedApplicationRepository.lockForUpdate(applicationId, tx))) {
       throw new ApplicationNotFoundError(applicationId);
     }
-    const inFlight = await hostedReleaseRepository.findInFlightByApplication(applicationId, tx);
-    if (inFlight) throw new ReleaseInProgressError(applicationId, inFlight.id, inFlight.state);
+    await hostedReleaseLeaseService.refuseInFlight(applicationId, tx);
     const created = await hostedApplicationService.createRelease(
       {
         applicationId,
@@ -160,14 +168,59 @@ async function openRelease(
       },
       tx,
     );
-    return hostedApplicationService.transitionRelease(
+    const opened = await hostedApplicationService.transitionRelease(
       created.id,
       'building',
       'releasing',
       { artifactRef: input.artifactRef },
       tx,
     );
+    await hostedReleaseLeaseService.takeLease(created.id, tx, lease);
+    return opened;
   });
+}
+
+/**
+ * Settle a release an unexpected error stopped, keeping only the error's code.
+ * Never throws, so the caller's own error is the one reported: a release that
+ * already left `releasing` has nothing to settle, and one this cannot write is
+ * settled as interrupted once its lease lapses.
+ */
+async function settleUnexpected(releaseId: string, error: unknown): Promise<void> {
+  try {
+    await hostedApplicationService.transitionRelease(releaseId, 'releasing', 'failed', {
+      failureReason: reasonOf(failureOf(releaseId, 'finish', error)),
+    });
+  } catch (settleError) {
+    if (settleError instanceof IllegalReleaseTransitionError) return;
+    console.error('[productionReleaseService] settling a failed release failed', {
+      releaseId,
+      error: settleError instanceof Error ? settleError.name : 'UNKNOWN',
+    });
+  }
+}
+
+/**
+ * Settle a release one of its steps failed. One already settled as interrupted
+ * stays as it is: the step's reason is logged and answered to the caller, who
+ * would otherwise be told only that the release had moved.
+ */
+async function settleFailed(
+  release: HostedReleaseDto,
+  failureReason: string,
+): Promise<HostedReleaseDto> {
+  try {
+    return await hostedApplicationService.transitionRelease(release.id, 'releasing', 'failed', {
+      failureReason,
+    });
+  } catch (settleError) {
+    if (!(settleError instanceof IllegalReleaseTransitionError)) throw settleError;
+    console.warn('[productionReleaseService] a release settled as interrupted then failed', {
+      releaseId: release.id,
+      failureReason,
+    });
+    return { ...release, state: 'failed', failureReason };
+  }
 }
 
 async function deployProductionRelease(
@@ -176,8 +229,12 @@ async function deployProductionRelease(
 ): Promise<HostedReleaseDto> {
   const readManifest = deps.readManifest ?? hostedRepositoryAccessService.readManifestAt;
   const app = await hostedApplicationService.ensureApplication(input.projectRepositoryId);
-  const release = await openRelease(app.id, input);
+  const release = await openRelease(app.id, input, deps.lease);
   const id = release.id;
+  const held = hostedReleaseLeaseService.holdRelease(
+    { id, workspaceId: app.workspaceId },
+    deps.lease,
+  );
 
   try {
     const manifest = await inStep(id, 'manifest', () =>
@@ -228,6 +285,7 @@ async function deployProductionRelease(
         ];
         return [...env.filter((v) => !direct.some((d) => d.name === v.name)), ...direct];
       });
+      await held.assertHeld();
       const result = await inStep(id, 'migrate', () =>
         port.runReleaseCommand({
           appRef,
@@ -257,6 +315,7 @@ async function deployProductionRelease(
     // The idle policy (MOTIR-12107): the one asked for, or the application's
     // stored one, read now — releases of one application are serialised, so no
     // other change of it can land between this read and the go-live.
+    await held.assertHeld();
     const handle = await inStep(id, 'deploy', async () => {
       const idle = input.idle ?? (await storedIdlePolicy(app.id));
       return port.deploy({
@@ -291,11 +350,12 @@ async function deployProductionRelease(
     if (
       !(error instanceof ReleaseDeployFailedError || error instanceof ReleaseMigrationFailedError)
     ) {
+      await settleUnexpected(id, error);
       throw error;
     }
-    return hostedApplicationService.transitionRelease(id, 'releasing', 'failed', {
-      failureReason: reasonOf(error),
-    });
+    return await settleFailed(release, reasonOf(error));
+  } finally {
+    await held.stop();
   }
 }
 

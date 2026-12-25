@@ -13745,6 +13745,10 @@ model HostedRelease {
   githubDeploymentId String?            @map("github_deployment_id")
   /// The last deployment status posted for it (a `ReleaseDeploymentState`).
   statusPostedState  String?            @map("status_posted_state")
+  /// Until when the process running this release holds it, renewed while it runs;
+  /// read only while `releasing` — once it lapses the release was interrupted
+  /// (MOTIR-13481).
+  leaseExpiresAt     DateTime?          @map("lease_expires_at") @db.Timestamptz(3)
   createdAt          DateTime           @default(now()) @map("created_at")
   liveAt             DateTime?          @map("live_at")
   endedAt            DateTime?          @map("ended_at")
@@ -13762,6 +13766,7 @@ model HostedRelease {
   @@index([workspaceId])
   @@index([restoredById])
   @@index([requestedById])
+  @@index([state, leaseExpiresAt])
   @@map("hosted_release")
 }
 

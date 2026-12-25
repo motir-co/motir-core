@@ -10,7 +10,6 @@ import {
   CustomerRepositoryNotDeployableError,
   IllegalReleaseTransitionError,
   NoPreviousReleaseError,
-  ReleaseInProgressError,
   RepositoryTakenOverError,
   RollbackFailedError,
   RollbackNotPermittedError,
@@ -24,9 +23,9 @@ import {
   ProjectNotFoundError,
 } from '@/lib/projects/errors';
 import { hostedApplicationRepository } from '@/lib/repositories/hostedApplicationRepository';
-import { hostedReleaseRepository } from '@/lib/repositories/hostedReleaseRepository';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import { hostedApplicationService } from '@/lib/services/hostedApplicationService';
+import { hostedReleaseLeaseService } from '@/lib/services/hostedReleaseLeaseService';
 import { hostedReleaseUsageService } from '@/lib/services/hostedReleaseUsageService';
 import { productionUsageMeterService } from '@/lib/services/productionUsageMeterService';
 import { projectAccessService, type AccessActorContext } from '@/lib/services/projectAccessService';
@@ -134,8 +133,7 @@ async function planRollback(applicationId: string): Promise<RollbackPlan> {
     if (!(await hostedApplicationRepository.lockForUpdate(applicationId, tx))) {
       throw new ApplicationNotFoundError(applicationId);
     }
-    const inFlight = await hostedReleaseRepository.findInFlightByApplication(applicationId, tx);
-    if (inFlight) throw new ReleaseInProgressError(applicationId, inFlight.id, inFlight.state);
+    await hostedReleaseLeaseService.refuseInFlight(applicationId, tx);
     const app = (await hostedApplicationRepository.findById(applicationId, tx))!;
     const current = app.currentRelease;
     const previous = app.previousRelease;

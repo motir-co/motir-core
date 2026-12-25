@@ -10,7 +10,6 @@ import {
   IdlePolicyNotPermittedError,
   IdlePolicyUnsupportedForTargetError,
   NoProductionApplicationError,
-  ReleaseInProgressError,
   RepositoryTakenOverError,
 } from '@/lib/hosting/errors';
 import {
@@ -28,9 +27,9 @@ import {
   ProjectNotFoundError,
 } from '@/lib/projects/errors';
 import { hostedApplicationRepository } from '@/lib/repositories/hostedApplicationRepository';
-import { hostedReleaseRepository } from '@/lib/repositories/hostedReleaseRepository';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import { hostedApplicationService } from '@/lib/services/hostedApplicationService';
+import { hostedReleaseLeaseService } from '@/lib/services/hostedReleaseLeaseService';
 import { productionReleaseService } from '@/lib/services/productionReleaseService';
 import { productionCreditBalanceService } from '@/lib/services/productionCreditBalanceService';
 import { projectAccessService, type AccessActorContext } from '@/lib/services/projectAccessService';
@@ -184,8 +183,7 @@ async function storeOrPlan(
     if (!(await hostedApplicationRepository.lockForUpdate(app.id, tx))) {
       throw new ApplicationNotFoundError(app.id);
     }
-    const inFlight = await hostedReleaseRepository.findInFlightByApplication(app.id, tx);
-    if (inFlight) throw new ReleaseInProgressError(app.id, inFlight.id, inFlight.state);
+    await hostedReleaseLeaseService.refuseInFlight(app.id, tx);
     const row = (await hostedApplicationRepository.findById(app.id, tx))!;
     if (sameIdlePolicy(idlePolicyOfRow(row), policy)) return { kind: 'unchanged' };
     const serving = row.currentRelease;

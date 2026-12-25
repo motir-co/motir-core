@@ -104,6 +104,9 @@ const MEASURED = [
   'lib/services/productionCreditBalanceService.ts',
   'lib/jobs/definitions/productionUsageAccrual.ts',
   'app/api/projects/\\[key\\]/repositories/\\[rowId\\]/production/usage/route.ts',
+  // Bug MOTIR-13481 — a release is held while it runs, and settled when it is not.
+  'lib/services/hostedReleaseLeaseService.ts',
+  'lib/jobs/definitions/hostedReleaseSweep.ts',
   // Bug MOTIR-12166 — the administrators are told when the credits go below zero.
   'lib/services/productionCreditsNotificationService.ts',
 ];
@@ -180,6 +183,7 @@ export default defineConfig({
       // MOTIR-10030 — the release service's four errors and the extracted
       // repository access it reads the manifest through.
       'tests/hosting/productionReleaseService.test.ts',
+      'tests/hosting/productionReleaseInterrupted.test.ts',
       'tests/hosting/hostedRepositoryAccessService.test.ts',
       // MOTIR-10033 — the release status post's error.
       'tests/hosting/releaseDeploymentStatus.test.ts',

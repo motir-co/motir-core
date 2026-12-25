@@ -794,6 +794,11 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ applications: number; charged: number; failed: number; skipped: number; slices: number; suspended: number }',
   },
+  // Bug MOTIR-13481 — the interrupted-release sweep.
+  'hosted-release-sweep': {
+    file: 'lib/jobs/definitions/hostedReleaseSweep.ts',
+    shape: '{ failed: number; settled: number }',
+  },
   'preview-settle': {
     file: 'lib/jobs/definitions/previewLifecycle.ts',
     shape: '{ status: "failed" | "ready" | "skipped" }',
