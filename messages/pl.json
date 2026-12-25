@@ -5335,7 +5335,26 @@
       "title": "Typ projektu",
       "lede": "Ten projekt jest budowany i zmieniany na podstawie Twojego pomysłu. Tutaj możesz zmienić go na zwykły projekt.",
       "conversionCard": {
-        "place": "Zmień na zwykły projekt"
+        "place": "Zmień na zwykły projekt",
+        "heading": "Zmień na zwykły projekt",
+        "line": "Zwykły projekt ma pełną nawigację i wszystkie ustawienia projektu. Ta zmiana działa tylko w jedną stronę: zwykłego projektu nie można zmienić z powrotem.",
+        "control": "Zmień na zwykły projekt"
+      },
+      "conversionNotice": {
+        "title": "Zmienić na zwykły projekt?",
+        "lede": "Oto, co się zmieni po potwierdzeniu.",
+        "consequence1": "Pojawi się nawigacja zwykłego projektu: elementy robocze, tablice, plany, backlog, raporty i pozostałe.",
+        "consequence2": "Pojawią się ustawienia zwykłego projektu: dostęp, przepływ pracy, automatyzacja i pozostałe.",
+        "consequence3": "Nawigacja projektu budowanego od razu i te ustawienia znikną.",
+        "consequence4": "Tej operacji nie można cofnąć. Zwykłego projektu nie można zmienić z powrotem w projekt budowany od razu.",
+        "consequence5": "Twoja aplikacja, jej kod i jej repozytorium pozostaną dokładnie takie, jakie są.",
+        "cancel": "Anuluj",
+        "confirm": "Zmień na zwykły projekt",
+        "pending": "Zmienianie…",
+        "error": "Nie udało się zapisać zmiany. Nic się nie zmieniło.",
+        "retry": "Spróbuj ponownie",
+        "done": "Ten projekt jest teraz zwykłym projektem.",
+        "goToSettings": "Przejdź do ustawień projektu"
       },
       "notFound": {
         "title": "Nie znaleziono strony",

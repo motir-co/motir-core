@@ -5335,7 +5335,26 @@
       "title": "Tipo di progetto",
       "lede": "Questo progetto viene creato e modificato a partire dalla tua idea. Qui puoi trasformarlo in un progetto normale.",
       "conversionCard": {
-        "place": "Passa a un progetto normale"
+        "place": "Passa a un progetto normale",
+        "heading": "Passa a un progetto normale",
+        "line": "Un progetto normale ha la navigazione e le impostazioni complete del progetto. La modifica è a senso unico: un progetto normale non può tornare com’era.",
+        "control": "Passa a un progetto normale"
+      },
+      "conversionNotice": {
+        "title": "Passare a un progetto normale?",
+        "lede": "Ecco cosa cambia quando confermi.",
+        "consequence1": "Compare la navigazione di un progetto normale: elementi di lavoro, bacheche, piani, backlog, report e tutto il resto.",
+        "consequence2": "Compaiono le impostazioni di un progetto normale: accesso, flusso di lavoro, automazione e tutto il resto.",
+        "consequence3": "La navigazione della costruzione diretta e queste impostazioni scompaiono.",
+        "consequence4": "Questa operazione non può essere annullata. Un progetto normale non può tornare a essere un progetto costruito direttamente.",
+        "consequence5": "La tua app, il suo codice e il suo repository restano esattamente come sono.",
+        "cancel": "Annulla",
+        "confirm": "Passa a un progetto normale",
+        "pending": "Modifica in corso…",
+        "error": "Non è stato possibile salvare la modifica. Non è cambiato nulla.",
+        "retry": "Riprova",
+        "done": "Questo progetto ora è un progetto normale.",
+        "goToSettings": "Vai alle impostazioni del progetto"
       },
       "notFound": {
         "title": "Pagina non trovata",

@@ -5335,7 +5335,26 @@
       "title": "Tipo de proyecto",
       "lede": "Este proyecto se crea y se modifica a partir de tu idea. Aquí puedes convertirlo en un proyecto normal.",
       "conversionCard": {
-        "place": "Cambiar a un proyecto normal"
+        "place": "Cambiar a un proyecto normal",
+        "heading": "Cambiar a un proyecto normal",
+        "line": "Un proyecto normal tiene toda la navegación y toda la configuración del proyecto. El cambio es en un solo sentido: un proyecto normal no se puede volver a cambiar.",
+        "control": "Cambiar a un proyecto normal"
+      },
+      "conversionNotice": {
+        "title": "¿Cambiar a un proyecto normal?",
+        "lede": "Esto es lo que cambia cuando confirmas.",
+        "consequence1": "Aparece la navegación de un proyecto normal: elementos de trabajo, tableros, planes, backlog, informes y lo demás.",
+        "consequence2": "Aparece la configuración de un proyecto normal: acceso, flujo de trabajo, automatización y lo demás.",
+        "consequence3": "La navegación de la construcción directa y esta configuración desaparecen.",
+        "consequence4": "Esto no se puede deshacer. Un proyecto normal no se puede volver a cambiar a un proyecto construido directamente.",
+        "consequence5": "Tu aplicación, su código y su repositorio se quedan exactamente como están.",
+        "cancel": "Cancelar",
+        "confirm": "Cambiar a un proyecto normal",
+        "pending": "Cambiando…",
+        "error": "No hemos podido guardar el cambio. No ha cambiado nada.",
+        "retry": "Reintentar",
+        "done": "Este proyecto ya es un proyecto normal.",
+        "goToSettings": "Ir a la configuración del proyecto"
       },
       "notFound": {
         "title": "Página no encontrada",

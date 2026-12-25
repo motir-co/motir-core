@@ -5335,7 +5335,26 @@
       "title": "Projekttyp",
       "lede": "Dieses Projekt wird aus Ihrer Idee heraus erstellt und geändert. Hier können Sie es in ein reguläres Projekt umwandeln.",
       "conversionCard": {
-        "place": "In ein reguläres Projekt umwandeln"
+        "place": "In ein reguläres Projekt umwandeln",
+        "heading": "In ein reguläres Projekt umwandeln",
+        "line": "Ein reguläres Projekt hat die vollständige Projektnavigation und alle Projekteinstellungen. Die Umwandlung geht nur in eine Richtung: Ein reguläres Projekt kann nicht zurückgewandelt werden.",
+        "control": "In ein reguläres Projekt umwandeln"
+      },
+      "conversionNotice": {
+        "title": "In ein reguläres Projekt umwandeln?",
+        "lede": "Das ändert sich, wenn Sie bestätigen.",
+        "consequence1": "Die reguläre Projektnavigation erscheint: Arbeitselemente, Boards, Pläne, Backlog, Berichte und alles Weitere.",
+        "consequence2": "Die regulären Projekteinstellungen erscheinen: Zugriff, Workflow, Automatisierung und alles Weitere.",
+        "consequence3": "Die Navigation für direkt gebaute Projekte und diese Einstellungen entfallen.",
+        "consequence4": "Dies kann nicht rückgängig gemacht werden. Ein reguläres Projekt kann nicht wieder in ein direkt gebautes Projekt umgewandelt werden.",
+        "consequence5": "Ihre App, ihr Code und ihr Repository bleiben genau so, wie sie sind.",
+        "cancel": "Abbrechen",
+        "confirm": "In ein reguläres Projekt umwandeln",
+        "pending": "Wird umgewandelt…",
+        "error": "Die Änderung konnte nicht gespeichert werden. Es wurde nichts geändert.",
+        "retry": "Erneut versuchen",
+        "done": "Dieses Projekt ist jetzt ein reguläres Projekt.",
+        "goToSettings": "Zu den Projekteinstellungen"
       },
       "notFound": {
         "title": "Seite nicht gefunden",
