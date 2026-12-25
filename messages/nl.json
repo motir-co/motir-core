@@ -19959,7 +19959,6 @@
     "progress": {
       "starting": "Je app wordt gestart…",
       "current": "Huidige fase",
-      "completed": "Je app is klaar.",
       "openApp": "App openen",
       "elapsedLabel": "Verstreken tijd",
       "stagesLabel": "Bouwfasen",
@@ -20011,7 +20010,26 @@
         "releaseFailed": "De nieuwe versie kon niet worden gestart.",
         "releaseInProgress": "Een andere versie van deze app ging al online.",
         "unknown": "Er ging iets mis aan de kant van Motir."
-      }
+      },
+      "trail": "Project · Bouwen",
+      "stage": "Uitrollen naar motir.site",
+      "ready": "Klaar",
+      "idea": "“{idea}”",
+      "heading": {
+        "goingOnline": "Je app wordt online gezet",
+        "online": "Je app is klaar",
+        "failed": "Je app kon niet online gaan"
+      },
+      "preview": {
+        "expected": "De preview verschijnt hier zodra je app online is. Je hoeft niets te doen.",
+        "notOnline": "Er is geen preview, omdat de app nog niet online is."
+      },
+      "previousVersion": "Je draaiende app toont nog steeds de vorige versie.",
+      "tryAgain": "Opnieuw proberen",
+      "whoCan": "Alleen iemand die mag uitrollen kan het opnieuw proberen. Vraag het een manager van de werkruimte.",
+      "refused": "Je mag deze app niet online zetten. Vraag het een manager van de werkruimte.",
+      "actionFailed": "Dat is niet gelukt. Er is niets gewijzigd.",
+      "retry": "Opnieuw"
     }
   },
   "expiredApp": {

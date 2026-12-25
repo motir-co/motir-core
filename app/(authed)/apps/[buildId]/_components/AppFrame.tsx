@@ -97,7 +97,7 @@ function useInBrowser(): boolean {
   );
 }
 
-export function AppFrame({ address }: { address: string }) {
+export function AppFrame({ address, edgeToEdge }: { address: string; edgeToEdge?: boolean }) {
   const t = useTranslations('apps.appPage');
   const url = `https://${address}`;
   const { id, shown, failed, attachFrame, onLoad, restart } = useAppAttempt(url);
@@ -106,6 +106,7 @@ export function AppFrame({ address }: { address: string }) {
     <AppFrameCard
       label={t('frameRegionName')}
       busy={!shown && !failed}
+      edgeToEdge={edgeToEdge}
       bar={<AppFrameBar address={address} url={url} onReload={restart} />}
     >
       {failed ? (

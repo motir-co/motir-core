@@ -19959,7 +19959,6 @@
     "progress": {
       "starting": "Démarrage de votre application…",
       "current": "Étape actuelle",
-      "completed": "Votre application est prête.",
       "openApp": "Ouvrir l’application",
       "elapsedLabel": "Temps écoulé",
       "stagesLabel": "Étapes de la construction",
@@ -20011,7 +20010,26 @@
         "releaseFailed": "La nouvelle version n’a pas pu démarrer.",
         "releaseInProgress": "Une autre version de cette application était déjà en cours de mise en ligne.",
         "unknown": "Un problème est survenu du côté de Motir."
-      }
+      },
+      "trail": "Projet · Construction",
+      "stage": "Déployer sur motir.site",
+      "ready": "Prête",
+      "idea": "« {idea} »",
+      "heading": {
+        "goingOnline": "Mise en ligne de votre application",
+        "online": "Votre application est prête",
+        "failed": "Votre application n’a pas pu être mise en ligne"
+      },
+      "preview": {
+        "expected": "L’aperçu apparaîtra ici dès que votre application sera en ligne. Vous n’avez rien à faire.",
+        "notOnline": "Il n’y a pas d’aperçu, car l’application n’est pas encore en ligne."
+      },
+      "previousVersion": "Votre application en cours d’exécution propose toujours sa version précédente.",
+      "tryAgain": "Réessayer",
+      "whoCan": "Seule une personne autorisée à déployer peut réessayer. Adressez-vous à un gestionnaire de l’espace de travail.",
+      "refused": "Vous ne pouvez pas mettre cette application en ligne. Adressez-vous à un gestionnaire de l’espace de travail.",
+      "actionFailed": "L’opération n’a pas abouti. Rien n’a changé.",
+      "retry": "Réessayer"
     }
   },
   "expiredApp": {

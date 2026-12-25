@@ -19959,7 +19959,6 @@
     "progress": {
       "starting": "Iniciando tu aplicación…",
       "current": "Etapa actual",
-      "completed": "Tu aplicación está lista.",
       "openApp": "Abrir aplicación",
       "elapsedLabel": "Tiempo transcurrido",
       "stagesLabel": "Etapas de la construcción",
@@ -20011,7 +20010,26 @@
         "releaseFailed": "No se pudo iniciar la nueva versión.",
         "releaseInProgress": "Otra versión de esta aplicación ya se estaba publicando.",
         "unknown": "Algo salió mal por parte de Motir."
-      }
+      },
+      "trail": "Proyecto · Construcción",
+      "stage": "Desplegar en motir.site",
+      "ready": "Lista",
+      "idea": "«{idea}»",
+      "heading": {
+        "goingOnline": "Poniendo tu aplicación en línea",
+        "online": "Tu aplicación está lista",
+        "failed": "Tu aplicación no pudo ponerse en línea"
+      },
+      "preview": {
+        "expected": "La vista previa aparecerá aquí en cuanto tu aplicación esté en línea. No tienes que hacer nada.",
+        "notOnline": "No hay vista previa porque la aplicación aún no está en línea."
+      },
+      "previousVersion": "Tu aplicación en ejecución sigue mostrando su versión anterior.",
+      "tryAgain": "Reintentar",
+      "whoCan": "Solo quien puede desplegar puede intentarlo de nuevo. Pregunta a un gestor del espacio de trabajo.",
+      "refused": "No puedes poner esta aplicación en línea. Pregunta a un gestor del espacio de trabajo.",
+      "actionFailed": "No se pudo completar. No ha cambiado nada.",
+      "retry": "Reintentar"
     }
   },
   "expiredApp": {

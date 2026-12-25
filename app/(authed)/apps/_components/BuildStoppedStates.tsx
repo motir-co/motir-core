@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
 import { Clock, CreditCard, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
@@ -8,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Pill';
 import type { BuildRecordDTO } from '@/lib/dto/buildRecord';
 import type { GenerationJobProgressDto } from '@/lib/dto/buildProgress';
+import { ActionFailedAlert } from './ActionFailedAlert';
 import { useWaysOn, type WayOn } from './useWaysOn';
 
 // THE STOPPED STATES of the build page (Story MOTIR-8364 · MOTIR-13278, design MOTIR-8369):
@@ -111,10 +111,6 @@ function WaysOn() {
   const t = useTranslations('apps.stopped');
   const tc = useTranslations('onboarding.choice.error');
   const { pending, failed, go } = useWaysOn();
-  const retryRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (failed) retryRef.current?.focus();
-  }, [failed]);
   const control = (way: WayOn) => ({
     loading: pending === way,
     disabled: pending !== null,
@@ -129,16 +125,11 @@ function WaysOn() {
         </Button>
       </div>
       {failed ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-(--radius-card) border border-(--el-danger) bg-(--el-danger-surface) p-(--spacing-card-padding-12) text-(--el-text-strong)"
-        >
-          <TriangleAlert aria-hidden className="size-4 shrink-0 text-(--el-danger-on-surface)" />
-          <span className="mr-auto text-sm">{tc('record')}</span>
-          <Button ref={retryRef} variant="secondary" size="sm" onClick={() => go(failed)}>
-            {tc('retry')}
-          </Button>
-        </div>
+        <ActionFailedAlert
+          message={tc('record')}
+          retryLabel={tc('retry')}
+          onRetry={() => go(failed)}
+        />
       ) : null}
     </>
   );

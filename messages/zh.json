@@ -19950,7 +19950,6 @@
     "progress": {
       "starting": "正在启动你的应用…",
       "current": "当前阶段",
-      "completed": "你的应用已就绪。",
       "openApp": "打开应用",
       "elapsedLabel": "已用时间",
       "stagesLabel": "构建阶段",
@@ -19998,11 +19997,30 @@
     },
     "deploy": {
       "reason": {
-        "imageBuildFailed": "无法将应用代码打包为可运行的版本。",
+        "imageBuildFailed": "应用的代码无法打包运行。",
         "releaseFailed": "新版本无法启动。",
-        "releaseInProgress": "此应用的另一个版本已在上线过程中。",
-        "unknown": "Motir 这边出了点问题。"
-      }
+        "releaseInProgress": "这个应用的另一个版本当时正在上线。",
+        "unknown": "Motir 这边出了问题。"
+      },
+      "trail": "项目 · 构建",
+      "stage": "部署到 motir.site",
+      "ready": "已就绪",
+      "idea": "“{idea}”",
+      "heading": {
+        "goingOnline": "正在把你的应用上线",
+        "online": "你的应用已就绪",
+        "failed": "你的应用未能上线"
+      },
+      "preview": {
+        "expected": "应用上线后，预览会立即显示在这里，不需要你做任何操作。",
+        "notOnline": "应用尚未上线，因此没有预览。"
+      },
+      "previousVersion": "正在运行的应用仍在提供上一个版本。",
+      "tryAgain": "重试",
+      "whoCan": "只有拥有部署权限的人才能重试。请联系工作区管理者。",
+      "refused": "你不能把这个应用上线。请联系工作区管理者。",
+      "actionFailed": "操作未成功，没有任何改变。",
+      "retry": "重试"
     }
   },
   "expiredApp": {

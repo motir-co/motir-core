@@ -19956,7 +19956,6 @@
     "progress": {
       "starting": "Starting your app…",
       "current": "Current stage",
-      "completed": "Your app is ready.",
       "openApp": "Open app",
       "elapsedLabel": "Elapsed time",
       "stagesLabel": "Build stages",
@@ -20008,7 +20007,26 @@
         "releaseFailed": "The new version could not be started.",
         "releaseInProgress": "Another version of this app was already going online.",
         "unknown": "Something went wrong on Motir's side."
-      }
+      },
+      "trail": "Project · Build",
+      "stage": "Deploy to motir.site",
+      "ready": "Ready",
+      "idea": "“{idea}”",
+      "heading": {
+        "goingOnline": "Putting your app online",
+        "online": "Your app is ready",
+        "failed": "Your app could not go online"
+      },
+      "preview": {
+        "expected": "The preview appears here as soon as your app is online. Nothing is needed from you.",
+        "notOnline": "There is no preview, because the app is not online yet."
+      },
+      "previousVersion": "Your running app is still serving its previous version.",
+      "tryAgain": "Try again",
+      "whoCan": "Only someone who can deploy can try again. Ask a workspace manager.",
+      "refused": "You may not put this app online. Ask a workspace manager.",
+      "actionFailed": "That did not go through. Nothing changed.",
+      "retry": "Retry"
     }
   },
   "expiredApp": {

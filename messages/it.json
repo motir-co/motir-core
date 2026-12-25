@@ -19959,7 +19959,6 @@
     "progress": {
       "starting": "Avvio della tua app…",
       "current": "Fase attuale",
-      "completed": "La tua app è pronta.",
       "openApp": "Apri l’app",
       "elapsedLabel": "Tempo trascorso",
       "stagesLabel": "Fasi della realizzazione",
@@ -20011,7 +20010,26 @@
         "releaseFailed": "Non è stato possibile avviare la nuova versione.",
         "releaseInProgress": "Un’altra versione di questa app stava già andando online.",
         "unknown": "Qualcosa è andato storto dal lato di Motir."
-      }
+      },
+      "trail": "Progetto · Costruzione",
+      "stage": "Pubblicare su motir.site",
+      "ready": "Pronta",
+      "idea": "«{idea}»",
+      "heading": {
+        "goingOnline": "Stiamo mettendo online la tua app",
+        "online": "La tua app è pronta",
+        "failed": "La tua app non è potuta andare online"
+      },
+      "preview": {
+        "expected": "L’anteprima apparirà qui non appena la tua app sarà online. Non devi fare nulla.",
+        "notOnline": "Non c’è un’anteprima, perché l’app non è ancora online."
+      },
+      "previousVersion": "La tua app in esecuzione mostra ancora la versione precedente.",
+      "tryAgain": "Riprova",
+      "whoCan": "Solo chi può pubblicare può riprovare. Chiedi a un manager dello spazio di lavoro.",
+      "refused": "Non puoi mettere online questa app. Chiedi a un manager dello spazio di lavoro.",
+      "actionFailed": "L’operazione non è riuscita. Non è cambiato nulla.",
+      "retry": "Riprova"
     }
   },
   "expiredApp": {

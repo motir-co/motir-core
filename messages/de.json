@@ -19959,7 +19959,6 @@
     "progress": {
       "starting": "Ihre App wird gestartet…",
       "current": "Aktuelle Phase",
-      "completed": "Ihre App ist bereit.",
       "openApp": "App öffnen",
       "elapsedLabel": "Verstrichene Zeit",
       "stagesLabel": "Bauphasen",
@@ -20011,7 +20010,26 @@
         "releaseFailed": "Die neue Version konnte nicht gestartet werden.",
         "releaseInProgress": "Eine andere Version dieser App ging bereits online.",
         "unknown": "Auf der Seite von Motir ist etwas schiefgelaufen."
-      }
+      },
+      "trail": "Projekt · Build",
+      "stage": "Auf motir.site bereitstellen",
+      "ready": "Bereit",
+      "idea": "„{idea}“",
+      "heading": {
+        "goingOnline": "Ihre App wird online gestellt",
+        "online": "Ihre App ist bereit",
+        "failed": "Ihre App konnte nicht online gehen"
+      },
+      "preview": {
+        "expected": "Die Vorschau erscheint hier, sobald Ihre App online ist. Sie müssen nichts tun.",
+        "notOnline": "Es gibt keine Vorschau, weil die App noch nicht online ist."
+      },
+      "previousVersion": "Ihre laufende App zeigt weiterhin ihre vorherige Version.",
+      "tryAgain": "Erneut versuchen",
+      "whoCan": "Nur wer bereitstellen darf, kann es erneut versuchen. Wenden Sie sich an einen Manager des Workspace.",
+      "refused": "Sie dürfen diese App nicht online stellen. Wenden Sie sich an einen Manager des Workspace.",
+      "actionFailed": "Das hat nicht geklappt. Nichts wurde geändert.",
+      "retry": "Erneut versuchen"
     }
   },
   "expiredApp": {

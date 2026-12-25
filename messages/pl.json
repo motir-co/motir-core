@@ -19959,7 +19959,6 @@
     "progress": {
       "starting": "Uruchamianie aplikacji…",
       "current": "Bieżący etap",
-      "completed": "Twoja aplikacja jest gotowa.",
       "openApp": "Otwórz aplikację",
       "elapsedLabel": "Czas, który upłynął",
       "stagesLabel": "Etapy budowy",
@@ -20011,7 +20010,26 @@
         "releaseFailed": "Nie udało się uruchomić nowej wersji.",
         "releaseInProgress": "Inna wersja tej aplikacji była już publikowana.",
         "unknown": "Coś poszło nie tak po stronie Motir."
-      }
+      },
+      "trail": "Projekt · Budowanie",
+      "stage": "Wdrożenie na motir.site",
+      "ready": "Gotowe",
+      "idea": "„{idea}”",
+      "heading": {
+        "goingOnline": "Umieszczanie aplikacji online",
+        "online": "Twoja aplikacja jest gotowa",
+        "failed": "Nie udało się umieścić aplikacji online"
+      },
+      "preview": {
+        "expected": "Podgląd pojawi się tutaj, gdy tylko aplikacja będzie online. Nie musisz nic robić.",
+        "notOnline": "Nie ma podglądu, ponieważ aplikacja nie jest jeszcze online."
+      },
+      "previousVersion": "Działająca aplikacja nadal udostępnia poprzednią wersję.",
+      "tryAgain": "Spróbuj ponownie",
+      "whoCan": "Ponowić próbę może tylko osoba, która może wdrażać. Zwróć się do menedżera obszaru roboczego.",
+      "refused": "Nie możesz umieścić tej aplikacji online. Zwróć się do menedżera obszaru roboczego.",
+      "actionFailed": "Nie udało się. Nic się nie zmieniło.",
+      "retry": "Ponów"
     }
   },
   "expiredApp": {

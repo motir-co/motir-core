@@ -19959,7 +19959,6 @@
     "progress": {
       "starting": "Iniciando seu aplicativo…",
       "current": "Etapa atual",
-      "completed": "Seu aplicativo está pronto.",
       "openApp": "Abrir aplicativo",
       "elapsedLabel": "Tempo decorrido",
       "stagesLabel": "Etapas da construção",
@@ -20011,7 +20010,26 @@
         "releaseFailed": "Não foi possível iniciar a nova versão.",
         "releaseInProgress": "Outra versão deste aplicativo já estava sendo publicada.",
         "unknown": "Algo deu errado do lado do Motir."
-      }
+      },
+      "trail": "Projeto · Construção",
+      "stage": "Implantar em motir.site",
+      "ready": "Pronto",
+      "idea": "“{idea}”",
+      "heading": {
+        "goingOnline": "Colocando seu aplicativo no ar",
+        "online": "Seu aplicativo está pronto",
+        "failed": "Não foi possível colocar seu aplicativo no ar"
+      },
+      "preview": {
+        "expected": "A prévia aparece aqui assim que seu aplicativo estiver no ar. Você não precisa fazer nada.",
+        "notOnline": "Não há prévia, porque o aplicativo ainda não está no ar."
+      },
+      "previousVersion": "Seu aplicativo em execução ainda mostra a versão anterior.",
+      "tryAgain": "Tentar novamente",
+      "whoCan": "Somente quem pode implantar pode tentar novamente. Fale com um gerente do espaço de trabalho.",
+      "refused": "Você não pode colocar este aplicativo no ar. Fale com um gerente do espaço de trabalho.",
+      "actionFailed": "Não deu certo. Nada mudou.",
+      "retry": "Repetir"
     }
   },
   "expiredApp": {

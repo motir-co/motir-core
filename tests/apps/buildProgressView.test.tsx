@@ -27,6 +27,7 @@ import {
 } from '@/app/(authed)/apps/_components/BuildProgressView';
 
 const copy = en.apps.progress;
+const deployCopy = en.apps.deploy;
 
 interface Call {
   url: string;
@@ -70,6 +71,10 @@ const props = (over: Partial<BuildProgressViewProps> = {}): BuildProgressViewPro
   outcome: 'launched',
   failureMessage: null,
   initialReading: buildReading(0),
+  idea: 'A booking page for my dog-walking business',
+  deploy: { id: 'deploy-1', state: 'online', failureReason: null },
+  running: { releaseId: 'release-1', address: null },
+  canDeploy: true,
   ...over,
 });
 const show = (over: Partial<BuildProgressViewProps> = {}, intl = {}) =>
@@ -83,26 +88,26 @@ describe('what the view shows', () => {
   it('is starting before the first event, with every stage waiting', () => {
     show();
     expect(headline()).toBe(copy.starting);
-    expect(marks()).toEqual(Array(5).fill(copy.marker.waiting));
+    expect(marks()).toEqual(Array(6).fill(copy.marker.waiting));
     expect(rows().some((row) => row.hasAttribute('aria-current'))).toBe(false);
   });
 
-  it('lists the five stages in order, with the reached ones done and the last one current', () => {
+  it('lists the five stages and the deploy in order, with the reached ones done and the last one current', () => {
     show({ initialReading: buildReading(3) });
     const list = screen.getByRole('list', { name: copy.stagesLabel });
     expect(
       within(list)
         .getAllByRole('listitem')
         .map((row) => row.dataset.stage),
-    ).toEqual([...GENERATION_STAGES]);
+    ).toEqual([...GENERATION_STAGES, 'deploy']);
     const { done, inProgress, waiting } = copy.marker;
-    expect(marks()).toEqual([done, done, inProgress, waiting, waiting]);
+    expect(marks()).toEqual([done, done, inProgress, waiting, waiting, waiting]);
     const current = rows().filter((row) => row.getAttribute('aria-current') === 'step');
     expect(current.map((row) => row.dataset.stage)).toEqual(['writing_schema']);
     expect(within(current[0]!).getByText(copy.current)).toBeTruthy();
     expect(screen.getAllByText(copy.current)).toHaveLength(1);
     expect(headline()).toBe(copy.stage.writing_schema);
-    expect(screen.getByRole('status').textContent).toBe(copy.stage.writing_schema);
+    expect(screen.getAllByRole('status')[0]!.textContent).toBe(copy.stage.writing_schema);
   });
 
   it('says the stages in the reader’s language, never the stored English', () => {
@@ -117,12 +122,11 @@ describe('what the view shows', () => {
     const endedAt = new Date(Date.parse(JOB_STARTED_AT) + 3_723_000).toISOString();
     // A stage the job never reported is finished too, because the build is.
     show({ initialReading: buildReading(3, { state: 'succeeded', endedAt }) });
-    expect(headline()).toBe(copy.completed);
+    expect(headline()).toBe(deployCopy.heading.online);
     const link = screen.getByRole('link', { name: copy.openApp });
     expect(link.getAttribute('href')).toBe(builtAppPageHref('build-1'));
     expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.queryByRole('button')).toBeNull();
-    expect(marks()).toEqual(Array(5).fill(copy.marker.done));
+    expect(marks()).toEqual(Array(6).fill(copy.marker.done));
     expect(rows().some((row) => row.hasAttribute('aria-current'))).toBe(false);
     expect(screen.getByRole('timer').textContent).toBe('01:02:03');
   });
@@ -136,7 +140,7 @@ describe('what the view shows', () => {
     expect(marks()[1]).toBe(mark);
     expect(rows()[1]!.getAttribute('aria-current')).toBe('step');
     expect(screen.queryByText(copy.starting)).toBeNull();
-    expect(screen.queryByText(copy.completed)).toBeNull();
+    expect(screen.queryByText(deployCopy.heading.online)).toBeNull();
   });
 
   it('counts the time from the job’s start, each second, and holds it at the end', async () => {
