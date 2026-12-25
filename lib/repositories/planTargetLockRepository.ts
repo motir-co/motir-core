@@ -22,10 +22,22 @@ export interface PlanHeldLockRow {
   planId: string | null;
   expiresAt: Date;
   plan:
-    | (Pick<Plan, 'id' | 'status' | 'title' | 'sessionId' | 'sourceJobId' | 'createdAt'> & {
+    | (Pick<
+        Plan,
+        | 'id'
+        | 'projectId'
+        | 'workspaceId'
+        | 'status'
+        | 'title'
+        | 'sessionId'
+        | 'sourceJobId'
+        | 'createdAt'
+      > & {
         session: Pick<
           PlanChangeSession,
           | 'targetKeys'
+          | 'origin'
+          | 'createdById'
           | 'endedAt'
           | 'failedAt'
           | 'awaitingPersonSince'
@@ -140,6 +152,8 @@ export const planTargetLockRepository = {
         plan: {
           select: {
             id: true,
+            projectId: true,
+            workspaceId: true,
             status: true,
             title: true,
             sessionId: true,
@@ -148,6 +162,8 @@ export const planTargetLockRepository = {
             session: {
               select: {
                 targetKeys: true,
+                origin: true,
+                createdById: true,
                 endedAt: true,
                 failedAt: true,
                 awaitingPersonSince: true,

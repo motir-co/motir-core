@@ -27,12 +27,14 @@ import { plansService } from '@/lib/services/plansService';
 import { planTargetLockService } from '@/lib/services/planTargetLockService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { workflowsService } from '@/lib/services/workflowsService';
+import { workspacesService } from '@/lib/services/workspacesService';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
 import { PLANNING_STATUS_KEY } from '@/lib/planChange/targetLock';
 import { PlanTargetHeldError } from '@/lib/workItems/errors';
 import { runTransitionStatus } from '@/lib/mcp/tools/transitionStatus';
 import { changeStatusAction } from '@/app/(authed)/items/[key]/edit/actions';
 import { POST as movePOST } from '@/app/api/board/move/route';
+import { createTestUser } from '../fixtures';
 import { makeWorkItemFixture, type WorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
@@ -526,6 +528,61 @@ describe('a `stopped` plan names Resume only where Resume is accepted (MOTIR-134
       expect(mcp).not.toMatch(/resume/i);
       expect(mcp).toContain('answer or ask again in its planning conversation to finish it');
       expect(mcp).toContain('or decline it to release this card');
+    },
+  );
+
+  it(
+    'an ended conversation is continued by its starter alone — another member reads that',
+    { timeout: DB_TEST_TIMEOUT_MS },
+    async () => {
+      const card = await seedCard();
+      const second = await seedCard();
+      const planId = await stoppedModify(card.id, true);
+      const { sessionId } = await adminDb.plan.findUniqueOrThrow({ where: { id: planId } });
+      await adminDb.planChangeSession.update({
+        where: { id: sessionId! },
+        data: { origin: 'conversation', createdById: fx.ownerId, endedAt: new Date() },
+      });
+      // One plan holding two cards: the board asks about the reader once per project.
+      const lock = await adminDb.planTargetLock.findFirstOrThrow({
+        where: { workItemId: card.id },
+      });
+      await adminDb.planTargetLock.create({
+        data: { ...lock, id: 'second', workItemId: second.id },
+      });
+      await adminDb.workItem.update({
+        where: { id: second.id },
+        data: { status: PLANNING_STATUS_KEY },
+      });
+      const cards = [card, second].map((c) => ({ ...c, status: PLANNING_STATUS_KEY }));
+      const boardOf = async (userId: string | null) => {
+        const { byItemId } = await planTargetLockService.readBoardPlanHolds(fx.projectId, cards, {
+          workspaceId: fx.workspaceId,
+          userId,
+        });
+        return cards
+          .map((c) => byItemId.get(c.id))
+          .map((h) => h?.kind === 'plan' && h.stoppedWayOn);
+      };
+
+      const { wayOn } = await saysOf(card);
+      expect(wayOn).toBe('reply');
+      expect(await boardOf(fx.ownerId)).toEqual(['reply', 'reply']);
+
+      const other = await createTestUser({ name: 'Other' });
+      await workspacesService.addMember({ userId: other.id, workspaceId: fx.workspaceId });
+      const theirs = { ...fx.ctx, userId: other.id };
+      expect(await planTargetLockService.readPlanHold(card.id, theirs)).toMatchObject({
+        stoppedWayOn: 'starter',
+      });
+      expect(await boardOf(other.id)).toEqual(['starter', 'starter']);
+      expect(await boardOf(null)).toEqual(['starter', 'starter']);
+      const res = await runTransitionStatus({ key: card.identifier, status: 'todo' }, theirs);
+      const mcp = JSON.stringify(res.content);
+      expect(mcp).toContain(
+        'only the person who started its planning conversation can continue it, or decline it',
+      );
+      expect(mcp).not.toMatch(/resume/i);
     },
   );
 

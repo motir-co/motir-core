@@ -17923,6 +17923,7 @@
         "stopped": "Dit plan is gestopt voordat alle items waren geschreven. Hervat het om het af te maken."
       },
       "planStoppedReply": "Dit plan is gestopt voordat alle items waren geschreven. Antwoord of vraag het opnieuw in het gesprek om het af te maken, of verwerp het om dit item vrij te geven.",
+      "planStoppedStarter": "Dit plan is gestopt voordat alle items waren geschreven. Alleen de persoon die het gesprek startte, kan ermee verdergaan. Verwerp het om dit item vrij te geven.",
       "planStoppedDiscard": "Dit plan is gestopt voordat alle items waren geschreven. Motir kan het niet afmaken. Verwerp het om dit item vrij te geven.",
       "reviewPlan": "Plan bekijken",
       "planHeldOption": "tegengehouden door plan",

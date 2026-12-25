@@ -17922,8 +17922,9 @@
         "stale": "Este plano precisa de atenção antes de poder ser aprovado.",
         "stopped": "Este plano foi interrompido antes de todos os itens serem escritos. Retome-o para concluí-lo."
       },
-      "planStoppedReply": "Este plano foi interrompido antes de cada item ser escrito. Responda ou peça de novo na conversa para concluí-lo ou descarte-o para liberar este item.",
-      "planStoppedDiscard": "Este plano foi interrompido antes de cada item ser escrito. O Motir não pode concluí-lo. Descarte-o para liberar este item.",
+      "planStoppedReply": "Este plano foi interrompido antes de todos os itens serem escritos. Responda ou peça de novo na conversa para concluí-lo ou descarte-o para liberar este item.",
+      "planStoppedStarter": "Este plano foi interrompido antes de todos os itens serem escritos. Somente quem iniciou a conversa pode continuá-lo. Descarte-o para liberar este item.",
+      "planStoppedDiscard": "Este plano foi interrompido antes de todos os itens serem escritos. O Motir não pode concluí-lo. Descarte-o para liberar este item.",
       "reviewPlan": "Revisar plano",
       "planHeldOption": "retido pelo plano",
       "sessionHeld": "Em planejamento em uma conversa — o status não pode mudar até que ela termine.",

@@ -17923,6 +17923,7 @@
         "stopped": "Este plan se detuvo antes de que se escribieran todos los elementos. Reanúdalo para terminarlo."
       },
       "planStoppedReply": "Este plan se detuvo antes de que se escribieran todos los elementos. Responde o vuelve a pedirlo en su conversación para terminarlo, o descártalo para liberar este elemento.",
+      "planStoppedStarter": "Este plan se detuvo antes de que se escribieran todos los elementos. Solo la persona que inició la conversación puede continuarlo. Descártalo para liberar este elemento.",
       "planStoppedDiscard": "Este plan se detuvo antes de que se escribieran todos los elementos. Motir no puede terminarlo. Descártalo para liberar este elemento.",
       "reviewPlan": "Revisar plan",
       "planHeldOption": "retenido por el plan",

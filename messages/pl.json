@@ -17923,6 +17923,7 @@
         "stopped": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Wznów go, aby go dokończyć."
       },
       "planStoppedReply": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Odpowiedz lub poproś ponownie w jego rozmowie, aby go dokończyć, albo go odrzuć, aby zwolnić ten element.",
+      "planStoppedStarter": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Tylko osoba, która rozpoczęła rozmowę, może go kontynuować. Odrzuć go, aby zwolnić ten element.",
       "planStoppedDiscard": "Ten plan zatrzymał się, zanim wszystkie elementy zostały napisane. Motir nie może go dokończyć. Odrzuć go, aby zwolnić ten element.",
       "reviewPlan": "Przejrzyj plan",
       "planHeldOption": "wstrzymane przez plan",

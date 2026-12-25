@@ -1311,7 +1311,7 @@ export const planTargetHeldSchema = z.object({
       planId: z.string(),
       planStatus: z.enum(['generating', 'stopped', 'planned', 'stale']),
       // Since 1.95.0 — what finishes a `stopped` plan; null at every other status.
-      stoppedWayOn: z.enum(['resume', 'reply', 'discard']).nullable(),
+      stoppedWayOn: z.enum(['resume', 'reply', 'starter', 'discard']).nullable(),
       sessionId: z.string().nullable(),
       anchorKey: z.string().nullable(),
     }),

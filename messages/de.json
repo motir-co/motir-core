@@ -17923,6 +17923,7 @@
         "stopped": "Dieser Plan wurde angehalten, bevor alle Elemente geschrieben waren. Setzen Sie ihn fort, um ihn fertigzustellen."
       },
       "planStoppedReply": "Dieser Plan wurde angehalten, bevor alle Elemente geschrieben waren. Antworten Sie in seiner Unterhaltung oder fragen Sie dort erneut, um ihn fertigzustellen, oder verwerfen Sie ihn, um dieses Element freizugeben.",
+      "planStoppedStarter": "Dieser Plan wurde angehalten, bevor alle Elemente geschrieben waren. Nur die Person, die die Unterhaltung gestartet hat, kann ihn weiterführen. Verwerfen Sie ihn, um dieses Element freizugeben.",
       "planStoppedDiscard": "Dieser Plan wurde angehalten, bevor alle Elemente geschrieben waren. Motir kann ihn nicht fertigstellen. Verwerfen Sie ihn, um dieses Element freizugeben.",
       "reviewPlan": "Plan prüfen",
       "planHeldOption": "durch Plan gesperrt",

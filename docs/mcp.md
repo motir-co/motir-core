@@ -1630,7 +1630,8 @@ the way out is a decision somebody makes in Motir, not a workflow edit:
   proposal naming the item is withdrawn (MOTIR-6265;
   `docs/decisions/agent-authored-plans.md` AMENDMENT 21). The message names the
   plan and its state, and for a `stopped` plan what finishes it — resuming it,
-  answering in its conversation, or only declining it. A card parked by a planning
+  answering in its conversation, or only declining it. Where only the person who
+  started an ended conversation can continue it, the message says so to anyone else. A card parked by a planning
   SESSION with no plan is not held.
 - `MARKED_CARD_CANNOT_REOPEN` — the item carries an
   [obsolescence mark](#the-obsolescence-mark), and a marked card stays finished: a

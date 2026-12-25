@@ -1369,7 +1369,7 @@
  *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.94.0` after `1.93.0` above. If
  *   a sibling has taken it since, RENUMBER this entry — it names the ENUM MEMBER.
  *
- * - `1.95.0` — Bug MOTIR-13462 adds `stoppedWayOn` (`resume` · `reply` · `discard`, or null)
+ * - `1.95.0` — Bug MOTIR-13462 adds `stoppedWayOn` (`resume` · `reply` · `starter` · `discard`, or null)
  *   to the plan form of `PLAN_TARGET_HELD`'s `plan` payload
  *   (`POST …/work-items/{key}/transitions`). A `stopped` plan holds its card however it
  *   stopped, but only some can be resumed, and nothing on the wire said which — so a client

@@ -17923,6 +17923,7 @@
         "stopped": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Reprenez-le pour le terminer."
       },
       "planStoppedReply": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Répondez ou écrivez de nouveau dans sa conversation pour le terminer, ou abandonnez-le pour libérer cet élément.",
+      "planStoppedStarter": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Seule la personne qui a démarré la conversation peut le continuer. Abandonnez-le pour libérer cet élément.",
       "planStoppedDiscard": "Ce plan s'est arrêté avant que tous les éléments soient rédigés. Motir ne peut pas le terminer. Abandonnez-le pour libérer cet élément.",
       "reviewPlan": "Examiner le plan",
       "planHeldOption": "bloqué par un plan",

@@ -11,7 +11,7 @@ import {
 } from '@/lib/workItems/errors';
 import { approvalGatesService } from '@/lib/services/approvalGatesService';
 import { isPromotionStillWarranted } from '@/lib/services/ciPromotion';
-import type { StoppedPlanWayOn } from '@/lib/planChange/stoppedPlanWayOn';
+import type { StoppedPlanWayOnForViewer } from '@/lib/planChange/stoppedPlanWayOn';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import type { WorkItemDto } from '@/lib/dto/workItems';
 import type { WorkflowDto, WorkflowStatusDto } from '@/lib/dto/workflows';
@@ -103,12 +103,17 @@ function approvalPendingResult(
 
 /** What finishes a `stopped` plan, in the refusal's words — Resume only where Resume is
  *  accepted (Bug MOTIR-13462). */
-function stoppedPlanState(wayOn: StoppedPlanWayOn | null): string {
+function stoppedPlanState(wayOn: StoppedPlanWayOnForViewer | null): string {
   switch (wayOn) {
     case 'reply':
       return (
         'stopped before every card was written — answer or ask again in its planning ' +
         'conversation to finish it, or decline it to release this card'
+      );
+    case 'starter':
+      return (
+        'stopped before every card was written — only the person who started its planning ' +
+        'conversation can continue it, or decline it to release this card'
       );
     case 'discard':
       return (

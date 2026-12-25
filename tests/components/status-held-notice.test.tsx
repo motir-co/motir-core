@@ -185,6 +185,10 @@ describe('StatusHeldNotice — a plan hold', () => {
       'reply',
       'Answer or ask again in its conversation to finish it, or discard it to release this item.',
     ],
+    [
+      'starter',
+      'Only the person who started its conversation can continue it. Discard it to release this item.',
+    ],
     ['discard', "Motir can't finish it. Discard it to release this item."],
   ] as const)('a stopped plan whose way on is %s', (stoppedWayOn, words) => {
     render(

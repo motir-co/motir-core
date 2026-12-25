@@ -667,11 +667,16 @@ export const planRepository = {
     id: string,
     tx: Prisma.TransactionClient,
   ): Promise<
-    | (Pick<Plan, 'id' | 'status' | 'sessionId' | 'sourceJobId' | 'createdAt'> & {
+    | (Pick<
+        Plan,
+        'id' | 'projectId' | 'workspaceId' | 'status' | 'sessionId' | 'sourceJobId' | 'createdAt'
+      > & {
         session: Pick<
           PlanChangeSession,
           | 'targetKeys'
           | 'grillMe'
+          | 'origin'
+          | 'createdById'
           | 'endedAt'
           | 'failedAt'
           | 'awaitingPersonSince'
@@ -685,6 +690,8 @@ export const planRepository = {
       where: { id },
       select: {
         id: true,
+        projectId: true,
+        workspaceId: true,
         status: true,
         sessionId: true,
         sourceJobId: true,
@@ -693,6 +700,8 @@ export const planRepository = {
           select: {
             targetKeys: true,
             grillMe: true,
+            origin: true,
+            createdById: true,
             endedAt: true,
             failedAt: true,
             awaitingPersonSince: true,

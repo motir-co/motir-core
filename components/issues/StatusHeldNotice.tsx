@@ -240,6 +240,7 @@ export function planStateSentence(
   t: (key: string) => string,
 ): string {
   if (hold.stoppedWayOn === 'reply') return t('planStoppedReply');
+  if (hold.stoppedWayOn === 'starter') return t('planStoppedStarter');
   if (hold.stoppedWayOn === 'discard') return t('planStoppedDiscard');
   return t(`planState.${hold.planStatus}`);
 }
