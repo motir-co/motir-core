@@ -515,6 +515,26 @@ describe('the app’s production database', () => {
       expect((await recordOf(app)).expiredAt === null).toBe(outcome === 'in_takeover');
     },
   );
+  it('is kept when a takeover begins while the release is being destroyed', async () => {
+    const { app, ref } = await seedWithDatabase();
+    const port = getHostingDeployPort('fly');
+    const destroy = vi.mocked(port.destroyApp).getMockImplementation()!;
+    vi.mocked(port.destroyApp).mockImplementationOnce(async (input) => {
+      await adminDb.hostedApplication.update({
+        where: { id: app.applicationId! },
+        data: { state: 'handing_over' },
+      });
+      return destroy(input);
+    });
+    expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 0, failed: 0 });
+    expect(calls).toEqual(order(app).slice(0, 2));
+    expect(await atProvider()).toEqual([ref]);
+    expect(await appOf(app)).toMatchObject({ state: 'handing_over', databaseProjectId: ref });
+    // Nothing after the destroy ran: the repository is not archived and the record stays due.
+    expect((await rowOf(app)).state).toBe('created');
+    expect((await recordOf(app)).expiredAt).toBeNull();
+    expect(await listDue(NOW)).toEqual([app.due]);
+  });
 });
 
 describe('what there is to take down', () => {

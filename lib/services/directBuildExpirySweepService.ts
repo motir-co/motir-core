@@ -87,42 +87,57 @@ async function readTarget(record: BuildRecordDTO, workspaceId: string): Promise<
   }));
 }
 
-/** The application as it stands now: step 2 cannot be undone, so it acts on no earlier read. */
-async function rereadApplication(
+/**
+ * The application as it stands NOW, when it is still Motir's to take down: `live`. A takeover
+ * that holds it answers `in_takeover`; null means there is nothing of Motir's left to act on
+ * (no application, or one handed over already, which may be running in the organisation's own
+ * account with its database).
+ */
+async function readLive(
   application: HostedApplicationTeardown | null,
   workspaceId: string,
-): Promise<HostedApplicationTeardown | null> {
+): Promise<HostedApplicationTeardown | 'in_takeover' | null> {
   if (!application) return null;
-  return withWorkspaceServiceContext(workspaceId, (tx) =>
+  const current = await withWorkspaceServiceContext(workspaceId, (tx) =>
     hostedApplicationRepository.findTeardownById(application.id, tx),
   );
+  if (current && TAKEOVER_STATES.includes(current.state)) return 'in_takeover';
+  return current?.state === 'live' ? current : null;
 }
 
 /**
- * Step 2. Only a `live` application is Motir's to take down: one handed over already may be
- * running in the organisation's own account, with its database.
+ * Step 2. Neither provider half can be undone, so each acts on its own fresh read: the
+ * destroy makes several outward calls, and a takeover that takes the application during
+ * them keeps its database for its own final export.
  *
- * Each provider half records what it did before it returns, and the state is written last.
- * A step cut off anywhere therefore finds the application still `live` on the next fire and
- * resumes at the half that is left, reaching nothing at the provider twice in effect.
+ * Each half records what it did before it returns, and the state is written last. A step cut
+ * off anywhere therefore finds the application still `live` on the next fire and resumes at
+ * the half that is left, reaching nothing at the provider twice in effect.
  */
 async function stopServing(
   application: HostedApplicationTeardown | null,
   workspaceId: string,
   now: Date,
-): Promise<void> {
-  if (application?.state !== 'live') return;
-  await productionTeardownService.removeProductionApp(application, workspaceId);
-  await productionTeardownService.deleteProductionDatabase(application, workspaceId);
+): Promise<'done' | 'in_takeover'> {
+  const toDestroy = await readLive(application, workspaceId);
+  if (toDestroy === 'in_takeover') return 'in_takeover';
+  if (!toDestroy) return 'done';
+  await productionTeardownService.removeProductionApp(toDestroy, workspaceId);
+
+  const toDelete = await readLive(toDestroy, workspaceId);
+  if (toDelete === 'in_takeover') return 'in_takeover';
+  if (!toDelete) return 'done';
+  await productionTeardownService.deleteProductionDatabase(toDelete, workspaceId);
   await withWorkspaceServiceContext(workspaceId, (tx) =>
     hostedApplicationRepository.setStateIfIn(
-      application.id,
+      toDelete.id,
       ['live'],
       'handed_over',
       { handedOverAt: now },
       tx,
     ),
   );
+  return 'done';
 }
 
 /** GitHub's own id for the installation a mirror row names (MOTIR-10062). */
@@ -204,10 +219,8 @@ async function releaseOne(due: DueBuildRecord, now: Date = new Date()): Promise<
   }
 
   if (record.gatewayKeyRef !== null) await revokeGatewayAppKey(record.gatewayKeyRef);
-  // A takeover may have taken the application since the read above.
-  const current = await rereadApplication(application, workspaceId);
-  if (current && TAKEOVER_STATES.includes(current.state)) return 'in_takeover';
-  await stopServing(current, workspaceId, now);
+  // A takeover may take the application at any point from here; the record then stays due.
+  if ((await stopServing(application, workspaceId, now)) === 'in_takeover') return 'in_takeover';
   await archiveRepository(repository, workspaceId);
   const { moved } = await buildRecordService.markExpired(recordId, now, scope);
   return moved ? 'released' : 'not_due';
