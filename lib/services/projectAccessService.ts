@@ -393,8 +393,7 @@ export const projectAccessService = {
 
   /**
    * Whether the actor holds `app:deploy` in the workspace — the non-refusing read,
-   * for a deploy that must WAIT rather than be refused and for a page deciding
-   * which control to draw. A workspace other than the context's own answers false.
+   * for a page deciding which control to draw. A workspace other than the context's own answers false.
    */
   async canActorDeployApp(
     workspaceId: string,

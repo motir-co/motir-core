@@ -63,6 +63,17 @@ export const directDeployRepository = {
     });
   },
 
+  /** The newest deploy of any repository of a project; null when it has none. */
+  async findLatestByProject(
+    projectId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<DirectDeploy | null> {
+    return tx.directDeploy.findFirst({
+      where: { repository: { projectId } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+  },
+
   /** The newest deploy a build's record led to; null when it led to none. */
   async findByBuildRecordId(
     buildRecordId: string,
