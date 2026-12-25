@@ -70,11 +70,11 @@ const DESCENDS = /^\s*\.\s*(?:getBy[A-Z]\w*|locator|or)\s*\(/;
 /** Is this call the document root itself, still the root at the end of its chain? */
 function isDocumentRoot(method, arg, tail) {
   if (method !== 'locator' || arg === null || !DOCUMENT_ROOT.test(arg)) return false;
-  let rest = tail;
+  let rest = skipTrivia(tail);
   while (NARROWS.test(rest)) {
     const end = endOfCall(rest, rest.indexOf('('));
     if (end === -1) return false;
-    rest = rest.slice(end);
+    rest = skipTrivia(rest.slice(end));
   }
   return !DESCENDS.test(rest);
 }
@@ -85,7 +85,9 @@ function isDocumentRoot(method, arg, tail) {
  *  population is — the guard exempts the same three by name.
  *
  *  ⚠️ `.filter()` is NOT here, deliberately. It narrows the match set without
- *  guaranteeing one element, so a filtered locator still throws strict mode. */
+ *  guaranteeing one element, so a filtered locator still throws strict mode.
+ *  `.filter(…).first()` does not: the builders before the resolver resolve nothing
+ *  (see `CHAINED`), so `chainExemption` reads through them (MOTIR-13459). */
 const RESOLVERS = ['first', 'nth', 'last'];
 
 /** The FOURTH exemption, and it is the SAME mechanism as the three above rather
@@ -111,7 +113,7 @@ const RESOLVERS = ['first', 'nth', 'last'];
  *  proxy this exemption's own population was first estimated with — it matches a
  *  neighbouring `toHaveCount` that belongs to a different locator, and misses one
  *  the formatter wrapped. `usageOf`'s own comment records the same limit. */
-const COUNT_MATCHER = /^\s*(?:,[\s\S]*?)?\)\s*\.\s*(?:not\s*\.\s*)?toHaveCount\s*\(/;
+const COUNT_MATCHER = /^\s*\.\s*(?:not\s*\.\s*)?toHaveCount\s*\(/;
 
 /** Locator BUILDERS, which compose lazily into one selector and resolve nothing.
  *  A chain of them before the matcher therefore cannot throw either, so the
@@ -131,27 +133,39 @@ const CHAINED = [
   'or',
 ];
 
-/** Does this locator's tail end in a `toHaveCount` assertion on the locator?
+/** Is the locator that ends here the argument of a `toHaveCount` assertion?
  *
- *  Three shapes occur in this suite, all of them the same assertion:
- *    `expect(page.getByText(X)).toHaveCount(0)`          → `).toHaveCount(`
- *    `expect(page.getByText(X), 'msg').toHaveCount(0)`   → `, 'msg').toHaveCount(`
- *    `expect(page.getByTestId(X).getByText(Y)).toHaveCount(0)` → a chain, then the above
+ *  `rest` starts right after the locator, so a `)` is `expect(`'s own close and a
+ *  `,` starts its message — or the trailing comma the formatter adds when it wraps
+ *  the argument. The close is WALKED to rather than searched for: the text runs to
+ *  the end of the file, and a search would find a later statement's `toHaveCount`. */
+function isCounted(rest) {
+  if (!/^[,)]/.test(rest)) return false;
+  const close = endOfCall(`(${rest}`, 0);
+  return close !== -1 && COUNT_MATCHER.test(skipTrivia(rest.slice(close - 1)));
+}
+
+/** Why this locator's chain cannot throw, or null when it can.
  *
- *  The leading `)` is `expect(`'s own close, which is why the check runs on the
- *  ASSERTION rather than only on the locator chain. */
-function endsInCountAssertion(tail) {
-  let rest = tail;
-  for (let hop = 0; hop <= CHAINED.length; hop++) {
-    if (COUNT_MATCHER.test(rest)) return true;
-    const chained = /^\s*\.\s*([A-Za-z]\w*)\s*\(/.exec(rest);
-    if (!chained || !CHAINED.includes(chained[1])) return false;
-    const open = chained[0].length - 1;
-    const end = endOfCall(rest, open);
-    if (end === -1) return false;
-    rest = rest.slice(end);
+ *  Walks the builders and stops at the first thing that is not one, so a site is
+ *  read the same however the formatter laid it out. These are all exempt:
+ *    `page.getByText(X).first()`
+ *    `page.locator(X).filter(Y).first()`
+ *    `expect(page.getByText(X)).toHaveCount(0)`
+ *    `expect(page.getByText(X), 'msg').toHaveCount(0)`
+ *    `expect(page.getByTestId(X).getByText(Y)).toHaveCount(0)` */
+function chainExemption(tail) {
+  let rest = skipTrivia(tail);
+  for (;;) {
+    if (isCounted(rest)) return '.toHaveCount()';
+    const hop = /^\.\s*([A-Za-z]\w*)\s*\(/.exec(rest);
+    if (!hop) return null;
+    if (RESOLVERS.includes(hop[1])) return `.${hop[1]}()`;
+    if (!CHAINED.includes(hop[1])) return null;
+    const end = endOfCall(rest, hop[0].length - 1);
+    if (end === -1) return null;
+    rest = skipTrivia(rest.slice(end));
   }
-  return false;
 }
 
 const args = process.argv.slice(2);
@@ -175,8 +189,7 @@ const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 64 *
 
 /** Walk forward from the '(' of a call and return the index just past its
  *  matching ')'. Quote- and template-aware, so a paren inside a string literal
- *  does not close the call. Returns -1 when the call is not closed on the text
- *  given — the caller then re-runs it over the joined continuation. */
+ *  does not close the call. Returns -1 when the text ends before the call does. */
 function endOfCall(line, openIdx) {
   let depth = 0;
   let quote = null;
@@ -203,6 +216,13 @@ function endOfCall(line, openIdx) {
       continue;
     }
 
+    // A comment inside the call: an apostrophe in it is not a quote.
+    if (c === '/' && (line[i + 1] === '/' || line[i + 1] === '*')) {
+      const close = line[i + 1] === '/' ? line.indexOf('\n', i) : line.indexOf('*/', i + 2);
+      if (close === -1) return -1;
+      i = line[i + 1] === '/' ? close : close + 1;
+      continue;
+    }
     if (c === '/') {
       // A `/` opening an ARGUMENT is a pattern; a `/` after a value is
       // division. Only the first can occur where this scanner is looking.
@@ -220,31 +240,57 @@ function endOfCall(line, openIdx) {
   return -1;
 }
 
-/** Join a call onto its continuation lines until its parens balance, so an
- *  argument the formatter wrapped is still readable as one string. Bounded:
- *  a call that has not closed within a few lines is not one of these. */
-function joinCall(lines, index, openIdx) {
-  let text = lines[index];
-  for (let n = 1; n <= 4; n++) {
-    if (endOfCall(text, openIdx) !== -1) break;
-    if (index + n >= lines.length) break;
-    text += ` ${lines[index + n].trim()}`;
-  }
-  return { text };
-}
+/** Whitespace, line breaks and comments: what the formatter may put between two
+ *  links of a chain without changing it. */
+const TRIVIA = String.raw`(?:\s|//[^\n]*\n|/\*[\s\S]*?\*/)*`;
+const LEADING_TRIVIA = new RegExp(`^${TRIVIA}`);
+const skipTrivia = (s) => s.replace(LEADING_TRIVIA, '');
 
-/** Collapse the whitespace a wrapped argument carries, so the joined form of a
- *  call keys identically to the single-line form of the same locator. */
-const normalizeArg = (s) => s.trim().replace(/\s+/g, ' ');
+/** Every call of one of these methods whose receiver is `page` itself, wherever
+ *  the formatter put the line break.
+ *
+ *  ⚠️ OVER THE WHOLE SOURCE, NEVER LINE BY LINE (MOTIR-13459). Prettier breaks a
+ *  chain that is too long right after its receiver, so `page` ends one line and
+ *  `.locator(` starts the next. A scan for `page.locator(` within a line never saw
+ *  those: 84 standing sites, and any new one passed the guard.
+ *
+ *  `page` must be the whole receiver: `subPage.getByText(` is a different object
+ *  and is not necessarily page-rooted. */
+const pageCalls = (methods) =>
+  new RegExp(`(?<![\\w$.])page${TRIVIA}\\.\\s*(${methods.join('|')})\\(`, 'g');
+
+/** A quoted string, a comment, or a line break with the space around it. The
+ *  strings are listed so that nothing inside one is taken for the other two. */
+const ARG_TOKEN =
+  /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|(?<=^|\s)\/\/[^\n]*(?=\n)|\/\*[\s\S]*?\*\/|,?\s*\n\s*/g;
+
+/** Undo what wrapping an argument adds, so a call keys identically however it is
+ *  laid out: the line breaks, the indentation, and the trailing comma before a
+ *  closing bracket. An argument on one line is already in that form. */
+function normalizeArg(raw) {
+  const arg = raw.trim().replace(/,$/, '');
+  if (!arg.includes('\n')) return arg.replace(/\s+/g, ' ');
+  return arg
+    .replace(ARG_TOKEN, (token, at) => {
+      if (/^['"`]/.test(token)) return token;
+      if (/^\/[/*]/.test(token)) return '';
+      const next = arg[at + token.length];
+      if (next === '}') return ' ';
+      if (next === ')' || next === ']') return '';
+      if (token.startsWith(',')) return ', ';
+      return next === '.' || '(['.includes(arg[at - 1]) ? '' : ' ';
+    })
+    .replace(/\s+/g, ' ');
+}
 
 /** What the line DOES with the locator. Informational only — every row below is
  *  in the population regardless, because a locator bound to a `const` on one
  *  line is asserted or acted on a few lines later, and a per-line classifier
  *  cannot see that. Over-reporting is the safe direction here. */
-function usageOf(line, callStart) {
-  const before = line.slice(0, callStart);
+function usageOf(before) {
   if (/\bexpect\(\s*$/.test(before)) return 'expect';
-  if (/\b(const|let|var|return)\b|=>\s*$/.test(before)) return 'binding';
+  const line = before.slice(before.lastIndexOf('\n') + 1);
+  if (/\b(const|let|var|return)\b|=>\s*$/.test(line)) return 'binding';
   return 'other';
 }
 
@@ -273,91 +319,68 @@ const seen = new Map();
 
 for (const file of files) {
   const src = readFile(file);
-  const lines = src.split('\n');
 
-  lines.forEach((line, i) => {
-    // The non-role family: the `getBy*` four and `page.locator(…)`.
-    for (const method of METHODS) {
-      const needle = `page.${method}(`;
-      let from = 0;
-      for (;;) {
-        const at = line.indexOf(needle, from);
-        if (at === -1) break;
-        from = at + needle.length;
+  /** One call the scan matched: its argument, and the text after its `)`. A call
+   *  that never closes has neither, and is counted in `totals.unresolved`. */
+  const readCall = (match) => {
+    const at = match.index;
+    const open = at + match[0].length - 1;
+    const end = endOfCall(src, open);
+    const closed = end !== -1;
+    return {
+      line: src.slice(0, at).split('\n').length,
+      before: src.slice(0, at),
+      arg: closed ? normalizeArg(src.slice(open + 1, end - 1)) : null,
+      tail: closed ? src.slice(end) : '',
+      wrapped: src.slice(at, closed ? end : open).includes('\n'),
+      unresolved: !closed,
+    };
+  };
 
-        // `page.` must be the whole receiver: `subPage.getByText(` is a
-        // different object and is not necessarily page-rooted.
-        if (at > 0 && /[\w$.]/.test(line[at - 1])) continue;
+  // The non-role family: the `getBy*` four and `page.locator(…)`.
+  for (const match of src.matchAll(pageCalls(METHODS))) {
+    const method = match[1];
+    const { line, before, arg, tail, wrapped, unresolved } = readCall(match);
+    const exempt =
+      chainExemption(tail) ?? (isDocumentRoot(method, arg, tail) ? 'document root' : null);
 
-        // A call whose argument runs onto the next line still has to yield a
-        // STABLE key, so join the continuation rather than recording
-        // `<multiline>`: MOTIR-5037 asserts its allow-list tight in both
-        // directions, and a placeholder key would rot the first time one of
-        // those six sites was re-wrapped by a formatter.
-        const open = at + needle.length - 1;
-        const joined = joinCall(lines, i, open);
-        const end = endOfCall(joined.text, open);
-        const arg = end === -1 ? null : normalizeArg(joined.text.slice(open + 1, end - 1));
-        const tail = end === -1 ? '' : joined.text.slice(end);
+    const key = `${file}::${method}::${arg ?? '<unresolved>'}`;
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
 
-        const resolver = RESOLVERS.find((r) => new RegExp(`^\\s*\\.\\s*${r}\\s*\\(`).test(tail));
-        // The resolver arm wins the LABEL when both hold — `.first()` is the
-        // narrower statement about the locator, and it is what the allow-list's
-        // 132 existing exempt rows already say.
-        const exempt = resolver
-          ? `.${resolver}()`
-          : endsInCountAssertion(tail)
-            ? '.toHaveCount()'
-            : isDocumentRoot(method, arg, tail)
-              ? 'document root'
-              : null;
+    rows.push({
+      id: `${key}::${n}`,
+      file,
+      method,
+      arg,
+      occurrence: n,
+      line,
+      exempt,
+      usage: ACTIONS.test(tail) ? 'action' : usageOf(before),
+      wrapped,
+      unresolved,
+    });
+  }
 
-        const key = `${file}::${method}::${arg ?? '<multiline>'}`;
-        const n = (seen.get(key) ?? 0) + 1;
-        seen.set(key, n);
-
-        rows.push({
-          id: `${key}::${n}`,
-          file,
-          method,
-          arg,
-          occurrence: n,
-          line: i + 1,
-          exempt,
-          usage: ACTIONS.test(tail) ? 'action' : usageOf(line, at),
-          wrapped: joined.text !== line,
-          unresolved: end === -1,
-        });
-      }
-    }
-
-    // The ALERT arm, different in mechanism and identical in shape to the family
-    // above: Radix's `Toast.Provider` keeps an empty `role="alert"` live region
-    // mounted for the life of the authed shell, so a PAGE-LEVEL
-    // `toHaveCount(0)` against it can never pass.
-    let from = 0;
-    for (;;) {
-      const at = line.indexOf('page.getByRole(', from);
-      if (at === -1) break;
-      from = at + 15;
-      if (at > 0 && /[\w$.]/.test(line[at - 1])) continue;
-      const open = at + 14;
-      const joined = joinCall(lines, i, open);
-      const end = endOfCall(joined.text, open);
-      const arg = end === -1 ? null : normalizeArg(joined.text.slice(open + 1, end - 1));
-      if (!arg || !/^['"`]alert['"`]/.test(arg)) continue;
-      const tail = end === -1 ? '' : joined.text.slice(end);
-      alertRows.push({
-        file,
-        line: i + 1,
-        arg,
-        narrowed: /^\s*\.\s*(filter|first|nth|last)\s*\(/.test(tail)
-          ? tail.trim().slice(0, 40)
-          : null,
-        isCount: /toHaveCount/.test(line),
-      });
-    }
-  });
+  // The ALERT arm, different in mechanism and identical in shape to the family
+  // above: Radix's `Toast.Provider` keeps an empty `role="alert"` live region
+  // mounted for the life of the authed shell, so a PAGE-LEVEL
+  // `toHaveCount(0)` against it can never pass.
+  for (const match of src.matchAll(pageCalls(['getByRole']))) {
+    const { line, arg, tail } = readCall(match);
+    if (!arg || !/^['"`]alert['"`]/.test(arg)) continue;
+    const chain = skipTrivia(tail);
+    const hopEnd = endOfCall(chain, chain.indexOf('('));
+    alertRows.push({
+      file,
+      line,
+      arg,
+      narrowed: /^\.\s*(filter|first|nth|last)\s*\(/.test(chain)
+        ? chain.slice(0, hopEnd).replace(/\s+/g, ' ').slice(0, 40)
+        : null,
+      isCount: chainExemption(tail) === '.toHaveCount()',
+    });
+  }
 }
 
 const byMethod = Object.fromEntries(
@@ -398,6 +421,9 @@ const inventory = {
     '⚠️ `page.locator(…)` JOINED AS THE FIFTH ARM ON 2026-12-24 (MOTIR-13432),',
     'so counts taken before that date cover four arms and are not comparable. A',
     'selector for the document root (`html`, `body`) is `exempt: "document root"`.',
+    '⚠️ A CHAIN THE FORMATTER WRAPS AFTER `page` IS SEEN SINCE 2026-12-24',
+    '(MOTIR-13459), and its whole chain is read, so counts taken before that date',
+    'miss those sites and are not comparable.',
   ].join(' '),
   remedy:
     "getByRole(<role>, { name }) — the accessibility tree excludes the streamed and outgoing copies. Where the node carries no role, scope to a live subtree instead (a dialog, a named region, page.getByRole('main')).",
