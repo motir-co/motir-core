@@ -1,5 +1,6 @@
 import type { PlanChangeSessionDto } from '@/lib/dto/planChange';
 import { carriesWaitingPlan } from '@/lib/planning/sessionCarry';
+import { classifySessionTurn } from '@/lib/planChange/classifySessionTurn';
 import { classifyFailedWaitingTurn } from '@/lib/planChange/failedWaitingTurn';
 import {
   sessionWaitingState,
@@ -19,9 +20,10 @@ import {
 //                 attempt cannot be continued. Resume is refused; the next message carries on.
 //                 An ENDED conversation takes one too: the message carries the plan it left
 //                 into a new session (`startCopied`, AMENDMENT 23 §6).
-//   - `discard` → neither. No conversation can carry the plan (it has none, or its session was
-//                 opened by another door), or its failure has no Motir job behind it (an MCP
-//                 author's plan), which holds the composer AND refuses Resume.
+//   - `discard` → neither. The plan has no conversation: no session at all, or one another door
+//                 opened (a generation, an expand, the cadence, MCP), where a message starts a
+//                 SECOND plan. Or its failure has no Motir job behind it, which holds the
+//                 composer AND refuses Resume.
 //
 // Only its STARTER may carry an ended conversation's plan, so what a VIEWER reads there has a
 // fourth answer, `starter`: it can be continued, by someone else.
@@ -33,6 +35,16 @@ export type StoppedPlanWayOn = 'resume' | 'reply' | 'discard';
 /** The way on as one viewer reads it. */
 export type StoppedPlanWayOnForViewer = StoppedPlanWayOn | 'starter';
 
+/**
+ * Whether a message in a session of this origin continues its stopped plan — the submit
+ * door's own routing, asked of an OPEN session: an ended one's plan is carried into a new
+ * session first, and only a `conversation` can be (`startCopied`).
+ */
+function messageRevises(origin: string): boolean {
+  const latestUndecided = { id: '', status: 'stopped' as const };
+  return classifySessionTurn({ origin, endedAt: null, latestUndecided }).kind === 'revise';
+}
+
 function wayOnOf(facts: {
   waiting: SessionWaitingState;
   origin: string;
@@ -40,8 +52,9 @@ function wayOnOf(facts: {
   holdsComposer: boolean;
   hasResumableJob: boolean;
 }): StoppedPlanWayOn {
-  if (facts.waiting === 'ended') return facts.origin === 'conversation' ? 'reply' : 'discard';
-  if (facts.waiting !== 'failed' || !facts.holdsComposer) return 'reply';
+  if (facts.waiting !== 'failed' || !facts.holdsComposer) {
+    return messageRevises(facts.origin) ? 'reply' : 'discard';
+  }
   return facts.hasResumableJob ? 'resume' : 'discard';
 }
 
@@ -75,8 +88,9 @@ export function stoppedPlanWayOn(
 
 /**
  * Narrows {@link stoppedPlanWayOn} to one viewer — what the plan review carries
- * (`stoppedWayOn`). Only an ENDED conversation's `reply` differs by viewer: `startCopied`
- * takes its starter alone, and only while they may plan.
+ * (`stoppedWayOn`). It narrows an ENDED conversation's `reply`: `startCopied` takes its
+ * starter alone, and only while they may plan. An OPEN one takes any member's message, and a
+ * viewer who may not plan reads there what finishes the plan, not an offer to them.
  */
 export function stoppedPlanWayOnForViewer(
   wayOn: StoppedPlanWayOn,

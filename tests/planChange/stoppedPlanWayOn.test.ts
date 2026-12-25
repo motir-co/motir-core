@@ -33,6 +33,16 @@ describe('stoppedPlanWayOn — from the rows', () => {
     ["another attempt's failure", { ...failed, failedJobId: 'job_2' }, 'discard'],
     ['an ended conversation, which a message carries on', { ...open, endedAt: at }, 'reply'],
     ['an ended session of another door', { ...open, origin: 'mcp', endedAt: at }, 'discard'],
+    // A message there starts a second plan (`classifySessionTurn`), so it finishes nothing.
+    ['an open generation', { ...open, origin: 'generation' }, 'discard'],
+    ['an open expand', { ...open, origin: 'expand' }, 'discard'],
+    ['an open cadence run', { ...open, origin: 'cadence' }, 'discard'],
+    [
+      'a generation whose failure cannot be resumed',
+      { ...failed, origin: 'generation', failureResumable: false },
+      'discard',
+    ],
+    ['a generation with a resumable failure', { ...failed, origin: 'generation' }, 'resume'],
     ['no session', null, 'discard'],
   ] as const)('%s → %s', (_name, session, expected) => {
     expect(stoppedPlanWayOn(plan, session)).toBe(expected);
@@ -70,6 +80,7 @@ describe('stoppedPlanWayOnOfThread — from the thread on screen', () => {
       'starter',
     ],
     ['an ended session of another door', { ...ended, origin: 'mcp' }, false, 'discard'],
+    ['an open generation', { origin: 'generation' }, false, 'discard'],
   ])('%s → %s', (_name, over, readOnly, expected) => {
     expect(stoppedPlanWayOnOfThread(thread(over), readOnly)).toBe(expected);
   });
