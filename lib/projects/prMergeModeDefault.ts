@@ -1,13 +1,13 @@
 import type { PrMergeMode, ProjectRepoState } from '@/generated/prisma/client';
 import { isMotirHostedOwner, type HostOwners } from '@/lib/git/hostOwnership';
-import { isSettledState } from '@/lib/projectRepos/transitions';
+import { hasFinishedEstablishing } from '@/lib/projectRepos/transitions';
 
 // THE PROVENANCE DEFAULT for a project's merge mode (Story MOTIR-4880 · MOTIR-5178,
 // `docs/decisions/approval-gates.md` §7 and its 2026-09-13 amendment).
 //
 // Pure, and split into the two questions the amendment asks:
 //
-//   1. IS THE SET ESTABLISHED? — at least one row, and every row settled. Only then
+//   1. IS THE SET ESTABLISHED? — at least one row, and every row finished. Only then
 //      may the default be written; before that there is no provenance to read.
 //   2. WHAT DOES IT SEED? — total over the set's REPOSITORIES (a `skipped` row has
 //      none): every one Motir-hosted ⇒ `auto`; anything else, MIXED and EMPTY
@@ -28,9 +28,9 @@ export interface PrMergeModeSetRow {
 }
 
 /** Has this repository set reached ESTABLISHMENT — at least one row, every row
- *  settled (the ADR §4.1 machine's own definition, via `isSettledState`)? */
+ *  finished establishing (`hasFinishedEstablishing`, beside the ADR §4.1 machine)? */
 export function isEstablishedSet(rows: readonly Pick<PrMergeModeSetRow, 'state'>[]): boolean {
-  return rows.length > 0 && rows.every((row) => isSettledState(row.state));
+  return rows.length > 0 && rows.every((row) => hasFinishedEstablishing(row.state));
 }
 
 /**

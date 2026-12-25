@@ -1,4 +1,4 @@
-import type { BuildRecord, HostingUseCase } from '@/generated/prisma/client';
+import type { BuildRecord, HostingUseCase, Prisma } from '@/generated/prisma/client';
 import { InvalidBuildRecordError } from '@/lib/buildDirectly/errors';
 import type { BuildRecordDTO } from '@/lib/dto/buildRecord';
 import { toBuildRecordDTO } from '@/lib/mappers/buildRecordMappers';
@@ -45,6 +45,9 @@ export type BuildSettlement =
   | { outcome: 'failed'; failureCode: string; failureMessage: string }
   | { outcome: 'launching'; failureCode?: unknown; failureMessage?: unknown };
 
+/** How many due records one read returns when the caller names no limit. */
+export const DUE_FOR_EXPIRY_LIMIT = 100;
+
 function isBlank(value: unknown): boolean {
   return typeof value !== 'string' || value.trim() === '';
 }
@@ -56,9 +59,30 @@ function notFound(): InvalidBuildRecordError {
   );
 }
 
+function recordNotFound(): InvalidBuildRecordError {
+  return new InvalidBuildRecordError(
+    'build_record_not_found',
+    'No such build record exists in the workspace.',
+  );
+}
+
 /** The claim a launch holds, read from the record `claim` handed back. */
 export function buildClaimOf(record: Pick<BuildRecordDTO, 'choiceId' | 'claimedAt'>): BuildClaim {
   return { choiceId: record.choiceId, claimedAt: record.claimedAt };
+}
+
+/** Run one guarded write on a record by id; a record the workspace cannot see is not found. */
+async function writeById(
+  recordId: string,
+  scope: BuildRecordScope,
+  write: (tx: Prisma.TransactionClient) => Promise<number>,
+): Promise<{ record: BuildRecordDTO; moved: boolean }> {
+  return withWorkspaceServiceContext(scope.workspaceId, async (tx) => {
+    const count = await write(tx);
+    const row = await buildRecordRepository.findById(recordId, tx);
+    if (!row) throw recordNotFound();
+    return { record: toBuildRecordDTO(row), moved: count === 1 };
+  });
 }
 
 /** A row another launch still holds, or one that is final — nothing to take over. */
@@ -210,5 +234,83 @@ export const buildRecordService = {
       buildRecordRepository.findByChoiceId(choiceId, tx),
     );
     return row ? toBuildRecordDTO(row) : null;
+  },
+
+  /**
+   * Store when the app is due to be taken down, or lift it with null. It decides no
+   * lifetime. A record already marked expired is left as it stands (`moved: false`), and so
+   * is one with no expiry when the call lifts it.
+   */
+  async recordExpiry(
+    recordId: string,
+    expiresAt: Date | null,
+    scope: BuildRecordScope,
+  ): Promise<{ record: BuildRecordDTO; moved: boolean }> {
+    return writeById(recordId, scope, (tx) =>
+      buildRecordRepository.setExpiresAt(recordId, expiresAt, tx),
+    );
+  },
+
+  /** Record that the builder's standing could not be read when the limits were applied. */
+  async recordStandingUnreadable(
+    recordId: string,
+    scope: BuildRecordScope,
+  ): Promise<BuildRecordDTO> {
+    const { record } = await writeById(recordId, scope, (tx) =>
+      buildRecordRepository.setStandingUnreadable(recordId, tx),
+    );
+    return record;
+  },
+
+  /**
+   * Record that a due record's release began at `at`, which fixes its expiry for good. A
+   * release begun already, a record not due and one lifted meanwhile answer `moved: false`.
+   */
+  async beginRelease(
+    recordId: string,
+    at: Date,
+    scope: BuildRecordScope,
+  ): Promise<{ record: BuildRecordDTO; moved: boolean }> {
+    return writeById(recordId, scope, (tx) =>
+      buildRecordRepository.markReleaseStarted(recordId, at, tx),
+    );
+  },
+
+  /**
+   * Mark a due record expired at `at`. Its outcome and its expiry stay as they were. A
+   * repeat, a record not yet due and a record with no expiry each answer `moved: false`.
+   */
+  async markExpired(
+    recordId: string,
+    at: Date,
+    scope: BuildRecordScope,
+  ): Promise<{ record: BuildRecordDTO; moved: boolean }> {
+    return writeById(recordId, scope, (tx) => buildRecordRepository.markExpired(recordId, at, tx));
+  },
+
+  /**
+   * The ONE bound workspace's records due at `now`, oldest due first. The table's only
+   * policy arms `app.workspace_id`, so a caller that needs every workspace enumerates them.
+   */
+  async listDueForExpiry(
+    now: Date,
+    scope: BuildRecordScope,
+    limit: number = DUE_FOR_EXPIRY_LIMIT,
+  ): Promise<BuildRecordDTO[]> {
+    const rows = await withWorkspaceServiceContext(scope.workspaceId, (tx) =>
+      buildRecordRepository.listDueForExpiry(scope.workspaceId, now, limit, tx),
+    );
+    return rows.map(toBuildRecordDTO);
+  },
+
+  /**
+   * How many live apps an account holds against the cap in the workspace: its records that
+   * carry an expiry and are not marked expired, a failed launch's included, since that is
+   * released at its expiry too. It counts and refuses nothing.
+   */
+  async countLiveInScope(userId: string, scope: BuildRecordScope): Promise<number> {
+    return withWorkspaceServiceContext(scope.workspaceId, (tx) =>
+      buildRecordRepository.countLiveInScope(userId, scope.workspaceId, tx),
+    );
   },
 };

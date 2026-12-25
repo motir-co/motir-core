@@ -4114,9 +4114,11 @@ record holds then, and why a null FK would be the wrong answer.
 > beside it) and, through the real webhook sequence, by
 > `tests/github/pullRequestApprovalGates.test.ts`'s MOTIR-5901 cases.
 >
-> **Why a withdraw needs its own trigger: the card never leaves `in_review` on a
-> push.** Nothing moves a work item back when its pull request gains a commit.
-> Re-run at this amendment's base:
+> **Why a withdraw needs its own trigger: at this amendment's base, no push moved a
+> card.** _(No longer true: since §8's amendment for MOTIR-13431 a push moves an In
+> Review card to Implemented in the transaction that withdraws its question. The
+> withdraw keeps its own trigger, because it also retires the question of a card the
+> push does not move.)_ The evidence as it was then:
 >
 > ```sh
 > git grep -n -i "demot" f174964e6 -- lib/services
@@ -4133,7 +4135,7 @@ record holds then, and why a null FK would be the wrong answer.
 > | `lib/services/codeGraphIndexDispatchService.ts` | 1748               | a comment on a runaway guard, not a status |
 >
 > So a raise keyed on the `implemented → in_review` transition alone would fire
-> once and never again. That is why §4's merge gates already carry a second raise
+> once for a card no push moved. That is why §4's merge gates already carry a second raise
 > arm for cards in review (`reRaiseMergeGates`, MOTIR-5515), and why this gate
 > rides both arms (decision 3).
 >
@@ -4949,17 +4951,58 @@ repositories produce no preview has two paths rather than three, and says so.
 > #### 3 — the card, and what it does NOT touch
 >
 > The composer is the SIXTH AMENDMENT's (`ciPromotion.withdrawDeliveredCardsOffGreen`),
-> with one narrowing: **only a card whose merge question this path just retired
-> moves**, from `in_review` to Implemented via `settleUnlandedOutcome(… 'cant_land')`.
+> moving a card from `in_review` to Implemented via `settleUnlandedOutcome(… 'cant_land')`.
+> ~~One narrowing: **only a card whose merge question this path just retired moves**.~~
+> **Struck by the amendment for MOTIR-13431 below**: every card at
+> `in_review` that is judged on this pull request moves, retired question or not.
 > No hold is recorded — no conflict reading, no queue exit — so the next green at
-> the same head promotes it again with exactly one fresh gate. A card with no merge
-> question (an `auto` project) is not asked to approve anything and is not moved.
+> the same head promotes it again with exactly one fresh gate. ~~A card with no merge
+> question (an `auto` project) is not asked to approve anything and is not moved.~~
+> _(Struck with the narrowing: it moves too.)_
 > **A DECIDED gate is untouched** (§8's decision 5), as on every path.
 >
 > **Asserted** — `tests/github/pullRequestApprovalGates.test.ts` (the withdrawal, the
 > hold, the single fresh gate on the next green at the same commits, a new head
 > staying `head_moved`, a decided gate untouched, a red check still `ci_failed`) and
 > `tests/github/ciExpectedCheckSet.test.ts` (the `688ce704` replay raising no gate).
+
+> ### §8 — AMENDMENT (Bug MOTIR-13431, 2026-12-24): a PUSH takes the card out of In Review
+>
+> In Review means CI spoke on these commits and somebody should look at them. A push
+> makes both false until the next green, and a card used to stay at In Review for the
+> whole run, with its question withdrawn and nothing to answer.
+>
+> **Observed.** MOTIR-13420: an agent review requested changes, a fix was pushed, and
+> the card read In Review while CI ran on the new commits.
+>
+> - **1 — the push moves it.** A `pull_request` `synchronize` that MOVES the stored
+>   head takes each card at `in_review` to Implemented, in the transaction
+>   that withdraws the gates (`githubWebhookService.withdrawGatesOnSynchronize`), and
+>   **whether or not a gate was awaiting**: a decided review and an `auto` project hold
+>   none. A redelivery for a head already recorded moves nothing, so a card that has
+>   gone green and returned stays there.
+> - **2 — a set whose checks are running moves it too, whatever the event was.** The
+>   SEVENTH AMENDMENT's narrowing to a just-retired question is struck. This covers a new
+>   head first learned from a check row, before its `synchronize` arrives. A check
+>   running on a member that is no longer open still moves only a card whose question it
+>   retired.
+> - **3 — the card and its question move together.** A child with a pull request of its
+>   own keeps its question when only its story's pull request is pushed to
+>   (MOTIR-11695), so it keeps its status too (`cardsJudgedOn`). A child delivered by
+>   the story's pull request alone moves with the story.
+> - **4 — no hold is recorded.** The next all-green verdict promotes the card through
+>   the ordinary path and raises exactly one fresh question.
+> - **5 — only `in_review` moves.** Approved, Blocked, Planning and the finished
+>   statuses are left where they are. So is a card whose workflow has no Implemented
+>   status, and its question is still withdrawn.
+> - **Unchanged:** _Request changes_ by itself moves no status (§12.4).
+>
+> One composer, `mergeQueueExitService.holdReviewedCards`, makes the move for a push, a
+> red build, a running set, a conflict and an out-of-date member.
+>
+> **Asserted** — `tests/github/mergeGates.test.ts` (the MOTIR-13431 cases) and
+> `tests/approvalGates/agentReviewGate.test.ts` (§12.4: a push after _Request changes_)
+> and `tests/approvalGates/childSharedPullRequestReaders.test.ts` (a child and its story).
 
 > ### §8 — EIGHTH AMENDMENT (MOTIR-6971, 2026-09-30), DECIDED BY THE REQUESTER (Yue, 2026-09-29): the merge question is asked ONLY at `in_review` — CI all green AND the card in review, or no gate
 >

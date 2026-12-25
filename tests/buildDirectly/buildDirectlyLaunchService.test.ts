@@ -7,9 +7,15 @@ import {
 import { getMessagesFor } from '@/lib/i18n/messages';
 import { AiPlanRequiredError } from '@/lib/projectRepos/errors';
 import { TenantAppKeyNotMintedError } from '@/lib/tenantAppKeys/errors';
+import { PLANNER_MODEL_FALLBACK } from '@/lib/ai/types';
+import {
+  BUILD_DIRECTLY_LIMITS,
+  KEY_ROTATION_HORIZON_MS,
+  ORDINARY_APP_CREDIT_BUDGET,
+} from '@/lib/hosting/buildDirectlyLimits';
+import * as orgPlanReader from '@/lib/services/orgPlanReader';
 import { billingService } from '@/lib/services/billingService';
 import {
-  buildDirectlyAppKeyLimits,
   buildDirectlyLaunchService,
   buildDirectlyProjectName,
   buildDirectlyRepositoryName,
@@ -36,7 +42,10 @@ import { truncateAuthTables } from '../helpers/db';
 // the gateway app-key mint and the motir-ai billing read, and the job's container boot.
 
 /** The catalogue's refusal copy for a locale, read the way the launch reads it. */
-function copyOf(locale: 'en' | 'zh', key: 'noCredit' | 'exhausted'): string {
+function copyOf(
+  locale: 'en' | 'zh',
+  key: 'noCredit' | 'exhausted' | 'liveAppCap' | 'expired',
+): string {
   const messages = getMessagesFor(locale) as unknown as {
     onboarding: { build: { refusal: Record<string, string> } };
   };
@@ -326,8 +335,8 @@ describe('a launch with credit', () => {
     expect(calls.mint[0]).toMatchObject({
       projectId: project.id,
       payingOrganizationId: workspace.organizationId,
-      quota: buildDirectlyAppKeyLimits().quota,
-      models: buildDirectlyAppKeyLimits().models,
+      quota: ORDINARY_APP_CREDIT_BUDGET,
+      models: [PLANNER_MODEL_FALLBACK],
     });
     expect((calls.mint[0]!.expiresAt as Date).getTime()).toBeGreaterThan(Date.now());
 
@@ -383,6 +392,115 @@ describe('a launch with credit', () => {
     mode.access = { applicable: false, balance: 0, hasPaidAiPlan: false };
     const result = await launch(await makeChoice());
     expect(result.outcome).toBe('launched');
+  });
+});
+
+/** The builder's standing, at the plan read behind it; no project makes them a member. */
+async function buildsAs(standing: 'free' | 'paying' | 'member' | 'unknown') {
+  await adminDb.projectMembership.deleteMany({ where: { userId: f.ownerId } });
+  if (standing === 'member') {
+    await adminDb.projectMembership.create({
+      data: { projectId: f.projectId, userId: f.ownerId, workspaceId: f.workspaceId },
+    });
+  }
+  const status = standing === 'paying' ? 'active' : null;
+  vi.spyOn(orgPlanReader, 'readOrgPlan').mockResolvedValue(
+    standing === 'unknown'
+      ? { kind: 'unknown' }
+      : ({ kind: 'subscription', subscription: { status } } as never),
+  );
+}
+
+describe('the limits', () => {
+  const FREE = BUILD_DIRECTLY_LIMITS.free;
+
+  it('writes a free builder’s expiry and mints the key with it and the free budget', async () => {
+    await buildsAs('free');
+    const from = Date.now();
+    const id = await makeChoice();
+    expect((await launch(id)).outcome).toBe('launched');
+    const { claimedAt, expiresAt, standingUnreadable } = await record(id);
+    // Counted from the claim, to the millisecond (MOTIR-13395).
+    expect(expiresAt!.getTime()).toBe(claimedAt.getTime() + FREE.lifetimeMs);
+    expect(expiresAt!.getTime()).toBeGreaterThanOrEqual(from + FREE.lifetimeMs);
+    expect(expiresAt!.getTime()).toBeLessThanOrEqual(Date.now() + FREE.lifetimeMs);
+    expect(standingUnreadable).toBe(false);
+    expect(calls.mint[0]).toMatchObject({
+      expiresAt,
+      quota: FREE.perAppCreditBudget,
+      models: [PLANNER_MODEL_FALLBACK],
+    });
+  });
+
+  it.each(['paying', 'member'] as const)(
+    'gives a %s builder no expiry and a key at the rotation horizon',
+    async (standing) => {
+      await buildsAs(standing);
+      const from = Date.now();
+      const id = await makeChoice();
+      await launch(id);
+      expect((await record(id)).expiresAt).toBeNull();
+      const { expiresAt, quota } = calls.mint[0] as { expiresAt: Date; quota: number };
+      expect(expiresAt.getTime()).toBeGreaterThanOrEqual(from + KEY_ROTATION_HORIZON_MS);
+      expect(quota).toBe(ORDINARY_APP_CREDIT_BUDGET);
+    },
+  );
+
+  it('applies the free row and says so when the standing cannot be read', async () => {
+    await buildsAs('unknown');
+    const id = await makeChoice();
+    expect((await launch(id)).outcome).toBe('launched');
+    const rec = await record(id);
+    expect(rec).toMatchObject({ standingUnreadable: true, expiresAt: expect.any(Date) });
+    expect(calls.mint[0]).toMatchObject({
+      expiresAt: rec.expiresAt,
+      quota: FREE.perAppCreditBudget,
+    });
+  });
+
+  it('keeps the expiry when the first create fails, and a retry rewrites it with the key', async () => {
+    await buildsAs('free');
+    vi.spyOn(projectsService, 'createProject').mockRejectedValueOnce(new Error('down'));
+    const id = await makeChoice();
+    expect((await launch(id)).outcome).toBe('failed');
+    const failedAt = (await record(id)).expiresAt!;
+    expect(failedAt).toEqual(expect.any(Date));
+
+    expect((await launch(id)).outcome).toBe('launched');
+    const { expiresAt } = await record(id);
+    expect(expiresAt!.getTime()).toBeGreaterThan(failedAt.getTime());
+    expect(calls.mint.map((m) => m.expiresAt)).toEqual([expiresAt]);
+  });
+
+  it('clears the expiry when the retry’s builder is paying', async () => {
+    await buildsAs('free');
+    mode.mint = 'refused';
+    const id = await makeChoice();
+    await launch(id);
+    expect((await record(id)).expiresAt).not.toBeNull();
+    await buildsAs('paying');
+    mode.mint = 'ok';
+    expect((await launch(id)).outcome).toBe('launched');
+    expect((await record(id)).expiresAt).toBeNull();
+  });
+
+  it.each([
+    ['has expired', { expiredAt: new Date() }],
+    ['is being taken down', { releaseStartedAt: new Date() }],
+  ])('never starts again a build whose app %s, and says so in the language', async (_l, data) => {
+    await buildsAs('free');
+    mode.repo = 'failed';
+    const id = await makeChoice();
+    await launch(id);
+    await adminDb.buildRecord.update({ where: { choiceId: id }, data });
+    mode.repo = 'ok';
+    expect(await launch(id, { locale: 'zh' })).toMatchObject({
+      outcome: 'failed',
+      failureCode: 'build_expired',
+    });
+    expect((await record(id)).failureMessage).toBe(copyOf('zh', 'expired'));
+    expect(calls.create).toHaveLength(1);
+    expect(calls.mint).toEqual([]);
   });
 });
 
@@ -451,6 +569,102 @@ describe('the credit gate', () => {
     });
     expect(await onboardingChoiceService.getChoice(id, f.ctx)).toMatchObject({ refusalCode: null });
     expect(calls.mint).toEqual([]);
+  });
+});
+
+describe('the live-app cap', () => {
+  const CAP = BUILD_DIRECTLY_LIMITS.free.liveAppCap;
+
+  async function liveApps(count: number, over: Record<string, unknown> = {}) {
+    for (let i = 0; i < count; i += 1) {
+      await adminDb.buildRecord.create({
+        data: {
+          workspaceId: f.workspaceId,
+          userId: f.ownerId,
+          choiceId: `live-${i}-${Math.random()}`,
+          outcome: 'launched',
+          claimedAt: new Date(),
+          expiresAt: new Date(Date.now() + 60_000),
+          ...over,
+        },
+      });
+    }
+  }
+
+  it('launches one below the cap and refuses at it, creating nothing', async () => {
+    await buildsAs('free');
+    await liveApps(CAP - 1);
+    expect((await launch(await makeChoice())).outcome).toBe('launched');
+
+    const before = await counts();
+    const id = await makeChoice();
+    for (const locale of ['en', 'zh'] as const) {
+      const message = copyOf(locale, 'liveAppCap');
+      expect(await launch(id, { locale })).toEqual({
+        outcome: 'refused',
+        choiceId: id,
+        code: 'live_app_cap',
+        message,
+        entrance: 'create_project',
+      });
+      expect(await onboardingChoiceService.getChoice(id, f.ctx)).toMatchObject({
+        refusalCode: 'live_app_cap',
+        refusalMessage: message,
+      });
+    }
+    expect(await counts()).toEqual(before);
+    expect(calls.mint).toHaveLength(1);
+
+    // An app that was taken down frees its slot, and the same choice launches.
+    await adminDb.buildRecord.updateMany({
+      where: { choiceId: { startsWith: 'live-0' } },
+      data: { expiredAt: new Date() },
+    });
+    expect((await launch(id)).outcome).toBe('launched');
+  });
+
+  it('counts only the builder’s own apps that expire', async () => {
+    await buildsAs('free');
+    const other = await createTestUser({ email: 'other@example.com' });
+    await liveApps(CAP, { userId: other.id });
+    await liveApps(CAP, { expiresAt: null });
+    expect((await launch(await makeChoice())).outcome).toBe('launched');
+  });
+
+  it.each(['paying', 'member'] as const)('never counts a %s builder', async (standing) => {
+    await buildsAs(standing);
+    await liveApps(CAP);
+    const count = vi.spyOn(buildRecordService, 'countLiveInScope');
+    expect((await launch(await makeChoice())).outcome).toBe('launched');
+    expect(count).not.toHaveBeenCalled();
+  });
+
+  it('applies to a builder whose standing cannot be read', async () => {
+    await buildsAs('unknown');
+    await liveApps(CAP - 1);
+    expect((await launch(await makeChoice())).outcome).toBe('launched');
+    expect(await launch(await makeChoice())).toMatchObject({ code: 'live_app_cap' });
+  });
+
+  it('lets a choice retry into its own slot, and refuses a different one', async () => {
+    await buildsAs('free');
+    await liveApps(CAP - 1);
+    mode.mint = 'refused';
+    const id = await makeChoice();
+    expect((await launch(id)).outcome).toBe('failed');
+    expect(await launch(await makeChoice())).toMatchObject({ code: 'live_app_cap' });
+    mode.mint = 'ok';
+    expect((await launch(id)).outcome).toBe('launched');
+  });
+
+  it('gives no slot back to a retry whose own record holds none', async () => {
+    await buildsAs('free');
+    mode.access = new Error('billing down');
+    const id = await makeChoice();
+    expect((await launch(id)).outcome).toBe('failed');
+    mode.access = { applicable: true, balance: 100, hasPaidAiPlan: false };
+    await liveApps(CAP);
+    expect(await launch(id)).toMatchObject({ code: 'live_app_cap' });
   });
 });
 
@@ -808,14 +1022,6 @@ describe('the pure rules', () => {
     });
     expect(launchFailureOf(new Error('raw'))).toMatchObject({ failureCode: 'launch_failed' });
     expect(launchFailureOf('text')).toMatchObject({ failureCode: 'launch_failed' });
-  });
-
-  it('produces a future expiry, a positive integer quota and a non-empty model list', () => {
-    const now = new Date('2026-12-01T00:00:00Z');
-    const limits = buildDirectlyAppKeyLimits(now);
-    expect(limits.expiresAt.getTime()).toBeGreaterThan(now.getTime());
-    expect(Number.isSafeInteger(limits.quota) && limits.quota > 0).toBe(true);
-    expect(limits.models.length).toBeGreaterThan(0);
   });
 });
 

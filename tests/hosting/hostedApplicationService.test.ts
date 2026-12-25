@@ -461,6 +461,8 @@ describe('the repositories', () => {
     expect(found).toEqual({
       id: app.id,
       workspaceId: fx.workspaceId,
+      // MOTIR-13398: the link to the build record the launch wrote.
+      projectRepositoryId: app.projectRepositoryId,
       slug: 'shop-app',
       target: 'fly',
       productionAppName: null,

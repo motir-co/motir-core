@@ -1247,7 +1247,7 @@ describe('10 · Fix in Motir agent — the press → the fix run → its push �
     });
 
     // Its push lands: the head moves and the card reads FIXING while the new version's CI
-    // runs (Story MOTIR-10305); the card never moved status.
+    // runs (Story MOTIR-10305), at Implemented until the next green (MOTIR-13431).
     await push(w, d.prs[0]!.repo, 211, d.prs[0]!.headRef, 'sha-fixed');
     expect(await cardRow(d.item.id)).toMatchObject({
       fixReason: 'changes_requested',
@@ -1255,12 +1255,12 @@ describe('10 · Fix in Motir agent — the press → the fix run → its push �
     });
     await hostedRunService.endHostedRun(dispatchRunId, 'exited', 'the container exited 0');
     const after = await cardRow(d.item.id);
-    expect(after.status).toBe(before.status);
+    expect(after.status).toBe('implemented');
     expect(after.fixReason).toBe('changes_requested');
 
     // The next green clears To fix and is reviewed — a new review at the repaired version.
     await allGreen(w, d, 'sha-fixed');
-    expect((await cardRow(d.item.id)).fixReason).toBeNull();
+    expect(await cardRow(d.item.id)).toMatchObject({ status: 'in_review', fixReason: null });
     const next = await awaitingOf(d.item.id, REVIEW);
     expect(next).toHaveLength(1);
     expect(next[0]!.subjectVersion).toBe(versionOf(w, d, 'sha-fixed'));

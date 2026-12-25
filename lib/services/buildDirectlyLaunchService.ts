@@ -9,6 +9,7 @@ import {
   deriveHostingUseCase,
   matchBuildDirectlyStarter,
 } from '@/lib/hosting/buildDirectlyUseCase';
+import { limitsFor } from '@/lib/hosting/buildDirectlyLimits';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import { PLANNER_MODEL_FALLBACK } from '@/lib/ai/types';
 import { getMessagesFor } from '@/lib/i18n/messages';
@@ -38,13 +39,15 @@ import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 // build record — and re-decides none of what they decide. It owns only the ORDER and the
 // COMPENSATION:
 //
-//   1. both gates (the choice, then the credit) before any write, so a refusal leaves
-//      nothing behind;
+//   1. the gates (the choice, then the credit, then the live-app cap) before any write, so
+//      a refusal leaves nothing behind;
 //   2. the CLAIM on the choice, before the first thing is created — the one thing that
 //      keeps a second launch from creating a second project, repository, key or job;
-//   3. project → repository row → gateway key → job, each written onto the record as it
+//   3. the LIMITS that apply to this builder: the expiry goes onto the record first, so an
+//      app whose launch then fails is still released at it, and the mint gets the same one;
+//   4. project → repository row → gateway key → job, each written onto the record as it
 //      comes to exist so a launch that dies leaves behind what a later one needs;
-//   4. the settle, last.
+//   5. the settle, last.
 //
 // ⚠️ THE KEY VALUE LIVES IN ONE LOCAL VARIABLE. It is handed to the job start and nowhere
 // else: not returned, not recorded (the record carries only the numeric key id), not
@@ -61,7 +64,7 @@ const FALLBACK_REPO_NAME = 'app';
 /** Where a refused choice is sent back to. */
 export type BuildDirectlyEntrance = 'onboarding_choice' | 'create_project';
 
-export type BuildDirectlyRefusalCode = 'no_credit' | 'budget_exhausted';
+export type BuildDirectlyRefusalCode = 'no_credit' | 'budget_exhausted' | 'live_app_cap';
 
 export type BuildDirectlyLaunchResult =
   | { outcome: 'launched'; projectId: string; repositoryId: string | null; jobId: string }
@@ -90,23 +93,6 @@ export interface BuildDirectlyLaunchInput {
   locale: Locale;
   /** How long a launch that did not get the claim waits for the other one. Tests shorten it. */
   wait?: { timeoutMs: number; intervalMs: number };
-}
-
-/**
- * The mint's three limits, produced in ONE place. `mintAppKey` requires all three and the
- * app-key client refuses to default any of them; the expiry-and-caps story replaces these
- * values without touching the launch's call site.
- */
-export function buildDirectlyAppKeyLimits(now: Date = new Date()): {
-  expiresAt: Date;
-  quota: number;
-  models: string[];
-} {
-  return {
-    expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
-    quota: 2_500_000,
-    models: [PLANNER_MODEL_FALLBACK],
-  };
 }
 
 /** A stated failure: the code and message the build record keeps. */
@@ -206,13 +192,61 @@ async function waitForOutcome(
     : { outcome: 'in_progress', projectId: null, entrance };
 }
 
-function refusalCopy(code: BuildDirectlyRefusalCode, locale: Locale): string {
+/** Each refusal's own sentence in the catalogue: total, so no code borrows another's words. */
+const REFUSAL_COPY_KEYS: Readonly<Record<BuildDirectlyRefusalCode, string>> = {
+  no_credit: 'noCredit',
+  budget_exhausted: 'exhausted',
+  live_app_cap: 'liveAppCap',
+};
+
+/** One sentence of the launch's copy, in the builder's language. */
+function launchCopy(key: string, locale: Locale): string {
   const t = createTranslator({
     locale,
     messages: getMessagesFor(locale),
     namespace: 'onboarding.build.refusal',
   }) as unknown as (key: string) => string;
-  return t(code === 'no_credit' ? 'noCredit' : 'exhausted');
+  return t(key);
+}
+
+function refusalCopy(code: BuildDirectlyRefusalCode, locale: Locale): string {
+  return launchCopy(REFUSAL_COPY_KEYS[code], locale);
+}
+
+/** What the app's gateway key is minted with. */
+type KeyLimits = Pick<
+  Parameters<typeof tenantAppKeyService.mintAppKey>[0],
+  'expiresAt' | 'quota' | 'models'
+>;
+
+/**
+ * Read the builder's limits once and write the expiry onto the record: the row's lifetime in
+ * scope, none out of scope, which also clears one an earlier attempt wrote. The value written
+ * is the value the key is minted with, and both are counted from the claim, so an app's
+ * lifetime is exactly the row's. A key needs an expiry even where the app has none, so
+ * out of scope it gets the rotation horizon.
+ */
+async function applyLimits(run: Run, recordId: string): Promise<KeyLimits> {
+  const limits = await limitsFor({
+    userId: run.input.userId,
+    workspaceId: run.input.workspaceId,
+  });
+  const now = run.claim.claimedAt.getTime();
+  const expiresAt = limits.lifetimeMs === null ? null : new Date(now + limits.lifetimeMs);
+  const { record } = await buildRecordService.recordExpiry(recordId, expiresAt, run.scope);
+  if (record.expiredAt || record.releaseStartedAt) {
+    // The app was taken down, or is being, and its record says so for good; a new one needs a
+    // new choice.
+    throw new LaunchFailure('build_expired', launchCopy('expired', run.input.locale));
+  }
+  if (limits.standingUnreadable) {
+    await buildRecordService.recordStandingUnreadable(recordId, run.scope);
+  }
+  return {
+    expiresAt: expiresAt ?? new Date(now + limits.keyExpiryHorizonMs),
+    quota: limits.perAppCreditBudget,
+    models: [PLANNER_MODEL_FALLBACK],
+  };
 }
 
 /** Everything a running launch holds. */
@@ -272,6 +306,8 @@ async function runLaunch(
     return resultOf(settled.record, run.entrance);
   }
 
+  const keyLimits = await applyLimits(run, record.id);
+
   // PROJECT — reused when the record carries one.
   let projectId = record.projectId;
   let identifier: string;
@@ -312,6 +348,7 @@ async function runLaunch(
       hosting,
     },
     ctx,
+    { directBuild: true },
   );
   if (created.outcome === 'failed') {
     throw new LaunchFailure(
@@ -339,7 +376,7 @@ async function runLaunch(
   const minted = await tenantAppKeyService.mintAppKey({
     projectId,
     payingOrganizationId,
-    ...buildDirectlyAppKeyLimits(),
+    ...keyLimits,
   });
   run.mintedKeyId = minted.keyId;
   await progress(run, { gatewayKeyRef: minted.keyId });
@@ -407,6 +444,39 @@ async function failHeld(run: Run, err: unknown): Promise<BuildDirectlyLaunchResu
   return resultOf(settled.record, run.entrance);
 }
 
+/** Record the refusal on the choice, in the person's language, and send them back. */
+async function refuse(
+  input: BuildDirectlyLaunchInput,
+  code: BuildDirectlyRefusalCode,
+  entrance: BuildDirectlyEntrance,
+): Promise<BuildDirectlyLaunchResult> {
+  const message = refusalCopy(code, input.locale);
+  await onboardingChoiceService.recordRefusal(
+    input.choiceId,
+    { code, message },
+    { workspaceId: input.workspaceId },
+  );
+  return { outcome: 'refused', choiceId: input.choiceId, code, message, entrance };
+}
+
+/**
+ * Does the builder already hold as many live apps as their row allows? Someone outside the
+ * limits is never counted. The record this choice already holds takes no slot from its own
+ * retry. It is a check and not a lock: launches started at the same instant can overshoot
+ * the cap by the number in flight.
+ */
+async function isAtLiveAppCap(
+  input: BuildDirectlyLaunchInput,
+  own: BuildRecordDTO | null,
+): Promise<boolean> {
+  const { userId, workspaceId } = input;
+  const { liveAppCap } = await limitsFor({ userId, workspaceId });
+  if (liveAppCap === null) return false;
+  const live = await buildRecordService.countLiveInScope(userId, { workspaceId });
+  const ownSlot = own !== null && own.expiresAt !== null && own.expiredAt === null ? 1 : 0;
+  return live - ownSlot >= liveAppCap;
+}
+
 async function resolveLaunch(input: BuildDirectlyLaunchInput): Promise<BuildDirectlyLaunchResult> {
   const scope = { workspaceId: input.workspaceId };
   const wait = input.wait ?? { timeoutMs: WAIT_TIMEOUT_MS, intervalMs: WAIT_INTERVAL_MS };
@@ -444,16 +514,11 @@ async function resolveLaunch(input: BuildDirectlyLaunchInput): Promise<BuildDire
     accessFailed = true;
   }
   if (refusal !== null) {
-    const message = refusalCopy(refusal, input.locale);
-    await onboardingChoiceService.recordRefusal(choice.id, { code: refusal, message }, scope);
-    return {
-      outcome: 'refused',
-      choiceId: choice.id,
-      code: refusal,
-      message,
-      entrance,
-    };
+    return refuse(input, refusal, entrance);
   }
+
+  // GATE 3 — the live-app cap, before the claim, so a refusal leaves no record behind.
+  if (await isAtLiveAppCap(input, existing)) return refuse(input, 'live_app_cap', entrance);
 
   // THE CLAIM — before anything is created.
   const claimed = await buildRecordService.claim(

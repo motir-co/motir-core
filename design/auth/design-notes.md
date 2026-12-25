@@ -16,6 +16,7 @@ asset was drawn.
 | **OAuth consent — pinned action bar** | **`oauth-consent--sticky-actions.mock.html`** (HTML mock, delta) | MOTIR-7379: the consent card widens to 64rem in two panes, and the summary + Deny + Approve and connect move into a bar pinned to the bottom of the viewport. Amends § OAuth consent. **Gates MOTIR-7380.** See § OAuth consent — the pinned action bar.                                                                                                                                                                                                   |
 | **Language control**                  | **`auth-frame--language-control.mock.html`** (HTML mock, delta)  | MOTIR-7746: one language `Combobox` in the `(auth)` frame's top-right corner, on the wash and outside the card, so every signed-out route inherits it at zero card height — rest, open (the eleven endonyms), switched, pending, failed, sign-up, invite arrival, `/device` signed out and wide confirm, mobile, dark. Amends § The frame every screen inherits. **Gates the build card.** See § The language control on the signed-out frame.             |
 | **Gateway arrival**                   | **`sign-in--gateway-arrival.mock.html`** (HTML mock, delta)      | Sign-in and sign-up for a person who pressed "Continue with Motir" on the gateway's website: the destination, the gateway heading and line, the link between the pages in that line, the way back on every step and two-factor view, the logo without its link, phone width, the way in and the two ways out. Amends §§ 01, 02, 03 and The frame every screen inherits. See § Sign-in and sign-up for a person arriving from Motir Gateway.                |
+| **Expired app page**                  | **`auth-frame--expired-app.mock.html`** (HTML mock, delta)       | MOTIR-13398: `/expired?host=…`, where the address of an app a free account built sends its visitors once its time is up. See § The expired app page.                                                                                                                                                                                                                                                                                                       |
 | CLI hand-off                          | `../cli-connect/cli-connect.mock.html`                           | `/device` and the banner it adds to the sign-in card. Drawn later, in its own area — this file does not re-specify it.                                                                                                                                                                                                                                                                                                                                     |
 | Brand lockup                          | `../brand/brand-mark.mock.html` §7b                              | The `BrandMark` the `(auth)` card renders top-left. Supersedes this asset's "P" tile (see the ledger below).                                                                                                                                                                                                                                                                                                                                               |
 
@@ -2292,3 +2293,48 @@ Building the pages, translating the words, carrying the sign-in request between 
 what the way back sends to the gateway. The password reset pages and the two-factor set-up screen
 keep their shipped look. A person already signed in to Motir, and a suspended person, see no new
 Motir page.
+
+## The expired app page
+
+**Asset:** `auth-frame--expired-app.mock.html` (HTML mock, a DELTA, 5 panels) · **Built by:** MOTIR-13398
+(Story MOTIR-8365). It adds one page to the frame of `auth-frame--language-control.mock.html` and
+§ _The language control on the signed-out frame_; neither is edited.
+
+**What it is.** `/expired?host=<host>` on app.motir.co. When an app built on a free account reaches
+its expiry, its address redirects here. The page is Motir's, not the app's, so it is drawn with
+Motir's design system and speaks the reader's Motir language: the saved account language, then this
+browser's choice, then what the browser asks for, then English. It opens signed in or signed out and
+looks the same either way.
+
+**Where it sits beside the approved design.** The words, the two ways on and the rule for the time
+are the expired state approved on MOTIR-13401 (its notes, § 18). That result drew them in the hosting
+edge's own page grammar and left the language open. This section replaces the drawing and the
+language, not the words; the edge draws no page for an expired app, and its four pages are unchanged.
+
+| Element                       | Component                                                                               | Colour and shape                                                     | Panels |
+| ----------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------ |
+| Frame, logo, language control | `app/(auth)/layout.tsx`, as shipped                                                     | As shipped                                                           | 1 to 5 |
+| The site owner's name         | `AuthShell`'s eyebrow slot, 14px medium                                                 | `--el-text-secondary`                                                | 1 to 5 |
+| Heading and explanation       | `AuthShell` headline and subhead                                                        | As shipped (`--el-text`, `--el-text-muted` on the card)              | 1 to 5 |
+| **Start again from an idea**  | Link in `buttonVariants` primary, lg, full width, to `/onboarding`                      | `--el-accent`, `--el-accent-text`, `--radius-btn`, `--height-btn-lg` | 1 to 5 |
+| **Choose a plan**             | Link in `buttonVariants` secondary, lg, full width, to `/settings/organization/billing` | `--el-button-border`, `--el-text`, `--radius-btn`, `--height-btn-lg` | 1 to 5 |
+
+**States.** Expired is the only one. The owner's name wraps and is never cut (Panel 3). A host that is
+not expired, an unknown host and a missing host are Motir's shipped not-found page.
+
+**What it never shows.** The use case, a repository name, a credit figure, or anything the address bar
+says about the app beyond the host: the name and the time are read from the host's own answer.
+
+**The time.** Whole days read as days; anything else reads as whole hours, never rounded up to a day.
+
+| Key                         | Where                  | en                                                                                                                                  | zh                                                                                |
+| --------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `expiredApp.metaTitle`      | document title         | App expired                                                                                                                         | 应用已过期                                                                        |
+| `expiredApp.heading`        | `h1`                   | This app has expired                                                                                                                | 这个应用已过期                                                                    |
+| `expiredApp.body`           | subhead                | This app was built on a free account and was kept for {duration}. That time is up, and the app is no longer served at this address. | 这个应用由免费账户构建，保留了 {duration}。保留时间已到，此地址不再提供这个应用。 |
+| `expiredApp.startAgain`     | primary action         | Start again from an idea                                                                                                            | 从一个想法重新开始                                                                |
+| `expiredApp.choosePlan`     | secondary action       | Choose a plan                                                                                                                       | 选择套餐                                                                          |
+| `expiredApp.duration.days`  | a whole number of days | {n, plural, one {# day} other {# days}}                                                                                             | {n, plural, other {# 天}}                                                         |
+| `expiredApp.duration.hours` | any other time         | {n, plural, one {# hour} other {# hours}}                                                                                           | {n, plural, other {# 小时}}                                                       |
+
+The other nine languages are in the catalogues.

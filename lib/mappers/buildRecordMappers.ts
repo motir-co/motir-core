@@ -17,5 +17,9 @@ export function toBuildRecordDTO(row: BuildRecord): BuildRecordDTO {
     failureCode: row.failureCode,
     failureMessage: row.failureMessage,
     createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    releaseStartedAt: row.releaseStartedAt,
+    expiredAt: row.expiredAt,
+    standingUnreadable: row.standingUnreadable,
   };
 }

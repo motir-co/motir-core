@@ -223,6 +223,7 @@ export const GITHUB_CALLERS = [
   'publishWorkflows',
   'rateLimit',
   'repoActionsConfig',
+  'repoArchive',
   'repoCollaborators',
   'repoCommitHistory',
   'repoDeletion',

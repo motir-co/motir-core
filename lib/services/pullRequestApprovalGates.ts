@@ -524,7 +524,8 @@ export async function withdrawPullRequestApprovalGatesOnCiFailure(
  * The caller has already established that the pull request's live set at its head reads
  * `running` (`derivePrCiState`); this retires the question, and the re-ask raises nothing
  * while it runs — the NEXT green raises exactly one fresh gate. Returns the cards whose
- * merge question it retired, which are the only cards the caller moves. GATES ONLY, like
+ * merge question it retired; the caller moves every card at In Review that is judged on
+ * this pull request, retired question or not (MOTIR-13431). GATES ONLY, like
  * `…OnCiFailure`: `ciPromotion`'s `withdrawDeliveredCardsOffGreen` composes the status
  * move. A DECIDED gate is untouched (§8's decision 5).
  */

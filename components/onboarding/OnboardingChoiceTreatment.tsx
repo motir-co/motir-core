@@ -40,9 +40,13 @@ export interface OnboardingChoiceTreatmentProps {
   disabled?: boolean;
 }
 
-/** A refusal code that names the used-up budget; every other refusal reads as no credit. */
-function isExhausted(code: string): boolean {
-  return /exhaust/i.test(code);
+/**
+ * Which of the notice's words a refusal takes: the live-app cap and the used-up budget name
+ * themselves; every other refusal reads as no credit.
+ */
+function blockedCopy(code: string): 'liveAppCap' | 'exhausted' | 'noCredit' {
+  if (code === 'live_app_cap') return 'liveAppCap';
+  return /exhaust/i.test(code) ? 'exhausted' : 'noCredit';
 }
 
 const LINK_CLASS =
@@ -134,14 +138,8 @@ export function OnboardingChoiceTreatment({
     >
       <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="grid gap-1 text-[14px]">
-        <p className="font-semibold">
-          {isExhausted(blocked.code)
-            ? t('blocked.exhausted.heading')
-            : t('blocked.noCredit.heading')}
-        </p>
-        <p>
-          {isExhausted(blocked.code) ? t('blocked.exhausted.body') : t('blocked.noCredit.body')}
-        </p>
+        <p className="font-semibold">{t(`blocked.${blockedCopy(blocked.code)}.heading`)}</p>
+        <p>{t(`blocked.${blockedCopy(blocked.code)}.body`)}</p>
         <p>{blocked.message}</p>
       </div>
     </div>

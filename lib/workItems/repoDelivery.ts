@@ -156,7 +156,8 @@ export interface ExpectedRepo {
   deliveredByChild?: boolean | undefined;
 }
 
-/** The row states in which a repository DOES NOT EXIST on the host yet. */
+/** The row states in which a repository DOES NOT EXIST on the host yet. `released` is not
+ *  one: that repository existed and is archived, so it is `excluded`, not awaited. */
 const UNESTABLISHED_STATES = new Set(['proposed', 'creating', 'failed']);
 
 export function classifyRepoDelivery(
@@ -178,7 +179,9 @@ export function classifyRepoDelivery(
     // request could exist at all. Asking about merges for a repository that has
     // not been created is asking the wrong question, however the answer comes
     // out.
-    if (establishState === 'skipped')
+    // A `released` repository is archived and can never be established again, so it abstains
+    // like a skipped one: holding the gate on it would be a hold nothing can lift.
+    if (establishState === 'skipped' || establishState === 'released')
       return { repo, role, state: 'excluded' as const, primary: i === 0 };
     if (establishState !== undefined && UNESTABLISHED_STATES.has(establishState)) {
       return { repo, role, state: 'unestablished' as const, primary: i === 0 };
