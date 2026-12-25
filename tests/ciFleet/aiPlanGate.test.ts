@@ -11,6 +11,7 @@ import {
   AI_PLAN_REQUIRED_ADMISSION_DETAIL,
   PLAN_UNKNOWN_ADMISSION_DETAIL,
 } from '@/lib/services/aiPlanGateService';
+import { BUILD_DIRECTLY_LIMITS } from '@/lib/hosting/buildDirectlyLimits';
 import { ciRunnerAdmissionService } from '@/lib/services/ciRunnerAdmissionService';
 import { fleetCeilingService } from '@/lib/services/fleetCeilingService';
 import { MOTIR_RUNNER_LABEL } from '@/lib/ciFleet/config';
@@ -323,14 +324,15 @@ describe('CI admission — plan before pool', () => {
 });
 
 describe('a shared-pool reservation (hosted-agent runs) — plan before pool', () => {
-  function reserve(fx: Fixture) {
+  function reserve(fx: Fixture, ref = 'run-1', directBuild?: boolean) {
     return fleetCeilingService.reserve(
       {
         workload: 'hosted_agent',
-        ref: 'run-1',
+        ref,
         organizationId: fx.organizationId,
         workspaceId: fx.workspaceId,
         ttlSeconds: 600,
+        directBuild,
       },
       NOW,
     );
@@ -362,5 +364,41 @@ describe('a shared-pool reservation (hosted-agent runs) — plan before pool', (
     stubMotirAi({ status: 'active' });
 
     expect(await reserve(fx)).toMatchObject({ outcome: 'reserved' });
+  });
+
+  // MOTIR-13411 — a build a free account launches runs its generator on the fleet.
+  describe('the generator of an app built directly', () => {
+    const { liveAppCap } = BUILD_DIRECTLY_LIMITS.free;
+
+    it.each([
+      ['no paid plan', { status: null }],
+      ['an unreadable plan', { subscriptionHttp: 500 }],
+    ])('is admitted with %s, up to the free row’s live-app cap at once', async (_n, answer) => {
+      const fx = await seedTenant();
+      stubMotirAi(answer);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      for (let i = 0; i < liveAppCap; i += 1) {
+        expect(await reserve(fx, `build-${i}`, true)).toMatchObject({
+          outcome: 'reserved',
+          pool: liveAppCap,
+        });
+      }
+      expect(await reserve(fx, 'one-more', true)).toMatchObject({
+        outcome: 'deferred',
+        reason: 'plan_cap',
+      });
+      expect(await adminDb.fleetInFlightSlot.count()).toBe(liveAppCap);
+    });
+
+    it('is held to its plan’s own figure for a paid org', async () => {
+      const fx = await seedTenant();
+      stubMotirAi({ status: 'active' });
+
+      const ordinary = await reserve(fx);
+      const build = await reserve(fx, 'build-1', true);
+      expect(build.outcome).toBe('reserved');
+      expect((build as { pool?: unknown }).pool).toBe((ordinary as { pool?: unknown }).pool);
+    });
   });
 });

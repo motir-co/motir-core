@@ -57,6 +57,7 @@ import { hostAccountStateService } from '@/lib/services/hostAccountStateService'
 import { hostingTenantAccountService } from '@/lib/services/hostingTenantAccountService';
 import { tenantAccountHandoverService } from '@/lib/services/tenantAccountHandoverService';
 import { hostedApplicationExportService } from '@/lib/services/hostedApplicationExportService';
+import { directBuildExpirySweepService } from '@/lib/services/directBuildExpirySweepService';
 import { hostedApplicationHandoverService } from '@/lib/services/hostedApplicationHandoverService';
 import { hostedApplicationGraceNotifier } from '@/lib/services/hostedApplicationGraceNotifier';
 import { productionHealthService } from '@/lib/services/productionHealthService';
@@ -180,6 +181,7 @@ export const jobServices = {
   hostedApplicationExport: hostedApplicationExportService,
   // The stop at the end of a grace window (MOTIR-12135).
   hostedApplicationHandover: hostedApplicationHandoverService,
+  directBuildExpirySweep: directBuildExpirySweepService,
   // The grace-window notices and their reminders (MOTIR-12136).
   hostedApplicationGraceNotifier,
   // A live app's health and crashes (Story MOTIR-9799 · MOTIR-12106).

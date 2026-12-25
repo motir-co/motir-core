@@ -565,7 +565,7 @@ describe('Fixing — a standing Request changes', () => {
     return { item, headRef: heads[number]! };
   }
 
-  it('at In Review: Fixing while CI runs, at the reviewed head and after a push that moves it', async () => {
+  it('sent back at In Review: Fixing while CI runs, at the reviewed head and after a push that moves it', async () => {
     const s = await makeScenario('fixing-review@example.com');
     const { item, headRef } = await sentBack(s, 221);
 
@@ -579,15 +579,16 @@ describe('Fixing — a standing Request changes', () => {
 
     const seen = await whereIs(s, item.id);
     expect(seen.tabs).toEqual(['to-fix']);
+    // The running check took the card out of In Review (MOTIR-13431), so the claim refuses it
+    // as CI running, as it does any card at Implemented.
     expect(seen.fixRow).toMatchObject({
-      status: 'in_review',
+      status: 'implemented',
       fixReason: 'changes_requested',
       fixDetail: { fixing: true, gate: 'pull_request_approval' },
     });
-    // At In Review the claim refuses `not_failing`, never `ci_running`.
     expect(await repairClaim(s, item.identifier)).toMatchObject({
       outcome: 'not_repairable',
-      reason: 'not_failing',
+      reason: 'ci_running',
     });
   });
 
@@ -703,7 +704,7 @@ describe('Fixing — a review AGENT sent it back (Bug MOTIR-10733)', () => {
 
       await check(s, number, 'sha-b', 'vitest', null);
       expect(await stored(item.id), 'the running check brings it back').toMatchObject({
-        status: 'in_review',
+        status: 'implemented',
         fixReason: 'changes_requested',
         fixing: true,
         raisedHeads: { [await prId(s, number)]: 'sha-a' },

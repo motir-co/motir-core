@@ -69,9 +69,7 @@ export interface SubdomainReleaseDto {
 // name stops answering at once, so a retired hostname is the same 404 as one
 // that never existed. A workspace host no longer lists projects either — the
 // address decision (MOTIR-9790) moves them to `motir.co/p/<identifier>` and
-// gives the bare workspace host to the workspace's default application. No
-// application record exists yet, so every live workspace host answers
-// `no_application`; the `application` outcome is owed with that record.
+// gives the bare workspace host to the workspace's default application.
 
 /** A live host with no application to serve yet. */
 export interface PublicHostNoApplicationDto {
@@ -109,12 +107,29 @@ export interface PublicHostMembersOnlyApplicationDto {
 }
 
 /**
- * What a `Host` answers. The `project` outcome is retired (ADR MOTIR-9521 §1:
+ * A host naming an app Motir took down at its expiry (MOTIR-8365 · MOTIR-13398).
+ * It carries no application and no upstream: there is nothing left to forward to.
+ */
+export interface PublicHostExpiredApplicationDto {
+  readonly kind: 'expired_application';
+  readonly workspace: { readonly name: string };
+  /**
+   * How long the app was kept: whole hours between the build's claim and its
+   * expiry, rounded down and never below 1.
+   */
+  readonly keptForHours: number;
+  /** Motir's own page for this address, where the edge sends the visitor. */
+  readonly pageUrl: string;
+}
+
+/**
+ * What a `Host` answers, total over the outcomes. The `project` outcome is retired (ADR MOTIR-9521 §1:
  * a customer domain serves an application, never a project).
  */
 export type PublicHostResolutionDto =
   | PublicHostApplicationDto
   | PublicHostMembersOnlyApplicationDto
+  | PublicHostExpiredApplicationDto
   | PublicHostNoApplicationDto;
 
 /**

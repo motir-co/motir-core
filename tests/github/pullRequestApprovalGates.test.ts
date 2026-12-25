@@ -319,13 +319,13 @@ describe('RAISE — one awaiting gate per card, on the run target, when its whol
 });
 
 describe('WITHDRAW — superseded when the set the gate asked about changes', () => {
-  it('a NEW COMMIT supersedes the gate while the card stays in review; the next green raises a fresh one on the new head', async () => {
+  it('a NEW COMMIT supersedes the gate and takes the card out of review; the next green returns it with a fresh one on the new head', async () => {
     const { item } = await reviewedWithGate('pa-push@example.com');
 
     await ci({ conclusion: null, status: 'in_progress', headSha: 'sha-a2', number: 11 });
     expect(await awaiting(item.id)).toEqual([]);
     expect((await approvalGates(item.id)).map((g) => g.state)).toEqual(['superseded']);
-    expect(await statusOf(item.id)).toBe('in_review');
+    expect(await statusOf(item.id)).toBe('implemented');
 
     await ci({ conclusion: 'success', headSha: 'sha-a2', number: 11 });
     expect(await statusOf(item.id)).toBe('in_review');
@@ -334,7 +334,7 @@ describe('WITHDRAW — superseded when the set the gate asked about changes', ()
     ]);
   });
 
-  it('a `synchronize` delivery supersedes the gate', async () => {
+  it('a `synchronize` delivery supersedes the gate and moves the card to Implemented', async () => {
     const { item } = await reviewedWithGate('pa-sync@example.com');
 
     await githubWebhookService.handleEvent(
@@ -345,6 +345,7 @@ describe('WITHDRAW — superseded when the set the gate asked about changes', ()
     );
 
     expect(await awaiting(item.id)).toEqual([]);
+    expect(await statusOf(item.id)).toBe('implemented');
   });
 
   it('a late check row for the SAME head withdraws nothing', async () => {
@@ -401,7 +402,7 @@ describe('WITHDRAW — superseded when the set the gate asked about changes', ()
     expect(await awaiting(item.id)).toEqual([]);
 
     await mergeOnGitHub(11, item.identifier);
-    expect(await statusOf(item.id)).toBe('in_review');
+    expect(await statusOf(item.id)).toBe('implemented');
     expect(await awaiting(item.id)).toEqual([]);
 
     await ci({ conclusion: 'success', headSha: 'sha-b2', number: 12 });

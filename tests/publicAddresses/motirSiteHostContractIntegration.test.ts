@@ -485,6 +485,83 @@ describe('every host that is not a live tenant address answers the one 404', () 
 
 // ── The customer-domain arm, unchanged ──────────────────────────────────────
 
+describe('an expired app, read through the workspace-only policy on build_record (MOTIR-13398)', () => {
+  async function takeDown(w: World, expiredAt: Date | null) {
+    const app = await adminDb.hostedApplication.update({
+      where: { id: w.applicationId! },
+      data: { state: 'handed_over', currentReleaseId: null, productionAppName: null },
+    });
+    const choice = await adminDb.onboardingChoice.create({
+      data: {
+        workspaceId: w.workspaceId,
+        userId: w.ownerId,
+        ideaText: 'A shop for our members',
+        choice: 'build_directly',
+      },
+    });
+    const claimedAt = new Date(Date.now() - 31 * DAY);
+    await adminDb.buildRecord.create({
+      data: {
+        choiceId: choice.id,
+        workspaceId: w.workspaceId,
+        projectId: w.projectId,
+        repositoryId: app.projectRepositoryId,
+        userId: w.ownerId,
+        outcome: 'launched',
+        claimedAt,
+        expiresAt: new Date(claimedAt.getTime() + 30 * DAY),
+        expiredAt,
+      },
+    });
+  }
+
+  const expiredAnswer = (host: string) => ({
+    kind: 'expired_application',
+    workspace: { name: 'Acme' },
+    keptForHours: 720,
+    pageUrl: `http://localhost:3000/expired?host=${host}`,
+  });
+
+  it('every arm answers expired_application, and the target is never asked', async () => {
+    const w = await seedWorld({ access: 'public' });
+    await takeDown(w, new Date());
+    await adminDb.publicAddress.create({
+      data: {
+        workspaceId: w.workspaceId,
+        applicationId: w.applicationId,
+        hostname: 'shop.acme.test',
+        kind: 'custom_domain',
+        status: 'issued',
+        verificationToken: 'motir-verify-shop',
+      },
+    });
+    const before = callsMade();
+    for (const host of [`shop--acme.${BASE}`, `acme.${BASE}`, 'shop.acme.test']) {
+      for (const options of [ANON, EDGE]) {
+        expect(await publicAddressesService.resolveHost(host, options), host).toEqual(
+          expiredAnswer(host),
+        );
+      }
+      const res = await viaRoute(host, true);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual(expiredAnswer(host));
+    }
+    expect(callsMade()).toBe(before);
+    // The proof that the binding is what admits the read: the row is there, and unbound it
+    // is not seen.
+    expect(await adminDb.buildRecord.count()).toBe(1);
+    expect(await db.buildRecord.findMany()).toEqual([]);
+  });
+
+  it('handed over with a record not marked expired answers no_application', async () => {
+    const w = await seedWorld({ access: 'public' });
+    await takeDown(w, null);
+    expect(await publicAddressesService.resolveHost(`shop--acme.${BASE}`, EDGE)).toEqual(
+      noApplicationAnswer,
+    );
+  });
+});
+
 describe('a customer domain answers as it did before the motir.site arm', () => {
   const domain = 'roadmap.acme.test';
 

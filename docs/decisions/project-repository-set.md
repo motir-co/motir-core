@@ -817,7 +817,7 @@ decision in its body and was authored `ready` regardless — is logged as **MOTI
 **4.1 · The per-row lifecycle:**
 
 ```
-proposed ──create──▶ creating ──▶ created
+proposed ──create──▶ creating ──▶ created ──release──▶ released
    │                    │
    │                    └──error──▶ failed ──retry──▶ creating
    │                                   │
@@ -826,7 +826,10 @@ proposed ──create──▶ creating ──▶ created
    └──skip──▶ skipped ◀────────────────┘
 ```
 
-`created`, `connected` and `skipped` are settled states. **`failed` is resumable, not
+`connected`, `skipped` and `released` are settled states. `created` is not: its one move is
+its **release**, when Motir takes down an app whose time is up and archives the repository it
+had created (amended 2026-12-24, MOTIR-13392). A released row is not established and no other
+state reaches `released`. **`failed` is resumable, not
 terminal**: a failed row can be retried, switched to connect-existing, or skipped, at any
 later visit to the step.
 

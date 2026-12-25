@@ -7,6 +7,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { useState } from 'react';
+import { hydrateRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { NextIntlClientProvider } from 'next-intl';
+import enMessages from '@/messages/en.json';
 import { renderWithIntl } from '../helpers/renderWithIntl';
 import type { IdlePolicyDto } from '@/lib/dto/idlePolicy';
 import type { ProductionUsageDto, ProductionUsageUnitDto } from '@/lib/dto/productionUsage';
@@ -410,6 +414,42 @@ describe('Usage this period', () => {
     vi.setSystemTime(new Date('2026-11-01T09:00:00Z'));
     renderUsage({ kind: 'ready', usage: usage() });
     expect(screen.getByTestId('production-usage-period').textContent).toBe('Nov 1, 2026');
+  });
+
+  // MOTIR-13461: Node writes the range's dash between thin spaces, Chromium between
+  // plain ones, and React threw the whole panel's server HTML away over it (#418).
+  it('hydrates when the browser spells the period differently from the server', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    const ui = (
+      <NextIntlClientProvider locale="en" messages={enMessages} now={NOW} timeZone="UTC">
+        <ProductionUsage
+          view={{ kind: 'ready', usage: usage() }}
+          isAdministrator
+          onRetry={() => {}}
+        />
+      </NextIntlClientProvider>
+    );
+    const range = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatRange');
+    range.mockReturnValue('Nov 1\u2009–\u200922, 2026');
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(ui);
+    document.body.appendChild(container);
+    range.mockReturnValue('Nov 1 – 22, 2026');
+
+    const onRecoverableError = vi.fn();
+    let root: Root;
+    await act(async () => {
+      root = hydrateRoot(container, ui, { onRecoverableError });
+    });
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(range).toHaveBeenCalledTimes(2);
+    expect(within(container).getByTestId('production-usage-period').textContent).toMatch(
+      /^Nov 1\s–\s22, 2026$/,
+    );
+    range.mockRestore();
+    act(() => root.unmount());
+    container.remove();
   });
 
   it('says nothing is used yet when there are no rows', () => {

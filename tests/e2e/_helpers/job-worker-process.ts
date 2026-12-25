@@ -406,6 +406,35 @@ export function githubTakeoverSeamEnv(): Record<string, string> {
 }
 
 /**
+ * THE EXPIRY SWEEP'S TWO OUTBOUND CALLS, ANSWERED IN THE WORKER (Story MOTIR-8365 ·
+ * MOTIR-13400). `system.direct-build-expiry-sweep` runs here and, for each expired app,
+ * revokes its gateway key and archives its GitHub repository. The app-keys seam keeps its
+ * ledger and journal in files, so this copy and the webServer's are one gateway; the archive
+ * seam (`lib/test-github-archive-mock.ts`) is stateless. The bearer the gateway checks
+ * travels with them.
+ *
+ * Opt-in (`E2E_JOB_WORKER_EXPIRY_SWEEP_SEAM=1`, set by `playwright.acceptance.config.ts`).
+ */
+export function expirySweepSeamEnv(): Record<string, string> {
+  if (process.env['E2E_JOB_WORKER_EXPIRY_SWEEP_SEAM'] !== '1') return {};
+  const mirrored = [
+    'MOTIR_GATEWAY_URL',
+    'MOTIR_APP_KEY_MINT_SECRET',
+    'MOTIR_APP_KEYS_CONTROL_PATH',
+    'MOTIR_APP_KEYS_JOURNAL_PATH',
+    'MOTIR_GITHUB_ARCHIVE_JOURNAL_PATH',
+  ] as const;
+  return {
+    E2E_TEST_APP_KEYS: '1',
+    E2E_TEST_GITHUB_ARCHIVE: '1',
+    ...Object.fromEntries(
+      mirrored.flatMap((name) => (process.env[name] ? [[name, process.env[name]!]] : [])),
+    ),
+    GITHUB_FALLBACK_ORG: E2E_PROVISIONING_ORG,
+  };
+}
+
+/**
  * THE SCIP UPLOAD-CREDENTIAL SEAM, MIRRORED INTO THE WORKER (Story MOTIR-12262 ·
  * MOTIR-12345). Two of this worker's jobs reach motir-ai's upload-credential
  * routes: the hourly maintenance mints and installs a Motir-hosted repository's
@@ -670,6 +699,8 @@ export async function startJobWorker(): Promise<void> {
       ...githubTakeoverSeamEnv(),
       // motir-ai's SCIP upload-credential routes — see `scipUploadSeamEnv`.
       ...scipUploadSeamEnv(),
+      // The expiry sweep's gateway revoke and repository archive — see `expirySweepSeamEnv`.
+      ...expirySweepSeamEnv(),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -807,6 +838,8 @@ export async function startSpecJobWorker(routingFile: string): Promise<Date> {
       ...githubTakeoverSeamEnv(),
       // motir-ai's SCIP upload-credential routes — see `scipUploadSeamEnv`.
       ...scipUploadSeamEnv(),
+      // The expiry sweep's gateway revoke and repository archive — see `expirySweepSeamEnv`.
+      ...expirySweepSeamEnv(),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

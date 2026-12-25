@@ -386,9 +386,11 @@ describe('§2 seam 5 — withdrawn by a push', () => {
       'superseded',
     );
     expect(await awaitingApproval(item.id)).toEqual([]);
-    expect(await statusOf(item.id)).toBe('in_review');
+    // The new head is not green yet, so the card is not waiting on a person (MOTIR-13431).
+    expect(await statusOf(item.id)).toBe('implemented');
 
     await ci('success', 'sha-a2', 11);
+    expect(await statusOf(item.id)).toBe('in_review');
     const [fresh] = await awaitingApproval(item.id);
     expect(fresh?.subjectVersion).toBe('moooon/acme#11@sha-a2,moooon/acme#12@sha-b');
   });
@@ -445,7 +447,7 @@ describe('§3 races', () => {
       expect(press.reason).toBeInstanceOf(ApprovalGateSupersededError);
       expect(row.state).toBe('superseded');
       expect(row.decidedById).toBeNull();
-      expect(await statusOf(item.id)).toBe('in_review');
+      expect(await statusOf(item.id)).toBe('implemented');
     }
     // Never both: no approval gate row reads decided AND withdrawn, and nothing new awaits.
     expect(await awaitingApproval(item.id)).toEqual([]);

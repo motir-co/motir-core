@@ -846,7 +846,8 @@ describe('a push that produced no CI is not green at its old commit (MOTIR-7005)
 
     // Mergeable, but nothing has reported at B: the push withdrew the question @A and
     // nothing asks again — the sweep's gate repair used to re-raise it @A, green-at-A.
-    // (The card's own column waits for B's CI to move it; a push alone never has.)
+    // The push took the card out of In Review as well (MOTIR-13431), and it waits there.
+    expect(await statusOf(card.id)).toBe('implemented');
     expect(await awaitingGates(card.id)).toEqual([]);
     expect(mergeCandidateHead(await candidateRow(CORE))).toBeNull();
 

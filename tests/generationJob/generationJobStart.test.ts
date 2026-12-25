@@ -192,6 +192,7 @@ describe('a started job', () => {
     expect(joined).not.toContain(WRITE_TOKEN);
     expect(joined).not.toMatch(/extension-points|Allowed|Off limits|\.prisma|pack:/i);
     expect(boot!.request).toMatchObject({
+      directBuild: true,
       dispatchRunId: null,
       repoFullName: 'acme/app',
       runId: generationJobId,

@@ -345,6 +345,15 @@ async function applicationOf(repo: ProductionRepo) {
   });
 }
 
+/** Wait for the worker to record an application's grace notice. The takeover only
+ *  enqueues it, and the Production page reads it once, on the server, so a page
+ *  opened before the record exists never shows the banner. */
+async function graceNoticeRecorded(applicationId: string, kind: 'transferred'): Promise<void> {
+  await expect
+    .poll(() => adminDb.hostedApplicationNotice.count({ where: { applicationId, kind } }), WORKER)
+    .toBe(1);
+}
+
 /** The edge's own read of a motir.site address: is any application still on it? */
 async function answeringOn(address: string): Promise<boolean> {
   const app = await adminDb.hostedApplication.findFirst({
@@ -636,6 +645,7 @@ test('an administrator hands over AWS hosting with its apps running, and a Fly a
       expect(app.state).toBe('grace');
       expect(app.stopsAt!.getTime() - row.takeoverTransferredAt!.getTime()).toBe(30 * DAY_MS);
 
+      await graceNoticeRecorded(flyApp.id, 'transferred');
       await openProduction(page, seed.fly);
       await expect(panel(page).getByTestId('production-grace-banner')).toBeVisible();
       const grace = panel(page).getByTestId('production-grace-panel');
