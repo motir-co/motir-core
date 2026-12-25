@@ -82,6 +82,10 @@ describe('releaseTriggerLabel', () => {
     expect(
       releaseTriggerLabel({ cause: 'idle_policy', ref: null, restoredBy: null, ...UNNAMED }),
     ).toEqual({ kind: 'redeploy', labelKey: 'trigger.idlePolicy', values: {} });
+    // MOTIR-13487: Motir putting a directly built app online.
+    expect(
+      releaseTriggerLabel({ cause: 'direct_build', ref: null, restoredBy: null, ...UNNAMED }),
+    ).toEqual({ kind: 'direct_build', labelKey: 'trigger.directBuild', values: {} });
     expect(
       releaseTriggerLabel({ cause: 'ref', ref: 'v1.4.0', restoredBy: null, ...UNNAMED }),
     ).toEqual({

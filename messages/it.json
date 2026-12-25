@@ -4827,7 +4827,8 @@
         "rollbackUnnamed": "Ripristinato con rollback",
         "ref": "Deploy di {ref} · {name}",
         "refUnnamed": "Deploy di {ref}",
-        "idlePolicy": "Nuovo deploy · comportamento in inattività modificato"
+        "idlePolicy": "Nuovo deploy · comportamento in inattività modificato",
+        "directBuild": "Costruita da Motir"
       },
       "address": {
         "newTab": "(si apre in una nuova finestra)",
@@ -20003,6 +20004,14 @@
       "title": "Non è stato possibile caricare questa pagina",
       "body": "Non è stato modificato nulla. Riprova tra un momento.",
       "retry": "Riprova"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "Non è stato possibile preparare il codice dell’app per l’esecuzione.",
+        "releaseFailed": "Non è stato possibile avviare la nuova versione.",
+        "releaseInProgress": "Un’altra versione di questa app stava già andando online.",
+        "unknown": "Qualcosa è andato storto dal lato di Motir."
+      }
     }
   },
   "expiredApp": {

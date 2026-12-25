@@ -4827,7 +4827,8 @@
         "rollbackUnnamed": "由回滚恢复",
         "ref": "部署 {ref} · {name}",
         "refUnnamed": "部署 {ref}",
-        "idlePolicy": "重新部署 · 空闲策略已更改"
+        "idlePolicy": "重新部署 · 空闲策略已更改",
+        "directBuild": "由 Motir 构建"
       },
       "address": {
         "newTab": "（在新标签页中打开）",
@@ -19994,6 +19995,14 @@
       "title": "无法加载此页面",
       "body": "没有任何改动。请稍后再试。",
       "retry": "重试"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "无法将应用代码打包为可运行的版本。",
+        "releaseFailed": "新版本无法启动。",
+        "releaseInProgress": "此应用的另一个版本已在上线过程中。",
+        "unknown": "Motir 这边出了点问题。"
+      }
     }
   },
   "expiredApp": {

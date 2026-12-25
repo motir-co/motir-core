@@ -1,6 +1,14 @@
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Activity, CircleAlert, GitMerge, RefreshCw, Rocket, RotateCcw } from 'lucide-react';
+import {
+  Activity,
+  CircleAlert,
+  GitMerge,
+  Hammer,
+  RefreshCw,
+  Rocket,
+  RotateCcw,
+} from 'lucide-react';
 import { Pill } from '@/components/ui/Pill';
 import { Spinner } from '@/components/ui/Spinner';
 import type { HostedReleaseDto } from '@/lib/dto/hostedApplications';
@@ -32,6 +40,7 @@ const TRIGGER_GLYPH: Record<ReleaseTriggerKind, ReactNode> = {
   redeploy: <RefreshCw className="size-3.5" aria-hidden />,
   rollback: <RotateCcw className="size-3.5" aria-hidden />,
   ref: <Rocket className="size-3.5" aria-hidden />,
+  direct_build: <Hammer className="size-3.5" aria-hidden />,
 };
 
 /** The state pill: its own tone and word, and a glyph wherever the hue is a

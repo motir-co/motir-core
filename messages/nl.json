@@ -4827,7 +4827,8 @@
         "rollbackUnnamed": "Hersteld door terugdraaien",
         "ref": "Deploy van {ref} · {name}",
         "refUnnamed": "Deploy van {ref}",
-        "idlePolicy": "Opnieuw gedeployd · gedrag bij inactiviteit gewijzigd"
+        "idlePolicy": "Opnieuw gedeployd · gedrag bij inactiviteit gewijzigd",
+        "directBuild": "Gebouwd door Motir"
       },
       "address": {
         "newTab": "(opent in een nieuw tabblad)",
@@ -20003,6 +20004,14 @@
       "title": "We konden deze pagina niet laden",
       "body": "Er is niets gewijzigd. Probeer het zo opnieuw.",
       "retry": "Opnieuw proberen"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "De code van de app kon niet worden verpakt om te draaien.",
+        "releaseFailed": "De nieuwe versie kon niet worden gestart.",
+        "releaseInProgress": "Een andere versie van deze app ging al online.",
+        "unknown": "Er ging iets mis aan de kant van Motir."
+      }
     }
   },
   "expiredApp": {

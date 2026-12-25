@@ -4827,7 +4827,8 @@
         "rollbackUnnamed": "Restaurada por reversión",
         "ref": "Despliegue de {ref} · {name}",
         "refUnnamed": "Despliegue de {ref}",
-        "idlePolicy": "Redespliegue · cambió el comportamiento en reposo"
+        "idlePolicy": "Redespliegue · cambió el comportamiento en reposo",
+        "directBuild": "Construido por Motir"
       },
       "address": {
         "newTab": "(se abre en una pestaña nueva)",
@@ -20003,6 +20004,14 @@
       "title": "No pudimos cargar esta página",
       "body": "No se cambió nada. Vuelve a intentarlo en un momento.",
       "retry": "Reintentar"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "No se pudo empaquetar el código de la aplicación para ejecutarla.",
+        "releaseFailed": "No se pudo iniciar la nueva versión.",
+        "releaseInProgress": "Otra versión de esta aplicación ya se estaba publicando.",
+        "unknown": "Algo salió mal por parte de Motir."
+      }
     }
   },
   "expiredApp": {

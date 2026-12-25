@@ -42,3 +42,9 @@ export function directBuildImage(): string {
   }
   return image;
 }
+
+/** One commit's image in the app's production push namespace. `imageRepository` is
+ *  the namespace with its registry host, as the hosting port answers it. */
+export function directBuildArtifactRef(imageRepository: string, commitSha: string): string {
+  return `${imageRepository}:${commitSha}`;
+}

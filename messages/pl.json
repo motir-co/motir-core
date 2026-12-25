@@ -4827,7 +4827,8 @@
         "rollbackUnnamed": "Przywrócone przez wycofanie",
         "ref": "Wdrożenie {ref} · {name}",
         "refUnnamed": "Wdrożenie {ref}",
-        "idlePolicy": "Ponowne wdrożenie · zmieniono zachowanie przy bezczynności"
+        "idlePolicy": "Ponowne wdrożenie · zmieniono zachowanie przy bezczynności",
+        "directBuild": "Zbudowane przez Motir"
       },
       "address": {
         "newTab": "(otwiera się w nowej karcie)",
@@ -20003,6 +20004,14 @@
       "title": "Nie udało się wczytać tej strony",
       "body": "Nic nie zostało zmienione. Spróbuj ponownie za chwilę.",
       "retry": "Spróbuj ponownie"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "Nie udało się przygotować kodu aplikacji do uruchomienia.",
+        "releaseFailed": "Nie udało się uruchomić nowej wersji.",
+        "releaseInProgress": "Inna wersja tej aplikacji była już publikowana.",
+        "unknown": "Coś poszło nie tak po stronie Motir."
+      }
     }
   },
   "expiredApp": {

@@ -4827,7 +4827,8 @@
         "rollbackUnnamed": "Restored by rollback",
         "ref": "Deploy of {ref} · {name}",
         "refUnnamed": "Deploy of {ref}",
-        "idlePolicy": "Redeploy · idle policy changed"
+        "idlePolicy": "Redeploy · idle policy changed",
+        "directBuild": "Built by Motir"
       },
       "address": {
         "newTab": "(opens in a new tab)",
@@ -20000,6 +20001,14 @@
       "title": "We couldn't load this page",
       "body": "Nothing was changed. Try again in a moment.",
       "retry": "Try again"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "The app's code could not be packaged to run.",
+        "releaseFailed": "The new version could not be started.",
+        "releaseInProgress": "Another version of this app was already going online.",
+        "unknown": "Something went wrong on Motir's side."
+      }
     }
   },
   "expiredApp": {

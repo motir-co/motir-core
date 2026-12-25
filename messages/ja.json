@@ -4827,7 +4827,8 @@
         "rollbackUnnamed": "ロールバックで復元",
         "ref": "{ref} のデプロイ · {name}",
         "refUnnamed": "{ref} のデプロイ",
-        "idlePolicy": "再デプロイ · アイドル時の動作の変更"
+        "idlePolicy": "再デプロイ · アイドル時の動作の変更",
+        "directBuild": "Motirによる構築"
       },
       "address": {
         "newTab": "(新しいタブで開きます)",
@@ -20000,6 +20001,14 @@
       "title": "このページを読み込めませんでした",
       "body": "何も変更されていません。しばらくしてからもう一度お試しください。",
       "retry": "再試行"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "アプリのコードを実行できる形にまとめられませんでした。",
+        "releaseFailed": "新しいバージョンを起動できませんでした。",
+        "releaseInProgress": "このアプリの別のバージョンがすでに公開処理中でした。",
+        "unknown": "Motir側で問題が発生しました。"
+      }
     }
   },
   "expiredApp": {

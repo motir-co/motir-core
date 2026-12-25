@@ -4827,7 +4827,8 @@
         "rollbackUnnamed": "Durch Rollback wiederhergestellt",
         "ref": "Deployment von {ref} · {name}",
         "refUnnamed": "Deployment von {ref}",
-        "idlePolicy": "Erneutes Deployment · Leerlaufverhalten geändert"
+        "idlePolicy": "Erneutes Deployment · Leerlaufverhalten geändert",
+        "directBuild": "Von Motir gebaut"
       },
       "address": {
         "newTab": "(öffnet in einem neuen Tab)",
@@ -20003,6 +20004,14 @@
       "title": "Diese Seite konnte nicht geladen werden",
       "body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.",
       "retry": "Erneut versuchen"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "Der Code der App konnte nicht für den Betrieb verpackt werden.",
+        "releaseFailed": "Die neue Version konnte nicht gestartet werden.",
+        "releaseInProgress": "Eine andere Version dieser App ging bereits online.",
+        "unknown": "Auf der Seite von Motir ist etwas schiefgelaufen."
+      }
     }
   },
   "expiredApp": {

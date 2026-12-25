@@ -23,6 +23,7 @@ import {
   DIRECT_BUILD_EXIT,
   DIRECT_BUILD_SLOT_TTL_SECONDS,
   DIRECT_BUILD_TIMEOUT_SECONDS,
+  directBuildArtifactRef,
   directBuildImage,
 } from '@/lib/hosting/directBuildImage';
 import { DirectBuildImageFailedError, type DirectBuildImageStage } from '@/lib/hosting/errors';
@@ -247,7 +248,7 @@ async function boot(plan: Plan): Promise<ContainerHandle> {
       dockerVolumeGb: DOCKER_VOLUME_GB,
       env: {
         SOURCE_URL: sourceUrl,
-        IMAGE_REF: `${plan.imageRepository}:${input.commitSha}`,
+        IMAGE_REF: directBuildArtifactRef(plan.imageRepository, input.commitSha),
         REGISTRY: login.registry,
         REGISTRY_USERNAME: login.username,
         REGISTRY_PASSWORD: login.password,
@@ -408,5 +409,5 @@ export async function buildAndPushImage(
   if (!digest) {
     throw new DirectBuildImageFailedError('push', 'the registry holds no image at the tag');
   }
-  return { ref: `${plan.imageRepository}:${input.commitSha}`, digest };
+  return { ref: directBuildArtifactRef(plan.imageRepository, input.commitSha), digest };
 }

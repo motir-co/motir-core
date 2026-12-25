@@ -13480,6 +13480,8 @@ enum HostedReleaseCause {
   /// The serving release's own commit and image, redeployed with a new idle
   /// policy (MOTIR-12107).
   idle_policy
+  /// Motir putting a commit of a directly built app online (MOTIR-13487).
+  direct_build
 
   @@map("hosted_release_cause")
 }
