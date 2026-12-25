@@ -1,12 +1,13 @@
 import { isEnforced, type PermissionKey } from '@/lib/permissions/catalog';
-import { ROLE_GATED_PERMISSIONS } from '@/lib/permissions/builtinRoles';
+import { MANAGER_ONLY_PERMISSIONS, ROLE_GATED_PERMISSIONS } from '@/lib/permissions/builtinRoles';
 
-// What ANY role may hold — a workspace built-in's set, or a custom role's
+// What a CUSTOM role may hold
 // (Story MOTIR-2257, moved here by Story MOTIR-6168 · MOTIR-6466 when the
 // project roles service that housed it was deleted with the project Roles pages).
 
 /**
- * The set a role may draw from: role-gated AND `enforced`.
+ * The set a custom role may draw from: role-gated, `enforced`, and not a
+ * Manager's alone (`MANAGER_ONLY_PERMISSIONS`, MOTIR-13483).
  *
  * ⚠️ DERIVED FROM THE CONSTANTS, never a literal list. The `enforcement` marker
  * exists precisely so a key no gate consults can never become a switch that
@@ -24,5 +25,7 @@ export function grantablePermissionKeys(
   roleGated: readonly PermissionKey[] = ROLE_GATED_PERMISSIONS,
   enforced: (key: PermissionKey) => boolean = isEnforced,
 ): ReadonlySet<PermissionKey> {
-  return new Set(roleGated.filter((key) => enforced(key)));
+  return new Set(
+    roleGated.filter((key) => enforced(key) && !MANAGER_ONLY_PERMISSIONS.includes(key)),
+  );
 }

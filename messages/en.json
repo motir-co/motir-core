@@ -480,7 +480,8 @@
       "repository": "Repositories",
       "integration": "Integrations",
       "import": "Import",
-      "ai": "AI planning"
+      "ai": "AI planning",
+      "app": "Directly built apps"
     },
     "project_administer": {
       "label": "Administer project",
@@ -489,6 +490,10 @@
     "project_browse": {
       "label": "View project",
       "description": "Open the project and read its work items, boards, backlog and reports."
+    },
+    "project_create": {
+      "label": "Create projects",
+      "description": "Create a project in the workspace. Only a Manager can hold this."
     },
     "work_item_edit": {
       "label": "Edit work items",
@@ -653,6 +658,10 @@
     "ai_decide_plan": {
       "label": "Approve or decline AI plans",
       "description": "Turn a plan’s proposals into real work items, or end the plan without creating any."
+    },
+    "app_deploy": {
+      "label": "Put apps online",
+      "description": "Put a directly built app, or a finished change to one, online on motir.site."
     },
     "lesson_view": {
       "label": "View the lesson library",

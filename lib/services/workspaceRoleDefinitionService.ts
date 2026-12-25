@@ -212,7 +212,11 @@ export const workspaceRoleDefinitionService = {
     const base = asBase(input.basedOn);
     const permissions =
       input.permissions === undefined
-        ? normalizePermissions([...WORKSPACE_ROLE_PERMISSIONS[base]])
+        ? normalizePermissions(
+            [...WORKSPACE_ROLE_PERMISSIONS[base]].filter((key) =>
+              grantablePermissionKeys().has(key),
+            ),
+          )
         : normalizePermissions(input.permissions);
 
     return withWorkspaceContext(

@@ -6,6 +6,7 @@ import type {
 import { withImpliedPermissions, type PermissionKey } from '@/lib/permissions/catalog';
 import {
   PUBLIC_PROJECT_PERMISSIONS,
+  isCustomRoleHoldable,
   ROLE_GATED_PERMISSIONS,
   WORKSPACE_ROLE_PERMISSIONS,
 } from '@/lib/permissions/builtinRoles';
@@ -168,17 +169,20 @@ export const CLOSING_READ_SET: ReadonlySet<PermissionKey> = new Set<PermissionKe
 );
 
 /**
- * `ROLE_GATED_PERMISSIONS` as a Set, built once — the membership test
- * {@link customRoleBase} runs per stored key.
+ * The keys a custom role may hold as a Set, built once — the membership test
+ * {@link customRoleBase} runs per stored key. A Manager-only key is left out
+ * (MOTIR-13483), so one already stored on a role grants nothing.
  */
-const ROLE_GATED_SET: ReadonlySet<string> = new Set<string>(ROLE_GATED_PERMISSIONS);
+const CUSTOM_ROLE_SET: ReadonlySet<string> = new Set<string>(
+  ROLE_GATED_PERMISSIONS.filter(isCustomRoleHoldable),
+);
 
 /**
  * The base set a stored custom-role array resolves to, or null when there is no
  * custom role in play.
  *
  * ⚠️ THE CATALOG IS THE SOURCE OF TRUTH OVER A STORED ARRAY. A key that is not
- * in `ROLE_GATED_PERMISSIONS` is DROPPED rather than granted — which matters for
+ * in the custom-role set is DROPPED rather than granted — which matters for
  * exactly one case and it is the one that would hurt: a key RETIRED from the
  * catalog after the role was authored (the shape `repository:connect` had when
  * MOTIR-2294 removed it). Such a row is stale data, and stale data may never
@@ -192,9 +196,32 @@ function customRoleBase(
   if (stored == null) return null;
   const set = new Set<PermissionKey>();
   for (const key of stored) {
-    if (ROLE_GATED_SET.has(key)) set.add(key as PermissionKey);
+    if (CUSTOM_ROLE_SET.has(key)) set.add(key as PermissionKey);
   }
   return set;
+}
+
+/**
+ * What a workspace ROLE holds, before any project fact is read — shared by the
+ * project-scoped and the workspace-scoped resolutions, so there is one definition
+ * of what a role holds.
+ *
+ * THE ALWAYS-PASS RAIL: a Manager holds every role-gated key, in every project of
+ * their workspace whatever its mode. A custom role is never a Manager (it sits at
+ * the member tier), so no role somebody authored can narrow a Manager — they
+ * cannot lock themselves out.
+ *
+ * ⚠️ A CUSTOM ROLE REPLACES THE BASE SET AND NOTHING ELSE. The mode-gated layer
+ * means no role can hold or withhold a `public_request:*` key; entry and the rail
+ * mean a Manager is never narrowed and a role is never a way INTO a project; so A
+ * CUSTOM ROLE GRANTS EXACTLY WHAT IT LISTS in every project its holder can enter.
+ */
+function roleKeys(
+  role: WorkspaceRole,
+  customRolePermissions: readonly string[] | null | undefined,
+): Iterable<PermissionKey> {
+  if (role === 'manager') return ROLE_GATED_PERMISSIONS;
+  return customRoleBase(customRolePermissions) ?? WORKSPACE_ROLE_PERMISSIONS[role];
 }
 
 /**
@@ -236,8 +263,15 @@ export function canEnter(
  * nothing subtracted.
  */
 export function resolvePermissions(i: ProjectPermissionInputs): ReadonlySet<PermissionKey> {
-  const held = resolveOpen(i);
-  if (!i.organizationClosing) return held;
+  return narrowWhileClosing(resolveOpen(i), i.organizationClosing);
+}
+
+/** The held set, narrowed to {@link CLOSING_READ_SET} while the organization is closing. */
+function narrowWhileClosing(
+  held: ReadonlySet<PermissionKey>,
+  organizationClosing: boolean | undefined,
+): ReadonlySet<PermissionKey> {
+  if (!organizationClosing) return held;
   // ⚠️ AN INTERSECTION, NEVER A REPLACEMENT (MOTIR-6396). A closing org takes
   // away; it never hands out. Replacing the set with the viewer set would GRANT
   // `project:browse` to an actor who could not see a private project, which is
@@ -274,29 +308,14 @@ function resolveOpen(i: ProjectPermissionInputs): ReadonlySet<PermissionKey> {
   const role = i.workspaceRole;
   if (role == null || !canEnter(i)) return withImpliedPermissions(held);
 
-  // 3 · The always-pass rail — a Manager holds every role-gated key in every
-  // project of their workspace, whatever its mode. A custom role is never a
-  // Manager (it sits at the member tier), so no role somebody authored can
-  // narrow a Manager — they cannot lock themselves out.
-  if (role === 'manager') {
-    for (const key of ROLE_GATED_PERMISSIONS) held.add(key);
-    return withImpliedPermissions(held);
-  }
-
-  // An entrant holds their workspace role's set, whole.
-  //
-  // ⚠️ A CUSTOM ROLE REPLACES THE BASE SET AND NOTHING ELSE. The mode-gated layer
-  // above means no role can hold or withhold a `public_request:*` key; entry and
-  // the rail mean a Manager is never narrowed and a role is never a way INTO a
-  // project; so A CUSTOM ROLE GRANTS EXACTLY WHAT IT LISTS in every project its
-  // holder can enter.
-  const base = customRoleBase(i.customRolePermissions) ?? WORKSPACE_ROLE_PERMISSIONS[role];
-  for (const key of base) held.add(key);
+  // 3 · The Manager rail, or the entrant's own role, whole ({@link roleKeys}).
+  for (const key of roleKeys(role, i.customRolePermissions)) held.add(key);
 
   // The SYSTEM OPERATOR grant (MOTIR-12452) — only for an ENTRANT (it is never a
   // way into a project), only the closed operator set, and BEFORE the closing
   // intersection in `resolvePermissions`, so a closing organization takes it away
   // like every other write key.
+  // A Manager already holds every role-gated key, so it adds nothing to one.
   for (const key of i.systemOperatorGrant ?? []) {
     if (SYSTEM_OPERATOR_SET.has(key)) held.add(key);
   }
@@ -313,10 +332,9 @@ function resolveOpen(i: ProjectPermissionInputs): ReadonlySet<PermissionKey> {
   // LISTS; this is what it CONFERS, the same relationship a legacy token scope
   // has to its expansion (`docs/decisions/token-permissions.md` §5, §10).
   //
-  // ⚠️ EVERY return of this function is wrapped, including the two early ones
-  // where it is provably a no-op today (the manager rail resolves to the whole
-  // role-gated catalog, which already lists both keys; a non-entrant can hold
-  // only the mode-gated `public_request:*` grants). Wrapping the exit rather than
+  // ⚠️ EVERY return of this function is wrapped, including the early one where it
+  // is provably a no-op today (a non-entrant can hold only the mode-gated
+  // `public_request:*` grants). Wrapping the exit rather than
   // the one branch that needs it is what keeps the property TOTAL: the day a
   // second implication is added, there is no exit it silently misses.
   return withImpliedPermissions(held);
@@ -325,4 +343,34 @@ function resolveOpen(i: ProjectPermissionInputs): ReadonlySet<PermissionKey> {
 /** Whether the actor holds `key` on the project — the membership test the predicates call. */
 export function hasPermission(i: ProjectPermissionInputs, key: PermissionKey): boolean {
   return resolvePermissions(i).has(key);
+}
+
+/**
+ * The facts a WORKSPACE question is decided over (MOTIR-13483): creating a
+ * project, where no project exists yet, and putting a directly built app online.
+ * The same three facts {@link ProjectPermissionInputs} carries, without the
+ * project's own.
+ */
+export type WorkspacePermissionInputs = Pick<
+  ProjectPermissionInputs,
+  'workspaceRole' | 'customRolePermissions' | 'organizationClosing'
+>;
+
+/**
+ * The actor's permission set in a WORKSPACE — {@link resolvePermissions} without
+ * the two layers that need a project (the public-project grant and the entry
+ * rule). Whether the actor may SEE a given project stays the project gate's own
+ * question, asked by the caller.
+ */
+export function resolveWorkspacePermissions(
+  i: WorkspacePermissionInputs,
+): ReadonlySet<PermissionKey> {
+  if (i.workspaceRole == null) return new Set<PermissionKey>();
+  const held = withImpliedPermissions(roleKeys(i.workspaceRole, i.customRolePermissions));
+  return narrowWhileClosing(held, i.organizationClosing);
+}
+
+/** Whether the actor holds `key` in the workspace. */
+export function hasWorkspacePermission(i: WorkspacePermissionInputs, key: PermissionKey): boolean {
+  return resolveWorkspacePermissions(i).has(key);
 }

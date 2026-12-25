@@ -480,7 +480,8 @@
       "repository": "Repositorios",
       "integration": "Integraciones",
       "import": "Importación",
-      "ai": "Planificación con IA"
+      "ai": "Planificación con IA",
+      "app": "Aplicaciones construidas directamente"
     },
     "project_administer": {
       "label": "Administrar el proyecto",
@@ -489,6 +490,10 @@
     "project_browse": {
       "label": "Ver el proyecto",
       "description": "Abrir el proyecto y leer sus elementos de trabajo, tableros, Backlog e informes."
+    },
+    "project_create": {
+      "label": "Crear proyectos",
+      "description": "Crear un proyecto en el espacio de trabajo. Solo un Gestor puede tener este permiso."
     },
     "work_item_edit": {
       "label": "Editar elementos de trabajo",
@@ -653,6 +658,10 @@
     "ai_decide_plan": {
       "label": "Aprobar o rechazar planes de IA",
       "description": "Convertir las propuestas de un plan en elementos de trabajo reales o finalizar el plan sin crear ninguno."
+    },
+    "app_deploy": {
+      "label": "Publicar aplicaciones",
+      "description": "Publicar en motir.site una aplicación construida directamente o un cambio terminado en ella."
     },
     "lesson_view": {
       "label": "Ver la biblioteca de lecciones",

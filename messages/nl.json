@@ -480,7 +480,8 @@
       "repository": "Repository's",
       "integration": "Integraties",
       "import": "Importeren",
-      "ai": "AI-planning"
+      "ai": "AI-planning",
+      "app": "Direct gebouwde apps"
     },
     "project_administer": {
       "label": "Project beheren",
@@ -489,6 +490,10 @@
     "project_browse": {
       "label": "Project bekijken",
       "description": "Het project openen en de werkitems, borden, backlog en rapporten ervan lezen."
+    },
+    "project_create": {
+      "label": "Projecten maken",
+      "description": "Een project in de werkruimte maken. Alleen een Manager kan dit recht hebben."
     },
     "work_item_edit": {
       "label": "Werkitems bewerken",
@@ -653,6 +658,10 @@
     "ai_decide_plan": {
       "label": "AI-plannen goedkeuren of afwijzen",
       "description": "De voorstellen van een plan omzetten in echte werkitems, of het plan beëindigen zonder er een aan te maken."
+    },
+    "app_deploy": {
+      "label": "Apps online zetten",
+      "description": "Een direct gebouwde app, of een voltooide wijziging daaraan, online zetten op motir.site."
     },
     "lesson_view": {
       "label": "De lessenbibliotheek bekijken",

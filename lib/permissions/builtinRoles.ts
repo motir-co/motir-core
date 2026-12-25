@@ -90,6 +90,9 @@ export const CUSTOM_ROLE_TIER: ProjectRole = 'member';
 export const ROLE_GATED_PERMISSIONS: readonly PermissionKey[] = [
   'project:browse',
   'project:administer',
+  // MOTIR-13483 — a Manager's alone: `MANAGER_ONLY_PERMISSIONS` below keeps it
+  // out of every custom role.
+  'project:create',
   'work_item:edit',
   // MOTIR-3629 — the REVERSIBLE half of removal, split out of `work_item:delete`.
   // Role-gated (a role may hold or withhold it) and NOT level-gated: an access
@@ -206,7 +209,23 @@ export const ROLE_GATED_PERMISSIONS: readonly PermissionKey[] = [
   // MOTIR-3553 — beside them, and role-gated for the same reason. It sits with
   // `lesson:view` rather than below it: reinforcing presupposes reading.
   'lesson:reinforce',
+  // MOTIR-13483 — putting a directly built app online. A Manager holds it through
+  // this whole set and a custom role can be granted it; `member` and `viewer` do not.
+  'app:deploy',
 ];
+
+/**
+ * The role-gated keys a workspace MANAGER holds and no custom role can be given
+ * (MOTIR-13483). Read wherever a custom role is formed: what the server saves
+ * (`grantablePermissionKeys`), what the role editor offers, and what a stored role
+ * resolves to (`lib/permissions/resolve.ts`).
+ */
+export const MANAGER_ONLY_PERMISSIONS: readonly PermissionKey[] = ['project:create'];
+
+/** Whether a CUSTOM role may hold `key`: role-gated, and not a Manager's alone. */
+export function isCustomRoleHoldable(key: PermissionKey): boolean {
+  return ROLE_GATED_PERMISSIONS.includes(key) && !MANAGER_ONLY_PERMISSIONS.includes(key);
+}
 
 /**
  * The three built-in WORKSPACE roles, as sets over the catalog. Typed against

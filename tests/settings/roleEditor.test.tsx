@@ -5,13 +5,17 @@ import { renderWithIntl, enMessages } from '../helpers/renderWithIntl';
 import zhMessages from '@/messages/zh.json';
 import { toRoleCatalogDTO } from '@/lib/mappers/permissionMappers';
 import { MAX_CUSTOM_ROLES_PER_PROJECT } from '@/lib/permissions/limits';
-import { ROLE_GATED_PERMISSIONS, WORKSPACE_ROLE_PERMISSIONS } from '@/lib/permissions/builtinRoles';
+import {
+  MANAGER_ONLY_PERMISSIONS,
+  ROLE_GATED_PERMISSIONS,
+  WORKSPACE_ROLE_PERMISSIONS,
+} from '@/lib/permissions/builtinRoles';
 import { isEnforced, type PermissionKey } from '@/lib/permissions/catalog';
 
 /** The editor offers ENFORCED keys only — a `planned` one (MOTIR-6328's Plans /
  *  Runs view keys, until their reads land) is never a switch. */
 const offered = (keys: Iterable<PermissionKey>): PermissionKey[] =>
-  [...keys].filter((key) => isEnforced(key));
+  [...keys].filter((key) => isEnforced(key) && !MANAGER_ONLY_PERMISSIONS.includes(key));
 import { RoleEditor } from '@/app/(authed)/settings/workspace/roles/_components/RoleEditor';
 import { RoleList } from '@/app/(authed)/settings/workspace/roles/_components/RoleList';
 import { RoleDetail } from '@/app/(authed)/settings/workspace/roles/_components/RoleDetail';
@@ -82,7 +86,9 @@ describe('the grid — one layout for one catalog', () => {
     const rendered = [...document.querySelectorAll('[data-permission]')].map((el) =>
       el.getAttribute('data-permission'),
     );
-    const expected = CATALOG.domains.flatMap((g) => g.permissions.map((p) => p.key));
+    const expected = offered(
+      CATALOG.domains.flatMap((g) => g.permissions.map((p) => p.key as PermissionKey)),
+    );
     expect(rendered).toEqual(expected);
   });
 
@@ -104,7 +110,7 @@ describe('the grid — one layout for one catalog', () => {
       screen.getAllByRole('checkbox').every((b) => b.getAttribute('aria-checked') === 'false'),
     ).toBe(true);
     expect(screen.getByTestId('role-editor-count').textContent).toBe(
-      `0 of ${CATALOG.roleGatedPermissionCount} permissions`,
+      `0 of ${offered(ROLE_GATED_PERMISSIONS).length} permissions`,
     );
   });
 });
@@ -120,7 +126,7 @@ describe('`Start from` — a SEED, and only on the new route', () => {
       .filter((b) => b.getAttribute('aria-checked') === 'true');
     expect(checked).toHaveLength(memberSet.length);
     expect(screen.getByTestId('role-editor-count').textContent).toBe(
-      `${memberSet.length} of ${CATALOG.roleGatedPermissionCount} permissions`,
+      `${memberSet.length} of ${offered(ROLE_GATED_PERMISSIONS).length} permissions`,
     );
   });
 
@@ -136,6 +142,25 @@ describe('`Start from` — a SEED, and only on the new route', () => {
     expect(
       screen.getAllByRole('checkbox').filter((b) => b.getAttribute('aria-checked') === 'true'),
     ).toHaveLength(offered(WORKSPACE_ROLE_PERMISSIONS.viewer).length);
+  });
+
+  it('offers the deploy key and not the create-project key, and a copy of Manager saves without it', async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) =>
+        new Response(JSON.stringify({ role: { id: 'r9' } }), { status: 201 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    render(<RoleEditor workspaceId="ws1" domains={CATALOG.domains} catalog={CATALOG} />);
+    expect(document.querySelector('[data-permission="app:deploy"]')).toBeTruthy();
+    expect(document.querySelector('[data-permission="project:create"]')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Start from'), { target: { value: 'manager' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Lead' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create role' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const sent = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as { permissions: string[] };
+    expect(sent.permissions).toContain('app:deploy');
+    expect(sent.permissions).not.toContain('project:create');
   });
 
   it('offers EXACTLY the three built-ins', () => {
@@ -217,7 +242,7 @@ describe('the pinned action bar', () => {
   it('carries the running count, and it updates as boxes are ticked', () => {
     render(<RoleEditor workspaceId="ws1" domains={CATALOG.domains} catalog={CATALOG} />);
     const count = () => screen.getByTestId('role-editor-count').textContent;
-    const total = CATALOG.roleGatedPermissionCount;
+    const total = offered(ROLE_GATED_PERMISSIONS).length;
     expect(count()).toBe(`0 of ${total} permissions`);
     fireEvent.click(boxFor('View project'));
     expect(count()).toBe(`1 of ${total} permissions`);

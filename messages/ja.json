@@ -480,7 +480,8 @@
       "repository": "リポジトリ",
       "integration": "連携",
       "import": "インポート",
-      "ai": "AI 計画"
+      "ai": "AI 計画",
+      "app": "直接構築したアプリ"
     },
     "project_administer": {
       "label": "プロジェクトの管理",
@@ -489,6 +490,10 @@
     "project_browse": {
       "label": "プロジェクトの閲覧",
       "description": "プロジェクトを開き、作業項目、ボード、バックログ、レポートを閲覧します。"
+    },
+    "project_create": {
+      "label": "プロジェクトの作成",
+      "description": "ワークスペースにプロジェクトを作成します。この権限を持てるのはマネージャーだけです。"
     },
     "work_item_edit": {
       "label": "作業項目の編集",
@@ -653,6 +658,10 @@
     "ai_decide_plan": {
       "label": "AI 計画の承認・却下",
       "description": "計画の提案を実際の作業項目にするか、何も作成せずに計画を終了します。"
+    },
+    "app_deploy": {
+      "label": "アプリの公開",
+      "description": "直接構築したアプリ、またはそのアプリの完成した変更を motir.site に公開します。"
     },
     "lesson_view": {
       "label": "レッスンライブラリの閲覧",

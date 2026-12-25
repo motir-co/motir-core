@@ -480,7 +480,8 @@
       "repository": "Repository",
       "integration": "Integrazioni",
       "import": "Importazione",
-      "ai": "Pianificazione AI"
+      "ai": "Pianificazione AI",
+      "app": "App costruite direttamente"
     },
     "project_administer": {
       "label": "Amministrare il progetto",
@@ -489,6 +490,10 @@
     "project_browse": {
       "label": "Visualizzare il progetto",
       "description": "Aprire il progetto e leggerne elementi di lavoro, Bacheche, Backlog e report."
+    },
+    "project_create": {
+      "label": "Creare progetti",
+      "description": "Creare un progetto nello spazio di lavoro. Solo un Manager può avere questa autorizzazione."
     },
     "work_item_edit": {
       "label": "Modificare gli elementi di lavoro",
@@ -653,6 +658,10 @@
     "ai_decide_plan": {
       "label": "Approvare o rifiutare piani AI",
       "description": "Trasformare le proposte di un piano in elementi di lavoro reali, oppure chiudere il piano senza crearne nessuno."
+    },
+    "app_deploy": {
+      "label": "Mettere online le app",
+      "description": "Mettere online su motir.site un’app costruita direttamente o una sua modifica completata."
     },
     "lesson_view": {
       "label": "Visualizzare la libreria delle lezioni",

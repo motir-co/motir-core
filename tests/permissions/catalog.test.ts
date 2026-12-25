@@ -325,6 +325,12 @@ const INSTANCE_ENFORCED: PermissionKey[] = ['instance:use'];
  */
 const PAGE_ENFORCED: PermissionKey[] = ['page:view', 'page:edit', 'page:delete'];
 
+/**
+ * MOTIR-13483 — the two WORKSPACE questions, enforced on arrival:
+ * `projectAccessService.assertCanCreateProject` / `assertCanDeployApp` consult them.
+ */
+const WORKSPACE_QUESTION_ENFORCED: PermissionKey[] = ['project:create', 'app:deploy'];
+
 // ⚠️ `MERGE_GATE_ENFORCED` WAS HERE — MOTIR-4793's `work_item:merge_pull_request`,
 // the floor the `pull_request_merge` handler named. Bug MOTIR-5603 · MOTIR-5616
 // retired the key with the handler: a card holds ONE approve-to-merge gate whose
@@ -435,6 +441,14 @@ describe('enforcement — the seam that lets naming and wiring land separately',
       domain: 'page',
       enforcement: 'enforced',
     });
+    // …and MOTIR-13483's two workspace-scoped keys.
+    expect(ENFORCED_PERMISSIONS.filter((k) => WORKSPACE_QUESTION_ENFORCED.includes(k))).toEqual(
+      WORKSPACE_QUESTION_ENFORCED,
+    );
+    expect(PERMISSION_CATALOG['project:create'].domain).toBe('project');
+    expect(PERMISSIONS.filter((k) => PERMISSION_CATALOG[k].domain === 'app')).toEqual([
+      'app:deploy',
+    ]);
     expect(ENFORCED_PERMISSIONS).toHaveLength(
       shipped.length +
         ADMINISTRATIVE_ENFORCED.length +
@@ -447,7 +461,8 @@ describe('enforcement — the seam that lets naming and wiring land separately',
         SAVED_FILTER_ANY_ENFORCED.length +
         ROOM_VIEW_ENFORCED.length +
         INSTANCE_ENFORCED.length +
-        PAGE_ENFORCED.length,
+        PAGE_ENFORCED.length +
+        WORKSPACE_QUESTION_ENFORCED.length,
     );
   });
 

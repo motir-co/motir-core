@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { grantablePermissionKeys } from '@/lib/permissions/grantable';
 import { MAX_CUSTOM_ROLES_PER_PROJECT, MAX_ROLE_NAME_LENGTH } from '@/lib/permissions/limits';
-import { ROLE_GATED_PERMISSIONS } from '@/lib/permissions/builtinRoles';
+import { MANAGER_ONLY_PERMISSIONS, ROLE_GATED_PERMISSIONS } from '@/lib/permissions/builtinRoles';
 import { isEnforced, type PermissionKey } from '@/lib/permissions/catalog';
 
 // What is LEFT of `projectRoleDefinitionService` (Story MOTIR-2257) once the
@@ -24,16 +24,23 @@ describe('a permission no gate consults can never be granted', () => {
       (key) => key !== synthetic,
     );
     expect(derived.has(synthetic)).toBe(false);
-    for (const key of ROLE_GATED_PERMISSIONS.filter((k) => isEnforced(k))) {
+    const holdable = ROLE_GATED_PERMISSIONS.filter(
+      (k) => isEnforced(k) && !MANAGER_ONLY_PERMISSIONS.includes(k),
+    );
+    for (const key of holdable) {
       expect(derived.has(key), `${key} was dropped`).toBe(true);
     }
 
     // With today's real predicate the grantable set IS the enforced role-gated
     // set — a level-gated key (`public_request:*`) is never in it.
-    expect([...grantablePermissionKeys()].sort()).toEqual(
-      ROLE_GATED_PERMISSIONS.filter((k) => isEnforced(k)).sort(),
-    );
+    expect([...grantablePermissionKeys()].sort()).toEqual([...holdable].sort());
     expect(grantablePermissionKeys().has('public_request:submit' as PermissionKey)).toBe(false);
+  });
+
+  it('`app:deploy` is grantable, and `project:create` is a Manager`s alone (MOTIR-13483)', () => {
+    expect(MANAGER_ONLY_PERMISSIONS).toEqual(['project:create']);
+    expect(grantablePermissionKeys().has('app:deploy')).toBe(true);
+    expect(grantablePermissionKeys().has('project:create')).toBe(false);
   });
 
   it('`approval:view_any` is grantable — the room follows the key, not a role (MOTIR-5301)', () => {

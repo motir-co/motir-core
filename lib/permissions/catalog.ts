@@ -173,6 +173,9 @@ export const PERMISSION_DOMAINS = [
   'integration',
   'import',
   'ai',
+  // MOTIR-13483 — a directly built APP is its own domain: putting it online acts
+  // on neither a repository nor a work item.
+  'app',
 ] as const;
 
 /**
@@ -201,6 +204,9 @@ export type PermissionDomain = (typeof PERMISSION_DOMAINS)[number];
 export const PERMISSIONS = [
   'project:administer',
   'project:browse',
+  // MOTIR-13483 — creating a project in the workspace. A workspace question: no
+  // project exists yet when it is asked (`resolveWorkspacePermissions`).
+  'project:create',
   // ⚠️ BESIDE the other `project`-domain keys, not appended at the end, and the
   // placement is load-bearing (MOTIR-3361). Every domain's keys are contiguous
   // here, and the token-permission PICKER groups by domain while rendering each
@@ -309,6 +315,9 @@ export const PERMISSIONS = [
   'ai:plan',
   'ai:view_plan',
   'ai:decide_plan',
+  // MOTIR-13483 — putting a directly built app, or a finished change to one,
+  // online. Held in the workspace, for directly built apps only.
+  'app:deploy',
 ] as const;
 
 /** One permission key — the union derived from {@link PERMISSIONS}. */
@@ -351,6 +360,8 @@ const PERMISSION_META: Record<
 > = {
   'project:administer': { domain: 'project', enforcement: 'enforced' },
   'project:browse': { domain: 'project', enforcement: 'enforced' },
+  // `enforced` on arrival — `projectAccessService.assertCanCreateProject` consults it.
+  'project:create': { domain: 'project', enforcement: 'enforced' }, // MOTIR-13483
   // MOTIR-3336 — the LESSON library, split read from change. Two keys rather
   // than one because reading what the planner concluded and changing what it
   // applies are different acts with different blast radii, and the interesting
@@ -432,6 +443,8 @@ const PERMISSION_META: Record<
   'ai:plan': { domain: 'ai', enforcement: 'enforced' }, // MOTIR-2355 / -2357 / -2358 / -2359
   'ai:view_plan': { domain: 'ai', enforcement: 'enforced' }, // MOTIR-2363
   'ai:decide_plan': { domain: 'ai', enforcement: 'enforced' }, // MOTIR-3188
+  // `enforced` on arrival — `projectAccessService.assertCanDeployApp` consults it.
+  'app:deploy': { domain: 'app', enforcement: 'enforced' }, // MOTIR-13483
 };
 
 /**

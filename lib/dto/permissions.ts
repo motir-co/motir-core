@@ -25,6 +25,12 @@ export interface PermissionDescriptorDTO {
   domain: PermissionDomain;
   labelKey: string;
   descriptionKey: string;
+  /**
+   * Whether a CUSTOM role can be given this key. False for a workspace Manager's
+   * own key (MOTIR-13483) and for a key the access level decides, so the role
+   * editor offers neither.
+   */
+  grantable: boolean;
 }
 
 /**

@@ -11,10 +11,15 @@ import {
   ProjectNotFoundError,
 } from '@/lib/projects/errors';
 import { projectErrorResponse } from '@/lib/projects/projectErrorResponse';
-import type { WorkspaceContext } from '@/lib/workspaces/context';
+import { withWorkspaceContext, type WorkspaceContext } from '@/lib/workspaces/context';
+import { WorkspaceNotFoundError, WorkspacePermissionDeniedError } from '@/lib/workspaces/errors';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
-import { addToProjectAs, setWorkspaceRoleFor } from '../helpers/workspaceRoleFixtures';
+import {
+  addToProjectAs,
+  createCustomRoleAs,
+  setWorkspaceRoleFor,
+} from '../helpers/workspaceRoleFixtures';
 
 // `projectAccessService.assertPermission` (Story MOTIR-2256 · Subtask
 // MOTIR-2293) against REAL Postgres. The PURE side of the split — that each of
@@ -297,5 +302,129 @@ describe('`tx` is threaded into the gate reads', () => {
     await expect(
       projectAccessService.assertPermission(s.projectId, promotedCtx, 'board:configure'),
     ).resolves.toBeUndefined();
+  });
+});
+
+// The two WORKSPACE-scoped asserts (Story MOTIR-13272 · MOTIR-13483): may this
+// actor create a project here, and may they put a directly built app online.
+describe('the workspace-scoped asserts', () => {
+  const ASSERTS = [
+    ['project:create', projectAccessService.assertCanCreateProject],
+    ['app:deploy', projectAccessService.assertCanDeployApp],
+  ] as const;
+
+  async function onCustomRole(s: Scenario, permissions: string[]): Promise<WorkspaceContext> {
+    const role = await createCustomRoleAs({
+      ctx: s.ownerCtx,
+      name: `Role ${permissions.join(' ')}`,
+      permissions,
+    });
+    await setWorkspaceRoleFor(s.outsiderUserId, s.workspaceId, role.id);
+    return ctxFor(s.outsiderUserId, s.workspaceId);
+  }
+
+  it('a manager passes both; a member and a viewer are refused by the KEY, with no role named', async () => {
+    const s = await buildScenario('ws-roles');
+    for (const [key, assert] of ASSERTS) {
+      for (const ctx of [s.ownerCtx, s.adminCtx]) {
+        await expect(assert(s.workspaceId, ctx)).resolves.toBeUndefined();
+      }
+      for (const ctx of [s.memberCtx, s.viewerCtx]) {
+        const err = await assert(s.workspaceId, ctx).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(WorkspacePermissionDeniedError);
+        expect(err).toMatchObject({
+          code: 'WORKSPACE_PERMISSION_DENIED',
+          workspaceId: s.workspaceId,
+          permission: key,
+        });
+        expect((err as Error).message).not.toMatch(/manager|member|viewer/i);
+      }
+    }
+    expect(await projectAccessService.canActorDeployApp(s.workspaceId, s.adminCtx)).toBe(true);
+    expect(await projectAccessService.canActorDeployApp(s.workspaceId, s.memberCtx)).toBe(false);
+    expect(await projectAccessService.canActorDeployApp(s.workspaceId, s.viewerCtx)).toBe(false);
+  });
+
+  it('a custom role deploys when it lists the key, and never creates a project even when it stores that one', async () => {
+    const s = await buildScenario('ws-custom');
+    const deployer = await onCustomRole(s, ['project:browse', 'app:deploy', 'project:create']);
+    await expect(
+      projectAccessService.assertCanDeployApp(s.workspaceId, deployer),
+    ).resolves.toBeUndefined();
+    expect(await projectAccessService.canActorDeployApp(s.workspaceId, deployer)).toBe(true);
+    await expect(
+      projectAccessService.assertCanCreateProject(s.workspaceId, deployer),
+    ).rejects.toMatchObject({ permission: 'project:create' });
+
+    const editor = await onCustomRole(s, ['project:browse', 'work_item:edit']);
+    await expect(
+      projectAccessService.assertCanDeployApp(s.workspaceId, editor),
+    ).rejects.toBeInstanceOf(WorkspacePermissionDeniedError);
+    expect(await projectAccessService.canActorDeployApp(s.workspaceId, editor)).toBe(false);
+  });
+
+  it('an organization admin with no membership row passes both; a stranger passes neither', async () => {
+    const s = await buildScenario('ws-org');
+    const { organizationId } = await adminDb.workspace.findUniqueOrThrow({
+      where: { id: s.workspaceId },
+      select: { organizationId: true },
+    });
+    const [orgAdmin, stranger] = await Promise.all(
+      ['org-admin', 'stranger'].map((name) =>
+        usersService.createUser({ email: `${name}-ws-org@ex.com`, password: PASSWORD, name }),
+      ),
+    );
+    await adminDb.organizationMembership.create({
+      data: { organizationId: organizationId!, userId: orgAdmin!.id, role: 'admin' },
+    });
+    const orgAdminCtx = ctxFor(orgAdmin!.id, s.workspaceId);
+    const strangerCtx = ctxFor(stranger!.id, s.workspaceId);
+    for (const [, assert] of ASSERTS) {
+      await expect(assert(s.workspaceId, orgAdminCtx)).resolves.toBeUndefined();
+      await expect(assert(s.workspaceId, strangerCtx)).rejects.toBeInstanceOf(
+        WorkspacePermissionDeniedError,
+      );
+    }
+    expect(await projectAccessService.canActorDeployApp(s.workspaceId, orgAdminCtx)).toBe(true);
+    expect(await projectAccessService.canActorDeployApp(s.workspaceId, strangerCtx)).toBe(false);
+  });
+
+  it('a workspace other than the context`s own is NOT FOUND, even to its own manager', async () => {
+    const here = await buildScenario('ws-here');
+    const there = await buildScenario('ws-there');
+    for (const [, assert] of ASSERTS) {
+      await expect(assert(there.workspaceId, here.ownerCtx)).rejects.toBeInstanceOf(
+        WorkspaceNotFoundError,
+      );
+    }
+    expect(await projectAccessService.canActorDeployApp(there.workspaceId, here.ownerCtx)).toBe(
+      false,
+    );
+  });
+
+  it('a closing organization holds neither key, a manager included', async () => {
+    const s = await buildScenario('ws-closing');
+    const { organizationId } = await adminDb.workspace.findUniqueOrThrow({
+      where: { id: s.workspaceId },
+      select: { organizationId: true },
+    });
+    await adminDb.organization.update({
+      where: { id: organizationId! },
+      data: { closingSince: new Date() },
+    });
+    for (const [, assert] of ASSERTS) {
+      await expect(assert(s.workspaceId, s.ownerCtx)).rejects.toBeInstanceOf(
+        WorkspacePermissionDeniedError,
+      );
+    }
+  });
+
+  it('reads through the transaction it is given', async () => {
+    const s = await buildScenario('ws-tx');
+    await withWorkspaceContext(s.adminCtx, async (tx) => {
+      await expect(
+        projectAccessService.assertCanCreateProject(s.workspaceId, s.adminCtx, tx),
+      ).resolves.toBeUndefined();
+    });
   });
 });

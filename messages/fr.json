@@ -480,7 +480,8 @@
       "repository": "Dépôts",
       "integration": "Intégrations",
       "import": "Importation",
-      "ai": "Planification IA"
+      "ai": "Planification IA",
+      "app": "Applications construites directement"
     },
     "project_administer": {
       "label": "Administrer le projet",
@@ -489,6 +490,10 @@
     "project_browse": {
       "label": "Voir le projet",
       "description": "Ouvrir le projet et consulter ses éléments de travail, tableaux, Backlog et rapports."
+    },
+    "project_create": {
+      "label": "Créer des projets",
+      "description": "Créer un projet dans l’espace de travail. Seul un Gestionnaire peut avoir cette autorisation."
     },
     "work_item_edit": {
       "label": "Modifier les éléments de travail",
@@ -653,6 +658,10 @@
     "ai_decide_plan": {
       "label": "Approuver ou refuser des plans IA",
       "description": "Transformer les propositions d’un plan en véritables éléments de travail, ou clore le plan sans en créer aucun."
+    },
+    "app_deploy": {
+      "label": "Mettre des applications en ligne",
+      "description": "Mettre en ligne sur motir.site une application construite directement ou une modification terminée."
     },
     "lesson_view": {
       "label": "Voir la bibliothèque de leçons",

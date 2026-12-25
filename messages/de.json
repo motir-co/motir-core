@@ -480,7 +480,8 @@
       "repository": "Repositorys",
       "integration": "Integrationen",
       "import": "Import",
-      "ai": "KI-Planung"
+      "ai": "KI-Planung",
+      "app": "Direkt gebaute Apps"
     },
     "project_administer": {
       "label": "Projekt verwalten",
@@ -489,6 +490,10 @@
     "project_browse": {
       "label": "Projekt anzeigen",
       "description": "Das Projekt öffnen und seine Arbeitselemente, Boards, Backlog und Berichte lesen."
+    },
+    "project_create": {
+      "label": "Projekte erstellen",
+      "description": "Ein Projekt im Workspace erstellen. Nur ein Manager kann diese Berechtigung haben."
     },
     "work_item_edit": {
       "label": "Arbeitselemente bearbeiten",
@@ -653,6 +658,10 @@
     "ai_decide_plan": {
       "label": "KI-Pläne genehmigen oder ablehnen",
       "description": "Die Vorschläge eines Plans in echte Arbeitselemente umwandeln oder den Plan beenden, ohne welche zu erstellen."
+    },
+    "app_deploy": {
+      "label": "Apps online stellen",
+      "description": "Eine direkt gebaute App oder eine fertige Änderung daran auf motir.site online stellen."
     },
     "lesson_view": {
       "label": "Lektionsbibliothek anzeigen",

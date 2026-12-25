@@ -56,9 +56,10 @@ const sorted = (s: Iterable<string>) => [...s].sort();
  * MOTIR-6872 — `instance:use` (agent instances), granted to member and above.
  * MOTIR-7277 — `page:view` (every built-in) and `page:edit` (member and above).
  * MOTIR-7419 — `page:delete`, admin only.
+ * MOTIR-13483 — `project:create` and `app:deploy`, the same.
  */
 const KEYS_ADDED_AFTER_MIGRATION: Record<'admin' | 'member' | 'viewer', string[]> = {
-  admin: ['instance:use', 'page:view', 'page:edit', 'page:delete'],
+  admin: ['instance:use', 'page:view', 'page:edit', 'page:delete', 'project:create', 'app:deploy'],
   member: ['instance:use', 'page:view', 'page:edit'],
   viewer: ['page:view'],
 };

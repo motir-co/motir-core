@@ -480,7 +480,8 @@
       "repository": "저장소",
       "integration": "통합",
       "import": "가져오기",
-      "ai": "AI 계획"
+      "ai": "AI 계획",
+      "app": "바로 구축한 앱"
     },
     "project_administer": {
       "label": "프로젝트 관리",
@@ -489,6 +490,10 @@
     "project_browse": {
       "label": "프로젝트 보기",
       "description": "프로젝트를 열고 작업 항목, 보드, 백로그, 보고서를 읽습니다."
+    },
+    "project_create": {
+      "label": "프로젝트 만들기",
+      "description": "워크스페이스에 프로젝트를 만듭니다. 매니저만 이 권한을 가질 수 있습니다."
     },
     "work_item_edit": {
       "label": "작업 항목 편집",
@@ -653,6 +658,10 @@
     "ai_decide_plan": {
       "label": "AI 계획 승인 또는 거절",
       "description": "계획의 제안을 실제 작업 항목으로 만들거나, 아무것도 만들지 않고 계획을 종료합니다."
+    },
+    "app_deploy": {
+      "label": "앱 온라인 게시",
+      "description": "바로 구축한 앱이나 완료된 변경 사항을 motir.site에 온라인으로 게시합니다."
     },
     "lesson_view": {
       "label": "교훈 라이브러리 보기",

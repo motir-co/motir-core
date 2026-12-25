@@ -13,6 +13,8 @@ import type { Project, ProjectAccessMode } from '@/generated/prisma/client';
 import {
   canBrowse,
   canComment,
+  canCreateProject,
+  canDeployApp,
   canEnter,
   canCommentPublicRequest,
   canCreateAttachments,
@@ -27,6 +29,7 @@ import {
   canEditPages,
   canDeletePages,
   type ProjectAccessInputs,
+  type WorkspaceAccessInputs,
 } from '@/lib/projects/access';
 import {
   NotProjectAdminError,
@@ -34,6 +37,7 @@ import {
   ProjectAccessDeniedError,
   ProjectNotFoundError,
 } from '@/lib/projects/errors';
+import { WorkspaceNotFoundError, WorkspacePermissionDeniedError } from '@/lib/workspaces/errors';
 import {
   savedFilterCapabilities,
   type SavedFilterProjectCapabilities,
@@ -316,7 +320,77 @@ async function resolvePublicInputs(
   };
 }
 
+/**
+ * Resolve the policy inputs for `(actor, workspace)` (MOTIR-13483) — the
+ * workspace-scoped twin of {@link resolveInputs}, reading no project. A workspace
+ * that is not the acting context's own is NOT FOUND, so the gate never answers
+ * about a workspace other than the one the caller writes to. A `tx` must bind
+ * `app.workspace_id`.
+ */
+async function resolveWorkspaceInputs(
+  workspaceId: string,
+  ctx: AccessActorContext,
+  tx?: Prisma.TransactionClient,
+): Promise<WorkspaceAccessInputs> {
+  if (ctx.workspaceId !== workspaceId) throw new WorkspaceNotFoundError(workspaceId);
+  if (!tx) return withWorkspaceContext(ctx, (t) => resolveWorkspaceInputs(workspaceId, ctx, t));
+  const membership = await workspaceMembershipRepository.findByUserAndWorkspaceWithRoleDefinition(
+    ctx.userId,
+    workspaceId,
+    tx,
+  );
+  const workspaceRole = await composeOwnerReach(ctx.userId, workspaceId, membership, tx);
+  return {
+    workspaceRole,
+    customRolePermissions: customRolePermissionsOf(workspaceRole, membership),
+    organizationClosing: await isWorkspaceOrgClosing(workspaceId, tx),
+  };
+}
+
 export const projectAccessService = {
+  /**
+   * Refuse an actor who may not CREATE a project in the workspace (MOTIR-13483).
+   * Throws WorkspaceNotFoundError for a workspace other than the context's own and
+   * WorkspacePermissionDeniedError for an actor without `project:create`.
+   */
+  async assertCanCreateProject(
+    workspaceId: string,
+    ctx: AccessActorContext,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    if (canCreateProject(await resolveWorkspaceInputs(workspaceId, ctx, tx))) return;
+    throw new WorkspacePermissionDeniedError(workspaceId, 'project:create');
+  },
+
+  /**
+   * Refuse an actor who may not put a directly built app ONLINE in the workspace
+   * (MOTIR-13483) — {@link assertCanCreateProject}'s refusals over `app:deploy`.
+   * It does not decide whether the actor may SEE the app's project; the caller
+   * asks the project gate that.
+   */
+  async assertCanDeployApp(
+    workspaceId: string,
+    ctx: AccessActorContext,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    if (canDeployApp(await resolveWorkspaceInputs(workspaceId, ctx, tx))) return;
+    throw new WorkspacePermissionDeniedError(workspaceId, 'app:deploy');
+  },
+
+  /**
+   * Whether the actor holds `app:deploy` in the workspace — the non-refusing read,
+   * for a deploy that must WAIT rather than be refused and for a page deciding
+   * which control to draw. A workspace other than the context's own answers false.
+   */
+  async canActorDeployApp(
+    workspaceId: string,
+    ctx: AccessActorContext,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    if (ctx.workspaceId !== workspaceId) return false;
+    return canDeployApp(await resolveWorkspaceInputs(workspaceId, ctx, tx));
+  },
+
   /**
    * The actor's capabilities on a project — `{ canBrowse, canEdit }`. The
    * non-throwing form, for callers that FILTER rather than reject (the project

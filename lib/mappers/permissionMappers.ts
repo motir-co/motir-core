@@ -8,6 +8,7 @@ import {
   type PermissionKey,
 } from '@/lib/permissions/catalog';
 import { ROLE_GATED_PERMISSIONS, WORKSPACE_ROLE_PERMISSIONS } from '@/lib/permissions/builtinRoles';
+import { grantablePermissionKeys } from '@/lib/permissions/grantable';
 import { WORKSPACE_ROLES, type WorkspaceRole } from '@/lib/workspaces/roles';
 import type {
   ActorPermissionsDTO,
@@ -84,6 +85,7 @@ export function toLevelGatedDomainDTOs(): PermissionDomainDTO[] {
 function groupsToDTOs(
   groups: { domain: PermissionDomain; permissions: PermissionDescriptor[] }[],
 ): PermissionDomainDTO[] {
+  const grantable = grantablePermissionKeys();
   return groups.map(({ domain, permissions }) => ({
     domain,
     labelKey: `permissions.domain.${domain}`,
@@ -92,6 +94,7 @@ function groupsToDTOs(
       domain: descriptor.domain,
       labelKey: descriptor.labelKey,
       descriptionKey: descriptor.descriptionKey,
+      grantable: grantable.has(descriptor.key),
     })),
   }));
 }
@@ -135,13 +138,13 @@ export function toBuiltinRoleDTO(role: WorkspaceRole, memberCount: number): Role
  * A role IS its name and its set; which built-in seeded the grid is an authoring
  * detail that went stale the moment either side was edited.
  *
- * The stored `permissions` array is intersected with the ROLE-GATED set and
+ * The stored `permissions` array is intersected with the GRANTABLE set and
  * re-sorted into catalog order — the same posture `resolvePermissions` takes
  * (MOTIR-2470), so a key retired from the catalog after the role was authored is
  * neither counted nor shown.
  */
 export function toCustomRoleDTO(row: CustomRoleRow, memberCount: number): RoleDTO {
-  const roleGated = new Set<string>(offeredRoleGatedPermissions());
+  const roleGated = new Set<string>(grantablePermissionKeys());
   const held = sortByCatalogOrder(
     row.permissions.filter((key): key is PermissionKey => roleGated.has(key)),
   );

@@ -145,7 +145,10 @@ describe('create — from each base, with the catalog as the source of truth', (
       const stored = await adminDb.workspaceRoleDefinition.findUniqueOrThrow({
         where: { id: role.id },
       });
-      expect(sorted(stored.permissions)).toEqual(sorted(WORKSPACE_ROLE_PERMISSIONS[basedOn]));
+      // …minus a Manager's own key, which no custom role can hold (MOTIR-13483).
+      expect(sorted(stored.permissions)).toEqual(
+        sorted(WORKSPACE_ROLE_PERMISSIONS[basedOn]).filter((k) => k !== 'project:create'),
+      );
     },
   );
 
@@ -169,7 +172,8 @@ describe('create — from each base, with the catalog as the source of truth', (
 
   it('a key outside ROLE_GATED_PERMISSIONS is refused at write time (400), as the project service refuses it', async () => {
     const fx = await build();
-    for (const bad of ['public_request:submit', 'not:a:key']) {
+    // `project:create` is role-gated and a Manager's alone (MOTIR-13483).
+    for (const bad of ['public_request:submit', 'not:a:key', 'project:create']) {
       const res = await post(fx, fx.ctx.manager, {
         name: `Bad ${bad}`,
         basedOn: 'viewer',

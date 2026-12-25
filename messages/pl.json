@@ -480,7 +480,8 @@
       "repository": "Repozytoria",
       "integration": "Integracje",
       "import": "Import",
-      "ai": "Planowanie AI"
+      "ai": "Planowanie AI",
+      "app": "Aplikacje zbudowane bezpośrednio"
     },
     "project_administer": {
       "label": "Administrowanie projektem",
@@ -489,6 +490,10 @@
     "project_browse": {
       "label": "Wyświetlanie projektu",
       "description": "Otwieraj projekt i czytaj jego elementy robocze, tablice, Backlog i raporty."
+    },
+    "project_create": {
+      "label": "Tworzenie projektów",
+      "description": "Utwórz projekt w obszarze roboczym. Tylko Menedżer może mieć to uprawnienie."
     },
     "work_item_edit": {
       "label": "Edytowanie elementów roboczych",
@@ -653,6 +658,10 @@
     "ai_decide_plan": {
       "label": "Zatwierdzanie lub odrzucanie planów AI",
       "description": "Przekształcaj propozycje planu w rzeczywiste elementy robocze lub kończ plan bez tworzenia żadnych."
+    },
+    "app_deploy": {
+      "label": "Publikowanie aplikacji",
+      "description": "Publikuj w motir.site aplikację zbudowaną bezpośrednio lub gotową zmianę w niej."
     },
     "lesson_view": {
       "label": "Wyświetlanie biblioteki lekcji",

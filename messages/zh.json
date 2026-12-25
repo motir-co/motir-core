@@ -480,7 +480,8 @@
       "repository": "代码仓库",
       "integration": "集成",
       "import": "导入",
-      "ai": "AI规划"
+      "ai": "AI规划",
+      "app": "直接构建的应用"
     },
     "project_administer": {
       "label": "管理项目",
@@ -489,6 +490,10 @@
     "project_browse": {
       "label": "查看项目",
       "description": "打开项目，查看其工作项、面板、待办列表和报表。"
+    },
+    "project_create": {
+      "label": "创建项目",
+      "description": "在工作区中创建项目。只有管理者可以拥有此权限。"
     },
     "work_item_edit": {
       "label": "编辑工作项",
@@ -653,6 +658,10 @@
     "ai_decide_plan": {
       "label": "批准或拒绝AI计划",
       "description": "将计划中的提案转化为真实工作项，或结束计划而不创建任何工作项。"
+    },
+    "app_deploy": {
+      "label": "上线应用",
+      "description": "将直接构建的应用，或对它已完成的改动，在 motir.site 上线。"
     },
     "lesson_view": {
       "label": "查看经验库",
