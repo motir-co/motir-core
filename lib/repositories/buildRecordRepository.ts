@@ -86,6 +86,19 @@ export const buildRecordRepository = {
     });
   },
 
+  /**
+   * The record of this project repository row whose release has begun and not finished
+   * (`releaseStartedAt` set, `expiredAt` null); else null.
+   */
+  async findReleaseInProgressByRepositoryId(
+    repositoryId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<BuildRecord | null> {
+    return tx.buildRecord.findFirst({
+      where: { repositoryId, releaseStartedAt: { not: null }, expiredAt: null },
+    });
+  },
+
   /** The record by id, only when it belongs to `projectId`; else null. */
   async findByIdInProject(
     id: string,

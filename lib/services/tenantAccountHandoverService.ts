@@ -51,6 +51,7 @@ import { hostedApplicationHandoverService } from '@/lib/services/hostedApplicati
 import { assertOrgCapability } from '@/lib/services/organizationAccessService';
 import { productionRepositoryConfigService } from '@/lib/services/productionRepositoryConfigService';
 import { projectRepoTakeoverService } from '@/lib/services/projectRepoTakeoverService';
+import { takeoverReleaseExclusionService } from '@/lib/services/takeoverReleaseExclusionService';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
@@ -363,6 +364,12 @@ async function releaseHandleOf(app: {
 async function openUpstreams({ state, aws }: StepContext): Promise<StepResult> {
   for (const app of await listApplications(state.account.organizationId)) {
     if (app.state !== 'live' && app.state !== 'handing_over') continue;
+    // An app whose expiry release has begun is refused before its upstream is opened.
+    if (app.state === 'live') {
+      await withWorkspaceServiceContext(app.workspaceId, (tx) =>
+        takeoverReleaseExclusionService.assertNotInRelease(app, tx),
+      );
+    }
     const handle = await releaseHandleOf(app);
     const opened = handle ? await aws.openUpstream(handle) : null;
     // One transaction per application: the address and the state together.
@@ -370,8 +377,8 @@ async function openUpstreams({ state, aws }: StepContext): Promise<StepResult> {
       if (opened) {
         await hostedApplicationRepository.setUpstreamAddress(app.id, opened.upstreamAddress, tx);
       }
-      await hostedApplicationRepository.setStateIfIn(
-        app.id,
+      await takeoverReleaseExclusionService.move(
+        app,
         ['live', 'handing_over'],
         'handing_over',
         {},
@@ -455,8 +462,8 @@ async function transferRepositories({ state, deps }: StepContext): Promise<StepR
   const at = deps.now();
   for (const app of await listApplications(account.organizationId)) {
     await withWorkspaceServiceContext(app.workspaceId, (tx) =>
-      hostedApplicationRepository.setStateIfIn(
-        app.id,
+      takeoverReleaseExclusionService.move(
+        app,
         ['live', 'handing_over'],
         'handed_over',
         { handedOverAt: at, handedOverAccountId: accountId },

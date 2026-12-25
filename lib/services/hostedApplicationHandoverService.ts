@@ -7,6 +7,7 @@ import {
 import {
   ApplicationNotFoundError,
   ApplicationNotStoppableError,
+  ApplicationReleaseInProgressError,
   ApplicationStopFailedError,
   HostedApplicationHandoverError,
   type ApplicationStopStep,
@@ -30,6 +31,7 @@ import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { hostedApplicationExportService } from '@/lib/services/hostedApplicationExportService';
 import { assertOrgCapability } from '@/lib/services/organizationAccessService';
 import { productionTeardownService } from '@/lib/services/productionTeardownService';
+import { takeoverReleaseExclusionService } from '@/lib/services/takeoverReleaseExclusionService';
 import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
 // THE HANDOVER OF A HOSTED APPLICATION (Story MOTIR-9800). At takeover a live app
@@ -154,6 +156,8 @@ export const hostedApplicationHandoverService = {
    * one with no application; `past_transfer` for one already in grace or handed
    * over.
    *
+   * @throws ApplicationReleaseInProgressError — the app has expired and its release has
+   *   begun (MOTIR-13526); nothing was written and nothing was withdrawn.
    * @throws HostedApplicationHandoverError naming the step that failed.
    */
   async prepareForTransfer(repoRowId: string): Promise<PrepareOutcome> {
@@ -162,17 +166,25 @@ export const hostedApplicationHandoverService = {
     const { app, coordinates } = subject;
     if (!PREPARABLE_STATES.includes(app.state)) return { outcome: 'past_transfer' };
 
-    await step(repoRowId, 'set_state', () =>
-      withWorkspaceServiceContext(app.workspaceId, (tx) =>
-        hostedApplicationRepository.setStateIfIn(
-          app.id,
+    const claim = await step(repoRowId, 'set_state', () =>
+      withWorkspaceServiceContext(app.workspaceId, async (tx) => {
+        const moved = await takeoverReleaseExclusionService.tryMove(
+          app,
           ['live'],
           'handing_over',
           { stopsAt: null },
           tx,
-        ),
-      ),
+        );
+        if (moved !== 'unmoved') return moved;
+        // Unmoved is a re-run only while the takeover still holds the application. The
+        // read above was taken before the lock: a release or a stop may have finished since.
+        const state = await hostedApplicationRepository.lockState(app.id, tx);
+        return state === 'handing_over' ? moved : 'past_transfer';
+      }),
     );
+    // A refusal, not a failed step: the caller reads its type.
+    if (claim === 'release_in_progress') throw new ApplicationReleaseInProgressError(app.id);
+    if (claim === 'past_transfer') return { outcome: 'past_transfer' };
     await step(repoRowId, 'revoke_credential', () =>
       getHostingDeployPort(app.target).revokeDeployCredentials({
         pushNamespace: productionPushNamespace(repoRowId, app.productionAppName),
@@ -223,7 +235,9 @@ export const hostedApplicationHandoverService = {
    * it and the CALLER enqueues the returned notice after commit
    * (`sendGraceNotice`); without one, this opens its own and enqueues it. A
    * second call finds the application already past `handing_over` and writes
-   * and enqueues nothing.
+   * and enqueues nothing. Neither does one that finds the application still `live`
+   * with its expiry release begun (`release_in_progress`, MOTIR-13526): the release
+   * finishes taking it down, and the caller's transfer record commits all the same.
    */
   async startGrace(
     repoRowId: string,
@@ -516,6 +530,7 @@ export interface GraceNotice {
 export type GraceStartOutcome =
   | { outcome: 'started'; applicationId: string; stopsAt: Date; notice: GraceNotice }
   | { outcome: 'already_started'; applicationId: string; notice: null }
+  | { outcome: 'release_in_progress'; applicationId: string; notice: null }
   | { outcome: 'not_applicable'; notice: null };
 
 /** The production push namespace: the app enablement recorded, else the one
@@ -573,14 +588,19 @@ async function startGraceInTx(
   if (!app || !GRACE_TARGETS.includes(app.target))
     return { outcome: 'not_applicable', notice: null };
   const stopsAt = new Date(transferredAt.getTime() + HOSTED_APPLICATION_GRACE_DAYS * DAY_MS);
-  const started = await hostedApplicationRepository.setStateIfIn(
-    app.id,
+  const started = await takeoverReleaseExclusionService.tryMove(
+    app,
     PREPARABLE_STATES,
     'grace',
     { stopsAt },
     tx,
   );
-  if (!started) return { outcome: 'already_started', applicationId: app.id, notice: null };
+  if (started === 'release_in_progress') {
+    return { outcome: 'release_in_progress', applicationId: app.id, notice: null };
+  }
+  if (started === 'unmoved') {
+    return { outcome: 'already_started', applicationId: app.id, notice: null };
+  }
   return {
     outcome: 'started',
     applicationId: app.id,

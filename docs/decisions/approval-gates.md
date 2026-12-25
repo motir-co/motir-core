@@ -4975,8 +4975,9 @@ repositories produce no preview has two paths rather than three, and says so.
 > **Observed.** MOTIR-13420: an agent review requested changes, a fix was pushed, and
 > the card read In Review while CI ran on the new commits.
 >
-> - **1 — the push moves it.** A `pull_request` `synchronize` that MOVES the stored
->   head takes each card at `in_review` to Implemented, in the transaction
+> - **1 — the push moves it.** A `pull_request` `synchronize` ~~that MOVES the stored
+>   head~~ _(corrected by Bug MOTIR-13525, 2026-12-25: for a head a check is owed at,
+>   see 1b)_ takes each card at `in_review` to Implemented, in the transaction
 >   that withdraws the gates (`githubWebhookService.withdrawGatesOnSynchronize`), and
 >   **whether or not a gate was awaiting**: a decided review and an `auto` project hold
 >   none. ~~A redelivery for a head already recorded moves nothing, so a card that has
@@ -4987,12 +4988,30 @@ repositories produce no preview has two paths rather than three, and says so.
 >   (`pullRequestMergeabilityService.settleReading`: the re-read after the base moves,
 >   the reconcile tick) and moves no card for a clean or uncomputed answer. When it is
 >   handled before the push's `synchronize`, that delivery finds its head recorded. So
->   a `synchronize` moves the card when it moved the stored head **or when CI is
+>   a `synchronize` moves the card ~~when it moved the stored head **or**~~ _(struck by
+>   Bug MOTIR-13525: see 1b)_ **when CI is
 >   undecided at the stored head** (`isCiUndecidedAtHead`: a check is running there, or
 >   none has reported there on a pull request CI has reported on before). A redelivery
 >   for a head CI has decided, green or red, moves nothing, so a card that has gone
 >   green and returned stays there. A pull request CI has never reported on has no
 >   check owed, so a recorded head moves nothing there.
+> - **1b — one rule, whichever writer stored the head (Bug MOTIR-13525,
+>   2026-12-25).** A `synchronize` moves the card only when **a check is owed at the
+>   head it names**: `isCiUndecidedAtHead`, read after the head is stored. Whether the
+>   delivery itself moved the stored head decides nothing. Until this amendment a
+>   delivery that moved the head held the card without asking, so a card on a pull
+>   request CI has never reported on (a repository with no pull-request workflows,
+>   moved to In Review by hand) went to Implemented on every push, and no green could
+>   arrive to return it. The same push left it at In Review when a mergeability read
+>   had stored the head first (1a), so the outcome depended on which was handled first.
+>   - **CI has reported on the pull request before:** nothing has reported at a head
+>     just pushed, so a check is owed and the card moves, as in 1. Unchanged.
+>   - **CI has never reported on it:** no check is owed, and the card stays at
+>     In Review in either order.
+>   - **CI already decided at the new head** (a check reported there before the
+>     `synchronize` was handled): no check is owed. A green there keeps the card at
+>     In Review with its question asked again about the new head; a red one is the
+>     red build's own move (the composer below), not the push's.
 > - **2 — a set whose checks are running moves it too, whatever the event was.** The
 >   SEVENTH AMENDMENT's narrowing to a just-retired question is struck. ~~This covers a
 >   new head first learned from a check row, before its `synchronize` arrives.~~
@@ -5015,8 +5034,8 @@ repositories produce no preview has two paths rather than three, and says so.
 > One composer, `mergeQueueExitService.holdReviewedCards`, makes the move for a push, a
 > red build, a running set, a conflict and an out-of-date member.
 >
-> **Asserted** — `tests/github/mergeGates.test.ts` (the MOTIR-13431 cases, and the
-> MOTIR-13478 ones for 1a) and
+> **Asserted** — `tests/github/mergeGates.test.ts` (the MOTIR-13431 cases, the
+> MOTIR-13478 ones for 1a and the MOTIR-13525 ones for 1b) and
 > `tests/approvalGates/agentReviewGate.test.ts` (§12.4: a push after _Request changes_)
 > and `tests/approvalGates/childSharedPullRequestReaders.test.ts` (a child and its story).
 
