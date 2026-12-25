@@ -1,0 +1,204 @@
+# The DIRECT BUILD image — build, prove, publish, pin (Story MOTIR-13272 · MOTIR-13493).
+#
+# `infra/direct-build/` is the one-shot container Motir boots to turn a directly
+# built app's commit into its release image and push it. This workflow is its
+# whole lane, on the pattern of `hosted-agent-image.yml`:
+#
+#   - on a PULL REQUEST touching it: build the image, prove it
+#     (`infra/direct-build/smoke.sh`), and publish it under its commit's tag. It is
+#     published HERE, before the merge, so a change can pin the image it made; a
+#     published image boots nowhere until `infra/image-pins/` names its digest.
+#   - on a PUSH TO `main` touching it: the same build and proof, then the publish,
+#     and the `pin` job opens (or updates) the ONE pull request that writes the
+#     digest into `infra/image-pins/motir-direct-build-image`. Merging it is the
+#     deliberate pin: the AWS deploy writes it into the `MOTIR_DIRECT_BUILD_IMAGE`
+#     secret before it rolls. Reverting it is the rollback.
+#
+# The recipe is in this public repository, so by `docs/decisions/fleet-image-pull.md`
+# §1 the package is PUBLIC and the fleet pulls it anonymously.
+
+name: Direct build image
+
+on:
+  pull_request:
+    # No draft guard, unlike this lane's neighbours: the pull request that changes
+    # the image needs the published digest while it is still being written.
+    paths:
+      - 'infra/direct-build/**'
+      - 'infra/ci-runner/start-dockerd.sh'
+      - '.github/workflows/direct-build-image.yml'
+      - '.github/actions/buildx/**'
+  push:
+    branches: [main]
+    paths:
+      - 'infra/direct-build/**'
+      - 'infra/ci-runner/start-dockerd.sh'
+      - '.github/workflows/direct-build-image.yml'
+      - '.github/actions/buildx/**'
+
+# Never cancelled mid-push: a half-cancelled push leaves a tag naming a manifest
+# whose layers were not all uploaded.
+concurrency:
+  group: direct-build-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/motir-co/motir-direct-build
+  LOCAL_TAG: motir-direct-build:ci
+
+jobs:
+  direct-build-image:
+    name: Build, prove, publish
+    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    # No run on record yet — this lane is new (MOTIR-13493). Built and proven on a
+    # 4-core machine in about 1 min; 15 min leaves room for a slow registry.
+    # Re-measure once it has run and replace this comment with the number.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    # The published digest, for the `pin` job.
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    env:
+      # A pull request's own commit: its merge commit is on no branch.
+      SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      # A fork's pull request holds no token that may push.
+      MAY_PUBLISH: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/buildx
+      - name: Build the image
+        uses: docker/build-push-action@v6
+        with:
+          context: infra
+          file: infra/direct-build/Dockerfile
+          platforms: linux/amd64
+          tags: ${{ env.LOCAL_TAG }}
+          load: true
+          cache-from: type=gha,scope=direct-build
+          cache-to: type=gha,scope=direct-build,mode=max
+      - name: Prove the image
+        run: infra/direct-build/smoke.sh "$LOCAL_TAG"
+
+      # ── Publish: only now the image is proven. ──
+      - name: Log in to GHCR
+        if: ${{ env.MAY_PUBLISH == 'true' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish
+        if: ${{ env.MAY_PUBLISH == 'true' }}
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: infra
+          file: infra/direct-build/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:sha-${{ env.SOURCE_COMMIT }}
+          cache-from: type=gha,scope=direct-build
+      - name: Print the published digest
+        if: ${{ env.MAY_PUBLISH == 'true' }}
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DIGEST" ]; then
+            echo "::error::the push reported no digest"
+            exit 1
+          fi
+          echo "Published ${IMAGE}@${DIGEST}"
+          {
+            echo '### Direct build image published'
+            echo
+            echo "\`${IMAGE}@${DIGEST}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      # The fleet pulls with no credential, so a package left private is a pin that
+      # boots nothing.
+      - name: Pull it back anonymously
+        if: ${{ env.MAY_PUBLISH == 'true' }}
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          if ! DOCKER_CONFIG="$(mktemp -d)" docker pull "${IMAGE}@${DIGEST}"; then
+            echo "::error::${IMAGE} cannot be pulled without a credential; make the package public"
+            exit 1
+          fi
+
+  # ── The pin pull request ───────────────────────────────────────────────────
+  # One branch for every bump, force-pushed by a newer publish, and the App token
+  # rather than GITHUB_TOKEN: both for the reasons `hosted-agent-image.yml`'s
+  # `pin` job states. The file it writes is outside this lane's `paths:`, so
+  # merging a bump publishes nothing.
+  pin:
+    name: Open the pin pull request
+    needs: direct-build-image
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}
+    # No run on record — the job is new (MOTIR-13493). It checks out, writes one
+    # line and opens a pull request: the 10-minute short-job floor, stated as a
+    # floor rather than a measurement.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      PIN_FILE: infra/image-pins/motir-direct-build-image
+      PIN_BRANCH: chore/direct-build-image-pin
+      REFERENCE: ghcr.io/motir-co/motir-direct-build@${{ needs.direct-build-image.outputs.digest }}
+    steps:
+      - uses: actions/create-github-app-token@v2
+        id: app-token
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@v6
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          # `main`, not this run's commit: the pull request carries nothing but the pin.
+          ref: main
+      - name: Write the published digest into the pin file
+        id: write
+        run: |
+          set -euo pipefail
+          if ! [[ "$REFERENCE" =~ ^ghcr\.io/motir-co/motir-direct-build@sha256:[a-f0-9]{64}$ ]]; then
+            echo "::error::not a pinnable image reference: '$REFERENCE'"
+            exit 1
+          fi
+          printf '%s\n' "$REFERENCE" > "$PIN_FILE"
+          if git diff --quiet -- "$PIN_FILE"; then
+            echo "::notice::$PIN_FILE already pins $REFERENCE"
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Open or update the pin pull request
+        if: ${{ steps.write.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          # Authored as Yue with NO co-author trailer: motir-core's `license/cla`
+          # check has that one signatory (release-sandbox.yml does the same).
+          git config user.name 'Zhu Yue'
+          git config user.email 'zhuyue11@gmail.com'
+          title="chore(direct-build): pin the direct-build image built from ${GITHUB_SHA:0:12}"
+          git commit --author='Zhu Yue <zhuyue11@gmail.com>' -m "$title" \
+            -m "Written by the direct-build image lane (MOTIR-13493): ${REFERENCE}, published from ${GITHUB_SHA}." \
+            -- "$PIN_FILE"
+          git push --force origin "HEAD:${PIN_BRANCH}"
+          body="$(printf '%s\n' \
+            "Opened by the direct-build image lane ([run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})) after it proved and published \`${REFERENCE}\`, built from ${GITHUB_SHA}." \
+            '' \
+            "Merging pins it: the next AWS deploy writes it into the \`MOTIR_DIRECT_BUILD_IMAGE\` secret before it rolls, and every directly built app after that is packaged with it. Reverting this pull request rolls the pin back.")"
+          existing="$(gh pr list --head "$PIN_BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --title "$title" --body "$body"
+            echo "::notice::Updated pin pull request #${existing} to ${REFERENCE}."
+            exit 0
+          fi
+          gh pr create --base main --head "$PIN_BRANCH" --title "$title" --body "$body"
+          echo "::notice::Opened the pin pull request for ${REFERENCE}."
