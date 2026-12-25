@@ -1,9 +1,9 @@
-import type {
-  HostedRelease,
-  HostedReleaseCause,
-  HostedReleaseState,
-  HostingTarget,
+import {
   Prisma,
+  type HostedRelease,
+  type HostedReleaseCause,
+  type HostedReleaseState,
+  type HostingTarget,
 } from '@/generated/prisma/client';
 import type { HostedReleaseRow } from '@/lib/mappers/hostedApplicationMappers';
 
@@ -71,6 +71,23 @@ export interface ReleaseUsageTarget {
   projectRepositoryId: string;
 }
 
+/**
+ * How long a `releasing` row that holds NO lease is left alone. Only a process
+ * on the version before leases opens one, and a deploy replaces that process;
+ * an hour is well past its longest release (a 15-minute migration and a deploy).
+ */
+export const UNLEASED_RELEASE_GRACE_SECONDS = 60 * 60;
+
+/**
+ * A release whose process is gone (MOTIR-13481): still `releasing`, and its
+ * lease has lapsed. Judged on the database's clock, the one that wrote the lease.
+ * `created_at` is a UTC timestamp with no zone, so it is given one.
+ */
+const INTERRUPTED = Prisma.sql`"state" = 'releasing' AND COALESCE(
+    "lease_expires_at",
+    ("created_at" AT TIME ZONE 'UTC') + make_interval(secs => ${UNLEASED_RELEASE_GRACE_SECONDS}::double precision)
+  ) < now()`;
+
 export const hostedReleaseRepository = {
   async create(input: HostedReleaseInsert, tx: Prisma.TransactionClient): Promise<HostedRelease> {
     return tx.hostedRelease.create({ data: input, include: RELEASE_PEOPLE });
@@ -109,6 +126,51 @@ export const hostedReleaseRepository = {
       where: { applicationId, state: { in: ['building', 'releasing'] } },
       orderBy: { createdAt: 'desc' },
     });
+  },
+
+  /**
+   * Hold the release for `leaseMs` from now, on the database's clock — ONE
+   * conditional statement matching only while it is `releasing`, so a release
+   * already settled is never held again. Returns the count written (0 or 1).
+   */
+  async renewLease(id: string, leaseMs: number, tx: Prisma.TransactionClient): Promise<number> {
+    return tx.$executeRaw`
+      UPDATE "hosted_release"
+         SET "lease_expires_at" = clock_timestamp() + make_interval(secs => ${leaseMs / 1000}::double precision),
+             "updated_at" = (now() AT TIME ZONE 'UTC')
+       WHERE "id" = ${id}
+         AND "state" = 'releasing'`;
+  },
+
+  /**
+   * The application's interrupted releases, their rows LOCKED for the caller to
+   * settle. A renewal takes the same row lock, so a release cannot be renewed
+   * between this read and the settle. `SKIP LOCKED`: a row someone else holds is
+   * being renewed, ended or settled right now, and waiting for it could deadlock
+   * with a go-live, which locks the release before the application.
+   */
+  async lockInterruptedByApplication(
+    applicationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "hosted_release"
+       WHERE "application_id" = ${applicationId} AND ${INTERRUPTED}
+         FOR UPDATE SKIP LOCKED`;
+    return rows.map((row) => row.id);
+  },
+
+  /** The applications with an interrupted release, across every workspace — the
+   *  sweep's bounded read (MOTIR-13481). */
+  async listApplicationsWithInterrupted(
+    limit: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const rows = await tx.$queryRaw<{ application_id: string }[]>`
+      SELECT DISTINCT "application_id" FROM "hosted_release"
+       WHERE ${INTERRUPTED}
+       LIMIT ${limit}`;
+    return rows.map((row) => row.application_id);
   },
 
   /** The application's releases, newest first. */

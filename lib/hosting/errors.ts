@@ -357,8 +357,30 @@ export class ReleaseMigrationFailedError extends Error {
   }
 }
 
-/** The step of a production release that failed (MOTIR-10030). */
-export type ReleaseStep = 'manifest' | 'database' | 'environment' | 'app' | 'migrate' | 'deploy';
+/**
+ * The process running a release no longer holds it: its lease lapsed and the
+ * release was settled as interrupted, so it must not migrate or deploy
+ * (MOTIR-13481).
+ */
+export class ReleaseLeaseLostError extends Error {
+  readonly code = 'RELEASE_LEASE_LOST' as const;
+  constructor(readonly releaseId: string) {
+    super(`Release ${releaseId} is no longer held by the process running it.`);
+    this.name = 'ReleaseLeaseLostError';
+  }
+}
+
+/** The step of a production release that failed (MOTIR-10030). `finish` is
+ *  everything around the steps: settling the outgoing release's usage and
+ *  recording the new one live (MOTIR-13481). */
+export type ReleaseStep =
+  | 'manifest'
+  | 'database'
+  | 'environment'
+  | 'app'
+  | 'migrate'
+  | 'deploy'
+  | 'finish';
 
 /**
  * A production release step failed. It carries the step, the provider's HTTP

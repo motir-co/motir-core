@@ -929,6 +929,10 @@ export interface JobEventDataMap {
    *  `hosting_production`. Cross-tenant by design: it walks every application,
    *  writing under each row's workspace. */
   'system.production-usage-accrual': SystemScheduledData;
+  /** The interrupted-release sweep (MOTIR-13481) — every production release
+   *  whose process stopped is settled to `failed`. Cross-tenant by design: it
+   *  walks every application, writing under each row's workspace. */
+  'system.hosted-release-sweep': SystemScheduledData;
   'system.billing-seat-sync': BillingSeatSyncData;
   /** A settled fleet container's usage-and-cost report to motir-ai (MOTIR-5286). */
   'system.platform-meter-report': PlatformMeterReportData;
