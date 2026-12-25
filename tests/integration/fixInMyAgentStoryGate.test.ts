@@ -17,7 +17,12 @@ import { createTestWorkItem } from '../fixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateJobRuns } from '../helpers/db';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 import { fleet, fx, seedRepo, setUpHarness, tearDownHarness } from '../agentInstances/_harness';
 import { agentTerminalRunCommand } from '../../packages/cli/src/commands/agentTerminal';
 import {
@@ -105,7 +110,7 @@ async function redCard() {
   const card = await createTestWorkItem(fx, { kind: 'task', title: `red ${randomToken(4)}` });
   await setStatus(card.id, 'implemented');
   await adminDb.workItem.update({ where: { id: card.id }, data: { assigneeId: fx.ownerId } });
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   await deliveredPr(fx, card.id, repo, {
     headRef: `subtask/${card.identifier}`,
     checks: { Vitest: 'failure' },

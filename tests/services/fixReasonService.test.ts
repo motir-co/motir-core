@@ -35,7 +35,12 @@ import { createTestWorkItem, makeWorkItemFixture, type WorkItemFixture } from '.
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 import { warmPool } from '../helpers/warmPool';
 
 // `WorkItem.fixReason` (Story MOTIR-6588 · MOTIR-6600), over real Postgres.
@@ -106,7 +111,7 @@ async function cardWith(
 ) {
   const card = await createTestWorkItem(fx, { kind: 'task', title: `card ${randomToken(4)}` });
   await setStatus(card.id, status);
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   const pr = await deliveredPr(fx, card.id, repo, { headRef: `subtask/${randomToken(4)}`, checks });
   return { card, repo, pr };
 }
@@ -429,8 +434,8 @@ describe('In Review with a red member (MOTIR-7491)', () => {
   async function oneGreenOneRed(fx: WorkItemFixture, status: string) {
     const card = await createTestWorkItem(fx, { kind: 'story', title: `card ${randomToken(4)}` });
     await setStatus(card.id, status);
-    const core = await connectRepairRepo(fx, `core-${randomToken(4)}`);
-    const ai = await connectRepairRepo(fx, `ai-${randomToken(4)}`);
+    const core = await connectRepairRepo(fx, throwawayRepoName('core'));
+    const ai = await connectRepairRepo(fx, throwawayRepoName('ai'));
     const green = await deliveredPr(fx, card.id, core, {
       headRef: 'parent/x',
       checks: { Vitest: 'success' },
@@ -871,7 +876,7 @@ describe('a standing review refusal the repair claim does not admit', () => {
       const fx = await makeWorkItemFixture();
       const card = await createTestWorkItem(fx, { kind: 'task', title: 'merged already' });
       await setStatus(card.id, 'in_review');
-      const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+      const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
       const pr = await deliveredPr(fx, card.id, repo, {
         headRef: `subtask/${randomToken(4)}`,
         checks: { Vitest: 'success' },
@@ -1400,8 +1405,8 @@ describe('Fixing — a pushed fix while its CI runs', () => {
     async function twoMembers(fx: WorkItemFixture) {
       const card = await createTestWorkItem(fx, { kind: 'story', title: 'two repos' });
       await setStatus(card.id, 'implemented');
-      const core = await connectRepairRepo(fx, `core-${randomToken(4)}`);
-      const ai = await connectRepairRepo(fx, `ai-${randomToken(4)}`);
+      const core = await connectRepairRepo(fx, throwawayRepoName('core'));
+      const ai = await connectRepairRepo(fx, throwawayRepoName('ai'));
       const red = await deliveredPr(fx, card.id, core, {
         headRef: 'parent/x',
         checks: { Vitest: 'failure' },
@@ -1450,8 +1455,8 @@ describe('Fixing — a pushed fix while its CI runs', () => {
       const fx = await makeWorkItemFixture();
       const card = await createTestWorkItem(fx, { kind: 'story', title: 'first CI' });
       await setStatus(card.id, 'implemented');
-      const core = await connectRepairRepo(fx, `core-${randomToken(4)}`);
-      const ai = await connectRepairRepo(fx, `ai-${randomToken(4)}`);
+      const core = await connectRepairRepo(fx, throwawayRepoName('core'));
+      const ai = await connectRepairRepo(fx, throwawayRepoName('ai'));
       // CI reads failed as soon as one check has, with others still running beside it.
       const failed = await deliveredPr(fx, card.id, core, {
         headRef: 'parent/x',
@@ -1815,8 +1820,8 @@ describe('Fixing — a quick green at the new head landed first (Bug MOTIR-10747
     const fx = await makeWorkItemFixture();
     const card = await createTestWorkItem(fx, { kind: 'story', title: 'two repos' });
     await setStatus(card.id, 'implemented');
-    const core = await connectRepairRepo(fx, `core-${randomToken(4)}`);
-    const ai = await connectRepairRepo(fx, `ai-${randomToken(4)}`);
+    const core = await connectRepairRepo(fx, throwawayRepoName('core'));
+    const ai = await connectRepairRepo(fx, throwawayRepoName('ai'));
     const red = await deliveredPr(fx, card.id, core, {
       headRef: 'parent/x',
       checks: { Vitest: 'failure' },
@@ -2047,8 +2052,8 @@ describe('Fixing — a quick green landed first on a push answering a queue exit
     const fx = await makeWorkItemFixture();
     const card = await createTestWorkItem(fx, { kind: 'story', title: 'two repos' });
     await setStatus(card.id, 'implemented');
-    const core = await connectRepairRepo(fx, `core-${randomToken(4)}`);
-    const ai = await connectRepairRepo(fx, `ai-${randomToken(4)}`);
+    const core = await connectRepairRepo(fx, throwawayRepoName('core'));
+    const ai = await connectRepairRepo(fx, throwawayRepoName('ai'));
     const queued = await deliveredPr(fx, card.id, core, {
       headRef: 'parent/x',
       checks: { Vitest: 'success' },
@@ -2403,8 +2408,8 @@ describe('Fixing — the base moves while a pushed fix’s CI runs (Bug MOTIR-12
     const fx = await makeWorkItemFixture();
     const card = await createTestWorkItem(fx, { kind: 'story', title: 'two repos' });
     await setStatus(card.id, 'implemented');
-    const web = await connectRepairRepo(fx, `web-${randomToken(4)}`);
-    const api = await connectRepairRepo(fx, `api-${randomToken(4)}`);
+    const web = await connectRepairRepo(fx, throwawayRepoName('web'));
+    const api = await connectRepairRepo(fx, throwawayRepoName('api'));
     const red = await deliveredPr(fx, card.id, web, {
       headRef: `subtask/${randomToken(4)}`,
       checks: { Vitest: 'failure' },

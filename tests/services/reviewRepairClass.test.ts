@@ -10,7 +10,12 @@ import { createTestWorkItem, makeWorkItemFixture, type WorkItemFixture } from '.
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 
 // THE `review` REPAIR CLASS (Story MOTIR-1626 · MOTIR-6822; `approval-gates.md` §12.4,
 // §12.7), over real Postgres.
@@ -55,7 +60,7 @@ async function cardWith(
 ) {
   const card = await createTestWorkItem(fx, { kind: 'task', title: `card ${randomToken(4)}` });
   await setStatus(card.id, status);
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   const pr = await deliveredPr(fx, card.id, repo, { headRef: `subtask/${randomToken(4)}`, checks });
   return { card, repo, pr };
 }
@@ -445,7 +450,7 @@ describe('claimRepair with a hosted opening', () => {
     const fx = await makeWorkItemFixture();
     const card = await createTestWorkItem(fx, { kind: 'task', title: 'conflicted' });
     await setStatus(card.id, 'implemented');
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     // Conflicted with NO check rows: a failing member whose head nothing names.
     const pr = await deliveredPr(fx, card.id, repo, { headRef: 'subtask/conflict' });
     await adminDb.githubPullRequest.update({

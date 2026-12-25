@@ -12,7 +12,7 @@ import { PULL_REQUEST_FIX_REASONS } from '@/lib/workItems/fixReason';
 import { makeWorkItemFixture, type WorkItemFixture } from '../../fixtures';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
-import { connectRepairRepo, deliveredPr } from '../../helpers/repairFixtures';
+import { connectRepairRepo, deliveredPr, throwawayRepoName } from '../../helpers/repairFixtures';
 
 // Bug MOTIR-11823 — a card stuck on To fix for a PULL-REQUEST reason was also listed on
 // Waiting on you by its acceptance video, whose Approve is approve-and-merge and is refused
@@ -45,7 +45,7 @@ async function card(opts: { delivers: boolean; kind?: 'story' | 'task' }): Promi
   // `implemented` — in the in-progress category, where To fix lists a card.
   await adminDb.workItem.update({ where: { id: item.id }, data: { status: 'implemented' } });
   if (opts.delivers) {
-    const repo = await connectRepairRepo(fx, `repo-${item.id.slice(-6)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('repo'));
     await deliveredPr(fx, item.id, repo, { headRef: `story/${item.id}` });
   }
   return item.id;

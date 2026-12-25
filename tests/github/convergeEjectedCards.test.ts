@@ -11,7 +11,12 @@ import { ejectedCardConvergenceService } from '@/lib/services/ejectedCardConverg
 import { randomToken } from '../helpers/random';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 import {
   createTestWorkItem,
   makeWorkItemFixture,
@@ -65,7 +70,7 @@ async function exitOn(
  */
 async function greenCard(fx: WorkItemFixture, title: string, approve = true) {
   const card = await createTestWorkItem(fx, { kind: 'task', title });
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   const pr = await deliveredPr(fx, card.id, repo, {
     headRef: `subtask/${title}`,
     checks: { Vitest: 'success' },
@@ -115,7 +120,7 @@ const awaiting = (workItemId: string) =>
  *  outcome at all — what a host refusal looked like before MOTIR-5833 recorded one. */
 async function unrecordedRefusalCard(fx: WorkItemFixture, title: string, decidedMinutesAgo = 30) {
   const card = await createTestWorkItem(fx, { kind: 'task', title });
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   const pr = await deliveredPr(fx, card.id, repo, {
     headRef: `subtask/${title}`,
     checks: { Vitest: 'success' },

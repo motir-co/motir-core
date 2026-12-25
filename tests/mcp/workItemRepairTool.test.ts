@@ -27,7 +27,12 @@ import { createTestWorkItem, makeWorkItemFixture, type WorkItemFixture } from '.
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 
 // MOTIR-6807 — the three REPAIR tools, entered at the TOOL ADAPTER, over real
 // Postgres: the key resolution, the claim DTO passthrough, the outcome → stop
@@ -75,7 +80,7 @@ async function member(
 async function redCard(fx: WorkItemFixture, title = 'red card') {
   const card = await createTestWorkItem(fx, { kind: 'task', title });
   await setStatus(card.id, 'implemented');
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   await deliveredPr(fx, card.id, repo, {
     headRef: 'subtask/red-card',
     baseRef: 'main',
@@ -179,7 +184,7 @@ describe('claim_work_item_repair', () => {
     const fx = await makeWorkItemFixture();
     const card = await createTestWorkItem(fx, { kind: 'task', title: 'stale base' });
     await setStatus(card.id, 'implemented');
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const head = 'c'.repeat(40);
     const stale = [
       { headRef: 'subtask/behind', baseRef: 'main', mergeableState: 'behind' },
@@ -228,7 +233,7 @@ describe('claim_work_item_repair', () => {
     const fx = await makeWorkItemFixture();
     const card = await createTestWorkItem(fx, { kind: 'task', title: 'sent back' });
     await setStatus(card.id, 'in_review');
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const pr = await deliveredPr(fx, card.id, repo, {
       headRef: 'subtask/sent-back',
       checks: { Vitest: 'success' },

@@ -21,7 +21,12 @@ import { withTokenFor } from '../fixtures/apiV1Fixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 import { warmPool } from '../helpers/warmPool';
 import { addToProjectAs } from '../helpers/workspaceRoleFixtures';
 
@@ -135,7 +140,7 @@ async function member(
 async function redCard(fx: WorkItemFixture, title: string, headRef = 'subtask/red') {
   const card = await createTestWorkItem(fx, { kind: 'task', title });
   await setStatus(card.id, 'implemented');
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   await deliveredPr(fx, card.id, repo, {
     headRef,
     baseRef: 'main',
@@ -268,7 +273,7 @@ describe('3 · every refusal comes through the MCP unchanged, and opens nothing'
     'repair_not_code',
   ] as const)('%s', async (reason) => {
     const fx = await makeWorkItemFixture();
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const card = await createTestWorkItem(fx, { kind: 'task', title: `refused ${reason}` });
     let expectedTarget: string | null = null;
 

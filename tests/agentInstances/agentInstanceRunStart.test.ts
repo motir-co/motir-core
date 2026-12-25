@@ -35,8 +35,12 @@ import { hostedRunKeyService } from '@/lib/services/hostedRunKeyService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { createTestLink } from '../fixtures/workItemFixtures';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
-import { randomToken } from '../helpers/random';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 import * as sendEventModule from '@/lib/jobs/sendEvent';
 import { AgentRunRepairRefusedError } from '@/lib/agentInstances/errors';
 import { mapAgentInstanceError } from '@/lib/agentInstances/errorResponse';
@@ -888,7 +892,7 @@ describe('a fix start — the repair claim instead of the keyed claim (MOTIR-904
     const item = await card();
     await setStatus(item.id, status);
     await adminDb.workItem.update({ where: { id: item.id }, data: { assigneeId: fx.ownerId } });
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     await deliveredPr(fx, item.id, repo, {
       headRef: `subtask/${item.identifier}`,
       checks: { Vitest: check },

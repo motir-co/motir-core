@@ -11,7 +11,12 @@ import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 import { bearer } from '../fixtures/apiV1Fixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateJobRuns } from '../helpers/db';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 import { randomToken } from '../helpers/random';
 import { fleet, fx, seedRepo, setUpHarness, tearDownHarness } from './_harness';
 
@@ -88,7 +93,7 @@ async function reviewable(reviewOn: boolean) {
     fx.ctx,
   );
   await setStatus(item.id, 'in_review');
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   await deliveredPr(fx, item.id, repo, {
     headRef: `subtask/${item.identifier}`,
     checks: { Vitest: 'success' },

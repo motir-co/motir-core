@@ -10,7 +10,23 @@ import { randomToken } from './random';
 // derived from. Written through `adminDb` because the claim under test READS
 // these; how they come to exist (webhooks, `link_pull_request`) has its own suites.
 
-/** A connected repository in the fixture project's repository set. */
+let repoNameSeq = 0;
+
+/**
+ * A repository name nobody reads, for a test that needs A repository rather than
+ * a particular one. Counted, not random: `project_repository` is unique on
+ * `(project_id, name)`, and a short random token repeats sooner or later
+ * (MOTIR-13508).
+ */
+export function throwawayRepoName(prefix: string): string {
+  repoNameSeq += 1;
+  return `${prefix}-${repoNameSeq}`;
+}
+
+/**
+ * A connected repository in the fixture project's repository set. Two in one
+ * project need two names: pass `throwawayRepoName` unless the test reads the name.
+ */
 export async function connectRepairRepo(fx: WorkItemFixture, name: string): Promise<GithubRepo> {
   const inst = await adminDb.githubInstallation.upsert({
     where: { installationId: `inst-${fx.workspaceId}` },

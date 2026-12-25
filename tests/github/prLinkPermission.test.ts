@@ -15,7 +15,7 @@ import { createTestWorkItem, makeWorkItemFixture, type WorkItemFixture } from '.
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr } from '../helpers/repairFixtures';
+import { connectRepairRepo, deliveredPr, throwawayRepoName } from '../helpers/repairFixtures';
 import {
   addToProjectAs,
   createCustomRoleAs,
@@ -131,7 +131,7 @@ describe('pull-request link / unlink — the permission the item page’s arms a
   it('refuses a LINK from a browse-only actor, and writes no delivery row', async () => {
     const fx = await makeWorkItemFixture();
     const card = await createTestWorkItem(fx, { kind: 'task', title: 'card' });
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const pr = await unlinkedPr(repo);
     const reader = await memberWithRole(fx, ['project:browse']);
 
@@ -144,7 +144,7 @@ describe('pull-request link / unlink — the permission the item page’s arms a
   it('refuses an UNLINK from a browse-only actor: the delivery stays and the merge gate is not withdrawn', async () => {
     const fx = await makeWorkItemFixture();
     const card = await createTestWorkItem(fx, { kind: 'task', title: 'card' });
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const pr = await deliveredPr(fx, card.id, repo, { headRef: 'subtask/some-change' });
     const gate = await awaitingMergeGate(fx, card.id);
     const reader = await memberWithRole(fx, ['project:browse']);
@@ -160,7 +160,7 @@ describe('pull-request link / unlink — the permission the item page’s arms a
   it('a Member still links and unlinks', async () => {
     const fx = await makeWorkItemFixture();
     const card = await createTestWorkItem(fx, { kind: 'task', title: 'card' });
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const pr = await unlinkedPr(repo);
     const member = await plainMember(fx);
 
@@ -175,7 +175,7 @@ describe('pull-request link / unlink — the permission the item page’s arms a
   it('a role holding exactly the declared key is enough — the gate is that key, not a role name', async () => {
     const fx = await makeWorkItemFixture();
     const card = await createTestWorkItem(fx, { kind: 'task', title: 'card' });
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const pr = await unlinkedPr(repo);
     const editor = await memberWithRole(fx, ['project:browse', PULL_REQUEST_LINK_PERMISSION]);
 

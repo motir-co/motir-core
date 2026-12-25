@@ -10,7 +10,12 @@ import { createTestWorkItem, makeWorkItemFixture, type WorkItemFixture } from '.
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 import { warmPool } from '../helpers/warmPool';
 
 // THE CONTINUE CLAIM (Story MOTIR-6526 · MOTIR-6532) — `POST
@@ -146,7 +151,7 @@ describe('claimContinue — the takeover', () => {
   it('prefers the OPEN pull request’s head over the recorded branch', async () => {
     const fx = await makeWorkItemFixture();
     const { card } = await deadCard(fx, { branch: 'subtask/recorded' });
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const pr = await deliveredPr(fx, card.id, repo, {
       headRef: 'subtask/the-pr-head',
       baseRef: 'main',
