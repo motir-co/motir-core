@@ -9,6 +9,7 @@ import {
   PlanApproveProgress,
   type PlanApproveProgressView,
 } from '@/components/planning/PlanApproveProgress';
+import type { StoppedPlanWayOnForViewer } from '@/lib/planChange/stoppedPlanWayOn';
 import type { PlanChangeDiffIndex } from '@/lib/planning/planChangeDiff';
 import type { PlanGateView } from '@/lib/planning/planGateView';
 
@@ -83,9 +84,17 @@ export interface PlanChangeConfirmBarProps {
    *  place, loses its verbs, and says why on the warning role. */
   stale?: boolean;
   /** The plan STOPPED before every card was written (Bug MOTIR-11701): the bar keeps
-   *  Discard, drops Approve, and says a Resume is what finishes it. */
-  stopped?: boolean;
+   *  Discard, drops Approve, and says what finishes it — a Resume, a message in the
+   *  conversation, or neither (Bug MOTIR-13457). Null for a plan that did not stop. */
+  stopped?: StoppedPlanWayOnForViewer | null;
 }
+
+/** The bar's sentence where Resume is not the way on (Bug MOTIR-13457). */
+const STOPPED_BAR = {
+  reply: 'stoppedBarReply',
+  starter: 'stoppedBarStarter',
+  discard: 'stoppedBarDiscard',
+} as const satisfies Record<Exclude<StoppedPlanWayOnForViewer, 'resume'>, string>;
 
 export function PlanChangeConfirmBar({
   index,
@@ -100,7 +109,7 @@ export function PlanChangeConfirmBar({
   staleRefused = false,
   approveProgress = null,
   stale = false,
-  stopped = false,
+  stopped = null,
 }: PlanChangeConfirmBarProps) {
   const t = useTranslations('planningWorkspace.conversation');
   const tp = useTranslations('approvalGate.planApproval.surface');
@@ -111,11 +120,14 @@ export function PlanChangeConfirmBar({
       <div
         data-testid="plan-change-confirm-bar"
         data-plan-state="stopped"
+        data-way-on={stopped}
         className="flex shrink-0 items-center gap-3 border-t border-(--el-border) bg-(--el-tint-peach) px-4 py-2.5 text-xs leading-relaxed text-(--el-text-strong)"
         style={{ minHeight: PLAN_CONFIRM_BAR_HEIGHT }}
       >
         <CirclePause className="size-3.5 flex-none" aria-hidden="true" />
-        <span className="min-w-0 flex-1">{tHeld('planState.stopped')}</span>
+        <span className="min-w-0 flex-1">
+          {stopped === 'resume' ? tHeld('planState.stopped') : tReview(STOPPED_BAR[stopped])}
+        </span>
         <Button variant="ghost" size="sm" onClick={onDiscard} disabled={deciding}>
           {t('discard')}
         </Button>
