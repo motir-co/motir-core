@@ -12,8 +12,12 @@ import { workItemsService } from '@/lib/services/workItemsService';
 import { adminDb } from '../helpers/adminDb';
 import { grantPaidAiPlan } from '../helpers/paidAiPlan';
 import { truncateAuthTables, truncateJobRuns } from '../helpers/db';
-import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 
 // `POST /api/work-items/[id]/hosted-runs` (Story MOTIR-683 · MOTIR-690) — the
 // route Run hosted calls. The compliant-session gate is the one thing stubbed (a
@@ -426,7 +430,7 @@ describe('POST /api/work-items/[id]/hosted-runs — mode fix', () => {
   async function reviewedCard(sentBack: boolean, checks: 'success' | 'failure' = 'success') {
     const card = await newCard({ kind: 'task', title: 'a reviewed card' });
     await setStatus(card.id, checks === 'failure' ? 'implemented' : 'in_review');
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const pr = await deliveredPr(fx, card.id, repo, {
       headRef: 'subtask/reviewed',
       checks: { Vitest: checks },

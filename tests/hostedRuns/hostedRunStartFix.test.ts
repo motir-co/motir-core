@@ -33,7 +33,12 @@ import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables, truncateJobRuns } from '../helpers/db';
 import { grantPaidAiPlan, stubPaidAiPlan } from '../helpers/paidAiPlan';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 
 // FIX ON THE HOSTED AGENT (Story MOTIR-1626 · MOTIR-6928; `hosted-agent-run.md` §8.6,
 // `approval-gates.md` §12.4b) — `hostedRunService.start({ mode: 'fix' })` over the real
@@ -198,7 +203,7 @@ async function cardWith(
   await adminDb.workItem.update({ where: { id: card.id }, data: { assigneeId: fx.ownerId } });
   const prs = [];
   for (let i = 0; i < (opts.repos ?? 1); i++) {
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const pr = await deliveredPr(fx, card.id, repo, {
       headRef: `subtask/${card.identifier}-${i}`,
       checks: opts.checks ?? { Vitest: 'success' },
@@ -451,7 +456,7 @@ describe('Fix in Motir agent — the run it starts', () => {
 
   it('a repository the card targets but no pull request lives in is not in the repair’s set', async () => {
     const { card, prs } = await sentBackCard('agent_review');
-    const bystander = await connectRepairRepo(fx, `docs-${randomToken(4)}`);
+    const bystander = await connectRepairRepo(fx, throwawayRepoName('docs'));
     const row = await adminDb.projectRepo.findFirstOrThrow({
       where: { githubRepoId: bystander.id },
     });
@@ -556,7 +561,7 @@ describe('Fix in Motir agent — who it is for', () => {
   it('an acceptance sent back with Re-run (class `acceptance_rerun`) is refused not_sent_back', async () => {
     const story = await createTestWorkItem(fx, { kind: 'story', title: 'Exports list' });
     await setStatus(story.id, 'in_review');
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     await deliveredPr(fx, story.id, repo, {
       headRef: 'parent/exports',
       checks: { Vitest: 'success' },

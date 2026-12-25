@@ -14,7 +14,12 @@ import { createTestWorkItem, makeWorkItemFixture, type WorkItemFixture } from '.
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 import { warmPool } from '../helpers/warmPool';
 import {
   addToProjectAs,
@@ -57,7 +62,7 @@ async function member(
 async function redCard(fx: WorkItemFixture, title = 'red card') {
   const card = await createTestWorkItem(fx, { kind: 'task', title });
   await setStatus(card.id, 'implemented');
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   const pr = await deliveredPr(fx, card.id, repo, {
     headRef: 'subtask/red-card',
     baseRef: 'main',
@@ -663,7 +668,7 @@ describe('claimRepair — a standing merge-queue failure (MOTIR-5719)', () => {
   async function greenCard(fx: WorkItemFixture) {
     const card = await createTestWorkItem(fx, { kind: 'task', title: 'ejected card' });
     await setStatus(card.id, 'implemented');
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const pr = await deliveredPr(fx, card.id, repo, {
       headRef: 'subtask/ejected',
       checks: { Vitest: 'success' },

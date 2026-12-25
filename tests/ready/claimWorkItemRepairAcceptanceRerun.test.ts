@@ -5,8 +5,12 @@ import { workItemRepairService } from '@/lib/services/workItemRepairService';
 import { createTestWorkItem, makeWorkItemFixture, type WorkItemFixture } from '../fixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
-import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 
 // THE ACCEPTANCE RE-RUN CLASS of the repair claim (Story MOTIR-6071 · MOTIR-6502;
 // `docs/decisions/acceptance-refusal-verdict.md` §4), over real Postgres.
@@ -46,7 +50,7 @@ async function refusedStoryRun(
   });
   await setStatus(child.id, 'implemented');
   await setStatus(story.id, opts.status ?? 'in_review');
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   const pr = await deliveredPr(fx, story.id, repo, {
     headRef: 'parent/exports-list',
     baseRef: 'main',

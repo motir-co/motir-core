@@ -13,7 +13,12 @@ import {
 import { createTestWorkItem } from '../fixtures';
 import { adminDb } from '../helpers/adminDb';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 import { fx, seedRepo, setUpHarness, tearDownHarness } from '../agentInstances/_harness';
 
 // THE AGENT DOOR'S REPAIR OPENING (Story MOTIR-8981 · MOTIR-9049) —
@@ -67,7 +72,7 @@ async function cardWith(
   await setStatus(card.id, status);
   await adminDb.workItem.update({ where: { id: card.id }, data: { assigneeId: fx.ownerId } });
   for (let i = 0; i < repos; i++) {
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     await deliveredPr(fx, card.id, repo, { headRef: `subtask/${card.identifier}-${i}`, checks });
   }
   return card;
@@ -122,7 +127,7 @@ describe('openAgentRepair — the run the claim opens', () => {
     const card = await createTestWorkItem(fx, { kind: 'task', title: `stale ${randomToken(4)}` });
     await setStatus(card.id, 'implemented');
     await adminDb.workItem.update({ where: { id: card.id }, data: { assigneeId: fx.ownerId } });
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     const head = 'c'.repeat(40);
     const green = { checks: { Vitest: 'success' as const } };
     const behind = await deliveredPr(fx, card.id, repo, { headRef: 'subtask/behind', ...green });
@@ -210,7 +215,7 @@ describe('openAgentRepair — the run the claim opens', () => {
     });
     await setStatus(child.id, 'implemented');
     await setStatus(story.id, 'implemented');
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     await deliveredPr(fx, story.id, repo, {
       headRef: 'parent/exports-list',
       checks: { Vitest: 'success' },

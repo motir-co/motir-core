@@ -18,7 +18,12 @@ import { createV1ProjectCaller, type V1ProjectCaller } from '../fixtures/apiV1Fi
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 
 // STORY MOTIR-7446's INTEGRATION GATE (MOTIR-7452) — an agent reporting its OWN
 // run of a card, assembled end to end against a real Postgres:
@@ -450,7 +455,7 @@ describe('every other door still writes `cli`', () => {
 
     const red = await createTestWorkItem(fx, { kind: 'task', title: 'a red card' });
     await setStatus(red.id, 'implemented');
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     await deliveredPr(fx, red.id, repo, {
       headRef: 'subtask/red-card',
       baseRef: 'main',

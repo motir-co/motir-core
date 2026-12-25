@@ -9,7 +9,12 @@ import { createTestWorkItem, makeWorkItemFixture, type WorkItemFixture } from '.
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 
 // `pnpm db:backfill:fix-reason` (Story MOTIR-6588 · MOTIR-6603), driven through its
 // entry function — the script's `main()` is argument parsing and console output over
@@ -34,7 +39,7 @@ async function card(
 ) {
   const item = await createTestWorkItem(fx, { kind: 'task', title: `card ${randomToken(4)}` });
   await setStatus(item.id, status);
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   const pr = await deliveredPr(fx, item.id, repo, { headRef: `subtask/${randomToken(4)}`, checks });
   return { item, repo, pr };
 }

@@ -13,8 +13,12 @@ import { workItemContinueService } from '@/lib/services/workItemContinueService'
 import { createTestWorkItem, makeWorkItemFixture, type WorkItemFixture } from '../fixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
-import { randomToken } from '../helpers/random';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 
 // `dispatch-prompt?continueFrom=` (Story MOTIR-6526 · MOTIR-6531) — the SERVICE
 // half: the run it names is validated against the item, and the branch is the
@@ -77,7 +81,7 @@ describe('getDispatchPrompt with continueFrom', () => {
     const card = await createTestWorkItem(fx, { kind: 'task', title: 'the card' });
     await setStatus(card.id, 'in_progress');
     const runId = await runOver(fx, card.identifier, 'subtask/recorded-branch', 'halted');
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     await deliveredPr(fx, card.id, repo, {
       headRef: 'subtask/the-pr',
       baseRef: 'main',

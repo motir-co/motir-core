@@ -41,8 +41,12 @@ import { agentInstanceRunService } from '@/lib/services/agentInstanceRunService'
 import { workItemsService } from '@/lib/services/workItemsService';
 import { adminDb } from '../helpers/adminDb';
 import { truncateJobRuns } from '../helpers/db';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
-import { randomToken } from '../helpers/random';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 import { fleet, fx, seedRepo, setUpHarness, stub, tearDownHarness } from './_harness';
 
 // START A CARD'S RUN IN MY AGENT — the ROUTES, the launch JOB's registration and
@@ -106,7 +110,7 @@ async function redCard() {
   const item = await card('red');
   await setStatus(item.id, 'implemented');
   await adminDb.workItem.update({ where: { id: item.id }, data: { assigneeId: fx.ownerId } });
-  const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+  const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
   await deliveredPr(fx, item.id, repo, {
     headRef: `subtask/${item.identifier}`,
     checks: { Vitest: 'failure' },

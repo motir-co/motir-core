@@ -24,7 +24,12 @@ import { workItemsService } from '@/lib/services/workItemsService';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 import { adminDb } from '../helpers/adminDb';
 import { truncateJobRuns } from '../helpers/db';
-import { connectRepairRepo, deliveredPr, setStatus } from '../helpers/repairFixtures';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../helpers/repairFixtures';
 import { randomToken } from '../helpers/random';
 import { fleet, fx, otherMember, seedRepo, setUpHarness, stub, tearDownHarness } from './_harness';
 
@@ -109,7 +114,7 @@ async function reviewable(opts: { reviewOn: boolean; status?: string; delivered?
   await setStatus(item.id, opts.status ?? 'in_review');
   await adminDb.workItem.update({ where: { id: item.id }, data: { assigneeId: fx.ownerId } });
   if (opts.delivered !== false) {
-    const repo = await connectRepairRepo(fx, `web-${randomToken(4)}`);
+    const repo = await connectRepairRepo(fx, throwawayRepoName('web'));
     await deliveredPr(fx, item.id, repo, {
       headRef: `subtask/${item.identifier}`,
       checks: { Vitest: 'success' },
