@@ -146,6 +146,7 @@ export class PlanNotInExpectedStatusError extends Error {
  * The message names no way to finish the plan (Bug MOTIR-13477): the status does not
  * decide it. Resume continues only a walk whose session recorded a failure; one that
  * returned with a question is continued by a message, and Resume refuses it.
+ * Nor does it offer Decline, which refuses a `planned` plan nobody was asked about.
  *
  * `unwritten` names what is still owed; `actual` is the plan's status, as {@link PlanNotInExpectedStatusError}
  * carries it, for the loop that reads `planStatus` (MOTIR-3025).
@@ -160,7 +161,7 @@ export class PlanWalkIncompleteError extends Error {
     super(
       `Plan ${planId} cannot be approved: its walk ended before every card was written ` +
         `(${unwritten.length} not written yet). Nothing has been changed; it can be approved ` +
-        `once the rest is written, or declined now.`,
+        `once the rest is written.`,
     );
     this.name = 'PlanWalkIncompleteError';
   }
