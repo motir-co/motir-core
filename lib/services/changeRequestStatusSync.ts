@@ -490,6 +490,10 @@ async function syncOnce(
       // reconcile found is settled the same way. A draft reopened is a member again too,
       // and the re-ask raises nothing while it stays a draft.
       await withdrawPullRequestApprovalGatesOnReopen(prId, tx);
+      // And it is open from NOW, not from when it was linked (MOTIR-13530): a merge
+      // that landed while it was closed never waited for it, so a later close of this
+      // pull request must not read that merge as held.
+      await githubPullRequestRepository.setReopenedAt(prId, new Date(), tx);
     } else if (cr.draft === true) {
       // An OPEN DRAFT is not a merge candidate (MOTIR-5699), so an awaiting
       // approve-and-merge gate over it asks a question the host cannot act on —

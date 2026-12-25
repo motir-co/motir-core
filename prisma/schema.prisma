@@ -9352,6 +9352,12 @@ model GithubPullRequest {
   /// this purpose: a later `check_suite`-driven upsert moves it, so it answers
   /// "when did we last hear about this PR", not "when did the work land".
   mergedAt                      DateTime?           @map("merged_at")
+  /// WHEN a pull request that had been closed WITHOUT merging was last REOPENED (Bug
+  /// MOTIR-13530), on Motir's clock. Null on a row that was never reopened. A merge of
+  /// another pull request of the same card waits for this one only while it is open,
+  /// and neither `createdAt` nor the delivery link's time moves on a reopen, so this is
+  /// what says since when (`mergeHeldForClosedDelivery`).
+  reopenedAt                    DateTime?           @map("reopened_at")
   /// The number of the pull request whose merge onto the repository's default branch
   /// carried THIS merge there too (MOTIR-13056). A pull request merged into another pull
   /// request's head branch lands on that branch, not on the trunk, so its own `base_ref`

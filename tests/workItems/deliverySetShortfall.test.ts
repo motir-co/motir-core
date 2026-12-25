@@ -178,9 +178,18 @@ describe('a merge held for a pull request closed without merging (MOTIR-13530)',
   const BEFORE = new Date('2026-12-25T09:00:00Z');
   const row = (
     id: string,
-    pullRequest: { state: string; merged: boolean; mergedAt: Date | null },
+    pullRequest: {
+      state: string;
+      merged: boolean;
+      mergedAt: Date | null;
+      reopenedAt?: Date | null;
+    },
     createdAt = BEFORE,
-  ) => ({ githubPullRequestId: id, createdAt, pullRequest });
+  ) => ({
+    githubPullRequestId: id,
+    createdAt,
+    pullRequest: { reopenedAt: null, ...pullRequest },
+  });
   const closed = row('closed', { state: 'closed', merged: false, mergedAt: null }, LINKED);
   const mergedAt = (at: Date | null) =>
     row('merged', { state: 'closed', merged: true, mergedAt: at });
@@ -192,6 +201,15 @@ describe('a merge held for a pull request closed without merging (MOTIR-13530)',
 
   it('is false when the only merge predates the link — no merge ever waited for it', () => {
     expect(mergeHeldForClosedDelivery([mergedAt(BEFORE), closed], 'closed')).toBe(false);
+  });
+
+  it('is false when the merge predates the closed pull request being REOPENED', () => {
+    const reopened = (at: Date) =>
+      row('closed', { state: 'closed', merged: false, mergedAt: null, reopenedAt: at }, BEFORE);
+    // Linked at 09:00, closed, the other merged at 10:00, reopened at 11:00, closed again.
+    expect(mergeHeldForClosedDelivery([mergedAt(LINKED), reopened(AFTER)], 'closed')).toBe(false);
+    // Reopened at 10:00 and the other merged at 11:00 while it was open: held.
+    expect(mergeHeldForClosedDelivery([mergedAt(AFTER), reopened(LINKED)], 'closed')).toBe(true);
   });
 
   it('is false for a merge whose time was never recorded', () => {

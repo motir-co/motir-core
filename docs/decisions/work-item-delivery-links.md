@@ -315,8 +315,9 @@ two events in the other order completed it.
 
 **So the close reads the set, and asks whether a merge was being held for it**
 (`mergeHeldForClosedDelivery`): nothing in the set is open, and at least one member
-merged **while the closed pull request was already linked to the card** (its
-`merged_at` is not before the closed member's link). That card is decided as the merge
+merged **while the closed pull request was an open member of the card** (its
+`merged_at` is not before the later of the closed member's link and its last reopen,
+`github_pull_request.reopened_at`). That card is decided as the merge
 of its last member would have been: steps 3 and 4, the inherited-container hold
 (MOTIR-11835) and the transition to `done` with every refusal `applyStatusTransition`
 can raise. Every other close still returns the card to `in_progress`. The decision is
@@ -330,11 +331,19 @@ the card there closes work a person reopened, unblocks what it blocks and can ca
 Done over children, and a replacement pull request cannot move a card out of Done.
 Closing a card early is the costly direction, so the rule asks for the hold itself.
 
+**"Merged after the link" is not enough either.** The link time never moves, so a pull
+request that was closed when the other one merged, or whose held merge an earlier close
+already released, would satisfy it again on every later close once it is reopened and the
+card has been moved back by hand. The sync therefore stamps `reopened_at` when a row
+closed without merging goes back to open, and a merge older than that reopen never
+waited for this spell of the pull request.
+
 A merge whose time is unknown does not count as held: `merged_at` is null on rows
 mirrored before the column existed and, briefly, between a merge and the capture that
 stamps it. Such a card stays at In Progress, where a person can move it. The comparison
-is between the host's clock (`merged_at`) and Motir's (the link's `created_at`), so a
-link and a merge within one clock skew of each other can read either way.
+is between the host's clock (`merged_at`) and Motir's (the link's `created_at`, the
+reopen's `reopened_at`), so events within one clock skew of each other can read either
+way.
 
 Three things differ from a merge, each because there is no merging pull request:
 

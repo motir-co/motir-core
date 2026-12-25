@@ -144,6 +144,10 @@ const abandon = (repo: RepoSpec, number: number) =>
     prPayload({ action: 'closed', repo, number, state: 'closed', merged: false }),
   );
 
+/** REOPEN a pull request that was closed without merging. */
+const reopen = (repo: RepoSpec, number: number) =>
+  githubWebhookService.handleEvent('pull_request', prPayload({ action: 'reopened', repo, number }));
+
 /** Declare a delivery the way an agent does after opening the pull request. */
 async function declare(s: Scenario, repo: RepoSpec, number: number, workItemId = s.item.id) {
   return githubPullRequestService.linkPullRequestByCoordinates(
@@ -287,6 +291,40 @@ describe('a merge that was never held for the closed pull request completes noth
     expect(await statusOf(s.item.id)).toBe('in_progress');
   });
 
+  it('does not complete on a merge that landed while the closed pull request was CLOSED', async () => {
+    const s = await makeScenario('reopened-after-merge@example.com');
+    await twoPullRequests(s);
+    // #12 is closed first, so the merge of #11 completes the card with no hold at all.
+    expect(await abandon(CORE, 12)).toMatchObject({ outcome: 'abandoned_member' });
+    expect(await merge(CORE, 11)).toMatchObject({ outcome: 'transitioned', toStatus: 'done' });
+
+    // A person reopens the card, and #12 is reopened for the second attempt.
+    await workItemsService.updateStatus(s.item.id, 'in_progress', s.ctx);
+    await reopen(CORE, 12);
+
+    const closed = await abandon(CORE, 12);
+
+    // No merge ever waited for #12: #11 merged while it was closed.
+    expect(closed).toMatchObject({ outcome: 'transitioned', toStatus: 'in_progress' });
+    expect(await statusOf(s.item.id)).toBe('in_progress');
+  });
+
+  it('does not complete a second time on a held merge an earlier close already released', async () => {
+    const s = await makeScenario('released-then-reopened@example.com');
+    await twoPullRequests(s);
+    await merge(CORE, 11);
+    expect(await abandon(CORE, 12)).toMatchObject({ outcome: 'transitioned', toStatus: 'done' });
+
+    await workItemsService.updateStatus(s.item.id, 'in_progress', s.ctx);
+    await reopen(CORE, 12);
+
+    const closed = await abandon(CORE, 12);
+
+    // The merge of #11 is older than this spell of #12, which it never waited for.
+    expect(closed).toMatchObject({ outcome: 'transitioned', toStatus: 'in_progress' });
+    expect(await statusOf(s.item.id)).toBe('in_progress');
+  });
+
   it('does not complete on a merge whose time was never recorded', async () => {
     const s = await makeScenario('unknown-merge-time@example.com');
     await twoPullRequests(s);
@@ -319,12 +357,14 @@ describe('a close that leaves nothing merged still abandons the work', () => {
   it('sends a card whose pull requests were ALL closed unmerged back to In Progress', async () => {
     const s = await makeScenario('both-closed@example.com');
     await twoPullRequests(s);
-    await abandon(CORE, 11);
-    expect(await statusOf(s.item.id)).toBe('in_progress');
+    // The first close leaves #12 open, so the card stays where it is (MOTIR-13527).
+    const first = await abandon(CORE, 11);
+    expect(first).toMatchObject({ outcome: 'abandoned_member' });
+    expect(await statusOf(s.item.id)).toBe('implemented');
 
     const closed = await abandon(CORE, 12);
 
-    expect(closed).toMatchObject({ outcome: 'noop', toStatus: 'in_progress' });
+    expect(closed).toMatchObject({ outcome: 'transitioned', toStatus: 'in_progress' });
     expect(await statusOf(s.item.id)).toBe('in_progress');
   });
 });
