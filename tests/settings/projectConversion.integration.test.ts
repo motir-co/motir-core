@@ -101,6 +101,16 @@ describe('who may convert', () => {
     expect(await storedKind()).toBe('build_directly');
   });
 
+  it('a project that is gone by the time its row is locked is told it does not exist', async () => {
+    const lockById = projectRepository.lockById.bind(projectRepository);
+    vi.spyOn(projectRepository, 'lockById').mockImplementationOnce(async (id, tx) => {
+      vi.spyOn(projectRepository, 'findById').mockResolvedValueOnce(null);
+      return lockById(id, tx);
+    });
+    await expect(convert()).rejects.toBeInstanceOf(ProjectNotFoundError);
+    expect(await storedKind()).toBe('build_directly');
+  });
+
   it('a workspace member who cannot browse the project is told it does not exist', async () => {
     await adminDb.project.update({
       where: { id: app.projectId },
