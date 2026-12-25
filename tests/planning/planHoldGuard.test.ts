@@ -522,7 +522,12 @@ describe('a `stopped` plan names Resume only where Resume is accepted (MOTIR-134
     { timeout: DB_TEST_TIMEOUT_MS },
     async () => {
       const card = await seedCard();
-      await stoppedModify(card.id, true);
+      const planId = await stoppedModify(card.id, true);
+      const { sessionId } = await adminDb.plan.findUniqueOrThrow({ where: { id: planId } });
+      await adminDb.planChangeSession.update({
+        where: { id: sessionId! },
+        data: { origin: 'conversation' },
+      });
       const { wayOn, mcp } = await saysOf(card);
       expect(wayOn).toBe('reply');
       expect(mcp).not.toMatch(/resume/i);
