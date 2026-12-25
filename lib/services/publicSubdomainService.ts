@@ -38,7 +38,7 @@ import { publicSubdomainChangeRepository } from '@/lib/repositories/publicSubdom
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { readReachRole } from '@/lib/workspaces/membershipGate';
 import { isWorkspaceManager } from '@/lib/projects/roles';
-import { withWorkspaceContext } from '@/lib/workspaces/context';
+import { withWorkspaceContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
 // A WORKSPACE'S TENANT SUBDOMAIN — claim it, rename it, release it, read it.
 // Story MOTIR-3878 · Subtask MOTIR-4215; rebuilt by Story MOTIR-4528 · Subtask
@@ -240,19 +240,31 @@ export const publicSubdomainService = {
     await assertAddressAdmin(workspaceId, actorUserId);
 
     return withWorkspaceContext({ userId: actorUserId, workspaceId }, async (tx) => {
-      await lockWorkspaceOrRefuse(workspaceId, tx);
-      await assertHasMotirRepository(workspaceId, tx);
-      assertLabelClaimable(label);
-      const live = await publicAddressRepository.findLiveSubdomainForWorkspace(workspaceId, tx);
-      if (live) {
-        // Already claimed — a claim is not a rename, and quietly turning one
-        // into the other would spend a change from the limit without saying so.
-        throw new HostnameTakenError(live.hostname);
-      }
-      const hostname = tenantHostname(label);
-      const created = await publicAddressRepository.createSubdomain({ workspaceId, hostname }, tx);
-      await assertNotReserved(hostname, now, tx);
+      const { held, created } = await claimInTx(workspaceId, label, now, tx);
+      // Already claimed — a claim is not a rename, and quietly turning one
+      // into the other would spend a change from the limit without saying so.
+      if (held) throw new HostnameTakenError(held.hostname);
       return toDto(created, await readLastChange(workspaceId, tx), now);
+    });
+  },
+
+  /**
+   * Claim a label on the workspace's behalf when one of its apps is built directly
+   * (MOTIR-13495): {@link claim}'s own body with no acting member, because nobody
+   * is choosing a name here. A name the workspace already holds is ANSWERED, never
+   * refused, so a caller trying labels can tell it from another workspace's.
+   */
+  async claimAutomatically(
+    workspaceId: string,
+    label: string,
+    now: Date = new Date(),
+  ): Promise<{ outcome: 'claimed' | 'already_claimed'; hostname: string }> {
+    assertAvailable();
+    return withWorkspaceServiceContext(workspaceId, async (tx) => {
+      const { held, created } = await claimInTx(workspaceId, label, now, tx);
+      return held
+        ? { outcome: 'already_claimed', hostname: held.hostname }
+        : { outcome: 'claimed', hostname: created.hostname };
     });
   },
 
@@ -337,6 +349,29 @@ export const publicSubdomainService = {
 };
 
 // ── Internals ──────────────────────────────────────────────────────────────
+
+/** A claim's outcome: the name the workspace already held, or the row just made. */
+type ClaimedRow =
+  | { readonly held: PublicAddress; readonly created?: undefined }
+  | { readonly held?: undefined; readonly created: PublicAddress };
+
+/** One claim, in the file header's WRITE ORDER. The callers decide who may ask. */
+async function claimInTx(
+  workspaceId: string,
+  label: string,
+  now: Date,
+  tx: Prisma.TransactionClient,
+): Promise<ClaimedRow> {
+  await lockWorkspaceOrRefuse(workspaceId, tx);
+  await assertHasMotirRepository(workspaceId, tx);
+  assertLabelClaimable(label);
+  const held = await publicAddressRepository.findLiveSubdomainForWorkspace(workspaceId, tx);
+  if (held) return { held };
+  const hostname = tenantHostname(label);
+  const created = await publicAddressRepository.createSubdomain({ workspaceId, hostname }, tx);
+  await assertNotReserved(hostname, now, tx);
+  return { created };
+}
 
 /** The hold `live` takes if it stops being the workspace's name at `now` (rule 3). */
 function holdOf(live: PublicAddress, now: Date): HoldOutcome {

@@ -32,9 +32,11 @@ import { projectsService } from '@/lib/services/projectsService';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { seedRegistryService } from '@/lib/services/seedRegistryService';
 import { tenantAppKeyService } from '@/lib/services/tenantAppKeyService';
+import { workspaceNameClaimService } from '@/lib/services/workspaceNameClaimService';
 import { createTestUser } from '../fixtures/userFixtures';
 import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
+import { seedMotirRepository } from '../helpers/motirRepository';
 import { truncateAuthTables } from '../helpers/db';
 
 // THE BUILD-DIRECTLY LAUNCH (MOTIR-13210) against the real datastore. The OUTWARD boundaries
@@ -423,6 +425,54 @@ describe('a launch with credit', () => {
       failureMessage: null,
     });
     expectNoKeyValue(result, rec);
+  });
+
+  describe('the workspace’s motir.site name (MOTIR-13495)', () => {
+    const names = () => adminDb.publicAddress.findMany({ where: { workspaceId: f.workspaceId } });
+
+    beforeEach(async () => {
+      vi.stubEnv('MOTIR_CLOUD', 'true');
+      vi.stubEnv('MOTIR_PUBLIC_TENANT_DOMAIN', 'motir.example');
+      // The creation door is faked here, so its row never reaches `created`.
+      await seedMotirRepository({ workspaceId: f.workspaceId });
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('is claimed before the key is minted, and once however often the choice is opened', async () => {
+      const id = await makeChoice();
+      let atMint: string[] = [];
+      mode.onMint = async () => {
+        atMint = (await names()).map((n) => n.hostname);
+      };
+      expect((await launch(id)).outcome).toBe('launched');
+      expect(atMint).toEqual(['shop.motir.example']);
+
+      const claim = vi.spyOn(workspaceNameClaimService, 'claimForDirectBuildLaunch');
+      expect((await launch(id)).outcome).toBe('launched');
+      expect(claim).not.toHaveBeenCalled();
+      expect(await names()).toHaveLength(1);
+    });
+
+    it.each([
+      ['answered as not claimed', async () => ({ outcome: 'not_claimed', code: 'no_free_label' })],
+      [
+        'thrown',
+        async () => {
+          throw new TypeError('the store is down');
+        },
+      ],
+    ])('does not stop the launch when it is %s, and says why in the log', async (_name, answer) => {
+      vi.spyOn(workspaceNameClaimService, 'claimForDirectBuildLaunch').mockImplementation(
+        answer as typeof workspaceNameClaimService.claimForDirectBuildLaunch,
+      );
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect((await launch(await makeChoice())).outcome).toBe('launched');
+      expect(calls.jobs).toHaveLength(1);
+      expect(warned).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('no name was claimed'),
+        { workspaceId: f.workspaceId, code: expect.stringMatching(/^(no_free_label|TypeError)$/) },
+      );
+    });
   });
 
   it('answers a repeat of a launched choice and starts nothing', async () => {

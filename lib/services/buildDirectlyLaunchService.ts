@@ -31,6 +31,7 @@ import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import { projectsService } from '@/lib/services/projectsService';
 import { seedRegistryService } from '@/lib/services/seedRegistryService';
 import { tenantAppKeyService } from '@/lib/services/tenantAppKeyService';
+import { workspaceNameClaimService } from '@/lib/services/workspaceNameClaimService';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
 // THE BUILD-DIRECTLY LAUNCH (Story MOTIR-8363 · MOTIR-13210).
@@ -46,7 +47,7 @@ import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 //      keeps a second launch from creating a second project, repository, key or job;
 //   3. the LIMITS that apply to this builder: the expiry goes onto the record first, so an
 //      app whose launch then fails is still released at it, and the mint gets the same one;
-//   4. project → repository row → gateway key → job, each written onto the record as it
+//   4. project → repository row → the workspace's name → gateway key → job, each written onto the record as it
 //      comes to exist so a launch that dies leaves behind what a later one needs;
 //   5. the settle, last.
 //
@@ -288,6 +289,27 @@ async function compensate(run: Run): Promise<void> {
   }
 }
 
+/**
+ * The workspace's `motir.site` name, so the app has an address the moment it is
+ * deployed (MOTIR-13495). Asked for once the repository exists, which the claim
+ * requires, and before the job, so no launch with a job skipped it. Never fatal:
+ * an app with no address is still an app, and a manager can claim one in settings.
+ */
+async function claimWorkspaceName(workspaceId: string): Promise<void> {
+  let code: string;
+  try {
+    const claim = await workspaceNameClaimService.claimForDirectBuildLaunch(workspaceId);
+    if (claim.outcome !== 'not_claimed') return;
+    code = claim.code;
+  } catch (err) {
+    code = err instanceof Error ? err.name : 'unknown error';
+  }
+  console.warn('[buildDirectlyLaunchService] no name was claimed for the workspace', {
+    workspaceId,
+    code,
+  });
+}
+
 async function runLaunch(
   run: Run,
   record: BuildRecordDTO,
@@ -366,6 +388,8 @@ async function runLaunch(
     );
   }
   await progress(run, { repositoryId: row.id, hostingUseCase: hosting.useCase });
+
+  await claimWorkspaceName(workspaceId);
 
   // GATEWAY KEY — bound to the new project and the workspace's paying organisation.
   const payingOrganizationId = await withWorkspaceServiceContext(workspaceId, (tx) =>
