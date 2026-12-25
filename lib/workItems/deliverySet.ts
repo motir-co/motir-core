@@ -148,73 +148,87 @@ export function hasLandedDelivery(members: readonly DeliveryMember[]): boolean {
   return members.some((m) => m.state === 'merged' && reachedTrunk(m));
 }
 
-/** A stored delivery row, in the fields {@link mergeHeldForClosedDelivery} reads. */
+/** A stored delivery row, in the fields {@link mergeHeldForCard} reads. */
 export interface StoredDeliveryTiming {
   githubPullRequestId: string;
-  /** When the pull request was LINKED to the card. */
-  createdAt: Date;
   pullRequest: {
     state: string;
     merged: boolean;
     mergedAt: Date | null;
-    /** When it was last reopened after a close without a merge, null if never. */
-    reopenedAt: Date | null;
   };
 }
 
 /**
- * Whether a merge was being HELD for the pull request that just closed WITHOUT
- * merging (Bug MOTIR-13530).
+ * Whether a merge is being HELD for the card whose pull request just closed WITHOUT
+ * merging (Bugs MOTIR-13530, MOTIR-13535).
  *
  * A merge that finds another member of the card's set still open is held: the card
- * waits for that member. When the member is then closed unmerged it is abandoned and
- * in no list (MOTIR-5004), so the held merge has nothing left to wait for and no
- * event still to come, and the close must be decided as the merge of the last member
- * would have been. That is true when the set has nothing open and at least one
- * member that merged WHILE the closed pull request was an OPEN member of the card:
- * since the later of its link to the card and its last reopen.
+ * waits for that member. When the last open member is then closed unmerged it is
+ * abandoned and in no list (MOTIR-5004), so the held merge has nothing left to wait
+ * for and no event still to come, and the close must be decided as the merge of the
+ * last member would have been. That is true when the set has nothing open and at
+ * least one member that merged SINCE THE CARD WAS LAST COMPLETE: after it last left
+ * a done-category status (`leftDoneAt`), or at any time when it never left one.
+ *
+ * ⚠️ THE HOLD IS THE CARD'S, NOT ONE MEMBER'S (MOTIR-13535). The first cut asked
+ * whether the merge landed while the CLOSED pull request was an open member, since
+ * its link or its last reopen. That is a different question: a card held for one
+ * member, to which a second pull request is linked after the merge, is still held
+ * when the first is closed and then the second, yet the merge is older than the
+ * second one's link. The result then depended on the order of the two closes. What
+ * a held merge waits for is the card's completion, so the card's own history is
+ * what dates it.
  *
  * ⚠️ "Merged work and nothing open" alone is NOT the question. It is also true of a
  * card that merged and completed long ago, was moved back by a person, and whose
- * follow-up pull request is then abandoned: no merge ever waited for that follow-up,
- * nothing new shipped, and completing the card would close work a person reopened.
- * Such a close abandons the work, as does one that leaves nothing merged at all.
- *
- * ⚠️ Nor is "merged after the link" the question. The link time never moves, so a
- * pull request that was CLOSED when the other one merged, or whose held merge was
- * already released by an earlier close, would satisfy it again on every later close
- * once it is reopened. The reopen is when it became an open member again, and a
- * merge older than that never waited for this spell of it.
+ * follow-up pull request is then abandoned: nothing new shipped, and completing the
+ * card would close work a person reopened. Every merge of such a card is older than
+ * the moment it left Done, so none of them is held. A pull request reopened and
+ * closed again after the card was reopened by hand reads the same way. Such a close
+ * abandons the work, as does one that leaves nothing merged at all.
  *
  * A merge whose time is UNKNOWN does not count. `merged_at` is null on rows mirrored
  * before the column existed and, briefly, between a merge and the capture that stamps
  * it; a row that does not know when it merged is not evidence that it was held. That
  * is the withholding direction: the card stays where a person can move it.
  *
- * The merge time is the host's (`merged_at`) and the other two are Motir's, as in
+ * The merge time is the host's (`merged_at`) and `leftDoneAt` is Motir's, as in
  * `listRepoIdsWithAWatchedMergeWithoutChecks`. Events inside one clock skew of each
- * other can read either way.
+ * other can read either way, and a merge stamped at the very instant the card left
+ * Done is not counted: withholding again.
  *
  * It says nothing about WHERE the merges landed. {@link deliverySetShortfall}
  * still holds a card whose merge never reached its trunk.
+ *
+ * @param leftDoneAt when the card last moved OUT of a done-category status, `null`
+ *   when it never has (`workItemRevisionRepository.findLatestLeftDoneAt`).
  */
-export function mergeHeldForClosedDelivery(
+export function mergeHeldForCard(
   rows: readonly StoredDeliveryTiming[],
   closedPullRequestId: string,
+  leftDoneAt: Date | null,
 ): boolean {
-  const closed = rows.find((row) => row.githubPullRequestId === closedPullRequestId);
-  if (!closed) return false;
+  if (!rows.some((row) => row.githubPullRequestId === closedPullRequestId)) return false;
   if (rows.some((row) => deliveryMemberState(row.pullRequest) === 'open')) return false;
-  const openSince = Math.max(
-    closed.createdAt.getTime(),
-    closed.pullRequest.reopenedAt?.getTime() ?? 0,
-  );
+  const completeUntil = leftDoneAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   return rows.some(
     (row) =>
       row.pullRequest.merged &&
       row.pullRequest.mergedAt !== null &&
-      row.pullRequest.mergedAt.getTime() >= openSince,
+      row.pullRequest.mergedAt.getTime() > completeUntil,
   );
+}
+
+/**
+ * Whether {@link mergeHeldForCard} can be true at all for these rows, whatever the
+ * card's history: the closed pull request is a member, nothing is open, and a member
+ * merged at a known time. The caller reads the card's history only when it is.
+ */
+export function mayHoldMergeForCard(
+  rows: readonly StoredDeliveryTiming[],
+  closedPullRequestId: string,
+): boolean {
+  return mergeHeldForCard(rows, closedPullRequestId, null);
 }
 
 export interface DeliverySetShortfall {

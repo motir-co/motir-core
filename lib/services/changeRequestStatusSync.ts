@@ -11,10 +11,12 @@ import { changeRequestNoun } from '@/lib/git/labels';
 // literal (MOTIR-5002).
 import { getGitProvider } from '@/lib/git';
 import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
+import { workItemRevisionRepository } from '@/lib/repositories/workItemRevisionRepository';
 import {
   deliveryMembersOf,
   deliverySetShortfall,
-  mergeHeldForClosedDelivery,
+  mayHoldMergeForCard,
+  mergeHeldForCard,
   hasDeliverySetShortfall,
   EMPTY_DELIVERY_SHORTFALL,
   type DeliverySetShortfall,
@@ -220,7 +222,7 @@ export interface DeliveredItemResult {
  *  whether the merge was already recorded) is shared and lives beside it. */
 interface ItemDecision {
   /** This delivery is a pull request closed WITHOUT merging that a merge of the
-   *  card's set was being held for (Bug MOTIR-13530, `mergeHeldForClosedDelivery`).
+   *  card's set was being held for (Bugs MOTIR-13530, MOTIR-13535, `mergeHeldForCard`).
    *  The card is then decided as a merge decides it, through the same gates, instead
    *  of being pulled back as abandoned work. `false` on every other delivery. */
   closeReleasesHeldMerge: boolean;
@@ -490,10 +492,6 @@ async function syncOnce(
       // reconcile found is settled the same way. A draft reopened is a member again too,
       // and the re-ask raises nothing while it stays a draft.
       await withdrawPullRequestApprovalGatesOnReopen(prId, tx);
-      // And it is open from NOW, not from when it was linked (MOTIR-13530): a merge
-      // that landed while it was closed never waited for it, so a later close of this
-      // pull request must not read that merge as held.
-      await githubPullRequestRepository.setReopenedAt(prId, new Date(), tx);
     } else if (cr.draft === true) {
       // An OPEN DRAFT is not a merge candidate (MOTIR-5699), so an awaiting
       // approve-and-merge gate over it asks a question the host cannot act on —
@@ -585,19 +583,30 @@ async function syncOnce(
       //
       // Bug MOTIR-13530 — a pull request closed WITHOUT merging reads the set too.
       // This row was just upserted closed, so it is abandoned and in no list; when a
-      // merge was being HELD for it — nothing is open, and a member merged while
-      // this one was linked — no further event is coming for the card, and this
-      // close is decided as the merge of its last member would have been: the same
-      // three gates below, the same transition. Any other close still abandons the
-      // work (`LIFECYCLE_TARGET.todo`), including the close of a follow-up to a card
-      // that merged, completed and was reopened before the follow-up existed.
+      // merge is being HELD for the card — nothing is open, and a member merged
+      // since the card was last complete — no further event is coming for the card,
+      // and this close is decided as the merge of its last member would have been:
+      // the same three gates below, the same transition. Any other close still
+      // abandons the work (`LIFECYCLE_TARGET.todo`), including the close of a
+      // follow-up to a card that merged, completed and was reopened by a person.
+      //
+      // Bug MOTIR-13535 — the hold is dated by the CARD's history (when it last left
+      // a done status), not by when the closing pull request was linked: a member
+      // linked after the held merge is closed by the same rule as one linked before
+      // it. The history is read only when the set alone could say yes.
       const deliveryRows =
         lifecycle === 'todo' || (lifecycle === 'done' && !mergedIntoNonDefaultBase)
           ? await workItemDeliveryRepository.listByWorkItem(item.id, tx)
           : [];
       const deliveryMembers = deliveryMembersOf(deliveryRows);
       const closeReleasesHeldMerge =
-        lifecycle === 'todo' && mergeHeldForClosedDelivery(deliveryRows, prId);
+        lifecycle === 'todo' &&
+        mayHoldMergeForCard(deliveryRows, prId) &&
+        mergeHeldForCard(
+          deliveryRows,
+          prId,
+          await workItemRevisionRepository.findLatestLeftDoneAt(item.id, tx),
+        );
       const decidesCompletion =
         closeReleasesHeldMerge || (lifecycle === 'done' && !mergedIntoNonDefaultBase);
       const deliveryShortfall = decidesCompletion

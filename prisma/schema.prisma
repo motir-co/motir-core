@@ -9352,11 +9352,13 @@ model GithubPullRequest {
   /// this purpose: a later `check_suite`-driven upsert moves it, so it answers
   /// "when did we last hear about this PR", not "when did the work land".
   mergedAt                      DateTime?           @map("merged_at")
-  /// WHEN a pull request that had been closed WITHOUT merging was last REOPENED (Bug
-  /// MOTIR-13530), on Motir's clock. Null on a row that was never reopened. A merge of
-  /// another pull request of the same card waits for this one only while it is open,
-  /// and neither `createdAt` nor the delivery link's time moves on a reopen, so this is
-  /// what says since when (`mergeHeldForClosedDelivery`).
+  /// RETIRED (Bug MOTIR-13535): no longer written and no longer read. It was stamped
+  /// when a pull request closed WITHOUT merging was reopened (Bug MOTIR-13530), to date
+  /// a held merge by the closing member. The hold is now dated by the card's own
+  /// history (`mergeHeldForCard`), so a value here is whatever the last stamp left and
+  /// says nothing about later reopens. The field stays declared until the column is
+  /// dropped (MOTIR-13538), which takes the three phases of
+  /// `delivery-reader-migration.md` §6a.
   reopenedAt                    DateTime?           @map("reopened_at")
   /// The number of the pull request whose merge onto the repository's default branch
   /// carried THIS merge there too (MOTIR-13056). A pull request merged into another pull

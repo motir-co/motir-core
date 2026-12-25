@@ -313,11 +313,10 @@ at step 3, whose other member is then closed unmerged, has nothing left to wait 
 no event still to come. It sat at In Progress with its code on the trunk, and the same
 two events in the other order completed it.
 
-**So the close reads the set, and asks whether a merge was being held for it**
-(`mergeHeldForClosedDelivery`): nothing in the set is open, and at least one member
-merged **while the closed pull request was an open member of the card** (its
-`merged_at` is not before the later of the closed member's link and its last reopen,
-`github_pull_request.reopened_at`). That card is decided as the merge
+**So the close reads the set, and asks whether a merge is being held for the card**
+(`mergeHeldForCard`): nothing in the set is open, and at least one member merged
+**since the card was last complete** (its `merged_at` is after the card last moved out
+of a done-category status, or the card never left one). That card is decided as the merge
 of its last member would have been: steps 3 and 4, the inherited-container hold
 (MOTIR-11835) and the transition to `done` with every refusal `applyStatusTransition`
 can raise. Every other close still returns the card to `in_progress`. The decision is
@@ -326,24 +325,39 @@ per card: one close can complete one card and abandon another.
 **"Merged work and nothing open" is not enough, and the first cut of this amendment got
 that wrong.** It is also true of a card whose pull request merged and completed it, that
 a person then moved back to In Progress, and whose follow-up pull request is closed
-unmerged. No merge ever waited for that follow-up and nothing new shipped; completing
-the card there closes work a person reopened, unblocks what it blocks and can cascade
-Done over children, and a replacement pull request cannot move a card out of Done.
-Closing a card early is the costly direction, so the rule asks for the hold itself.
+unmerged. Nothing new shipped; completing the card there closes work a person reopened,
+unblocks what it blocks and can cascade Done over children, and a replacement pull
+request cannot move a card out of Done. Closing a card early is the costly direction, so
+the rule asks for the hold itself.
 
-**"Merged after the link" is not enough either.** The link time never moves, so a pull
-request that was closed when the other one merged, or whose held merge an earlier close
-already released, would satisfy it again on every later close once it is reopened and the
-card has been moved back by hand. The sync therefore stamps `reopened_at` when a row
-closed without merging goes back to open, and a merge older than that reopen never
-waited for this spell of the pull request.
+**The hold is the card's, not one member's (AMENDMENT, MOTIR-13535).** The second cut
+dated the hold by the pull request that closed: a merge counted when it landed while
+that pull request was an open member, since the later of its link and its last reopen
+(a `reopened_at` stamp on the row). That asks whether the merge waited for THIS pull
+request, and a held merge waits for the card. With #11 merged and held for #13, #12
+linked afterwards, #13 closed and then #12 closed, the merge is older than #12's link,
+so the last close sent the card back to In Progress with #11 on the trunk and no event
+still to come, while closing #12 before #13 completed it. The same two closes in either
+order must end in the same place.
+
+So the hold is dated by the card's own history: the latest status revision that moves it
+from a done-category status to one that is not
+(`workItemRevisionRepository.findLatestLeftDoneAt`). A merge older than that was already
+counted by the completion a person then undid; a merge newer than it, or any merge of a
+card that never completed, is still waiting. This keeps both cases the second cut was
+written for: a card completed, reopened by hand and whose follow-up is closed stays at
+In Progress, and so does a pull request reopened and closed again after the card was
+reopened by hand. `work_item.completedAt` cannot serve, because leaving Done clears it.
+The history is read only when the set alone could say yes (`mayHoldMergeForCard`), so a
+close with nothing merged pays no query. `github_pull_request.reopened_at` is no longer
+written or read, and the column waits for its three-phase drop (MOTIR-13538).
 
 A merge whose time is unknown does not count as held: `merged_at` is null on rows
 mirrored before the column existed and, briefly, between a merge and the capture that
 stamps it. Such a card stays at In Progress, where a person can move it. The comparison
-is between the host's clock (`merged_at`) and Motir's (the link's `created_at`, the
-reopen's `reopened_at`), so events within one clock skew of each other can read either
-way.
+is between the host's clock (`merged_at`) and Motir's (the revision's `changedAt`), so
+events within one clock skew of each other can read either way, and a merge stamped at
+the instant the card left Done is not counted.
 
 Three things differ from a merge, each because there is no merging pull request:
 
