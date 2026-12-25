@@ -1549,15 +1549,19 @@ async function standInActor(
  *
  * ⚠️ AND IT TAKES THE CARD OUT OF IN REVIEW (Bug MOTIR-13431), in the same transaction and
  * whether or not a gate was awaiting: In Review says CI spoke on these commits, and a push
- * makes that false until the next green. It does so when THIS DELIVERY MOVED THE STORED
- * HEAD, or when CI IS UNDECIDED AT THE STORED HEAD (Bug MOTIR-13478, `isCiUndecidedAtHead`).
+ * makes that false until the next green. It does so when A CHECK IS OWED AT THE HEAD THIS
+ * DELIVERY NAMES: CI is undecided there (`isCiUndecidedAtHead`, Bug MOTIR-13478), read after
+ * the head is stored.
  *
- * ⚠️ "`setHeadSha` CHANGED THE ROW" DOES NOT MEAN "THIS PUSH IS NEW". A mergeability read
- * stores the head too (`pullRequestMergeabilityService.settleReading`) and moves no card for
- * a clean or uncomputed answer, so a push whose head that read recorded first matches
- * nothing here. What tells such a push from a redelivery is CI: nothing has decided at a
- * head just pushed, and a redelivered `synchronize` for a head that has gone green (or red)
- * finds a verdict there and leaves a card alone that has since returned.
+ * ⚠️ WHETHER `setHeadSha` CHANGED THE ROW DECIDES NOTHING (Bug MOTIR-13525). It does not mean
+ * "this push is new": a mergeability read stores the head too
+ * (`pullRequestMergeabilityService.settleReading`) and moves no card for a clean or
+ * uncomputed answer, so a push whose head that read recorded first matches nothing here.
+ * And a head this delivery did move is not always a head a check is owed at: a pull request
+ * CI has never reported on gets no row, so no green would ever return a card held for it.
+ * What tells a push from a redelivery is CI: nothing has decided at a head just pushed, and a
+ * redelivered `synchronize` for a head that has gone green (or red) finds a verdict there and
+ * leaves a card alone that has since returned.
  *
  * The CI event for the new head withdraws it too; this is the earlier of the two, and
  * the only one for the minutes before any check has reported. SWALLOWS EVERYTHING, for
@@ -1595,7 +1599,7 @@ async function withdrawGatesOnSynchronize(body: Record<string, unknown>): Promis
       // reads the set, because the check rows are not: a push to a conflicting pull
       // request gets no CI, and a head read off the rows would stay at the old green
       // commit for ever.
-      const headMoved = (await githubPullRequestRepository.setHeadSha(row.id, headSha, tx)) > 0;
+      await githubPullRequestRepository.setHeadSha(row.id, headSha, tx);
       // A NEW HEAD'S MERGEABILITY IS UNCOMPUTED (MOTIR-5913) — and OWED (MOTIR-7063).
       // The old head's reading goes BEFORE the withdrawal's re-ask reads the set, so a
       // push that resolves a conflict makes the member a merge candidate again; what
@@ -1610,10 +1614,9 @@ async function withdrawGatesOnSynchronize(body: Record<string, unknown>): Promis
       // (MOTIR-5482) — the card's only gate since MOTIR-5611.
       await withdrawPullRequestApprovalGatesOnHeadMove(row.id, tx, headSha);
       // Read AFTER the head is stored, so the check rows are judged at this push's commit.
-      const atHead = headMoved
-        ? null
-        : await githubPullRequestRepository.findByIdWithInstallation(row.id, tx);
-      const leftReview = headMoved || (atHead !== null && isCiUndecidedAtHead(atHead));
+      // One rule whichever writer stored that head first (MOTIR-13525).
+      const atHead = await githubPullRequestRepository.findByIdWithInstallation(row.id, tx);
+      const leftReview = atHead !== null && isCiUndecidedAtHead(atHead);
       const actor = leftReview ? await standInActor(repo.workspaceId, tx) : null;
       const held = actor
         ? await holdReviewedCards(await cardsJudgedOn(row.id, delivered, tx), actor, tx)
