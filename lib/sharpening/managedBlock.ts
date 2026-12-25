@@ -65,6 +65,18 @@ function headingsOf(lines: Line[]): Array<{ index: number; level: number; text: 
   return out;
 }
 
+/** A list marker and nothing else: what a sections write used to leave in front
+ *  of the start marker (MOTIR-13504). */
+const LIST_MARKER_ONLY = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+$/;
+
+/** Where the block that starts at `startAt` begins: the start of its line when
+ *  only a list marker stands before it, so replacing the block leaves no empty
+ *  bullet behind. */
+function blockStart(section: string, startAt: number): number {
+  const lineStart = section.lastIndexOf('\n', startAt - 1) + 1;
+  return LIST_MARKER_ONLY.test(section.slice(lineStart, startAt)) ? lineStart : startAt;
+}
+
 function sameHeading(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
@@ -73,8 +85,8 @@ function sameHeading(a: string, b: string): boolean {
  * Put `content` into the sharpened block under the `## <heading>` section of
  * `body`:
  *
- * - the section already holds a block → that block's bytes are replaced, and
- *   nothing else moves;
+ * - the section already holds a block → that block's bytes are replaced, with
+ *   the list marker in front of it when one stands there, and nothing else moves;
  * - the section has no block → one is inserted after the section's last
  *   non-blank text, before whatever follows it;
  * - the body has no such heading → `## <heading>` and the block are appended at
@@ -106,7 +118,7 @@ export function upsertSharpenedBlock(body: string, heading: string, content: str
   if (startAt !== -1) {
     const endAt = section.indexOf(SHARPENED_BLOCK_END, startAt);
     if (endAt !== -1) {
-      const from = headingLine.end + startAt;
+      const from = headingLine.end + blockStart(section, startAt);
       const to = headingLine.end + endAt + SHARPENED_BLOCK_END.length;
       return body.slice(0, from) + block + body.slice(to);
     }
