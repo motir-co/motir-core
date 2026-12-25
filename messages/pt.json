@@ -8238,6 +8238,10 @@
         "exhausted": {
           "heading": "Seu orçamento acabou",
           "body": "“Construir diretamente” precisa de um orçamento que você não tem mais. Você ainda pode escolher “Criar um plano”."
+        },
+        "liveAppCap": {
+          "heading": "Você atingiu o limite de “Construir diretamente”",
+          "body": "Você já tem tantos aplicativos ativos quanto “Construir diretamente” permite. Você ainda pode escolher “Criar um plano”."
         }
       }
     },
@@ -8470,7 +8474,9 @@
     "build": {
       "refusal": {
         "noCredit": "O Motir não iniciou a construção: seu espaço de trabalho não tem crédito. Nada foi criado.",
-        "exhausted": "O Motir não iniciou a construção: seu orçamento acabou. Nada foi criado."
+        "exhausted": "O Motir não iniciou a construção: seu orçamento acabou. Nada foi criado.",
+        "liveAppCap": "O Motir não iniciou a construção: você já tem tantos aplicativos ativos quanto “Construir diretamente” permite. Nada foi criado.",
+        "expired": "Este app expirou. Comece de novo a partir da ideia."
       }
     }
   },
@@ -19997,6 +20003,17 @@
       "title": "Não foi possível carregar esta página",
       "body": "Nada foi alterado. Tente novamente em instantes.",
       "retry": "Tentar novamente"
+    }
+  },
+  "expiredApp": {
+    "metaTitle": "App expirado",
+    "heading": "Este app expirou",
+    "body": "Este app foi criado com uma conta gratuita e mantido por {duration}. Esse prazo acabou, e o app não está mais disponível neste endereço.",
+    "startAgain": "Começar de novo a partir de uma ideia",
+    "choosePlan": "Escolha um plano",
+    "duration": {
+      "days": "{n, plural, one {# dia} other {# dias}}",
+      "hours": "{n, plural, one {# hora} other {# horas}}"
     }
   }
 }

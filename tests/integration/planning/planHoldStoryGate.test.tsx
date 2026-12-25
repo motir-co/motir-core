@@ -313,6 +313,35 @@ describe('one refusal per door — the same four fields for one held card', () =
   });
 });
 
+describe('MCP names the plan and what it is doing, for every undecided state', () => {
+  it.each(Object.entries(MCP_STATE) as Array<[PlanHeldByPlanDTO['planStatus'], string]>)(
+    'a `%s` plan',
+    T,
+    async (status, sentence) => {
+      const card = await seedCard();
+      const planId = await heldBy(card);
+      await adminDb.plan.update({
+        where: { id: planId },
+        data: { status, approvingAt: status === 'approving' ? new Date() : null },
+      });
+
+      const mcp = await runTransitionStatus(
+        { key: card.identifier, status: 'in_progress' },
+        fx.ctx,
+      );
+
+      expect(mcp.isError).toBe(true);
+      expect((mcp.content as Array<{ text: string }>)[0]!.text).toBe(
+        `PLAN_TARGET_HELD: ${card.identifier} cannot be moved out of Planning while a plan is ` +
+          'open: the plan is rewriting this item, so its status is the plan’s until the plan is ' +
+          'decided. Approve or decline the plan, or withdraw the proposal that names this item. ' +
+          `Plan ${planId} ${sentence}.`,
+      );
+      expect(await statusOf(card.id)).toBe(PLANNING_STATUS_KEY);
+    },
+  );
+});
+
 describe('the writer → consumer seam — every door’s payload opens where the plan is', () => {
   const statuses = (): Promise<WorkflowStatusDto[]> =>
     workflowsService.listStatusesByProject(fx.projectId, fx.workspaceId);
@@ -430,8 +459,11 @@ describe('a SESSION-only park (no plan) is held while the session is open (AMEND
 
     const mcp = await runTransitionStatus({ key: card.identifier, status: 'in_progress' }, fx.ctx);
     expect(mcp.isError).toBe(true);
-    expect((mcp.content as Array<{ text: string }>)[0]!.text.startsWith('PLAN_TARGET_HELD: ')).toBe(
-      true,
+    // No plan holds it, so the text names none and gives no plan state (MOTIR-13463).
+    expect((mcp.content as Array<{ text: string }>)[0]!.text).toBe(
+      `PLAN_TARGET_HELD: ${card.identifier} cannot be moved out of Planning while a planning ` +
+        'conversation holds it: the card is being planned, so its status stays Planning until ' +
+        'that conversation ends.',
     );
 
     expect(await statusOf(card.id)).toBe(PLANNING_STATUS_KEY);

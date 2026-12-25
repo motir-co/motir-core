@@ -1,5 +1,5 @@
 import type { ProjectRepoDto } from '@/lib/dto/projectRepos';
-import { isSettledState } from '@/lib/projectRepos/transitions';
+import { hasFinishedEstablishing } from '@/lib/projectRepos/transitions';
 import { isOrganizationSeedSource } from '@/lib/projectRepos/vocabulary';
 
 // WHAT THE ESTABLISH STEP ASKS OF A REPOSITORY SET (bug MOTIR-5049 · design
@@ -35,7 +35,7 @@ import { isOrganizationSeedSource } from '@/lib/projectRepos/vocabulary';
  *
  * ⚠️ THIS IS NOT THE NEGATION OF {@link isSettledRow}, and the difference is the
  * whole of MOTIR-5049. **`created` is the single state where the equivalence
- * breaks**: it is SETTLED (no legal move left) and it is still the step's work,
+ * breaks**: it has finished establishing and it is still the step's work,
  * because the step owes a report on the repository it just made — that report is
  * `AccessReport`. So `!isSettledRow` would drop the band for a set Motir had
  * just built, taking the report with it, and that is exactly the substitution a
@@ -116,20 +116,22 @@ export function setHasOrganizationRow(
 }
 
 /**
- * Is this row SETTLED — has it no legal move left (ADR §4.1)? `created`,
- * `connected` and `skipped` are settled; `failed` deliberately is NOT, because it
- * is resumable at any later visit.
+ * Has this row FINISHED ESTABLISHING — is there nothing left for the step to do on
+ * it? `created`, `connected`, `skipped` and `released` have; `failed` deliberately has
+ * NOT, because it is resumable at any later visit.
+ *
+ * ⚠️ NOT THE SAME QUESTION AS `transitions.isSettledState` (MOTIR-13392). A `created`
+ * row still has one legal move, the release of an app whose time is up, but that move
+ * is not this step's.
  *
  * ⚠️ ONE DEFINITION, REACHED THROUGH THE STATE MACHINE. This delegates to
- * `transitions.isSettledState`, which derives the answer from the machine's own
- * edge table (a state with no outgoing edge is settled) rather than restating the
- * three members. Before MOTIR-5049 there were THREE copies of this list — here in
- * `RepositorySetStep`, again inside `PlanDetail.codeOutcomeOf`, and the real one
- * in `transitions.ts` — so a fourth ADR state would have had to be found in three
- * places by whoever added it.
+ * `transitions.hasFinishedEstablishing`, which derives the answer from the machine's own
+ * edge table rather than restating the members. Before MOTIR-5049 there were THREE copies
+ * of this list — here in `RepositorySetStep`, again inside `PlanDetail.codeOutcomeOf`, and
+ * the real one in `transitions.ts`.
  */
 export function isSettledRow(row: Pick<ProjectRepoDto, 'state'>): boolean {
-  return isSettledState(row.state);
+  return hasFinishedEstablishing(row.state);
 }
 
 /**

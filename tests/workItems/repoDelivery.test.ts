@@ -159,6 +159,25 @@ describe('the gate’s shortfall is DERIVED from what the panel renders', () => 
     expect(hasRepoSetShortfall(repoSetShortfall(delivery))).toBe(false);
   });
 
+  it('does NOT hold on a repository Motir released', () => {
+    // A `released` repository is archived and can never be established again, so a hold on it
+    // could never be lifted — even with a pull request merged into it before the release.
+    const delivery = classifyRepoDelivery(
+      [
+        { repo: 'motir-core' },
+        { repo: 'old-app', establishState: 'released' },
+        { repo: 'older-app', establishState: 'released' },
+      ],
+      [fact('motir-core', true, 'main'), fact('older-app', true, 'main')],
+    );
+    expect(delivery.map((d) => d.state)).toEqual(['delivered', 'excluded', 'excluded']);
+    expect(repoSetShortfall(delivery)).toEqual({
+      outstanding: [],
+      unknownBase: [],
+      unestablished: [],
+    });
+  });
+
   it('holds exactly when some repository the PANEL shows is not delivered', () => {
     // The claim the shared module exists for: one classification, two readers.
     const delivery = classifyRepoDelivery(expected, linked);

@@ -294,6 +294,13 @@ const MOTIR_APP_KEY_MINT_SECRET = 'e2e-acceptance-app-key-mint-secret';
 process.env['MOTIR_APP_KEYS_CONTROL_PATH'] ??= MOTIR_APP_KEYS_CONTROL_PATH;
 process.env['MOTIR_APP_KEYS_JOURNAL_PATH'] ??= MOTIR_APP_KEYS_JOURNAL_PATH;
 process.env['MOTIR_APP_KEY_MINT_SECRET'] ??= MOTIR_APP_KEY_MINT_SECRET;
+// The EXPIRY SWEEP of directly built apps (Story MOTIR-8365 · MOTIR-13400) runs in the job
+// worker and revokes each expired app's key there, on the same control and journal files, and
+// archives its repository through `lib/test-github-archive-mock.ts`, which journals here.
+process.env['MOTIR_GITHUB_ARCHIVE_JOURNAL_PATH'] ??= path.resolve(
+  '/tmp/motir-acceptance-github-archive-journal.jsonl',
+);
+process.env['E2E_JOB_WORKER_EXPIRY_SWEEP_SEAM'] ??= '1';
 // The SCIP upload-credential seam (Story MOTIR-12262 · MOTIR-12345): ONE state file
 // the webServer's motir-ai routes, the spec's maintenance tick and its code-graph
 // stand-in all answer from (`lib/test-scip-upload-mock.ts`). Set on the runner so the

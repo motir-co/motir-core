@@ -70,6 +70,10 @@ describe('claim', () => {
       failureCode: null,
       failureMessage: null,
       createdAt: expect.any(Date),
+      expiresAt: null,
+      releaseStartedAt: null,
+      expiredAt: null,
+      standingUnreadable: false,
     });
     expect(record).not.toHaveProperty('workspaceId');
     expect(await adminDb.buildRecord.count()).toBe(1);

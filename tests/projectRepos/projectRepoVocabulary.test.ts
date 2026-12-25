@@ -17,6 +17,7 @@ import {
   PROJECT_REPO_TRANSITIONS,
   allowedTransitions,
   canTransition,
+  hasFinishedEstablishing,
   isSettledState,
 } from '@/lib/projectRepos/transitions';
 import { toProjectRepoNames, toProjectRepoPinNames } from '@/lib/projectRepos/names';
@@ -132,11 +133,12 @@ describe('the ADR §1.1 role vocabulary', () => {
 });
 
 describe('the ADR §4.1 state vocabulary', () => {
-  it('is exactly the six states the ADR names', () => {
+  it('is exactly the seven states the ADR names', () => {
     expect(PROJECT_REPO_STATES).toEqual([
       'proposed',
       'creating',
       'created',
+      'released',
       'connected',
       'skipped',
       'failed',
@@ -155,7 +157,7 @@ describe('the ADR §4.1 state vocabulary', () => {
     expect(ESTABLISHED_PROJECT_REPO_STATES).toEqual(['created', 'connected']);
     expect(isEstablishedState('created')).toBe(true);
     expect(isEstablishedState('connected')).toBe(true);
-    for (const state of ['proposed', 'creating', 'skipped', 'failed'] as const) {
+    for (const state of ['proposed', 'creating', 'released', 'skipped', 'failed'] as const) {
       expect(isEstablishedState(state)).toBe(false);
     }
   });
@@ -268,17 +270,34 @@ describe('the ADR §4.1 establish machine — the edges it REJECTS', () => {
     expect(canTransition('proposed', 'failed')).toBe(false);
   });
 
-  it('treats created / connected / skipped as SETTLED — no outgoing edge at all', () => {
+  it('treats connected / skipped / released as SETTLED — no outgoing edge at all', () => {
     // Changing one's mind about a settled row is a REMOVE-and-re-add, so "this repo
-    // was created" is never quietly overwritten by "actually, skip it". Widening
+    // was connected" is never quietly overwritten by "actually, skip it". Widening
     // this is an ADR change, which is what this assertion protects.
-    for (const settled of ['created', 'connected', 'skipped'] as const) {
+    for (const settled of ['connected', 'skipped', 'released'] as const) {
       expect(isSettledState(settled)).toBe(true);
       expect(allowedTransitions(settled)).toEqual([]);
       for (const target of PROJECT_REPO_STATES) {
         expect(canTransition(settled, target)).toBe(false);
       }
     }
+  });
+
+  it('gives a created row ONE move, its release, and lets no other state reach it', () => {
+    expect(isSettledState('created')).toBe(false);
+    expect(allowedTransitions('created')).toEqual(['released']);
+    expect(PROJECT_REPO_STATES.filter((from) => canTransition(from, 'released'))).toEqual([
+      'created',
+    ]);
+  });
+
+  it('calls a created row finished establishing though it is not settled', () => {
+    expect(PROJECT_REPO_STATES.filter(hasFinishedEstablishing)).toEqual([
+      'created',
+      'released',
+      'connected',
+      'skipped',
+    ]);
   });
 
   it('rejects every self-transition', () => {
@@ -334,12 +353,12 @@ describe('toProjectRepoNames — which rows a dispatch may be pinned to', () => 
     expect(names[0]!.rowId).toBe('r1');
   });
 
-  it('EXCLUDES every unestablished row — proposed, creating, skipped, failed', () => {
+  it('EXCLUDES every unestablished row — proposed, creating, released, skipped, failed', () => {
     // Each of these names no checkout that exists. Pinning an item to one would send
     // an agent's cwd into a directory that will never exist, which
     // docs/decisions/target-repo-attribution.md §3 establishes is strictly worse
     // than no answer. This is ADR §5.3's "no established row → targetRepo null".
-    for (const state of ['proposed', 'creating', 'skipped', 'failed'] as const) {
+    for (const state of ['proposed', 'creating', 'released', 'skipped', 'failed'] as const) {
       expect(toProjectRepoNames([row({ state })])).toEqual([]);
     }
   });

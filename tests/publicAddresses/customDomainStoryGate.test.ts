@@ -333,6 +333,7 @@ describe('the host contract — read ANONYMOUSLY, with a private project present
           ? {
               id: row.id,
               workspaceId: row.workspaceId,
+              projectRepositoryId: row.projectRepositoryId,
               slug: row.slug,
               target: row.target,
               productionAppName: row.productionAppName,

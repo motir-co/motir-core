@@ -2263,7 +2263,7 @@ export interface components {
             defaultBranch: string | null;
             archived: boolean;
             /** @enum {string} */
-            state: "proposed" | "creating" | "created" | "connected" | "skipped" | "failed";
+            state: "proposed" | "creating" | "created" | "released" | "connected" | "skipped" | "failed";
             established: boolean;
         };
         Sprint: {
@@ -2849,7 +2849,7 @@ export interface components {
                 defaultBranch: string | null;
                 archived: boolean;
                 /** @enum {string} */
-                state: "proposed" | "creating" | "created" | "connected" | "skipped" | "failed";
+                state: "proposed" | "creating" | "created" | "released" | "connected" | "skipped" | "failed";
                 established: boolean;
                 seedSource: string;
             };

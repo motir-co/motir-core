@@ -295,6 +295,8 @@ describe('the ratchets over the real test suite', () => {
       // the assertion is the DIFFERENCE between the owner client seeing the row
       // and the app client seeing none, so neither client can be swapped out.
       'tests/platform/platformAuditLog.test.ts',
+      // MOTIR-13398 — `build_record`'s unbound read, the same difference between the clients.
+      'tests/publicAddresses/motirSiteHostContractIntegration.test.ts',
       'tests/tenant-root-creation-rls.test.ts',
     ]);
     for (const [file, [, reason]] of Object.entries(DISPOSITIONED_FILES)) {

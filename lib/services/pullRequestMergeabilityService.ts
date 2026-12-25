@@ -16,7 +16,7 @@ import { recomputeWorkItemFixReason } from './fixReasonService';
 import { promoteIfCiAlreadyGreen } from './ciPromotion';
 import { reconcileGatesFor } from './gateSetFor';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
-import { queueExitCardMoves, settleUnlandedOutcome } from './mergeQueueExitService';
+import { holdReviewedCards, queueExitCardMoves, type HeldCardMove } from './mergeQueueExitService';
 import {
   withdrawPullRequestApprovalGatesOnConflict,
   withdrawPullRequestApprovalGatesOnOutOfDate,
@@ -108,14 +108,6 @@ export function isComputedReading(reading: ChangeRequestMergeability): boolean {
   return reading.mergeable !== null;
 }
 
-/** A card this service moved, for the post-commit `work-item/transitioned` event. */
-type AppliedMove = {
-  workItemId: string;
-  fromStatusKey: string;
-  toStatusKey: string;
-  revisionId: string;
-};
-
 export const pullRequestMergeabilityService = {
   /**
    * Ask the HOST whether one pull request can merge into its base now. `null` when the
@@ -157,7 +149,7 @@ export const pullRequestMergeabilityService = {
     conflicted: boolean;
     cannotLand: CannotLandReason | null;
     withdrawn: number;
-    moved: AppliedMove[];
+    moved: HeldCardMove[];
     actor: ServiceContext | null;
   }> {
     if (!isComputedReading(reading)) {
@@ -194,7 +186,7 @@ export const pullRequestMergeabilityService = {
           ? await this.withdrawForConflict(pullRequestId, actor, tx)
           : cannotLand === 'out_of_date'
             ? await this.withdrawForOutOfDate(pullRequestId, actor, tx)
-            : { withdrawn: 0, moved: [] as AppliedMove[] };
+            : { withdrawn: 0, moved: [] as HeldCardMove[] };
       // A can't-land reading — or a clean reading that ends one — changes the to-fix answer of
       // every card this pull request delivers (MOTIR-6602). After the withdrawal, so the
       // recompute reads any move it made; each card is locked in the order it does.
@@ -307,7 +299,7 @@ export const pullRequestMergeabilityService = {
     pullRequestId: string,
     actor: ServiceContext | null,
     tx: Prisma.TransactionClient,
-  ): Promise<{ withdrawn: number; moved: AppliedMove[] }> {
+  ): Promise<{ withdrawn: number; moved: HeldCardMove[] }> {
     return withdrawAndHold(pullRequestId, withdrawPullRequestApprovalGatesOnConflict, actor, tx);
   },
 
@@ -321,7 +313,7 @@ export const pullRequestMergeabilityService = {
     pullRequestId: string,
     actor: ServiceContext | null,
     tx: Prisma.TransactionClient,
-  ): Promise<{ withdrawn: number; moved: AppliedMove[] }> {
+  ): Promise<{ withdrawn: number; moved: HeldCardMove[] }> {
     return withdrawAndHold(pullRequestId, withdrawPullRequestApprovalGatesOnOutOfDate, actor, tx);
   },
 
@@ -378,27 +370,20 @@ export const pullRequestMergeabilityService = {
 /**
  * The can't-land withdrawal both causes share: lock each delivered card, withdraw its
  * gates through `withdrawGates` (which writes the cause), and hold a card at `in_review`
- * at Implemented through `settleUnlandedOutcome`'s `cant_land` arm.
+ * at Implemented through `holdReviewedCards`.
  */
 async function withdrawAndHold(
   pullRequestId: string,
   withdrawGates: (pullRequestId: string, tx: Prisma.TransactionClient) => Promise<number>,
   actor: ServiceContext | null,
   tx: Prisma.TransactionClient,
-): Promise<{ withdrawn: number; moved: AppliedMove[] }> {
+): Promise<{ withdrawn: number; moved: HeldCardMove[] }> {
   const refs = await resolveDeliveredWorkItems(pullRequestId, tx);
   // LOCK ORDER — each card's awaiting gates, then the card (ADR §6d amendment, rule 8),
   // the order `applyStatusTransition` takes them in.
   for (const ref of refs) await queueExitCardMoves.lockCard(ref.id, tx);
   const withdrawn = await withdrawGates(pullRequestId, tx);
-  const moved: AppliedMove[] = [];
-  if (!actor) return { withdrawn, moved };
-  for (const ref of refs) {
-    const item = await workItemRepository.findById(ref.id, tx);
-    if (!item || item.status !== 'in_review') continue;
-    const settled = await settleUnlandedOutcome(item, 'cant_land', actor, tx);
-    if (settled.transition) moved.push({ ...settled.transition, workItemId: item.id });
-  }
+  const moved = actor ? await holdReviewedCards(refs, actor, tx) : [];
   return { withdrawn, moved };
 }
 
@@ -413,7 +398,7 @@ async function ownerContext(workspaceId: string): Promise<ServiceContext | null>
 }
 
 /** Post-commit, never inside the transaction — a rollback must not have notified. */
-async function emitMoves(moved: AppliedMove[], actor: ServiceContext | null): Promise<void> {
+async function emitMoves(moved: HeldCardMove[], actor: ServiceContext | null): Promise<void> {
   if (!actor) return;
   for (const move of moved) {
     await queueExitCardMoves.emitMoved(move.workItemId, move, actor);

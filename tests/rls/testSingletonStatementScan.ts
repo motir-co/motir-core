@@ -250,6 +250,15 @@ export const DISPOSITIONED_FILES: Record<string, readonly [Disposition, string]>
     'subject',
     'MOTIR-2896: the subject IS the unbound read of `platform_audit_log` seeing zero rows.',
   ],
+
+  // MOTIR-13398: the same shape on `build_record`. The file resolves an expired app's host
+  // through the service's own workspace binding, then asserts that the row the owner client
+  // counts is not visible unbound. On `adminDb` the read would return the row, and a bound
+  // context would supply the GUC whose absence is the point.
+  'tests/publicAddresses/motirSiteHostContractIntegration.test.ts': [
+    'subject',
+    'MOTIR-13398: the subject IS the unbound read of `build_record` seeing zero rows.',
+  ],
 };
 
 export interface TestSingletonStatement {

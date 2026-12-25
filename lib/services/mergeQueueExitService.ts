@@ -542,6 +542,48 @@ export async function settleUnlandedOutcome(
   return { transition, raised };
 }
 
+/** A card {@link holdReviewedCards} moved, for the post-commit `work-item/transitioned`. */
+export type HeldCardMove = NonNullable<AppliedMove> & { workItemId: string };
+
+/**
+ * HOLD at Implemented every one of these cards that is IN REVIEW, because the commits a
+ * person was looking at are no longer a green, landable set: they conflict, they went red,
+ * their checks are running again, or a push replaced them (MOTIR-13431). Each goes through
+ * {@link settleUnlandedOutcome}'s `cant_land` arm, which records no hold of its own, so the
+ * next green promotes the card again and raises exactly one question.
+ *
+ * ⚠️ ONLY `in_review` MOVES. A card at Approved is mid-merge, and one at Blocked, Planning
+ * or a finished status was put there by somebody; none of them says *CI spoke on these
+ * commits and a person should look*, so nothing here corrects them.
+ *
+ * The caller holds each card's lock ({@link lockCard}), has already withdrawn the gates,
+ * and emits the returned moves after its commit. A workflow with no `implemented` keeps
+ * its card where it is: that refusal is thrown before any write, and it must not undo the
+ * withdrawal or cost the other cards their move.
+ */
+export async function holdReviewedCards(
+  cards: ReadonlyArray<{ id: string }>,
+  ctx: ServiceContext,
+  tx: Prisma.TransactionClient,
+): Promise<HeldCardMove[]> {
+  const moved: HeldCardMove[] = [];
+  for (const { id } of cards) {
+    const item = await workItemRepository.findById(id, tx);
+    if (!item || item.status !== UNLANDED_STATUS.reask) continue;
+    try {
+      const { transition } = await settleUnlandedOutcome(item, 'cant_land', ctx, tx);
+      if (transition) moved.push({ ...transition, workItemId: id });
+    } catch (err) {
+      if (!(err instanceof UnknownStatusError)) throw err;
+      console.warn('[mergeQueueExitService] could not hold a card at Implemented', {
+        workItemId: id,
+        error: err.message,
+      });
+    }
+  }
+  return moved;
+}
+
 /** Does any card this pull request delivers sit in an `auto`-mode project? There a
  *  queue failure keeps its `failure` disposition whatever its check's conclusion (§4
  *  SIXTH AMENDMENT, point 2). */

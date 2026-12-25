@@ -3,7 +3,7 @@ import type { ProjectRepoState } from '@/generated/prisma/client';
 // The per-row establish state machine (Story MOTIR-1775 · MOTIR-1780), exactly as
 // `docs/decisions/project-repository-set.md` §4.1 draws it:
 //
-//   proposed ──create──▶ creating ──▶ created
+//   proposed ──create──▶ creating ──▶ created ──release──▶ released
 //      │                    │
 //      │                    └──error──▶ failed ──retry──▶ creating
 //      │                                   │
@@ -17,9 +17,12 @@ import type { ProjectRepoState } from '@/generated/prisma/client';
 
 /**
  * The legal outgoing edges of every state. A state whose list is EMPTY is
- * SETTLED: `created`, `connected` and `skipped` are the ADR's settled states, and
+ * SETTLED: `connected`, `skipped` and `released` are the ADR's settled states.
  * `failed` is deliberately NOT one — it is resumable (retry, connect-existing, or
- * skip) at any later visit to the establish step.
+ * skip) at any later visit to the establish step — and neither is `created`, whose
+ * one move is its release when Motir takes the app down (MOTIR-13392). To ask "has
+ * this row finished establishing?", which `created` answers yes to, use
+ * {@link hasFinishedEstablishing}.
  *
  * `Record<ProjectRepoState, …>` makes this TOTAL: adding a state to the Prisma
  * enum without declaring its edges is a compile error, not a silently
@@ -38,8 +41,10 @@ export const PROJECT_REPO_TRANSITIONS: Record<ProjectRepoState, readonly Project
   proposed: ['creating', 'connected', 'skipped'],
   // Creation is in flight: it either lands or it errors.
   creating: ['created', 'failed'],
-  // Settled — Motir created the repository.
-  created: [],
+  // Motir created the repository. Its only move is the release of an app whose time is up.
+  created: ['released'],
+  // Settled — the app was taken down and its repository archived.
+  released: [],
   // Settled — an existing repository was connected (how a monorepo collapses the set).
   connected: [],
   // Settled — deliberately without a repository, which is not an error (ADR §4.3).
@@ -62,4 +67,12 @@ export function allowedTransitions(from: ProjectRepoState): readonly ProjectRepo
 /** Whether `state` is SETTLED — it has no outgoing edge. */
 export function isSettledState(state: ProjectRepoState): boolean {
   return PROJECT_REPO_TRANSITIONS[state].length === 0;
+}
+
+/**
+ * Whether the establish step has nothing left to do on a row in `state`: it is settled,
+ * or it is `created`, whose one remaining move (the release) is not the step's.
+ */
+export function hasFinishedEstablishing(state: ProjectRepoState): boolean {
+  return state === 'created' || isSettledState(state);
 }

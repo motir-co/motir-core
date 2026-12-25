@@ -90,6 +90,7 @@ import {
   hostedApplicationExport,
   hostedApplicationExportExpire,
 } from './definitions/hostedApplicationExport';
+import { directBuildExpirySweep } from './definitions/directBuildExpirySweep';
 import { hostedApplicationGraceStop } from './definitions/hostedApplicationGraceStop';
 import { hostedApplicationGraceNotice } from './definitions/hostedApplicationGraceNotice';
 import { hostedApplicationGraceNoticeSweep } from './definitions/hostedApplicationGraceNoticeSweep';
@@ -244,6 +245,8 @@ export const jobDefinitions = [
   hostedApplicationExport,
   hostedApplicationExportExpire,
   hostedApplicationGraceStop,
+  // Directly built apps taken down at their expiry (Story MOTIR-8365 · MOTIR-13397).
+  directBuildExpirySweep,
   hostedApplicationGraceNotice,
   hostedApplicationGraceNoticeSweep,
   publicHostnameReservationSweep,

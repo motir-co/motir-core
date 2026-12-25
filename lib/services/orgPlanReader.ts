@@ -88,6 +88,11 @@ export async function readOrgPlan(organizationId: string): Promise<OrgPlanRead> 
   }
 }
 
+/** Forget one organisation's cached read, so the next one sees a plan that just changed. */
+export function forgetOrgPlan(organizationId: string): void {
+  readCache.delete(organizationId);
+}
+
 /** Test seam: forget every cached read. */
 export function _resetOrgPlanCache(): void {
   readCache.clear();

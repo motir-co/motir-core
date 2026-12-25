@@ -321,6 +321,8 @@ export interface HostedAgentContainerRequest {
    * handle's lifetime minus Σ slices, so the reconciliation holds by arithmetic.
    */
   readonly slices?: readonly ContainerWorkSlice[];
+  /** The generator of an app built directly: see {@link FleetSlotRequest.directBuild}. */
+  readonly directBuild?: boolean;
 }
 
 /**
@@ -629,6 +631,7 @@ export const hostedAgentContainerService = {
         organizationId: request.organizationId,
         workspaceId: request.workspaceId,
         ttlSeconds: hostedAgentSlotTtlSeconds(request.timeoutSeconds),
+        directBuild: request.directBuild,
       },
       now(),
     );

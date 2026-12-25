@@ -8229,6 +8229,10 @@
         "exhausted": {
           "heading": "预算已用完",
           "body": "直接构建需要预算，而你的预算已用完。你仍然可以做一份计划。"
+        },
+        "liveAppCap": {
+          "heading": "直接构建的数量已达上限",
+          "body": "你已有的在线应用数量已达直接构建的上限。你仍然可以做一份计划。"
         }
       }
     },
@@ -8461,7 +8465,9 @@
     "build": {
       "refusal": {
         "noCredit": "Motir 没有开始构建：你的工作区没有额度。没有创建任何内容。",
-        "exhausted": "Motir 没有开始构建：你的预算已用完。没有创建任何内容。"
+        "exhausted": "Motir 没有开始构建：你的预算已用完。没有创建任何内容。",
+        "liveAppCap": "Motir 没有开始构建：你已有的在线应用数量已达直接构建的上限。没有创建任何内容。",
+        "expired": "这个应用已过期。请从想法重新开始。"
       }
     }
   },
@@ -19988,6 +19994,17 @@
       "title": "无法加载此页面",
       "body": "没有任何改动。请稍后再试。",
       "retry": "重试"
+    }
+  },
+  "expiredApp": {
+    "metaTitle": "应用已过期",
+    "heading": "这个应用已过期",
+    "body": "这个应用由免费账户构建，保留了 {duration}。保留时间已到，此地址不再提供这个应用。",
+    "startAgain": "从一个想法重新开始",
+    "choosePlan": "选择套餐",
+    "duration": {
+      "days": "{n, plural, other {# 天}}",
+      "hours": "{n, plural, other {# 小时}}"
     }
   }
 }

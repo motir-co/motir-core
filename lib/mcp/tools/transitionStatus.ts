@@ -13,6 +13,7 @@ import { approvalGatesService } from '@/lib/services/approvalGatesService';
 import { isPromotionStillWarranted } from '@/lib/services/ciPromotion';
 import type { StoppedPlanWayOnForViewer } from '@/lib/planChange/stoppedPlanWayOn';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
+import type { PlanHeldByPlanDTO } from '@/lib/dto/plans';
 import type { WorkItemDto } from '@/lib/dto/workItems';
 import type { WorkflowDto, WorkflowStatusDto } from '@/lib/dto/workflows';
 import type { McpContextResolver } from '../context';
@@ -125,20 +126,27 @@ function stoppedPlanState(wayOn: StoppedPlanWayOnForViewer | null): string {
   }
 }
 
+/** What a plan holding a card is doing. Keyed by every other holding state, so a new one
+ *  fails the type check here instead of borrowing another state's sentence. */
+const PLAN_STATE_SENTENCE: Record<Exclude<PlanHeldByPlanDTO['planStatus'], 'stopped'>, string> = {
+  generating: 'is still being written',
+  planned: 'is waiting for approval',
+  approving: 'is being approved — its approval releases this card when it finishes',
+  stale: 'is stale and needs attention before it can be approved',
+};
+
 /** Build the enriched PLAN_TARGET_HELD tool error naming the plan and its state
- *  (MOTIR-6265; `agent-authored-plans.md` AMENDMENT 21 §2). */
+ *  (MOTIR-6265; `agent-authored-plans.md` AMENDMENT 21 §2). A planning conversation
+ *  holds a card with no plan to name (AMENDMENT 23 §5), so its refusal is the error's
+ *  own message, which already says what holds it. */
 function planHeldResult(err: PlanTargetHeldError): CallToolResult {
+  const { hold } = err;
+  if (hold.kind === 'session') return toolError(err.code, err.message);
   const state =
-    err.planStatus === 'generating'
-      ? 'is still being written'
-      : err.planStatus === 'planned'
-        ? 'is waiting for approval'
-        : err.planStatus === 'approving'
-          ? 'is being approved — its approval releases this card when it finishes'
-          : err.hold.planStatus === 'stopped'
-            ? stoppedPlanState(err.hold.stoppedWayOn)
-            : 'is stale and needs attention before it can be approved';
-  return toolError(err.code, `${err.message} Plan ${err.planId} ${state}.`);
+    hold.planStatus === 'stopped'
+      ? stoppedPlanState(hold.stoppedWayOn)
+      : PLAN_STATE_SENTENCE[hold.planStatus];
+  return toolError(err.code, `${err.message} Plan ${hold.planId} ${state}.`);
 }
 
 /** The adapter: resolve project + item + target status, then transition. */
@@ -191,8 +199,8 @@ export async function runTransitionStatus(
         await approvalGatesService.describePendingRefusal(err, ctx),
       );
     }
-    // An undecided plan holds the card at Planning (MOTIR-6265): name the plan and
-    // what it is doing, so an agent reports it rather than retrying.
+    // An undecided plan or an open planning conversation holds the card at Planning
+    // (MOTIR-6265): name what holds it, so an agent reports it rather than retrying.
     if (err instanceof PlanTargetHeldError) return planHeldResult(err);
     return toToolError(err);
   }

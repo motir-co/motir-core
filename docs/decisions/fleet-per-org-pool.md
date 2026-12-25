@@ -598,3 +598,30 @@ own Fly↔AWS switch as A1.3 decides. The indexer's switch, its pool's shards an
 were deleted by migration `20261123180000_retire_code_graph_index_fleet_kind`, which also tightened the
 `fleet_kind` CHECK constraints to the three kinds. A Host organisation's merged account is one
 `agent_instance` row (MOTIR-12038). The rest of AMENDMENT 1 stands for the three kinds.
+
+## AMENDMENT 3 — an app built directly needs no paid plan (MOTIR-13411, 2026-12-24)
+
+Story **MOTIR-8365** gives a free account's directly built app a lifetime, a live-app cap and a
+smaller credit budget, so a free account must be able to build one. §4's first row and the
+admission rule refused it twice: at `establish`, and when its generator asked for a container.
+
+**The launch of a direct build, and nothing else, passes both gates without a paid plan.** Two
+in-process callers say so (`directBuild`), and no route or tool accepts it from outside:
+
+- the launch, on the one repository row it creates (`establishSet`);
+- the generation job, on the slot its container takes (`fleetCeilingService.reserve`).
+
+An **unreadable** plan passes too. The launch has already judged that builder on the free row, and
+a stop halfway would leave a project with no app.
+
+What bounds it instead of a plan:
+
+- the launch's credit gate, so an account with no credits left starts nothing;
+- the free row in `lib/hosting/buildDirectlyLimits.ts`: the live-app cap, each app's lifetime and
+  its credit budget;
+- the same live-app cap again, as the number of these containers one such organisation may have
+  running at once.
+
+A **paying** organisation's build is held to its plan's own figure, as any hosted run is. Every other
+`establish`, hosted run, index and CI job of an organisation without a plan is refused as before, so
+the CI of a free account's app still waits for a plan.

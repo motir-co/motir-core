@@ -2944,7 +2944,7 @@ export function registerAuthorPlan(server: McpServer, resolveContext: McpContext
         'already modifies — in a later call or in the same batch — MERGES into that ' +
         'one proposal: each patch key takes the later value (an explicit `null` still ' +
         'clears), `blockedByAdd` / `blockedByRemove` are unioned (a ref in both ' +
-        'cancels), the first proposal’s `baseRevision` is kept, and `planItemIds` ' +
+        'cancels, unless the card already has that edge: then the later call wins), the first proposal’s `baseRevision` is kept, and `planItemIds` ' +
         'returns the SURVIVING proposal’s id at that position. A `modify` and a ' +
         '`remove` of one card, or two `remove`s, are still refused with ' +
         '`DUPLICATE_PLAN_TARGET` naming the item — withdraw the first ' +
