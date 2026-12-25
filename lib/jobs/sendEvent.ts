@@ -52,18 +52,24 @@ export interface SendEventOptions {
   strict?: boolean;
 }
 
+/** The event's workspace id, refusing a payload that never stated one. */
+function explicitWorkspaceId(caller: string, name: string, data: unknown): string | null {
+  const { workspaceId } = data as { workspaceId?: string | null };
+  if (workspaceId === undefined || workspaceId === '') {
+    throw new Error(
+      `${caller}("${name}") requires an explicit workspaceId — a workspace id, ` +
+        `or null for a cross-workspace/system event.`,
+    );
+  }
+  return workspaceId;
+}
+
 export async function sendEvent<N extends WorkspaceScopedEventName>(
   name: N,
   data: JobEventData<N>,
   opts: SendEventOptions = {},
 ): Promise<void> {
-  const workspaceId = (data as { workspaceId?: string | null }).workspaceId;
-  if (workspaceId === undefined || workspaceId === '') {
-    throw new Error(
-      `sendEvent("${name}") requires an explicit workspaceId — a workspace id, ` +
-        `or null for a cross-workspace/system event.`,
-    );
-  }
+  const workspaceId = explicitWorkspaceId('sendEvent', name, data);
   // BEST-EFFORT transport. `sendEvent` is ALWAYS called POST-COMMIT (every call
   // site emits after its `$transaction` has committed — see the call-site
   // comments). The enqueue is a NOTIFICATION side-effect, never part of the
@@ -204,6 +210,38 @@ export async function dispatchSystemEventInTransaction<N extends SystemEventName
   prepared: PreparedSystemEvent<N>,
   data: JobEventData<N>,
 ): Promise<void> {
+  await enqueueEventInTransaction(tx, prepared.enqueue, data, {
+    idempotencyKey: (data as { idempotencyKey?: string }).idempotencyKey ?? null,
+  });
+}
+
+/** A workspace-scoped event whose subscribers are resolved: the sibling of
+ *  {@link PreparedSystemEvent}, from {@link prepareEventInTransaction} alone. */
+export interface PreparedWorkspaceEvent<N extends WorkspaceScopedEventName> {
+  readonly name: N;
+  readonly enqueue: PreparedEventEnqueue;
+}
+
+/** {@link prepareSystemEventInTransaction} for a workspace-scoped event: call it before
+ *  the transaction opens (MOTIR-13488). */
+export async function prepareEventInTransaction<N extends WorkspaceScopedEventName>(
+  name: N,
+): Promise<PreparedWorkspaceEvent<N>> {
+  return { name, enqueue: await prepareEventEnqueue(name) };
+}
+
+/**
+ * Emit a WORKSPACE-SCOPED event inside the caller's transaction (MOTIR-13488):
+ * {@link dispatchSystemEventInTransaction} with {@link sendEvent}'s guard, for a write
+ * that must not commit without the run that acts on it. STRICT: a failure propagates,
+ * rolled back to its own savepoint.
+ */
+export async function dispatchEventInTransaction<N extends WorkspaceScopedEventName>(
+  tx: Prisma.TransactionClient,
+  prepared: PreparedWorkspaceEvent<N>,
+  data: JobEventData<N>,
+): Promise<void> {
+  explicitWorkspaceId('dispatchEventInTransaction', prepared.name, data);
   await enqueueEventInTransaction(tx, prepared.enqueue, data, {
     idempotencyKey: (data as { idempotencyKey?: string }).idempotencyKey ?? null,
   });

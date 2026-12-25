@@ -45,7 +45,7 @@ function row(overrides: Partial<FleetOrgRowDTO> = {}): FleetOrgRowDTO {
     name: 'Acme Corp',
     isMeta: false,
     internalBilling: false,
-    byWorkload: { ci_runner: 3, hosted_agent: 1, agent_instance: 2 },
+    byWorkload: { ci_runner: 3, hosted_agent: 1, agent_instance: 2, direct_build_image: 0 },
     agentsLive: 2,
     plan: {
       kind: 'capped',

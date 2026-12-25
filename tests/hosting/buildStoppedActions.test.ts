@@ -15,6 +15,9 @@ vi.mock('@/lib/services/buildProgressService', () => ({
 vi.mock('@/lib/services/onboardingChoiceService', () => ({
   onboardingChoiceService: { getChoice: stubs.getChoice },
 }));
+vi.mock('@/lib/services/directBuildDeployTriggerService', () => ({
+  directBuildDeployTriggerService: { retryDeploy: vi.fn() },
+}));
 vi.mock('@/app/(authed)/_project-actions', () => ({
   recordCreateProjectChoiceAction: stubs.recordChoice,
 }));
@@ -64,6 +67,10 @@ describe.each([
   });
 });
 
-it('exports the two ways on and nothing else', () => {
-  expect(Object.keys(actions).sort()).toEqual(['makePlanAction', 'tryAgainAction']);
+it('exports the two ways on and the deploy retry, and nothing else', () => {
+  expect(Object.keys(actions).sort()).toEqual([
+    'makePlanAction',
+    'retryDeployAction',
+    'tryAgainAction',
+  ]);
 });

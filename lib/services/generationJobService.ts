@@ -38,6 +38,7 @@ import {
   type HostedAgentContainerRequest,
   type HostedAgentSession,
 } from '@/lib/services/hostedAgentContainerService';
+import { directBuildDeployTriggerService } from '@/lib/services/directBuildDeployTriggerService';
 import { generationManifestService } from '@/lib/services/generationManifestService';
 import { generationAppShellService } from '@/lib/services/generationAppShellService';
 import { createGenerationStageEventRecorder } from '@/lib/services/generationStageEventService';
@@ -418,6 +419,11 @@ export const generationJobService = {
       }
     }
 
+    // A succeeded build's app goes online by itself. Its deploy is asked for in the settle's
+    // own transaction, so no page reads the build as succeeded without it; the ask never
+    // fails the settle. Prepared first: resolving the event can take seconds.
+    const deployEvent =
+      status === 'succeeded' ? await directBuildDeployTriggerService.prepareForSettle() : null;
     const ended = await withWorkspaceServiceContext(workspaceId, async (tx) => {
       const moved = await generationJobRepository.markTerminal(
         job.id,
@@ -426,6 +432,13 @@ export const generationJobService = {
       );
       if (moved) {
         await createGenerationStageEventRecorder(workspaceId, job.id).append('finishing', tx);
+        if (deployEvent) {
+          await directBuildDeployTriggerService.requestDeployForSucceededGeneration(
+            { workspaceId, generationJobId: job.id },
+            deployEvent,
+            tx,
+          );
+        }
       }
       return moved;
     });
