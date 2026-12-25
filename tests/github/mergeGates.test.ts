@@ -559,7 +559,10 @@ describe('WITHDRAW — the card’s ONE gate is superseded when its SET changes'
     expect(await awaitingVersions(item.id)).toEqual([]);
   });
 
-  it('a CLOSED member supersedes the gate — the set nobody can merge is no longer the question', async () => {
+  // ⚠️ AMENDED — MOTIR-13527. The close still supersedes the gate that named #12. A pull
+  // request closed WITHOUT merging is abandoned, so it leaves the set, and the same
+  // delivery asks again about the member still open.
+  it('a CLOSED member supersedes the gate — and the question comes back over the member still open', async () => {
     const { item } = await reviewedWithOneGate('mg-closed@example.com');
 
     await githubWebhookService.handleEvent(
@@ -567,8 +570,8 @@ describe('WITHDRAW — the card’s ONE gate is superseded when its SET changes'
       pullRequestPayload('closed', 12, `subtask/${item.identifier}-12`),
     );
 
-    expect(await awaitingVersions(item.id)).toEqual([]);
-    expect((await gatesOf(item.id)).map((g) => g.state)).toEqual(['superseded']);
+    expect(await awaitingVersions(item.id)).toEqual(['moooon/acme#11@sha-a']);
+    expect((await gatesOf(item.id)).map((g) => g.state)).toEqual(['superseded', 'awaiting']);
   });
 
   // ⚠️ AMENDED — MOTIR-5663. The withdrawal still happens and still records
