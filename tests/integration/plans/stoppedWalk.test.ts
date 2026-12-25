@@ -344,6 +344,30 @@ describe('the session and Resume (Bug MOTIR-11701)', () => {
     expect(await planRow(a.planId)).toMatchObject({ status: 'generating', sessionId: carried.id });
   });
 
+  it.each(['generation', 'expand', 'cadence'] as const)(
+    '⚠️ a message does not finish a stopped plan of a %s session, so none is asked for',
+    T,
+    async (origin) => {
+      const plan = await plansService.createPlan(
+        fx.projectId,
+        { title: 'A plan', sourceJobId: `job-${origin}`, session: { origin } },
+        fx.ctx,
+      );
+      await walk(plan.id, ['Written', 'Never written'], 1);
+      await plansService.markPlanned(plan.id, fx.ctx, { walkIncomplete: true, walkReturned: true });
+      expect((await planRow(plan.id)).status).toBe('stopped');
+      expect(await wayOn(plan.id)).toBe('discard');
+
+      // The door it is held against: the answer starts a second plan.
+      const sessionId = (await planRow(plan.id)).sessionId!;
+      expect((await sessionRow(sessionId)).endedAt).toBeNull();
+      await planChangeSessionsService.appendTurn('the answer', me(), { sessionId });
+      const next = await planChangeSessionsService.submit(me(), { sessionId });
+      expect(next.planId).not.toBe(plan.id);
+      expect((await planRow(plan.id)).status).toBe('stopped');
+    },
+  );
+
   it('a stopped plan with no conversation has neither (MOTIR-13457)', T, async () => {
     const planId = await barePlan();
     await walk(planId, ['Written', 'Never written'], 1);
