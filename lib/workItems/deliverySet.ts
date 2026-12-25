@@ -134,6 +134,24 @@ export function hasLandedDelivery(members: readonly DeliveryMember[]): boolean {
   return members.some((m) => m.state === 'merged' && reachedTrunk(m));
 }
 
+/**
+ * Whether a set holds MERGED work and nothing still open (Bug MOTIR-13530).
+ *
+ * The question a pull request closed WITHOUT merging asks of the card it leaves
+ * behind. A closed, unmerged member is abandoned and in no list (MOTIR-5004), so a
+ * set whose every other member has merged is a set with nothing left to wait for:
+ * the close is then the last event the card will ever see, and it must be decided
+ * as the merge of its last member would have been — not pulled back as abandoned
+ * work. With no merged member there is no shipped work at all, and the close does
+ * abandon the card; with an open one the card is still being worked on.
+ *
+ * It says nothing about WHERE the merges landed. {@link deliverySetShortfall}
+ * still holds a card whose merge never reached its trunk.
+ */
+export function everyLiveDeliveryMerged(members: readonly DeliveryMember[]): boolean {
+  return members.some((m) => m.state === 'merged') && !members.some((m) => m.state === 'open');
+}
+
 export interface DeliverySetShortfall {
   /** Members still OPEN — work the card is genuinely waiting for. ⚠️ A CLOSED,
    *  unmerged member does NOT belong here (MOTIR-5004): it is abandoned, it

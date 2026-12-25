@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   deliverySetShortfall,
+  everyLiveDeliveryMerged,
   hasDeliverySetShortfall,
   hasLandedDelivery,
   type DeliveryMember,
@@ -168,5 +169,30 @@ describe('a merge onto a side branch that a trunk merge carried (MOTIR-13056)', 
 
     expect(deliverySetShortfall([stranded]).strandedBase).toEqual(['moooon/motir-core#242']);
     expect(hasLandedDelivery([stranded])).toBe(false);
+  });
+});
+
+describe('a set with merged work and nothing open (MOTIR-13530)', () => {
+  it('is true once the open member of a merged-and-open pair is closed unmerged', () => {
+    const merged = member({ number: 11, state: 'merged' });
+    expect(everyLiveDeliveryMerged([merged, member({ number: 12, state: 'open' })])).toBe(false);
+    expect(everyLiveDeliveryMerged([merged, member({ number: 12, state: 'closed' })])).toBe(true);
+  });
+
+  it('is false with nothing merged — the work was abandoned, not finished', () => {
+    expect(everyLiveDeliveryMerged([member({ state: 'closed' })])).toBe(false);
+    expect(
+      everyLiveDeliveryMerged([
+        member({ number: 1, state: 'closed' }),
+        member({ state: 'closed' }),
+      ]),
+    ).toBe(false);
+    expect(everyLiveDeliveryMerged([])).toBe(false);
+  });
+
+  it('does not ask where the merge landed — the shortfall still holds a stranded one', () => {
+    const stranded = member({ state: 'merged', baseRef: 'release/1.x' });
+    expect(everyLiveDeliveryMerged([stranded])).toBe(true);
+    expect(hasDeliverySetShortfall(deliverySetShortfall([stranded]))).toBe(true);
   });
 });

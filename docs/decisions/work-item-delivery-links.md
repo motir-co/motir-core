@@ -303,6 +303,36 @@ evidence about work that happened; the repository set is a declaration about wor
 that was promised. A card can satisfy either without the other, and collapsing
 them would lose the distinction in the direction that closes a card early.
 
+### AMENDMENT (MOTIR-13530) — a close that leaves the set merged is decided as a merge
+
+The order above is entered by a MERGE. A pull request closed without merging maps to
+`todo`, and the sync used to move every card it delivers to `in_progress` on it — the
+work was abandoned — without reading the rest of the card's set. But an abandoned member
+is in no list of the shortfall (MOTIR-5004), so a card with one member merged and held
+at step 3, whose other member is then closed unmerged, has nothing left to wait for and
+no event still to come. It sat at In Progress with its code on the trunk, and the same
+two events in the other order completed it.
+
+**So the close reads the set.** When what remains holds merged work and nothing open
+(`everyLiveDeliveryMerged`), that card is decided as the merge of its last member would
+have been: steps 3 and 4, the inherited-container hold (MOTIR-11835) and the transition
+to `done` with every refusal `applyStatusTransition` can raise. A close that leaves
+nothing merged still returns the card to `in_progress`. The decision is per card: one
+close can complete one card and abandon another.
+
+Three things differ from a merge, each because there is no merging pull request:
+
+- **The inherited-container hold asks the set.** A merge asks whether the container
+  delivers the merging pull request by inheritance. A close asks whether NONE of the
+  container's merged members is its own.
+- **A hold note names the close.** _"#12 was closed without merging, which leaves every
+  pull request delivering this item merged"_, never _"#12 merged"_. It is posted once per
+  close, read off the row as it stood before the delivery.
+- **Step 3 posts no second note.** A close can meet it only on a member merged off its
+  trunk or onto an unrecorded base, and that member's own merge already said so.
+
+Pinned by `tests/github/changeRequestAbandonedLastMember.test.ts`.
+
 ---
 
 ## What MOTIR-3673's exemption becomes
