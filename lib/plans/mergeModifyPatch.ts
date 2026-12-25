@@ -19,6 +19,25 @@ const EDGE_PAIRS = [
 ] as const;
 const EDGE_KEYS: readonly string[] = EDGE_PAIRS.flat();
 
+const NO_REFS: ReadonlySet<string> = new Set();
+
+/** One edge list of a patch, absent read as empty. */
+function refsIn(patch: Record<string, unknown> | null | undefined, key: string): string[] {
+  return (patch?.[key] as string[] | undefined) ?? [];
+}
+
+/**
+ * Whether a COMMITTED blocker named in both lists ends as an add: only when the
+ * later patch adds it back. One patch naming it in both lists says no order, and
+ * the removal stands, which is what approve does with that patch unmerged (it
+ * applies the adds, then the removes).
+ */
+function keepsCommittedAdd(later: Record<string, unknown>, ref: string): boolean {
+  return (
+    refsIn(later, 'blockedByAdd').includes(ref) && !refsIn(later, 'blockedByRemove').includes(ref)
+  );
+}
+
 /**
  * Merge an incoming `modify` patch INTO the one the plan already holds for the
  * same card, per AMENDMENT 18 §2:
@@ -31,13 +50,18 @@ const EDGE_KEYS: readonly string[] = EDGE_PAIRS.flat();
  *    `supersededByRemove` (MOTIR-6630): each list is the de-duplicated UNION of
  *    the two, and a ref that ends up in BOTH lists of a pair cancels to neither
  *    (add-then-remove of one edge in one plan is no change to it). An empty list
- *    is omitted.
+ *    is omitted;
+ *  - EXCEPT a `blocked_by` edge the card ALREADY has (`committedBlockers`,
+ *    MOTIR-13444). There an add only restates the edge, to give it a reason, so
+ *    cancelling would drop the real change: the LATER patch wins instead. See
+ *    {@link keepsCommittedAdd}.
  *
  * `baseRevision` is not a patch key: the caller keeps the EARLIER row's anchor.
  */
 export function mergeModifyPatch(
   existing: PlanItemPatch | null | undefined,
   incoming: PlanItemPatch | null | undefined,
+  committedBlockers: ReadonlySet<string> = NO_REFS,
 ): PlanItemPatch {
   const a: Record<string, unknown> = { ...(existing ?? {}) };
   const b: Record<string, unknown> = { ...(incoming ?? {}) };
@@ -49,18 +73,18 @@ export function mergeModifyPatch(
     else if (Object.prototype.hasOwnProperty.call(a, key)) merged[key] = a[key];
   }
 
-  const union = (key: string): string[] => [
-    ...new Set([
-      ...((a[key] as string[] | undefined) ?? []),
-      ...((b[key] as string[] | undefined) ?? []),
-    ]),
-  ];
+  const union = (key: string): string[] => [...new Set([...refsIn(a, key), ...refsIn(b, key)])];
   for (const [addKey, removeKey] of EDGE_PAIRS) {
     const adds = union(addKey);
     const removes = union(removeKey);
     const both = new Set(adds.filter((ref) => removes.includes(ref)));
-    const keptAdds = adds.filter((ref) => !both.has(ref));
-    const keptRemoves = removes.filter((ref) => !both.has(ref));
+    const committed = addKey === 'blockedByAdd' ? committedBlockers : NO_REFS;
+    const keptAdds = adds.filter(
+      (ref) => !both.has(ref) || (committed.has(ref) && keepsCommittedAdd(b, ref)),
+    );
+    const keptRemoves = removes.filter(
+      (ref) => !both.has(ref) || (committed.has(ref) && !keepsCommittedAdd(b, ref)),
+    );
     if (keptAdds.length > 0) merged[addKey] = keptAdds;
     if (keptRemoves.length > 0) merged[removeKey] = keptRemoves;
   }
@@ -111,6 +135,31 @@ interface IncomingProposal {
 }
 
 /**
+ * The `blocked_by` edges whose merge depends on whether the card already has them
+ * (MOTIR-13444): per target, each ref its `modify`s name in BOTH blocker lists.
+ * The append reads which of these are committed and hands them to
+ * {@link foldAppend}. Empty for almost every append, which then reads nothing.
+ */
+export function contestedBlockers(
+  existing: readonly ExistingRow[],
+  incoming: readonly IncomingProposal[],
+): Array<{ workItemId: string; refs: string[] }> {
+  const named = new Map<string, { adds: Set<string>; removes: Set<string> }>();
+  for (const row of [...existing, ...incoming]) {
+    if (row.op !== 'modify' || !row.workItemId) continue;
+    const patch = row.patch as Record<string, unknown> | null | undefined;
+    const held = named.get(row.workItemId) ?? { adds: new Set(), removes: new Set() };
+    refsIn(patch, 'blockedByAdd').forEach((ref) => held.adds.add(ref));
+    refsIn(patch, 'blockedByRemove').forEach((ref) => held.removes.add(ref));
+    named.set(row.workItemId, held);
+  }
+  return [...named].flatMap(([workItemId, { adds, removes }]) => {
+    const refs = [...adds].filter((ref) => removes.has(ref));
+    return refs.length > 0 ? [{ workItemId, refs }] : [];
+  });
+}
+
+/**
  * Decide, for a whole append, which proposals become rows and which merge
  * (AMENDMENT 18 §2). ONE PROPOSAL PER EXISTING TARGET still holds — this is what
  * keeps `@@unique([planId, workItemId])` true — and the only pairing that no
@@ -118,10 +167,14 @@ interface IncomingProposal {
  * earliest row for the card. Every other pairing on one target (`modify` +
  * `remove` either way, two `remove`s) throws {@link DuplicatePlanTargetError}
  * exactly as before.
+ *
+ * `committedBlockers` holds, per target, the {@link contestedBlockers} it is
+ * already `blocked_by` in the tree. Required, so a caller cannot forget the read.
  */
 export function foldAppend(
   existing: readonly ExistingRow[],
   incoming: readonly IncomingProposal[],
+  committedBlockers: ReadonlyMap<string, ReadonlySet<string>>,
 ): AppendFold {
   const holder = new Map<
     string,
@@ -151,15 +204,16 @@ export function foldAppend(
     if (held.op !== 'modify' || op !== 'modify') {
       throw new DuplicatePlanTargetError(p.workItemId, held.op, op);
     }
+    const committed = committedBlockers.get(p.workItemId);
     if (held.at.kind === 'existing') {
       const rowId = held.at.rowId;
       const base = mergedExisting.get(rowId) ?? patchOfExisting.get(rowId) ?? {};
-      mergedExisting.set(rowId, mergeModifyPatch(base, p.patch));
+      mergedExisting.set(rowId, mergeModifyPatch(base, p.patch, committed));
       return { kind: 'mergeExisting', rowId };
     }
     const first = held.at.index;
     const base = mergedIncoming.get(first) ?? incoming[first]!.patch;
-    mergedIncoming.set(first, mergeModifyPatch(base, p.patch));
+    mergedIncoming.set(first, mergeModifyPatch(base, p.patch, committed));
     return { kind: 'mergeBatch', index: first };
   });
 

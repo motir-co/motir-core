@@ -19,6 +19,7 @@ import { POST as proposalsPOST } from '@/app/api/internal/ai/plan-proposals/rout
 import { makeWorkItemFixture, type WorkItemFixture } from '../../fixtures';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
+import type { PlanItemPatch } from '@/lib/dto/plans';
 import type { ProjectContext } from '@/lib/projects';
 
 // MOTIR-6051 — a second `modify` of one committed card MERGES into the plan's
@@ -187,6 +188,135 @@ describe('the merge on the plan timeline and on a revision append', () => {
     expect(revised.appendedItemIds).toEqual([rows[0]!.id]);
     expect(rows[0]!.patch).toEqual({ title: 'A', priority: 'high' });
     expect(rows[0]!.baseRevision).toBe(revEarly);
+  });
+});
+
+describe('an edge the card ALREADY has — the later instruction wins (MOTIR-13444)', () => {
+  /** X `blocked_by` B, committed, with a first reason on the link. */
+  async function committedEdge(fx: WorkItemFixture): Promise<{ x: string; b: string }> {
+    const x = await seedItem(fx, 'X');
+    const b = await seedItem(fx, 'B');
+    await adminDb.workItemLink.create({
+      data: {
+        workspaceId: fx.workspaceId,
+        fromId: x,
+        toId: b,
+        kind: 'is_blocked_by',
+        reason: 'consumes: the old name',
+        createdById: fx.ownerId,
+      },
+    });
+    return { x, b };
+  }
+
+  const links = (x: string) =>
+    adminDb.workItemLink.findMany({
+      where: { fromId: x, kind: 'is_blocked_by' },
+      select: { toId: true, reason: true },
+    });
+
+  const NEW_REASON = 'consumes: the new name';
+  type Step = (b: string) => Pick<PlanItemPatch, 'blockedByRemove'> & {
+    blockedByAdd?: Array<string | { ref: string; reason: string }>;
+  };
+  const addWithReason: Step = (b) => ({ blockedByAdd: [{ ref: b, reason: NEW_REASON }] });
+  const remove: Step = (b) => ({ blockedByRemove: [b] });
+
+  async function appendSteps(
+    fx: WorkItemFixture,
+    planId: string,
+    x: string,
+    b: string,
+    steps: Step[],
+    how: 'two calls' | 'one batch',
+  ): Promise<void> {
+    const proposals = steps.map((step) => ({
+      op: 'modify' as const,
+      workItemId: x,
+      patch: step(b) as PlanItemPatch,
+    }));
+    if (how === 'one batch') await plansService.addProposals(planId, proposals, fx.ctx);
+    else for (const p of proposals) await plansService.addProposals(planId, [p], fx.ctx);
+  }
+
+  async function approve(fx: WorkItemFixture, planId: string): Promise<void> {
+    await plansService.markPlanned(planId, fx.ctx);
+    await plansService.approvePlan(planId, fx.ctx);
+  }
+
+  it.each(['two calls', 'one batch'] as const)(
+    'a reason, then a removal (%s): the edge is in `blockedByRemove`, and approve removes it',
+    async (how) => {
+      const fx = await makeWorkItemFixture();
+      const { x, b } = await committedEdge(fx);
+      const planId = await openPlan(fx);
+      await appendSteps(fx, planId, x, b, [addWithReason, remove], how);
+
+      const row = await adminDb.planItem.findFirstOrThrow({ where: { planId } });
+      expect(row.patch).toEqual({ blockedByRemove: [b] });
+      expect(row.edgeReasons).toEqual({});
+
+      await approve(fx, planId);
+      expect(await links(x)).toEqual([]);
+    },
+  );
+
+  it.each(['two calls', 'one batch'] as const)(
+    'a removal, then the edge back with a reason (%s): approve keeps it, carrying that reason',
+    async (how) => {
+      const fx = await makeWorkItemFixture();
+      const { x, b } = await committedEdge(fx);
+      const planId = await openPlan(fx);
+      await appendSteps(fx, planId, x, b, [remove, addWithReason], how);
+
+      const row = await adminDb.planItem.findFirstOrThrow({ where: { planId } });
+      expect(row.patch).toEqual({ blockedByAdd: [b] });
+      expect(row.edgeReasons).toEqual({ [b]: NEW_REASON });
+
+      await approve(fx, planId);
+      expect(await links(x)).toEqual([{ toId: b, reason: NEW_REASON }]);
+    },
+  );
+
+  it('an edge the card does NOT have still cancels: added then removed is no change', async () => {
+    const fx = await makeWorkItemFixture();
+    const x = await seedItem(fx, 'X');
+    const b = await seedItem(fx, 'B');
+    const planId = await openPlan(fx);
+    // B waits on nothing of X's, and another card's edge to B is not X's edge.
+    const other = await seedItem(fx, 'Other');
+    await adminDb.workItemLink.create({
+      data: {
+        workspaceId: fx.workspaceId,
+        fromId: other,
+        toId: b,
+        kind: 'is_blocked_by',
+        createdById: fx.ownerId,
+      },
+    });
+    await appendSteps(fx, planId, x, b, [addWithReason, remove], 'two calls');
+
+    const row = await adminDb.planItem.findFirstOrThrow({ where: { planId } });
+    expect(row.patch).toEqual({});
+    expect(row.edgeReasons).toEqual({});
+    await approve(fx, planId);
+    expect(await links(x)).toEqual([]);
+  });
+
+  it('a `revision: true` append reads the committed edge too', async () => {
+    const fx = await makeWorkItemFixture();
+    const { x, b } = await committedEdge(fx);
+    const planId = await openPlan(fx);
+    await appendSteps(fx, planId, x, b, [addWithReason], 'two calls');
+    await plansService.markPlanned(planId, fx.ctx);
+    await plansService.addProposals(
+      planId,
+      [{ op: 'modify', workItemId: x, patch: { blockedByRemove: [b] } }],
+      fx.ctx,
+      { revision: true },
+    );
+    const row = await adminDb.planItem.findFirstOrThrow({ where: { planId } });
+    expect(row.patch).toEqual({ blockedByRemove: [b] });
   });
 });
 
