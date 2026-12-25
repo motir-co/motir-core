@@ -749,107 +749,87 @@ Whether the edge serves this page in Chinese as well as English is an open quest
 
 The text of §§ 1 to 16 is corrected where it stated the old rule. The older mocks are not redrawn.
 
-## 19. Putting the built app online: the deploy card, and who may put it online
+## 19. The built app goes online by itself, and the preview shows it
 
-Dated 2026-12-25. Mock: [`build-directly-deploy-states.mock.html`](./build-directly-deploy-states.mock.html), Panels 1 to 14 in English and 15 to 28 the same fourteen in Chinese. It amends § 4 (stage 7, **Deploy to motir.site**), the completed state of § 4, the two ways on of the stopped states of § 5, and the progress-page row of § 7. [`build-directly-progress-and-app-page.mock.html`](./build-directly-progress-and-app-page.mock.html) stays as the record of its day.
+Dated 2026-12-25, revised the same day after review. Mock: [`build-directly-deploy-states.mock.html`](./build-directly-deploy-states.mock.html), Panels 1 to 12 in English and 13 to 24 the same twelve in Chinese. It keeps the build page as § 4 (revision 3) and § 17.3 fixed it: a full-width header band, the **preview** filling the left, and a 26 rem side rail. It adds only what those sections did not draw: the moment the app is going online, a deploy that failed, and what a person who may not deploy or may not create a project sees. The older mocks stay as the records of their day.
 
-### 19.1 What this section draws
+### 19.1 The rule
 
-When a build succeeds, putting the app online follows by itself. The person who started it presses nothing. This section draws what the build page says about that, for the two people it matters to: someone who may put the app online, and someone who may not.
+**There is no "put it online" step.** When the app is built, Motir deploys it. When it is deployed, the preview shows the running app. Nobody presses anything, for the first build or for a later change, and no state waits for another person.
 
-The deploy has one record and the page draws it in two places that always agree:
+- **Deploy to motir.site is the last stage** of the stage list, after the generator's five rows. The five stage keys stay as they ship, because the deploy is not one of the job's stage events.
+- **The preview is the running app itself**, at its own address: the shipped app frame's bar (address, **Reload**, **Open in a new tab**), its opening state and its cannot-be-reached state, edge to edge with no card around it.
+- **Who may change a running app.** Every change that is written goes online by itself, so only a person who holds the deploy permission may ask for one. A person who does not hold it reads the change conversation with § 17's **Read-only notice** in place of the composer. The conversation is not drawn again here.
+- After the first build the side rail keeps the elapsed time and the stages. § 17's one-line build summary and **Change conversation** take that place when they are built.
 
-- as the **deploy stage row**, the stage list's own last row, after the generator's five rows. The five stage keys stay as they ship, because the deploy is not one of the job's stage events.
-- as the **deploy card**, in the state region beside the stages. It replaces the shipped completed state's headline and link.
-
-A build whose success is reported more than once draws one row and one card.
+A build whose success is reported more than once draws one deploy row and goes online once.
 
 ### 19.2 The named elements
 
-| Element                  | What it is                                                                                          | Panels    |
-| ------------------------ | --------------------------------------------------------------------------------------------------- | --------- |
-| **Deploy stage row**     | The last row of the stage list, labelled _Deploy to motir.site_, with the shipped marker vocabulary | 1 to 5, 7 |
-| **Deploy card**          | The label _Deploy to motir.site_, a heading, a `Pill` with the marker word, one or two lines        | 1 to 9    |
-| **Deploy address line**  | The address the app runs at, in mono, breaking anywhere                                             | 2         |
-| **Open-app control**     | A primary link to the built app's page                                                              | 2, 3      |
-| **Put-online control**   | The card's one primary button while a deploy waits                                                  | 4, 6      |
-| **Deploy-retry control** | The card's one primary button after a deploy failed                                                 | 7, 8, 9   |
-| **Deploy who-can line**  | A lock glyph and one sentence, in the place of the put-online or deploy-retry control               | 5, 7, 8   |
-| **Deploy refusal line**  | The shipped action-failed alert recipe, saying the person may not do this                           | 6, 9      |
-| **Action-failed alert**  | The same recipe, saying the call did not go through                                                 | 6, 9      |
-| **Who-can-create line**  | A lock glyph and one sentence, in the place of a control that would create a project (§ 20)         | 12        |
+| Element                   | What it is                                                                                                       | Panels           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------- |
+| **Deploy stage row**      | The last row of the stage list, _Deploy to motir.site_, with the shipped markers; the address under it once done | 1 to 6, 10, 11   |
+| **Preview**               | The region that fills the left of the page                                                                       | 1 to 6, 10 to 12 |
+| **Open-app control**      | The header's one primary link, to the built app's page; drawn whenever a version of the app is running           | 2, 3, 4, 6, 11   |
+| **Deploy failure notice** | A rose card above the preview: the reason, what still runs, and one action                                       | 5 to 8, 11, 12   |
+| **Deploy-retry control**  | **Try again**, in the notice, for a person who may deploy                                                        | 5, 6, 8, 11, 12  |
+| **Deploy who-can line**   | A lock glyph and one sentence, in the place of the deploy-retry control                                          | 7, 11            |
+| **Deploy refusal line**   | The shipped action-failed alert recipe, saying the person may not do this                                        | 8                |
+| **Action-failed alert**   | The same recipe, saying the call did not go through                                                              | 8                |
+| **Who-can-create line**   | A lock glyph and one sentence, in the place of a control that would create a project (§ 20)                      | 10               |
 
 A control the person may not use is **withheld**. It is never disabled and never explained only by a tooltip.
 
-### 19.3 The deploy card's states
+### 19.3 State by state
 
-| State                                         | Stage row marker | Card surface and pill         | Lines                                                   | Under the card                                   | Panels |
-| --------------------------------------------- | ---------------- | ----------------------------- | ------------------------------------------------------- | ------------------------------------------------ | ------ |
-| No deploy yet                                 | No row           | No card                       | The shipped progress view or stopped notice             | As shipped                                       | 11, 12 |
-| Going online                                  | In progress      | White card, _In progress_     | Nothing is needed from the person                       | Nothing                                          | 1      |
-| Online                                        | Done             | White card, _Done_            | The deploy address line                                 | Open-app control                                 | 2      |
-| Online, no address recorded                   | Done             | White card, _Done_            | No line                                                 | Open-app control                                 | 3      |
-| Waiting, may put it online                    | Not reached      | Peach card, clock, _Waiting_  | The change is written; the previous version serves      | Put-online control                               | 4      |
-| Waiting, may not                              | Not reached      | The same                      | The same                                                | Deploy who-can line                              | 5      |
-| Waiting, no version runs yet                  | Not reached      | The same                      | The app is not available yet                            | As the person may or may not                     | 6      |
-| Put online: in flight                         | Not reached      | Unchanged                     | Unchanged                                               | The control busy                                 | 6      |
-| Put online: refused                           | Not reached      | Unchanged                     | Unchanged                                               | The control, then the deploy refusal line        | 6      |
-| Put online: call failed                       | Not reached      | Unchanged                     | Unchanged                                               | The control, then the action-failed alert        | 6      |
-| Could not go online, app running              | Failed           | Rose card, triangle, _Failed_ | The reason; the running app serves its previous version | Deploy-retry control, or the deploy who-can line | 7      |
-| Could not go online, first build              | Failed           | The same                      | The reason; the app is not available yet                | Deploy-retry control, or the deploy who-can line | 8      |
-| Deploy retry: in flight, refused, call failed | Failed           | Unchanged, reason kept        | Unchanged                                               | As for put online                                | 9      |
+| State                                   | Heading and pill                                                    | Deploy row  | Preview                                                       | Above the preview                                                      | Panel |
+| --------------------------------------- | ------------------------------------------------------------------- | ----------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- | ----- |
+| Going online, first build               | _Putting your app online_, _In progress_                            | In progress | One line: it appears here as soon as the app is online        | Nothing                                                                | 1     |
+| Online                                  | _Your app is ready_, _Ready_, open-app control                      | Done        | The running app                                               | Nothing                                                                | 2     |
+| Online, the app is opening or no answer | The same                                                            | Done        | The shipped opening state, then the shipped unreachable state | Nothing                                                                | 3     |
+| A later version going online            | _Putting your app online_, _In progress_, open-app control          | In progress | The running app, on its previous version                      | Nothing                                                                | 4     |
+| Could not go online, first build        | _Your app could not go online_, _Failed_                            | Failed      | One line: no preview, the app is not online yet               | The reason, with the deploy-retry control or the deploy who-can line   | 5, 7  |
+| Could not go online, an app is running  | The same, with the open-app control                                 | Failed      | The running app, on its previous version                      | The reason, the previous version kept, then the same choice of the two | 6, 7  |
+| Retry: in flight, refused, call failed  | Unchanged                                                           | Failed      | Unchanged                                                     | The control busy; or the notice, then the matching alert               | 8     |
+| Loading                                 | Skeleton lines                                                      | Skeleton    | Empty region                                                  | Nothing                                                                | 9     |
+| Read error                              | The shipped read error with its retry, never an app shown as online | None        | None                                                          | None                                                                   | 9     |
+| Stopped before it was built             | The shipped stopped notice carries the heading                      | Waiting     | One line: no preview, the app is not online yet               | The shipped notice, then both ways on or the who-can-create line       | 10    |
 
-Success is drawn only by the online state, and only that state carries the open-app control.
+Success is drawn only by the online state. Below `lg` the rail drops under the preview, as § 4 fixes (Panel 11).
 
-### 19.4 Surface by state
+### 19.4 What the page reads
 
-| Surface                              | Empty                                                                                                              | Loading                                                                        | Error                                                                                                | Other states drawn                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| Deploy card and deploy stage row     | Not applicable: with no deploy record there is no card and no row, and the shipped progress or stopped view stands | The page's shipped skeleton covers the state region (Panel 10)                 | The page's shipped read error with its retry (Panel 10). Never an empty card, never online           | All of 19.3 (Panels 1 to 9)             |
-| Put-online and deploy-retry controls | Not applicable: a control has no content to be empty; where it may not be used the deploy who-can line stands      | Busy while the call runs (Panels 6, 9)                                         | Deploy refusal line or action-failed alert, each with **Retry** (Panels 6, 9)                        | Offered, withheld (Panels 4, 5, 7, 8)   |
-| Stopped states' two ways on          | Not applicable: the controls or the who-can-create line always stand                                               | As shipped with the controls; not applicable with the line, which runs no call | As shipped with the controls (action-failed alert); not applicable with the line, which runs no call | Offered (Panel 11), withheld (Panel 12) |
+| Drawn                                                            | Read from                                                                                                      |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Going online, online, could not go online; the deploy row's mark | The deploy record's state, for the build's latest commit                                                       |
+| The reason                                                       | The deploy record's stored failure code, turned into words by 19.5. The stored technical detail is never shown |
+| Deploy-retry control, against the deploy who-can line            | Whether the caller holds the deploy permission. Never a role name                                              |
+| The preview and its address                                      | The hosted application's recorded production address, once a version is live                                   |
+| Previous version kept, against not online yet                    | Whether the project has a live hosted release now                                                              |
+| Try again and Make a plan, against the who-can-create line       | Whether the caller holds the create-project permission                                                         |
 
-Every state above is also drawn at a narrow width (Panel 13) and with reduced motion (Panel 14).
+No state is filled by the nearest one that can be computed. A record in no known state is a read error. An app that is online with no address recorded shows the shipped cannot-be-reached state that names no address.
 
-### 19.5 What the page reads to show each state
+### 19.5 Copy (en and zh)
 
-| Drawn                                                                | Read from                                                                                                      |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Going online, waiting, online, could not go online; the row's marker | The deploy record's state, for the build's latest commit                                                       |
-| The reason                                                           | The deploy record's stored failure code, turned into words by 19.6. The stored technical detail is never shown |
-| Put-online control or deploy-retry control, against the who-can line | Whether the caller holds the deploy permission. Never a role name                                              |
-| The deploy address line                                              | The hosted application's recorded production address. No address recorded, no line                             |
-| Previous version kept, against not available yet                     | Whether the project has a live hosted release now                                                              |
-| Try again and Make a plan, against the who-can-create line           | Whether the caller holds the create-project permission                                                         |
+Marker words, _Current stage_, _Elapsed time_, the five stage sentences, the preview bar, the preview's opening and cannot-be-reached states and the read error are the shipped strings.
 
-No state is filled by the nearest one that can be computed. A record in no known state is a read error.
-
-### 19.6 Copy (en and zh)
-
-Marker words, _Current stage_, _Elapsed time_, the five stage sentences and the read error are the shipped strings.
-
-| Element                                 | en                                                                                       | zh                                                     |
-| --------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Deploy stage label                      | Deploy to motir.site                                                                     | 部署到 motir.site                                      |
-| Heading, going online                   | Putting your app online                                                                  | 正在把你的应用上线                                     |
-| Heading, online                         | Your app is online                                                                       | 你的应用已上线                                         |
-| Heading, waiting                        | Waiting for someone who can put it online                                                | 正在等待有部署权限的人上线                             |
-| Heading, could not go online            | Your app could not go online                                                             | 你的应用未能上线                                       |
-| Going online, detail                    | This takes a moment. Nothing is needed from you.                                         | 稍等片刻，不需要你做任何操作。                         |
-| Deploy address line                     | Your app runs at {address}.                                                              | 你的应用运行在 {address}。                             |
-| Open-app control                        | Open app                                                                                 | 打开应用                                               |
-| Waiting, detail                         | The change is written. Your app keeps serving the previous version until it goes online. | 改动已写好。在上线之前，你的应用会继续提供上一个版本。 |
-| Put-online control                      | Put it online                                                                            | 立即上线                                               |
-| Deploy-retry control                    | Try again                                                                                | 重试                                                   |
-| Failure reason                          | Reason: {reason}                                                                         | 原因：{reason}                                         |
-| Failure, previous version kept          | Your running app is still serving its previous version.                                  | 正在运行的应用仍在提供上一个版本。                     |
-| Failure or waiting, no version runs yet | The app is not available yet.                                                            | 该应用目前还不可访问。                                 |
-| Deploy who-can line, put it online      | Only someone who can deploy can put it online. Ask a workspace manager.                  | 只有拥有部署权限的人才能上线。请联系工作区管理者。     |
-| Deploy who-can line, try again          | Only someone who can deploy can try again. Ask a workspace manager.                      | 只有拥有部署权限的人才能重试。请联系工作区管理者。     |
-| Deploy refusal line                     | You may not put this app online. Ask a workspace manager.                                | 你不能把这个应用上线。请联系工作区管理者。             |
-| Action-failed alert                     | That did not go through. Nothing changed.                                                | 操作未成功，没有任何改变。                             |
-| Action-failed retry                     | Retry                                                                                    | 重试                                                   |
-| Who-can-create line                     | Only a workspace manager can create a project. Ask a workspace manager.                  | 只有工作区管理者可以创建项目。请联系工作区管理者。     |
+| Element                            | en                                                                                  | zh                                                     |
+| ---------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Deploy stage label                 | Deploy to motir.site                                                                | 部署到 motir.site                                      |
+| Heading, going online              | Putting your app online                                                             | 正在把你的应用上线                                     |
+| Heading, online · pill             | Your app is ready · Ready                                                           | 你的应用已就绪 · 已就绪                                |
+| Heading, could not go online       | Your app could not go online                                                        | 你的应用未能上线                                       |
+| Preview, before the app is online  | The preview appears here as soon as your app is online. Nothing is needed from you. | 应用上线后，预览会立即显示在这里，不需要你做任何操作。 |
+| Preview, the app did not go online | There is no preview, because the app is not online yet.                             | 应用尚未上线，因此没有预览。                           |
+| Open-app control                   | Open app                                                                            | 打开应用                                               |
+| Deploy-retry control               | Try again                                                                           | 重试                                                   |
+| Failure reason                     | Reason: {reason}                                                                    | 原因：{reason}                                         |
+| Failure, previous version kept     | Your running app is still serving its previous version.                             | 正在运行的应用仍在提供上一个版本。                     |
+| Deploy who-can line                | Only someone who can deploy can try again. Ask a workspace manager.                 | 只有拥有部署权限的人才能重试。请联系工作区管理者。     |
+| Deploy refusal line                | You may not put this app online. Ask a workspace manager.                           | 你不能把这个应用上线。请联系工作区管理者。             |
+| Action-failed alert · retry        | That did not go through. Nothing changed. · Retry                                   | 操作未成功，没有任何改变。 · 重试                      |
+| Who-can-create line                | Only a workspace manager can create a project. Ask a workspace manager.             | 只有工作区管理者可以创建项目。请联系工作区管理者。     |
 
 The reasons, one per stored failure code:
 
@@ -862,31 +842,29 @@ The reasons, one per stored failure code:
 
 The Chinese lines use the shipped term for the workspace role, 管理者. No string names a repository, a commit or a file.
 
-### 19.7 Behaviour
+### 19.6 Behaviour
 
-- **The page re-reads itself only while a deploy is going online**, on the shipped poll cadence, and stops as soon as the deploy is online, waiting or failed. The same card moves to the new state with no reload.
-- A waiting person's page does not pick up another person's press by itself. The person who presses **Put it online** sees the card move to going online when that press re-reads the page.
-- **A deploy that has already moved** (someone else pressed first, or the page is old) is not an error. The press re-reads the page and the card shows where the deploy is now.
+- **The page re-reads itself while a deploy is going online**, on the shipped poll cadence, and stops as soon as the deploy is online or failed. The preview then opens the app with no reload.
+- **A deploy that has already moved** (someone else retried first, or the page is old) is not an error. The press re-reads the page, which shows where the deploy is now.
 - **Retry** in either alert repeats the same call. A second press while one is in flight does nothing.
 - Try again on a stopped build and Try again on a failed deploy never stand together: a stopped build has no deploy.
 
-### 19.8 Tokens and accessibility
+### 19.7 Tokens and accessibility
 
-| Element                                      | Tokens                                                                                                                |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Deploy card, going online and online         | `Card`: `--el-card`, `--el-border`, `--radius-card`, `--spacing-card-padding`, `--shadow-card`; ink `--el-text`       |
-| Deploy card, waiting and could not go online | `Card` tint peach or rose; ink `--el-text-strong`                                                                     |
-| Stage row markers                            | The shipped markers: `--el-tint-mint`, `--el-accent`, `--el-border-strong`, `--el-tint-rose`                          |
-| Deploy who-can line, who-can-create line     | `--el-text-secondary`, text and glyph, on the page                                                                    |
-| Deploy refusal line, action-failed alert     | `--el-danger-surface`, `--el-danger` border, `--el-danger-on-surface` glyph, `--el-text-strong` text, `--radius-card` |
+| Element                                  | Tokens                                                                                                                |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Header band, rail, preview separators    | `--el-page-bg`, hairlines `--el-border`; no card, radius or shadow around a region                                    |
+| Preview body · bar                       | `--el-surface`, line ink `--el-text-secondary` · `--el-surface-soft`, address `--el-code-bg` with `--el-code-text`    |
+| Deploy failure notice                    | `Card` tint rose; ink `--el-text-strong`, the deploy who-can line included                                            |
+| Stage row markers                        | The shipped markers: `--el-tint-mint`, `--el-accent`, `--el-border-strong`, `--el-tint-rose`                          |
+| Who-can-create line                      | `--el-text-secondary`, text and glyph, on the page                                                                    |
+| Deploy refusal line, action-failed alert | `--el-danger-surface`, `--el-danger` border, `--el-danger-on-surface` glyph, `--el-text-strong` text, `--radius-card` |
 
-- The card is a `status` region while going online, online and waiting, and an `alert` when it could not go online. The two alerts under it are `alert` regions.
-- State is carried by the pill's word and the glyph's shape, never by colour alone. The glyphs are decorative and hidden from assistive technology.
-- The deploy stage row carries `aria-current="step"` while going online.
-- The heading is the page's one `h1`.
-- A busy control keeps its label and is announced busy. When a press fails, focus moves to **Retry**. When a press succeeds and its control goes away, focus moves to the card's heading.
-- The open-app control is a link. The who-can lines are text in reading order, not a disabled control's description.
-- With reduced motion the button's busy ring holds still. Nothing else here moves.
+- The preview is a labelled region. Its waiting line is a `status`; the deploy failure notice and the two alerts under it are `alert` regions.
+- State is carried by the pill's word and the marker's shape, never by colour alone. The glyphs are decorative and hidden from assistive technology.
+- The deploy stage row carries `aria-current="step"` while going online. The heading is the page's one `h1`.
+- A busy control keeps its label and is announced busy. When a press fails, focus moves to **Retry**. When a press succeeds and its control goes away, focus moves to the page's heading.
+- With reduced motion the opening ring and the button's busy ring hold still. Nothing else here moves.
 
 ## 20. Creating a project: offered to a workspace manager, and who can for everyone else
 
@@ -902,7 +880,7 @@ Dated 2026-12-25. Mock: `design/shell/create-project-withheld.mock.html`, Panels
 | No-project screen                                   | The empty state with **Create a project**                                             | The action gone. The description keeps its sentence and the who-can-create line follows it. Icon, title and layout unchanged                                                                       | 3        |
 | Choice after an idea, onboarding entrance           | The recap, **Build it directly** and **Make a plan** in the shipped recommended order | **Build it directly** gone. **Make a plan** stays, as the one primary button at full width, because it records a choice in the project the person is in and creates none. The line stands under it | 4, 5     |
 | Create-project question dialog                      | The idea box, both choices and **Skip**                                               | All four gone, because every one of them ends in a new project. The title, the who-can-create line and Close stand                                                                                 | 6, 7     |
-| A stopped build's **Try again** and **Make a plan** | Both, as shipped                                                                      | Both gone, the line in their place. Drawn in `design/build-directly/build-directly-deploy-states.mock.html`, Panels 11 and 12                                                                      | Not here |
+| A stopped build's **Try again** and **Make a plan** | Both, as shipped                                                                      | Both gone, the line in their place. Drawn in `design/build-directly/build-directly-deploy-states.mock.html`, Panel 10                                                                              | Not here |
 
 The offer is the same whether or not there is an active project. It is read for the caller in the active workspace, never worked out from a role name.
 
