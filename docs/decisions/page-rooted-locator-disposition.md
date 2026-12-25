@@ -524,15 +524,63 @@ by construction, and some sites read the whole match set (`.count()`, `.all()`),
 which cannot throw. The scanner does not tell those apart for any arm, and
 over-reporting stays the safe direction.
 
+### ADDENDUM 5 (2026-12-24) — the scanner reads a chain across its line breaks, and the sites that surfaced were seeded once
+
+Appended, like the four above. **MOTIR-13459 fixes how the predicate reads a file;
+what it rules and the disposition stay.**
+
+**What happened.** The scanner went line by line and looked for the literal text
+`page.<method>(`. Prettier breaks a chain that is too long right after its receiver:
+
+```ts
+const row = page
+  .locator('[data-review-to-run]')
+  .filter({ hasText: 'a long title that makes the formatter wrap the whole chain' });
+```
+
+No line holds `page.locator(`, so the site was in no list and a new one passed. This
+was true of every arm since MOTIR-5035, and of the alert arm. It also cut the other
+way: a chain was read only to the end of its line, so a `toHaveCount` the formatter
+had moved to the next line did not exempt its site.
+
+**What it reads now.** The whole source: the call across a break or a comment after
+`page`, and the chain to its end. A row's id no longer carries layout, so re-wrapping
+a line leaves it unchanged. A resolver exempts a site wherever it stands in the chain:
+`page.locator(X).filter(Y).first()` picks one element as `page.locator(X).first()`
+does, and those are the chains the formatter wraps most.
+
+**The seed.** Measured with `node scripts/enumerate-page-locators.mjs --ref origin/main`
+at `c12726a00`, which is the regenerated `tests/helpers/pageLocatorInventory.json`:
+
+| arm                | surfaced | ruled  | `.first()` | `toHaveCount` |
+| ------------------ | -------- | ------ | ---------- | ------------- |
+| `getByTestId`      | 21       | 20     | 0          | 1             |
+| `getByText`        | 5        | 4      | 1          | 0             |
+| `getByLabel`       | 0        | 0      | 0          | 0             |
+| `getByPlaceholder` | 0        | 0      | 0          | 0             |
+| `page.locator`     | 59       | 53     | 6          | 0             |
+| **total**          | **85**   | **77** | 7          | 1             |
+
+The allow-list goes from 1086 to 1149 ids. **77 came in**: they were on `main` before
+the scanner could see them, so they are standing debt by the reasoning of ADDENDUM 1
+and ADDENDUM 4. **14 left** because their chain, read to its end, cannot throw: 7 reach
+`.first()` through other builders and 7 end in `toHaveCount`. **3 were re-spelled**,
+for the same three sites, because their ids held a trailing comma or a bracket's
+padding. The alert arm gained 3 rows, all narrowed by `.filter()`, so its count stays
+zero.
+
+The seed is taken once. From the merge of MOTIR-13459 a wrapped site is bound like
+any other.
+
 ### What a future reader should do, by case
 
-| you are…                                        | do this                                                                                                                                                                                                                                                                                                                     |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| editing a spec that has rows on the allow-list  | convert its page-rooted sites to `getByRole(<role>, { name })`, or scope them to a live subtree, and DELETE those rows                                                                                                                                                                                                      |
-| writing a NEW spec                              | never write a page-rooted `getByTestId` / `getByText` / `getByLabel` / `getByPlaceholder` / `locator` assertion; the guard will refuse a new row                                                                                                                                                                            |
-| holding an ABSENCE assertion (`toHaveCount(0)`) | leave it page-rooted — and the guard now agrees: the scanner marks it `exempt` and it is not on the allow-list at all (ADDENDUM 2). A comment beside it is still welcome and no longer load-bearing. If the guard DOES fire on one, the tail parse missed your shape; widen `endsInCountAssertion`, do not convert the site |
-| looking at 1157 and reaching for a sweep        | read this record; the disposition is taken                                                                                                                                                                                                                                                                                  |
-| about to add a row to the allow-list            | you cannot. The list only shrinks — the re-measurement taken before the guard landed (ADDENDUM 1) and the seed of the `page.locator` arm (ADDENDUM 4) are both closed                                                                                                                                                       |
+| you are…                                        | do this                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| editing a spec that has rows on the allow-list  | convert its page-rooted sites to `getByRole(<role>, { name })`, or scope them to a live subtree, and DELETE those rows                                                                                                                                                                                                |
+| writing a NEW spec                              | never write a page-rooted `getByTestId` / `getByText` / `getByLabel` / `getByPlaceholder` / `locator` assertion; the guard will refuse a new row                                                                                                                                                                      |
+| holding an ABSENCE assertion (`toHaveCount(0)`) | leave it page-rooted — and the guard now agrees: the scanner marks it `exempt` and it is not on the allow-list at all (ADDENDUM 2). A comment beside it is still welcome and no longer load-bearing. If the guard DOES fire on one, the tail parse missed your shape; widen `chainExemption`, do not convert the site |
+| looking at 1157 and reaching for a sweep        | read this record; the disposition is taken                                                                                                                                                                                                                                                                            |
+| about to add a row to the allow-list            | you cannot. The list only shrinks — the re-measurement taken before the guard landed (ADDENDUM 1), the seed of the `page.locator` arm (ADDENDUM 4) and the seed of the wrapped chains (ADDENDUM 5) are all closed                                                                                                     |
 
 ### No code changes with this decision
 
@@ -585,6 +633,7 @@ a confident wrong answer.
 | the allow-list shrank 1189 → 1020, removing those 169 and nothing else                                      | `comm -23` = 169 / `comm -13` = 0 over the id sets, both sides `LC_ALL=C sort`                                                                                               | `faeb26e61`                                                                  |
 | 6 ruled rows added since the last conversion                                                                | row-id set difference between the two enumerations                                                                                                                           | `3c16a6aaf` → `65116fb19`                                                    |
 | 398 `page.locator` rows / **219 ruled** in 116 files; the allow-list 867 → 1086 (ADDENDUM 4)                | `node scripts/enumerate-page-locators.mjs --worktree`                                                                                                                        | `1f33e2e57` with #4628 applied                                               |
+| 1754 rows / **1149 ruled** / 605 exempt, 88 of them wrapped; the allow-list 1086 → 1149 (ADDENDUM 5)        | `node scripts/enumerate-page-locators.mjs --ref origin/main`                                                                                                                 | `c12726a00`                                                                  |
 | the six incident arms                                                                                       | `git show <fix sha>` for each of the six                                                                                                                                     | `f9e7c1ced`, `3dd63c87e`, `e18a50a3b`, `4b67a68c1`, `cf3226dfa`, `300d0ab43` |
 
 ---
@@ -601,6 +650,6 @@ a confident wrong answer.
 - Cards: MOTIR-5035 (enumerate) · MOTIR-5056 (`getByLabel` arm) · MOTIR-5114 /
   MOTIR-5115 / MOTIR-5116 (the three surfaces) · MOTIR-5037 (the guard) ·
   MOTIR-5109 (the planning bug) · MOTIR-5057 (this record) · MOTIR-13432 (the
-  `page.locator` arm, ADDENDUM 4)
+  `page.locator` arm, ADDENDUM 4) · MOTIR-13459 (wrapped chains, ADDENDUM 5)
 - Incidents: MOTIR-2033 · MOTIR-3692 · MOTIR-3725 · MOTIR-3737 · MOTIR-3929 ·
   MOTIR-4822 · MOTIR-5386 (ADDENDUM 3) · MOTIR-13430 (ADDENDUM 4)

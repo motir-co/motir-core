@@ -161,7 +161,7 @@ const REMEDY =
   'assertion would make it prove strictly LESS, because the claim is that the string is absent ' +
   'from the DOCUMENT. If you are reading this beside a `toHaveCount` line, the TAIL PARSE missed ' +
   'your shape (a locator bound to a `const` and counted further down is a known limit) — widen ' +
-  '`endsInCountAssertion` in scripts/enumerate-page-locators.mjs rather than converting the site.';
+  '`chainExemption` in scripts/enumerate-page-locators.mjs rather than converting the site.';
 
 const WHY =
   'A page-rooted strict locator can match a node you never put there: React keeps the PREVIOUS ' +
@@ -277,6 +277,11 @@ describe('the guard BITES — demonstrated against the real scanner, not assumed
           "await expect(page.locator('[data-motir-13432]').filter({ hasText: 'x' })).toBeVisible();",
           "await expect(page.locator('body').getByText('motir-13432 inner')).toBeVisible();",
           "await expect(page.locator('body > div')).toBeVisible();",
+          // MOTIR-13459 — the same shape as Prettier writes a longer one: `page` ends
+          // the line, so no line holds `page.locator(`.
+          'const row = page',
+          "  .locator('[data-motir-13459]')",
+          "  .filter({ hasText: 'a long title that makes the formatter wrap the chain' });",
           // …and the four that cannot: the root itself, narrowed or not, and the
           // two exemptions every arm shares.
           "await expect(page.locator('html')).toHaveAttribute('lang', 'en');",
@@ -303,6 +308,7 @@ describe('the guard BITES — demonstrated against the real scanner, not assumed
         "getByTestId 'motir-5037-probe'",
         "getByText 'a locator nobody should write'",
         "locator '[data-motir-13432]'",
+        "locator '[data-motir-13459]'",
         "locator 'body > div'",
         "locator 'body'",
       ]);
@@ -344,6 +350,95 @@ describe('the guard BITES — demonstrated against the real scanner, not assumed
       expect(
         pageRootedAlertCounts(restored.alertAudit.rows).filter((r) => isProbe(r.file)),
       ).toEqual([]);
+    } finally {
+      rmSync(probe, { force: true });
+    }
+  });
+
+  it('reads a site the same however the formatter laid it out (MOTIR-13459)', () => {
+    // The scan went line by line, so a chain broken after `page` was never seen: a
+    // new one passed, and 84 standing ones were in no list. Each pair below is one
+    // site on one line and the same site wrapped.
+    const pairs: { flat: string; wrapped: string; exempt: string | null }[] = [
+      {
+        flat: "const a = page.locator('[data-w1]').filter({ hasText: 'x' });",
+        wrapped: "const a = page\n  .locator('[data-w1]')\n  .filter({ hasText: 'x' });",
+        exempt: null,
+      },
+      ...['getByTestId', 'getByText', 'getByLabel', 'getByPlaceholder'].map((method) => ({
+        flat: `await page.${method}('w2').getByRole('link').click();`,
+        wrapped: `await page\n  .${method}('w2')\n  .getByRole('link')\n  .click();`,
+        exempt: null,
+      })),
+      {
+        // A comment between the links, with an apostrophe that is not a quote.
+        flat: "const c = page.locator('[data-w3]').filter({ visible: true });",
+        wrapped:
+          "const c = page\n  // the row's glyph (not the chevron\n  .locator('[data-w3]')\n  .filter({ visible: true });",
+        exempt: null,
+      },
+      {
+        // A wrapped ARGUMENT: the added trailing commas and padding are layout.
+        flat: "await page.getByText(label('w4', [1, 2]), { exact: true }).click();",
+        wrapped:
+          "await page\n  .getByText(\n    label(\n      'w4',\n      [\n        1,\n        2,\n      ],\n    ),\n    {\n      exact: true,\n    },\n  )\n  .click();",
+        exempt: null,
+      },
+      {
+        // The count belongs to the NEXT statement, and exempts nothing here.
+        flat: "await drag(page.getByTestId('w5'), 1); await expect(rows).toHaveCount(0);",
+        wrapped:
+          "await drag(\n  page\n    .getByTestId('w5'),\n  1,\n);\nawait expect(rows).toHaveCount(0);",
+        exempt: null,
+      },
+      {
+        flat: "await page.locator('[data-w6]').filter({ hasText: 'x' }).first().click();",
+        wrapped:
+          "await page\n  .locator('[data-w6]')\n  .filter({ hasText: 'x' })\n  .first()\n  .click();",
+        exempt: '.first()',
+      },
+      {
+        flat: "await expect(page.getByTestId('w7').getByText('y'), 'why').toHaveCount(0);",
+        wrapped:
+          "await expect(\n  page\n    .getByTestId('w7')\n    .getByText('y'),\n  'why',\n).toHaveCount(0);",
+        exempt: '.toHaveCount()',
+      },
+      {
+        flat: "await expect(page.locator('body[data-w8]').filter({ hasText: 'x' })).toBeVisible();",
+        wrapped:
+          "await expect(\n  page\n    .locator('body[data-w8]')\n    .filter({ hasText: 'x' }),\n).toBeVisible();",
+        exempt: 'document root',
+      },
+    ];
+    const probe = join(ROOT, 'tests/e2e/_motir13459-guard.probe.ts');
+    const read = (statements: string[]) => {
+      writeFileSync(probe, `${statements.join('\n')}\n`);
+      const result = scan();
+      return {
+        rows: result.rows
+          .filter((r) => r.file.endsWith('_motir13459-guard.probe.ts'))
+          .map(({ id, exempt }) => ({ id, exempt })),
+        alertCounts: pageRootedAlertCounts(result.alertAudit.rows).filter((r) =>
+          r.file.endsWith('_motir13459-guard.probe.ts'),
+        ).length,
+      };
+    };
+
+    try {
+      const flat = read([
+        ...pairs.map((p) => p.flat),
+        "await expect(page.getByRole('alert')).toHaveCount(0);",
+        "await expect(page.getByRole('alert').filter({ hasText: 'x' })).toHaveCount(0);",
+      ]);
+      const wrapped = read([
+        ...pairs.map((p) => p.wrapped),
+        "await expect(\n  page\n    .getByRole('alert'),\n).toHaveCount(0);",
+        "await expect(\n  page\n    .getByRole('alert')\n    .filter({ hasText: 'x' }),\n).toHaveCount(0);",
+      ]);
+
+      expect(flat.rows.map((r) => r.exempt)).toEqual(pairs.map((p) => p.exempt));
+      expect(wrapped).toEqual(flat);
+      expect(flat.alertCounts).toBe(1);
     } finally {
       rmSync(probe, { force: true });
     }
