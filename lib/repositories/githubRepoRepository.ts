@@ -53,6 +53,17 @@ export interface DriftRecomputeCandidate {
   hostInstallationId: string;
 }
 
+/** One repository whose stamped head trails its default branch with no run to move it
+ *  on (MOTIR-13501) — projected, not the whole model. */
+export interface IndexRestampCandidate {
+  id: string;
+  owner: string;
+  name: string;
+  organizationId: string;
+  indexedHeadSha: string;
+  defaultBranchHeadSha: string;
+}
+
 /** One repository the index CATCH-UP sweep may re-ask about (MOTIR-5290) —
  *  projected, not the whole model. */
 export interface IndexCatchUpCandidate {
@@ -417,6 +428,72 @@ export const githubRepoRepository = {
         ...(args.headSha ? { indexedHeadSha: args.headSha } : {}),
         // A run that indexed ends the automatic retry ledger (MOTIR-10819): the
         // next transient failure starts from a full set of attempts.
+        indexRetryAttempts: 0,
+        indexRetryDispatchedAt: null,
+      },
+    });
+    return result.count;
+  },
+
+  /**
+   * Repositories whose stamped head is not the default branch's, with NO index run to
+   * stamp it (MOTIR-13501): the ones whose graph may already be at the head.
+   *
+   * ⚠️ RANDOM ORDER IS THE FAIRNESS. Each row costs the caller one motir-ai read, so a
+   * tick is bounded, and a row whose graph really is behind is not written by the read:
+   * ordered by any stored column, `limit` such rows would hold every tick for ever.
+   *
+   * A paused repository is left out — nothing was handed off for its head, and the
+   * catch-up sweep owns it. A claimed one has a run that stamps it, or a dead run the
+   * retry owns. Cross-tenant, so it runs inside `withSystemContext`.
+   */
+  async listIndexRestampCandidates(
+    limit: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<IndexRestampCandidate[]> {
+    return tx.$queryRaw<IndexRestampCandidate[]>`
+      SELECT
+        gr."id"                       AS "id",
+        gr."owner"                    AS "owner",
+        gr."name"                     AS "name",
+        gr."organization_id"          AS "organizationId",
+        gr."indexed_head_sha"         AS "indexedHeadSha",
+        gr."default_branch_head_sha"  AS "defaultBranchHeadSha"
+      FROM "github_repo" gr
+      WHERE gr."archived" = false
+        AND gr."retired_at" IS NULL
+        AND gr."indexing_run_id" IS NULL
+        AND gr."index_paused_reason" IS NULL
+        AND gr."indexed_head_sha" IS NOT NULL
+        AND gr."default_branch_head_sha" IS NOT NULL
+        AND gr."indexed_head_sha" <> gr."default_branch_head_sha"
+      ORDER BY random()
+      LIMIT ${limit}
+    `;
+  },
+
+  /**
+   * Stamp a repository as indexed at its head, for a publish no run was waiting for
+   * (MOTIR-13501). Conditional on the row still being as it was read — the same two
+   * shas and no run claimed since — so a push or a run that landed while the status was
+   * being read wins, and this writes nothing. Returns the update count.
+   */
+  async restampIndexedHead(
+    candidate: Pick<IndexRestampCandidate, 'id' | 'indexedHeadSha' | 'defaultBranchHeadSha'>,
+    indexedAt: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    const result = await tx.githubRepo.updateMany({
+      where: {
+        id: candidate.id,
+        indexedHeadSha: candidate.indexedHeadSha,
+        defaultBranchHeadSha: candidate.defaultBranchHeadSha,
+        indexingRunId: null,
+      },
+      data: {
+        indexedHeadSha: candidate.defaultBranchHeadSha,
+        indexedAt,
+        // As `markIndexSettled`: an index at the head ends the retry ledger.
         indexRetryAttempts: 0,
         indexRetryDispatchedAt: null,
       },

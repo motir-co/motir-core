@@ -329,6 +329,7 @@ describe('two pushes handed back to back settle on the newer published head', ()
   it('both succeed, neither throws or waits out the deadline, and the stamp is the second commit', async () => {
     vi.spyOn(githubProvider, 'listChangedFiles').mockResolvedValue(ok([]));
     const seeded = await seedStamped('push-superseded', HANDOFF_OLDER);
+    handoffWorld.history = [HANDOFF_OLDER, HANDOFF_HEAD, SECOND];
     const engine = new JobTestEngine({ function: codeGraphRefresh });
     const later = () => new Date(Date.now() + 60_000).toISOString();
 
@@ -381,7 +382,7 @@ describe('two pushes handed back to back settle on the newer published head', ()
       ),
     ).toEqual({ kind: 'pending' });
     expect(settledOutcome(statusAnswer({ indexedCommit: newer }) as never, handed)).toEqual({
-      kind: 'superseded',
+      kind: 'other_published',
       publishedCommit: SECOND,
     });
   });

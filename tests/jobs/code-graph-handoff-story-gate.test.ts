@@ -701,6 +701,7 @@ describe('a newer publish overtaking the handed commit', () => {
   it('settles the run on the published head instead of waiting it out', async () => {
     const seeded = await seedIndexedAtOlder('overtaken');
     handoffWorld.compare = { files: [] };
+    handoffWorld.history = [HANDOFF_HEAD, SECOND_HEAD];
     handoffWorld.statuses = [publishedAt(SECOND_HEAD, new Date(Date.now() + 60_000).toISOString())];
 
     await githubPush(seeded, HANDOFF_HEAD);

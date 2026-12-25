@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI_PLAN_INDEX_PAUSE_REASON } from '@/lib/ciFleet/indexAllowance';
 import { db } from '@/lib/db';
+import type { CommitComparison } from '@/lib/git/types';
+import { githubProvider } from '@/lib/git/providers/github';
 import { _resetInstallationTokenCache } from '@/lib/github/appAuth';
 import { codeGraphIndex } from '@/lib/jobs/definitions/codeGraphIndex';
 import { codeGraphRefresh } from '@/lib/jobs/definitions/codeGraphRefresh';
@@ -554,7 +556,7 @@ describe('the run settles on the HANDED commit', () => {
     ];
 
     it.each(MAINTENANCE)(
-      'settledOutcome: a newer commit published after the handoff settles superseded beside a %s job (%s)',
+      'settledOutcome: another commit published after the handoff is a candidate beside a %s job (%s)',
       (kind, state) => {
         expect(
           settledOutcome(
@@ -564,7 +566,7 @@ describe('the run settles on the HANDED commit', () => {
             }),
             handed,
           ),
-        ).toEqual({ kind: 'superseded', publishedCommit: NEWER });
+        ).toEqual({ kind: 'other_published', publishedCommit: NEWER });
       },
     );
 
@@ -628,6 +630,7 @@ describe('the run settles on the HANDED commit', () => {
     it('a refresh overtaken while a release stays queued settles superseded and clears the indexing pointer', async () => {
       vi.useFakeTimers({ toFake: ['Date'], now: HANDED_AT });
       const driver = await passDriver(codeGraphRefresh, 'handoff-maintenance-superseded');
+      handoffWorld.history = [HANDOFF_OLDER, HANDOFF_HEAD, NEWER];
       handoffWorld.statuses = [maintenanceAt()];
       expect(await driver.pass()).toEqual({ kind: 'deferred' });
       expect((await repoRow()).indexingRunId).not.toBeNull();
@@ -678,25 +681,25 @@ describe('the run settles on the HANDED commit', () => {
       expect(settledOutcome(status, { ...handed, indexedAtHandoff: HANDOFF_OLDER })).toEqual({
         kind: 'pending',
       });
-      // Without a baseline the rule is unchanged: a later publish settles superseded.
+      // Without a baseline a later publish of another commit is a candidate.
       expect(settledOutcome(status, handed)).toEqual({
-        kind: 'superseded',
+        kind: 'other_published',
         publishedCommit: HANDOFF_OLDER,
       });
       // A repository that was not indexed at the handoff has no old commit to exclude.
       expect(settledOutcome(status, { ...handed, indexedAtHandoff: null })).toEqual({
-        kind: 'superseded',
+        kind: 'other_published',
         publishedCommit: HANDOFF_OLDER,
       });
     });
 
-    it('settledOutcome: a DIFFERENT newer commit still supersedes with a baseline known', () => {
+    it('settledOutcome: a DIFFERENT commit is still a candidate with a baseline known', () => {
       const status = statusAnswer({
         state: 'indexed',
         indexedCommit: { commit: NEWER, publishedAt: '2026-11-22T10:05:00.000Z' },
       }) as never;
       expect(settledOutcome(status, { ...handed, indexedAtHandoff: HANDOFF_OLDER })).toEqual({
-        kind: 'superseded',
+        kind: 'other_published',
         publishedCommit: NEWER,
       });
     });
@@ -745,6 +748,7 @@ describe('the run settles on the HANDED commit', () => {
     it('a handed push overtaken by a newer commit settles superseded by it', async () => {
       vi.useFakeTimers({ toFake: ['Date'], now: HANDED_AT });
       const driver = await passDriver(codeGraphRefresh, 'handoff-compaction-overtaken');
+      handoffWorld.history = [HANDOFF_OLDER, HANDOFF_HEAD, NEWER];
       handoffWorld.statuses = [
         statusAnswer({
           state: 'indexed',
@@ -766,6 +770,7 @@ describe('the run settles on the HANDED commit', () => {
     it('a first status that already shows a publish after the handoff leaves the baseline unknown', async () => {
       vi.useFakeTimers({ toFake: ['Date'], now: HANDED_AT });
       const driver = await passDriver(codeGraphRefresh, 'handoff-baseline-unknown');
+      handoffWorld.history = [HANDOFF_OLDER, HANDOFF_HEAD, NEWER];
       handoffWorld.statuses = [
         publishedAt(NEWER, new Date(HANDED_AT.getTime() + 1000).toISOString()),
       ];
@@ -783,6 +788,110 @@ describe('the run settles on the HANDED commit', () => {
       handoffWorld.statuses = [queuedAt(HANDOFF_HEAD)];
       expect(await driver.pass()).toEqual({ kind: 'deferred' });
       expect(driver.memo.get('index-baseline-v1')).toEqual({ known: true, commit: null });
+    });
+  });
+
+  describe('an OLDER push published after the handoff never settles a newer one (MOTIR-13501)', () => {
+    const HANDED_AT = new Date('2026-11-22T10:00:00.000Z');
+    /** The push just before the handed one: still queued when the handed one was handed. */
+    const PREVIOUS = 'dead'.padEnd(40, '5');
+    const NEWER = 'f00d'.padEnd(40, '6');
+    const beside = (commit: string, when: string) =>
+      statusAnswer({
+        state: 'indexed',
+        indexedCommit: { commit, publishedAt: when },
+        inProgressJob: (maintenanceAt() as { inProgressJob: unknown }).inProgressJob,
+      });
+    /** One refresh handed off at HEAD, whose first pass still shows the oldest commit. */
+    async function handedRefresh(slug: string) {
+      vi.useFakeTimers({ toFake: ['Date'], now: HANDED_AT });
+      const driver = await passDriver(codeGraphRefresh, slug);
+      await adminDb.githubRepo.updateMany({
+        where: { owner: REPO_OWNER, name: REPO_NAME },
+        data: { defaultBranchHeadSha: HANDOFF_HEAD },
+      });
+      handoffWorld.statuses = [beside(HANDOFF_OLDER, '2026-11-22T09:00:00.000Z')];
+      expect(await driver.pass()).toEqual({ kind: 'deferred' });
+      const passAt = async (minutes: number, status: ReturnType<typeof statusAnswer>) => {
+        vi.setSystemTime(new Date(HANDED_AT.getTime() + minutes * 60_000));
+        handoffWorld.statuses = [status];
+        return driver.pass();
+      };
+      return { ...driver, passAt };
+    }
+
+    it('waits through the previous push publishing, then settles on its own commit', async () => {
+      handoffWorld.history = [HANDOFF_OLDER, PREVIOUS, HANDOFF_HEAD];
+      const { passAt } = await handedRefresh('handoff-previous-push');
+
+      const previous = beside(PREVIOUS, '2026-11-22T10:01:00.000Z');
+      expect(await passAt(2, previous)).toEqual({ kind: 'deferred' });
+      // The host is asked about one published commit once, however many passes see it.
+      const asked = handoffWorld.compareReads.length;
+      expect(await passAt(3, previous)).toEqual({ kind: 'deferred' });
+      expect(handoffWorld.compareReads).toHaveLength(asked);
+      expect((await repoRow()).indexingRunId).not.toBeNull();
+
+      const done = await passAt(5, beside(HANDOFF_HEAD, '2026-11-22T10:04:00.000Z'));
+      expect(done).toMatchObject({ kind: 'done', result: { indexed: true } });
+      expect((done as { result: object }).result).not.toHaveProperty('supersededBy');
+      const row = await repoRow();
+      expect(row.indexedHeadSha).toBe(HANDOFF_HEAD);
+      expect(row.indexingRunId).toBeNull();
+    });
+
+    it('settles on the row’s current head without asking the host', async () => {
+      const { passAt } = await handedRefresh('handoff-row-head');
+      await adminDb.githubRepo.updateMany({
+        where: { owner: REPO_OWNER, name: REPO_NAME },
+        data: { defaultBranchHeadSha: NEWER },
+      });
+      expect(await passAt(2, beside(NEWER, '2026-11-22T10:01:00.000Z'))).toMatchObject({
+        kind: 'done',
+        result: { supersededBy: NEWER },
+      });
+      expect(handoffWorld.compareReads).toEqual([]);
+    });
+
+    const spyCompare = (answers: Record<string, CommitComparison | Error>) =>
+      vi.spyOn(githubProvider, 'compareCommits').mockImplementation(async (_i, _o, _n, base) => {
+        const answer = answers[base]!;
+        if (answer instanceof Error) throw answer;
+        return answer;
+      });
+
+    it.each<[string, CommitComparison | Error, CommitComparison | Error]>([
+      ['both sides have commits of their own (a force-push)', { behindBy: 2 }, { behindBy: 1 }],
+      [
+        'the host could not answer',
+        { behindBy: null, reason: 'unreachable' },
+        { behindBy: null, reason: 'unreachable' },
+      ],
+      [
+        'the host could not answer the second half',
+        { behindBy: 2 },
+        { behindBy: null, reason: 'unreachable' },
+      ],
+      ['the comparison throws', new Error('no token'), new Error('no token')],
+    ])('keeps waiting when %s', async (_name, fromHanded, fromPublished) => {
+      const { passAt } = await handedRefresh('handoff-not-newer');
+      spyCompare({ [HANDOFF_HEAD]: fromHanded, [PREVIOUS]: fromPublished });
+      expect(await passAt(2, beside(PREVIOUS, '2026-11-22T10:01:00.000Z'))).toEqual({
+        kind: 'deferred',
+      });
+      expect((await repoRow()).indexingRunId).not.toBeNull();
+    });
+
+    it('reads GitLab’s empty reverse comparison as a newer commit', async () => {
+      const { passAt } = await handedRefresh('handoff-gitlab-empty');
+      spyCompare({
+        [HANDOFF_HEAD]: { behindBy: 1 },
+        [NEWER]: { behindBy: null, reason: 'no_common_ancestor' },
+      });
+      expect(await passAt(2, beside(NEWER, '2026-11-22T10:01:00.000Z'))).toMatchObject({
+        kind: 'done',
+        result: { supersededBy: NEWER },
+      });
     });
   });
 

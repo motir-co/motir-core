@@ -18,6 +18,9 @@ import { defineJob } from '../defineJob';
  * moved reports `null` rather than the old number. Never a wrong count; at worst
  * an absent one.
  *
+ * It also RE-STAMPS a repository whose graph reached the head after its index run had
+ * ended (MOTIR-13501): nothing else writes the indexed head outside a run.
+ *
  * Every 5 minutes — the one sub-hourly cadence (`SUB_HOURLY_CADENCE`,
  * `lib/jobs/schedules.ts`); a different one would have to be named in
  * `SUB_HOURLY_CADENCE_EXCEPTIONS` with its reason.
@@ -36,7 +39,12 @@ export const codeGraphDriftSweep = defineJob(
     // tick either writes the same number again or writes nothing.
     retryPolicy: 'idempotent',
   },
-  (ctx, services) => {
+  async (ctx, services) => {
+    // First, so a repository whose graph is already at its head is not counted as
+    // drifting (MOTIR-13501).
+    await ctx.step.run('restamp-indexed-heads', () =>
+      services.codeGraphDrift.restampIndexedHeads(),
+    );
     return ctx.step.run('recompute-code-graph-drift', () =>
       services.codeGraphDrift.recomputeDrift(),
     );

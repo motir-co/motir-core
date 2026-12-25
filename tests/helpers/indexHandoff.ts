@@ -89,6 +89,12 @@ export const handoffWorld: {
    * expected a comparison fails by name if one is asked.
    */
   compare: { files: GithubCompareFile[] } | { status: number } | null;
+  /**
+   * The default branch's commits, oldest first (MOTIR-13501). When both sides of a
+   * comparison are in it, GitHub's `ahead_by` / `behind_by` are answered from it, so a
+   * case can say which of two commits is the newer one.
+   */
+  history: string[];
   /** Every comparison asked, as `base...head`. */
   compareReads: string[];
   /**
@@ -111,6 +117,7 @@ export const handoffWorld: {
   headReads: [],
   aiPaths: [],
   compare: null,
+  history: [],
   compareReads: [],
   pullRequest: null,
   pullRequestReads: [],
@@ -255,6 +262,7 @@ export function stubIndexHandoff(): void {
   handoffWorld.headReads = [];
   handoffWorld.aiPaths = [];
   handoffWorld.compare = null;
+  handoffWorld.history = [];
   handoffWorld.compareReads = [];
   handoffWorld.pullRequest = null;
   handoffWorld.pullRequestReads = [];
@@ -326,6 +334,17 @@ export function stubIndexHandoff(): void {
       const compare = /\/repos\/[^/]+\/[^/]+\/compare\/([^/]+)$/.exec(parsed.pathname);
       if (compare) {
         handoffWorld.compareReads.push(decodeURIComponent(compare[1]!));
+        const [base, head] = decodeURIComponent(compare[1]!)
+          .split('...')
+          .map((sha) => handoffWorld.history.indexOf(sha)) as [number, number];
+        if (base >= 0 && head >= 0) {
+          return json(200, {
+            ahead_by: Math.max(0, head - base),
+            behind_by: Math.max(0, base - head),
+            files: [],
+            commits: [],
+          });
+        }
         const answer = handoffWorld.compare;
         if (answer === null) throw new Error(`unexpected comparison ${parsed.pathname}`);
         if ('status' in answer) return json(answer.status, { message: 'Server Error' });
