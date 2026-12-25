@@ -123,6 +123,49 @@ export const workItemRevisionRepository = {
   },
 
   /**
+   * WHEN this work item last moved OUT of a done-category status — the `changedAt`
+   * of its most recent revision whose `status` diff goes from a done-category
+   * status to one that is not — or `null` if it never has (Bug MOTIR-13535).
+   *
+   * The status sync reads it to date a held merge: a pull request that merged
+   * before the card last left Done was already counted by that completion, and one
+   * that merged after it has not been (`mergeHeldForCard`). `work_item.completedAt`
+   * cannot answer this, because leaving Done clears it.
+   *
+   * The category is resolved by joining `workflow_status` on the diff's `from` /
+   * `to` KEYS and reading `category`, the predicate `aggregateSprintCycleByDay`
+   * uses for a reopen, so a project's own terminal statuses count and a
+   * `done → cancelled` hop, which stays inside the category, does not. A `to` key
+   * the workflow no longer has reads as not done, as it does there.
+   *
+   * `tx` is REQUIRED: the sync reads it under the lock on the pull request, beside
+   * the delivery rows it is compared with, and nothing reads it outside one.
+   */
+  async findLatestLeftDoneAt(
+    workItemId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<Date | null> {
+    const rows = await tx.$queryRaw<Array<{ changed_at: Date }>>`
+      SELECT r."changedAt" AS "changed_at"
+        FROM "work_item_revision" r
+        JOIN "work_item" w
+          ON w."id" = r."workItemId"
+        JOIN "workflow_status" fs
+          ON fs."project_id" = w."projectId"
+         AND fs."key" = (r."diff" -> 'status' ->> 'from')
+         AND fs."category" = 'done'
+        LEFT JOIN "workflow_status" ts
+          ON ts."project_id" = w."projectId"
+         AND ts."key" = (r."diff" -> 'status' ->> 'to')
+       WHERE r."workItemId" = ${workItemId}
+         AND r."diff" -> 'status' IS NOT NULL
+         AND (ts."category" IS NULL OR ts."category" <> 'done')
+       ORDER BY r."changedAt" DESC
+       LIMIT 1`;
+    return rows[0]?.changed_at ?? null;
+  },
+
+  /**
    * WHEN this work item's DESCRIPTION was last written (MOTIR-12175) — the
    * `changedAt` of its most recent revision whose diff carries `descriptionMd`, or
    * of its `created` revision (a create writes the birth body, and a card created

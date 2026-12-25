@@ -300,12 +300,6 @@ export const githubPullRequestRepository = {
     return result.count;
   },
 
-  /** Stamp WHEN a pull request that was closed without merging went back to open
-   *  (MOTIR-13530). The caller has seen the row's previous state under its lock. */
-  async setReopenedAt(id: string, reopenedAt: Date, tx: Prisma.TransactionClient): Promise<void> {
-    await tx.githubPullRequest.update({ where: { id }, data: { reopenedAt } });
-  },
-
   /** One PR by its `(repo, number)` identity, or null. */
   async findByRepoAndNumber(
     repoId: string,
