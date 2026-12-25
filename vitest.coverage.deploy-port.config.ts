@@ -240,6 +240,9 @@ export default defineConfig({
       'tests/hosting/hostedApplicationStopRoute.test.ts',
       'tests/hosting/tenantAccountHandoverService.test.ts',
       'tests/hosting/tenantAccountHandoverRoutes.test.ts',
+      // MOTIR-13526 — the lock an expiry release and a takeover share adds an error to
+      // errors.ts and a locked read to the hosted-application repository.
+      'tests/hosting/takeoverReleaseExclusion.test.ts',
     ],
     coverage: {
       provider: 'v8',

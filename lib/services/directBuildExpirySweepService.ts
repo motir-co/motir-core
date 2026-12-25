@@ -16,6 +16,10 @@ import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { buildDirectlyExpiryService } from '@/lib/services/buildDirectlyExpiryService';
 import { buildRecordService } from '@/lib/services/buildRecordService';
 import { productionTeardownService } from '@/lib/services/productionTeardownService';
+import {
+  TAKEOVER_STATES,
+  takeoverReleaseExclusionService,
+} from '@/lib/services/takeoverReleaseExclusionService';
 import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
 // THE EXPIRY SWEEP (Story MOTIR-8365 · MOTIR-13397): it takes down each directly built app
@@ -66,9 +70,6 @@ export type ReleaseOutcome =
   | 'standing_unreadable'
   /** A takeover is moving the application; its own flow ends that. */
   | 'in_takeover';
-
-/** The states in which a takeover owns the application and nothing here touches it. */
-const TAKEOVER_STATES: readonly string[] = ['handing_over', 'grace'];
 
 interface Target {
   repository: ProjectRepoWithRealized | null;
@@ -212,9 +213,16 @@ async function releaseOne(due: DueBuildRecord, now: Date = new Date()): Promise<
   const { repository, application } = await readTarget(record, workspaceId);
   if (application && TAKEOVER_STATES.includes(application.state)) return 'in_takeover';
 
-  // The mark and a lift are guarded against each other, so exactly one of them wins.
+  // The mark and a lift are guarded against each other, so exactly one of them wins. So are
+  // the mark and a takeover: the mark is written under the application's lock, only while no
+  // takeover holds it, and from then on it is what refuses one (MOTIR-13526).
   if (record.releaseStartedAt === null) {
-    const begun = await buildRecordService.beginRelease(recordId, now, scope);
+    const begun = await buildRecordService.beginRelease(recordId, now, scope, async (tx) =>
+      application
+        ? takeoverReleaseExclusionService.lockAndCheckTakeover(application.id, tx)
+        : false,
+    );
+    if (begun.held) return 'in_takeover';
     if (!begun.moved && begun.record.releaseStartedAt === null) return 'not_due';
   }
 

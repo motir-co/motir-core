@@ -265,15 +265,23 @@ export const buildRecordService = {
   /**
    * Record that a due record's release began at `at`, which fixes its expiry for good. A
    * release begun already, a record not due and one lifted meanwhile answer `moved: false`.
+   *
+   * `heldElsewhere` runs first, in the same transaction: when it answers true the mark is
+   * not written (`held: true`). It is how the sweep takes its lock and reads whether a
+   * takeover holds the application, so the read and the mark commit together (MOTIR-13526).
    */
   async beginRelease(
     recordId: string,
     at: Date,
     scope: BuildRecordScope,
-  ): Promise<{ record: BuildRecordDTO; moved: boolean }> {
-    return writeById(recordId, scope, (tx) =>
-      buildRecordRepository.markReleaseStarted(recordId, at, tx),
-    );
+    heldElsewhere?: (tx: Prisma.TransactionClient) => Promise<boolean>,
+  ): Promise<{ record: BuildRecordDTO; moved: boolean; held: boolean }> {
+    let held = false;
+    const written = await writeById(recordId, scope, async (tx) => {
+      held = heldElsewhere ? await heldElsewhere(tx) : false;
+      return held ? 0 : buildRecordRepository.markReleaseStarted(recordId, at, tx);
+    });
+    return { ...written, held };
   },
 
   /**
