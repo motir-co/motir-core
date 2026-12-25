@@ -301,10 +301,12 @@ describe('partial success', () => {
     });
   });
 
-  it('a member the card can no longer merge reports `no_merge_gate`, and the other still merges', async () => {
+  // ⚠️ AMENDED — MOTIR-13527. A pull request closed WITHOUT merging is abandoned: it is no
+  // longer a member of the card's set, so the press neither tries it nor reports it. Before,
+  // it stayed a member of what was approved and answered `no_merge_gate`.
+  it('a member closed without merging is no longer a member: the press merges the other and never tries it', async () => {
     const { approval, web, api } = await pressable();
-    // #7 was closed by hand before the press: it is still a member of what was approved,
-    // and there is nothing left to merge.
+    // #7 was closed by hand before the press.
     await adminDb.githubPullRequest.update({
       where: { id: web.prId },
       data: { state: 'closed' },
@@ -318,9 +320,9 @@ describe('partial success', () => {
 
     expect(result.members.map((m) => [m.subjectVersion, m.outcome])).toEqual([
       [api.version, 'merged'],
-      [web.version, 'no_merge_gate'],
     ]);
     expect(seam).toHaveBeenCalledTimes(1);
+    expect(await prRecord(web.prId)).toEqual({ mergeAuthority: null, mergeOutcomeRef: null });
   });
 
   it('a member the card NO LONGER DELIVERS reports `no_merge_gate`, and is never sent to the host', async () => {
