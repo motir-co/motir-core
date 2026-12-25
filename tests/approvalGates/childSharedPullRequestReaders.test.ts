@@ -44,6 +44,7 @@ const { projectsService } = await import('@/lib/services/projectsService');
 const { workItemsService } = await import('@/lib/services/workItemsService');
 const { githubInstallationService } = await import('@/lib/services/githubInstallationService');
 const { githubWebhookService } = await import('@/lib/services/githubWebhookService');
+const { githubPullRequestService } = await import('@/lib/services/githubPullRequestService');
 const { _resetInstallationTokenCache } = await import('@/lib/github/appAuth');
 const { pullRequestApprovalGateHandler } =
   await import('@/lib/approvalGates/pullRequestApprovalHandler');
@@ -328,6 +329,9 @@ afterAll(async () => {
   await adminDb.$disconnect();
 });
 
+const statusOf = async (id: string) =>
+  (await adminDb.workItem.findUniqueOrThrow({ where: { id } })).status;
+
 /**
  * A story holding a current How to test, and a child under it delivering pull request
  * `own` of its own AND pull request `shared`, which the story also delivers — the parent
@@ -414,7 +418,7 @@ describe('the approve-and-merge handler (Bug MOTIR-11695)', () => {
 
 describe('the head-move withdrawal (Bug MOTIR-11695)', () => {
   it('gate OFF: a push to the story’s pull request leaves the child’s merge question standing; a push to its own withdraws it', async () => {
-    const { child, ownRef, sharedRef } = await childSharingWithStory('head-off', 142, 143, {
+    const { story, child, ownRef, sharedRef } = await childSharingWithStory('head-off', 142, 143, {
       gate: false,
     });
     const [gate] = await awaitingOf(child.id, PR_APPROVAL);
@@ -423,10 +427,33 @@ describe('the head-move withdrawal (Bug MOTIR-11695)', () => {
     expect((await gateRow(gate!.id)).state, 'the story’s branch is not the child’s question').toBe(
       'awaiting',
     );
+    // The card moves with its question (MOTIR-13431): the story's does, the child's does not.
+    expect(await statusOf(story.id)).toBe('implemented');
+    expect(await statusOf(child.id)).toBe('in_review');
 
     await push(142, ownRef, 'sha-b');
     const withdrawn = await gateRow(gate!.id);
     expect([withdrawn.state, withdrawn.supersededCause]).toEqual(['superseded', 'head_moved']);
+    expect(await statusOf(child.id)).toBe('implemented');
+  });
+
+  it('a child delivered by the story’s pull request ALONE moves with the story (MOTIR-13431)', async () => {
+    const { s, story, child, ownRef, sharedRef } = await childSharingWithStory('alone', 154, 155, {
+      gate: false,
+    });
+    await githubPullRequestService.unlinkPullRequestByCoordinates(
+      { workItemId: child.id, projectId: s.project.id, owner: 'moooon', name: 'acme', number: 154 },
+      s.ctx,
+    );
+    await adminDb.workItem.update({ where: { id: child.id }, data: { status: 'in_review' } });
+
+    // Its former pull request is not its any more.
+    await push(154, ownRef, 'sha-b');
+    expect(await statusOf(child.id)).toBe('in_review');
+
+    await push(155, sharedRef, 'sha-b');
+    expect(await statusOf(story.id)).toBe('implemented');
+    expect(await statusOf(child.id)).toBe('implemented');
   });
 
   it('gate ON: a push to the story’s pull request leaves the child’s review standing', async () => {

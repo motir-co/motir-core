@@ -29,7 +29,7 @@ import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { workItemsService } from './workItemsService';
 import { resolveChangeRequestWorkItemSet } from './changeRequestWorkItems';
 import { settleGreenVerdict, type AutoMergeRequest } from './mergeGates';
-import { queueExitCardMoves, settleUnlandedOutcome } from './mergeQueueExitService';
+import { holdReviewedCards, queueExitCardMoves } from './mergeQueueExitService';
 import { resolveDeliveredWorkItems } from './changeRequestWorkItems';
 import {
   raisePullRequestApprovalGate,
@@ -38,6 +38,7 @@ import {
 } from './pullRequestApprovalGates';
 import { evaluateAfterRaise } from './pullRequestReviewSync';
 import { gateSetFor } from './gateSetFor';
+import { cardsJudgedOn } from '@/lib/approvalGates/ownDeliveries';
 import { sendEvent } from '@/lib/jobs/sendEvent';
 import {
   ContainerHasOpenChildrenError,
@@ -477,8 +478,8 @@ export async function promoteDeliveredCardsOnGreen(args: {
  * and HOLDS at Implemented each card that was waiting on a person. The shape is
  * `pullRequestMergeabilityService.withdrawForConflict`'s, deliberately: a red build and a
  * conflict are the same CAN'T-LAND class (§ 28's class table) reached from two directions,
- * so they take the same lock order, the same `settleUnlandedOutcome` and the same
- * only-a-card-at-`in_review`-moves rule.
+ * so they take the same lock order and the same `holdReviewedCards`, which moves only a
+ * card at `in_review`.
  *
  * ⚠️ ONLY A CARD AT `in_review` MOVES. That is where a person is being asked; a card at
  * Implemented already, Approved mid-merge, or in a terminal status is left exactly where it
@@ -507,6 +508,13 @@ export async function withdrawDeliveredCardsOnRed(args: {
  * that are running now (`withdrawPullRequestApprovalGatesOnCiRerun`), and the card is
  * held at Implemented as `cant_land` for THIS verdict only — no hold is recorded, so the
  * next green at the same head promotes it again and raises exactly one fresh gate.
+ *
+ * ⚠️ THE CARD MOVES WHETHER OR NOT A QUESTION WAS RETIRED (MOTIR-13431). In Review says CI
+ * spoke on these commits, and a running set says it has not. A card whose review was
+ * already answered, one in an `auto` project, and one whose question the head move just
+ * withdrew all hold no gate for this path to retire, and used to sit In Review for the
+ * whole run. It is also what moves a card whose new head was learned from a check before
+ * its `synchronize` arrived.
  */
 export async function withdrawDeliveredCardsOnRerun(args: {
   changeRequestId: string;
@@ -539,9 +547,6 @@ async function withdrawDeliveredCardsOffGreen(
     // LOCK ORDER — each card's awaiting gates, then the card (ADR §6d amendment, rule 8),
     // the order `applyStatusTransition` takes them in.
     for (const ref of refs) await queueExitCardMoves.lockCard(ref.id, tx);
-    // A running set moves only the cards whose question it just retired: a card whose
-    // gate asked about OTHER commits is a head move's to retire, and a card with no merge
-    // question (an `auto` project) was never asked to approve anything.
     let withdrawn: number;
     let movable: readonly { id: string }[] = refs;
     if (verdict === 'failing') {
@@ -551,19 +556,15 @@ async function withdrawDeliveredCardsOffGreen(
         await withdrawPullRequestApprovalGatesOnCiRerun(args.changeRequestId, tx),
       );
       withdrawn = retired.size;
-      movable = refs.filter((ref) => retired.has(ref.id));
+      // A check still running on a CLOSED member says nothing about whether the set can be
+      // reviewed, so there only a card whose question was retired moves.
+      movable =
+        pr.state === 'open'
+          ? await cardsJudgedOn(args.changeRequestId, refs, tx)
+          : refs.filter((ref) => retired.has(ref.id));
     }
-    const moved: string[] = [];
-    for (const ref of movable) {
-      const item = await workItemRepository.findById(ref.id, tx);
-      // `TARGET_STATUS` — the very status the green direction moves a card TO, read back
-      // here as the only status the red direction moves one FROM. One constant for both,
-      // so the pair cannot drift about which rung the person is being asked at.
-      if (!item || item.status !== TARGET_STATUS) continue;
-      const settled = await settleUnlandedOutcome(item, 'cant_land', ctx, tx);
-      if (settled.transition) moved.push(item.id);
-    }
-    return { withdrawn, moved };
+    const held = await holdReviewedCards(movable, ctx, tx);
+    return { withdrawn, moved: held.map((move) => move.workItemId) };
   });
   if (outcome.withdrawn > 0 || outcome.moved.length > 0) {
     console.warn(

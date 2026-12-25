@@ -361,10 +361,27 @@ describe('§12.4 — what each decision does', () => {
     });
 
     // A later head move clears it: the refusal was about commits that are no longer the set.
+    // It also takes the card out of In Review, though no gate was awaiting: the refusal
+    // left it there, and nothing at the new commits has been checked yet (MOTIR-13431).
     await pushTo(item.identifier, 65, 'sha-b');
+    expect(await statusOf(item.id)).toBe('implemented');
     await ci('success', 'sha-b', 65);
     const moved = await adminDb.workItem.findUniqueOrThrow({ where: { id: item.id } });
     expect(moved.fixReason).toBeNull();
+  });
+
+  it('a push withdraws an AWAITING review and moves its card to Implemented (MOTIR-13431)', async () => {
+    const { item, review } = await reviewing('push-awaiting', 60);
+
+    await pushTo(item.identifier, 60, 'sha-b');
+
+    const [row] = await gatesOf(item.id, REVIEW);
+    expect(row).toMatchObject({
+      id: review.id,
+      state: 'superseded',
+      supersededCause: 'head_moved',
+    });
+    expect(await statusOf(item.id)).toBe('implemented');
   });
 
   it('the agent’s refusal needs findings', async () => {
