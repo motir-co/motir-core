@@ -129,6 +129,23 @@ export const hostedReleaseRepository = {
   },
 
   /**
+   * Bound the renewal the caller's transaction is about to run, on the SERVER. A
+   * client whose connection dropped cannot end its own transaction, and the row
+   * lock it left would block the release's go-live and its settle until TCP gave
+   * up. Both settings are local to the transaction. `idleMs` ends the CONNECTION,
+   * so it must exceed Prisma's own transaction timeout: a client that is merely
+   * slow then rolls back first.
+   */
+  async boundLeaseRenewal(
+    { statementMs, idleMs }: { statementMs: number; idleMs: number },
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.$executeRaw`
+      SELECT set_config('statement_timeout', ${String(statementMs)}, true),
+             set_config('idle_in_transaction_session_timeout', ${String(idleMs)}, true)`;
+  },
+
+  /**
    * Hold the release for `leaseMs` from now, on the database's clock — ONE
    * conditional statement matching only while it is `releasing`, so a release
    * already settled is never held again. Returns the count written (0 or 1).

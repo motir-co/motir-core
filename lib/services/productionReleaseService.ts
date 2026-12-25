@@ -200,6 +200,29 @@ async function settleUnexpected(releaseId: string, error: unknown): Promise<void
   }
 }
 
+/**
+ * Settle a release one of its steps failed. One already settled as interrupted
+ * stays as it is: the step's reason is logged and answered to the caller, who
+ * would otherwise be told only that the release had moved.
+ */
+async function settleFailed(
+  release: HostedReleaseDto,
+  failureReason: string,
+): Promise<HostedReleaseDto> {
+  try {
+    return await hostedApplicationService.transitionRelease(release.id, 'releasing', 'failed', {
+      failureReason,
+    });
+  } catch (settleError) {
+    if (!(settleError instanceof IllegalReleaseTransitionError)) throw settleError;
+    console.warn('[productionReleaseService] a release settled as interrupted then failed', {
+      releaseId: release.id,
+      failureReason,
+    });
+    return { ...release, state: 'failed', failureReason };
+  }
+}
+
 async function deployProductionRelease(
   input: DeployProductionReleaseInput,
   deps: ProductionReleaseDeps = {},
@@ -330,9 +353,7 @@ async function deployProductionRelease(
       await settleUnexpected(id, error);
       throw error;
     }
-    return await hostedApplicationService.transitionRelease(id, 'releasing', 'failed', {
-      failureReason: reasonOf(error),
-    });
+    return await settleFailed(release, reasonOf(error));
   } finally {
     await held.stop();
   }

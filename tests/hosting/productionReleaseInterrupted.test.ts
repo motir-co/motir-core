@@ -134,6 +134,14 @@ async function pass(ms: number): Promise<void> {
      WHERE "state" = 'releasing'`;
 }
 
+/** A renewal that answers nothing until `end`, which the test calls once the
+ *  release is over so that its transaction does not outlive it. */
+function hangingRenewal() {
+  let end!: () => void;
+  const answer = new Promise<number>((resolve) => (end = () => resolve(0)));
+  return { renew: () => answer, end };
+}
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const sweep = async () =>
   (await new JobTestEngine({ function: hostedReleaseSweep }).execute()).result;
@@ -312,7 +320,7 @@ describe('a release that is still running', () => {
         return real(input);
       }) as never);
 
-      const slow = deploy(id, SHA_B, { lease: { leaseMs: 1_000, renewMs: 50 } });
+      const slow = deploy(id, SHA_B, { lease: { leaseMs: 1_000, renewMs: 50, deadlineMs: 500 } });
       await running;
       for (let i = 0; i < 4; i++) {
         await wait(750);
@@ -337,7 +345,7 @@ describe('a release that is still running', () => {
       .mockRejectedValueOnce('not an error');
     const held = leases.holdRelease(
       { id: release, workspaceId: fx.workspaceId },
-      { leaseMs: 60_000, renewMs: 20 },
+      { leaseMs: 60_000, renewMs: 20, deadlineMs: 5_000 },
     );
     const before = (await releaseRow(release)).leaseExpiresAt!;
     await vi.waitFor(() => expect(renew.mock.calls.length).toBeGreaterThan(3));
@@ -361,6 +369,66 @@ describe('a release that is still running', () => {
     });
   });
 
+  // A connection that dropped without a reset: the renewal never answers.
+  it('is still held when one renewal never answers', async () => {
+    const id = await repo();
+    const port = hosting();
+    const real = port.runReleaseCommand.bind(port);
+    const renew = vi.spyOn(hostedReleaseRepository, 'renewLease');
+    const hung = hangingRenewal();
+    vi.spyOn(port, 'runReleaseCommand').mockImplementationOnce(async (input) => {
+      renew.mockImplementationOnce(hung.renew);
+      for (let i = 0; i < 4; i++) {
+        await wait(750);
+        expect(await sweep()).toEqual({ settled: 0, failed: 0 });
+      }
+      return real(input);
+    });
+
+    const release = await deploy(id, SHA_A, {
+      lease: { leaseMs: 1_500, renewMs: 300, deadlineMs: 250 },
+    });
+    hung.end();
+
+    expect(release.state).toBe('live');
+    expect(console.warn).toHaveBeenCalledWith('[hostedReleaseLease] renewing a release failed', {
+      releaseId: release.id,
+      error: 'LeaseRenewalTimeoutError',
+    });
+  });
+
+  it('is not held up by a renewal that never answers when it stops or asks', async () => {
+    const id = await repo();
+    const release = await stoppedRelease(id, SHA_A);
+    const hung = hangingRenewal();
+    const renew = vi.spyOn(hostedReleaseRepository, 'renewLease').mockImplementation(hung.renew);
+    const held = leases.holdRelease(
+      { id: release, workspaceId: fx.workspaceId },
+      { leaseMs: 60_000, renewMs: 20, deadlineMs: 200 },
+    );
+    await vi.waitFor(() => expect(renew).toHaveBeenCalled());
+    await expect(held.assertHeld()).rejects.toMatchObject({ name: 'LeaseRenewalTimeoutError' });
+    await held.stop();
+    hung.end();
+  });
+
+  // The server ends what a dropped client left open, so its row lock goes too.
+  it('is not left locked by a renewal whose client went away', async () => {
+    const id = await repo();
+    const release = await stoppedRelease(id, SHA_A);
+    const abandoned = withSystemContext(async (tx) => {
+      await hostedReleaseRepository.boundLeaseRenewal({ statementMs: 5_000, idleMs: 200 }, tx);
+      await hostedReleaseRepository.renewLease(release, 60_000, tx);
+      await wait(1_500);
+    });
+    const ended = expect(abandoned).rejects.toThrow();
+    await wait(100);
+    const started = Date.now();
+    await hostedApplicationService.transitionRelease(release, 'releasing', 'failed');
+    expect(Date.now() - started).toBeLessThan(1_200);
+    await ended;
+  });
+
   it.each([
     ['the migration', MANIFEST],
     ['the deploy', { ...MANIFEST, database: { kind: 'none' as const } }],
@@ -371,7 +439,7 @@ describe('a release that is still running', () => {
 
     const cutOff = deploy(id, SHA_B, {
       // It opens the release, then renews nothing until long after the lease.
-      lease: { leaseMs: 50, renewMs: 60_000 },
+      lease: { leaseMs: 50, renewMs: 60_000, deadlineMs: 5_000 },
       readManifest: async () => {
         await wait(150);
         expect(await sweep()).toEqual({ settled: 1, failed: 0 });
@@ -386,6 +454,21 @@ describe('a release that is still running', () => {
       INTERRUPTED,
     );
     expect((await application(id)).currentReleaseId).toBe(serving.id);
+  });
+
+  it('that lost its hold during a deploy that then fails answers the real failure', async () => {
+    const id = await repo();
+    const port = hosting();
+    vi.spyOn(port, 'deploy').mockImplementationOnce(async () => {
+      await pass(RELEASE_LEASE_MS);
+      expect(await sweep()).toEqual({ settled: 1, failed: 0 });
+      throw Object.assign(new Error('refused'), { code: 'BAD_IMAGE' });
+    });
+
+    const release = await deploy(id, SHA_A);
+
+    expect(release).toMatchObject({ state: 'failed', failureReason: 'deploy: BAD_IMAGE' });
+    expect(await releaseRow(release.id)).toMatchObject(INTERRUPTED);
   });
 
   // A process on the version before leases opens a row that holds none.
