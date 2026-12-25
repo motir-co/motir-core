@@ -3,6 +3,7 @@ import {
   BuildLaunchChoiceNotFoundError,
   BuildLaunchNotBuildDirectlyError,
 } from '@/lib/buildDirectly/errors';
+import { WorkspacePermissionDeniedError } from '@/lib/workspaces/errors';
 
 class RedirectSignal extends Error {
   constructor(public to: string) {
@@ -85,13 +86,14 @@ describe('/onboarding/build/[choiceId]', () => {
     expect(launchBuildDirectly).not.toHaveBeenCalled();
   });
 
-  it.each([new BuildLaunchChoiceNotFoundError(), new BuildLaunchNotBuildDirectlyError()])(
-    'is not found, identically, for %s',
-    async (err) => {
-      launchBuildDirectly.mockRejectedValue(err);
-      await expect(BuildPathPage(params())).rejects.toBeInstanceOf(NotFoundSignal);
-    },
-  );
+  it.each([
+    new BuildLaunchChoiceNotFoundError(),
+    new BuildLaunchNotBuildDirectlyError(),
+    new WorkspacePermissionDeniedError('w1', 'project:create'),
+  ])('is not found, identically, for %s', async (err) => {
+    launchBuildDirectly.mockRejectedValue(err);
+    await expect(BuildPathPage(params())).rejects.toBeInstanceOf(NotFoundSignal);
+  });
 
   it('lets any other error surface instead of redirecting', async () => {
     launchBuildDirectly.mockRejectedValue(new Error('boom'));

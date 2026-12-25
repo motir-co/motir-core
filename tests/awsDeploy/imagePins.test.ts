@@ -39,13 +39,15 @@ const V026 = `ghcr.io/motir-co/motir-ci-runner@sha256:bf38f5940e5a327ad171cabb6f
 /** Build sha-ca74591b, the interim re-pin of 2026-11-10 (MOTIR-10882). */
 const HOSTED_AGENT_CA74591B =
   'ghcr.io/motir-co/motir-hosted-agent@sha256:035f996160f027655ac677135faa512277559608819a4cb8a89337ba435be4f7';
+const DIRECT_BUILD = `ghcr.io/motir-co/motir-direct-build@${DIGEST}`;
 /**
- * The deploy tests read this fixture, not the checked-in directory: both pins
- * move by a release lane's pull request (the hosted-agent one on every publish
+ * The deploy tests read this fixture, not the checked-in directory: every pin
+ * moves by a release lane's pull request (the hosted-agent one on every publish
  * from `main`), so a test holding the checked-in digests would fail the very
  * pull request that bumps them.
  */
 const PINS_FIXTURE: Record<string, string> = {
+  'motir-direct-build-image': `${DIRECT_BUILD}\n`,
   'motir-hosted-agent-image': `${HOSTED_AGENT_CA74591B}\n`,
   'motir-runner-image': `${V026}\n`,
 };
@@ -90,8 +92,15 @@ describe('the checked-in pin', () => {
   // reference per pin, each naming its own image.
   it('pins each target to its own image, by digest', () => {
     const pins = readImagePins(IMAGE_PINS_DIR);
-    expect(pins.map((p) => p.name)).toEqual(['motir-hosted-agent-image', 'motir-runner-image']);
-    const [hostedAgent, runner] = pins;
+    expect(pins.map((p) => p.name)).toEqual([
+      'motir-direct-build-image',
+      'motir-hosted-agent-image',
+      'motir-runner-image',
+    ]);
+    const [directBuild, hostedAgent, runner] = pins;
+    expect(directBuild!.value).toMatch(
+      /^ghcr\.io\/motir-co\/motir-direct-build@sha256:[a-f0-9]{64}$/,
+    );
     expect(hostedAgent!.value).toMatch(
       /^ghcr\.io\/motir-co\/motir-hosted-agent@sha256:[a-f0-9]{64}$/,
     );
@@ -107,8 +116,16 @@ describe('the checked-in pin', () => {
   });
 
   it("holds the list to the secrets motir-infra's deploy role may write (DEPLOY_PINNED_SECRETS)", () => {
-    expect([...PINNED_SECRETS]).toEqual(['motir-hosted-agent-image', 'motir-runner-image']);
-    expect([...PIN_NAMES]).toEqual(['motir-hosted-agent-image', 'motir-runner-image']);
+    expect([...PINNED_SECRETS]).toEqual([
+      'motir-direct-build-image',
+      'motir-hosted-agent-image',
+      'motir-runner-image',
+    ]);
+    expect([...PIN_NAMES]).toEqual([
+      'motir-direct-build-image',
+      'motir-hosted-agent-image',
+      'motir-runner-image',
+    ]);
     expect(pinTarget('motir', 'motir-runner-image')).toBe('motir/core/motir-runner-image');
   });
 });
@@ -242,6 +259,7 @@ describe('the deploy writes the pin, then rolls (MOTIR-10883)', () => {
     expect(code).toBe(0);
     expect(aws.secrets.get(SECRET)).toBe(V026);
     expect(result?.['pins']).toEqual([
+      { name: 'motir-direct-build-image', value: DIRECT_BUILD, state: 'written' },
       { name: 'motir-hosted-agent-image', value: HOSTED_AGENT_CA74591B, state: 'written' },
       { name: 'motir-runner-image', value: V026, state: 'written' },
     ]);
@@ -259,6 +277,7 @@ describe('the deploy writes the pin, then rolls (MOTIR-10883)', () => {
     expect(aws.secrets.get(SECRET)).toBe(V024);
     // The hosted-agent secret held nothing before, so there is nothing to put back.
     expect(result?.['pins']).toEqual([
+      { name: 'motir-direct-build-image', value: DIRECT_BUILD, state: 'written' },
       { name: 'motir-hosted-agent-image', value: HOSTED_AGENT_CA74591B, state: 'written' },
       { name: 'motir-runner-image', value: V026, state: 'restored' },
     ]);
@@ -286,6 +305,7 @@ describe('the deploy writes the pin, then rolls (MOTIR-10883)', () => {
     const { code, result } = await deploy(aws, pinsDir(PINS_FIXTURE));
     expect(code).toBe(0);
     expect(result?.['pins']).toEqual([
+      { name: 'motir-direct-build-image', value: DIRECT_BUILD, state: 'not_granted' },
       { name: 'motir-hosted-agent-image', value: HOSTED_AGENT_CA74591B, state: 'not_granted' },
       { name: 'motir-runner-image', value: V026, state: 'not_granted' },
     ]);

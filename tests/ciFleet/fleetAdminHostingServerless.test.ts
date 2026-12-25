@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerlessIamClientFactory } from '@motir/orchestrator';
 import { serverlessRoleDefinitions } from '@motir/orchestrator';
 import { serverlessHostingRolesService } from '@/lib/services/serverlessHostingRolesService';
 import { EXIT_ERROR, EXIT_OK, runFleetAdmin } from '@/scripts/fleet/fleetAdmin';
 
 // `fleet-admin hosting-serverless converge-roles` (MOTIR-11921): the serverless
-// hosting account's deploy role and execution role brought onto their
+// hosting account's deploy role and execution roles brought onto their
 // definitions, as the account's member access role, writing only what differs.
 // The service is driven end to end over an in-memory IAM; the command is a
 // printer over it.
@@ -25,13 +25,15 @@ beforeEach(() => {
   err = [];
 });
 
-/** An account holding both roles as defined, with `drift` applied. */
+afterEach(() => vi.unstubAllEnvs());
+
+/** An account holding every role as defined, with `drift` applied. */
 function account(
   drift: (roles: Map<string, { trust: string; policy: string }>) => void = () => {},
 ) {
-  const [deploy, exec] = serverlessRoleDefinitions({ accountId: ACCOUNT, region: REGION });
+  const [deploy, exec, oneOff] = serverlessRoleDefinitions({ accountId: ACCOUNT, region: REGION });
   const roles = new Map(
-    [deploy, exec].map((r) => [
+    [deploy, exec, oneOff].map((r) => [
       r.roleName,
       {
         trust: encodeURIComponent(JSON.stringify(r.trustPolicy)),
@@ -90,7 +92,8 @@ describe('fleet-admin hosting-serverless converge-roles', () => {
     expect(out).toEqual([
       'role motir-hosting-serverless-deploy: trust unchanged, policy unchanged',
       'role mh-shared-exec: trust unchanged, policy unchanged',
-      `serverless roles in ${ACCOUNT}: 2 role(s), 0 changed, 2 unchanged`,
+      'role mh-oneoff-exec: trust unchanged, policy unchanged',
+      `serverless roles in ${ACCOUNT}: 3 role(s), 0 changed, 3 unchanged`,
     ]);
   });
 
@@ -107,14 +110,14 @@ describe('fleet-admin hosting-serverless converge-roles', () => {
     expect(live.writes).toEqual(['PutRolePolicy motir-hosting-serverless-deploy']);
     expect(out[0]).toBe(
       'role motir-hosting-serverless-deploy: trust unchanged, policy changed ' +
-        '(~EcrMh +SecretsMh +LambdaMh +PassExecRole +LogsMh +LogsDescribe +UnscopableReads +ServerlessFunctionUrlInvoke)',
+        '(~EcrMh +SecretsMh +LambdaMh +PassExecRole +LogsMh +LogsDescribe +UnscopableReads +ServerlessFunctionUrlInvoke +EcsOneOff +EcsOneOffDeregister +PassOneOffExecRole)',
     );
-    expect(out[2]).toBe(`serverless roles in ${ACCOUNT}: 2 role(s), 1 changed, 1 unchanged`);
+    expect(out[3]).toBe(`serverless roles in ${ACCOUNT}: 3 role(s), 1 changed, 2 unchanged`);
     // A second run finds nothing left to write.
     out = [];
     expect(await run(['converge-roles'], live.deps)).toBe(EXIT_OK);
     expect(live.writes).toHaveLength(1);
-    expect(out[2]).toContain('0 changed, 2 unchanged');
+    expect(out[3]).toContain('0 changed, 3 unchanged');
   });
 
   it('names the principal a trust change would remove, and --dry-run writes nothing', async () => {
@@ -139,7 +142,8 @@ describe('fleet-admin hosting-serverless converge-roles', () => {
     expect(out).toEqual([
       `role motir-hosting-serverless-deploy: trust would_change (+${MANAGEMENT} -arn:aws:iam::111111111111:user/stranger), policy unchanged`,
       'role mh-shared-exec: trust unchanged, policy unchanged',
-      `serverless roles in ${ACCOUNT}: 2 role(s), 1 would change, 1 unchanged (dry run, nothing written)`,
+      'role mh-oneoff-exec: trust unchanged, policy unchanged',
+      `serverless roles in ${ACCOUNT}: 3 role(s), 1 would change, 2 unchanged (dry run, nothing written)`,
     ]);
     // Applied, the trust is back to the code's two principals.
     out = [];
@@ -223,5 +227,18 @@ describe('serverlessHostingRolesService defaults', () => {
     } finally {
       if (saved !== undefined) process.env['AWS_ORG_ADMIN_ROLE_ARN'] = saved;
     }
+  });
+});
+
+// MOTIR-13493 — who may push a directly built app's image is configuration.
+describe('the push principal', () => {
+  it('is admitted to the deploy role when it is configured', async () => {
+    vi.stubEnv(
+      'MOTIR_HOSTING_AWS_PUSH_PRINCIPAL_ARN',
+      ' arn:aws:iam::576360162297:role/motir-pool-access ',
+    );
+    const { writes, deps } = account();
+    await serverlessHostingRolesService.converge({ dryRun: false }, deps);
+    expect(writes).toEqual(['UpdateAssumeRolePolicy motir-hosting-serverless-deploy']);
   });
 });

@@ -2363,3 +2363,62 @@ confirmation is a `role="status"`.
 - **The two settings-pane boundaries** keep their own panels. They already compose the same
   `ErrorState`, so they read as the same family; this design changes neither.
 - **Why the server failed** — that is MOTIR-6788's.
+
+## Creating a project — offered to a workspace manager, and who can for everyone else
+
+Dated 2026-12-25. Mock: **`design/shell/create-project-withheld.mock.html`**, Panels 1 to 9 in English and 10 to 18 the same nine in Chinese. It amends § _The no-project shell_ and panels S2 and S3 of `design/shell/no-project--limited.mock.html`: S2's switcher and home area now say who can create a project instead of leaving the place empty. It also draws the choice after an idea, on the onboarding entrance and in the create-project question dialog, for a person who may not create a project. That choice's own published design is unchanged for everyone else.
+
+**The rule.** Only a person who holds the create-project permission in the workspace may create a project: a workspace manager, and an organisation owner or admin, who count as one. Everyone else keeps everything these surfaces show except the control that would create a project. That control is **withheld**, never disabled and never explained only by a tooltip, and the **who-can-create line** stands in its place: a lock glyph and one sentence.
+
+### The surfaces, offered and withheld
+
+| Surface                                             | Offered (as shipped)                                                                  | Withheld                                                                                                                                                                                           | Panels   |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Project dropdown, start-a-project block             | **Plan a new project with AI** (when Motir's AI is configured) and **Create project** | Both doors gone, because the AI door creates a draft project too. The who-can-create line stands under the same separator. The list, its tick and its empty sentence are unchanged                 | 1, 2     |
+| No-project screen                                   | The empty state with **Create a project**                                             | The action gone. The description keeps its sentence and the who-can-create line follows it. Icon, title and layout unchanged                                                                       | 3        |
+| Choice after an idea, onboarding entrance           | The recap, **Build it directly** and **Make a plan** in the shipped recommended order | **Build it directly** gone. **Make a plan** stays, as the one primary button at full width, because it records a choice in the project the person is in and creates none. The line stands under it | 4, 5     |
+| Create-project question dialog                      | The idea box, both choices and **Skip**                                               | All four gone, because every one of them ends in a new project. The title, the who-can-create line and Close stand                                                                                 | 6, 7     |
+| A stopped build's **Try again** and **Make a plan** | Both, as shipped                                                                      | Both gone, the line in their place. Drawn in `design/build-directly/build-directly-deploy-states.mock.html`, Panel 10                                                                              | Not here |
+
+The offer is the same whether or not there is an active project. It is read for the caller in the active workspace, never worked out from a role name.
+
+### Surface by state
+
+| Surface                                   | Empty                                                                                  | Loading                                                                                                       | Error                                                                                               |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Project dropdown                          | The shipped empty-list sentence, offered and withheld (Panels 1, 2)                    | Not applicable: the permission arrives with the shell, before the dropdown can be opened                      | Not applicable: a failed shell read is the shell's own error page, so the dropdown is not on screen |
+| No-project screen                         | It is itself the empty state (Panel 3)                                                 | Not applicable: the permission arrives with the shell that draws this screen                                  | Not applicable: a failed shell read is the shell's own error page                                   |
+| Choice after an idea, onboarding entrance | Not applicable: with no idea the entrance's question stands and this step is not drawn | Not applicable: the page reads the permission before it draws the step. Saving a pick is drawn (Panels 4, 5)  | The read that decides the offer failing (Panel 5); a pick that was not saved (Panels 4, 5)          |
+| Create-project question dialog            | The idea box starts empty, as shipped                                                  | Not applicable: the permission arrives with the shell that opens the dialog. Saving a pick is drawn (Panel 6) | The read that decides the offer failing (Panel 7); a pick that was not saved (Panel 6)              |
+
+**A failed read is an error, never the who-can-create line.** The line tells a person that they may not; after a failed read nobody knows that. The error state carries a retry and no choice.
+
+Every surface is also drawn at a narrow width (Panel 8) and with reduced motion (Panel 9).
+
+### What decides each variant
+
+| Drawn                                             | Read from                                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------------------ |
+| A create control, against the who-can-create line | Whether the caller holds the create-project permission in the active workspace |
+| The AI door                                       | The same permission, and whether Motir's AI is configured, as shipped          |
+| The choice surfaces' error state                  | The read of that permission failing                                            |
+
+### Copy (en and zh)
+
+| Element                                 | en                                                                      | zh                                                 |
+| --------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------- |
+| Who-can-create line, on every surface   | Only a workspace manager can create a project. Ask a workspace manager. | 只有工作区管理者可以创建项目。请联系工作区管理者。 |
+| Permission read failed, title           | We couldn’t load your choices                                           | 无法加载你的选项                                   |
+| Permission read failed, body (shipped)  | Nothing was changed. Try again in a moment.                             | 没有任何改动。请稍后再试。                         |
+| Permission read failed, retry (shipped) | Try again                                                               | 重试                                               |
+
+Every other string is the shipped one. The Chinese line uses the shipped term for the workspace role, 管理者. No string names a repository.
+
+### Tokens and accessibility
+
+- The who-can-create line is `--el-text-secondary`, text and glyph, which holds on the page, a card and a popover. The lock is decorative and hidden from assistive technology.
+- In the dropdown the line is text inside the popover, not a list option and not focusable. Keyboard order ends at the last project.
+- In the no-project screen the line sits inside the description, so it is read with it.
+- The dialog's withheld variant is still titled, and focus lands on Close when it opens.
+- The error state is the shipped `ErrorState`, an `alert`. Its retry reads the permission again and keeps the idea the person typed.
+- Shape: `--radius-control` rows, `--radius-card` cards and popover, `--radius-modal` dialog, the shipped button heights. No new token.

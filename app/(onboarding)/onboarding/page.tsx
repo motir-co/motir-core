@@ -5,6 +5,8 @@ import { getSession } from '@/lib/auth';
 import { getActiveProject } from '@/lib/projects';
 import { readPendingIdea } from '@/lib/onboarding/pendingIdea';
 import { recommendChoice } from '@/lib/onboarding/recommendChoice';
+import { offerUnread, type CreateProjectOffer } from '@/lib/projects/createProjectOffer';
+import { projectsService } from '@/lib/services/projectsService';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
 import { allSettledOrThrow } from '@/lib/async/allSettledOrThrow';
 import { migrateOnboardingService } from '@/lib/services/migrateOnboardingService';
@@ -109,11 +111,16 @@ export default async function OnboardingEntrancePage({
 
   // The build path sends a refused person back with `?blocked=<choice id>`; the
   // record carries the refusal the notice shows. Read it in the same wave as the
-  // carried idea, and never let a failed read take the entrance down.
+  // carried idea and whether Build it directly may be offered (MOTIR-13490), and never let a
+  // failed read take the entrance down.
   const blockedId = query.get('blocked');
-  const [carriedIdea, blocked] = await allSettledOrThrow<
-    [string | null, { code: string; message: string } | null]
-  >([readPendingIdea(), readBlocked(blockedId, ctx.userId, ctx.workspaceId)]);
+  const [carriedIdea, blocked, canCreateProject] = await allSettledOrThrow<
+    [string | null, { code: string; message: string } | null, CreateProjectOffer]
+  >([
+    readPendingIdea(),
+    readBlocked(blockedId, ctx.userId, ctx.workspaceId),
+    projectsService.canOfferCreateProject(ctx.userId, ctx.workspaceId).catch(offerUnread),
+  ]);
 
   let recommendation: 'build_directly' | 'plan' | null = null;
   try {
@@ -127,6 +134,7 @@ export default async function OnboardingEntrancePage({
       carriedIdea={carriedIdea}
       recommendation={recommendation}
       blocked={blocked}
+      canCreateProject={canCreateProject}
     />
   );
 }

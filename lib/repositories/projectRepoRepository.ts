@@ -1377,8 +1377,32 @@ export const projectRepoRepository = {
   },
 
   /**
+   * What building a release image of a repository's commit reads (MOTIR-13493):
+   * its tenancy, its hosting target and where its source is fetched from. A read
+   * by id alone, like {@link findDeployFactsInTx}.
+   */
+  async findImageBuildSubjectInTx(id: string, tx: Prisma.TransactionClient) {
+    return tx.projectRepo.findUnique({
+      where: { id },
+      select: {
+        workspaceId: true,
+        projectId: true,
+        hostingTarget: true,
+        githubRepo: {
+          select: {
+            owner: true,
+            name: true,
+            installation: { select: { installationId: true, provider: true } },
+          },
+        },
+      },
+    });
+  },
+
+  /**
    * The facts a PRODUCTION home is decided from (Story MOTIR-9797 · MOTIR-10026):
-   * tenancy, name, seed source, establish state and hosting target, and — for the
+   * tenancy, the project's kind, name, seed source, establish state and hosting
+   * target, and — for the
    * takeover's release freeze (MOTIR-12127) — the takeover state, the transfer
    * time and the application's handover state, flattened to `applicationState`.
    * A read by id alone, like {@link findHostingIdentityInTx} — the caller holds a
@@ -1397,11 +1421,14 @@ export const projectRepoRepository = {
         hostingTarget: true,
         hostingSize: true,
         hostingShape: true,
+        project: { select: { kind: true } },
         githubRepo: { select: { owner: true, name: true, defaultBranch: true } },
         ...TAKEOVER_FACTS_SELECT,
       },
     });
-    return row ? flattenTakeoverFacts(row) : null;
+    if (!row) return null;
+    const { project, ...facts } = row;
+    return { ...flattenTakeoverFacts(facts), projectKind: project.kind };
   },
 
   /**

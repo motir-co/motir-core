@@ -6,11 +6,11 @@ import { AppFrameCard, AppFrameState } from './AppFrameCard';
 import { useServerRetry } from '../../_components/useServerRetry';
 
 /** A build whose app has no address yet: unreachable, with a retry that reads the page again. */
-export function AppWithoutAddress() {
+export function AppWithoutAddress({ edgeToEdge }: { edgeToEdge?: boolean }) {
   const t = useTranslations('apps.appPage');
   const { pending, retry } = useServerRetry();
   return (
-    <AppFrameCard label={t('frameRegionName')}>
+    <AppFrameCard label={t('frameRegionName')} edgeToEdge={edgeToEdge}>
       <AppFrameState>
         <ErrorState
           title={t('unreachable')}

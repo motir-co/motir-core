@@ -69,18 +69,37 @@ export function RoleEditor({ workspaceId, domains, catalog, role }: RoleEditorPr
   // create's `basedOn` (which the workspace route requires); it is not stored.
   const [base, setBase] = useState<WorkspaceRole>('member');
 
+  // The rows a custom role can be given. A key it cannot (a Manager's own,
+  // MOTIR-13483) is not drawn, because a box the server refuses is a false offer.
+  const offered = useMemo(
+    () =>
+      domains
+        .map((group) => ({
+          ...group,
+          permissions: group.permissions.filter((permission) => permission.grantable),
+        }))
+        .filter((group) => group.permissions.length > 0),
+    [domains],
+  );
+
   // The built-ins' sets, for the `Start from` seed. Read off the catalog the
   // server already sent — this component imports no role constant of its own,
-  // so the day a built-in's set changes there is nothing here to update.
+  // so the day a built-in's set changes there is nothing here to update. Only
+  // the offered keys are seeded, so a copy of Manager saves.
   const builtInSets = useMemo(() => {
+    const keys = new Set(offered.flatMap((group) => group.permissions.map((p) => p.key)));
     const map = new Map<WorkspaceRole, PermissionKey[]>();
     for (const candidate of catalog.roles) {
-      if (candidate.builtInRole) map.set(candidate.builtInRole, candidate.permissions);
+      if (!candidate.builtInRole) continue;
+      map.set(
+        candidate.builtInRole,
+        candidate.permissions.filter((key) => keys.has(key)),
+      );
     }
     return map;
-  }, [catalog.roles]);
+  }, [catalog.roles, offered]);
 
-  const total = catalog.roleGatedPermissionCount;
+  const total = offered.reduce((sum, group) => sum + group.permissions.length, 0);
 
   function seedFrom(next: WorkspaceRole) {
     // Replaces the pre-ticked set. Deliberately a REPLACE and not a merge: the
@@ -228,7 +247,7 @@ export function RoleEditor({ workspaceId, domains, catalog, role }: RoleEditorPr
       ) : null}
 
       <div className="border-(--el-border) bg-(--el-card) overflow-hidden rounded-(--radius-card) border shadow-(--shadow-card)">
-        {domains.map((group) => (
+        {offered.map((group) => (
           <div key={group.domain}>
             <div className="border-(--el-border-soft) bg-(--el-muted) text-(--el-text-secondary) border-b px-(--spacing-card-padding) py-(--spacing-control-y) font-sans text-[11px] font-semibold tracking-[0.06em] uppercase">
               {tCatalog(group.labelKey)}

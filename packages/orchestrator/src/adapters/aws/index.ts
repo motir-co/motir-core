@@ -199,6 +199,7 @@ const NAME_PREFIXES: Record<ContainerSpec['workload'], string> = {
   ci_runner: 'motir-runner',
   hosted_agent: 'motir-agent',
   agent_instance: 'motir-instance',
+  direct_build_image: 'motir-image-build',
 };
 
 /** A spec whose size no instance type is mapped to — refused before any call. */
@@ -393,6 +394,9 @@ const LAUNCH_PAYLOADS: Record<
     };
   },
   agent_instance: () => notOnAws('agent_instance'),
+  // The runner AMI's container mode drops every capability, so no Docker daemon can
+  // run in it, and an EC2 instance answers no exit code (MOTIR-13493).
+  direct_build_image: () => notOnAws('direct_build_image'),
 };
 
 function notOnAws(workload: ContainerSpec['workload']): never {

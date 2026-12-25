@@ -486,7 +486,8 @@
       "repository": "Repositories",
       "integration": "Integrations",
       "import": "Import",
-      "ai": "AI planning"
+      "ai": "AI planning",
+      "app": "Directly built apps"
     },
     "project_administer": {
       "label": "Administer project",
@@ -495,6 +496,10 @@
     "project_browse": {
       "label": "View project",
       "description": "Open the project and read its work items, boards, backlog and reports."
+    },
+    "project_create": {
+      "label": "Create projects",
+      "description": "Create a project in the workspace. Only a Manager can hold this."
     },
     "work_item_edit": {
       "label": "Edit work items",
@@ -659,6 +664,10 @@
     "ai_decide_plan": {
       "label": "Approve or decline AI plans",
       "description": "Turn a plan’s proposals into real work items, or end the plan without creating any."
+    },
+    "app_deploy": {
+      "label": "Put apps online",
+      "description": "Put a directly built app, or a finished change to one, online on motir.site."
     },
     "lesson_view": {
       "label": "View the lesson library",
@@ -1312,7 +1321,8 @@
       "nameLabel": "Project name",
       "namePlaceholder": "Mobile App",
       "identifierLabel": "Identifier",
-      "identifierHelper": "3–5 uppercase characters. Work items will be keyed {preview}-1, {preview}-2, …"
+      "identifierHelper": "3–5 uppercase characters. Work items will be keyed {preview}-1, {preview}-2, …",
+      "whoCanCreate": "Only a workspace manager can create a project. Ask a workspace manager."
     },
     "workspaceSwitcher": {
       "created": "Workspace created",
@@ -4824,7 +4834,8 @@
         "rollbackUnnamed": "Restored by rollback",
         "ref": "Deploy of {ref} · {name}",
         "refUnnamed": "Deploy of {ref}",
-        "idlePolicy": "Redeploy · idle policy changed"
+        "idlePolicy": "Redeploy · idle policy changed",
+        "directBuild": "Built by Motir"
       },
       "address": {
         "newTab": "(opens in a new tab)",
@@ -8259,7 +8270,8 @@
           "heading": "You've reached the limit for building directly",
           "body": "You already have as many live apps as building directly allows. You can still make a plan."
         }
-      }
+      },
+      "unread": "We couldn’t load your choices"
     },
     "createProjectQuestion": {
       "prompt": "What do you want to build?",
@@ -19974,7 +19986,6 @@
     "progress": {
       "starting": "Starting your app…",
       "current": "Current stage",
-      "completed": "Your app is ready.",
       "openApp": "Open app",
       "elapsedLabel": "Elapsed time",
       "stagesLabel": "Build stages",
@@ -20019,6 +20030,33 @@
       "title": "We couldn't load this page",
       "body": "Nothing was changed. Try again in a moment.",
       "retry": "Try again"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "The app's code could not be packaged to run.",
+        "releaseFailed": "The new version could not be started.",
+        "releaseInProgress": "Another version of this app was already going online.",
+        "unknown": "Something went wrong on Motir's side."
+      },
+      "trail": "Project · Build",
+      "stage": "Deploy to motir.site",
+      "ready": "Ready",
+      "idea": "“{idea}”",
+      "heading": {
+        "goingOnline": "Putting your app online",
+        "online": "Your app is ready",
+        "failed": "Your app could not go online"
+      },
+      "preview": {
+        "expected": "The preview appears here as soon as your app is online. Nothing is needed from you.",
+        "notOnline": "There is no preview, because the app is not online yet."
+      },
+      "previousVersion": "Your running app is still serving its previous version.",
+      "tryAgain": "Try again",
+      "whoCan": "Only someone who can deploy can try again. Ask a workspace manager.",
+      "refused": "You may not put this app online. Ask a workspace manager.",
+      "actionFailed": "That did not go through. Nothing changed.",
+      "retry": "Retry"
     }
   },
   "expiredApp": {

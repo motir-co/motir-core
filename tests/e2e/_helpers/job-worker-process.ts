@@ -318,6 +318,8 @@ export function productionReleaseSeamEnv(): Record<string, string> {
     'MOTIR_FAKE_HOSTING_STATE_PATH',
     'MOTIR_PRODUCTION_RELEASE_CONTROL_PATH',
     'MOTIR_PRODUCTION_RELEASE_JOURNAL_PATH',
+    // A directly built app is given its address by the release itself (MOTIR-13272).
+    'MOTIR_PUBLIC_TENANT_DOMAIN',
   ] as const;
   return {
     E2E_TEST_PRODUCTION_RELEASE: '1',

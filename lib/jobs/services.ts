@@ -10,6 +10,7 @@ import { designAutoRerunService } from '@/lib/services/designAutoRerunService';
 import { gateResumeService } from '@/lib/services/gateResumeService';
 import { requirementPageSaveService } from '@/lib/services/requirementPageSaveService';
 import { pullRequestMergeabilityService } from '@/lib/services/pullRequestMergeabilityService';
+import { directBuildDeployTriggerService } from '@/lib/services/directBuildDeployTriggerService';
 import { productionMergeReleaseService } from '@/lib/services/productionMergeReleaseService';
 import { productionConfigRedeployService } from '@/lib/services/productionConfigRedeployService';
 import { releaseDeploymentStatusService } from '@/lib/services/releaseDeploymentStatusService';
@@ -296,6 +297,8 @@ export const jobServices = {
   // A merge starts a production release (Story MOTIR-9797 · MOTIR-10031): one
   // release of the commit the production-image run built, or its failed build.
   productionMergeRelease: productionMergeReleaseService,
+  // A directly built app goes online (Story MOTIR-13272 · MOTIR-13488).
+  directBuildDeployTrigger: directBuildDeployTriggerService,
   // A production config change redeploys the live release (MOTIR-10032).
   productionConfigRedeploy: productionConfigRedeployService,
   // Every production release posts its GitHub deployment status (MOTIR-10033).

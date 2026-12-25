@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WorkspacePermissionDeniedError } from '@/lib/workspaces/errors';
 import { db } from '@/lib/db';
 import {
   BuildLaunchChoiceNotFoundError,
@@ -31,9 +32,11 @@ import { projectsService } from '@/lib/services/projectsService';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { seedRegistryService } from '@/lib/services/seedRegistryService';
 import { tenantAppKeyService } from '@/lib/services/tenantAppKeyService';
+import { workspaceNameClaimService } from '@/lib/services/workspaceNameClaimService';
 import { createTestUser } from '../fixtures/userFixtures';
 import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
+import { seedMotirRepository } from '../helpers/motirRepository';
 import { truncateAuthTables } from '../helpers/db';
 
 // THE BUILD-DIRECTLY LAUNCH (MOTIR-13210) against the real datastore. The OUTWARD boundaries
@@ -258,6 +261,21 @@ function expectNoKeyValue(...things: unknown[]) {
   expect(text).not.toContain('sk-launch-secret');
 }
 
+/** The builder keeps the organization membership and loses the Manager role. */
+async function demoteOwner(role: 'member' | 'viewer') {
+  await adminDb.workspaceMembership.update({
+    where: { userId_workspaceId: { userId: f.ownerId, workspaceId: f.workspaceId } },
+    data: { workspaceRole: role },
+  });
+  const { organizationId } = await adminDb.workspace.findUniqueOrThrow({
+    where: { id: f.workspaceId },
+  });
+  await adminDb.organizationMembership.updateMany({
+    where: { userId: f.ownerId, organizationId },
+    data: { role: 'member' },
+  });
+}
+
 const record = (choiceId: string) => adminDb.buildRecord.findUniqueOrThrow({ where: { choiceId } });
 
 describe('the choice gate', () => {
@@ -292,6 +310,48 @@ describe('the choice gate', () => {
     await expectNothingElseHappened();
     const choice = await onboardingChoiceService.getChoice(id, f.ctx);
     expect(choice).toMatchObject({ refusalCode: null, refusalMessage: null });
+  });
+});
+
+describe('the create-project permission (MOTIR-13485)', () => {
+  const asMember = () => demoteOwner('member');
+
+  it.each(['member', 'viewer'] as const)(
+    'refuses a workspace %s and leaves no project, repository, key, job or record',
+    async (role) => {
+      const id = await makeChoice();
+      await demoteOwner(role);
+      await expect(launch(id)).rejects.toBeInstanceOf(WorkspacePermissionDeniedError);
+      await expectNothingElseHappened();
+      expect(await adminDb.onboardingChoice.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        projectId: null,
+      });
+    },
+  );
+
+  it('refuses Try again on a failed build, leaving its record as it stands', async () => {
+    mode.repo = 'failed';
+    const id = await makeChoice();
+    await launch(id);
+    const before = await record(id);
+    const made = { create: calls.create.length, mint: calls.mint.length, jobs: calls.jobs.length };
+    mode.repo = 'ok';
+    await asMember();
+    await expect(launch(id)).rejects.toBeInstanceOf(WorkspacePermissionDeniedError);
+    expect(await record(id)).toEqual(before);
+    expect({
+      create: calls.create.length,
+      mint: calls.mint.length,
+      jobs: calls.jobs.length,
+    }).toEqual(made);
+  });
+
+  it('still opens a build that is already launched', async () => {
+    const id = await makeChoice();
+    const first = await launch(id);
+    await asMember();
+    expect(await launch(id)).toEqual(first);
+    expect(calls.jobs).toHaveLength(1);
   });
 });
 
@@ -365,6 +425,54 @@ describe('a launch with credit', () => {
       failureMessage: null,
     });
     expectNoKeyValue(result, rec);
+  });
+
+  describe('the workspace’s motir.site name (MOTIR-13495)', () => {
+    const names = () => adminDb.publicAddress.findMany({ where: { workspaceId: f.workspaceId } });
+
+    beforeEach(async () => {
+      vi.stubEnv('MOTIR_CLOUD', 'true');
+      vi.stubEnv('MOTIR_PUBLIC_TENANT_DOMAIN', 'motir.example');
+      // The creation door is faked here, so its row never reaches `created`.
+      await seedMotirRepository({ workspaceId: f.workspaceId });
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('is claimed before the key is minted, and once however often the choice is opened', async () => {
+      const id = await makeChoice();
+      let atMint: string[] = [];
+      mode.onMint = async () => {
+        atMint = (await names()).map((n) => n.hostname);
+      };
+      expect((await launch(id)).outcome).toBe('launched');
+      expect(atMint).toEqual(['shop.motir.example']);
+
+      const claim = vi.spyOn(workspaceNameClaimService, 'claimForDirectBuildLaunch');
+      expect((await launch(id)).outcome).toBe('launched');
+      expect(claim).not.toHaveBeenCalled();
+      expect(await names()).toHaveLength(1);
+    });
+
+    it.each([
+      ['answered as not claimed', async () => ({ outcome: 'not_claimed', code: 'no_free_label' })],
+      [
+        'thrown',
+        async () => {
+          throw new TypeError('the store is down');
+        },
+      ],
+    ])('does not stop the launch when it is %s, and says why in the log', async (_name, answer) => {
+      vi.spyOn(workspaceNameClaimService, 'claimForDirectBuildLaunch').mockImplementation(
+        answer as typeof workspaceNameClaimService.claimForDirectBuildLaunch,
+      );
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect((await launch(await makeChoice())).outcome).toBe('launched');
+      expect(calls.jobs).toHaveLength(1);
+      expect(warned).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('no name was claimed'),
+        { workspaceId: f.workspaceId, code: expect.stringMatching(/^(no_free_label|TypeError)$/) },
+      );
+    });
   });
 
   it('answers a repeat of a launched choice and starts nothing', async () => {

@@ -271,6 +271,7 @@ export const POOL_ACCOUNT_RAISE_TARGET_VCPU: Readonly<Record<FleetWorkloadKind, 
   ci_runner: POOL_ACCOUNT_FIRST_REQUEST_VCPU,
   agent_instance: POOL_ACCOUNT_FIRST_REQUEST_VCPU,
   hosted_agent: POOL_ACCOUNT_FIRST_REQUEST_VCPU,
+  direct_build_image: POOL_ACCOUNT_FIRST_REQUEST_VCPU,
 };
 
 /** The raise a new pool account of `kind` files. */

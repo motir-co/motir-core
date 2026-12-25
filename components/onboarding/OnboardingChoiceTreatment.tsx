@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, Loader2, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { CreateProjectNotAllowed } from '@/components/projects/CreateProjectNotAllowed';
 import { cn } from '@/lib/utils/cn';
 
 // The shared choice treatment (Story MOTIR-8360 / MOTIR-13105, designed by MOTIR-9818 in
@@ -31,6 +32,9 @@ export interface ChoiceRefusal {
 
 export interface OnboardingChoiceTreatmentProps {
   recommendation: ChoiceKind | null;
+  /** False withholds Build it directly, for a person who may not create a project, and says
+   *  who can under the choice that is left. */
+  canBuild: boolean;
   blocked?: ChoiceRefusal | null;
   /** Submit the pick. Resolves (or throws) only when the pick did not succeed. */
   onPick: (choice: ChoiceKind) => Promise<PickFailure | void>;
@@ -54,12 +58,14 @@ const LINK_CLASS =
 
 export function OnboardingChoiceTreatment({
   recommendation,
+  canBuild,
   blocked = null,
   onPick,
   size = 'lg',
   disabled = false,
 }: OnboardingChoiceTreatmentProps) {
   const t = useTranslations('onboarding.choice');
+  const shell = useTranslations('shell.project');
   const [pending, setPending] = useState<ChoiceKind | null>(null);
   const [failedPick, setFailedPick] = useState<ChoiceKind | null>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
@@ -147,7 +153,12 @@ export function OnboardingChoiceTreatment({
 
   return (
     <div className="grid gap-3">
-      {recommendation === null ? (
+      {!canBuild ? (
+        <div className="grid gap-3" data-layout="plan-only">
+          {primary('plan')}
+          <CreateProjectNotAllowed message={shell('whoCanCreate')} />
+        </div>
+      ) : recommendation === null ? (
         <div className="grid gap-3 md:grid-cols-2" data-layout="equal">
           <div className="grid content-start gap-2">
             {primary('build_directly')}

@@ -113,6 +113,7 @@ import { designAutoRerun } from './definitions/designAutoRerun';
 import { gateResume } from './definitions/gateResume';
 import { planOfferRequirementPage } from './definitions/planOfferRequirementPage';
 import { pullRequestBaseMoved } from './definitions/pullRequestBaseMoved';
+import { directDeploy } from './definitions/directDeploy';
 import { productionMergeRelease } from './definitions/productionMergeRelease';
 import { productionConfigRedeploy } from './definitions/productionConfigRedeploy';
 import { releaseDeploymentStatus } from './definitions/releaseDeploymentStatus';
@@ -278,6 +279,8 @@ export const jobDefinitions = [
   githubBranchApprovalsRefresh,
   // A merge starts a production release (Story MOTIR-9797 · MOTIR-10031).
   productionMergeRelease,
+  // A directly built app goes online (Story MOTIR-13272 · MOTIR-13488).
+  directDeploy,
   // A production config change redeploys the live release (MOTIR-10032).
   productionConfigRedeploy,
   // Every production release posts its GitHub deployment status (MOTIR-10033).

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // MOTIR-13278 — the stopped states inside the progress view, with the two actions stubbed.
-import { Component, type ReactNode } from 'react';
+import { cloneElement, Component, type ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
@@ -22,6 +22,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
 vi.mock('@/app/(authed)/apps/_actions', () => ({
   tryAgainAction: stubs.tryAgainAction,
   makePlanAction: stubs.makePlanAction,
+  retryDeployAction: vi.fn(),
 }));
 
 import {
@@ -50,6 +51,11 @@ const view = (over: Partial<BuildProgressViewProps>) => (
     outcome="launched"
     failureMessage={null}
     initialReading={null}
+    idea={null}
+    deploy={null}
+    running={null}
+    canDeploy
+    canCreateProject
     {...over}
   />
 );
@@ -86,13 +92,18 @@ describe('each stopped state', () => {
     ]);
     // Neither progress nor success is claimed beside it, and nothing in it moves.
     expect(screen.queryByText(en.apps.progress.starting)).toBeNull();
-    expect(screen.queryByText(en.apps.progress.completed)).toBeNull();
+    expect(screen.queryByText(en.apps.deploy.heading.online)).toBeNull();
+    // The deploy is not reached, and the preview says why it is empty.
+    expect(container.querySelector('[data-stage="deploy"]')!.getAttribute('data-mark')).toBe(
+      'waiting',
+    );
+    expect(screen.getByText(en.apps.deploy.preview.notOnline)).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();
     expect(container.querySelector('[class*="animate-"]')).toBeNull();
-    // The stages stay, above it.
+    // The stages stay, in the rail that follows it.
     const notice = container.querySelector('[data-stopped]')!;
     const follows = screen.getByRole('list').compareDocumentPosition(notice);
-    expect(follows & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(follows & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it.each(STATES)('%s reads in Chinese', (state) => {
@@ -101,6 +112,23 @@ describe('each stopped state', () => {
     expect(screen.getByRole('heading').textContent).toBe(words[HEADINGS[state]]);
     expect(screen.getByRole('button', { name: words.tryAgain })).toBeTruthy();
     expect(screen.getByRole('button', { name: words.makePlan })).toBeTruthy();
+  });
+
+  it.each(STATES)('%s offers no way on to a person who may not create a project', (state) => {
+    for (const [messages, locale] of [
+      [en, 'en'],
+      [zh, 'zh'],
+    ] as const) {
+      const { container, unmount } = renderWithIntl(
+        cloneElement(FACES[state], { canCreateProject: false }),
+        { locale, messages },
+      );
+      expect(screen.getByText(messages.shell.project.whoCanCreate)).toBeTruthy();
+      expect(screen.queryByRole('button')).toBeNull();
+      const notice = within(container.querySelector<HTMLElement>('[data-stopped]')!);
+      expect(notice.getByRole('heading').textContent).toBe(messages.apps.stopped[HEADINGS[state]]);
+      unmount();
+    }
   });
 
   it('interrupts for a stop, and is polite about a stall', () => {
@@ -237,7 +265,11 @@ describe('the ways on', () => {
 
 it('a finished build is not stopped by what its record says', () => {
   renderWithIntl(
-    view({ outcome: 'failed', initialReading: buildReading(5, { state: 'succeeded' }) }),
+    view({
+      outcome: 'failed',
+      initialReading: buildReading(5, { state: 'succeeded' }),
+      deploy: { id: 'deploy-1', state: 'online', failureReason: null },
+    }),
   );
-  expect(screen.getByRole('heading').textContent).toBe(en.apps.progress.completed);
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(en.apps.deploy.heading.online);
 });

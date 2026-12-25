@@ -486,7 +486,8 @@
       "repository": "Dépôts",
       "integration": "Intégrations",
       "import": "Importation",
-      "ai": "Planification IA"
+      "ai": "Planification IA",
+      "app": "Applications construites directement"
     },
     "project_administer": {
       "label": "Administrer le projet",
@@ -495,6 +496,10 @@
     "project_browse": {
       "label": "Voir le projet",
       "description": "Ouvrir le projet et consulter ses éléments de travail, tableaux, Backlog et rapports."
+    },
+    "project_create": {
+      "label": "Créer des projets",
+      "description": "Créer un projet dans l’espace de travail. Seul un Gestionnaire peut avoir cette autorisation."
     },
     "work_item_edit": {
       "label": "Modifier les éléments de travail",
@@ -659,6 +664,10 @@
     "ai_decide_plan": {
       "label": "Approuver ou refuser des plans IA",
       "description": "Transformer les propositions d’un plan en véritables éléments de travail, ou clore le plan sans en créer aucun."
+    },
+    "app_deploy": {
+      "label": "Mettre des applications en ligne",
+      "description": "Mettre en ligne sur motir.site une application construite directement ou une modification terminée."
     },
     "lesson_view": {
       "label": "Voir la bibliothèque de leçons",
@@ -1312,7 +1321,8 @@
       "nameLabel": "Nom du projet",
       "namePlaceholder": "Application mobile",
       "identifierLabel": "Identifiant",
-      "identifierHelper": "3 à 5 caractères majuscules. Les éléments de travail auront pour clés {preview}-1, {preview}-2, …"
+      "identifierHelper": "3 à 5 caractères majuscules. Les éléments de travail auront pour clés {preview}-1, {preview}-2, …",
+      "whoCanCreate": "Seul un gestionnaire de l’espace de travail peut créer un projet. Adressez-vous à un gestionnaire de l’espace de travail."
     },
     "workspaceSwitcher": {
       "created": "Espace de travail créé",
@@ -4824,7 +4834,8 @@
         "rollbackUnnamed": "Restaurée par retour arrière",
         "ref": "Déploiement de {ref} · {name}",
         "refUnnamed": "Déploiement de {ref}",
-        "idlePolicy": "Redéploiement · comportement en veille modifié"
+        "idlePolicy": "Redéploiement · comportement en veille modifié",
+        "directBuild": "Construit par Motir"
       },
       "address": {
         "newTab": "(s’ouvre dans un nouvel onglet)",
@@ -8262,7 +8273,8 @@
           "heading": "Vous avez atteint la limite de « Construire directement »",
           "body": "Vous avez déjà autant d’applications en ligne que « Construire directement » le permet. Vous pouvez toujours choisir « Faire un plan »."
         }
-      }
+      },
+      "unread": "Impossible de charger vos choix"
     },
     "createProjectQuestion": {
       "prompt": "Que voulez-vous construire ?",
@@ -19977,7 +19989,6 @@
     "progress": {
       "starting": "Démarrage de votre application…",
       "current": "Étape actuelle",
-      "completed": "Votre application est prête.",
       "openApp": "Ouvrir l’application",
       "elapsedLabel": "Temps écoulé",
       "stagesLabel": "Étapes de la construction",
@@ -20021,6 +20032,33 @@
     "readError": {
       "title": "Impossible de charger cette page",
       "body": "Rien n’a été modifié. Réessayez dans un instant.",
+      "retry": "Réessayer"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "Le code de l’application n’a pas pu être préparé pour fonctionner.",
+        "releaseFailed": "La nouvelle version n’a pas pu démarrer.",
+        "releaseInProgress": "Une autre version de cette application était déjà en cours de mise en ligne.",
+        "unknown": "Un problème est survenu du côté de Motir."
+      },
+      "trail": "Projet · Construction",
+      "stage": "Déployer sur motir.site",
+      "ready": "Prête",
+      "idea": "« {idea} »",
+      "heading": {
+        "goingOnline": "Mise en ligne de votre application",
+        "online": "Votre application est prête",
+        "failed": "Votre application n’a pas pu être mise en ligne"
+      },
+      "preview": {
+        "expected": "L’aperçu apparaîtra ici dès que votre application sera en ligne. Vous n’avez rien à faire.",
+        "notOnline": "Il n’y a pas d’aperçu, car l’application n’est pas encore en ligne."
+      },
+      "previousVersion": "Votre application en cours d’exécution propose toujours sa version précédente.",
+      "tryAgain": "Réessayer",
+      "whoCan": "Seule une personne autorisée à déployer peut réessayer. Adressez-vous à un gestionnaire de l’espace de travail.",
+      "refused": "Vous ne pouvez pas mettre cette application en ligne. Adressez-vous à un gestionnaire de l’espace de travail.",
+      "actionFailed": "L’opération n’a pas abouti. Rien n’a changé.",
       "retry": "Réessayer"
     }
   },

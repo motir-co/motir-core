@@ -4,7 +4,26 @@ import {
   DeleteLogGroupCommand,
   FilterLogEventsCommand,
 } from '@aws-sdk/client-cloudwatch-logs';
-import { CreateRepositoryCommand, DeleteRepositoryCommand, ECRClient } from '@aws-sdk/client-ecr';
+import {
+  DescribeSecurityGroupsCommand,
+  DescribeSubnetsCommand,
+  EC2Client,
+} from '@aws-sdk/client-ec2';
+import {
+  CreateRepositoryCommand,
+  DeleteRepositoryCommand,
+  DescribeImagesCommand,
+  ECRClient,
+} from '@aws-sdk/client-ecr';
+import {
+  CreateClusterCommand,
+  DeregisterTaskDefinitionCommand,
+  DescribeTasksCommand,
+  ECSClient,
+  RegisterTaskDefinitionCommand,
+  RunTaskCommand,
+  StopTaskCommand,
+} from '@aws-sdk/client-ecs';
 import {
   CreateAliasCommand,
   CreateFunctionCommand,
@@ -32,6 +51,7 @@ import {
 } from '@aws-sdk/client-secrets-manager';
 import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
 import { OrchestratorApiError } from '../../errors';
+import type { AwsPolicyDocument } from '../aws/management';
 import type { ServerlessHostingConfig } from './config';
 import type { LambdaMetricSums } from './usage';
 
@@ -52,15 +72,26 @@ import type { LambdaMetricSums } from './usage';
 // can quote a request — an environment value, a secret string — so the only text
 // an `OrchestratorApiError` from here carries is the code (`ResourceNotFound…`).
 
-export type ServerlessAwsService = 'sts' | 'lambda' | 'ecr' | 'secrets' | 'logs' | 'cloudwatch';
+export type ServerlessAwsService =
+  | 'sts'
+  | 'lambda'
+  | 'ecr'
+  | 'secrets'
+  | 'logs'
+  | 'cloudwatch'
+  | 'ecs'
+  | 'ec2';
 
-/** An access key, and optionally a role it first assumes (Motir's management
- *  role, which the scoped role trusts). */
-export interface ServerlessSourceCredentials {
-  readonly accessKeyId: string;
-  readonly secretAccessKey: string;
-  readonly roleArn?: string;
-}
+/** Who assumes the scoped role: an access key, a role assumed first (Motir's
+ *  management role, which the scoped role trusts), or the role assumed with the
+ *  key. A role with no key is assumed from the SDK's default chain. */
+export type ServerlessSourceCredentials =
+  | {
+      readonly accessKeyId: string;
+      readonly secretAccessKey: string;
+      readonly roleArn?: string;
+    }
+  | { readonly accessKeyId?: undefined; readonly roleArn: string };
 
 export interface AwsCredentialIdentity {
   readonly accessKeyId: string;
@@ -85,6 +116,9 @@ export interface ServerlessClientDeps {
   readonly clientFactory?: ServerlessSdkClientFactory;
   /** Who assumes the scoped role; absent means the SDK's default chain. */
   readonly sourceCredentials?: ServerlessSourceCredentials | null;
+  /** Narrows the scoped role's session to this policy, for a credential that is
+   *  handed on: the session holds what BOTH the role and this allow. */
+  readonly sessionPolicy?: AwsPolicyDocument;
   readonly now?: () => Date;
 }
 
@@ -105,6 +139,10 @@ export function defaultServerlessClientFactory(
       return new CloudWatchLogsClient(options);
     case 'cloudwatch':
       return new CloudWatchClient(options);
+    case 'ecs':
+      return new ECSClient(options);
+    case 'ec2':
+      return new EC2Client(options);
   }
 }
 
@@ -138,6 +176,19 @@ const NOT_FOUND: ReadonlySet<string> = new Set([
   'ProvisionedConcurrencyConfigNotFoundException',
 ]);
 
+/** ECR's answers for a tag, or a whole repository, that is not there. */
+const IMAGE_ABSENT: ReadonlySet<string> = new Set([
+  'ImageNotFoundException',
+  'RepositoryNotFoundException',
+]);
+
+/** `<registry host>/<repository>` → `<repository>`; a bare name is itself. */
+function repositoryNameOf(imageRepository: string): string {
+  const slash = imageRepository.indexOf('/');
+  const host = slash < 0 ? '' : imageRepository.slice(0, slash);
+  return host.includes('.') ? imageRepository.slice(slash + 1) : imageRepository;
+}
+
 const EXISTS = Symbol('exists');
 
 const ROLE_SESSION_NAME = 'motir-hosting-serverless';
@@ -161,6 +212,7 @@ export function serverlessCredentialProvider(
   async function assume(
     roleArn: string,
     credentials: AwsCredentialIdentity | undefined,
+    policy?: AwsPolicyDocument,
   ): Promise<AwsCredentialIdentity> {
     const sts = factory('sts', { region: config.region, ...(credentials ? { credentials } : {}) });
     let response: unknown;
@@ -170,6 +222,7 @@ export function serverlessCredentialProvider(
           RoleArn: roleArn,
           RoleSessionName: ROLE_SESSION_NAME,
           DurationSeconds: ROLE_SESSION_SECONDS,
+          ...(policy ? { Policy: JSON.stringify(policy) } : {}),
         }),
       );
     } catch (err) {
@@ -196,10 +249,12 @@ export function serverlessCredentialProvider(
     if (session && expiresAt - now().getTime() > RENEW_BEFORE_MS) return session;
     let base: AwsCredentialIdentity | undefined;
     if (source) {
-      base = { accessKeyId: source.accessKeyId, secretAccessKey: source.secretAccessKey };
+      if (source.accessKeyId !== undefined) {
+        base = { accessKeyId: source.accessKeyId, secretAccessKey: source.secretAccessKey };
+      }
       if (source.roleArn) base = await assume(source.roleArn, base);
     }
-    session = await assume(config.roleArn, base);
+    session = await assume(config.roleArn, base, deps.sessionPolicy);
     return session;
   };
 }
@@ -260,10 +315,47 @@ export interface LambdaFunctionSpec {
   readonly variables: Readonly<Record<string, string>>;
 }
 
+/** A one-off task definition (MOTIR-13496). It names no environment on purpose: a
+ *  deregistered revision still shows what it was registered with. */
+export interface OneOffTaskDefinitionSpec {
+  readonly family: string;
+  readonly containerName: string;
+  readonly imageUri: string;
+  readonly command: readonly string[];
+  readonly executionRoleArn: string;
+  /** ECS CPU units and MiB, as Fargate pairs them. */
+  readonly cpu: number;
+  readonly memoryMb: number;
+}
+
+export interface OneOffTaskRun {
+  readonly cluster: string;
+  readonly taskDefinitionArn: string;
+  readonly containerName: string;
+  readonly network: DefaultNetworkView;
+  /** Handed to the container for this run only, never stored on a revision. */
+  readonly variables: Readonly<Record<string, string>>;
+}
+
+/** The account's default network: its default subnets and their VPC's default
+ *  security group. */
+export interface DefaultNetworkView {
+  readonly subnetIds: readonly string[];
+  readonly securityGroupId: string;
+}
+
+export interface OneOffTaskView {
+  readonly status: string;
+  /** The named container's exit code; null while it runs, and when it never did. */
+  readonly exitCode: number | null;
+}
+
 /** The narrow calls the adapter makes — plain shapes in, plain shapes out. */
 export interface ServerlessAwsApi {
   ensureRepository(name: string): Promise<void>;
   deleteRepository(name: string): Promise<void>;
+  /** The digest the registry holds at a tag, or null when it holds no image there. */
+  describeImageDigest(imageRepository: string, tag: string): Promise<string | null>;
   /** The function, or null when it does not exist. */
   getFunction(name: string): Promise<LambdaFunctionView | null>;
   createFunction(spec: LambdaFunctionSpec, tags: Record<string, string>): Promise<void>;
@@ -298,6 +390,22 @@ export interface ServerlessAwsApi {
   getProvisionedConcurrency(name: string, alias: string): Promise<{ status: string } | null>;
   /** Removes the alias's provisioned concurrency; none is success. */
   deleteProvisionedConcurrency(name: string, alias: string): Promise<void>;
+  /** Creates the cluster; ECS answers the one that exists. */
+  ensureCluster(name: string): Promise<void>;
+  /** Registers a Fargate revision and answers its ARN. */
+  registerTaskDefinition(spec: OneOffTaskDefinitionSpec): Promise<string>;
+  deregisterTaskDefinition(arn: string): Promise<void>;
+  /** Starts one Fargate task and answers its ARN, or null when ECS placed none. */
+  runTask(run: OneOffTaskRun): Promise<string | null>;
+  /** The task, or null when ECS does not show it yet. */
+  describeTask(
+    cluster: string,
+    taskArn: string,
+    containerName: string,
+  ): Promise<OneOffTaskView | null>;
+  stopTask(cluster: string, taskArn: string): Promise<void>;
+  /** The account's default network, or null when it has none. */
+  describeDefaultNetwork(): Promise<DefaultNetworkView | null>;
 }
 
 export function createServerlessAwsApi(
@@ -368,6 +476,19 @@ export function createServerlessAwsApi(
         NOT_FOUND,
         undefined,
       );
+    },
+
+    async describeImageDigest(imageRepository, tag) {
+      const response = await sendOr<{ imageDetails?: { imageDigest?: string }[] }, null>(
+        'ecr',
+        new DescribeImagesCommand({
+          repositoryName: repositoryNameOf(imageRepository),
+          imageIds: [{ imageTag: tag }],
+        }),
+        IMAGE_ABSENT,
+        null,
+      );
+      return response?.imageDetails?.[0]?.imageDigest || null;
     },
 
     async getFunction(name) {
@@ -645,6 +766,121 @@ export function createServerlessAwsApi(
         NOT_FOUND,
         undefined,
       );
+    },
+
+    async ensureCluster(name) {
+      await send('ecs', new CreateClusterCommand({ clusterName: name }));
+    },
+
+    async registerTaskDefinition(spec) {
+      const response = await send<{ taskDefinition?: { taskDefinitionArn?: string } }>(
+        'ecs',
+        new RegisterTaskDefinitionCommand({
+          family: spec.family,
+          requiresCompatibilities: ['FARGATE'],
+          networkMode: 'awsvpc',
+          runtimePlatform: { cpuArchitecture: 'X86_64', operatingSystemFamily: 'LINUX' },
+          cpu: String(spec.cpu),
+          memory: String(spec.memoryMb),
+          executionRoleArn: spec.executionRoleArn,
+          containerDefinitions: [
+            {
+              name: spec.containerName,
+              image: spec.imageUri,
+              command: [...spec.command],
+              essential: true,
+            },
+          ],
+        }),
+      );
+      const arn = response.taskDefinition?.taskDefinitionArn;
+      if (!arn) {
+        throw new OrchestratorApiError(
+          'aws',
+          null,
+          'ecs: RegisterTaskDefinition returned no revision',
+        );
+      }
+      return arn;
+    },
+
+    async deregisterTaskDefinition(arn) {
+      await send('ecs', new DeregisterTaskDefinitionCommand({ taskDefinition: arn }));
+    },
+
+    async runTask(run) {
+      const response = await send<{ tasks?: Array<{ taskArn?: string }> }>(
+        'ecs',
+        new RunTaskCommand({
+          cluster: run.cluster,
+          taskDefinition: run.taskDefinitionArn,
+          launchType: 'FARGATE',
+          count: 1,
+          networkConfiguration: {
+            awsvpcConfiguration: {
+              subnets: [...run.network.subnetIds],
+              securityGroups: [run.network.securityGroupId],
+              assignPublicIp: 'ENABLED',
+            },
+          },
+          overrides: {
+            containerOverrides: [
+              {
+                name: run.containerName,
+                environment: Object.entries(run.variables).map(([name, value]) => ({
+                  name,
+                  value,
+                })),
+              },
+            ],
+          },
+        }),
+      );
+      return response.tasks?.[0]?.taskArn ?? null;
+    },
+
+    async describeTask(cluster, taskArn, containerName) {
+      const response = await send<{
+        tasks?: Array<{
+          lastStatus?: string;
+          containers?: Array<{ name?: string; exitCode?: number }>;
+        }>;
+      }>('ecs', new DescribeTasksCommand({ cluster, tasks: [taskArn] }));
+      const task = response.tasks?.[0];
+      if (!task) return null;
+      const container = task.containers?.find((c) => c.name === containerName);
+      return { status: task.lastStatus ?? 'PENDING', exitCode: container?.exitCode ?? null };
+    },
+
+    async stopTask(cluster, taskArn) {
+      await send('ecs', new StopTaskCommand({ cluster, task: taskArn }));
+    },
+
+    async describeDefaultNetwork() {
+      const { Subnets: subnets = [] } = await send<{
+        Subnets?: Array<{ SubnetId?: string; VpcId?: string }>;
+      }>(
+        'ec2',
+        new DescribeSubnetsCommand({ Filters: [{ Name: 'default-for-az', Values: ['true'] }] }),
+      );
+      const vpcId = subnets.find((s) => s.VpcId)?.VpcId;
+      if (!vpcId) return null;
+      const { SecurityGroups: groups = [] } = await send<{
+        SecurityGroups?: Array<{ GroupId?: string }>;
+      }>(
+        'ec2',
+        new DescribeSecurityGroupsCommand({
+          Filters: [
+            { Name: 'vpc-id', Values: [vpcId] },
+            { Name: 'group-name', Values: ['default'] },
+          ],
+        }),
+      );
+      const securityGroupId = groups[0]?.GroupId;
+      const subnetIds = subnets.flatMap((s) =>
+        s.SubnetId && s.VpcId === vpcId ? [s.SubnetId] : [],
+      );
+      return securityGroupId && subnetIds.length > 0 ? { subnetIds, securityGroupId } : null;
     },
   };
   return api;

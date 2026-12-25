@@ -466,7 +466,7 @@ beforeAll(async () => {
   const operator = await createTestUser({ email: `fleet-operator-${Date.now()}@example.com` });
   await adminDb.user.update({ where: { id: operator.id }, data: { platformRole: 'superadmin' } });
   operatorEmail = operator.email;
-  const ids: Record<FleetWorkloadKind, string> = {
+  const ids: Partial<Record<FleetWorkloadKind, string>> = {
     ci_runner: '111122224441',
     hosted_agent: '111122224442',
     agent_instance: '111122224444',
@@ -479,7 +479,7 @@ beforeAll(async () => {
       state: 'active',
       githubOrg: GITHUB_ORG,
       githubInstallationId: '9001',
-      awsAccountId: ids[kind],
+      awsAccountId: ids[kind]!,
       awsRegion: 'us-east-1',
       credentialRef: `FLEET_SHARD_SHARED_${kind.toUpperCase()}`,
       limits: { vcpuQuota: 640 },

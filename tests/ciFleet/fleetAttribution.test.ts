@@ -9,6 +9,7 @@ import {
   type ContainerOrchestrator,
   type FleetInventory,
 } from '@motir/orchestrator';
+import { DIRECT_BUILD_SLOT_TTL_SECONDS } from '@/lib/hosting/directBuildImage';
 import { db } from '@/lib/db';
 import { usersService } from '@/lib/services/usersService';
 import { workspacesService } from '@/lib/services/workspacesService';
@@ -76,7 +77,7 @@ async function seedTenant(): Promise<Fixture> {
 
 async function bootFleetContainer(
   fx: Fixture,
-  workload: 'ci_runner' | 'hosted_agent',
+  workload: 'ci_runner' | 'hosted_agent' | 'direct_build_image',
 ): Promise<ContainerHandle> {
   return fakeOrchestrator.provision({
     orgId: fx.organizationId,
@@ -132,7 +133,7 @@ async function seedIntent(
 async function seedCheckpoint(
   fx: Fixture,
   handle: ContainerHandle,
-  workload: 'index' | 'agent',
+  workload: 'index' | 'agent' | 'image_build',
   options: { stopped?: boolean; dispatchRunId?: string } = {},
 ) {
   await adminDb.ciContainerUsage.create({
@@ -411,6 +412,25 @@ describe('a machine whose record says it should have stopped', () => {
       ].sort(),
     );
     expect(fakeOrchestrator.liveContainerIds()).toEqual([]);
+  });
+
+  it('an app image build runs under its own checkpoint, until a build could no longer live (MOTIR-13493)', async () => {
+    const fx = await seedTenant();
+    const live = await bootFleetContainer(fx, 'direct_build_image');
+    await seedCheckpoint(fx, live, 'image_build');
+    const closed = await bootFleetContainer(fx, 'direct_build_image');
+    await seedCheckpoint(fx, closed, 'image_build', { stopped: true });
+
+    const first = await fleetAttributionService.reconcile({ now: pastGrace });
+    expect(first).toMatchObject({
+      killed: [{ machineId: closed.id, reason: 'record_ended', workload: 'direct_build_image' }],
+    });
+
+    const tooLong = new Date(
+      Date.now() + DIRECT_BUILD_SLOT_TTL_SECONDS * 1000 + FLEET_ATTRIBUTION_GRACE_MS + MINUTE,
+    );
+    const later = await fleetAttributionService.reconcile({ now: () => tooLong });
+    expect(later).toMatchObject({ killed: [{ machineId: live.id, reason: 'record_ended' }] });
   });
 
   it('a hosted-agent checkpoint with no dispatch run to key a slot by has ended', async () => {

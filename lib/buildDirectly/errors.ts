@@ -2,6 +2,8 @@
 // per-domain error module: the build record service throws these so a raw Prisma or
 // validation failure never escapes the boundary, and callers discriminate on `code`.
 
+import type { DirectDeployState } from '@/generated/prisma/client';
+
 export type BuildRecordErrorCode = 'invalid_build_record' | 'build_record_not_found';
 
 /**
@@ -41,5 +43,26 @@ export class BuildLaunchNotBuildDirectlyError extends Error {
   constructor() {
     super('This choice is not the build-directly pick, so it cannot be launched.');
     this.name = 'BuildLaunchNotBuildDirectlyError';
+  }
+}
+
+export type DirectDeployErrorCode =
+  | 'direct_deploy_not_found'
+  | 'direct_deploy_not_failed'
+  | 'direct_deploy_not_going_online'
+  | 'direct_deploy_no_build_record';
+
+/**
+ * A deploy could not be recorded or moved: the bound workspace holds no such deploy, the
+ * deploy is not in the state the move starts from, or the project was not built directly.
+ * `state` is the state the deploy was found in, null when no deploy was found.
+ */
+export class DirectDeployTransitionError extends Error {
+  constructor(
+    readonly code: DirectDeployErrorCode,
+    readonly state: DirectDeployState | null = null,
+  ) {
+    super(`The deploy could not move: ${code}${state ? ` (it is ${state})` : ''}.`);
+    this.name = 'DirectDeployTransitionError';
   }
 }

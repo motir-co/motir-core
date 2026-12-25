@@ -5,7 +5,11 @@ import type {
 } from '@/generated/prisma/client';
 import { describe, expect, it } from 'vitest';
 import { hasPermission, resolvePermissions } from '@/lib/permissions/resolve';
-import { ROLE_GATED_PERMISSIONS, WORKSPACE_ROLE_PERMISSIONS } from '@/lib/permissions/builtinRoles';
+import {
+  MANAGER_ONLY_PERMISSIONS,
+  ROLE_GATED_PERMISSIONS,
+  WORKSPACE_ROLE_PERMISSIONS,
+} from '@/lib/permissions/builtinRoles';
 import type { PermissionKey } from '@/lib/permissions/catalog';
 import type { ProjectAccessInputs } from '@/lib/projects/access';
 
@@ -231,7 +235,12 @@ describe('the CATALOG is the source of truth over a stored array', () => {
         permissions: [...ROLE_GATED_PERMISSIONS, 'synthetic:not-in-the-catalog'],
       }),
     );
-    expect(sorted(held)).toEqual(sorted(new Set(ROLE_GATED_PERMISSIONS)));
+    // Every role-gated key but a Manager's own (MOTIR-13483).
+    expect(sorted(held)).toEqual(
+      ROLE_GATED_PERMISSIONS.filter((k) => !MANAGER_ONLY_PERMISSIONS.includes(k)).sort(),
+    );
+    expect(held.has('app:deploy')).toBe(true);
+    expect(held.has('project:create')).toBe(false);
     expect(held.has('synthetic:not-in-the-catalog' as PermissionKey)).toBe(false);
   });
 });

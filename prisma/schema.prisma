@@ -495,6 +495,7 @@ model User {
   @@map("user")
   onboardingChoices OnboardingChoice[]
   buildRecords      BuildRecord[]
+  directDeploys     DirectDeploy[]
 }
 
 /// Degrees of platform-staff access (ADR: `docs/decisions/platform-staff-auth.md`,
@@ -2029,6 +2030,7 @@ model Workspace {
   @@map("workspace")
   onboardingChoices OnboardingChoice[]
   buildRecords      BuildRecord[]
+  directDeploys     DirectDeploy[]
 }
 
 /// A Project groups work items inside a workspace (Story 1.3). The
@@ -11548,6 +11550,7 @@ model ProjectRepo {
   /// `project_repository_takeover_in_flight_idx` (`workspace_id,
   /// takeover_state`) both do.
   buildRecords BuildRecord[]
+  directDeploys DirectDeploy[]
 
   @@index([workspaceId])
   @@index([projectId])
@@ -13477,6 +13480,8 @@ enum HostedReleaseCause {
   /// The serving release's own commit and image, redeployed with a new idle
   /// policy (MOTIR-12107).
   idle_policy
+  /// Motir putting a commit of a directly built app online (MOTIR-13487).
+  direct_build
 
   @@map("hosted_release_cause")
 }
@@ -18012,6 +18017,7 @@ model BuildRecord {
   project       Project?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   repository    ProjectRepo?   @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
   generationJob GenerationJob? @relation(fields: [generationJobId], references: [id], onDelete: SetNull)
+  directDeploys DirectDeploy[]
 
   @@index([workspaceId])
   @@index([projectId])
@@ -18030,4 +18036,60 @@ enum BuildRecordOutcome {
   failed
 
   @@map("build_record_outcome")
+}
+
+/// Putting one commit of a directly built app online (Story MOTIR-13272 · MOTIR-13484): one
+/// row per repository and commit, so a repeated success report for one build finds the row
+/// that is already there and a retry of a failed deploy reuses it. A deploy starts by
+/// itself, so there is no state for one that waits for a person. `build_record_id` is empty
+/// for a change to a running app, which has no build record behind it. There is no project
+/// column: the project is reached through the repository row. A failure is a closed code the
+/// build page turns into catalogue copy; `failure_detail` is for diagnosis and is never
+/// rendered. Workspace tenant data under RLS: `direct_deploy_active_workspace` (the
+/// `current_setting('app.workspace_id', true)` gate).
+model DirectDeploy {
+  id                  String                   @id @default(cuid())
+  workspaceId         String                   @map("workspace_id")
+  projectRepositoryId String                   @map("project_repository_id")
+  commitSha           String                   @map("commit_sha")
+  buildRecordId       String?                  @map("build_record_id")
+  requestedByUserId   String?                  @map("requested_by_user_id")
+  state               DirectDeployState        @default(going_online)
+  failureCode         DirectDeployFailureCode? @map("failure_code")
+  failureDetail       String?                  @map("failure_detail")
+  createdAt           DateTime                 @default(now()) @map("created_at")
+  updatedAt           DateTime                 @updatedAt @map("updated_at")
+
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository  ProjectRepo  @relation(fields: [projectRepositoryId], references: [id], onDelete: Cascade)
+  buildRecord BuildRecord? @relation(fields: [buildRecordId], references: [id], onDelete: SetNull)
+  requestedBy User?        @relation(fields: [requestedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([projectRepositoryId, commitSha])
+  @@index([workspaceId])
+  @@index([projectRepositoryId, createdAt])
+  @@index([buildRecordId])
+  @@index([requestedByUserId])
+  @@map("direct_deploy")
+}
+
+/// Where a deploy stands: `going_online` from the moment it is recorded, then `online`
+/// (final) or `failed` (retryable).
+enum DirectDeployState {
+  going_online
+  online
+  failed
+
+  @@map("direct_deploy_state")
+}
+
+/// Why a deploy failed, as the build page's copy knows it. Closed, with `unknown` so a
+/// failed deploy always has a code.
+enum DirectDeployFailureCode {
+  image_build_failed
+  release_failed
+  release_in_progress
+  unknown
+
+  @@map("direct_deploy_failure_code")
 }

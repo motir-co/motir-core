@@ -1,6 +1,7 @@
 import { GetAuthorizationTokenCommand } from '@aws-sdk/client-ecr';
 import { OrchestratorApiError } from '../../errors';
 import {
+  createServerlessAwsApi,
   defaultServerlessClientFactory,
   serverlessCredentialProvider,
   toApiError,
@@ -83,4 +84,20 @@ export async function serverlessRegistryLogin(
   const data = (response as { authorizationData?: AuthorizationData[] }).authorizationData?.[0];
   if (!data) throw invalid('returned no authorization data');
   return { registry: registryHost(data.proxyEndpoint), ...decodeToken(data.authorizationToken) };
+}
+
+export interface ServerlessImageDigestOptions extends ServerlessClientDeps {
+  /** Absent means `serverlessHostingConfig()`, read now. */
+  readonly config?: ServerlessHostingConfig;
+}
+
+/** The digest the serverless account's registry holds at `imageRepository:tag`,
+ *  read under the scoped role, or null when it holds no image there. */
+export async function serverlessImageDigest(
+  imageRepository: string,
+  tag: string,
+  options: ServerlessImageDigestOptions = {},
+): Promise<string | null> {
+  const { config = serverlessHostingConfig(), ...deps } = options;
+  return createServerlessAwsApi(config, deps).describeImageDigest(imageRepository, tag);
 }

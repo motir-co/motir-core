@@ -301,3 +301,20 @@ export class OrgManagedWorkspaceRoleError extends Error {
     this.name = 'OrgManagedWorkspaceRoleError';
   }
 }
+
+/**
+ * The workspace-scoped permission refusal (MOTIR-13483) — `PermissionDeniedError`'s
+ * twin for a question asked of a workspace rather than of a project. It carries the
+ * KEY that is not held and names no role, because a custom role can hold a key too.
+ * → 403.
+ */
+export class WorkspacePermissionDeniedError extends Error {
+  readonly code = 'WORKSPACE_PERMISSION_DENIED' as const;
+  constructor(
+    readonly workspaceId: string,
+    readonly permission: string,
+  ) {
+    super(`You do not hold the "${permission}" permission in workspace ${workspaceId}.`);
+    this.name = 'WorkspacePermissionDeniedError';
+  }
+}

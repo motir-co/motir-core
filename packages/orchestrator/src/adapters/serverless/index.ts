@@ -58,11 +58,13 @@ export * from './config';
 export * from './sign';
 export * from './registry';
 export * from './roles';
+export * from './oneOff';
 export * from './roleConvergence';
 export {
   SERVERLESS_ECR_ROOT,
   SERVERLESS_EXEC_ROLE,
   SERVERLESS_LIVE_ALIAS,
+  SERVERLESS_ONEOFF_EXEC_ROLE,
   SERVERLESS_TAGS,
   serverlessPushNamespace,
 } from './names';

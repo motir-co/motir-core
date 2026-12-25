@@ -71,6 +71,7 @@ export type PersonalDataDelegate =
   | 'user'
   | 'onboardingChoice'
   | 'buildRecord'
+  | 'directDeploy'
   | 'account'
   | 'session'
   | 'passkey'
@@ -836,6 +837,18 @@ export const PERSONAL_DATA_SECTIONS: readonly PersonalDataSection[] = [
     // repository and job it created. It holds no key value, so it is exported whole.
     basis: 'The builds you started, with how each launch ended.',
     where: (userId) => ({ userId }),
+  },
+  {
+    table: 'direct_deploy',
+    model: 'directDeploy',
+    tier: 'tenant',
+    // Each version of a directly built app the person put online (Story MOTIR-13272 ·
+    // MOTIR-13484): a SetNull-preserved attribution of an act to a person, like
+    // `test_instructions.publishedById`. The free-text detail is Motir's own diagnosis of
+    // its hosting path, not data about the person.
+    basis: 'The app versions you put online, with how each ended.',
+    redact: ['failureDetail'],
+    where: (userId) => ({ requestedByUserId: userId }),
   },
 ];
 

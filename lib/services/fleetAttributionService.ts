@@ -29,6 +29,7 @@ import { agentInstanceRepository } from '@/lib/repositories/agentInstanceReposit
 import { fleetMachineKillRepository } from '@/lib/repositories/fleetMachineKillRepository';
 import { ciRunnerBootService, FLEET_TIME_BUDGETS } from '@/lib/services/ciRunnerBootService';
 import { hostedRunDispatchId } from '@/lib/hostedRuns/ids';
+import { DIRECT_BUILD_SLOT_TTL_SECONDS } from '@/lib/hosting/directBuildImage';
 import type { FleetWorkloadKind } from '@/lib/ciFleet/workloads';
 import {
   FleetInventoryUnavailableError,
@@ -411,6 +412,33 @@ function onOwnAccount(verdict: Verdict, owner: string): Verdict {
   });
 }
 
+/**
+ * An app image build (MOTIR-13493): its checkpoint is its record, and holds for
+ * the longest a build may live. Past that the caller that would have torn it down
+ * is gone.
+ */
+function judgeImageBuild(
+  usage: {
+    id: string;
+    organizationId: string;
+    containerCreatedAt: Date;
+    containerStoppedAt: Date | null;
+  },
+  now: Date,
+): Verdict {
+  const record = {
+    workload: 'direct_build_image' as const,
+    recordRef: usage.id,
+    organizationId: usage.organizationId,
+  };
+  const end =
+    usage.containerStoppedAt ??
+    new Date(usage.containerCreatedAt.getTime() + DIRECT_BUILD_SLOT_TTL_SECONDS * 1000);
+  return now.getTime() < end.getTime()
+    ? { kind: 'attributed', ...record }
+    : kill('record_ended', end, record);
+}
+
 export const fleetAttributionService = {
   /**
    * One pass over the whole fleet organisation. Never throws: every failure is a
@@ -769,6 +797,7 @@ export const fleetAttributionService = {
         organizationId: usage.organizationId,
       });
     }
+    if (usage && usage.workload === 'image_build') return judgeImageBuild(usage, now);
     if (usage && usage.workload === 'agent') {
       const workload = HOSTED_AGENT;
       const recordRef = usage.dispatchRunId ?? usage.id;

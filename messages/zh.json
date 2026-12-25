@@ -486,7 +486,8 @@
       "repository": "代码仓库",
       "integration": "集成",
       "import": "导入",
-      "ai": "AI规划"
+      "ai": "AI规划",
+      "app": "直接构建的应用"
     },
     "project_administer": {
       "label": "管理项目",
@@ -495,6 +496,10 @@
     "project_browse": {
       "label": "查看项目",
       "description": "打开项目，查看其工作项、面板、待办列表和报表。"
+    },
+    "project_create": {
+      "label": "创建项目",
+      "description": "在工作区中创建项目。只有管理者可以拥有此权限。"
     },
     "work_item_edit": {
       "label": "编辑工作项",
@@ -659,6 +664,10 @@
     "ai_decide_plan": {
       "label": "批准或拒绝AI计划",
       "description": "将计划中的提案转化为真实工作项，或结束计划而不创建任何工作项。"
+    },
+    "app_deploy": {
+      "label": "上线应用",
+      "description": "将直接构建的应用，或对它已完成的改动，在 motir.site 上线。"
     },
     "lesson_view": {
       "label": "查看经验库",
@@ -1312,7 +1321,8 @@
       "nameLabel": "项目名称",
       "namePlaceholder": "移动应用",
       "identifierLabel": "标识",
-      "identifierHelper": "3–5个大写字符。工作项将以 {preview}-1、{preview}-2…… 的形式编号"
+      "identifierHelper": "3–5个大写字符。工作项将以 {preview}-1、{preview}-2…… 的形式编号",
+      "whoCanCreate": "只有工作区管理者可以创建项目。请联系工作区管理者。"
     },
     "workspaceSwitcher": {
       "created": "工作区已创建",
@@ -4824,7 +4834,8 @@
         "rollbackUnnamed": "由回滚恢复",
         "ref": "部署 {ref} · {name}",
         "refUnnamed": "部署 {ref}",
-        "idlePolicy": "重新部署 · 空闲策略已更改"
+        "idlePolicy": "重新部署 · 空闲策略已更改",
+        "directBuild": "由 Motir 构建"
       },
       "address": {
         "newTab": "（在新标签页中打开）",
@@ -8253,7 +8264,8 @@
           "heading": "直接构建的数量已达上限",
           "body": "你已有的在线应用数量已达直接构建的上限。你仍然可以做一份计划。"
         }
-      }
+      },
+      "unread": "无法加载你的选项"
     },
     "createProjectQuestion": {
       "prompt": "你想构建什么？",
@@ -19968,7 +19980,6 @@
     "progress": {
       "starting": "正在启动你的应用…",
       "current": "当前阶段",
-      "completed": "你的应用已就绪。",
       "openApp": "打开应用",
       "elapsedLabel": "已用时间",
       "stagesLabel": "构建阶段",
@@ -20012,6 +20023,33 @@
     "readError": {
       "title": "无法加载此页面",
       "body": "没有任何改动。请稍后再试。",
+      "retry": "重试"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "应用的代码无法打包运行。",
+        "releaseFailed": "新版本无法启动。",
+        "releaseInProgress": "这个应用的另一个版本当时正在上线。",
+        "unknown": "Motir 这边发生了错误。"
+      },
+      "trail": "项目 · 构建",
+      "stage": "部署到 motir.site",
+      "ready": "已就绪",
+      "idea": "“{idea}”",
+      "heading": {
+        "goingOnline": "正在把你的应用上线",
+        "online": "你的应用已就绪",
+        "failed": "你的应用未能上线"
+      },
+      "preview": {
+        "expected": "应用上线后，预览会立即显示在这里，不需要你做任何操作。",
+        "notOnline": "应用尚未上线，因此没有预览。"
+      },
+      "previousVersion": "正在运行的应用仍在提供上一个版本。",
+      "tryAgain": "重试",
+      "whoCan": "只有拥有部署权限的人才能重试。请联系工作区管理者。",
+      "refused": "你不能把这个应用上线。请联系工作区管理者。",
+      "actionFailed": "操作未成功，没有任何改变。",
       "retry": "重试"
     }
   },

@@ -146,6 +146,8 @@ const EXPECTED: Record<FleetWorkloadKind, string> = {
   ci_runner: 'ci',
   hosted_agent: 'agent',
   agent_instance: 'agent_instance',
+  // The rollup has no line of its own for an app image build (MOTIR-13493).
+  direct_build_image: 'agent',
 };
 
 describe('a settled container is reported to the platform rollup', () => {
@@ -190,6 +192,7 @@ describe('a settled container is reported to the platform rollup', () => {
       instance: 'agent_instance',
       ci: 'ci',
       index: 'index',
+      image_build: 'agent',
     });
   });
 

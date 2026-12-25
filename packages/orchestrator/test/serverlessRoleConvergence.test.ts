@@ -15,8 +15,8 @@ import {
   ServerlessRoleReadBackMismatchError,
 } from '../src/hosting/errors';
 
-// MOTIR-11921 — the converge of the serverless account's two roles: it reads
-// both live roles, writes a role's trust or inline policy only when it differs
+// MOTIR-11921 — the converge of the serverless account's roles: it reads
+// every live role, writes a role's trust or inline policy only when it differs
 // from the definition, reads every write back, and reports per role what changed.
 
 const ACCOUNT = '212859366014';
@@ -30,7 +30,7 @@ const INPUT = {
   region: REGION,
   credentials: CREDENTIALS,
 };
-const [DEPLOY, EXEC] = serverlessRoleDefinitions(INPUT);
+const [DEPLOY, EXEC, ONEOFF] = serverlessRoleDefinitions(INPUT);
 
 interface LiveRole {
   trust: string;
@@ -48,7 +48,7 @@ function asIamReturnsIt(document: AwsPolicyDocument): string {
 
 function liveAccount(overrides: Partial<Record<string, Partial<LiveRole>>> = {}) {
   const roles = new Map<string, LiveRole>();
-  for (const role of [DEPLOY, EXEC]) {
+  for (const role of [DEPLOY, EXEC, ONEOFF]) {
     roles.set(role.roleName, {
       trust: asIamReturnsIt(role.trustPolicy),
       policies: { [role.policyName]: asIamReturnsIt(role.policy) },
@@ -119,7 +119,7 @@ function withoutStatement(document: AwsPolicyDocument, sid: string): AwsPolicyDo
 }
 
 describe('convergeServerlessRoles', () => {
-  it('writes nothing when both live roles match their definitions', async () => {
+  it('writes nothing when every live role matches its definition', async () => {
     const live = liveAccount();
     const results = await convergeServerlessRoles(INPUT, { iamClientFactory: live.factory });
     expect(results).toEqual([
@@ -132,6 +132,13 @@ describe('convergeServerlessRoles', () => {
       },
       {
         roleName: 'mh-shared-exec',
+        trust: 'unchanged',
+        policy: 'unchanged',
+        trustDiff: [],
+        policyDiff: [],
+      },
+      {
+        roleName: 'mh-oneoff-exec',
         trust: 'unchanged',
         policy: 'unchanged',
         trustDiff: [],
@@ -262,6 +269,19 @@ describe('convergeServerlessRoles', () => {
     });
     expect(results[0]).toMatchObject({ trust: 'unchanged', policy: 'unchanged' });
     expect(live.writes).toEqual([]);
+  });
+
+  it('admits the push principal it is given to the deploy role (MOTIR-13493)', async () => {
+    const live = liveAccount();
+    const push = 'arn:aws:iam::576360162297:role/push';
+    const [deploy] = await convergeServerlessRoles(
+      { ...INPUT, pushPrincipalArn: push },
+      { iamClientFactory: live.factory },
+    );
+    expect(live.writes).toEqual([
+      { command: 'UpdateAssumeRolePolicy', role: 'motir-hosting-serverless-deploy' },
+    ]);
+    expect(deploy).toMatchObject({ trust: 'changed', policy: 'unchanged' });
   });
 
   it('refuses a missing role and never creates it', async () => {

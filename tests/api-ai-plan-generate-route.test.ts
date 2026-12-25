@@ -60,6 +60,8 @@ vi.mock('@/lib/services/projectAccessService', () => ({
     assertPermission: vi.fn(),
     assertCanBrowse: vi.fn(),
     assertCanEdit: vi.fn(),
+    // The fixtures create a project through the real service (MOTIR-13485).
+    assertCanCreateProject: vi.fn(),
   },
 }));
 

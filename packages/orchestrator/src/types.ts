@@ -10,7 +10,7 @@
  * keeps the COUNTERS, which need repositories and a transaction and could not
  * come here; it takes the union from the package instead.
  *
- * All three members are declared before two of them ship, and that is
+ * The first members were declared before they shipped, and that is
  * deliberate: the seam has to exist before the workload does, or the workload
  * lands and the ceiling silently does not see it — exactly how the runner-only
  * ceiling stopped being a bound. The totality guard is the
@@ -28,7 +28,12 @@ export type FleetWorkloadKind =
    * Its machines live in per-organisation instance apps, never the fleet app,
    * so the fleet reaper never sees one — the tag below names it in the console.
    */
-  | 'agent_instance';
+  | 'agent_instance'
+  /**
+   * MOTIR-13493: the ONE container that builds a directly built app's release image
+   * and pushes it. Slot-backed like `hosted_agent`; it lives for minutes.
+   */
+  | 'direct_build_image';
 
 // The CONTAINER-ORCHESTRATOR PORT (Story MOTIR-1916 · MOTIR-1921) —
 // `docs/decisions/ci-runner-fleet.md` §4 and §5, transcribed into the codebase

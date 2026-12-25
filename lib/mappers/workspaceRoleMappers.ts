@@ -1,6 +1,7 @@
 import type { WorkspaceRole } from '@/generated/prisma/client';
 import { isEnforced, sortByCatalogOrder, type PermissionKey } from '@/lib/permissions/catalog';
 import { ROLE_GATED_PERMISSIONS, WORKSPACE_ROLE_PERMISSIONS } from '@/lib/permissions/builtinRoles';
+import { grantablePermissionKeys } from '@/lib/permissions/grantable';
 import { toPermissionDomainDTOs } from '@/lib/mappers/permissionMappers';
 import { WORKSPACE_ROLES } from '@/lib/workspaces/roles';
 import type {
@@ -37,7 +38,7 @@ export function toWorkspaceRoleDTO(
   row: { id: string; name: string; permissions: string[] },
   holderCount: number,
 ): WorkspaceRoleDTO {
-  const keep = offered();
+  const keep: ReadonlySet<string> = grantablePermissionKeys();
   return {
     id: row.id,
     name: row.name,

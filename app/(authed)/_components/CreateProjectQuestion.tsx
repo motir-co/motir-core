@@ -4,12 +4,15 @@ import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Modal } from '@/components/ui/Modal';
 import { Textarea } from '@/components/ui/Textarea';
+import { ChoicesUnread } from '@/components/onboarding/ChoicesUnread';
 import {
   OnboardingChoiceTreatment,
   type ChoiceKind,
   type ChoiceRefusal,
 } from '@/components/onboarding/OnboardingChoiceTreatment';
+import { CreateProjectNotAllowed } from '@/components/projects/CreateProjectNotAllowed';
 import { recommendChoice } from '@/lib/onboarding/recommendChoice';
+import type { CreateProjectOffer } from '@/lib/projects/createProjectOffer';
 import { recordCreateProjectChoiceAction } from '../_project-actions';
 
 // The create-project question (Story MOTIR-8360 / MOTIR-13109, designed by MOTIR-9818 in
@@ -23,6 +26,9 @@ import { recordCreateProjectChoiceAction } from '../_project-actions';
 export interface CreateProjectQuestionProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** False: every way through this question ends in a new project, so all of them give way
+   *  to who can create one. Null: that could not be read. */
+  canCreateProject: CreateProjectOffer;
   /** The idea the question reopens with after a refused build. */
   initialIdea?: string;
   /** The refusal the question reopens with, shown beside Build it directly. */
@@ -40,15 +46,18 @@ function safeRecommendation(idea: string): ChoiceKind | null {
 }
 
 function QuestionBody({
+  canCreateProject,
   initialIdea,
   refusal,
   onSkip,
 }: {
+  canCreateProject: CreateProjectOffer;
   initialIdea: string;
   refusal: ChoiceRefusal | null;
   onSkip?: () => void;
 }) {
   const t = useTranslations('onboarding.createProjectQuestion');
+  const shell = useTranslations('shell.project');
   const [idea, setIdea] = useState(initialIdea);
   const recommendation = useMemo(() => safeRecommendation(idea), [idea]);
   const hasText = idea.trim().length > 0;
@@ -56,6 +65,9 @@ function QuestionBody({
   async function onPick(choice: ChoiceKind) {
     return recordCreateProjectChoiceAction(idea, choice);
   }
+
+  if (canCreateProject === null) return <ChoicesUnread />;
+  if (!canCreateProject) return <CreateProjectNotAllowed message={shell('whoCanCreate')} />;
 
   return (
     <>
@@ -67,6 +79,7 @@ function QuestionBody({
         autoFocus
       />
       <OnboardingChoiceTreatment
+        canBuild
         recommendation={hasText ? recommendation : null}
         blocked={refusal}
         onPick={onPick}
@@ -94,6 +107,7 @@ function QuestionBody({
 export function CreateProjectQuestion({
   open,
   onOpenChange,
+  canCreateProject,
   initialIdea = '',
   refusal = null,
   onSkip,
@@ -104,7 +118,12 @@ export function CreateProjectQuestion({
       {/* Mounted only while open (Radix unmounts the content), so each opening starts
           from `initialIdea` without a reset effect. */}
       <Modal.Body className="gap-4">
-        <QuestionBody initialIdea={initialIdea} refusal={refusal} onSkip={onSkip} />
+        <QuestionBody
+          canCreateProject={canCreateProject}
+          initialIdea={initialIdea}
+          refusal={refusal}
+          onSkip={onSkip}
+        />
       </Modal.Body>
     </Modal>
   );

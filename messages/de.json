@@ -486,7 +486,8 @@
       "repository": "Repositorys",
       "integration": "Integrationen",
       "import": "Import",
-      "ai": "KI-Planung"
+      "ai": "KI-Planung",
+      "app": "Direkt gebaute Apps"
     },
     "project_administer": {
       "label": "Projekt verwalten",
@@ -495,6 +496,10 @@
     "project_browse": {
       "label": "Projekt anzeigen",
       "description": "Das Projekt öffnen und seine Arbeitselemente, Boards, Backlog und Berichte lesen."
+    },
+    "project_create": {
+      "label": "Projekte erstellen",
+      "description": "Ein Projekt im Workspace erstellen. Nur ein Manager kann diese Berechtigung haben."
     },
     "work_item_edit": {
       "label": "Arbeitselemente bearbeiten",
@@ -659,6 +664,10 @@
     "ai_decide_plan": {
       "label": "KI-Pläne genehmigen oder ablehnen",
       "description": "Die Vorschläge eines Plans in echte Arbeitselemente umwandeln oder den Plan beenden, ohne welche zu erstellen."
+    },
+    "app_deploy": {
+      "label": "Apps online stellen",
+      "description": "Eine direkt gebaute App oder eine fertige Änderung daran auf motir.site online stellen."
     },
     "lesson_view": {
       "label": "Lektionsbibliothek anzeigen",
@@ -1312,7 +1321,8 @@
       "nameLabel": "Projektname",
       "namePlaceholder": "Mobile App",
       "identifierLabel": "Kennung",
-      "identifierHelper": "3–5 Großbuchstaben. Arbeitselemente erhalten die Schlüssel {preview}-1, {preview}-2, …"
+      "identifierHelper": "3–5 Großbuchstaben. Arbeitselemente erhalten die Schlüssel {preview}-1, {preview}-2, …",
+      "whoCanCreate": "Nur ein Manager des Workspace kann ein Projekt erstellen. Wenden Sie sich an einen Manager des Workspace."
     },
     "workspaceSwitcher": {
       "created": "Arbeitsbereich erstellt",
@@ -4824,7 +4834,8 @@
         "rollbackUnnamed": "Durch Rollback wiederhergestellt",
         "ref": "Deployment von {ref} · {name}",
         "refUnnamed": "Deployment von {ref}",
-        "idlePolicy": "Erneutes Deployment · Leerlaufverhalten geändert"
+        "idlePolicy": "Erneutes Deployment · Leerlaufverhalten geändert",
+        "directBuild": "Von Motir gebaut"
       },
       "address": {
         "newTab": "(öffnet in einem neuen Tab)",
@@ -8262,7 +8273,8 @@
           "heading": "Sie haben das Limit für „Direkt bauen“ erreicht",
           "body": "Sie haben bereits so viele aktive Apps, wie „Direkt bauen“ erlaubt. „Plan erstellen“ können Sie weiterhin wählen."
         }
-      }
+      },
+      "unread": "Ihre Auswahl konnte nicht geladen werden"
     },
     "createProjectQuestion": {
       "prompt": "Was möchten Sie bauen?",
@@ -19977,7 +19989,6 @@
     "progress": {
       "starting": "Ihre App wird gestartet…",
       "current": "Aktuelle Phase",
-      "completed": "Ihre App ist bereit.",
       "openApp": "App öffnen",
       "elapsedLabel": "Verstrichene Zeit",
       "stagesLabel": "Bauphasen",
@@ -20021,6 +20032,33 @@
     "readError": {
       "title": "Diese Seite konnte nicht geladen werden",
       "body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.",
+      "retry": "Erneut versuchen"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "Der Code der App konnte nicht für den Betrieb verpackt werden.",
+        "releaseFailed": "Die neue Version konnte nicht gestartet werden.",
+        "releaseInProgress": "Eine andere Version dieser App ging bereits online.",
+        "unknown": "Auf der Seite von Motir ist etwas schiefgelaufen."
+      },
+      "trail": "Projekt · Build",
+      "stage": "Auf motir.site bereitstellen",
+      "ready": "Bereit",
+      "idea": "„{idea}“",
+      "heading": {
+        "goingOnline": "Ihre App wird online gestellt",
+        "online": "Ihre App ist bereit",
+        "failed": "Ihre App konnte nicht online gehen"
+      },
+      "preview": {
+        "expected": "Die Vorschau erscheint hier, sobald Ihre App online ist. Sie müssen nichts tun.",
+        "notOnline": "Es gibt keine Vorschau, weil die App noch nicht online ist."
+      },
+      "previousVersion": "Ihre laufende App zeigt weiterhin ihre vorherige Version.",
+      "tryAgain": "Erneut versuchen",
+      "whoCan": "Nur wer bereitstellen darf, kann es erneut versuchen. Wenden Sie sich an einen Manager des Workspace.",
+      "refused": "Sie dürfen diese App nicht online stellen. Wenden Sie sich an einen Manager des Workspace.",
+      "actionFailed": "Das hat nicht geklappt. Nichts wurde geändert.",
       "retry": "Erneut versuchen"
     }
   },

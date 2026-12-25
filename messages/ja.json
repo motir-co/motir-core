@@ -486,7 +486,8 @@
       "repository": "リポジトリ",
       "integration": "連携",
       "import": "インポート",
-      "ai": "AI 計画"
+      "ai": "AI 計画",
+      "app": "直接構築したアプリ"
     },
     "project_administer": {
       "label": "プロジェクトの管理",
@@ -495,6 +496,10 @@
     "project_browse": {
       "label": "プロジェクトの閲覧",
       "description": "プロジェクトを開き、作業項目、ボード、バックログ、レポートを閲覧します。"
+    },
+    "project_create": {
+      "label": "プロジェクトの作成",
+      "description": "ワークスペースにプロジェクトを作成します。この権限を持てるのはマネージャーだけです。"
     },
     "work_item_edit": {
       "label": "作業項目の編集",
@@ -659,6 +664,10 @@
     "ai_decide_plan": {
       "label": "AI 計画の承認・却下",
       "description": "計画の提案を実際の作業項目にするか、何も作成せずに計画を終了します。"
+    },
+    "app_deploy": {
+      "label": "アプリの公開",
+      "description": "直接構築したアプリ、またはそのアプリの完成した変更を motir.site に公開します。"
     },
     "lesson_view": {
       "label": "レッスンライブラリの閲覧",
@@ -1312,7 +1321,8 @@
       "nameLabel": "プロジェクト名",
       "namePlaceholder": "モバイルアプリ",
       "identifierLabel": "識別子",
-      "identifierHelper": "大文字 3〜5 文字。作業項目のキーは {preview}-1、{preview}-2、… になります"
+      "identifierHelper": "大文字 3〜5 文字。作業項目のキーは {preview}-1、{preview}-2、… になります",
+      "whoCanCreate": "プロジェクトを作成できるのは、ワークスペースのマネージャーだけです。ワークスペースのマネージャーに依頼してください。"
     },
     "workspaceSwitcher": {
       "created": "ワークスペースを作成しました",
@@ -4824,7 +4834,8 @@
         "rollbackUnnamed": "ロールバックで復元",
         "ref": "{ref} のデプロイ · {name}",
         "refUnnamed": "{ref} のデプロイ",
-        "idlePolicy": "再デプロイ · アイドル時の動作の変更"
+        "idlePolicy": "再デプロイ · アイドル時の動作の変更",
+        "directBuild": "Motirによる構築"
       },
       "address": {
         "newTab": "(新しいタブで開きます)",
@@ -8259,7 +8270,8 @@
           "heading": "「直接構築する」の上限に達しました",
           "body": "公開中のアプリの数が「直接構築する」の上限に達しています。「計画を作る」は引き続き選べます。"
         }
-      }
+      },
+      "unread": "選択肢を読み込めませんでした"
     },
     "createProjectQuestion": {
       "prompt": "何を作りたいですか？",
@@ -19974,7 +19986,6 @@
     "progress": {
       "starting": "アプリを起動しています…",
       "current": "現在の段階",
-      "completed": "アプリの準備ができました。",
       "openApp": "アプリを開く",
       "elapsedLabel": "経過時間",
       "stagesLabel": "構築の段階",
@@ -20018,6 +20029,33 @@
     "readError": {
       "title": "このページを読み込めませんでした",
       "body": "何も変更されていません。しばらくしてからもう一度お試しください。",
+      "retry": "再試行"
+    },
+    "deploy": {
+      "reason": {
+        "imageBuildFailed": "アプリのコードを実行できる形にまとめられませんでした。",
+        "releaseFailed": "新しいバージョンを起動できませんでした。",
+        "releaseInProgress": "このアプリの別のバージョンがすでに公開処理中でした。",
+        "unknown": "Motir側で問題が発生しました。"
+      },
+      "trail": "プロジェクト · 構築",
+      "stage": "motir.site にデプロイ",
+      "ready": "準備完了",
+      "idea": "「{idea}」",
+      "heading": {
+        "goingOnline": "アプリを公開しています",
+        "online": "アプリの準備ができました",
+        "failed": "アプリを公開できませんでした"
+      },
+      "preview": {
+        "expected": "アプリが公開されると、ここにプレビューが表示されます。操作は必要ありません。",
+        "notOnline": "アプリがまだ公開されていないため、プレビューはありません。"
+      },
+      "previousVersion": "実行中のアプリは、引き続き以前のバージョンを表示しています。",
+      "tryAgain": "再試行",
+      "whoCan": "もう一度試せるのは、デプロイできる人だけです。ワークスペースのマネージャーに依頼してください。",
+      "refused": "このアプリを公開する権限がありません。ワークスペースのマネージャーに依頼してください。",
+      "actionFailed": "処理できませんでした。何も変更されていません。",
       "retry": "再試行"
     }
   },

@@ -64,6 +64,9 @@ export interface ConvergeServerlessRolesInput {
   readonly credentials: AwsCredentialIdentity;
   /** Read and report only; write nothing. */
   readonly dryRun?: boolean;
+  /** The configured push principal the deploy role's trust also admits; absent
+   *  adds none (`ServerlessRoleDefinitionOptions`). */
+  readonly pushPrincipalArn?: string | null;
 }
 
 export interface ConvergeServerlessRolesDeps {
@@ -314,7 +317,7 @@ export async function convergeServerlessRoles(
   input: ConvergeServerlessRolesInput,
   deps: ConvergeServerlessRolesDeps = {},
 ): Promise<ServerlessRoleConvergence[]> {
-  const roles = serverlessRoleDefinitions(input);
+  const roles = serverlessRoleDefinitions(input, { pushPrincipalArn: input.pushPrincipalArn });
   const factory = deps.iamClientFactory ?? defaultServerlessIamClientFactory;
   const reader = roleReader(factory({ region: IAM_REGION, credentials: input.credentials }));
   const results: ServerlessRoleConvergence[] = [];

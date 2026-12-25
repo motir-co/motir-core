@@ -52,6 +52,8 @@ const MANAGER: readonly PermissionKey[] = [
   'ai:decide_plan',
   'ai:plan',
   'ai:view_plan',
+  // MOTIR-13483 — putting a directly built app online, and creating a project.
+  'app:deploy',
   'approval:decide_any',
   'approval:view_any',
   'attachment:create',
@@ -78,6 +80,7 @@ const MANAGER: readonly PermissionKey[] = [
   'plan:view_any',
   'project:administer',
   'project:browse',
+  'project:create',
   'project:manage_access',
   'report:view',
   'repository:manage',

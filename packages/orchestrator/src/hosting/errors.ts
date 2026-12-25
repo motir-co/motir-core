@@ -122,6 +122,34 @@ export class ReleaseCommandUnsupportedError extends Error {
   }
 }
 
+/** The image a one-off command was asked to run is not in the target's own
+ *  registry under its own repository root (MOTIR-13496): refused before any
+ *  provider call. The reference itself is not carried. */
+export class ReleaseCommandImageRefusedError extends Error {
+  readonly code = 'HOSTING_RELEASE_COMMAND_IMAGE_REFUSED' as const;
+  constructor(readonly target: string) {
+    super(`The ${target} target does not run a one-off command of an image it does not hold.`);
+    this.name = 'ReleaseCommandImageRefusedError';
+  }
+}
+
+/** Why a one-off command never ran: the account has no network to run it on, or
+ *  its task stopped before the command could exit. */
+export type ReleaseCommandNotStartedReason = 'network_unavailable' | 'never_started';
+
+/** A one-off command that never ran has no exit code to report (MOTIR-13496), so
+ *  it is thrown rather than answered as one. */
+export class ReleaseCommandNotStartedError extends Error {
+  readonly code = 'HOSTING_RELEASE_COMMAND_NOT_STARTED' as const;
+  constructor(
+    readonly target: string,
+    readonly reason: ReleaseCommandNotStartedReason,
+  ) {
+    super(`The ${target} target could not start the one-off release command: ${reason}.`);
+    this.name = 'ReleaseCommandNotStartedError';
+  }
+}
+
 /** A serverless IAM role the converge expects does not exist in the account
  *  (MOTIR-11921). The converge never creates a role, it only converges one. */
 export class ServerlessRoleMissingError extends Error {

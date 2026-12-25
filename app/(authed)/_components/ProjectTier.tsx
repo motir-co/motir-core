@@ -1,6 +1,7 @@
 'use client';
 
 import type { ProjectDTO } from '@/lib/dto/projects';
+import type { CreateProjectOffer } from '@/lib/projects/createProjectOffer';
 import { ProjectSwitcher } from './ProjectSwitcher';
 
 // The PROJECT tier of the shell's context path — the last crumb of
@@ -46,9 +47,9 @@ export interface ProjectTierProps {
   /** Whether the AI planning backend is configured — forwarded to the
    * ProjectSwitcher's "Plan a new project with AI" door gate. */
   aiConfigured?: boolean;
-  /** Whether the switcher offers "Create project" while there is no active
-   * project (MOTIR-6548). */
-  canCreateProject?: boolean;
+  /** Whether the switcher offers a way to create a project, with or without an
+   * active one (MOTIR-13490). */
+  canCreateProject?: CreateProjectOffer;
   /** The active workspace's name, for the empty switcher's sentence. */
   workspaceName?: string;
 }
@@ -66,7 +67,7 @@ export function ProjectTier({
       activeProjectId={activeProject?.id ?? null}
       activeProject={activeProject}
       aiConfigured={aiConfigured}
-      canCreateProject={activeProject ? true : canCreateProject}
+      canCreateProject={canCreateProject}
       workspaceName={workspaceName}
     />
   );

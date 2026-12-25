@@ -53,7 +53,7 @@ export function releaseStateLabel(state: HostedReleaseState): ReleaseStateLabel 
 }
 
 /** Which trigger glyph a release carries. */
-export type ReleaseTriggerKind = 'merge' | 'redeploy' | 'rollback' | 'ref';
+export type ReleaseTriggerKind = 'merge' | 'redeploy' | 'rollback' | 'ref' | 'direct_build';
 
 export interface ReleaseTriggerLabel {
   kind: ReleaseTriggerKind;
@@ -63,6 +63,7 @@ export interface ReleaseTriggerLabel {
     | 'trigger.mergeDefault'
     | 'trigger.redeploy'
     | 'trigger.idlePolicy'
+    | 'trigger.directBuild'
     | 'trigger.rollback'
     | 'trigger.rollbackUnnamed'
     | 'trigger.ref'
@@ -105,6 +106,8 @@ export function releaseTriggerLabel(
       return { kind: 'redeploy', labelKey: 'trigger.redeploy', values: {} };
     case 'idle_policy':
       return { kind: 'redeploy', labelKey: 'trigger.idlePolicy', values: {} };
+    case 'direct_build':
+      return { kind: 'direct_build', labelKey: 'trigger.directBuild', values: {} };
     case 'rollback':
       return { kind: 'rollback', labelKey: 'trigger.rollbackUnnamed', values: {} };
     case 'ref':

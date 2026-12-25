@@ -62,6 +62,7 @@ import { db } from '@/lib/db';
 import { PENDING_IDEA_COOKIE } from '@/lib/onboarding/pendingIdea';
 import { recommendChoice } from '@/lib/onboarding/recommendChoice';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
+import { projectsService } from '@/lib/services/projectsService';
 import OnboardingEntrancePage from '@/app/(onboarding)/onboarding/page';
 import { recordChoiceAction } from '@/app/(onboarding)/onboarding/actions';
 import {
@@ -76,6 +77,7 @@ import {
 } from '@/lib/projectRepos/vocabulary';
 import enMessages from '@/messages/en.json';
 import { OnboardingChoiceKind } from '@/generated/prisma/client';
+import { createTestUser } from '../fixtures/userFixtures';
 import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
@@ -156,6 +158,23 @@ describe('the entrance page', () => {
       blocked: null,
     });
     expect(await rowCount()).toBe(0);
+  });
+
+  it('says whether the reader may create a project, and neither when that cannot be read', async () => {
+    const f = await actAs();
+    expect((await renderPage()).canCreateProject).toBe(true);
+
+    const member = await createTestUser();
+    await adminDb.workspaceMembership.create({
+      data: { userId: member.id, workspaceId: f.workspaceId, workspaceRole: 'member' },
+    });
+    acting.userId = member.id;
+    expect((await renderPage()).canCreateProject).toBe(false);
+
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(projectsService, 'canOfferCreateProject').mockRejectedValueOnce(new Error('down'));
+    expect((await renderPage()).canCreateProject).toBeNull();
+    errors.mockRestore();
   });
 
   it('reads the refusal of the blocked record, exactly as written', async () => {

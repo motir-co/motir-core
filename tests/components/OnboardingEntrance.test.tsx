@@ -50,7 +50,9 @@ function ideaBox(): HTMLTextAreaElement {
 
 describe('OnboardingEntrance', () => {
   it('renders the default panel: the hero, the idea box + Start, and the import row', () => {
-    const { container } = renderWithIntl(<OnboardingEntrance carriedIdea={null} />);
+    const { container } = renderWithIntl(
+      <OnboardingEntrance canCreateProject carriedIdea={null} />,
+    );
 
     const h1 = screen.getByRole('heading', { level: 1, name: 'Vibe the project' });
     const hero = container.querySelector('section[data-onboarding-hero]')!;
@@ -113,7 +115,9 @@ describe('OnboardingEntrance', () => {
   });
 
   it('draws no eyebrow chip, no "OR" divider and no centred column (MOTIR-8250 F1/F2)', () => {
-    const { container } = renderWithIntl(<OnboardingEntrance carriedIdea={null} />);
+    const { container } = renderWithIntl(
+      <OnboardingEntrance canCreateProject carriedIdea={null} />,
+    );
     expect(screen.queryByText('Welcome to Motir')).toBeNull();
     expect(screen.queryByText('Build with AI')).toBeNull();
     expect(screen.queryByText('OR')).toBeNull();
@@ -122,7 +126,9 @@ describe('OnboardingEntrance', () => {
   });
 
   it('heads the page with the onboarding brand bar: the real lockup, then the language control', () => {
-    const { container } = renderWithIntl(<OnboardingEntrance carriedIdea={null} />);
+    const { container } = renderWithIntl(
+      <OnboardingEntrance canCreateProject carriedIdea={null} />,
+    );
     const bar = container.querySelector('header[data-onboarding-brand-bar]')!;
     expect(bar).not.toBeNull();
     const home = screen.getByRole('link', { name: 'Motir' });
@@ -136,12 +142,12 @@ describe('OnboardingEntrance', () => {
   });
 
   it('focuses the idea box on mount', () => {
-    renderWithIntl(<OnboardingEntrance carriedIdea={null} />);
+    renderWithIntl(<OnboardingEntrance canCreateProject carriedIdea={null} />);
     expect(document.activeElement).toBe(ideaBox());
   });
 
   it('draws no highlight ring on the idea card; its focus cue is the stronger border (MOTIR-8935)', () => {
-    renderWithIntl(<OnboardingEntrance carriedIdea={null} />);
+    renderWithIntl(<OnboardingEntrance canCreateProject carriedIdea={null} />);
     const classes = ideaBox().closest('form')!.className.split(/\s+/);
     expect(classes.filter((c) => c.includes('ring'))).toEqual([]);
     expect(classes.filter((c) => c.startsWith('focus-within:'))).toEqual([]);
@@ -152,7 +158,7 @@ describe('OnboardingEntrance', () => {
   });
 
   it('⌘/Ctrl + Enter submits the idea to startPlanningAction; a bare Enter does not', async () => {
-    renderWithIntl(<OnboardingEntrance carriedIdea={null} />);
+    renderWithIntl(<OnboardingEntrance canCreateProject carriedIdea={null} />);
     const box = ideaBox();
     fireEvent.change(box, { target: { value: 'A booking app for a hair salon.' } });
 
@@ -176,7 +182,7 @@ describe('OnboardingEntrance', () => {
 
   it('renders the carried-over panel: the choice step, NO idea box, NO import row', () => {
     const idea = 'A leave-tracking app for a 20-person startup.';
-    renderWithIntl(<OnboardingEntrance carriedIdea={idea} />);
+    renderWithIntl(<OnboardingEntrance canCreateProject carriedIdea={idea} />);
 
     screen.getByRole('heading', { level: 1, name: 'Ready when you are' });
     screen.getByText('Carried over from your idea');
@@ -202,6 +208,7 @@ describe('OnboardingEntrance', () => {
   it('hands the recommendation and the refusal to the choice step', () => {
     renderWithIntl(
       <OnboardingEntrance
+        canCreateProject
         carriedIdea="A booking page for my dog-walking business"
         recommendation="build_directly"
         blocked={{ code: 'no_credit', message: 'Add credit to continue.' }}

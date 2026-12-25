@@ -73,8 +73,9 @@ function pollJob(
   return stop;
 }
 
-/** With no job named yet, read the server render again on the same cadence. */
-function useServerPoll(enabled: boolean): void {
+/** Read the server render again on the same cadence: with no job named yet, and while the
+ *  finished build's deploy is going online. */
+export function useServerPoll(enabled: boolean): void {
   const { pending, retry } = useServerRetry();
   const latest = useRef({ pending, retry });
   useEffect(() => {

@@ -34,6 +34,7 @@ import type {
   PreviewStartRequestedData,
 } from '@/lib/services/previewLifecycleService';
 import type { MergeReleaseRequestedData } from '@/lib/services/productionMergeReleaseService';
+import type { DirectDeployRequestedData } from '@/lib/services/directBuildDeployTriggerService';
 import type { ReleaseStatusRequestedData } from '@/lib/services/releaseDeploymentStatusService';
 import type { TenantHandoverAdvanceData } from '@/lib/services/tenantAccountHandoverService';
 import type { HostedApplicationExportRequestedData } from '@/lib/services/hostedApplicationExportService';
@@ -1018,6 +1019,10 @@ export interface JobEventDataMap {
    *  MOTIR-9797 · MOTIR-10031): release that commit, or record the failed
    *  build. Emitted by the `workflow_run` webhook; carries no value. */
   'hosting/merge-release.requested': MergeReleaseRequestedData;
+  /** A deploy of a directly built app started going online (Story MOTIR-13272 ·
+   *  MOTIR-13488): carry it there, or record why not. Emitted by
+   *  `directBuildDeployTriggerService` in the transaction that moved it; ids only. */
+  'hosting/direct-deploy.requested': DirectDeployRequestedData;
   /** A production release was created or changed state (Story MOTIR-9797 ·
    *  MOTIR-10033): post its GitHub deployment status. Emitted by
    *  `hostedApplicationService` after the change commits; ids only. */

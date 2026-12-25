@@ -123,6 +123,10 @@ const DELIBERATELY_UNARMED: Record<string, { verdict: Verdict; why: string }> = 
     verdict: 'guc-less-arm',
     why: HOSTNAME_RESERVATION_WHY,
   },
+  // `claim`'s own body with no acting member (MOTIR-13495): a direct build's
+  // workspace takes a name, and a name still on hold is passed over.
+  'workspace-service::lib/services/publicSubdomainService.ts#claimAutomatically :: publicHostnameReservation':
+    { verdict: 'guc-less-arm', why: HOSTNAME_RESERVATION_WHY },
   'workspace-user::lib/services/publicSubdomainService.ts#rename :: publicHostnameReservation': {
     verdict: 'guc-less-arm',
     why: HOSTNAME_RESERVATION_WHY,

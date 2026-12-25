@@ -1,5 +1,5 @@
-import { canEnter, hasPermission } from '@/lib/permissions/resolve';
-import type { ProjectPermissionInputs } from '@/lib/permissions/resolve';
+import { canEnter, hasPermission, hasWorkspacePermission } from '@/lib/permissions/resolve';
+import type { ProjectPermissionInputs, WorkspacePermissionInputs } from '@/lib/permissions/resolve';
 
 /**
  * Whether the actor may ENTER the project (Story MOTIR-6169 · MOTIR-6543) — the
@@ -44,6 +44,9 @@ export { canEnter };
  * the call sites import.
  */
 export type ProjectAccessInputs = ProjectPermissionInputs;
+
+/** The resolved facts a WORKSPACE question is decided over (MOTIR-13483). */
+export type WorkspaceAccessInputs = WorkspacePermissionInputs;
 
 /**
  * Whether the actor may BROWSE (view) the project — its read paths (the project
@@ -263,4 +266,20 @@ export function canManageLessons(i: ProjectAccessInputs): boolean {
  */
 export function canReinforceLessons(i: ProjectAccessInputs): boolean {
   return hasPermission(i, 'lesson:reinforce');
+}
+
+/**
+ * Whether the actor may CREATE a project in the workspace (MOTIR-13483). Held by a
+ * Manager only — no custom role can be given it.
+ */
+export function canCreateProject(i: WorkspaceAccessInputs): boolean {
+  return hasWorkspacePermission(i, 'project:create');
+}
+
+/**
+ * Whether the actor may put a directly built app, or a change to one, ONLINE in
+ * the workspace (MOTIR-13483). Held by a Manager and by a custom role that lists it.
+ */
+export function canDeployApp(i: WorkspaceAccessInputs): boolean {
+  return hasWorkspacePermission(i, 'app:deploy');
 }

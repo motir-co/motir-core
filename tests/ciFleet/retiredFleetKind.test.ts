@@ -41,6 +41,8 @@ const SQL = readFileSync(MIGRATION, 'utf8');
 
 const T = (minutes: number) => new Date(Date.UTC(2026, 10, 1, 12, minutes));
 const LATER = new Date(Date.UTC(2027, 0, 1));
+// An app image build (MOTIR-13493) runs on the process-wide fleet only: it has no
+// account pool, so no account, quota or growth row ever names it.
 const KINDS = ['ci_runner', 'hosted_agent', 'agent_instance'] as const;
 
 /** Run the migration file as one script on one connection, as the table owner. */
@@ -347,7 +349,7 @@ describe('the retired fleet kind migration (MOTIR-12041)', () => {
       await expect(quotaRequest(row.id, kind)).resolves.toMatchObject({ fleetKind: kind });
       await expect(growthEvent(kind, row.id)).resolves.toMatchObject({ fleetKind: kind });
     }
-    expect([...FLEET_WORKLOAD_KINDS].sort()).toEqual([...KINDS].sort());
+    expect([...FLEET_WORKLOAD_KINDS].sort()).toEqual([...KINDS, 'direct_build_image'].sort());
   });
 
   it('a second run on the migrated database changes nothing and raises no error', async () => {

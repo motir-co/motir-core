@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/Button';
+import type { CreateProjectOffer } from '@/lib/projects/createProjectOffer';
 import { cn } from '@/lib/utils/cn';
 import { startPlanningAction } from '@/app/(onboarding)/onboarding/actions';
 import { AuthLanguageControl } from '@/components/i18n/AuthLanguageControl';
@@ -57,12 +58,15 @@ export interface OnboardingEntranceProps {
   recommendation?: 'build_directly' | 'plan' | null;
   /** The build path's refusal, shown beside Build it directly. */
   blocked?: { code: string; message: string } | null;
+  /** Whether Build it directly, which creates a project, is offered; null when unread. */
+  canCreateProject: CreateProjectOffer;
 }
 
 export function OnboardingEntrance({
   carriedIdea,
   recommendation = null,
   blocked = null,
+  canCreateProject,
 }: OnboardingEntranceProps) {
   const t = useTranslations('onboarding.entrance');
   const formRef = useRef<HTMLFormElement>(null);
@@ -103,6 +107,7 @@ export function OnboardingEntrance({
               ideaText={carriedIdea}
               recommendation={recommendation}
               blocked={blocked}
+              canCreateProject={canCreateProject}
             />
           ) : (
             /* PRIMARY — the idea box. A form posting to the server action, so it

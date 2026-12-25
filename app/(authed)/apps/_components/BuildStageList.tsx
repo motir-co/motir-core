@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react';
 import { Check, Pause, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { BuildProgressState, GenerationJobProgressDto } from '@/lib/dto/buildProgress';
 import { GENERATION_STAGES, type GenerationStage } from '@/lib/hosting/generationStageEvents';
+import type { BuildPhase } from './buildPhase';
 
 type StageMark = 'done' | 'inProgress' | 'waiting' | 'failed' | 'stopped';
 
@@ -22,6 +24,15 @@ function markOf(stage: GenerationStage, reading: GenerationJobProgressDto | null
   if (stage === reading.currentStage) return CURRENT_MARK[reading.state];
   return reading.events.some((event) => event.stage === stage) ? 'done' : 'waiting';
 }
+
+/** The deploy is not one of the job's stages, so its row is marked from the page's phase. */
+const DEPLOY_MARK: Record<Exclude<BuildPhase, 'unreadable'>, StageMark> = {
+  building: 'waiting',
+  going_online: 'inProgress',
+  online: 'done',
+  failed: 'failed',
+  not_deployed: 'failed',
+};
 
 const DISC = 'grid size-6 shrink-0 place-items-center rounded-full text-(--el-text-strong)';
 
@@ -64,44 +75,87 @@ function StageMarker({ mark, label }: { mark: StageMark; label: string }) {
   }
 }
 
-/** The five stages in the order a build reaches them, marked from the stored events. */
-export function BuildStageList({ reading }: { reading: GenerationJobProgressDto | null }) {
+/** One stage: its marker over the line to the next one, its label, and what stands under it. */
+function StageRow({
+  id,
+  label,
+  mark,
+  current,
+  last = false,
+  children,
+}: {
+  id: string;
+  label: string;
+  mark: StageMark;
+  current: boolean;
+  last?: boolean;
+  children?: ReactNode;
+}) {
   const t = useTranslations('apps.progress');
-  const lastIndex = GENERATION_STAGES.length - 1;
+  return (
+    <li
+      data-stage={id}
+      data-mark={mark}
+      aria-current={current ? 'step' : undefined}
+      className="flex gap-3"
+    >
+      <div className="flex flex-col items-center">
+        <StageMarker mark={mark} label={t(`marker.${mark}`)} />
+        {last ? null : <span aria-hidden className="my-1 w-px flex-1 bg-(--el-border)" />}
+      </div>
+      <div className={`min-w-0 flex-1 ${last ? '' : 'pb-5'}`}>
+        <p
+          className={`text-sm leading-6 break-words ${
+            mark === 'waiting' ? 'text-(--el-text-secondary)' : 'font-medium text-(--el-text)'
+          }`}
+        >
+          {label}
+        </p>
+        {current && mark === 'inProgress' ? (
+          <p className="text-xs text-(--el-text-secondary)">{t('current')}</p>
+        ) : null}
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/** The job's five stages in the order a build reaches them, marked from the stored events,
+ *  then putting the app online, which nobody presses. */
+export function BuildStageList({
+  reading,
+  phase,
+  address,
+}: {
+  reading: GenerationJobProgressDto | null;
+  phase: Exclude<BuildPhase, 'unreadable'>;
+  /** Where the app runs; shown once the deploy is done. */
+  address: string | null;
+}) {
+  const t = useTranslations('apps.progress');
+  const td = useTranslations('apps.deploy');
   return (
     <ol aria-label={t('stagesLabel')} className="flex flex-col">
-      {GENERATION_STAGES.map((stage, index) => {
-        const mark = markOf(stage, reading);
-        const isCurrent = reading?.currentStage === stage && reading.state !== 'succeeded';
-        return (
-          <li
-            key={stage}
-            data-stage={stage}
-            data-mark={mark}
-            aria-current={isCurrent ? 'step' : undefined}
-            className="flex gap-3"
-          >
-            <div className="flex flex-col items-center">
-              <StageMarker mark={mark} label={t(`marker.${mark}`)} />
-              {index < lastIndex ? (
-                <span aria-hidden className="my-1 w-px flex-1 bg-(--el-border)" />
-              ) : null}
-            </div>
-            <div className={`min-w-0 flex-1 ${index < lastIndex ? 'pb-5' : ''}`}>
-              <p
-                className={`text-sm leading-6 break-words ${
-                  mark === 'waiting' ? 'text-(--el-text-secondary)' : 'font-medium text-(--el-text)'
-                }`}
-              >
-                {t(`stage.${stage}`)}
-              </p>
-              {isCurrent && mark === 'inProgress' ? (
-                <p className="text-xs text-(--el-text-secondary)">{t('current')}</p>
-              ) : null}
-            </div>
-          </li>
-        );
-      })}
+      {GENERATION_STAGES.map((stage) => (
+        <StageRow
+          key={stage}
+          id={stage}
+          label={t(`stage.${stage}`)}
+          mark={markOf(stage, reading)}
+          current={reading?.currentStage === stage && reading.state !== 'succeeded'}
+        />
+      ))}
+      <StageRow
+        id="deploy"
+        label={td('stage')}
+        mark={DEPLOY_MARK[phase]}
+        current={phase === 'going_online'}
+        last
+      >
+        {phase === 'online' && address ? (
+          <p className="font-mono text-xs break-all text-(--el-text-secondary)">{address}</p>
+        ) : null}
+      </StageRow>
     </ol>
   );
 }

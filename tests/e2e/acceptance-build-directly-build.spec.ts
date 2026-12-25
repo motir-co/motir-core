@@ -51,6 +51,8 @@ import {
   giveAppAddress,
   seedBuildPage,
 } from './_helpers/build-page-seed';
+import { deployReaches, giveManifest } from './_helpers/direct-deploy';
+import { resetPreviewHosting } from './_helpers/preview-hosting';
 import { MOTIR_SYSTEM_USER_EMAIL, MOTIR_SYSTEM_USER_NAME } from '@/lib/ai/systemPrincipal';
 import { CONTAINER_REPORTED_STAGES } from '@/lib/generationJob/vocabulary';
 import { builtAppPageHref } from '@/lib/hosting/builtAppPage';
@@ -91,6 +93,7 @@ test.beforeEach(async () => {
   resetGithubFixture();
   resetAppKeysJournal();
   clearAppKeyMintRefusal();
+  resetPreviewHosting('serverless');
 });
 
 test.afterAll(async () => {
@@ -202,12 +205,15 @@ async function exitAndSettle(jobId: string, status: string) {
     .toBe(status);
 }
 
-async function succeed(page: Page, jobId: string, useCase = 'internal_tool') {
+/** The build succeeds, and the app goes online by itself. */
+async function succeed(page: Page, { jobId, repositoryId }: Build, useCase = 'internal_tool') {
+  await giveManifest(repositoryId);
   await expect.poll(() => fakeContainerForJob(jobId) !== undefined, { timeout: 60_000 }).toBe(true);
   expect(
     await postSucceededResult(page.request, jobId, { useCase, hasMultipleDestinations: false }),
   ).toBe(200);
   await exitAndSettle(jobId, 'succeeded');
+  await deployReaches(repositoryId, 'online');
 }
 
 async function endShort(
@@ -228,7 +234,11 @@ type Mark = 'done' | 'inProgress' | 'waiting' | 'failed' | 'stopped';
 async function expectStages(page: Page, copy: Copy, at: GenerationStage, mark: Mark) {
   const { stagesLabel, stage: sentence, marker } = copy.apps.progress;
   const rows = main(page).getByRole('list', { name: stagesLabel }).getByRole('listitem');
-  await expect(rows).toHaveCount(GENERATION_STAGES.length);
+  // The deploy is the row after them: it waits until the build has succeeded.
+  await expect(rows).toHaveCount(GENERATION_STAGES.length + 1);
+  await expect(rows.last()).toContainText(copy.apps.deploy.stage);
+  const deployed = at === 'finishing' && mark === 'done' ? 'done' : 'waiting';
+  await expect(rows.last().getByRole('img', { name: marker[deployed] })).toBeVisible();
   const reached = GENERATION_STAGES.indexOf(at);
   for (const [i, stage] of GENERATION_STAGES.entries()) {
     const expected = i < reached ? 'done' : i === reached ? mark : 'waiting';
@@ -246,8 +256,12 @@ async function expectRunningAt(page: Page, copy: Copy, stage: GenerationStage) {
 
 /** Nothing but the progress page's own words, its clock and `extra`. */
 async function expectOnlyProgressWords(page: Page, copy: Copy, extra: string[] = []) {
-  const { progress, stopped } = copy.apps;
+  const { progress, stopped, deploy, appPage } = copy.apps;
   const known = new Set([
+    ...[deploy.trail, deploy.stage, deploy.ready, deploy.heading.online],
+    ...Object.values(deploy.preview),
+    ...[OWN_USE, MULTI].map((idea) => filled(deploy.idea, 'idea', idea)),
+    ...[appPage.addressLabel, appPage.reload, appPage.openInNewTab],
     ...Object.values(progress).flatMap((v) => (typeof v === 'string' ? [v] : Object.values(v))),
     ...Object.values(stopped),
     ...extra,
@@ -267,7 +281,7 @@ async function expectWaysOn(page: Page, copy: Copy, heading: string) {
   for (const name of [copy.apps.stopped.tryAgain, copy.apps.stopped.makePlan]) {
     await expect(main(page).getByRole('button', { name })).toBeEnabled();
   }
-  await expect(main(page).getByText(copy.apps.progress.completed)).toHaveCount(0);
+  await expect(main(page).getByText(copy.apps.deploy.heading.online)).toHaveCount(0);
   await expect(main(page).getByRole('link', { name: copy.apps.progress.openApp })).toHaveCount(0);
 }
 
@@ -411,16 +425,20 @@ test('a person watches their app being built, then opens the running app', async
   });
 
   await chapter('The finished build offers the app', async () => {
-    await succeed(page, build.jobId);
+    await succeed(page, build);
     await expect(
-      main(page).getByRole('heading', { level: 1, name: progress.completed }),
+      main(page).getByRole('heading', { level: 1, name: en.apps.deploy.heading.online }),
     ).toBeVisible();
     await expectStages(page, en, 'finishing', 'done');
-    await expectOnlyProgressWords(page, en);
+    const address = await giveAppAddress(build.repositoryId);
+    app = await AppDocument.at(page.context(), address);
+    // The frame opened before its address was answered here, so ask for the page again.
+    await page.reload();
+    await expectAppShown(page, en, address);
+    await expectOnlyProgressWords(page, en, [address]);
   });
 
   await chapter('Open app shows the running app and nothing else', async () => {
-    app = await AppDocument.at(page.context(), await giveAppAddress(build.repositoryId));
     await main(page).getByRole('link', { name: progress.openApp }).click();
     await page.waitForURL((url) => url.pathname === builtAppPageHref(build.recordId));
     await expectAppShown(page, en, app.address);
@@ -471,7 +489,7 @@ test('a multi-tenant idea built directly behaves the same on both pages', async 
   });
 
   await chapter('The built app’s page is the running app alone', async () => {
-    await succeed(page, build.jobId, 'mvp');
+    await succeed(page, build, 'mvp');
     const app = await AppDocument.at(page.context(), await giveAppAddress(build.repositoryId));
     await main(page).getByRole('link', { name: en.apps.progress.openApp }).click();
     await expectAppShown(page, en, app.address);
@@ -761,7 +779,7 @@ test('in zh both pages read in the catalogue’s words', async ({ page, chapter 
     await main(page).getByRole('button', { name: stopped.tryAgain }).click();
     const build = await newestBuild(account.workspaceId, 2);
     await landedOnBuildPage(page);
-    await succeed(page, build.jobId);
+    await succeed(page, build);
     const app = await AppDocument.at(page.context(), await giveAppAddress(build.repositoryId));
     await main(page).getByRole('link', { name: progress.openApp }).click();
     await expectAppShown(page, zh, app.address);

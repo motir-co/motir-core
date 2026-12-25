@@ -1,7 +1,12 @@
 import type { AwsPolicyDocument } from '../aws/management';
-import { SERVERLESS_ECR_ROOT, SERVERLESS_EXEC_ROLE } from './names';
+import {
+  oneOffExecRoleArn,
+  SERVERLESS_ECR_ROOT,
+  SERVERLESS_EXEC_ROLE,
+  SERVERLESS_ONEOFF_EXEC_ROLE,
+} from './names';
 
-// THE SERVERLESS ACCOUNT'S TWO IAM ROLES, AS CODE (MOTIR-11921). Both were
+// THE SERVERLESS ACCOUNT'S IAM ROLES, AS CODE (MOTIR-11921). The first two were
 // created by hand under MOTIR-9970 and lived only in AWS, so the first live run
 // of the deploy check found four gaps in the deploy role one deploy at a time
 // (MOTIR-11829, MOTIR-11847, MOTIR-11920 and the function-URL invoke). This
@@ -10,18 +15,24 @@ import { SERVERLESS_ECR_ROOT, SERVERLESS_EXEC_ROLE } from './names';
 //   - `motir-hosting-serverless-deploy`, the scoped role every call of
 //     `./client` and `./registry` is made under and `./sign` signs function-URL
 //     requests with. It may only touch `mh-*` functions, secrets and log groups
-//     and `mh/*` repositories, and may pass only `mh-shared-exec`.
+//     and `mh/*` repositories and `mh-*` one-off tasks, and may pass only
+//     `mh-shared-exec` to Lambda and `mh-oneoff-exec` to ECS.
 //   - `mh-shared-exec`, the role every hosted function runs as: its own log
 //     streams and its overflow environment secret, nothing else.
+//   - `mh-oneoff-exec`, the role ECS pulls a one-off command's image with
+//     (MOTIR-13496): image pull on `mh/*`, nothing else. It is its own role
+//     because a hosted app's code holds `mh-shared-exec`'s credentials, and must
+//     not be able to pull another app's image with them.
 //
-// Each statement is the one the live policy held on 2026-11-20, by the same
-// statement id. `./roleConvergence` brings the live roles onto these documents
+// Each statement of the first two is the one the live policy held on 2026-11-20,
+// by the same statement id, beside the one-off command's own. `./roleConvergence` brings the live roles onto these documents
 // and `test/serverlessRoles.test.ts` ties the deploy role to every action the
 // adapter sends, so a missing grant fails in CI instead of in a live deploy.
 //
 // ⚠️ NEVER WIDEN A STATEMENT HERE WITHOUT A CALL THAT NEEDS IT. Every resource is
 // bounded by the `mh` names the adapter derives in `./names`; the only `*`
-// resources are the four reads IAM cannot scope.
+// resources are the reads IAM cannot scope and `ecs:DeregisterTaskDefinition`,
+// which AWS lets no policy scope to a task definition.
 
 /** The scoped role every serverless call assumes (MOTIR-9970). */
 export const SERVERLESS_DEPLOY_ROLE = 'motir-hosting-serverless-deploy';
@@ -30,7 +41,10 @@ export const SERVERLESS_DEPLOY_POLICY = 'motir-hosting-serverless-deploy';
 /** The execution role's one inline policy, named after the role. */
 export const SERVERLESS_EXEC_POLICY = SERVERLESS_EXEC_ROLE;
 
-/** The account and region the two roles' resources live in. */
+/** The one-off execution role's one inline policy, named after the role. */
+export const SERVERLESS_ONEOFF_EXEC_POLICY = SERVERLESS_ONEOFF_EXEC_ROLE;
+
+/** The account and region the roles' resources live in. */
 export interface ServerlessRoleScope {
   readonly accountId: string;
   readonly region: string;
@@ -68,6 +82,49 @@ export function serverlessLogGroupArns(scope: ServerlessRoleScope): string[] {
 
 export function serverlessExecRoleArn(scope: Pick<ServerlessRoleScope, 'accountId'>): string {
   return `arn:aws:iam::${scope.accountId}:role/${SERVERLESS_EXEC_ROLE}`;
+}
+
+/** The `mh-` cluster, task definition revisions and tasks a one-off command uses. */
+export function serverlessOneOffArns(scope: ServerlessRoleScope): string[] {
+  const base = `arn:aws:ecs:${scope.region}:${scope.accountId}`;
+  return [
+    `${base}:cluster/${UNIT_PREFIX}*`,
+    `${base}:task-definition/${UNIT_PREFIX}*:*`,
+    `${base}:task/${UNIT_PREFIX}*/*`,
+  ];
+}
+
+/** What a one-off command adds to the deploy role (MOTIR-13496). */
+function oneOffStatements(scope: ServerlessRoleScope): AwsPolicyDocument['Statement'] {
+  return [
+    {
+      Sid: 'EcsOneOff',
+      Effect: 'Allow',
+      Action: [
+        'ecs:CreateCluster',
+        'ecs:RegisterTaskDefinition',
+        'ecs:RunTask',
+        'ecs:DescribeTasks',
+        'ecs:StopTask',
+      ],
+      Resource: serverlessOneOffArns(scope),
+    },
+    {
+      // AWS defines no resource for this action, so a scoped grant of it allows
+      // nothing (AWS, "Actions defined by Amazon ECS").
+      Sid: 'EcsOneOffDeregister',
+      Effect: 'Allow',
+      Action: 'ecs:DeregisterTaskDefinition',
+      Resource: '*',
+    },
+    {
+      Sid: 'PassOneOffExecRole',
+      Effect: 'Allow',
+      Action: 'iam:PassRole',
+      Resource: oneOffExecRoleArn(scope.accountId),
+      Condition: { StringEquals: { 'iam:PassedToService': 'ecs-tasks.amazonaws.com' } },
+    },
+  ];
 }
 
 /** The deploy role's inline policy, statement by statement. */
@@ -174,6 +231,9 @@ export function serverlessDeployPolicy(scope: ServerlessRoleScope): AwsPolicyDoc
           'ecr:GetAuthorizationToken',
           'cloudwatch:GetMetricData',
           'cloudwatch:GetMetricStatistics',
+          // The one-off command's network (MOTIR-13496).
+          'ec2:DescribeSubnets',
+          'ec2:DescribeSecurityGroups',
         ],
         Resource: '*',
       },
@@ -188,6 +248,7 @@ export function serverlessDeployPolicy(scope: ServerlessRoleScope): AwsPolicyDoc
         Resource: serverlessFunctionArns(scope),
         Condition: { Bool: { 'lambda:InvokedViaFunctionUrl': 'true' } },
       },
+      ...oneOffStatements(scope),
     ],
   };
 }
@@ -219,6 +280,44 @@ export function serverlessDeployTrustPolicy(
         Effect: 'Allow',
         Principal: { AWS: [...principals] },
         Action: 'sts:AssumeRole',
+      },
+    ],
+  };
+}
+
+/** The listed principals, and the configured push principal once. */
+function deployTrustPrincipals(pushPrincipalArn: string | null | undefined): readonly string[] {
+  if (!pushPrincipalArn) return SERVERLESS_DEPLOY_TRUST_PRINCIPALS;
+  return [...new Set([...SERVERLESS_DEPLOY_TRUST_PRINCIPALS, pushPrincipalArn])];
+}
+
+/**
+ * The SESSION policy of a push credential that leaves this process (MOTIR-13493):
+ * the registry login, and push and read-back on ONE repository. The deploy role's
+ * own policy covers every hosted app's repository, and a session keeps only what
+ * both allow, so a build that leaks its login can reach no other app's images.
+ */
+export function serverlessPushSessionPolicy(
+  scope: ServerlessRoleScope,
+  pushNamespace: string,
+): AwsPolicyDocument {
+  return {
+    Version: '2012-10-17',
+    Statement: [
+      { Sid: 'Login', Effect: 'Allow', Action: 'ecr:GetAuthorizationToken', Resource: '*' },
+      {
+        Sid: 'PushOne',
+        Effect: 'Allow',
+        Action: [
+          'ecr:BatchCheckLayerAvailability',
+          'ecr:BatchGetImage',
+          'ecr:CompleteLayerUpload',
+          'ecr:GetDownloadUrlForLayer',
+          'ecr:InitiateLayerUpload',
+          'ecr:PutImage',
+          'ecr:UploadLayerPart',
+        ],
+        Resource: `arn:aws:ecr:${scope.region}:${scope.accountId}:repository/${pushNamespace}`,
       },
     ],
   };
@@ -258,16 +357,62 @@ export const SERVERLESS_EXEC_TRUST_POLICY: AwsPolicyDocument = {
   ],
 };
 
-/** Both roles' definitions, deploy role first. */
+/** The one-off execution role's inline policy: the image pull ECS makes before a
+ *  one-off command starts, on hosted images only. */
+export function serverlessOneOffExecPolicy(scope: ServerlessRoleScope): AwsPolicyDocument {
+  return {
+    Version: '2012-10-17',
+    Statement: [
+      {
+        Sid: 'EcrLogin',
+        Effect: 'Allow',
+        Action: 'ecr:GetAuthorizationToken',
+        Resource: '*',
+      },
+      {
+        Sid: 'EcrPullMh',
+        Effect: 'Allow',
+        Action: [
+          'ecr:BatchGetImage',
+          'ecr:GetDownloadUrlForLayer',
+          'ecr:BatchCheckLayerAvailability',
+        ],
+        Resource: serverlessRepositoryArn(scope),
+      },
+    ],
+  };
+}
+
+/** The one-off execution role's trust: ECS tasks only. */
+export const SERVERLESS_ONEOFF_EXEC_TRUST_POLICY: AwsPolicyDocument = {
+  Version: '2012-10-17',
+  Statement: [
+    {
+      Effect: 'Allow',
+      Principal: { Service: 'ecs-tasks.amazonaws.com' },
+      Action: 'sts:AssumeRole',
+    },
+  ],
+};
+
+export interface ServerlessRoleDefinitionOptions {
+  /** The identity Motir builds and pushes a directly built app's image from
+   *  (MOTIR-13493), admitted beside {@link SERVERLESS_DEPLOY_TRUST_PRINCIPALS}.
+   *  The caller's configuration names it; this package reads no environment. */
+  readonly pushPrincipalArn?: string | null;
+}
+
+/** Every role's definition, deploy role first. */
 export function serverlessRoleDefinitions(
   scope: ServerlessRoleScope,
-): [ServerlessRoleDefinition, ServerlessRoleDefinition] {
+  options: ServerlessRoleDefinitionOptions = {},
+): [ServerlessRoleDefinition, ServerlessRoleDefinition, ServerlessRoleDefinition] {
   const { accountId, region } = scope;
   return [
     {
       roleName: SERVERLESS_DEPLOY_ROLE,
       policyName: SERVERLESS_DEPLOY_POLICY,
-      trustPolicy: serverlessDeployTrustPolicy(),
+      trustPolicy: serverlessDeployTrustPolicy(deployTrustPrincipals(options.pushPrincipalArn)),
       policy: serverlessDeployPolicy({ accountId, region }),
     },
     {
@@ -275,6 +420,12 @@ export function serverlessRoleDefinitions(
       policyName: SERVERLESS_EXEC_POLICY,
       trustPolicy: SERVERLESS_EXEC_TRUST_POLICY,
       policy: serverlessExecPolicy({ accountId, region }),
+    },
+    {
+      roleName: SERVERLESS_ONEOFF_EXEC_ROLE,
+      policyName: SERVERLESS_ONEOFF_EXEC_POLICY,
+      trustPolicy: SERVERLESS_ONEOFF_EXEC_TRUST_POLICY,
+      policy: serverlessOneOffExecPolicy({ accountId, region }),
     },
   ];
 }

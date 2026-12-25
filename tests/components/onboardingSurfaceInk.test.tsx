@@ -141,10 +141,10 @@ const SURFACES: Array<[string, () => ReactElement | Promise<ReactElement>]> = [
       />
     ),
   ],
-  ['OnboardingEntrance, default', () => <OnboardingEntrance carriedIdea={null} />],
+  ['OnboardingEntrance, default', () => <OnboardingEntrance canCreateProject carriedIdea={null} />],
   [
     'OnboardingEntrance, carried idea',
-    () => <OnboardingEntrance carriedIdea="A leave tracker for a small team" />,
+    () => <OnboardingEntrance canCreateProject carriedIdea="A leave tracker for a small team" />,
   ],
   ['the how-it-works page', () => OnboardingHowItWorksPage()],
   [

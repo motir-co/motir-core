@@ -55,6 +55,7 @@ import {
   MONITOR_REFRESH_LEASE_MS,
   monitorCredentialService,
 } from '@/lib/services/monitorCredentialService';
+import { directBuildDeployTriggerService } from '@/lib/services/directBuildDeployTriggerService';
 // Side-effect import: evaluates every definition module so `defineJob` has
 // registered every job. See the warning above — this is not an unused import.
 import '@/lib/jobs/registry';
@@ -192,7 +193,13 @@ async function main(): Promise<void> {
     // The after-all-retries-exhausted hook — the engine's `onFailure`. See
     // `lib/jobs/engine/ledger.ts` for why it is not a catch inside `execute`.
     async onTerminalFailure(run, error) {
-      await recordEngineTerminalFailure(run, error, await payloadFor(run));
+      const payload = await payloadFor(run);
+      try {
+        await recordEngineTerminalFailure(run, error, payload);
+      } finally {
+        // A dead direct-deploy run must not leave its app going online (MOTIR-13488).
+        await directBuildDeployTriggerService.settleDeadRun(run, payload);
+      }
     },
   });
 

@@ -203,10 +203,11 @@ describe('the context path, from the layout’s props to both hosts (MOTIR-2558)
 
     it('adds no new read — the props were already resolved for the rail', () => {
       // The move must not have cost a round-trip: `projectsService` is called
-      // exactly where it was, for the same two values — plus the no-project
-      // shell's create-door read (MOTIR-6548), which the layout makes ONLY when
-      // there is no active project, so the everyday request pays nothing for it.
-      const calls = LAYOUT.match(/projectsService\.\w+/g) ?? [];
+      // exactly where it was, for the same two values — plus the create-door read
+      // (MOTIR-6548), which the layout makes with and without an active project
+      // since the switcher withholds its doors in both (MOTIR-13490).
+      const calls =
+        LAYOUT.match(/projectsService\s*\.\w+/g)?.map((c) => c.replace(/\s/g, '')) ?? [];
       expect(new Set(calls)).toEqual(
         new Set([
           'projectsService.listProjects',
@@ -214,9 +215,7 @@ describe('the context path, from the layout’s props to both hosts (MOTIR-2558)
           'projectsService.canOfferCreateProject',
         ]),
       );
-      expect(LAYOUT).toMatch(
-        /ctx && !activeProject\s*\?\s*await projectsService\.canOfferCreateProject/,
-      );
+      expect(LAYOUT).toMatch(/ctx\s*\?\s*await projectsService\s*\.canOfferCreateProject/);
     });
 
     it('stops feeding the rail data it no longer has a control for', () => {

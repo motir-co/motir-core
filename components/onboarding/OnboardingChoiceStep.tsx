@@ -2,6 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import { recordChoiceAction } from '@/app/(onboarding)/onboarding/actions';
+import type { CreateProjectOffer } from '@/lib/projects/createProjectOffer';
+import { ChoicesUnread } from '@/components/onboarding/ChoicesUnread';
 import {
   OnboardingChoiceTreatment,
   type ChoiceKind,
@@ -13,17 +15,22 @@ import {
 // blocked refusal arrive already computed from the server page; this component classifies
 // nothing and records nothing itself — a pick goes through `recordChoiceAction`, whose own
 // redirect is the success path.
+//
+// Here only Build it directly creates a project (MOTIR-13490): Make a plan records a choice in
+// the project the person is in, so it stays for someone who may not create one.
 
 export interface OnboardingChoiceStepProps {
   ideaText: string;
   recommendation: ChoiceKind | null;
   blocked: ChoiceRefusal | null;
+  canCreateProject: CreateProjectOffer;
 }
 
 export function OnboardingChoiceStep({
   ideaText,
   recommendation,
   blocked,
+  canCreateProject,
 }: OnboardingChoiceStepProps) {
   const entrance = useTranslations('onboarding.entrance');
 
@@ -50,11 +57,16 @@ export function OnboardingChoiceStep({
           {ideaText}
         </p>
       </div>
-      <OnboardingChoiceTreatment
-        recommendation={recommendation}
-        blocked={blocked}
-        onPick={onPick}
-      />
+      {canCreateProject === null ? (
+        <ChoicesUnread />
+      ) : (
+        <OnboardingChoiceTreatment
+          canBuild={canCreateProject}
+          recommendation={recommendation}
+          blocked={blocked}
+          onPick={onPick}
+        />
+      )}
     </div>
   );
 }

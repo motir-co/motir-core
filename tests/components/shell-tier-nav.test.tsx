@@ -244,10 +244,17 @@ describe('the shell’s context path (MOTIR-2556)', () => {
       expect(screen.getByRole('button', { name: 'Create project' })).toBeTruthy();
     });
 
-    it('keeps the everyday doors whenever there IS a project, whatever canCreateProject says', () => {
+    it('withholds the doors with a project too, and says who can (MOTIR-13490)', () => {
       render({ canCreateProject: false });
       fireEvent.click(screen.getByRole('button', { name: 'Switch project' }));
+      expect(screen.queryByRole('button', { name: 'Create project' })).toBeNull();
+      expect(screen.getByText(/^Only a workspace manager can create a project/)).toBeTruthy();
+      cleanup();
+
+      render({ canCreateProject: true });
+      fireEvent.click(screen.getByRole('button', { name: 'Switch project' }));
       expect(screen.getByRole('button', { name: 'Create project' })).toBeTruthy();
+      expect(screen.queryByText(/^Only a workspace manager/)).toBeNull();
     });
   });
 

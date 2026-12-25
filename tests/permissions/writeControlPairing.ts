@@ -91,6 +91,7 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
     kind: 'self',
     reason: 'the actor records their own pick through `recordCreateProjectChoiceAction`',
   },
+  'apps/_actions.ts#retryDeployAction': { kind: 'key', key: 'app:deploy' },
   'apps/_actions.ts#tryAgainAction': {
     kind: 'self',
     reason: 'the actor records their own pick through `recordCreateProjectChoiceAction`',
@@ -372,6 +373,11 @@ export type ControlExemption =
   | { kind: 'known-gap'; card: `MOTIR-${number}` };
 
 export const CONTROL_EXEMPTIONS: Record<string, ControlExemption> = {
+  // Try again's press. The notice draws it only for a person who may deploy.
+  'app/(authed)/apps/_components/useDeployRetry.ts': {
+    kind: 'mounted-by',
+    parents: ['app/(authed)/apps/_components/BuildDeployNotice.tsx'],
+  },
   // Start's project choice (MOTIR-8254) switches to a project the page listed
   // through `listProjects`, which returns only browsable projects; the action's
   // own missing `project:browse` check is MOTIR-6319's to add.
