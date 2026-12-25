@@ -25,6 +25,7 @@ import {
 } from '@/lib/services/buildRecordService';
 import { generationJobService } from '@/lib/services/generationJobService';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
+import { projectAccessService } from '@/lib/services/projectAccessService';
 import { projectRepoCreationService } from '@/lib/services/projectRepoCreationService';
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import { projectsService } from '@/lib/services/projectsService';
@@ -39,7 +40,7 @@ import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 // build record — and re-decides none of what they decide. It owns only the ORDER and the
 // COMPENSATION:
 //
-//   1. the gates (the choice, then the credit, then the live-app cap) before any write, so
+//   1. the gates (the choice, the permission, the credit, the live-app cap) before any write, so
 //      a refusal leaves nothing behind;
 //   2. the CLAIM on the choice, before the first thing is created — the one thing that
 //      keeps a second launch from creating a second project, repository, key or job;
@@ -499,7 +500,14 @@ async function resolveLaunch(input: BuildDirectlyLaunchInput): Promise<BuildDire
   }
   const priorOutcome = existing?.outcome ?? null;
 
-  // GATE 2 — the credit standing, before any side effect.
+  // GATE 2 — the create-project permission (MOTIR-13485). It is thrown rather than recorded:
+  // past the claim every error settles as a failed build, and this person started none.
+  await projectAccessService.assertCanCreateProject(input.workspaceId, {
+    userId: input.userId,
+    workspaceId: input.workspaceId,
+  });
+
+  // GATE 3 — the credit standing, before any side effect.
   let accessFailed = false;
   let refusal: BuildDirectlyRefusalCode | null = null;
   try {
@@ -517,7 +525,7 @@ async function resolveLaunch(input: BuildDirectlyLaunchInput): Promise<BuildDire
     return refuse(input, refusal, entrance);
   }
 
-  // GATE 3 — the live-app cap, before the claim, so a refusal leaves no record behind.
+  // GATE 4 — the live-app cap, before the claim, so a refusal leaves no record behind.
   if (await isAtLiveAppCap(input, existing)) return refuse(input, 'live_app_cap', entrance);
 
   // THE CLAIM — before anything is created.

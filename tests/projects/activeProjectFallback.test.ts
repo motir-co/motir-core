@@ -179,11 +179,16 @@ describe('an EMPTY workspace is still healed (MOTIR-4870, unchanged)', () => {
 });
 
 describe('canOfferCreateProject — the no-project shell’s create door', () => {
-  it('withholds it from a Limited Member, and offers it to a Full Member and the Manager', async () => {
+  it('offers it to the Manager, and withholds it from every Member, Full or Limited, and a Viewer', async () => {
     const f = await build();
-    expect(await projectsService.canOfferCreateProject(f.member.id, f.workspaceId)).toBe(true);
     expect(await projectsService.canOfferCreateProject(f.manager.id, f.workspaceId)).toBe(true);
+    expect(await projectsService.canOfferCreateProject(f.member.id, f.workspaceId)).toBe(false);
     await f.limit(f.member.id);
+    expect(await projectsService.canOfferCreateProject(f.member.id, f.workspaceId)).toBe(false);
+    await adminDb.workspaceMembership.update({
+      where: { userId_workspaceId: { userId: f.member.id, workspaceId: f.workspaceId } },
+      data: { workspaceRole: 'viewer' },
+    });
     expect(await projectsService.canOfferCreateProject(f.member.id, f.workspaceId)).toBe(false);
   });
 

@@ -12,13 +12,15 @@ import {
 } from '@/lib/services/buildDirectlyLaunchService';
 import { projectsService } from '@/lib/services/projectsService';
 import { getWorkspaceContext } from '@/lib/workspaces';
+import { WorkspacePermissionDeniedError } from '@/lib/workspaces/errors';
 
 // THE BUILD PATH (Story MOTIR-8363 · MOTIR-13211): `/onboarding/build/<choiceId>`.
 //
 // Renders nothing. It hands the recorded choice's id, the request's workspace context and the
 // person's locale to the one idempotent launch action and turns its outcome into one redirect
 // (`buildPathDestination`), or the shipped not-found response for a choice that is absent,
-// another person's or not a build-directly pick — the three alike. The session gate, the 2FA
+// another person's or not a build-directly pick, and for a person who may not create a project —
+// all alike. The session gate, the 2FA
 // hold and the re-consent hold are the `(onboarding)` layout's. No loading boundary sits above
 // this page: it would flush a 200 before a not-found could answer.
 //
@@ -50,7 +52,8 @@ export default async function BuildPathPage({
   } catch (err) {
     if (
       !(err instanceof BuildLaunchChoiceNotFoundError) &&
-      !(err instanceof BuildLaunchNotBuildDirectlyError)
+      !(err instanceof BuildLaunchNotBuildDirectlyError) &&
+      !(err instanceof WorkspacePermissionDeniedError)
     ) {
       throw err;
     }

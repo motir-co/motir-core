@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WorkspacePermissionDeniedError } from '@/lib/workspaces/errors';
 import { db } from '@/lib/db';
 import {
   BuildLaunchChoiceNotFoundError,
@@ -258,6 +259,21 @@ function expectNoKeyValue(...things: unknown[]) {
   expect(text).not.toContain('sk-launch-secret');
 }
 
+/** The builder keeps the organization membership and loses the Manager role. */
+async function demoteOwner(role: 'member' | 'viewer') {
+  await adminDb.workspaceMembership.update({
+    where: { userId_workspaceId: { userId: f.ownerId, workspaceId: f.workspaceId } },
+    data: { workspaceRole: role },
+  });
+  const { organizationId } = await adminDb.workspace.findUniqueOrThrow({
+    where: { id: f.workspaceId },
+  });
+  await adminDb.organizationMembership.updateMany({
+    where: { userId: f.ownerId, organizationId },
+    data: { role: 'member' },
+  });
+}
+
 const record = (choiceId: string) => adminDb.buildRecord.findUniqueOrThrow({ where: { choiceId } });
 
 describe('the choice gate', () => {
@@ -292,6 +308,48 @@ describe('the choice gate', () => {
     await expectNothingElseHappened();
     const choice = await onboardingChoiceService.getChoice(id, f.ctx);
     expect(choice).toMatchObject({ refusalCode: null, refusalMessage: null });
+  });
+});
+
+describe('the create-project permission (MOTIR-13485)', () => {
+  const asMember = () => demoteOwner('member');
+
+  it.each(['member', 'viewer'] as const)(
+    'refuses a workspace %s and leaves no project, repository, key, job or record',
+    async (role) => {
+      const id = await makeChoice();
+      await demoteOwner(role);
+      await expect(launch(id)).rejects.toBeInstanceOf(WorkspacePermissionDeniedError);
+      await expectNothingElseHappened();
+      expect(await adminDb.onboardingChoice.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        projectId: null,
+      });
+    },
+  );
+
+  it('refuses Try again on a failed build, leaving its record as it stands', async () => {
+    mode.repo = 'failed';
+    const id = await makeChoice();
+    await launch(id);
+    const before = await record(id);
+    const made = { create: calls.create.length, mint: calls.mint.length, jobs: calls.jobs.length };
+    mode.repo = 'ok';
+    await asMember();
+    await expect(launch(id)).rejects.toBeInstanceOf(WorkspacePermissionDeniedError);
+    expect(await record(id)).toEqual(before);
+    expect({
+      create: calls.create.length,
+      mint: calls.mint.length,
+      jobs: calls.jobs.length,
+    }).toEqual(made);
+  });
+
+  it('still opens a build that is already launched', async () => {
+    const id = await makeChoice();
+    const first = await launch(id);
+    await asMember();
+    expect(await launch(id)).toEqual(first);
+    expect(calls.jobs).toHaveLength(1);
   });
 });
 

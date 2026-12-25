@@ -363,6 +363,20 @@ export const projectAccessService = {
   },
 
   /**
+   * Whether the actor holds `project:create` in the workspace — the non-refusing
+   * read, for a surface deciding whether to offer a create control. A workspace
+   * other than the context's own answers false.
+   */
+  async canActorCreateProject(
+    workspaceId: string,
+    ctx: AccessActorContext,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    if (ctx.workspaceId !== workspaceId) return false;
+    return canCreateProject(await resolveWorkspaceInputs(workspaceId, ctx, tx));
+  },
+
+  /**
    * Refuse an actor who may not put a directly built app ONLINE in the workspace
    * (MOTIR-13483) — {@link assertCanCreateProject}'s refusals over `app:deploy`.
    * It does not decide whether the actor may SEE the app's project; the caller

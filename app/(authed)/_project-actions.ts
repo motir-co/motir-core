@@ -106,7 +106,7 @@ export interface CreateProjectActionInput {
 
 /**
  * Create a new project in the active workspace and pin it as the caller's
- * active project. createProject already asserts membership and derives a
+ * active project. createProject refuses a person who may not create one and derives a
  * workspace-unique identifier; the follow-up setActiveProject is a separate
  * transaction because projectsService.createProject doesn't pin the new
  * project on the membership itself (the membership write would couple two

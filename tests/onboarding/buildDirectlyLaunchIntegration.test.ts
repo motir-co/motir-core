@@ -578,7 +578,7 @@ describe('reopening a launched choice with another project active', () => {
   it('is not found when the person can no longer open the project, and changes nothing', async () => {
     const member = await createTestUser({ name: 'Builder' });
     await adminDb.workspaceMembership.create({
-      data: { userId: member.id, workspaceId: f.workspaceId, workspaceRole: 'member' },
+      data: { userId: member.id, workspaceId: f.workspaceId, workspaceRole: 'manager' },
     });
     acting.userId = member.id;
     const choice = await choose(OWN_USE, { userId: member.id });
@@ -586,6 +586,11 @@ describe('reopening a launched choice with another project active', () => {
     const build = await launchedProject();
     expect(await activeProjectId(member.id)).toBe(build.id);
 
+    // Demoted since: a Manager reaches every project of the workspace.
+    await adminDb.workspaceMembership.updateMany({
+      where: { userId: member.id, workspaceId: f.workspaceId },
+      data: { workspaceRole: 'member' },
+    });
     await switchTo(f.projectId, member.id);
     await adminDb.projectMembership.deleteMany({
       where: { projectId: build.id, userId: member.id },

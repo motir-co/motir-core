@@ -484,7 +484,8 @@ async function resolveActiveProjectInContext(
 
 export const projectsService = {
   /**
-   * Create a project in a workspace. Asserts the actor is a member, derives
+   * Create a project in a workspace. Refuses an actor without `project:create`
+   * before anything is derived or written (MOTIR-13485), then derives
    * a workspace-unique 3-5-char uppercase identifier + a slug from the name
    * (or normalizes a caller-supplied identifier), and inserts in one
    * transaction. On a unique-violation we re-suffix BOTH fields and retry
@@ -503,7 +504,10 @@ export const projectsService = {
    * identifier suffixes are cheap and human-readable.
    */
   async createProject(input: CreateProjectInput): Promise<ProjectDTO> {
-    await projectsService.assertMembership(input.actorUserId, input.workspaceId);
+    await projectAccessService.assertCanCreateProject(input.workspaceId, {
+      userId: input.actorUserId,
+      workspaceId: input.workspaceId,
+    });
 
     const trimmedName = input.name.trim();
     const identifierBase = input.identifier
@@ -1225,25 +1229,12 @@ export const projectsService = {
    * can't shear the result.
    */
   /**
-   * Whether the no-project shell offers this person a door to CREATE a project
-   * (Story MOTIR-6169 · MOTIR-6548 · `design/shell/no-project--limited.mock.html`
-   * S3). There is no create-project permission in the catalogue — any workspace
-   * member may create one — so the door follows ENTRY instead: it is withheld
-   * from a LIMITED member (not a Manager), who would be handed a project they
-   * are not added to and so could not enter. Everyone else keeps it: a Full
-   * member whose every project is Members only, a Manager, and the org Owner /
-   * an Admin reaching a workspace they never joined (no membership row).
+   * Whether this person is offered a door to CREATE a project: the answer of the
+   * same `project:create` question {@link createProject} asks (MOTIR-13485), so
+   * the shell never offers a door the server would refuse.
    */
   async canOfferCreateProject(userId: string, workspaceId: string): Promise<boolean> {
-    return withWorkspaceContext({ userId, workspaceId }, async (tx) => {
-      const membership = await workspaceMembershipRepository.findByUserAndWorkspaceWithWorkspace(
-        userId,
-        workspaceId,
-        tx,
-      );
-      if (!membership) return true;
-      return membership.workspaceRole === 'manager' || membership.accessScope !== 'limited';
-    });
+    return projectAccessService.canActorCreateProject(workspaceId, { userId, workspaceId });
   },
 
   async getActiveProject(userId: string, workspaceId: string): Promise<ProjectDTO | null> {

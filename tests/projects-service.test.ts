@@ -5,7 +5,7 @@ import { projectsService } from '@/lib/services/projectsService';
 import { usersService } from '@/lib/services/usersService';
 import { workspacesService } from '@/lib/services/workspacesService';
 import { NotProjectAdminError, ProjectNotFoundError } from '@/lib/projects/errors';
-import { NotAMemberError } from '@/lib/workspaces/errors';
+import { NotAMemberError, WorkspacePermissionDeniedError } from '@/lib/workspaces/errors';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
 import { adminDb } from './helpers/adminDb';
 import { truncateAuthTables } from './helpers/db';
@@ -321,7 +321,7 @@ describe('createProject — caller-supplied identifier override', () => {
 });
 
 describe('membership gate — non-member is rejected with NotAMemberError', () => {
-  it('blocks createProject for a non-member', async () => {
+  it('blocks createProject for a non-member, by the permission it asks for', async () => {
     const { workspace } = await makeWorkspace('owner@example.com', 'Acme');
     const stranger = await makeUser('stranger@example.com', 'Stranger');
 
@@ -331,15 +331,40 @@ describe('membership gate — non-member is rejected with NotAMemberError', () =
         actorUserId: stranger.id,
         name: 'Forbidden',
       }),
-    ).rejects.toBeInstanceOf(NotAMemberError);
+    ).rejects.toBeInstanceOf(WorkspacePermissionDeniedError);
     await expect(
       projectsService.createProject({
         workspaceId: workspace.id,
         actorUserId: stranger.id,
         name: 'Forbidden',
       }),
-    ).rejects.toMatchObject({ code: 'NOT_A_MEMBER' });
+    ).rejects.toMatchObject({ code: 'WORKSPACE_PERMISSION_DENIED' });
   });
+
+  it.each(['member', 'viewer'] as const)(
+    'refuses createProject for a workspace %s, writing nothing (MOTIR-13485)',
+    async (role) => {
+      const { workspace } = await makeWorkspace('owner@example.com', 'Acme');
+      const person = await makeUser('person@example.com', 'Person');
+      await workspacesService.addMember({ userId: person.id, workspaceId: workspace.id });
+      await adminDb.workspaceMembership.update({
+        where: { userId_workspaceId: { userId: person.id, workspaceId: workspace.id } },
+        data: { workspaceRole: role },
+      });
+      const before = await adminDb.project.count();
+      await expect(
+        projectsService.createProject({
+          workspaceId: workspace.id,
+          actorUserId: person.id,
+          name: 'Forbidden',
+        }),
+      ).rejects.toMatchObject({
+        code: 'WORKSPACE_PERMISSION_DENIED',
+        permission: 'project:create',
+      });
+      expect(await adminDb.project.count()).toBe(before);
+    },
+  );
 
   it('blocks renameProject for a non-member', async () => {
     const { owner, workspace } = await makeWorkspace('owner@example.com', 'Acme');
