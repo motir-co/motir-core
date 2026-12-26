@@ -51,11 +51,7 @@ import { db } from '@/lib/db';
 import * as appKeyClient from '@/lib/gateway/appKeyClient';
 import { repoProvisioningClient, type ProvisionedRepo } from '@/lib/github/repoProvisioning';
 import * as repoArchive from '@/lib/github/repoArchive';
-import {
-  BUILD_DIRECTLY_LIMITS,
-  KEY_ROTATION_HORIZON_MS,
-  ORDINARY_APP_CREDIT_BUDGET,
-} from '@/lib/hosting/buildDirectlyLimits';
+import { BUILD_DIRECTLY_LIMITS, KEY_ROTATION_HORIZON_MS } from '@/lib/hosting/buildDirectlyLimits';
 import { locales, type Locale } from '@/lib/i18n/locales';
 import { getMessagesFor } from '@/lib/i18n/messages';
 import { directBuildExpirySweep } from '@/lib/jobs/definitions/directBuildExpirySweep';
@@ -354,14 +350,14 @@ describe('the launch applies the limits of who is building', () => {
     expect(dto).toMatchObject({ expiresAt, expiredAt: null, standingUnreadable: false });
   });
 
-  it('a paying builder: no expiry, and a key that still ends and carries the ordinary budget', async () => {
+  it('a paying builder: no expiry, and a key that still ends and carries no budget of its own', async () => {
     host.subscription = 'active';
     const dto = await launchApp();
     expect(dto).toMatchObject({ expiresAt: null, standingUnreadable: false });
     expect((await recordRow(dto.id)).expiresAt).toBeNull();
     expect(host.mints[0]).toMatchObject({
       expiresAt: new Date(dto.claimedAt.getTime() + KEY_ROTATION_HORIZON_MS),
-      quota: ORDINARY_APP_CREDIT_BUDGET,
+      quota: null,
     });
     expect(host.mints[0]!.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });

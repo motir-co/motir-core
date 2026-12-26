@@ -66,10 +66,7 @@ import {
 import { MOTIR_SYSTEM_USER_EMAIL, MOTIR_SYSTEM_USER_NAME } from '@/lib/ai/systemPrincipal';
 import type { HostedApplication } from '@/generated/prisma/client';
 import { builtAppPageHref } from '@/lib/hosting/builtAppPage';
-import {
-  BUILD_DIRECTLY_LIMITS,
-  ORDINARY_APP_CREDIT_BUDGET,
-} from '@/lib/hosting/buildDirectlyLimits';
+import { BUILD_DIRECTLY_LIMITS } from '@/lib/hosting/buildDirectlyLimits';
 import {
   DIRECT_BUILD_EXPIRY_SWEEP_CRON,
   directBuildExpirySweep,
@@ -331,10 +328,17 @@ async function expectReleased(build: Build) {
 }
 
 /** The one mint asked for, and the limits it carried. */
-function expectMint(expected: { expiresAt: Date | null; quota: number }) {
+function expectMint(expected: { expiresAt: Date | null; quota: number | null }) {
   expect(mints()).toHaveLength(1);
-  const body = mints()[0]!.body as { expiresAt: number; quota: number };
-  expect(body.quota).toBe(expected.quota);
+  const body = mints()[0]!.body as { expiresAt: number; quota?: number; unlimitedQuota?: boolean };
+  if (expected.quota === null) {
+    // No ceiling of its own: the flag, and no quota at all.
+    expect(body.unlimitedQuota).toBe(true);
+    expect('quota' in body).toBe(false);
+  } else {
+    expect(body.quota).toBe(expected.quota);
+    expect('unlimitedQuota' in body).toBe(false);
+  }
   if (expected.expiresAt) {
     expect(body.expiresAt).toBe(Math.floor(expected.expiresAt.getTime() / 1000));
   } else {
@@ -515,7 +519,7 @@ test('a paying account’s app has no expiry, and a sweep leaves it alone', asyn
   await chapter('The build carries no expiry, and its key still ends', async () => {
     build = await launch(page, account);
     expect(await buildDto(build)).toMatchObject({ expiresAt: null, expiredAt: null });
-    expectMint({ expiresAt: null, quota: ORDINARY_APP_CREDIT_BUDGET });
+    expectMint({ expiresAt: null, quota: null });
     await beat();
   });
 

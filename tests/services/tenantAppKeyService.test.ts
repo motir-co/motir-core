@@ -104,6 +104,76 @@ describe('mintAppKey', () => {
     });
   });
 
+  it('passes a null quota through unchanged and never refuses it as invalid', async () => {
+    const spy = vi.spyOn(client, 'mintGatewayAppKey').mockResolvedValue({
+      key: 'sk',
+      keyId: 1,
+      projectRef: 'proj_1',
+      coreOrganizationId: 'org_1',
+      expiresAt: LATER,
+      lane: 'app',
+    });
+    await expect(
+      tenantAppKeyService.mintAppKey({ ...INPUT, quota: null, models: ['a', 'b'] }, NOW),
+    ).resolves.toMatchObject({ key: 'sk', keyId: 1 });
+    expect(spy).toHaveBeenCalledWith({
+      projectRef: 'proj_1',
+      coreOrganizationId: 'org_1',
+      expiresAt: LATER,
+      quota: null,
+      models: ['a', 'b'],
+    });
+  });
+
+  it('mints a key with no ceiling: the request carries unlimitedQuota and no quota', async () => {
+    const fetchMock = vi.fn(async () =>
+      json(
+        {
+          key: 'sk-app-2',
+          keyId: 10,
+          projectRef: 'proj_1',
+          coreOrganizationId: 'org_1',
+          expiresAt: Math.floor(LATER.getTime() / 1000),
+          lane: 'app',
+        },
+        201,
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(tenantAppKeyService.mintAppKey({ ...INPUT, quota: null }, NOW)).resolves.toEqual({
+      key: 'sk-app-2',
+      keyId: 10,
+      projectId: 'proj_1',
+      payingOrganizationId: 'org_1',
+      expiresAt: LATER,
+      lane: 'app',
+    });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).toEqual({
+      projectRef: 'proj_1',
+      coreOrganizationId: 'org_1',
+      expiresAt: Math.floor(LATER.getTime() / 1000),
+      unlimitedQuota: true,
+      models: ['m-1'],
+    });
+    expect('quota' in body).toBe(false);
+  });
+
+  it.each([
+    ['models []', { models: [] as string[] }],
+    ["a model 'a,b'", { models: ['a,b'] }],
+  ])('refuses a null quota with %s as invalid_request with no request', async (_name, patch) => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const err = await tenantAppKeyService
+      .mintAppKey({ ...INPUT, quota: null, ...patch }, NOW)
+      .catch((e) => e);
+    expect(err).toMatchObject({ reason: 'invalid_request', gatewayCode: null });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['an empty project id', { projectId: ' ' }],
     ['an empty org id', { payingOrganizationId: '' }],

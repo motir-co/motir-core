@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  appKeyLimitsProblem,
   mintGatewayAppKey,
   revokeGatewayAppKey,
   revokeGatewayAppKeysForProject,
@@ -96,6 +97,65 @@ describe('the request shape', () => {
       quota: 5_000_000,
       models: ['claude-sonnet-4-5', 'deepseek-v4-pro'],
     });
+  });
+
+  it('mints with no ceiling as unlimitedQuota: true and no quota key, and answers the same shape', async () => {
+    const fetchMock = vi.fn(async () => minted());
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(mintGatewayAppKey({ ...MINT, quota: null })).resolves.toEqual({
+      key: 'sk-app-key-1',
+      keyId: 42,
+      projectRef: 'proj_1',
+      coreOrganizationId: 'org_1',
+      expiresAt: new Date(EXPIRES_S * 1000),
+      lane: 'app',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = lastCall(fetchMock);
+    expect(url).toBe(`${GATEWAY}/api/motir/app-keys`);
+    expect(init.method).toBe('POST');
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).toEqual({
+      projectRef: 'proj_1',
+      coreOrganizationId: 'org_1',
+      expiresAt: EXPIRES_S,
+      unlimitedQuota: true,
+      models: ['claude-sonnet-4-5', 'deepseek-v4-pro'],
+    });
+    expect('quota' in body).toBe(false);
+  });
+
+  it('sends a finite quota with no unlimitedQuota key', async () => {
+    const fetchMock = vi.fn(async () => minted());
+    vi.stubGlobal('fetch', fetchMock);
+    await mintGatewayAppKey(MINT);
+    const body = JSON.parse(String(lastCall(fetchMock)[1].body)) as Record<string, unknown>;
+    expect('unlimitedQuota' in body).toBe(false);
+    expect(body['quota']).toBe(5_000_000);
+  });
+
+  it.each([
+    ['models []', { models: [] }],
+    ["a model ''", { models: [''] }],
+    ["a model '  '", { models: ['claude-sonnet-4-5', '  '] }],
+    ["a model 'a,b'", { models: ['a,b'] }],
+  ])('refuses a no-ceiling mint with %s and sends nothing', async (_name, limits) => {
+    const fetchMock = vi.fn(async () => minted());
+    vi.stubGlobal('fetch', fetchMock);
+    expect(appKeyLimitsProblem(null, limits.models)).not.toBeNull();
+    await expect(mintGatewayAppKey({ ...MINT, quota: null, ...limits })).rejects.toBeInstanceOf(
+      GatewayAppKeyInvalidInputError,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('appKeyLimitsProblem accepts a null quota with a valid list and still refuses a bad number', () => {
+    expect(appKeyLimitsProblem(null, ['m-1'])).toBeNull();
+    expect(appKeyLimitsProblem(7, ['m-1'])).toBeNull();
+    for (const quota of [0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(appKeyLimitsProblem(quota, ['m-1'])).toMatch(/quota must be a positive safe integer/);
+    }
   });
 
   it.each([

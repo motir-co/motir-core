@@ -40,8 +40,10 @@ export interface TenantAppKeyMintInput {
   payingOrganizationId: string;
   expiresAt: Date;
   /** Required: the key's spend ceiling, a positive safe integer in gateway quota
-   *  units. The caller chooses it and converts the units; no default exists. */
-  quota: number;
+   *  units, or `null` to mint a key with NO ceiling of its own (the paying
+   *  organization's credit is then its only spend limit). The caller chooses it
+   *  and converts the units; no default exists. */
+  quota: number | null;
   /** Required and non-empty: the key's model allow-list, bare gateway ids. */
   models: string[];
 }
@@ -77,7 +79,8 @@ function failure<C extends FailureClass>(Failure: C, err: unknown): InstanceType
 export const tenantAppKeyService = {
   /**
    * Mint a gateway key bound to `projectId` and billed to `payingOrganizationId`
-   * on the `app` lane, with the caller's `quota` and `models` unchanged. Throws
+   * on the `app` lane, with the caller's `quota` and `models` unchanged; a `null`
+   * quota mints a key with no ceiling and is never refused as invalid. Throws
    * {@link TenantAppKeyNotMintedError} on every failure; an empty id, an expiry not
    * after `now`, or a quota or model list the gateway would refuse is refused with
    * NO request.

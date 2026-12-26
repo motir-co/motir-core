@@ -395,7 +395,8 @@ describe('a launch with credit', () => {
     expect(calls.mint[0]).toMatchObject({
       projectId: project.id,
       payingOrganizationId: workspace.organizationId,
-      quota: ORDINARY_APP_CREDIT_BUDGET,
+      // The fixture's organisation reads as exempt, which is holding a plan: no ceiling.
+      quota: null,
       models: [PLANNER_MODEL_FALLBACK],
     });
     expect((calls.mint[0]!.expiresAt as Date).getTime()).toBeGreaterThan(Date.now());
@@ -503,17 +504,26 @@ describe('a launch with credit', () => {
   });
 });
 
-/** The builder's standing, at the plan read behind it; no project makes them a member. */
-async function buildsAs(standing: 'free' | 'paying' | 'member' | 'unknown') {
+/**
+ * The builder's standing, at the plan read behind it; no project makes them a member. A
+ * member's organisation has no plan unless `memberPlan` says it holds one (`active`) or that
+ * its plan cannot be read (`unknown`).
+ */
+async function buildsAs(
+  standing: 'free' | 'paying' | 'member' | 'unknown',
+  memberPlan: 'none' | 'active' | 'unknown' = 'none',
+) {
   await adminDb.projectMembership.deleteMany({ where: { userId: f.ownerId } });
   if (standing === 'member') {
     await adminDb.projectMembership.create({
       data: { projectId: f.projectId, userId: f.ownerId, workspaceId: f.workspaceId },
     });
   }
-  const status = standing === 'paying' ? 'active' : null;
+  const unreadable = standing === 'unknown' || (standing === 'member' && memberPlan === 'unknown');
+  const status =
+    standing === 'paying' || (standing === 'member' && memberPlan === 'active') ? 'active' : null;
   vi.spyOn(orgPlanReader, 'readOrgPlan').mockResolvedValue(
-    standing === 'unknown'
+    unreadable
       ? { kind: 'unknown' }
       : ({ kind: 'subscription', subscription: { status } } as never),
   );
@@ -540,17 +550,82 @@ describe('the limits', () => {
     });
   });
 
-  it.each(['paying', 'member'] as const)(
-    'gives a %s builder no expiry and a key at the rotation horizon',
-    async (standing) => {
-      await buildsAs(standing);
+  it.each([
+    ['a paying builder', 'paying', 'none', null],
+    ['a member of an organisation with a plan', 'member', 'active', null],
+    ['a member of an organisation with no plan', 'member', 'none', ORDINARY_APP_CREDIT_BUDGET],
+    ['a member whose plan cannot be read', 'member', 'unknown', ORDINARY_APP_CREDIT_BUDGET],
+  ] as const)(
+    'gives %s no expiry, a key at the rotation horizon, and the budget its organisation’s plan decides',
+    async (_name, standing, memberPlan, budget) => {
+      await buildsAs(standing, memberPlan);
       const from = Date.now();
       const id = await makeChoice();
       await launch(id);
-      expect((await record(id)).expiresAt).toBeNull();
-      const { expiresAt, quota } = calls.mint[0] as { expiresAt: Date; quota: number };
+      const rec = await record(id);
+      expect(rec.expiresAt).toBeNull();
+      expect(rec.standingUnreadable).toBe(false);
+      const { expiresAt, quota } = calls.mint[0] as { expiresAt: Date; quota: number | null };
       expect(expiresAt.getTime()).toBeGreaterThanOrEqual(from + KEY_ROTATION_HORIZON_MS);
-      expect(quota).toBe(ORDINARY_APP_CREDIT_BUDGET);
+      expect(quota).toBe(budget);
+    },
+  );
+
+  // The real service and client in the loop: what the gateway is actually sent.
+  it.each([
+    ['a paying builder', 'paying', 'none', { unlimitedQuota: true }],
+    ['a member of an organisation with a plan', 'member', 'active', { unlimitedQuota: true }],
+    ['a free builder', 'free', 'none', { quota: FREE.perAppCreditBudget }],
+    [
+      'a member of an organisation with no plan',
+      'member',
+      'none',
+      { quota: ORDINARY_APP_CREDIT_BUDGET },
+    ],
+    [
+      'a member whose plan cannot be read',
+      'member',
+      'unknown',
+      { quota: ORDINARY_APP_CREDIT_BUDGET },
+    ],
+    ['a builder whose plan cannot be read', 'unknown', 'none', { quota: FREE.perAppCreditBudget }],
+  ] as const)(
+    'sends the gateway the mint body for %s',
+    async (_name, standing, memberPlan, limit) => {
+      await buildsAs(standing, memberPlan);
+      vi.mocked(tenantAppKeyService.mintAppKey).mockRestore();
+      vi.stubEnv('MOTIR_GATEWAY_URL', 'https://gateway.test');
+      vi.stubEnv('MOTIR_APP_KEY_MINT_SECRET', 'app-key-mint-secret-value-of-enough-length');
+      const bodies: Record<string, unknown>[] = [];
+      const realFetch = globalThis.fetch;
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(input).startsWith('https://gateway.test/api/motir/app-keys')) {
+          return realFetch(input, init);
+        }
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        bodies.push(body);
+        return new Response(
+          JSON.stringify({
+            key: 'sk-real-client',
+            keyId: 77,
+            lane: 'app',
+            expiresAt: body['expiresAt'],
+          }),
+          { status: 201, headers: { 'content-type': 'application/json' } },
+        );
+      });
+      try {
+        const id = await makeChoice();
+        await launch(id);
+        expect(bodies).toHaveLength(1);
+        expect(bodies[0]).toMatchObject({ ...limit, models: [PLANNER_MODEL_FALLBACK] });
+        expect('quota' in bodies[0]!).toBe('quota' in limit);
+        expect('unlimitedQuota' in bodies[0]!).toBe('unlimitedQuota' in limit);
+        expect((await record(id)).standingUnreadable).toBe(standing === 'unknown');
+      } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+      }
     },
   );
 

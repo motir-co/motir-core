@@ -9,7 +9,7 @@ import {
   deriveHostingUseCase,
   matchBuildDirectlyStarter,
 } from '@/lib/hosting/buildDirectlyUseCase';
-import { ORDINARY_APP_CREDIT_BUDGET, limitsFor } from '@/lib/hosting/buildDirectlyLimits';
+import { limitsFor } from '@/lib/hosting/buildDirectlyLimits';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import { PLANNER_MODEL_FALLBACK } from '@/lib/ai/types';
 import { getMessagesFor } from '@/lib/i18n/messages';
@@ -226,7 +226,8 @@ type KeyLimits = Pick<
  * scope, none out of scope, which also clears one an earlier attempt wrote. The value written
  * is the value the key is minted with, and both are counted from the claim, so an app's
  * lifetime is exactly the row's. A key needs an expiry even where the app has none, so
- * out of scope it gets the rotation horizon.
+ * out of scope it gets the rotation horizon. `perAppCreditBudget` is null when the builder's
+ * organisation holds a plan, and the key is then minted with no ceiling of its own.
  */
 async function applyLimits(run: Run, recordId: string): Promise<KeyLimits> {
   const limits = await limitsFor({
@@ -246,8 +247,7 @@ async function applyLimits(run: Run, recordId: string): Promise<KeyLimits> {
   }
   return {
     expiresAt: expiresAt ?? new Date(now + limits.keyExpiryHorizonMs),
-    // The launch work item (MOTIR-13554) removes this fallback and mints with no budget.
-    quota: limits.perAppCreditBudget ?? ORDINARY_APP_CREDIT_BUDGET,
+    quota: limits.perAppCreditBudget,
     models: [PLANNER_MODEL_FALLBACK],
   };
 }

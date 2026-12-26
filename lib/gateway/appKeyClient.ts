@@ -16,7 +16,7 @@ import { GATEWAY_RUN_KEY_TIMEOUT_MS, gatewayBaseUrl } from './runKeyClient';
 //
 // The contract is the gateway's (`controller/motir_app_key.go` there):
 //
-//   POST   /api/motir/app-keys                   {projectRef, coreOrganizationId, expiresAt, quota, models}
+//   POST   /api/motir/app-keys                   {projectRef, coreOrganizationId, expiresAt, quota | unlimitedQuota, models}
 //                                                → 201 {key, keyId, projectRef, coreOrganizationId, expiresAt, lane}
 //   DELETE /api/motir/app-keys/:keyId            → 200 {keyId, revoked}
 //   DELETE /api/motir/app-keys?projectRef=<ref>  → 200 {projectRef, revoked}
@@ -24,12 +24,17 @@ import { GATEWAY_RUN_KEY_TIMEOUT_MS, gatewayBaseUrl } from './runKeyClient';
 // authorised by `Authorization: Bearer <MOTIR_APP_KEY_MINT_SECRET>` and refusing
 // with `{ error: { code, message } }`. `expiresAt` is UNIX SECONDS.
 //
-// ⚠️ THE LIMITS ARE REQUIRED (MOTIR-8341). Every key carries a finite `quota` (a
-// positive integer in the gateway's own quota units) and a non-empty `models`
-// allow-list, and the gateway refuses a mint without either. Nothing here picks a
-// default for either: the caller chooses the values and converts the units. A
-// value the gateway would refuse is refused HERE with no request
-// (`GatewayAppKeyInvalidInputError`), by the gateway's own rules.
+// ⚠️ THE LIMITS ARE REQUIRED (MOTIR-8341), AND THE QUOTA HAS TWO FORMS
+// (MOTIR-13554). Every key carries a non-empty `models` allow-list, and either a
+// finite `quota` (a positive integer in the gateway's own quota units) or no
+// quota ceiling at all. A `quota` of `null` here is the no-ceiling form: the body
+// then carries `unlimitedQuota: true` and no `quota`, and the key's only spend
+// ceiling is the paying organization's credit. A number is sent as `quota`, with
+// no `unlimitedQuota`, exactly as before — so a gateway that predates the flag
+// refuses a no-ceiling mint (it reads no quota) instead of minting one. Nothing
+// here picks a default for either limit: the caller chooses the values and
+// converts the units. A value the gateway would refuse is refused HERE with no
+// request (`GatewayAppKeyInvalidInputError`), by the gateway's own rules.
 //
 // ⚠️ `MOTIR_APP_KEY_MINT_SECRET` IS READ HERE AND NOWHERE ELSE, AT CALL TIME, and
 // it is NOT the run-key secret: a leak of one must never open the other. Either
@@ -119,8 +124,12 @@ export interface MintGatewayAppKeyInput {
   coreOrganizationId: string;
   /** Required: there is no never-expiring app key. */
   expiresAt: Date;
-  /** Required: the key's spend ceiling, a positive safe integer in gateway quota units. */
-  quota: number;
+  /**
+   * Required: the key's spend ceiling, a positive safe integer in gateway quota
+   * units — or `null` for a key with NO ceiling of its own, whose only spend limit
+   * is the paying organization's credit.
+   */
+  quota: number | null;
   /** Required and non-empty: the key's model allow-list — BARE gateway ids. */
   models: string[];
 }
@@ -128,11 +137,15 @@ export interface MintGatewayAppKeyInput {
 /**
  * Why the gateway would refuse these limits, or `null` when it would accept them.
  * The rules are the gateway's own (`MotirAppKeyMint.validate`): a positive integer
- * quota, a non-empty list, and no model name that is blank or holds a comma (the
- * gateway stores the list comma-joined).
+ * quota or `null` (no ceiling), a non-empty list, and no model name that is blank
+ * or holds a comma (the gateway stores the list comma-joined). The list is
+ * checked in both quota forms.
  */
-export function appKeyLimitsProblem(quota: number, models: readonly string[]): string | null {
-  if (!Number.isSafeInteger(quota) || quota <= 0) {
+export function appKeyLimitsProblem(
+  quota: number | null,
+  models: readonly string[],
+): string | null {
+  if (quota !== null && (!Number.isSafeInteger(quota) || quota <= 0)) {
     return `quota must be a positive safe integer, got ${String(quota)}`;
   }
   if (models.length === 0) return 'models must name at least one model';
@@ -168,7 +181,8 @@ export async function mintGatewayAppKey(
       projectRef: input.projectRef,
       coreOrganizationId: input.coreOrganizationId,
       expiresAt: Math.floor(input.expiresAt.getTime() / 1000),
-      quota: input.quota,
+      // One or the other, never both: the finite body is the one that always shipped.
+      ...(input.quota === null ? { unlimitedQuota: true } : { quota: input.quota }),
       models: input.models,
     }),
   });
