@@ -115,14 +115,14 @@ it('holds the Chinese words character for character', () => {
 });
 
 it('takes the arguments the surface passes', () => {
-  expect(args(EN['appSurface.credit.value'])).toEqual(['cap', 'percent', 'spent']);
-  expect(args(EN['appSurface.credit.spentOnly'])).toEqual(['spent']);
-  expect(args(EN['appSurface.meter.nearLine'])).toEqual(['percent']);
-  expect(args(EN['appSurface.expiry.label'])).toEqual(['time']);
+  expect(args(EN['appSurface.credit.value']!)).toEqual(['cap', 'percent', 'spent']);
+  expect(args(EN['appSurface.credit.spentOnly']!)).toEqual(['spent']);
+  expect(args(EN['appSurface.meter.nearLine']!)).toEqual(['percent']);
+  expect(args(EN['appSurface.expiry.label']!)).toEqual(['time']);
 });
 
 it('adds nothing else under the surface: no expired state, no removed place, no use-case label', () => {
-  const surface = getMessagesFor('en').settings.appSurface;
+  const surface = read('en', 'appSurface');
   const leaves = (node: unknown, path: string): string[] =>
     typeof node === 'string'
       ? [path]
