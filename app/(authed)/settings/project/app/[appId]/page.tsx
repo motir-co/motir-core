@@ -1,7 +1,9 @@
 import { Suspense } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { memberPageContext } from '@/lib/pages/projectPageContext';
+import { getSession } from '@/lib/auth';
+import { NO_PROJECT_PATH } from '@/lib/navigation/landing';
+import { getActiveProject } from '@/lib/projects';
 import { buildProgressService } from '@/lib/services/buildProgressService';
 import { projectAppSurfaceService } from '@/lib/services/projectAppSurfaceService';
 import { guardSettingsPage } from '../../_guard';
@@ -34,8 +36,11 @@ interface AppSurfacePageProps {
 }
 
 export default async function ProjectAppSurfacePage({ params }: AppSurfacePageProps) {
-  // The session and the active project start together; the helper makes the two redirects.
-  const { reader: ctx } = await memberPageContext();
+  // The session and the active project start together. The order of the checks decides the
+  // redirect, not the order of the reads: `getActiveProject` answers null without a session.
+  const [session, ctx] = await Promise.all([getSession(), getActiveProject()]);
+  if (!session) redirect('/sign-in');
+  if (!ctx) redirect(NO_PROJECT_PATH);
 
   const refused = await guardSettingsPage('app', ctx);
   if (refused) return refused;
