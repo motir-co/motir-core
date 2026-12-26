@@ -14,7 +14,10 @@ export function AppSurfaceSkeleton() {
   const t = useTranslations('settings.appSurface');
   return (
     <div aria-busy="true" className="flex flex-col gap-6" data-testid="app-surface-loading">
-      <span aria-hidden className={`${BLOCK} h-8 w-56 rounded-(--radius-control)`} />
+      <span
+        aria-hidden
+        className={`${BLOCK} h-(--height-control-32) w-56 rounded-(--radius-control)`}
+      />
       <Card>
         <div aria-hidden className="flex flex-col gap-2">
           <span className={`${BLOCK} h-4 w-32 rounded-(--radius-control)`} />
