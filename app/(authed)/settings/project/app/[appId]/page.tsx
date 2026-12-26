@@ -54,7 +54,14 @@ export default async function ProjectAppSurfacePage({ params }: AppSurfacePagePr
 
   const [t, name] = await Promise.all([
     getTranslations('settings.appSurface'),
-    projectAppSurfaceService.readSurfaceName(appId, ctx.projectId, actor).catch(() => null),
+    projectAppSurfaceService.readSurfaceName(appId, ctx.projectId, actor).catch((err) => {
+      // The header falls back to no name; the failure is still recorded, by name only.
+      console.error('[app surface] the app name could not be read', {
+        buildRecordId: appId,
+        detail: err instanceof Error ? err.name : 'unknown',
+      });
+      return null;
+    }),
   ]);
 
   return (

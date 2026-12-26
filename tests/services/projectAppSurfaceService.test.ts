@@ -64,11 +64,12 @@ async function build(
 }
 
 /** What the gateway has recorded for the key, in quota units. */
-function debit(usedQuota: number, remainingQuota: number): void {
+function debit(usedQuota: number, remainingQuota: number, unlimitedQuota = false): void {
   stubs.readGatewayAppKeySpend.mockImplementation(async (keyId: number) => ({
     keyId,
     usedQuota,
     remainingQuota,
+    unlimitedQuota,
   }));
 }
 
@@ -280,6 +281,29 @@ describe('the credit figures', () => {
     });
     expect((await read(await build(mine)))?.credit).toEqual({ spent: 0, ...none });
   });
+
+  // The table answers a number for a key with no ceiling when the organisation's plan has
+  // lapsed or cannot be read. The key still spends the organisation's credits, and its
+  // remainder is not a budget, so no cap, percentage or band may be drawn from it.
+  it.each([
+    ['minted with no ceiling, something spent', 288_000, 0],
+    ['minted with no ceiling, nothing spent', 0, 0],
+    ['lifted with a frozen remainder', 600_000, 400_000],
+  ] as const)(
+    'gives a key with no ceiling no cap under a numeric table budget: %s',
+    async (_n, used, left) => {
+      budget(TABLE_BUDGET);
+      debit(used, left, true);
+      expect((await read(await build(mine, { gatewayKeyRef: 7 })))?.credit).toEqual({
+        spent: creditsFromAppQuota(used),
+        cap: null,
+        percent: null,
+        band: 'normal',
+        source: 'plan',
+        nearLimitPercent: 80,
+      });
+    },
+  );
 
   it.each([
     ['just under the fraction', 79, 21, 79, 'normal'],

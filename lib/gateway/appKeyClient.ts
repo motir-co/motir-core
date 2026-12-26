@@ -278,12 +278,18 @@ export interface GatewayAppKeySpend {
   usedQuota: number;
   /** What the key may still spend, in gateway quota units; it can be zero or below. */
   remainingQuota: number;
+  /**
+   * True for a key with no ceiling. Its `remainingQuota` is then only what the row holds and
+   * is NOT a budget, so the two figures must never be added into a cap.
+   */
+  unlimitedQuota: boolean;
 }
 
 /**
  * GET /api/motir/app-keys/:keyId/usage (MOTIR-13451): the recorded debit and the remaining
- * quota of one app key, as the gateway stores them. It answers the two figures and nothing
- * else, never the key, and writes nothing. A 200 without both numbers is UNAVAILABLE, as a
+ * quota of one app key, as the gateway stores them, and whether the key has a ceiling. It
+ * answers those and nothing else, never the key, and writes nothing. Only a literal `true`
+ * reads as no ceiling. A 200 without both numbers is UNAVAILABLE, as a
  * mint without a key is. Throws the same three typed errors.
  */
 export async function readGatewayAppKeySpend(keyId: number): Promise<GatewayAppKeySpend> {
@@ -299,5 +305,10 @@ export async function readGatewayAppKeySpend(keyId: number): Promise<GatewayAppK
   if (!Number.isFinite(usedQuota) || !Number.isFinite(remainingQuota)) {
     throw new GatewayAppKeyUnavailableError('the gateway answered no usage figures');
   }
-  return { keyId, usedQuota: usedQuota as number, remainingQuota: remainingQuota as number };
+  return {
+    keyId,
+    usedQuota: usedQuota as number,
+    remainingQuota: remainingQuota as number,
+    unlimitedQuota: body?.['unlimitedQuota'] === true,
+  };
 }

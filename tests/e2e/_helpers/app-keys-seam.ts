@@ -57,12 +57,15 @@ function writeUsage(keyId: number, change: (row: AppKeyUsageRow | undefined) => 
 
 const NO_FIGURES = { usedQuota: 0, remainingQuota: 0 };
 
-/** Set the debit and the remainder the usage read answers for `keyId`, in quota units. */
+/**
+ * Set the debit and the remainder the usage read answers for `keyId`, in quota units.
+ * `unlimitedQuota: true` makes it a key with no ceiling; left out, the key has one.
+ */
 export function setAppKeyUsage(
   keyId: number,
-  figures: { usedQuota: number; remainingQuota: number },
+  figures: { usedQuota: number; remainingQuota: number; unlimitedQuota?: boolean },
 ): void {
-  writeUsage(keyId, (row) => ({ ...row, ...figures }));
+  writeUsage(keyId, (row) => ({ ...row, unlimitedQuota: false, ...figures }));
 }
 
 /** Hold `keyId`'s usage answer open: a read made from now on waits for the release. */

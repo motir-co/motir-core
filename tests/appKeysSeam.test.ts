@@ -245,16 +245,34 @@ describe('read one key’s usage', () => {
   const usage = (keyId: number | string, bearer?: string | null) =>
     gw('GET', `${KEYS}/${keyId}/usage`, undefined, bearer);
 
+  it('answers a key the spec made one with no ceiling as such, and one set again as capped', async () => {
+    helper.setAppKeyUsage(41, { usedQuota: 288_000, remainingQuota: 0, unlimitedQuota: true });
+    expect(await (await usage(41)).json()).toEqual({
+      keyId: 41,
+      usedQuota: 288_000,
+      remainingQuota: 0,
+      unlimitedQuota: true,
+    });
+    helper.setAppKeyUsage(41, { usedQuota: 1, remainingQuota: 9 });
+    expect(await (await usage(41)).json()).toMatchObject({ unlimitedQuota: false });
+  });
+
   it('answers the figures the spec gave that key, and another key its own', async () => {
     helper.setAppKeyUsage(41, { usedQuota: 300_000, remainingQuota: 1_200_000 });
     helper.setAppKeyUsage(42, { usedQuota: 0, remainingQuota: 2_500_000 });
     const res = await usage(41);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ keyId: 41, usedQuota: 300_000, remainingQuota: 1_200_000 });
+    expect(await res.json()).toEqual({
+      keyId: 41,
+      usedQuota: 300_000,
+      remainingQuota: 1_200_000,
+      unlimitedQuota: false,
+    });
     expect(await (await usage(42)).json()).toEqual({
       keyId: 42,
       usedQuota: 0,
       remainingQuota: 2_500_000,
+      unlimitedQuota: false,
     });
   });
 
@@ -264,12 +282,14 @@ describe('read one key’s usage', () => {
       keyId: 41,
       usedQuota: 1,
       remainingQuota: 9,
+      unlimitedQuota: false,
     });
     helper.setAppKeyUsage(41, { usedQuota: 10, remainingQuota: 0 });
     expect(await readGatewayAppKeySpend(41)).toEqual({
       keyId: 41,
       usedQuota: 10,
       remainingQuota: 0,
+      unlimitedQuota: false,
     });
   });
 
@@ -315,6 +335,7 @@ describe('read one key’s usage', () => {
       keyId: 41,
       usedQuota: 1,
       remainingQuota: 9,
+      unlimitedQuota: false,
     });
   });
 
@@ -338,18 +359,33 @@ describe('read one key’s usage', () => {
     helper.releaseAppKeyUsage(41);
     const res = await held;
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ keyId: 41, usedQuota: 5, remainingQuota: 5 });
+    expect(await res.json()).toEqual({
+      keyId: 41,
+      usedQuota: 5,
+      remainingQuota: 5,
+      unlimitedQuota: false,
+    });
   });
 
   it('a hold or a refusal on a key with no figures yet answers zeros once it is lifted', async () => {
     helper.refuseAppKeyUsage(7);
     expect((await usage(7)).status).toBe(500);
     helper.clearAppKeyUsageRefusal(7);
-    expect(await (await usage(7)).json()).toEqual({ keyId: 7, usedQuota: 0, remainingQuota: 0 });
+    expect(await (await usage(7)).json()).toEqual({
+      keyId: 7,
+      usedQuota: 0,
+      remainingQuota: 0,
+      unlimitedQuota: false,
+    });
     helper.holdAppKeyUsage(8);
     const held = usage(8);
     helper.releaseAppKeyUsage(8);
-    expect(await (await held).json()).toEqual({ keyId: 8, usedQuota: 0, remainingQuota: 0 });
+    expect(await (await held).json()).toEqual({
+      keyId: 8,
+      usedQuota: 0,
+      remainingQuota: 0,
+      unlimitedQuota: false,
+    });
   });
 
   it('writes nothing to the ledger and journals a GET with no body', async () => {

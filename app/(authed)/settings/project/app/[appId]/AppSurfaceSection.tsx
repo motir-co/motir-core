@@ -1,3 +1,4 @@
+import { ProjectAppSurfaceReadError } from '@/lib/appSurface/errors';
 import { projectAppSurfaceService } from '@/lib/services/projectAppSurfaceService';
 import type { AccessActorContext } from '@/lib/services/projectAccessService';
 import { AppSurface } from './_components/AppSurface';
@@ -27,7 +28,15 @@ export async function AppSurfaceSection({
   let surface;
   try {
     surface = await projectAppSurfaceService.readSurface(appId, projectId, actor);
-  } catch {
+  } catch (err) {
+    // The credit read logs its own failure in the service; anything else is logged here, by
+    // name only, so no failed read of this surface goes unrecorded.
+    if (!(err instanceof ProjectAppSurfaceReadError)) {
+      console.error('[app surface] the surface could not be read', {
+        buildRecordId: appId,
+        detail: err instanceof Error ? err.name : 'unknown',
+      });
+    }
     return <AppSurfaceError name={name} />;
   }
   if (!surface) return <AppSurfaceError name={name} />;

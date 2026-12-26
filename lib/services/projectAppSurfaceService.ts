@@ -65,12 +65,15 @@ function toCredit(spentQuota: number, capQuota: number | null): ProjectAppSurfac
 }
 
 /**
- * The cap in quota units. An organisation with a plan gives the app none. Otherwise it is
- * the budget the app's own key has, because that is where the gateway stops it; before a
- * key is minted it is the limits table's number.
+ * The cap in quota units. An organisation with a plan gives the app none, and so does a key
+ * the gateway holds with no ceiling, whatever the limits table answers now: that key spends
+ * the organisation's credits, and its remainder is not a budget (the plan may have lapsed, or
+ * could not be read, since the key was minted or lifted). Otherwise the cap is the budget the
+ * app's own key has, because that is where the gateway stops it; before a key is minted it
+ * is the limits table's number.
  */
 function capQuotaOf(tableBudget: number | null, spend: GatewayAppKeySpend | null): number | null {
-  if (tableBudget === null) return null;
+  if (tableBudget === null || spend?.unlimitedQuota) return null;
   return spend ? spend.usedQuota + spend.remainingQuota : tableBudget;
 }
 

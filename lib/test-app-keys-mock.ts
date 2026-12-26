@@ -13,7 +13,7 @@
 //   - DELETE /api/motir/app-keys/:keyId           → 200 {keyId, revoked}
 //   - DELETE /api/motir/app-keys?projectRef=<ref> → 200 {projectRef, revoked}
 //   - POST   /api/motir/app-keys/:keyId/unlimited → 200 {keyId, updated} (MOTIR-13555)
-//   - GET    /api/motir/app-keys/:keyId/usage     → 200 {keyId, usedQuota, remainingQuota}
+//   - GET    /api/motir/app-keys/:keyId/usage     → 200 {keyId, usedQuota, remainingQuota, unlimitedQuota}
 //     (Story MOTIR-13134 · MOTIR-13456)
 //
 // THE USAGE READ IS DRIVEN PER KEY from the control file's `usage` map: the figures the
@@ -59,6 +59,8 @@ export interface AppKeyLedgerRow {
 export interface AppKeyUsageRow {
   usedQuota: number;
   remainingQuota: number;
+  /** True for a key with no ceiling; absent, the key has one. */
+  unlimitedQuota?: boolean;
   /** While true the usage answer is held open; cleared, it answers the figures then stored. */
   hold?: boolean;
   /** While true the usage read answers 500 `app_key_usage_not_read`. */
@@ -242,6 +244,7 @@ const usageBody = (keyId: number, row: AppKeyUsageRow | undefined) => ({
   keyId,
   usedQuota: row?.usedQuota ?? 0,
   remainingQuota: row?.remainingQuota ?? 0,
+  unlimitedQuota: row?.unlimitedQuota ?? false,
 });
 
 /** The figures once the spec clears the hold: the ones stored at that moment. */

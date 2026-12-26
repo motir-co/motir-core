@@ -480,6 +480,7 @@ describe('readGatewayAppKeySpend', () => {
       keyId: 42,
       usedQuota: 300_000,
       remainingQuota: 1_200_000,
+      unlimitedQuota: false,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = lastCall(fetchMock);
@@ -498,6 +499,28 @@ describe('readGatewayAppKeySpend', () => {
       keyId: 7,
       usedQuota: 0,
       remainingQuota: -25,
+      unlimitedQuota: false,
+    });
+  });
+
+  it.each([
+    [true, true],
+    [false, false],
+    ['true', false],
+    [1, false],
+    [null, false],
+  ] as const)('reads unlimitedQuota %j as no ceiling: %j', async (answered, unlimitedQuota) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        json({ keyId: 7, usedQuota: 9, remainingQuota: 0, unlimitedQuota: answered }),
+      ),
+    );
+    await expect(readGatewayAppKeySpend(7)).resolves.toEqual({
+      keyId: 7,
+      usedQuota: 9,
+      remainingQuota: 0,
+      unlimitedQuota,
     });
   });
 
