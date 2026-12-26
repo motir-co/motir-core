@@ -122,9 +122,9 @@ const appRow = (page: Page, locale: Locale = 'en') =>
 /** The rail's rows that open a project settings room, in the order they are drawn. */
 const roomRows = (page: Page, locale: Locale = 'en') =>
   settingsRail(page, locale).locator(`a[href^="${PROJECT_SETTINGS_ROOT}"]`);
-const credit = (page: Page) => page.getByTestId('app-surface-credit');
-const expiry = (page: Page) => page.getByTestId('app-surface-expiry');
-const notFound = (page: Page) => page.getByTestId('app-surface-not-found');
+const credit = (page: Page) => main(page).getByTestId('app-surface-credit');
+const expiry = (page: Page) => main(page).getByTestId('app-surface-expiry');
+const notFound = (page: Page) => main(page).getByTestId('app-surface-not-found');
 
 /** What the gateway has recorded for the app's key. */
 function debit(seeded: SeededSurface, usedQuota: number): void {
@@ -301,7 +301,7 @@ test('a built app has its own surface in its project’s settings', async ({
     await expect(
       surface(page).getByRole('heading', { level: 1, name: withExpiry.appName }),
     ).toBeVisible();
-    await expect(page.getByTestId('app-surface-header')).toBeVisible();
+    await expect(main(page).getByTestId('app-surface-header')).toBeVisible();
     await expect(appRow(page)).toHaveAttribute('aria-current', 'page');
     await expectCredit(page, 'en', SOME_SPEND, 'normal');
     await expect(
@@ -372,13 +372,16 @@ test('a built app has its own surface in its project’s settings', async ({
     holdAppKeyUsage(app.gatewayKeyRef);
     await page.goto(href, { waitUntil: 'commit' });
     await expect(surface(page).getByRole('status')).toHaveText(surfaceCopy('en', 'loading'));
-    await expect(page.getByTestId('app-surface-loading')).toHaveAttribute('aria-busy', 'true');
-    await expect(page.getByTestId('app-surface')).toHaveCount(0);
+    await expect(main(page).getByTestId('app-surface-loading')).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    await expect(main(page).getByTestId('app-surface')).toHaveCount(0);
     await expect(notFound(page)).toHaveCount(0);
     await beat();
     releaseAppKeyUsage(app.gatewayKeyRef);
     await expectCredit(page, 'en', SOME_SPEND, 'normal');
-    await expect(page.getByTestId('app-surface-loading')).toHaveCount(0);
+    await expect(main(page).getByTestId('app-surface-loading')).toHaveCount(0);
   });
 
   await chapter('A failed read says so, and Try again brings the surface back', async () => {
@@ -449,7 +452,7 @@ test('a built app has its own surface in its project’s settings', async ({
   await chapter('An app still being set up says so, with its credit and Access place', async () => {
     await switchProject(page, settingUp.projectName);
     await openSurface(page, settingUp);
-    await expect(page.getByTestId('app-surface-starting')).toHaveText(
+    await expect(main(page).getByTestId('app-surface-starting')).toHaveText(
       surfaceCopy('en', 'starting'),
     );
     await expectCredit(page, 'en', 0, 'normal');
@@ -467,7 +470,7 @@ test('a built app has its own surface in its project’s settings', async ({
       await expect(
         notFound(page).getByRole('link', { name: surfaceCopy('en', 'notFound.back') }),
       ).toHaveAttribute('href', PROJECT_TYPE_HREF);
-      await expect(page.getByTestId('app-surface')).toHaveCount(0);
+      await expect(main(page).getByTestId('app-surface')).toHaveCount(0);
       await expect(credit(page)).toHaveCount(0);
       await expectItsWords(page, 'en', `not found at ${address}`);
       await beat();
@@ -480,7 +483,7 @@ test('a built app has its own surface in its project’s settings', async ({
     await expect(
       notFound(page).getByText(surfaceCopy('en', 'notFound.title'), { exact: true }),
     ).toBeVisible();
-    await expect(page.getByTestId('app-surface')).toHaveCount(0);
+    await expect(main(page).getByTestId('app-surface')).toHaveCount(0);
     await beat();
     // Its settings rail, drawn with the rooms a regular project has, holds no App row.
     await page.goto(TRANSLATION_HREF);
@@ -597,8 +600,8 @@ test('a member who can enter none of the projects is offered no App room', async
 
   await page.goto(projectAppSurfaceHref(app.buildId));
   await page.waitForURL((url) => url.pathname === NO_PROJECT_PATH);
-  await expect(page.getByTestId('app-surface')).toHaveCount(0);
-  await expect(page.getByTestId('app-surface-header')).toHaveCount(0);
+  await expect(main(page).getByTestId('app-surface')).toHaveCount(0);
+  await expect(main(page).getByTestId('app-surface-header')).toHaveCount(0);
   await expect(credit(page)).toHaveCount(0);
   expect(readAppKeysJournal()).toEqual([]);
 });
