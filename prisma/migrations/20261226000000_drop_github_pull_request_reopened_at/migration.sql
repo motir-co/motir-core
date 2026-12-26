@@ -1,0 +1,22 @@
+-- MOTIR-13538 — drop the retired `github_pull_request.reopened_at` column, the
+-- last release of its removal (docs/decisions/delivery-reader-migration.md §6a).
+--
+-- 1. MOTIR-13535 (motir-core #4655) removed the column's only writer and its
+--    only reader: the hold it dated is dated by the card's own status history.
+-- 2. MOTIR-13544 (motir-core #4656, 680d6714) marked the Prisma field `@ignore`
+--    so the generated client stopped selecting the column, and kept the column
+--    for the build still serving during that rollout.
+-- 3. That release reached every service (MOTIR-13545, read from production on
+--    2026-12-26, 12:45:07Z to 12:47:30Z): the deployed image
+--    sha256:e53132b9a6f671959565f8680296cea54fc906fefb36d4a1331d6462fdef3956 is
+--    built from 8cf0701a, which contains 680d6714; web, worker and relay, the
+--    only three services on the motir-core image, each showed one COMPLETED
+--    deployment pinned to that digest with every running task on it; and the
+--    schema inside that image declares the field with `@ignore`. So nothing
+--    serving selects this column.
+-- 4. This release drops it.
+--
+-- @client-stopped-selecting: MOTIR-13544
+--
+-- `IF EXISTS` keeps it idempotent against a database a repair already cleaned.
+ALTER TABLE "github_pull_request" DROP COLUMN IF EXISTS "reopened_at";

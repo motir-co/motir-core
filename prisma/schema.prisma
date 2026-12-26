@@ -9352,25 +9352,6 @@ model GithubPullRequest {
   /// this purpose: a later `check_suite`-driven upsert moves it, so it answers
   /// "when did we last hear about this PR", not "when did the work land".
   mergedAt                      DateTime?           @map("merged_at")
-  /// RETIRED, PHASE 2 of 3 (MOTIR-13544): `@ignore` takes the field out of the
-  /// generated client, so no query the client emits names `reopened_at`. Phase 1
-  /// (Bug MOTIR-13535) removed its only writer and its only reader; it was stamped
-  /// when a pull request closed WITHOUT merging was reopened (Bug MOTIR-13530), and
-  /// the hold it dated is now dated by the card's own history (`mergeHeldForCard`).
-  ///
-  /// THE COLUMN IS KEPT ON PURPOSE. The release migrates before the new image takes
-  /// traffic, so a drop shipped with this change would land under the previous
-  /// image, whose client still selects the column
-  /// (`delivery-reader-migration.md` §6a). `@ignore`, not deletion, is what keeps
-  /// the datamodel drift gate at exit 0 while the column stays (§6b).
-  ///
-  /// THIS FIELD AND ITS `@ignore` ARE DELETED TOGETHER WITH THE `DROP COLUMN`, in
-  /// phase 3 (MOTIR-13538) — never one without the other. That migration carries
-  /// the `-- @client-stopped-selecting: MOTIR-13544` marker
-  /// `tests/contract-phase-guard.test.ts` requires, after MOTIR-13545 has confirmed
-  /// this release serves everywhere.
-  /// `tests/github/pullRequestReopenedAtColumnRetired.test.ts` holds this state.
-  reopenedAt                    DateTime?           @map("reopened_at") @ignore
   /// The number of the pull request whose merge onto the repository's default branch
   /// carried THIS merge there too (MOTIR-13056). A pull request merged into another pull
   /// request's head branch lands on that branch, not on the trunk, so its own `base_ref`
