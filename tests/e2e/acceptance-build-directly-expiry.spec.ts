@@ -68,6 +68,10 @@ import type { HostedApplication } from '@/generated/prisma/client';
 import { builtAppPageHref } from '@/lib/hosting/builtAppPage';
 import { BUILD_DIRECTLY_LIMITS } from '@/lib/hosting/buildDirectlyLimits';
 import {
+  DIRECT_BUILD_BUDGET_SWEEP_CRON,
+  directBuildBudgetSweep,
+} from '@/lib/jobs/definitions/directBuildBudgetSweep';
+import {
   DIRECT_BUILD_EXPIRY_SWEEP_CRON,
   directBuildExpirySweep,
 } from '@/lib/jobs/definitions/directBuildExpirySweep';
@@ -111,6 +115,9 @@ test.beforeEach(async () => {
   clearAppKeyMintRefusal();
   resetPreviewHosting('serverless');
   await holdScheduledJob(SWEEP_JOB_ID, DIRECT_BUILD_EXPIRY_SWEEP_CRON);
+  // The budget sweep (MOTIR-13556) journals a lift for a plan-holding organisation's app; held
+  // off, none lands inside a count of the shared app-keys journal.
+  await holdScheduledJob(directBuildBudgetSweep.id, DIRECT_BUILD_BUDGET_SWEEP_CRON);
 });
 
 test.afterAll(async () => {
@@ -307,7 +314,10 @@ const rowsOf = (build: Build) =>
     adminDb.hostedApplication.findUnique({ where: { projectRepositoryId: build.repositoryId } }),
   ]);
 
-const mints = () => readAppKeysJournal().filter(({ method }) => method === 'POST');
+/** The mint route alone: a lift of a key's ceiling is a POST too, on the key's own path. */
+const MINT_PATH = '/api/motir/app-keys';
+const mints = () =>
+  readAppKeysJournal().filter(({ method, path }) => method === 'POST' && path === MINT_PATH);
 const revokes = () =>
   readAppKeysJournal()
     .filter(({ method }) => method === 'DELETE')

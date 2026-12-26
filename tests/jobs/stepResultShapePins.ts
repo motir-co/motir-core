@@ -745,6 +745,15 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ outcome: "failed" | "in_takeover" | "lifted" | "not_due" | "released" | "standing_unreadable" }',
   },
+  // MOTIR-13556 — the budget sweep of directly built apps.
+  'list-direct-builds-for-budget': {
+    file: 'lib/jobs/definitions/directBuildBudgetSweep.ts',
+    shape: 'Array<{ recordId: string; workspaceId: string }>',
+  },
+  '`direct-build-budget:${record.recordId}`': {
+    file: 'lib/jobs/definitions/directBuildBudgetSweep.ts',
+    shape: '{ outcome: "failed" | "lifted" | "unchanged" }',
+  },
   // MOTIR-12134 — the grace-window exports' expiry sweep.
   'sweep-expired-hosting-exports': {
     file: 'lib/jobs/definitions/hostedApplicationExport.ts',
