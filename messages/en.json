@@ -2110,7 +2110,8 @@
       "monitoring": "Monitoring",
       "approvals": "Approvals",
       "bugs": "Bugs",
-      "projectType": "Project type"
+      "projectType": "Project type",
+      "app": "App"
     },
     "roles": {
       "manager": {
@@ -4352,7 +4353,8 @@
         "monitoring": "This project's error-monitor connection is managed by people who can manage integrations. Ask a project admin if Sentry needs connecting or reconnecting.",
         "environment": "A repository's environment values are shown to people who can browse this project. Ask a project admin if you need to see them.",
         "production": "A repository's releases are shown to people who can browse this project. Ask a project admin if you need to see them.",
-        "project-type": "Changing this project’s type is managed by project admins. Ask an admin if the project should become a regular project."
+        "project-type": "Changing this project’s type is managed by project admins. Ask an admin if the project should become a regular project.",
+        "app": "This app’s credit cost and expiry are shown to people who can browse this project. Ask a project admin if you need to see them."
       }
     },
     "organization": {
@@ -5372,6 +5374,42 @@
         "retry": "Try again",
         "done": "This project is now a regular project.",
         "goToSettings": "Go to project settings"
+      },
+      "notFound": {
+        "title": "Page not found",
+        "body": "This settings page is not available for this project.",
+        "back": "Back to project settings"
+      }
+    },
+    "appSurface": {
+      "regionName": "App details",
+      "starting": "The app is still being set up.",
+      "loading": "Loading the app…",
+      "credit": {
+        "label": "Credit cost",
+        "value": "{spent} / {cap} credits · {percent}%",
+        "spentOnly": "{spent} credits",
+        "source": {
+          "organisation": "Uses your organisation’s credits.",
+          "free": "Cap set by the free allowance, per build."
+        }
+      },
+      "meter": {
+        "near": "Near limit",
+        "nearLine": "{percent}% of the budget is used. New changes may stop at the cap.",
+        "out": "Limit reached",
+        "outLineFree": "The budget is used up. The app keeps running. It will not change or generate more until the budget is raised or the allowance resets at 00:00 UTC."
+      },
+      "expiry": {
+        "label": "Expires in {time}",
+        "end": "It is taken down when the time is up.",
+        "keep": "Choose a plan to keep it"
+      },
+      "accessPlace": "Access place",
+      "readError": {
+        "title": "We couldn’t load this app",
+        "body": "Nothing was changed. Try again in a moment.",
+        "retry": "Try again"
       },
       "notFound": {
         "title": "Page not found",

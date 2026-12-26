@@ -4,6 +4,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import type { ProjectDTO } from '@/lib/dto/projects';
 import { BUILTIN_ROLE_PERMISSIONS } from '@/lib/permissions/builtinRoles';
 import { PROJECT_NAV_ACCESS } from '@/lib/settings/projectNavAccess';
+import { projectAppSurfaceHref } from '@/lib/settings/projectAppSurfaceHref';
 import zhMessages from '@/messages/zh.json';
 import { renderWithIntl } from '../helpers/renderWithIntl';
 
@@ -62,7 +63,7 @@ const REGULAR_ROWS = [
 type Kind = 'regular' | 'build_directly';
 function renderRail(
   kind: Kind | undefined,
-  extra: { variant?: 'rail' | 'drawer'; permissions?: typeof ADMIN } = {},
+  extra: { variant?: 'rail' | 'drawer'; permissions?: typeof ADMIN; appId?: string | null } = {},
 ) {
   return renderWithIntl(
     <SidebarNav
@@ -71,6 +72,7 @@ function renderRail(
       settingsPermissions={extra.permissions ?? ADMIN}
       variant={extra.variant}
       projectKind={kind}
+      projectAppId={extra.appId}
     />,
   );
 }
@@ -126,6 +128,43 @@ describe('the build-directly rail', () => {
     expect(links).toContain('Project type');
     for (const room of ['Details', 'Members & access', 'Workflow', 'Boards', 'Production'])
       expect(links).not.toContain(room);
+  });
+
+  // MOTIR-13453 — the app's own surface is the second build-directly room. Its row's
+  // address is the project's app, resolved by the registry, never typed in the rail.
+  it('adds the App row under Project type, opening the app the layout resolved', () => {
+    pathname = '/settings/project/project-type';
+    renderRail('build_directly', { appId: 'build_1' });
+    const rail = within(screen.getByRole('navigation'));
+    const rows = rail.queryAllByRole('link').map((l) => l.textContent?.trim());
+    expect(rows.slice(rows.indexOf('Project type'))).toEqual(['Project type', 'App']);
+    expect(rail.getByRole('link', { name: 'App' }).getAttribute('href')).toBe(
+      projectAppSurfaceHref('build_1'),
+    );
+  });
+
+  it('marks the App row current on the app address, and Project type not', () => {
+    pathname = projectAppSurfaceHref('build_1');
+    renderRail('build_directly', { appId: 'build_1' });
+    const rail = within(screen.getByRole('navigation'));
+    expect(rail.getByRole('link', { name: 'App' }).getAttribute('aria-current')).toBe('page');
+    expect(
+      rail.getByRole('link', { name: 'Project type' }).getAttribute('aria-current'),
+    ).toBeNull();
+  });
+
+  it.each([[null], [undefined]])('draws no App row when the project has no app (%s)', (appId) => {
+    pathname = '/settings/project/project-type';
+    renderRail('build_directly', { appId });
+    expect(labels()).toContain('Project type');
+    expect(labels()).not.toContain('App');
+  });
+
+  it('never draws the App row in a regular project, whatever id arrives', () => {
+    pathname = '/settings/project';
+    renderRail('regular', { appId: 'build_1' });
+    expect(labels()).toContain('Details');
+    expect(labels()).not.toContain('App');
   });
 
   it('offers no regular destination to an actor holding no keys either', () => {

@@ -2110,7 +2110,8 @@
       "monitoring": "Monitoring",
       "approvals": "Goedkeuringen",
       "bugs": "Bugs",
-      "projectType": "Projecttype"
+      "projectType": "Projecttype",
+      "app": "App"
     },
     "roles": {
       "manager": {
@@ -4352,7 +4353,8 @@
         "monitoring": "De koppeling met de foutmonitor van dit project wordt beheerd door personen die integraties kunnen beheren. Vraag het een projectbeheerder als Sentry moet worden gekoppeld of opnieuw gekoppeld.",
         "environment": "De omgevingswaarden van een repository worden getoond aan mensen die dit project kunnen bekijken. Vraag het een projectbeheerder als je ze wilt zien.",
         "production": "De releases van een repository worden getoond aan mensen die dit project kunnen bekijken. Vraag het een projectbeheerder als je ze wilt zien.",
-        "project-type": "Het projecttype wordt beheerd door projectbeheerders. Vraag een beheerder of het project een gewoon project moet worden."
+        "project-type": "Het projecttype wordt beheerd door projectbeheerders. Vraag een beheerder of het project een gewoon project moet worden.",
+        "app": "De tegoedkosten en de vervaldatum van deze app worden getoond aan mensen die dit project kunnen bekijken. Vraag het een projectbeheerder als je ze wilt zien."
       }
     },
     "organization": {
@@ -5372,6 +5374,42 @@
         "retry": "Opnieuw proberen",
         "done": "Dit project is nu een gewoon project.",
         "goToSettings": "Naar projectinstellingen"
+      },
+      "notFound": {
+        "title": "Pagina niet gevonden",
+        "body": "Deze instellingenpagina is niet beschikbaar voor dit project.",
+        "back": "Terug naar projectinstellingen"
+      }
+    },
+    "appSurface": {
+      "regionName": "App-details",
+      "starting": "De app wordt nog ingesteld.",
+      "loading": "De app laden…",
+      "credit": {
+        "label": "Tegoedkosten",
+        "value": "{spent} / {cap} credits · {percent}%",
+        "spentOnly": "{spent} credits",
+        "source": {
+          "organisation": "Gebruikt het tegoed van je organisatie.",
+          "free": "Limiet bepaald door het gratis tegoed, per build."
+        }
+      },
+      "meter": {
+        "near": "Dicht bij de limiet",
+        "nearLine": "{percent}% van het budget is gebruikt. Nieuwe wijzigingen kunnen bij de limiet stoppen.",
+        "out": "Limiet bereikt",
+        "outLineFree": "Het budget is op. De app blijft draaien. De app verandert niet en genereert niets meer totdat het budget wordt verhoogd of het tegoed om 00:00 UTC wordt hersteld."
+      },
+      "expiry": {
+        "label": "Verloopt over {time}",
+        "end": "De app wordt offline gehaald als de tijd om is.",
+        "keep": "Kies een abonnement om de app te behouden"
+      },
+      "accessPlace": "Plek voor toegang",
+      "readError": {
+        "title": "We konden deze app niet laden",
+        "body": "Er is niets gewijzigd. Probeer het zo opnieuw.",
+        "retry": "Opnieuw proberen"
       },
       "notFound": {
         "title": "Pagina niet gevonden",

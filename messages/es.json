@@ -2110,7 +2110,8 @@
       "monitoring": "Monitorización",
       "approvals": "Aprobaciones",
       "bugs": "Errores",
-      "projectType": "Tipo de proyecto"
+      "projectType": "Tipo de proyecto",
+      "app": "Aplicación"
     },
     "roles": {
       "manager": {
@@ -4352,7 +4353,8 @@
         "monitoring": "La conexión del monitor de errores de este proyecto la gestionan las personas que pueden gestionar integraciones. Pide a un administrador del proyecto que conecte o vuelva a conectar Sentry si hace falta.",
         "environment": "Los valores de entorno de un repositorio se muestran a las personas que pueden explorar este proyecto. Pregunte a un administrador del proyecto si necesita verlos.",
         "production": "Las versiones publicadas de un repositorio se muestran a las personas que pueden explorar este proyecto. Pide a un administrador del proyecto si necesitas verlas.",
-        "project-type": "El tipo de proyecto lo gestionan los administradores del proyecto. Pide a un administrador que lo cambie si el proyecto debe pasar a ser un proyecto normal."
+        "project-type": "El tipo de proyecto lo gestionan los administradores del proyecto. Pide a un administrador que lo cambie si el proyecto debe pasar a ser un proyecto normal.",
+        "app": "El coste en créditos y la caducidad de esta aplicación se muestran a las personas que pueden explorar este proyecto. Pregunte a un administrador del proyecto si necesita verlos."
       }
     },
     "organization": {
@@ -5372,6 +5374,42 @@
         "retry": "Reintentar",
         "done": "Este proyecto ya es un proyecto normal.",
         "goToSettings": "Ir a la configuración del proyecto"
+      },
+      "notFound": {
+        "title": "Página no encontrada",
+        "body": "Esta página de ajustes no está disponible para este proyecto.",
+        "back": "Volver a los ajustes del proyecto"
+      }
+    },
+    "appSurface": {
+      "regionName": "Detalles de la aplicación",
+      "starting": "La aplicación todavía se está configurando.",
+      "loading": "Cargando la aplicación…",
+      "credit": {
+        "label": "Coste en créditos",
+        "value": "{spent} / {cap} créditos · {percent}%",
+        "spentOnly": "{spent} créditos",
+        "source": {
+          "organisation": "Usa los créditos de tu organización.",
+          "free": "Límite fijado por la asignación gratuita, por compilación."
+        }
+      },
+      "meter": {
+        "near": "Cerca del límite",
+        "nearLine": "Se ha usado el {percent}% del presupuesto. Los nuevos cambios pueden detenerse en el límite.",
+        "out": "Límite alcanzado",
+        "outLineFree": "El presupuesto se ha agotado. La aplicación sigue funcionando. No cambiará ni generará más hasta que se aumente el presupuesto o la asignación se restablezca a las 00:00 UTC."
+      },
+      "expiry": {
+        "label": "Caduca en {time}",
+        "end": "Se retira cuando se acaba el tiempo.",
+        "keep": "Elige un plan para conservarla"
+      },
+      "accessPlace": "Lugar del acceso",
+      "readError": {
+        "title": "No pudimos cargar esta aplicación",
+        "body": "No se cambió nada. Vuelva a intentarlo en un momento.",
+        "retry": "Reintentar"
       },
       "notFound": {
         "title": "Página no encontrada",

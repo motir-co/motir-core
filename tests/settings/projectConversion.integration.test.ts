@@ -233,7 +233,8 @@ describe('only the kind changes', () => {
 describe('the surfaces after it', () => {
   it('the settings rail, the navigation and the guard go from build-directly to regular', async () => {
     const before = await surfaces();
-    expect(before.settings).toEqual(['project-type']);
+    // MOTIR-13453 — the app's own surface is the second build-directly room.
+    expect(before.settings).toEqual(['project-type', 'app']);
     expect(before.room).toBeNull();
     expect(before.details).toEqual({ outcome: 'not_found' });
     expect(before.nav).toEqual(BUILD_DESTINATIONS);

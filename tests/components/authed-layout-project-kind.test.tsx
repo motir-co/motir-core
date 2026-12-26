@@ -58,8 +58,13 @@ vi.mock('@/lib/services/projectsService', () => ({
     canOfferCreateProject: vi.fn(async () => true),
   },
 }));
+const getPermissionsDTO = vi.fn(async (..._a: unknown[]): Promise<unknown> => null);
+const readProjectBuild = vi.fn(async (..._a: unknown[]): Promise<unknown> => null);
 vi.mock('@/lib/services/projectAccessService', () => ({
-  projectAccessService: { getPermissionsDTO: vi.fn(async () => null) },
+  projectAccessService: { getPermissionsDTO: (...a: unknown[]) => getPermissionsDTO(...a) },
+}));
+vi.mock('@/lib/services/buildProgressService', () => ({
+  buildProgressService: { readProjectBuild: (...a: unknown[]) => readProjectBuild(...a) },
 }));
 vi.mock('@/lib/services/notificationsService', () => ({
   notificationsService: { getUnreadCount: vi.fn(async () => ({ unreadCount: 0 })) },
@@ -135,6 +140,10 @@ beforeEach(() => {
   getSession.mockResolvedValue({ user: { id: 'u1', name: 'Yue', email: 'y@example.com' } });
   getActiveProject.mockReset();
   listByProject.mockClear();
+  getPermissionsDTO.mockReset();
+  getPermissionsDTO.mockResolvedValue(null);
+  readProjectBuild.mockReset();
+  readProjectBuild.mockResolvedValue(null);
 });
 
 describe('the authed layout threads the active project kind (MOTIR-13169)', () => {
@@ -166,5 +175,50 @@ describe('the authed layout threads the active project kind (MOTIR-13169)', () =
     // `getPermissionsDTO` is mocked to null: the actor holds nothing, so the
     // repository-set read the Environment flag needs never runs.
     expect(listByProject).not.toHaveBeenCalled();
+  });
+});
+
+// MOTIR-13453 — the layout resolves the project's one APP, once, for the settings
+// rail's App row and its ⌘K twin. Only where the row can exist: a build-directly
+// project whose actor may browse it.
+describe('the authed layout threads the active project app (MOTIR-13453)', () => {
+  const browse = () => getPermissionsDTO.mockResolvedValue({ permissions: ['project:browse'] });
+  async function appIds() {
+    const tree = await AuthedLayout({ children: null });
+    return [
+      ...findAll<{ projectAppId?: string | null }>(tree, SidebarNav),
+      ...findAll<{ projectAppId?: string | null }>(tree, AppCommandPalette),
+    ].map((el) => el.props.projectAppId);
+  }
+
+  it('hands the build record id to the rail, the drawer and the palette', async () => {
+    getActiveProject.mockResolvedValue({ ...PROJECT, kind: 'build_directly' });
+    browse();
+    readProjectBuild.mockResolvedValue({ id: 'build_1' });
+    expect(await appIds()).toEqual(['build_1', 'build_1', 'build_1']);
+    expect(readProjectBuild).toHaveBeenCalledTimes(1);
+    expect(readProjectBuild).toHaveBeenCalledWith('p1', { workspaceId: 'w1' });
+  });
+
+  it('hands null when the project holds no build record', async () => {
+    getActiveProject.mockResolvedValue({ ...PROJECT, kind: 'build_directly' });
+    browse();
+    expect(await appIds()).toEqual([null, null, null]);
+    expect(readProjectBuild).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read a build for an actor who may not browse the project', async () => {
+    getActiveProject.mockResolvedValue({ ...PROJECT, kind: 'build_directly' });
+    expect(await appIds()).toEqual([null, null, null]);
+    expect(readProjectBuild).not.toHaveBeenCalled();
+  });
+
+  it('does not read a build in a regular project, nor with no active project', async () => {
+    browse();
+    getActiveProject.mockResolvedValue({ ...PROJECT, kind: 'regular' });
+    expect(await appIds()).toEqual([null, null, null]);
+    getActiveProject.mockResolvedValue(null);
+    expect(await appIds()).toEqual([null, null, null]);
+    expect(readProjectBuild).not.toHaveBeenCalled();
   });
 });

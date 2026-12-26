@@ -31,6 +31,7 @@ import { signOut } from '@/lib/auth/client';
 import {
   PROJECT_SETTINGS_ROUTES,
   toSettingsNavPermissions,
+  settingsEntryHref,
   visibleSettingsNav,
 } from '@/lib/settings/projectSettingsNav';
 import type { PermissionKey } from '@/lib/permissions/catalog';
@@ -122,6 +123,12 @@ export interface AppCommandPaletteProps {
    */
   projectKind?: ProjectKind;
   /**
+   * The build record of the active project's one app (Story MOTIR-13134 ·
+   * MOTIR-13453), resolved by the layout. The **App** deep link opens its surface;
+   * absent or null, the link is not offered.
+   */
+  projectAppId?: string | null;
+  /**
    * `orgCan(activeOrg.role, 'manageOrgSettings')` (MOTIR-6175 · MOTIR-6305) — the org-settings deep links
    * are offered through `visibleOrganizationSettingsNav`, the registry the org
    * rail and the org menu read. Defaults CLOSED, like the two props above.
@@ -140,6 +147,7 @@ export function AppCommandPalette({
   hostedRunsAvailable = false,
   motirRepositoriesPresent = false,
   projectKind = 'regular',
+  projectAppId = null,
   isOrgAdmin = false,
 }: AppCommandPaletteProps) {
   const t = useTranslations('shell');
@@ -469,16 +477,22 @@ export function AppCommandPalette({
       // are the rooms scoped to it, and no regular room.
       projectKind,
     });
-    if (settingsEntries.length > 0) {
-      groups.push({
-        heading: ts('nav.eyebrow'),
-        actions: settingsEntries.map((entry) => ({
+    // Each link's address comes from the registry's one resolver (MOTIR-13453): an
+    // entry with no address to open (the App room of a project with no app) is left out.
+    const settingsActions = settingsEntries.flatMap((entry) => {
+      const href = settingsEntryHref(entry, { appId: projectAppId });
+      if (href === null) return [];
+      return [
+        {
           id: `settings-${entry.id}`,
           label: ts(entry.labelKey),
           icon: <entry.icon />,
-          onSelect: () => go(entry.href),
-        })),
-      });
+          onSelect: () => go(href),
+        },
+      ];
+    });
+    if (settingsActions.length > 0) {
+      groups.push({ heading: ts('nav.eyebrow'), actions: settingsActions });
     }
   }
 

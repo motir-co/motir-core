@@ -23,6 +23,7 @@ import { resumeGateEnabled } from '@/lib/onboarding/resumeVisibility';
 import { isCloud, isCloudBilling } from '@/lib/billing/availability';
 import { isHostedRunsAvailable } from '@/lib/hostedRuns/availability';
 import { hasMotirRepository } from '@/lib/environmentConfig/motirRepositories';
+import { buildProgressService } from '@/lib/services/buildProgressService';
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import { resolveReconsentHold } from '@/lib/legal/reconsentGate';
 import { legalIndexUrl as resolveLegalIndexUrl } from '@/lib/legal/links';
@@ -378,6 +379,19 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
   // for an actor holding no keys at all. It adds no query: `activeProject` is
   // already in hand. No active project reads `'regular'`, the closed default.
   const projectKind: ProjectKind = activeProject?.kind ?? 'regular';
+  // The project's one APP (Story MOTIR-13134 · MOTIR-13453): the build record the
+  // settings rail's App row and its ⌘K twin open. Read once, here, and only where
+  // the row can exist at all — a build-directly project, for an actor who may
+  // browse it. Null otherwise, and for a project holding no build record: both
+  // surfaces then drop the row rather than link to an address with no app in it.
+  const projectAppId =
+    ctx && activeProject && projectKind === 'build_directly' && held.has('project:browse')
+      ? ((
+          await buildProgressService.readProjectBuild(activeProject.id, {
+            workspaceId: ctx.workspaceId,
+          })
+        )?.id ?? null)
+      : null;
   const buildInPublicProjectKey =
     publicProjectsAvailable && canManage && activeProject && activeProject.accessMode !== 'public'
       ? activeProject.identifier
@@ -590,6 +604,7 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
                             hostedRunsAvailable={hostedRunsAvailable}
                             motirRepositoriesPresent={motirRepositoriesPresent}
                             projectKind={projectKind}
+                            projectAppId={projectAppId}
                             helpMenu={
                               <HelpMenu docsIndexUrl={docsIndexUrl} legalIndexUrl={legalIndexUrl} />
                             }
@@ -711,6 +726,7 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
                           hostedRunsAvailable={hostedRunsAvailable}
                           motirRepositoriesPresent={motirRepositoriesPresent}
                           projectKind={projectKind}
+                          projectAppId={projectAppId}
                         />
                       </SidebarDrawer>
 
@@ -728,6 +744,7 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
                         hostedRunsAvailable={hostedRunsAvailable}
                         motirRepositoriesPresent={motirRepositoriesPresent}
                         projectKind={projectKind}
+                        projectAppId={projectAppId}
                         isOrgAdmin={activeOrg ? orgCan(activeOrg.role, 'manageOrgSettings') : false}
                       />
 

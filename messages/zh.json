@@ -2110,7 +2110,8 @@
       "monitoring": "监控",
       "approvals": "审批",
       "bugs": "缺陷",
-      "projectType": "项目类型"
+      "projectType": "项目类型",
+      "app": "应用"
     },
     "roles": {
       "manager": {
@@ -4352,7 +4353,8 @@
         "monitoring": "本项目的错误监控连接由可管理集成的成员负责。如需连接或重新连接 Sentry，请联系项目管理员。",
         "environment": "代码仓库的环境值仅向可以浏览此项目的人显示。如需查看，请联系项目管理员。",
         "production": "代码仓库的发布仅向可以浏览此项目的人显示。如需查看，请联系项目管理员。",
-        "project-type": "项目类型由项目管理员管理。如果项目需要改为常规项目，请联系管理员。"
+        "project-type": "项目类型由项目管理员管理。如果项目需要改为常规项目，请联系管理员。",
+        "app": "此应用的额度消耗和过期时间仅向可以浏览此项目的人显示。如需查看，请联系项目管理员。"
       }
     },
     "organization": {
@@ -5372,6 +5374,42 @@
         "retry": "重试",
         "done": "这个项目现在是常规项目。",
         "goToSettings": "前往项目设置"
+      },
+      "notFound": {
+        "title": "找不到页面",
+        "body": "此项目没有这个设置页。",
+        "back": "返回项目设置"
+      }
+    },
+    "appSurface": {
+      "regionName": "应用详情",
+      "starting": "应用仍在设置中。",
+      "loading": "正在加载应用…",
+      "credit": {
+        "label": "额度消耗",
+        "value": "{spent} / {cap} 额度 · {percent}%",
+        "spentOnly": "{spent} 额度",
+        "source": {
+          "organisation": "使用你所在组织的额度。",
+          "free": "上限由免费额度设定，按每次构建计。"
+        }
+      },
+      "meter": {
+        "near": "接近上限",
+        "nearLine": "预算已用掉 {percent}%。新的修改可能会在达到上限时停止。",
+        "out": "已达上限",
+        "outLineFree": "预算已用完。应用仍会继续运行，但在预算提高或额度于 00:00 UTC 重置之前，不会再修改或生成。"
+      },
+      "expiry": {
+        "label": "将在 {time} 后过期",
+        "end": "时间到后将被下线。",
+        "keep": "选择套餐以保留"
+      },
+      "accessPlace": "访问设置位",
+      "readError": {
+        "title": "无法加载这个应用",
+        "body": "没有任何改动。请稍后再试。",
+        "retry": "重试"
       },
       "notFound": {
         "title": "找不到页面",

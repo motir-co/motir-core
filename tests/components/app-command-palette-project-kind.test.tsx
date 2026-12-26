@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { renderWithIntl } from '../helpers/renderWithIntl';
 import zhMessages from '@/messages/zh.json';
 import type { ProjectDTO } from '@/lib/dto/projects';
 import type { PermissionKey } from '@/lib/permissions/catalog';
 import { BUILTIN_ROLE_PERMISSIONS } from '@/lib/permissions/builtinRoles';
+import { projectAppSurfaceHref } from '@/lib/settings/projectAppSurfaceHref';
 
 // Story MOTIR-13098 · MOTIR-13171 — the ⌘K palette answers by the project's KIND.
 // The palette holds no kind list: `canOfferNavDestination` and `visibleSettingsNav`
@@ -14,9 +15,12 @@ import { BUILTIN_ROLE_PERMISSIONS } from '@/lib/permissions/builtinRoles';
 // sprint-planning action (it lands on the Backlog) and every regular settings
 // room, and keeps the rooms scoped to the build-directly kind.
 
-const { navSearchParams } = vi.hoisted(() => ({ navSearchParams: new URLSearchParams() }));
+const { navSearchParams, push } = vi.hoisted(() => ({
+  navSearchParams: new URLSearchParams(),
+  push: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, refresh: vi.fn() }),
   usePathname: () => '/dashboard',
   // MOTIR-4730 — the palette's planning door reads the address.
   useSearchParams: () => navSearchParams,
@@ -121,6 +125,37 @@ describe('the project-settings deep links by kind', () => {
     renderPalette('regular');
     expect(has('Details')).toBe(true);
     expect(has('Project type')).toBe(false);
+  });
+
+  // MOTIR-13453 — the app's own surface: offered with the app the layout resolved,
+  // and left out when the project holds none (there is no address to open). The
+  // project is renamed for these so the one "App" on screen is the settings link.
+  const RECIPES = { projects: [{ ...PROJECT, name: 'Recipes' }] };
+  it('a build-directly project with an app is offered App, which opens its surface', () => {
+    renderPalette('build_directly', ADMIN, { ...RECIPES, projectAppId: 'build_1' });
+    expect(has('Project type')).toBe(true);
+    fireEvent.click(screen.getByText('App'));
+    expect(push).toHaveBeenCalledWith(projectAppSurfaceHref('build_1'));
+  });
+
+  it.each([[null], [undefined]])('offers no App link when the project has no app (%s)', (id) => {
+    renderPalette('build_directly', ADMIN, { ...RECIPES, projectAppId: id });
+    expect(has('Project type')).toBe(true);
+    expect(has('App')).toBe(false);
+  });
+
+  it('a person who may only browse is offered both rooms, and App only with an app', () => {
+    renderPalette('build_directly', ['project:browse'], { ...RECIPES, projectAppId: null });
+    expect(has('Project type')).toBe(true);
+    expect(has('App')).toBe(false);
+    cleanup();
+    renderPalette('build_directly', ['project:browse'], { ...RECIPES, projectAppId: 'build_1' });
+    expect(has('App')).toBe(true);
+  });
+
+  it('a regular project is never offered App, whatever id arrives', () => {
+    renderPalette('regular', ADMIN, { ...RECIPES, projectAppId: 'build_1' });
+    expect(has('App')).toBe(false);
   });
 });
 

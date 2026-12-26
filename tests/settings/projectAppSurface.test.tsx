@@ -1,0 +1,357 @@
+// @vitest-environment happy-dom
+// MOTIR-13452 — the app's own surface's components over the real en and zh catalogues:
+// every state the design lists, what each draws and what it must not, and the
+// accessibility contract. The components take the read's DTO as props and fetch nothing,
+// so nothing here is stubbed but the router the retry calls.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import en from '@/messages/en.json';
+import zh from '@/messages/zh.json';
+import type { ProjectAppSurfaceCreditDto, ProjectAppSurfaceDto } from '@/lib/dto/projectAppSurface';
+import { renderWithIntl } from '../helpers/renderWithIntl';
+
+const stubs = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: stubs.refresh }),
+}));
+
+import { AccessPlace } from '@/app/(authed)/settings/project/app/[appId]/_components/AccessPlace';
+import { AppSurface } from '@/app/(authed)/settings/project/app/[appId]/_components/AppSurface';
+import { AppSurfaceError } from '@/app/(authed)/settings/project/app/[appId]/_components/AppSurfaceError';
+import { AppSurfaceNotFound } from '@/app/(authed)/settings/project/app/[appId]/_components/AppSurfaceNotFound';
+import { AppSurfaceSkeleton } from '@/app/(authed)/settings/project/app/[appId]/_components/AppSurfaceSkeleton';
+import { CreditBlock } from '@/app/(authed)/settings/project/app/[appId]/_components/CreditBlock';
+import {
+  ExpiryBlock,
+  KEEP_APP_HREF,
+  remainingParts,
+} from '@/app/(authed)/settings/project/app/[appId]/_components/ExpiryBlock';
+
+const COMPONENTS = join(process.cwd(), 'app/(authed)/settings/project/app/[appId]/_components');
+const NOW = new Date('2026-12-26T08:00:00.000Z');
+const HOUR = 60 * 60 * 1000;
+const IN_6_DAYS_4_H = new Date(NOW.getTime() + (6 * 24 + 4) * HOUR + 59_000);
+
+const LOCALES = [
+  ['en', en],
+  ['zh', zh],
+] as const;
+type Catalogue = (typeof LOCALES)[number][1];
+
+function credit(over: Partial<ProjectAppSurfaceCreditDto> = {}): ProjectAppSurfaceCreditDto {
+  return {
+    spent: 212,
+    cap: 600,
+    percent: 35,
+    band: 'normal',
+    source: 'free_allowance',
+    nearLimitPercent: 80,
+    ...over,
+  };
+}
+const NO_CAP = credit({ spent: 1080, cap: null, percent: null, source: 'plan' });
+const NEAR = credit({ spent: 480, percent: 80, band: 'near_limit' });
+const OUT = credit({ spent: 300, cap: 300, percent: 100, band: 'reached' });
+
+function surface(over: Partial<ProjectAppSurfaceDto> = {}): ProjectAppSurfaceDto {
+  return { name: 'Expense approvals', starting: false, expiresAt: null, credit: credit(), ...over };
+}
+
+/** An ICU message with its arguments filled, as the component is expected to print it. */
+const fill = (message: string, args: Record<string, string | number>) =>
+  message.replace(/\{(\w+)\}/g, (_m, key: string) => String(args[key]));
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(cleanup);
+
+describe.each(LOCALES)('in %s', (locale, messages: Catalogue) => {
+  const copy = messages.settings.appSurface;
+  const show = (ui: React.ReactElement) => renderWithIntl(ui, { locale, messages, now: NOW });
+
+  describe('the surface', () => {
+    it('draws the name as the one level-1 heading, the header and the one Access place', () => {
+      show(<AppSurface {...surface()} />);
+      const headings = screen.getAllByRole('heading');
+      expect(headings.map((h) => [h.tagName, h.textContent])).toEqual([
+        ['H1', 'Expense approvals'],
+      ]);
+      expect(screen.getByTestId('app-surface-header')).toBeTruthy();
+      const regions = screen.getAllByRole('region');
+      expect(regions.map((r) => r.getAttribute('aria-label'))).toEqual([copy.accessPlace]);
+      expect(screen.queryByRole('separator')).toBeNull();
+      expect(screen.queryByTestId('app-surface-starting')).toBeNull();
+      expect(screen.queryByTestId('app-surface-expiry')).toBeNull();
+      expect(screen.queryByRole('link')).toBeNull();
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('with an expiry draws the Expiry block beside the credit block, stacked at a narrow width', () => {
+      show(<AppSurface {...surface({ expiresAt: IN_6_DAYS_4_H })} />);
+      const expiry = screen.getByTestId('app-surface-expiry');
+      const grid = expiry.parentElement as HTMLElement;
+      expect(grid.contains(screen.getByTestId('app-surface-credit'))).toBe(true);
+      expect(grid.className).toContain('grid-cols-1');
+      expect(grid.className).toContain('md:grid-cols-2');
+      // The place follows the header in the one column, at every width.
+      const column = screen.getByTestId('app-surface');
+      expect([...column.children].at(-1)).toBe(screen.getByTestId('app-surface-access-place'));
+      expect(column.className).toContain('flex-col');
+    });
+
+    it('while the build is being set up says so in the header and draws no Expiry block', () => {
+      show(<AppSurface {...surface({ starting: true, expiresAt: IN_6_DAYS_4_H })} />);
+      const header = screen.getByTestId('app-surface-header');
+      expect(within(header).getByText(copy.starting)).toBeTruthy();
+      expect(within(header).getByRole('progressbar')).toBeTruthy();
+      expect(screen.queryByTestId('app-surface-expiry')).toBeNull();
+      expect(screen.queryByRole('time')).toBeNull();
+      expect(screen.getByRole('region').getAttribute('aria-label')).toBe(copy.accessPlace);
+    });
+
+    it('names no kind of app, no early build and no place the code is kept', () => {
+      const { container } = show(
+        <AppSurface {...surface({ expiresAt: IN_6_DAYS_4_H, credit: OUT })} />,
+      );
+      const text = container.textContent ?? '';
+      expect(text).not.toMatch(/internal tool|\bmvp\b|use[\s-]?case|用例|内部工具|使用场景/i);
+      expect(text.toLowerCase()).not.toContain(['proto', 'type'].join(''));
+      expect(text).not.toMatch(/repositor|仓库|原型/i);
+      expect(text).not.toMatch(/sign in to keep|登录以保留/i);
+    });
+  });
+
+  describe('the credit block', () => {
+    it('prints the figures and carries them on a progressbar named for them', () => {
+      show(<CreditBlock credit={credit()} />);
+      const value = fill(copy.credit.value, { spent: 212, cap: 600, percent: 35 });
+      expect(screen.getByText(copy.credit.label)).toBeTruthy();
+      expect(screen.getByText(value)).toBeTruthy();
+      const meter = screen.getByRole('progressbar');
+      expect(meter.getAttribute('aria-valuemin')).toBe('0');
+      expect(meter.getAttribute('aria-valuemax')).toBe('600');
+      expect(meter.getAttribute('aria-valuenow')).toBe('212');
+      const named = (meter.getAttribute('aria-labelledby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent);
+      expect(named).toEqual([copy.credit.label, value]);
+      expect((meter.firstElementChild as HTMLElement).className).toContain('bg-(--el-accent)');
+      expect((meter.firstElementChild as HTMLElement).style.width).toBe('35%');
+      expect(screen.getByText(copy.credit.source.free)).toBeTruthy();
+      expect(screen.queryByText(copy.meter.near)).toBeNull();
+      expect(screen.queryByText(copy.meter.out)).toBeNull();
+      expect(screen.queryByText(copy.meter.outLineFree)).toBeNull();
+    });
+
+    it('near the budget takes the warning fill, the Near limit pill and its line', () => {
+      show(<CreditBlock credit={{ ...NEAR, nearLimitPercent: 75 }} />);
+      const fillBar = screen.getByRole('progressbar').firstElementChild as HTMLElement;
+      expect(fillBar.className).toContain('bg-(--el-warning)');
+      expect(screen.getByText(copy.meter.near).className).toContain('bg-(--el-tint-peach)');
+      // The threshold is the DTO's, not a number written here.
+      expect(screen.getByText(fill(copy.meter.nearLine, { percent: 75 }))).toBeTruthy();
+      expect(screen.queryByText(copy.meter.out)).toBeNull();
+    });
+
+    it('at the cap takes the danger fill, the Limit reached pill and its line', () => {
+      show(<CreditBlock credit={OUT} />);
+      const fillBar = screen.getByRole('progressbar').firstElementChild as HTMLElement;
+      expect(fillBar.className).toContain('bg-(--el-danger)');
+      expect(fillBar.style.width).toBe('100%');
+      expect(screen.getByText(copy.meter.out).className).toContain('bg-(--el-tint-rose)');
+      const line = screen.getByText(copy.meter.outLineFree);
+      expect(line.className).toContain('text-(--el-danger-on-surface)');
+      expect(screen.queryByText(copy.meter.near)).toBeNull();
+    });
+
+    it('over the cap keeps the meter full and prints the overspend', () => {
+      show(
+        <CreditBlock credit={credit({ spent: 390, cap: 300, percent: 130, band: 'reached' })} />,
+      );
+      const meter = screen.getByRole('progressbar');
+      expect(meter.getAttribute('aria-valuenow')).toBe('300');
+      expect((meter.firstElementChild as HTMLElement).style.width).toBe('100%');
+      expect(
+        screen.getByText(fill(copy.credit.value, { spent: 390, cap: 300, percent: 130 })),
+      ).toBeTruthy();
+    });
+
+    it('with no cap draws the label, the credits spent and whose credits they are, and no meter', () => {
+      show(<CreditBlock credit={{ ...NO_CAP, band: 'reached' }} />);
+      expect(screen.getByText(copy.credit.label)).toBeTruthy();
+      expect(screen.getByText(fill(copy.credit.spentOnly, { spent: '1,080' }))).toBeTruthy();
+      expect(screen.getByText(copy.credit.source.organisation)).toBeTruthy();
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      expect(screen.queryByText(/%/)).toBeNull();
+      expect(screen.queryByText(copy.meter.out)).toBeNull();
+      expect(screen.queryByText(copy.meter.outLineFree)).toBeNull();
+      expect(screen.queryByText(copy.credit.source.free)).toBeNull();
+    });
+  });
+
+  describe('the expiry block', () => {
+    it('reads as text in a time element carrying the instant, with what happens and the way to keep it', () => {
+      show(<ExpiryBlock expiresAt={IN_6_DAYS_4_H} />);
+      const time = screen.getByRole('time');
+      expect(time.getAttribute('datetime')).toBe(IN_6_DAYS_4_H.toISOString());
+      const phrase = locale === 'en' ? '6 days 4 hr' : '6天4小时';
+      expect(time.textContent).toBe(fill(copy.expiry.label, { time: phrase }));
+      expect(screen.getByText(copy.expiry.end)).toBeTruthy();
+      const keep = screen.getByRole('link', { name: copy.expiry.keep });
+      expect(keep.getAttribute('href')).toBe(KEEP_APP_HREF);
+      expect(KEEP_APP_HREF).toBe('/plans');
+      expect(keep.className).toContain('focus-visible:ring-(--focus-ring-color)');
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('counts hours and minutes in the last day, and never below nothing', () => {
+      show(<ExpiryBlock expiresAt={new Date(NOW.getTime() + 23 * HOUR + 41 * 60_000)} />);
+      const phrase = locale === 'en' ? '23 hr 41 min' : '23小时41分钟';
+      expect(screen.getByRole('time').textContent).toBe(fill(copy.expiry.label, { time: phrase }));
+      cleanup();
+      show(<ExpiryBlock expiresAt={new Date(NOW.getTime() - HOUR)} />);
+      expect(screen.getByRole('time').textContent).toMatch(/0/);
+    });
+  });
+
+  describe('the Access place', () => {
+    it('is one labelled region that is empty and not focusable', () => {
+      const { container } = show(<AccessPlace />);
+      const place = screen.getByRole('region', { name: copy.accessPlace });
+      expect(place.childNodes).toHaveLength(0);
+      expect(place.hasAttribute('tabindex')).toBe(false);
+      expect(
+        container.querySelectorAll('a, button, input, select, textarea, [tabindex]'),
+      ).toHaveLength(0);
+      expect(place.className).toContain('border-dashed');
+    });
+  });
+
+  describe('the states that replace the surface', () => {
+    it('loading is a busy container of static blocks with a status line and no content', () => {
+      const { container } = show(<AppSurfaceSkeleton />);
+      expect(screen.getByRole('status').textContent).toBe(copy.loading);
+      expect(screen.getByTestId('app-surface-loading').getAttribute('aria-busy')).toBe('true');
+      for (const role of ['heading', 'progressbar', 'region', 'alert', 'link', 'button']) {
+        expect(screen.queryByRole(role)).toBeNull();
+      }
+      expect(container.innerHTML).not.toMatch(/animate-/);
+      expect(screen.queryByText(copy.notFound.title)).toBeNull();
+    });
+
+    it('the read error is an alert that keeps the name as the heading, with no header card or place', () => {
+      show(<AppSurfaceError name="Expense approvals" />);
+      const alert = screen.getByRole('alert');
+      expect(within(alert).getByText(copy.readError.title)).toBeTruthy();
+      expect(within(alert).getByText(copy.readError.body)).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Expense approvals');
+      for (const gone of ['app-surface-header', 'app-surface-credit', 'app-surface-access-place']) {
+        expect(screen.queryByTestId(gone)).toBeNull();
+      }
+      expect(screen.queryByRole('region')).toBeNull();
+      expect(screen.queryByText(copy.notFound.title)).toBeNull();
+    });
+
+    it('Try again reads the server section again, with no page reload', () => {
+      show(<AppSurfaceError name="Expense approvals" />);
+      fireEvent.click(screen.getByRole('button', { name: copy.readError.retry }));
+      expect(stubs.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([[undefined], [null], ['']])(
+      'the read error with no name (%s) is the alert alone',
+      (name) => {
+        show(<AppSurfaceError name={name} />);
+        expect(screen.getByRole('alert')).toBeTruthy();
+        expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      },
+    );
+
+    it('not found is the settings not-found shape with a link back to a room that opens', () => {
+      show(<AppSurfaceNotFound backHref="/settings/project/project-type" />);
+      const card = screen.getByTestId('app-surface-not-found');
+      expect(within(card).getByText(copy.notFound.title)).toBeTruthy();
+      expect(within(card).getByText(copy.notFound.body)).toBeTruthy();
+      const back = within(card).getByRole('link', { name: copy.notFound.back });
+      expect(back.getAttribute('href')).toBe('/settings/project/project-type');
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByRole('region')).toBeNull();
+    });
+
+    it.each([[undefined], [null]])(
+      'not found with no room to offer (%s) draws no link',
+      (backHref) => {
+        show(<AppSurfaceNotFound backHref={backHref} />);
+        expect(screen.getByText(copy.notFound.title)).toBeTruthy();
+        expect(screen.queryByRole('link')).toBeNull();
+      },
+    );
+  });
+});
+
+describe('the remaining time', () => {
+  const MIN = 60_000;
+  it.each([
+    [
+      (6 * 24 + 4) * HOUR,
+      [
+        ['day', 6],
+        ['hour', 4],
+      ],
+    ],
+    [6 * 24 * HOUR, [['day', 6]]],
+    [24 * HOUR + 30 * MIN, [['day', 1]]],
+    [
+      23 * HOUR + 41 * MIN,
+      [
+        ['hour', 23],
+        ['minute', 41],
+      ],
+    ],
+    [2 * HOUR, [['hour', 2]]],
+    [41 * MIN + 59_000, [['minute', 41]]],
+    [30_000, [['minute', 0]]],
+    [0, [['minute', 0]]],
+    [-5 * HOUR, [['minute', 0]]],
+  ])('%i ms left reads %j', (ms, parts) => {
+    expect(remainingParts(ms)).toEqual(parts);
+  });
+});
+
+describe('the component sources', () => {
+  const sources = readdirSync(COMPONENTS).map(
+    (file) => [file, readFileSync(join(COMPONENTS, file), 'utf8')] as const,
+  );
+
+  it('are the seven components', () => {
+    expect(sources.map(([file]) => file).sort()).toEqual([
+      'AccessPlace.tsx',
+      'AppSurface.tsx',
+      'AppSurfaceError.tsx',
+      'AppSurfaceNotFound.tsx',
+      'AppSurfaceSkeleton.tsx',
+      'CreditBlock.tsx',
+      'ExpiryBlock.tsx',
+    ]);
+  });
+
+  it.each(sources)('%s draws no colour literal and no palette class', (_file, text) => {
+    expect(text).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(text).not.toMatch(/\b(rgb|rgba|hsl|hsla|oklch)\(/);
+    expect(text).not.toMatch(/\b(bg|text|border|ring|fill|stroke)-[a-z]+-\d{2,3}\b/);
+    expect(text).not.toMatch(/--color-/);
+  });
+
+  it.each(sources)('%s fetches nothing and writes nothing', (_file, text) => {
+    expect(text).not.toMatch(/@\/lib\/(services|repositories|db|gateway)\b/);
+    expect(text).not.toMatch(/\bfetch\(|['"]use server['"]|\/api\//);
+  });
+
+  it.each(sources)('%s hard-codes no copy', (_file, text) => {
+    const jsxText = [...text.matchAll(/>\s*([A-Za-z][^<>{}]*?)\s*</g)].map((m) => m[1]);
+    expect(jsxText).toEqual([]);
+    expect(text).not.toMatch(/aria-label="/);
+  });
+});
