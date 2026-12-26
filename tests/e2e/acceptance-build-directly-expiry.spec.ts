@@ -66,10 +66,11 @@ import {
 import { MOTIR_SYSTEM_USER_EMAIL, MOTIR_SYSTEM_USER_NAME } from '@/lib/ai/systemPrincipal';
 import type { HostedApplication } from '@/generated/prisma/client';
 import { builtAppPageHref } from '@/lib/hosting/builtAppPage';
+import { BUILD_DIRECTLY_LIMITS } from '@/lib/hosting/buildDirectlyLimits';
 import {
-  BUILD_DIRECTLY_LIMITS,
-  ORDINARY_APP_CREDIT_BUDGET,
-} from '@/lib/hosting/buildDirectlyLimits';
+  DIRECT_BUILD_BUDGET_SWEEP_CRON,
+  directBuildBudgetSweep,
+} from '@/lib/jobs/definitions/directBuildBudgetSweep';
 import {
   DIRECT_BUILD_EXPIRY_SWEEP_CRON,
   directBuildExpirySweep,
@@ -114,6 +115,9 @@ test.beforeEach(async () => {
   clearAppKeyMintRefusal();
   resetPreviewHosting('serverless');
   await holdScheduledJob(SWEEP_JOB_ID, DIRECT_BUILD_EXPIRY_SWEEP_CRON);
+  // The budget sweep (MOTIR-13556) journals a lift for a plan-holding organisation's app; held
+  // off, none lands inside a count of the shared app-keys journal.
+  await holdScheduledJob(directBuildBudgetSweep.id, DIRECT_BUILD_BUDGET_SWEEP_CRON);
 });
 
 test.afterAll(async () => {
@@ -310,7 +314,10 @@ const rowsOf = (build: Build) =>
     adminDb.hostedApplication.findUnique({ where: { projectRepositoryId: build.repositoryId } }),
   ]);
 
-const mints = () => readAppKeysJournal().filter(({ method }) => method === 'POST');
+/** The mint route alone: a lift of a key's ceiling is a POST too, on the key's own path. */
+const MINT_PATH = '/api/motir/app-keys';
+const mints = () =>
+  readAppKeysJournal().filter(({ method, path }) => method === 'POST' && path === MINT_PATH);
 const revokes = () =>
   readAppKeysJournal()
     .filter(({ method }) => method === 'DELETE')
@@ -331,10 +338,17 @@ async function expectReleased(build: Build) {
 }
 
 /** The one mint asked for, and the limits it carried. */
-function expectMint(expected: { expiresAt: Date | null; quota: number }) {
+function expectMint(expected: { expiresAt: Date | null; quota: number | null }) {
   expect(mints()).toHaveLength(1);
-  const body = mints()[0]!.body as { expiresAt: number; quota: number };
-  expect(body.quota).toBe(expected.quota);
+  const body = mints()[0]!.body as { expiresAt: number; quota?: number; unlimitedQuota?: boolean };
+  if (expected.quota === null) {
+    // No ceiling of its own: the flag, and no quota at all.
+    expect(body.unlimitedQuota).toBe(true);
+    expect('quota' in body).toBe(false);
+  } else {
+    expect(body.quota).toBe(expected.quota);
+    expect('unlimitedQuota' in body).toBe(false);
+  }
   if (expected.expiresAt) {
     expect(body.expiresAt).toBe(Math.floor(expected.expiresAt.getTime() / 1000));
   } else {
@@ -515,7 +529,7 @@ test('a paying account’s app has no expiry, and a sweep leaves it alone', asyn
   await chapter('The build carries no expiry, and its key still ends', async () => {
     build = await launch(page, account);
     expect(await buildDto(build)).toMatchObject({ expiresAt: null, expiredAt: null });
-    expectMint({ expiresAt: null, quota: ORDINARY_APP_CREDIT_BUDGET });
+    expectMint({ expiresAt: null, quota: null });
     await beat();
   });
 

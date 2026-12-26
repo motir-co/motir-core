@@ -32,6 +32,7 @@ import {
   readAppKeysJournal,
   resetAppKeysJournal,
 } from './_helpers/app-keys-seam';
+import { holdScheduledJob } from './_helpers/scheduled-job-hold';
 import {
   fakeContainerForJob,
   markContainerExited,
@@ -55,6 +56,10 @@ import { resetPreviewHosting } from './_helpers/preview-hosting';
 import { holdHosting, releaseHosting } from './_helpers/production-seed';
 import { MOTIR_SYSTEM_USER_EMAIL, MOTIR_SYSTEM_USER_NAME } from '@/lib/ai/systemPrincipal';
 import { builtAppPageHref } from '@/lib/hosting/builtAppPage';
+import {
+  DIRECT_BUILD_BUDGET_SWEEP_CRON,
+  directBuildBudgetSweep,
+} from '@/lib/jobs/definitions/directBuildBudgetSweep';
 import { BUILD_PAGE_PATH } from '@/lib/onboarding/buildPath';
 import { PENDING_IDEA_COOKIE } from '@/lib/onboarding/pendingIdea';
 import { ORGANIZATION_ROLE } from '@/lib/organizations/roles';
@@ -92,6 +97,9 @@ test.beforeEach(async () => {
   clearAppKeyMintRefusal();
   resetPreviewHosting('serverless');
   releaseHosting();
+  // The budget sweep (MOTIR-13556) journals a lift for a plan-holding organisation's app; held
+  // off, none lands inside a count of the shared app-keys journal.
+  await holdScheduledJob(directBuildBudgetSweep.id, DIRECT_BUILD_BUDGET_SWEEP_CRON);
 });
 
 test.afterAll(async () => {

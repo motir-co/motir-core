@@ -18,6 +18,7 @@ import {
   refuseAppKeyMint,
   resetAppKeysJournal,
 } from './_helpers/app-keys-seam';
+import { holdScheduledJob } from './_helpers/scheduled-job-hold';
 import {
   containerSecretsForJob,
   fakeContainerForJob,
@@ -27,6 +28,10 @@ import {
 import { BUILD_PAGE_PATH } from '@/lib/onboarding/buildPath';
 import { PENDING_IDEA_COOKIE } from '@/lib/onboarding/pendingIdea';
 import { matchBuildDirectlyStarter } from '@/lib/hosting/buildDirectlyUseCase';
+import {
+  DIRECT_BUILD_BUDGET_SWEEP_CRON,
+  directBuildBudgetSweep,
+} from '@/lib/jobs/definitions/directBuildBudgetSweep';
 import { PROJECT_SETTINGS_NAV } from '@/lib/settings/projectSettingsNav';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
 import { projectsService } from '@/lib/services/projectsService';
@@ -82,6 +87,9 @@ test.beforeEach(async () => {
   resetGithubFixture();
   resetAppKeysJournal();
   clearAppKeyMintRefusal();
+  // The budget sweep (MOTIR-13556) journals a lift for a plan-holding organisation's app; held
+  // off, none lands inside a count of the shared app-keys journal.
+  await holdScheduledJob(directBuildBudgetSweep.id, DIRECT_BUILD_BUDGET_SWEEP_CRON);
 });
 // A launch that settled `failed` names why on its record; a red run prints it, because the
 // page shows only the stated failure and the server log carries no code for a typed one.

@@ -6,17 +6,18 @@
 // the same gateway origin (`lib/test-hosted-run-mock.ts`: the run-keys paths;
 // `lib/test-selfserve-api-mock.ts`: the self-serve-keys paths); neither claims
 // `/api/motir/app-keys`, so a with-credit launch driven from a browser had no
-// intercept for its mint. This seam answers exactly three requests on the origin
+// intercept for its mint. This seam answers exactly four requests on the origin
 // `MOTIR_GATEWAY_URL` names, each matched on PATHNAME so it shadows nothing else:
 //
 //   - POST   /api/motir/app-keys                  → 201 the mint answer
 //   - DELETE /api/motir/app-keys/:keyId           → 200 {keyId, revoked}
 //   - DELETE /api/motir/app-keys?projectRef=<ref> → 200 {projectRef, revoked}
+//   - POST   /api/motir/app-keys/:keyId/unlimited → 200 {keyId, updated} (MOTIR-13555)
 //
 // STATE is one JSON control file (`MOTIR_APP_KEYS_CONTROL_PATH`), re-read on EVERY
 // request, written through `lib/test-fixture-file`: the spec's refuse-the-next-mint
 // switch (`refuseMint`) and this seam's own ledger of minted keys (`minted`: keyId,
-// projectRef, revoked). An absent or unreadable file declares nothing — a mint
+// projectRef, revoked, and lifted once its quota ceiling was lifted). An absent or unreadable file declares nothing — a mint
 // succeeds. A JSONL journal (`MOTIR_APP_KEYS_JOURNAL_PATH`) records each answered
 // request's method, path with its query string and body — never the Authorization
 // header, never the lane secret, never a minted key value; the key value is not
@@ -42,6 +43,8 @@ export interface AppKeyLedgerRow {
   keyId: number;
   projectRef: string;
   revoked: boolean;
+  /** Its quota ceiling was lifted in place. Absent on a key that still carries one. */
+  lifted?: boolean;
 }
 
 /** The control file: the spec's switch beside the seam's own ledger. */
@@ -182,6 +185,16 @@ function revokeOneAnswer(keyId: number): MockReply {
   return json(200, { keyId, revoked: 1 });
 }
 
+/** The first lift of a live minted key changes it; a repeat, a revoked or unknown key does not. */
+function liftAnswer(keyId: number): MockReply {
+  const control = readAppKeysControl();
+  const row = (control.minted ?? []).find((k) => k.keyId === keyId);
+  if (!row || row.revoked || row.lifted) return json(200, { keyId, updated: 0 });
+  row.lifted = true;
+  writeControl(control);
+  return json(200, { keyId, updated: 1 });
+}
+
 function revokeProjectAnswer(projectRef: string): MockReply {
   if (!projectRef.trim()) {
     return gatewayError(400, 'app_key_invalid', 'projectRef is required');
@@ -203,7 +216,12 @@ export function installAppKeysBoundaryMock(agent: MockAgent): void {
   if (!gatewayUrl) return;
   const pool = agent.get(new URL(gatewayUrl).origin);
   const isKeys = (p: string) => splitPath(p).pathname === KEYS_PATH;
-  const isOneKey = (p: string) => splitPath(p).pathname.startsWith(`${KEYS_PATH}/`);
+  const LIFT_SUFFIX = '/unlimited';
+  const isLift = (p: string) => {
+    const { pathname } = splitPath(p);
+    return pathname.startsWith(`${KEYS_PATH}/`) && pathname.endsWith(LIFT_SUFFIX);
+  };
+  const isOneKey = (p: string) => splitPath(p).pathname.startsWith(`${KEYS_PATH}/`) && !isLift(p);
   const gated = (
     method: 'POST' | 'DELETE',
     match: (p: string) => boolean,
@@ -227,5 +245,14 @@ export function installAppKeysBoundaryMock(agent: MockAgent): void {
       return gatewayError(400, 'app_key_invalid', 'keyId must be a positive integer');
     }
     return revokeOneAnswer(id);
+  });
+  gated('POST', isLift, (req) => {
+    const { pathname } = splitPath(req.path);
+    const raw = pathname.slice(KEYS_PATH.length + 1, pathname.length - LIFT_SUFFIX.length);
+    const id = Number(decodeURIComponent(raw));
+    if (raw === '' || !Number.isSafeInteger(id) || id <= 0) {
+      return gatewayError(400, 'app_keys_not_lifted', 'keyId must be a positive integer');
+    }
+    return liftAnswer(id);
   });
 }

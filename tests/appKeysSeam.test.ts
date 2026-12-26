@@ -6,6 +6,7 @@ import { MockAgent, setGlobalDispatcher } from 'undici';
 import { GatewayAppKeyRefusedError } from '@/lib/gateway/errors';
 import {
   MOTIR_APP_KEY_MINT_SECRET_ENV_VAR,
+  liftGatewayAppKeyQuota,
   mintGatewayAppKey,
   revokeGatewayAppKey,
   revokeGatewayAppKeysForProject,
@@ -170,6 +171,70 @@ describe('revoke one key', () => {
     const minted = await mintGatewayAppKey(clientInput());
     expect(await revokeGatewayAppKey(minted.keyId)).toEqual({ keyId: minted.keyId, revoked: 1 });
     expect(await revokeGatewayAppKey(minted.keyId)).toEqual({ keyId: minted.keyId, revoked: 0 });
+  });
+});
+
+// Lifting a key's quota ceiling in place (MOTIR-13555).
+describe('lift one key’s ceiling', () => {
+  const lift = (id: number | string, bearer: string | null = SECRET) =>
+    gw('POST', `${KEYS}/${id}/unlimited`, undefined, bearer);
+
+  it('is 1 the first time, 0 on the repeat, and 0 for an unknown or a revoked key', async () => {
+    const { keyId } = await (await mint()).json();
+    const first = await lift(keyId);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ keyId, updated: 1 });
+    expect(await (await lift(keyId)).json()).toEqual({ keyId, updated: 0 });
+    expect(await (await lift(999)).json()).toEqual({ keyId: 999, updated: 0 });
+
+    const { keyId: other } = await (await mint()).json();
+    await gw('DELETE', `${KEYS}/${other}`);
+    expect(await (await lift(other)).json()).toEqual({ keyId: other, updated: 0 });
+  });
+
+  it('mints and revokes nothing: the ledger keeps its keys and records the lift', async () => {
+    const { keyId } = await (await mint()).json();
+    const { keyId: untouched } = await (await mint('proj_b')).json();
+    await lift(keyId);
+    expect(readAppKeysControl().minted).toEqual([
+      { keyId, projectRef: 'proj_a', revoked: false, lifted: true },
+      { keyId: untouched, projectRef: 'proj_b', revoked: false },
+    ]);
+  });
+
+  it('stands behind the same gate: 401 on a missing or wrong bearer, 503 with no secret', async () => {
+    const { keyId } = await (await mint()).json();
+    for (const bearer of [null, 'wrong']) {
+      const res = await lift(keyId, bearer);
+      expect(res.status).toBe(401);
+      expect((await res.json()).error.code).toBe('app_key_unauthorized');
+    }
+    vi.stubEnv(MOTIR_APP_KEY_MINT_SECRET_ENV_VAR, '');
+    const closed = await lift(keyId);
+    expect(closed.status).toBe(503);
+    expect((await closed.json()).error.code).toBe('app_keys_not_configured');
+    expect(readAppKeysControl().minted).toEqual([{ keyId, projectRef: 'proj_a', revoked: false }]);
+  });
+
+  it('refuses an id that is not a positive integer with 400 app_keys_not_lifted', async () => {
+    for (const id of ['abc', '0', '-3', '1.5']) {
+      const res = await lift(id);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe('app_keys_not_lifted');
+    }
+  });
+
+  it('through the real client reports the count, and the request is journalled', async () => {
+    const minted = await mintGatewayAppKey(clientInput());
+    expect(await liftGatewayAppKeyQuota(minted.keyId)).toEqual({ keyId: minted.keyId, updated: 1 });
+    expect(await liftGatewayAppKeyQuota(minted.keyId)).toEqual({ keyId: minted.keyId, updated: 0 });
+    expect(helper.readAppKeysJournal().at(-1)).toEqual({
+      method: 'POST',
+      path: `${KEYS}/${minted.keyId}/unlimited`,
+      body: null,
+    });
+    // A one-key revoke still finds its key: the two paths do not shadow each other.
+    expect(await revokeGatewayAppKey(minted.keyId)).toEqual({ keyId: minted.keyId, revoked: 1 });
   });
 });
 

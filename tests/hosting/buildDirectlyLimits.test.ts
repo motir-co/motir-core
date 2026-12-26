@@ -24,9 +24,9 @@ import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 
-// The limits table and the one standing read (MOTIR-13389). The workspace and membership
-// reads run against the real database; only the remote plan read is stubbed, at the
-// `readOrgPlan` seam.
+// The limits table and the one standing read (MOTIR-13389), and the budget the organisation's
+// plan decides (MOTIR-13551). The workspace and membership reads run against the real
+// database; only the remote plan read is stubbed, at the `readOrgPlan` seam.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -37,6 +37,15 @@ const subscription = (status: string | null) =>
   ({ kind: 'subscription', subscription: { status } }) as unknown as OrgPlanRead;
 const plan = (read: OrgPlanRead) => readPlan.mockResolvedValue(read);
 const builder = () => ({ userId: f.ownerId, workspaceId: f.workspaceId });
+const organizationId = async () =>
+  (await adminDb.workspace.findUniqueOrThrow({ where: { id: f.workspaceId } })).organizationId;
+
+const PLAN_HELD: Array<[string, OrgPlanRead]> = [
+  ['a live subscription', subscription('active')],
+  ['a past-due subscription', subscription('past_due')],
+  ['an exempt organisation', { kind: 'exempt' }],
+];
+const NO_PLAN = ['trialing', 'canceled', null];
 
 beforeEach(async () => {
   await truncateAuthTables();
@@ -89,38 +98,49 @@ describe('the table', () => {
 });
 
 describe('limitsFor', () => {
-  it.each(['trialing', 'canceled', null])(
-    'gives a free account (%s) the free row',
-    async (status) => {
-      plan(subscription(status));
-      expect(await limitsFor(builder())).toEqual({
-        standing: 'free',
-        inScope: true,
-        ...freeRow(),
-        keyExpiryHorizonMs: KEY_ROTATION_HORIZON_MS,
-        standingUnreadable: false,
-      });
-      expect(readPlan).toHaveBeenCalledWith(
-        (await adminDb.workspace.findUniqueOrThrow({ where: { id: f.workspaceId } }))
-          .organizationId,
-      );
+  it.each(NO_PLAN)('gives a free account (%s) the free row', async (status) => {
+    plan(subscription(status));
+    expect(await limitsFor(builder())).toEqual({
+      standing: 'free',
+      inScope: true,
+      ...freeRow(),
+      keyExpiryHorizonMs: KEY_ROTATION_HORIZON_MS,
+      standingUnreadable: false,
+    });
+    expect(readPlan).toHaveBeenCalledTimes(1);
+    expect(readPlan).toHaveBeenCalledWith(await organizationId());
+  });
+
+  it.each(PLAN_HELD)('puts %s out of scope, with no budget of its own', async (_name, read) => {
+    plan(read);
+    const limits = await limitsFor(builder());
+    expect(limits).toEqual({ standing: 'paying', ...OUT_OF_SCOPE, perAppCreditBudget: null });
+    expect(limits.perAppCreditBudget).not.toBe(ORDINARY_APP_CREDIT_BUDGET);
+    expect(readPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(PLAN_HELD)(
+    'reads the plan for a project member too, and %s removes the budget',
+    async (_name, read) => {
+      plan(read);
+      await addToProject();
+      const limits = await limitsFor(builder());
+      expect(limits).toEqual({ standing: 'member', ...OUT_OF_SCOPE, perAppCreditBudget: null });
+      expect(limits.perAppCreditBudget).not.toBe(ORDINARY_APP_CREDIT_BUDGET);
+      expect(readPlan).toHaveBeenCalledTimes(1);
+      expect(readPlan).toHaveBeenCalledWith(await organizationId());
     },
   );
 
-  it.each([
-    ['a live subscription', subscription('active')],
-    ['a past-due subscription', subscription('past_due')],
-    ['an exempt organisation', { kind: 'exempt' } as OrgPlanRead],
-  ])('puts %s out of scope', async (_name, read) => {
-    plan(read);
-    expect(await limitsFor(builder())).toEqual({ standing: 'paying', ...OUT_OF_SCOPE });
-  });
-
-  it('puts a project member out of scope whatever the plan says', async () => {
-    plan(subscription(null));
-    await addToProject();
-    expect(await limitsFor(builder())).toEqual({ standing: 'member', ...OUT_OF_SCOPE });
-  });
+  it.each(NO_PLAN)(
+    'keeps the ordinary budget for a member whose organisation has no plan (%s)',
+    async (status) => {
+      plan(subscription(status));
+      await addToProject();
+      expect(await limitsFor(builder())).toEqual({ standing: 'member', ...OUT_OF_SCOPE });
+      expect(readPlan).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('does not count a membership of an archived project', async () => {
     plan(subscription(null));
@@ -160,6 +180,28 @@ describe('a standing that cannot be read', () => {
   it('fails closed on an unknown plan', async () => {
     plan({ kind: 'unknown' });
     expect(await limitsFor(builder())).toEqual(FAILED_CLOSED());
+    expect(readPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the ordinary budget for a member whose plan cannot be read', async () => {
+    plan({ kind: 'unknown' });
+    await addToProject();
+    expect(await limitsFor(builder())).toEqual({ standing: 'member', ...OUT_OF_SCOPE });
+    expect(readPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed to the free row when the plan read throws for a member', async () => {
+    readPlan.mockRejectedValue(new Error('down'));
+    await addToProject();
+    expect(await limitsFor(builder())).toEqual(FAILED_CLOSED());
+  });
+
+  it('keeps the ordinary budget for a member of a workspace that names no organisation', async () => {
+    plan({ kind: 'exempt' });
+    await addToProject();
+    vi.spyOn(workspaceRepository, 'findOrganizationId').mockResolvedValue(null);
+    expect(await limitsFor(builder())).toEqual({ standing: 'member', ...OUT_OF_SCOPE });
+    expect(readPlan).not.toHaveBeenCalled();
   });
 
   it('fails closed when the workspace names no organisation', async () => {

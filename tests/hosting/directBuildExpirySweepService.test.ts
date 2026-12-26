@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { resetOwnedOrgCache } from '@/lib/ciMetering/ownedOrgs';
 import { db } from '@/lib/db';
 import * as appKeyClient from '@/lib/gateway/appKeyClient';
+import { GatewayAppKeyUnavailableError } from '@/lib/gateway/errors';
 import * as repoArchive from '@/lib/github/repoArchive';
 import {
   DIRECT_BUILD_EXPIRY_SWEEP_CRON,
@@ -35,6 +36,9 @@ const HOST_INSTALLATION = '9001';
 let f: Awaited<ReturnType<typeof makeWorkItemFixture>>;
 let calls: string[];
 let planStatus: string | null;
+// The keys the gateway was asked to lift the ceiling of (MOTIR-13555), apart from `calls`,
+// which holds only what takes an app down.
+let lifts: number[];
 let seq = 0;
 
 const { listDue, releaseOne, sweep } = directBuildExpirySweepService;
@@ -53,6 +57,11 @@ beforeEach(async () => {
   vi.spyOn(orgPlanReader, 'readOrgPlan').mockImplementation(
     async () => ({ kind: 'subscription', subscription: { status: planStatus } }) as never,
   );
+  lifts = [];
+  vi.spyOn(appKeyClient, 'liftGatewayAppKeyQuota').mockImplementation(async (keyId) => {
+    lifts.push(keyId);
+    return { keyId, updated: 1 };
+  });
   vi.spyOn(appKeyClient, 'revokeGatewayAppKey').mockImplementation(async (keyId) => {
     calls.push(`revoke:${keyId}`);
     return { keyId, revoked: calls.filter((c) => c === `revoke:${keyId}`).length === 1 ? 1 : 0 };
@@ -279,6 +288,7 @@ describe('releasing one app', () => {
         ),
       ).toMatchObject({ checked: 1, released: 0, extended: 0 });
       expect((await recordOf(app)).expiresAt).toEqual(PAST);
+      expect(lifts).toEqual([]);
 
       calls = [];
       expect(await sweep({ now: NOW })).toEqual({ selected: 1, released: 1, failed: 0 });
@@ -306,6 +316,29 @@ describe('releasing one app', () => {
     expect(calls).toEqual([]);
     expect(await recordOf(app)).toMatchObject({ expiresAt: null, expiredAt: null });
     expect((await appOf(app)).state).toBe('live');
+    // Its key loses its ceiling in the same step, and nothing is revoked.
+    expect(lifts).toEqual([app.keyRef]);
+    expect((await rowOf(app)).state).toBe('created');
+    expect(getDatabasePort().deleteDatabase).not.toHaveBeenCalled();
+  });
+
+  it('keeps the app up when lifting its key’s ceiling fails', async () => {
+    const app = await seedApp();
+    planStatus = 'active';
+    vi.mocked(appKeyClient.liftGatewayAppKeyQuota).mockRejectedValueOnce(
+      new GatewayAppKeyUnavailableError('down'),
+    );
+    expect(await releaseOne(app.due, NOW)).toBe('lifted');
+    expect(calls).toEqual([]);
+    expect(await recordOf(app)).toMatchObject({ expiresAt: null, expiredAt: null });
+    expect((await appOf(app)).state).toBe('live');
+  });
+
+  it('lifts no ceiling for a free builder’s due app, which it takes down', async () => {
+    const app = await seedApp();
+    expect(await releaseOne(app.due, NOW)).toBe('released');
+    expect(lifts).toEqual([]);
+    expect(calls).toEqual(order(app));
   });
 
   describe('when the plan cannot be read', () => {
@@ -321,6 +354,7 @@ describe('releasing one app', () => {
       unreadableOnce();
       expect(await releaseOne(app.due, NOW)).toBe('standing_unreadable');
       expect(calls).toEqual([]);
+      expect(lifts).toEqual([]);
       expect(await recordOf(app)).toMatchObject({
         expiresAt: PAST,
         expiredAt: null,
