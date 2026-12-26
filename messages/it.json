@@ -2110,7 +2110,8 @@
       "monitoring": "Monitoraggio",
       "approvals": "Approvazioni",
       "bugs": "Bug",
-      "projectType": "Tipo di progetto"
+      "projectType": "Tipo di progetto",
+      "app": "App"
     },
     "roles": {
       "manager": {
@@ -4352,7 +4353,8 @@
         "monitoring": "Il collegamento al sistema di monitoraggio degli errori di questo progetto è gestito da chi può gestire le integrazioni. Chiedi a un amministratore del progetto se Sentry va collegato o ricollegato.",
         "environment": "I valori di ambiente di un repository sono mostrati alle persone che possono consultare questo progetto. Chiedi a un amministratore del progetto se hai bisogno di vederli.",
         "production": "I rilasci di un repository sono mostrati alle persone che possono consultare questo progetto. Chiedi a un amministratore del progetto se hai bisogno di vederli.",
-        "project-type": "Il tipo di progetto è gestito dagli amministratori del progetto. Chiedi a un amministratore se il progetto deve diventare un progetto normale."
+        "project-type": "Il tipo di progetto è gestito dagli amministratori del progetto. Chiedi a un amministratore se il progetto deve diventare un progetto normale.",
+        "app": "Il costo in crediti e la scadenza di questa app sono mostrati alle persone che possono consultare questo progetto. Chiedi a un amministratore del progetto se hai bisogno di vederli."
       }
     },
     "organization": {
@@ -5372,6 +5374,42 @@
         "retry": "Riprova",
         "done": "Questo progetto ora è un progetto normale.",
         "goToSettings": "Vai alle impostazioni del progetto"
+      },
+      "notFound": {
+        "title": "Pagina non trovata",
+        "body": "Questa pagina delle impostazioni non è disponibile per questo progetto.",
+        "back": "Torna alle impostazioni del progetto"
+      }
+    },
+    "appSurface": {
+      "regionName": "Dettagli dell’app",
+      "starting": "L’app è ancora in fase di configurazione.",
+      "loading": "Caricamento dell’app…",
+      "credit": {
+        "label": "Costo in crediti",
+        "value": "{spent} / {cap} crediti · {percent}%",
+        "spentOnly": "{spent} crediti",
+        "source": {
+          "organisation": "Usa i crediti della tua organizzazione.",
+          "free": "Limite fissato dalla quota gratuita, per build."
+        }
+      },
+      "meter": {
+        "near": "Vicino al limite",
+        "nearLine": "È stato usato il {percent}% del budget. Le nuove modifiche potrebbero fermarsi al limite.",
+        "out": "Limite raggiunto",
+        "outLineFree": "Il budget è esaurito. L’app continua a funzionare. Non verrà modificata né genererà altro finché il budget non viene aumentato o la quota non si azzera alle 00:00 UTC."
+      },
+      "expiry": {
+        "label": "Scade tra {time}",
+        "end": "Viene messa offline allo scadere del tempo.",
+        "keep": "Scegli un piano per mantenerla"
+      },
+      "accessPlace": "Posto dell’accesso",
+      "readError": {
+        "title": "Non siamo riusciti a caricare questa app",
+        "body": "Non è stato modificato nulla. Riprova tra un momento.",
+        "retry": "Riprova"
       },
       "notFound": {
         "title": "Pagina non trovata",

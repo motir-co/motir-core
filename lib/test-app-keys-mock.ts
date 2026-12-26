@@ -6,13 +6,21 @@
 // the same gateway origin (`lib/test-hosted-run-mock.ts`: the run-keys paths;
 // `lib/test-selfserve-api-mock.ts`: the self-serve-keys paths); neither claims
 // `/api/motir/app-keys`, so a with-credit launch driven from a browser had no
-// intercept for its mint. This seam answers exactly four requests on the origin
+// intercept for its mint. This seam answers exactly five requests on the origin
 // `MOTIR_GATEWAY_URL` names, each matched on PATHNAME so it shadows nothing else:
 //
 //   - POST   /api/motir/app-keys                  → 201 the mint answer
 //   - DELETE /api/motir/app-keys/:keyId           → 200 {keyId, revoked}
 //   - DELETE /api/motir/app-keys?projectRef=<ref> → 200 {projectRef, revoked}
 //   - POST   /api/motir/app-keys/:keyId/unlimited → 200 {keyId, updated} (MOTIR-13555)
+//   - GET    /api/motir/app-keys/:keyId/usage     → 200 {keyId, usedQuota, remainingQuota}
+//     (Story MOTIR-13134 · MOTIR-13456)
+//
+// THE USAGE READ IS DRIVEN PER KEY from the control file's `usage` map: the figures the
+// spec gave that key, a `hold` that keeps the answer open until the spec clears it, and a
+// `refuse` that answers the gateway's own read failure. A key the map does not name
+// answers 404 `app_key_not_found` — this seam mints with no figures, so it has none to
+// invent. The usage read writes nothing to the ledger.
 //
 // STATE is one JSON control file (`MOTIR_APP_KEYS_CONTROL_PATH`), re-read on EVERY
 // request, written through `lib/test-fixture-file`: the spec's refuse-the-next-mint
@@ -47,11 +55,23 @@ export interface AppKeyLedgerRow {
   lifted?: boolean;
 }
 
-/** The control file: the spec's switch beside the seam's own ledger. */
+/** What the gateway has recorded for one key, and how its usage read is to answer. */
+export interface AppKeyUsageRow {
+  usedQuota: number;
+  remainingQuota: number;
+  /** While true the usage answer is held open; cleared, it answers the figures then stored. */
+  hold?: boolean;
+  /** While true the usage read answers 500 `app_key_usage_not_read`. */
+  refuse?: boolean;
+}
+
+/** The control file: the spec's switches beside the seam's own ledger. */
 export interface AppKeysControl {
   /** While true every mint answers 409 `app_key_not_minted`. */
   refuseMint?: boolean;
   minted?: AppKeyLedgerRow[];
+  /** Usage by key id (JSON keys are strings). Written by the spec, only read here. */
+  usage?: Record<string, AppKeyUsageRow>;
 }
 
 export interface AppKeysJournalEntry {
@@ -62,7 +82,8 @@ export interface AppKeysJournalEntry {
 
 interface MockReply {
   statusCode: number;
-  data: object;
+  /** A function is called when the answer is sent and may resolve later: a held answer. */
+  data: object | (() => Promise<object>);
   responseOptions: { headers: Record<string, string> };
 }
 interface MockRequest {
@@ -72,7 +93,7 @@ interface MockRequest {
   headers?: unknown;
 }
 
-const json = (statusCode: number, data: object): MockReply => ({
+const json = (statusCode: number, data: MockReply['data']): MockReply => ({
   statusCode,
   data,
   responseOptions: { headers: { 'content-type': 'application/json' } },
@@ -211,6 +232,40 @@ function revokeProjectAnswer(projectRef: string): MockReply {
   return json(200, { projectRef, revoked });
 }
 
+const USAGE_SUFFIX = '/usage';
+/** How often a held usage answer re-reads the control file. */
+const HOLD_POLL_MS = 50;
+/** A held answer is released by itself after this long, so a spec that died holds nothing. */
+const HOLD_LIMIT_MS = 120_000;
+
+const usageBody = (keyId: number, row: AppKeyUsageRow | undefined) => ({
+  keyId,
+  usedQuota: row?.usedQuota ?? 0,
+  remainingQuota: row?.remainingQuota ?? 0,
+});
+
+/** The figures once the spec clears the hold: the ones stored at that moment. */
+function heldUsageBody(keyId: number): Promise<object> {
+  const deadline = Date.now() + HOLD_LIMIT_MS;
+  return new Promise((resolve) => {
+    const look = () => {
+      const row = readAppKeysControl().usage?.[String(keyId)];
+      if (row?.hold && Date.now() < deadline) setTimeout(look, HOLD_POLL_MS);
+      else resolve(usageBody(keyId, row));
+    };
+    look();
+  });
+}
+
+function usageAnswer(keyId: number): MockReply {
+  const row = readAppKeysControl().usage?.[String(keyId)];
+  if (!row) return gatewayError(404, 'app_key_not_found', 'no app key has that id');
+  if (row.refuse) {
+    return gatewayError(500, 'app_key_usage_not_read', 'the usage could not be read (E2E)');
+  }
+  return json(200, row.hold ? () => heldUsageBody(keyId) : usageBody(keyId, row));
+}
+
 export function installAppKeysBoundaryMock(agent: MockAgent): void {
   const gatewayUrl = process.env['MOTIR_GATEWAY_URL'];
   if (!gatewayUrl) return;
@@ -221,20 +276,27 @@ export function installAppKeysBoundaryMock(agent: MockAgent): void {
     const { pathname } = splitPath(p);
     return pathname.startsWith(`${KEYS_PATH}/`) && pathname.endsWith(LIFT_SUFFIX);
   };
-  const isOneKey = (p: string) => splitPath(p).pathname.startsWith(`${KEYS_PATH}/`) && !isLift(p);
+  const isUsage = (p: string) => {
+    const { pathname } = splitPath(p);
+    return pathname.startsWith(`${KEYS_PATH}/`) && pathname.endsWith(USAGE_SUFFIX);
+  };
+  const isOneKey = (p: string) =>
+    splitPath(p).pathname.startsWith(`${KEYS_PATH}/`) && !isLift(p) && !isUsage(p);
   const gated = (
-    method: 'POST' | 'DELETE',
+    method: 'GET' | 'POST' | 'DELETE',
     match: (p: string) => boolean,
     answer: (req: MockRequest, query: URLSearchParams) => MockReply,
   ) =>
     pool
       .intercept({ path: match, method })
-      .reply((req: MockRequest): MockReply => {
+      // The agent accepts a body that is a function resolving later (a held usage answer);
+      // its types name only the settled forms.
+      .reply(((req: MockRequest): MockReply => {
         journal(method, req.path, parseBody(req.body));
         const refused = gate(req);
         if (refused) return refused;
         return answer(req, splitPath(req.path).query);
-      })
+      }) as never)
       .persist();
 
   gated('POST', isKeys, (req) => mintAnswer(parseBody(req.body)));
@@ -254,5 +316,14 @@ export function installAppKeysBoundaryMock(agent: MockAgent): void {
       return gatewayError(400, 'app_keys_not_lifted', 'keyId must be a positive integer');
     }
     return liftAnswer(id);
+  });
+  gated('GET', isUsage, (req) => {
+    const { pathname } = splitPath(req.path);
+    const raw = pathname.slice(KEYS_PATH.length + 1, pathname.length - USAGE_SUFFIX.length);
+    const id = Number(decodeURIComponent(raw));
+    if (raw === '' || !Number.isSafeInteger(id) || id <= 0) {
+      return gatewayError(400, 'invalid_app_key_request', 'keyId must be a positive integer');
+    }
+    return usageAnswer(id);
   });
 }

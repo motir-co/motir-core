@@ -8,6 +8,7 @@ import {
   MOTIR_APP_KEY_MINT_SECRET_ENV_VAR,
   liftGatewayAppKeyQuota,
   mintGatewayAppKey,
+  readGatewayAppKeySpend,
   revokeGatewayAppKey,
   revokeGatewayAppKeysForProject,
 } from '@/lib/gateway/appKeyClient';
@@ -238,6 +239,151 @@ describe('lift one key’s ceiling', () => {
   });
 });
 
+// MOTIR-13456 — the usage read the app's own surface makes: figures per key from the
+// control file, an answer that can be held open and one that can be refused.
+describe('read one key’s usage', () => {
+  const usage = (keyId: number | string, bearer?: string | null) =>
+    gw('GET', `${KEYS}/${keyId}/usage`, undefined, bearer);
+
+  it('answers the figures the spec gave that key, and another key its own', async () => {
+    helper.setAppKeyUsage(41, { usedQuota: 300_000, remainingQuota: 1_200_000 });
+    helper.setAppKeyUsage(42, { usedQuota: 0, remainingQuota: 2_500_000 });
+    const res = await usage(41);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ keyId: 41, usedQuota: 300_000, remainingQuota: 1_200_000 });
+    expect(await (await usage(42)).json()).toEqual({
+      keyId: 42,
+      usedQuota: 0,
+      remainingQuota: 2_500_000,
+    });
+  });
+
+  it('through the real client reports the spend, and re-reads the file on every request', async () => {
+    helper.setAppKeyUsage(41, { usedQuota: 1, remainingQuota: 9 });
+    expect(await readGatewayAppKeySpend(41)).toEqual({
+      keyId: 41,
+      usedQuota: 1,
+      remainingQuota: 9,
+    });
+    helper.setAppKeyUsage(41, { usedQuota: 10, remainingQuota: 0 });
+    expect(await readGatewayAppKeySpend(41)).toEqual({
+      keyId: 41,
+      usedQuota: 10,
+      remainingQuota: 0,
+    });
+  });
+
+  it('answers 404 app_key_not_found for a key it holds no figures for, a minted one included', async () => {
+    const { keyId } = await (await mint()).json();
+    for (const id of [keyId, 999]) {
+      const res = await usage(id);
+      expect(res.status).toBe(404);
+      expect((await res.json()).error.code).toBe('app_key_not_found');
+    }
+  });
+
+  it('refuses an id that is not a positive integer with 400 invalid_app_key_request', async () => {
+    for (const id of ['abc', '0', '-3', '1.5']) {
+      const res = await usage(id);
+      expect(res.status, id).toBe(400);
+      expect((await res.json()).error.code).toBe('invalid_app_key_request');
+    }
+  });
+
+  it('stands behind the same gate: 401 on a missing or wrong bearer, 503 with no secret', async () => {
+    helper.setAppKeyUsage(41, { usedQuota: 1, remainingQuota: 9 });
+    for (const bearer of [null, 'wrong']) {
+      const res = await usage(41, bearer);
+      expect(res.status).toBe(401);
+      expect((await res.json()).error.code).toBe('app_key_unauthorized');
+    }
+    vi.stubEnv(MOTIR_APP_KEY_MINT_SECRET_ENV_VAR, '');
+    const res = await usage(41);
+    expect(res.status).toBe(503);
+    expect((await res.json()).error.code).toBe('app_keys_not_configured');
+  });
+
+  it('the refusal answers 500 app_key_usage_not_read, lands in the client, and clears with no restart', async () => {
+    helper.setAppKeyUsage(41, { usedQuota: 1, remainingQuota: 9 });
+    helper.refuseAppKeyUsage(41);
+    const res = await usage(41);
+    expect(res.status).toBe(500);
+    expect((await res.json()).error.code).toBe('app_key_usage_not_read');
+    await expect(readGatewayAppKeySpend(41)).rejects.toBeInstanceOf(Error);
+    helper.clearAppKeyUsageRefusal(41);
+    expect(await readGatewayAppKeySpend(41)).toEqual({
+      keyId: 41,
+      usedQuota: 1,
+      remainingQuota: 9,
+    });
+  });
+
+  it('a held answer stays open until released, then answers the figures stored at that moment', async () => {
+    helper.setAppKeyUsage(41, { usedQuota: 1, remainingQuota: 9 });
+    helper.setAppKeyUsage(42, { usedQuota: 2, remainingQuota: 8 });
+    helper.holdAppKeyUsage(41);
+    let settled = false;
+    const held = usage(41).then((res) => {
+      settled = true;
+      return res;
+    });
+    // Another key answers while this one is held, so the hold is per key and blocks nothing.
+    expect(await (await usage(42)).json()).toMatchObject({ usedQuota: 2 });
+    expect(settled).toBe(false);
+    // The request has been made: the journal holds it before the answer is released.
+    expect(helper.readAppKeysJournal().map((e) => e.path)).toContain(`${KEYS}/41/usage`);
+
+    helper.setAppKeyUsage(41, { usedQuota: 5, remainingQuota: 5 });
+    expect(readAppKeysControl().usage!['41']).toMatchObject({ hold: true, usedQuota: 5 });
+    helper.releaseAppKeyUsage(41);
+    const res = await held;
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ keyId: 41, usedQuota: 5, remainingQuota: 5 });
+  });
+
+  it('a hold or a refusal on a key with no figures yet answers zeros once it is lifted', async () => {
+    helper.refuseAppKeyUsage(7);
+    expect((await usage(7)).status).toBe(500);
+    helper.clearAppKeyUsageRefusal(7);
+    expect(await (await usage(7)).json()).toEqual({ keyId: 7, usedQuota: 0, remainingQuota: 0 });
+    helper.holdAppKeyUsage(8);
+    const held = usage(8);
+    helper.releaseAppKeyUsage(8);
+    expect(await (await held).json()).toEqual({ keyId: 8, usedQuota: 0, remainingQuota: 0 });
+  });
+
+  it('writes nothing to the ledger and journals a GET with no body', async () => {
+    const { keyId } = await (await mint()).json();
+    helper.setAppKeyUsage(keyId, { usedQuota: 1, remainingQuota: 9 });
+    const before = readAppKeysControl();
+    helper.resetAppKeysJournal();
+    await usage(keyId);
+    expect(readAppKeysControl()).toEqual(before);
+    expect(helper.readAppKeysJournal()).toEqual([
+      { method: 'GET', path: `${KEYS}/${keyId}/usage`, body: null },
+    ]);
+  });
+
+  it('is not answered as a revoke or a lift, and they are not answered as a usage read', async () => {
+    const { keyId } = await (await mint()).json();
+    helper.setAppKeyUsage(keyId, { usedQuota: 1, remainingQuota: 9 });
+    expect(await (await gw('DELETE', `${KEYS}/${keyId}`)).json()).toEqual({ keyId, revoked: 1 });
+    expect(await (await usage(keyId)).json()).toMatchObject({ keyId, usedQuota: 1 });
+    expect(readAppKeysControl().minted).toEqual([{ keyId, projectRef: 'proj_a', revoked: true }]);
+  });
+
+  it('resetAppKeyUsage forgets every key’s figures and keeps the minted ledger and the switch', async () => {
+    const { keyId } = await (await mint()).json();
+    helper.refuseAppKeyMint();
+    helper.setAppKeyUsage(keyId, { usedQuota: 1, remainingQuota: 9 });
+    helper.resetAppKeyUsage();
+    const control = readAppKeysControl();
+    expect(control.usage).toBeUndefined();
+    expect(control).toMatchObject({ refuseMint: true, minted: [{ keyId }] });
+    expect((await usage(keyId)).status).toBe(404);
+  });
+});
+
 describe('revoke a project', () => {
   it('counts only that project’s live keys, repeats at 0 and leaves another project alone', async () => {
     const a1 = await (await mint('proj_a')).json();
@@ -352,6 +498,12 @@ describe('spec helper', () => {
       helper.clearAppKeyMintRefusal,
       helper.resetAppKeysJournal,
       helper.readAppKeysJournal,
+      helper.resetAppKeyUsage,
+      () => helper.setAppKeyUsage(1, { usedQuota: 0, remainingQuota: 1 }),
+      () => helper.holdAppKeyUsage(1),
+      () => helper.releaseAppKeyUsage(1),
+      () => helper.refuseAppKeyUsage(1),
+      () => helper.clearAppKeyUsageRefusal(1),
     ]) {
       expect(call).toThrow(helper.AppKeysSeamPathUnsetError);
     }

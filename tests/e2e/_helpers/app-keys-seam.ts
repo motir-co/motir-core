@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { AppKeysControl, AppKeysJournalEntry } from '@/lib/test-app-keys-mock';
+import type { AppKeyUsageRow, AppKeysControl, AppKeysJournalEntry } from '@/lib/test-app-keys-mock';
 
 // THE SPEC'S OWN HALF of `lib/test-app-keys-mock.ts`'s two-file seam (Story
 // MOTIR-8363 · MOTIR-13214): flip the control file's refuse-the-next-mint switch
@@ -41,6 +41,53 @@ export function refuseAppKeyMint(): void {
 /** Let mints succeed again; the minted ledger survives. */
 export function clearAppKeyMintRefusal(): void {
   const { refuseMint: _refuseMint, ...rest } = readControl();
+  writeFileSync(controlPath(), JSON.stringify(rest));
+}
+
+// ── The usage read (Story MOTIR-13134 · MOTIR-13456) ────────────────────────
+// What the gateway has recorded for one key, by the key reference a build record stores.
+// Each helper rewrites that key's row alone, so the mint ledger and the other keys stand.
+
+function writeUsage(keyId: number, change: (row: AppKeyUsageRow | undefined) => AppKeyUsageRow) {
+  const control = readControl();
+  const usage = { ...(control.usage ?? {}) };
+  usage[String(keyId)] = change(usage[String(keyId)]);
+  writeFileSync(controlPath(), JSON.stringify({ ...control, usage }));
+}
+
+const NO_FIGURES = { usedQuota: 0, remainingQuota: 0 };
+
+/** Set the debit and the remainder the usage read answers for `keyId`, in quota units. */
+export function setAppKeyUsage(
+  keyId: number,
+  figures: { usedQuota: number; remainingQuota: number },
+): void {
+  writeUsage(keyId, (row) => ({ ...row, ...figures }));
+}
+
+/** Hold `keyId`'s usage answer open: a read made from now on waits for the release. */
+export function holdAppKeyUsage(keyId: number): void {
+  writeUsage(keyId, (row) => ({ ...NO_FIGURES, ...row, hold: true }));
+}
+
+/** Let a held usage answer through; it answers the figures stored now. */
+export function releaseAppKeyUsage(keyId: number): void {
+  writeUsage(keyId, (row) => ({ ...NO_FIGURES, ...row, hold: false }));
+}
+
+/** Make `keyId`'s usage read fail the way the gateway's own failed read does. */
+export function refuseAppKeyUsage(keyId: number): void {
+  writeUsage(keyId, (row) => ({ ...NO_FIGURES, ...row, refuse: true }));
+}
+
+/** Let `keyId`'s usage read answer its figures again. */
+export function clearAppKeyUsageRefusal(keyId: number): void {
+  writeUsage(keyId, (row) => ({ ...NO_FIGURES, ...row, refuse: false }));
+}
+
+/** Forget every key's usage figures and switches; the minted ledger survives. */
+export function resetAppKeyUsage(): void {
+  const { usage: _usage, ...rest } = readControl();
   writeFileSync(controlPath(), JSON.stringify(rest));
 }
 

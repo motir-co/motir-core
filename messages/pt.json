@@ -2110,7 +2110,8 @@
       "monitoring": "Monitoramento",
       "approvals": "Aprovações",
       "bugs": "Bugs",
-      "projectType": "Tipo de projeto"
+      "projectType": "Tipo de projeto",
+      "app": "Aplicativo"
     },
     "roles": {
       "manager": {
@@ -4352,7 +4353,8 @@
         "monitoring": "A conexão deste projeto com o monitor de erros é gerenciada por quem pode gerenciar integrações. Peça a um administrador do projeto se o Sentry precisar ser conectado ou reconectado.",
         "environment": "Os valores de ambiente de um repositório aparecem para quem pode navegar neste projeto. Peça a um administrador do projeto se precisar vê-los.",
         "production": "As versões de um repositório aparecem para quem pode navegar neste projeto. Peça a um administrador do projeto se precisar vê-las.",
-        "project-type": "O tipo do projeto é gerido pelos administradores do projeto. Peça a um administrador se o projeto deve passar a ser um projeto normal."
+        "project-type": "O tipo do projeto é gerido pelos administradores do projeto. Peça a um administrador se o projeto deve passar a ser um projeto normal.",
+        "app": "O custo em créditos e a expiração deste aplicativo aparecem para quem pode navegar neste projeto. Peça a um administrador do projeto se precisar vê-los."
       }
     },
     "organization": {
@@ -5372,6 +5374,42 @@
         "retry": "Tentar novamente",
         "done": "Este projeto agora é um projeto normal.",
         "goToSettings": "Ir para as configurações do projeto"
+      },
+      "notFound": {
+        "title": "Página não encontrada",
+        "body": "Esta página de definições não está disponível para este projeto.",
+        "back": "Voltar às definições do projeto"
+      }
+    },
+    "appSurface": {
+      "regionName": "Detalhes do aplicativo",
+      "starting": "O aplicativo ainda está sendo configurado.",
+      "loading": "Carregando o aplicativo…",
+      "credit": {
+        "label": "Custo em créditos",
+        "value": "{spent} / {cap} créditos · {percent}%",
+        "spentOnly": "{spent} créditos",
+        "source": {
+          "organisation": "Usa os créditos da sua organização.",
+          "free": "Limite definido pela cota gratuita, por build."
+        }
+      },
+      "meter": {
+        "near": "Perto do limite",
+        "nearLine": "{percent}% do orçamento foi usado. Novas alterações podem parar no limite.",
+        "out": "Limite atingido",
+        "outLineFree": "O orçamento acabou. O aplicativo continua funcionando. Ele não será alterado nem gerará mais nada até que o orçamento seja aumentado ou a cota seja renovada às 00:00 UTC."
+      },
+      "expiry": {
+        "label": "Expira em {time}",
+        "end": "Ele sai do ar quando o tempo acaba.",
+        "keep": "Escolha um plano para mantê-lo"
+      },
+      "accessPlace": "Lugar do acesso",
+      "readError": {
+        "title": "Não foi possível carregar este aplicativo",
+        "body": "Nada foi alterado. Tente novamente em instantes.",
+        "retry": "Tentar novamente"
       },
       "notFound": {
         "title": "Página não encontrada",

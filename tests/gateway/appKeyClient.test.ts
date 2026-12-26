@@ -3,6 +3,7 @@ import {
   appKeyLimitsProblem,
   liftGatewayAppKeyQuota,
   mintGatewayAppKey,
+  readGatewayAppKeySpend,
   revokeGatewayAppKey,
   revokeGatewayAppKeysForProject,
 } from '@/lib/gateway/appKeyClient';
@@ -219,6 +220,7 @@ describe('fail closed', () => {
     () => revokeGatewayAppKey(42),
     () => revokeGatewayAppKeysForProject('proj_1'),
     () => liftGatewayAppKeyQuota(42),
+    () => readGatewayAppKeySpend(42),
   ];
 
   it.each([
@@ -465,5 +467,78 @@ describe('liftGatewayAppKeyQuota', () => {
     vi.stubGlobal('fetch', fetchMock);
     await expect(liftGatewayAppKeyQuota(42)).rejects.toBeInstanceOf(GatewayAppKeyConfigError);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('readGatewayAppKeySpend', () => {
+  it('GETs the key’s usage path with the app-key bearer and no body, and answers the two figures alone', async () => {
+    const fetchMock = vi.fn(async () =>
+      json({ keyId: 42, usedQuota: 300_000, remainingQuota: 1_200_000, key: 'sk-x', models: [] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(readGatewayAppKeySpend(42)).resolves.toEqual({
+      keyId: 42,
+      usedQuota: 300_000,
+      remainingQuota: 1_200_000,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = lastCall(fetchMock);
+    expect(url).toBe(`${GATEWAY}/api/motir/app-keys/42/usage`);
+    expect(init.method).toBe('GET');
+    expect(init.headers).toEqual({ Authorization: `Bearer ${SECRET}` });
+    expect(init.body).toBeUndefined();
+  });
+
+  it('answers a remainder at or below zero as the gateway stores it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json({ keyId: 7, usedQuota: 0, remainingQuota: -25 })),
+    );
+    await expect(readGatewayAppKeySpend(7)).resolves.toEqual({
+      keyId: 7,
+      usedQuota: 0,
+      remainingQuota: -25,
+    });
+  });
+
+  it.each([
+    [400, 'invalid_app_key_request'],
+    [401, 'app_key_unauthorized'],
+    [404, 'app_key_not_found'],
+    [503, 'app_keys_not_configured'],
+  ])('a %i with the gateway JSON refusal is REFUSED with its code', async (status, code) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json({ error: { code, message: 'no' } }, status)),
+    );
+    const err = await readGatewayAppKeySpend(42).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GatewayAppKeyRefusedError);
+    expect(err).toMatchObject({ status, code, message: 'no' });
+  });
+
+  it.each([
+    ['a 500', () => json({ error: { code: 'app_key_usage_not_read', message: 'db' } }, 500)],
+    ['a 503 with a non-JSON body', () => new Response('<html>bad gateway</html>', { status: 503 })],
+    ['a 200 that is not JSON', () => new Response('ok', { status: 200 })],
+    ['a 200 with no usedQuota', () => json({ keyId: 42, remainingQuota: 5 })],
+    ['a 200 with no remainingQuota', () => json({ keyId: 42, usedQuota: 5 })],
+    ['a 200 with a non-numeric figure', () => json({ usedQuota: '5', remainingQuota: 5 })],
+    ['a 200 with a null figure', () => json({ usedQuota: 5, remainingQuota: null })],
+  ])('%s is UNAVAILABLE', async (_name, respond) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => respond()),
+    );
+    await expect(readGatewayAppKeySpend(42)).rejects.toBeInstanceOf(GatewayAppKeyUnavailableError);
+  });
+
+  it('a network failure is UNAVAILABLE', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('fetch failed');
+      }),
+    );
+    await expect(readGatewayAppKeySpend(42)).rejects.toBeInstanceOf(GatewayAppKeyUnavailableError);
   });
 });

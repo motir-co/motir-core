@@ -2110,7 +2110,8 @@
       "monitoring": "Monitoring",
       "approvals": "Genehmigungen",
       "bugs": "Bugs",
-      "projectType": "Projekttyp"
+      "projectType": "Projekttyp",
+      "app": "App"
     },
     "roles": {
       "manager": {
@@ -4352,7 +4353,8 @@
         "monitoring": "Die Verbindung dieses Projekts zum Fehlermonitor wird von Personen verwaltet, die Integrationen verwalten dürfen. Wenden Sie sich an einen Projektadministrator, wenn Sentry verbunden oder neu verbunden werden muss.",
         "environment": "Die Umgebungswerte eines Repositorys sehen Personen, die dieses Projekt durchsuchen können. Fragen Sie einen Projektadministrator, wenn Sie sie sehen müssen.",
         "production": "Die Releases eines Repositorys sehen Personen, die dieses Projekt durchsuchen können. Fragen Sie einen Projektadministrator, wenn Sie sie sehen müssen.",
-        "project-type": "Der Projekttyp wird von Projektadministratoren verwaltet. Fragen Sie einen Administrator, wenn das Projekt ein reguläres Projekt werden soll."
+        "project-type": "Der Projekttyp wird von Projektadministratoren verwaltet. Fragen Sie einen Administrator, wenn das Projekt ein reguläres Projekt werden soll.",
+        "app": "Die Guthabenkosten und der Ablauf dieser App werden Personen angezeigt, die dieses Projekt durchsuchen können. Fragen Sie einen Projektadministrator, wenn Sie sie sehen müssen."
       }
     },
     "organization": {
@@ -5372,6 +5374,42 @@
         "retry": "Erneut versuchen",
         "done": "Dieses Projekt ist jetzt ein reguläres Projekt.",
         "goToSettings": "Zu den Projekteinstellungen"
+      },
+      "notFound": {
+        "title": "Seite nicht gefunden",
+        "body": "Diese Einstellungsseite ist für dieses Projekt nicht verfügbar.",
+        "back": "Zurück zu den Projekteinstellungen"
+      }
+    },
+    "appSurface": {
+      "regionName": "App-Details",
+      "starting": "Die App wird noch eingerichtet.",
+      "loading": "App wird geladen…",
+      "credit": {
+        "label": "Guthabenkosten",
+        "value": "{spent} / {cap} Credits · {percent}%",
+        "spentOnly": "{spent} Credits",
+        "source": {
+          "organisation": "Nutzt das Guthaben Ihrer Organisation.",
+          "free": "Obergrenze durch das kostenlose Kontingent festgelegt, pro Build."
+        }
+      },
+      "meter": {
+        "near": "Nahe am Limit",
+        "nearLine": "{percent}% des Budgets sind verbraucht. Neue Änderungen können an der Obergrenze stoppen.",
+        "out": "Limit erreicht",
+        "outLineFree": "Das Budget ist aufgebraucht. Die App läuft weiter. Sie wird nicht geändert und erzeugt nichts weiter, bis das Budget erhöht wird oder das Kontingent um 00:00 UTC zurückgesetzt wird."
+      },
+      "expiry": {
+        "label": "Läuft in {time} ab",
+        "end": "Sie wird offline genommen, wenn die Zeit abgelaufen ist.",
+        "keep": "Plan wählen, um sie zu behalten"
+      },
+      "accessPlace": "Platz für den Zugriff",
+      "readError": {
+        "title": "Diese App konnte nicht geladen werden",
+        "body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.",
+        "retry": "Erneut versuchen"
       },
       "notFound": {
         "title": "Seite nicht gefunden",

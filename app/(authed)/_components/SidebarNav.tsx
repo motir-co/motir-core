@@ -34,6 +34,7 @@ import {
   isProjectSettingsPath,
   isSettingsEntryActive,
   PROJECT_SETTINGS_NAV,
+  settingsEntryHref,
   toSettingsNavPermissions,
   visibleSettingsNav,
 } from '@/lib/settings/projectSettingsNav';
@@ -195,6 +196,12 @@ export interface SidebarNavProps {
    */
   projectKind?: ProjectKind;
   /**
+   * The build record of the active project's one app (Story MOTIR-13134 ·
+   * MOTIR-13453), resolved by the layout. The settings rail's App row opens its
+   * surface; absent or null, the row is not drawn.
+   */
+  projectAppId?: string | null;
+  /**
    * The Help control for the rail's FOOTER (MOTIR-4239) — a ready-made
    * `<HelpMenu placement="footer" />`, built by the layout so this component
    * stays agnostic of `docsIndexUrl` / `legalIndexUrl` (the Docs and Legal
@@ -246,6 +253,7 @@ export function SidebarNav({
   hostedRunsAvailable = false,
   motirRepositoriesPresent = false,
   projectKind = 'regular',
+  projectAppId = null,
   helpMenu,
 }: SidebarNavProps) {
   const t = useTranslations('shell');
@@ -411,16 +419,27 @@ export function SidebarNav({
   if (activeProject && isProjectSettingsPath(pathname)) {
     const settingsSections: SidebarSection[] = groupSettingsNav(
       visibleSettingsNav(held, PROJECT_SETTINGS_NAV, availability),
-    ).map(({ group, entries }) => ({
-      id: `settings-${group}`,
-      label: ts(`nav.group.${group}`),
-      items: entries.map((entry) => ({
-        icon: <entry.icon />,
-        label: ts(entry.labelKey),
-        href: entry.href,
-        active: isSettingsEntryActive(entry, pathname),
-      })),
-    }));
+    )
+      .map(({ group, entries }) => ({
+        id: `settings-${group}`,
+        label: ts(`nav.group.${group}`),
+        // Each row's address comes from the registry's one resolver (MOTIR-13453):
+        // the App room's is the project's app, and a room with no address to open
+        // (a build-directly project that holds no app yet) is not drawn.
+        items: entries.flatMap((entry) => {
+          const href = settingsEntryHref(entry, { appId: projectAppId });
+          if (href === null) return [];
+          return [
+            {
+              icon: <entry.icon />,
+              label: ts(entry.labelKey),
+              href,
+              active: isSettingsEntryActive(entry, pathname),
+            },
+          ];
+        }),
+      }))
+      .filter((section) => section.items.length > 0);
     return (
       <Sidebar
         aria-label={ts('nav.eyebrow')}
