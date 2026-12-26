@@ -2110,7 +2110,8 @@
       "monitoring": "Surveillance",
       "approvals": "Approbations",
       "bugs": "Bugs",
-      "projectType": "Type de projet"
+      "projectType": "Type de projet",
+      "app": "Application"
     },
     "roles": {
       "manager": {
@@ -4352,7 +4353,8 @@
         "monitoring": "La connexion de ce projet à un outil de surveillance des erreurs est gérée par les personnes qui peuvent gérer les intégrations. Adressez-vous à un administrateur du projet si Sentry doit être connecté ou reconnecté.",
         "environment": "Les valeurs d’environnement d’un dépôt sont visibles par les personnes qui peuvent parcourir ce projet. Contactez un administrateur du projet si vous avez besoin de les voir.",
         "production": "Les versions déployées d’un dépôt sont visibles par les personnes qui peuvent parcourir ce projet. Contactez un administrateur du projet si vous avez besoin de les voir.",
-        "project-type": "Le type du projet est géré par les administrateurs du projet. Contactez un administrateur si le projet doit devenir un projet classique."
+        "project-type": "Le type du projet est géré par les administrateurs du projet. Contactez un administrateur si le projet doit devenir un projet classique.",
+        "app": "Le coût en crédits et l’expiration de cette application sont visibles par les personnes qui peuvent parcourir ce projet. Contactez un administrateur du projet si vous avez besoin de les voir."
       }
     },
     "organization": {
@@ -5372,6 +5374,42 @@
         "retry": "Réessayer",
         "done": "Ce projet est désormais un projet classique.",
         "goToSettings": "Aller aux paramètres du projet"
+      },
+      "notFound": {
+        "title": "Page introuvable",
+        "body": "Cette page de paramètres n’est pas disponible pour ce projet.",
+        "back": "Retour aux paramètres du projet"
+      }
+    },
+    "appSurface": {
+      "regionName": "Détails de l’application",
+      "starting": "L’application est encore en cours de configuration.",
+      "loading": "Chargement de l’application…",
+      "credit": {
+        "label": "Coût en crédits",
+        "value": "{spent} / {cap} crédits · {percent} %",
+        "spentOnly": "{spent} crédits",
+        "source": {
+          "organisation": "Utilise les crédits de votre organisation.",
+          "free": "Plafond fixé par l’allocation gratuite, par build."
+        }
+      },
+      "meter": {
+        "near": "Proche de la limite",
+        "nearLine": "{percent} % du budget est utilisé. Les nouvelles modifications peuvent s’arrêter au plafond.",
+        "out": "Limite atteinte",
+        "outLineFree": "Le budget est épuisé. L’application continue de fonctionner. Elle ne sera ni modifiée ni complétée tant que le budget n’est pas relevé ou que l’allocation n’est pas réinitialisée à 00:00 UTC."
+      },
+      "expiry": {
+        "label": "Expire dans {time}",
+        "end": "Elle est mise hors ligne une fois le délai écoulé.",
+        "keep": "Choisir un forfait pour la conserver"
+      },
+      "accessPlace": "Emplacement de l’accès",
+      "readError": {
+        "title": "Impossible de charger cette application",
+        "body": "Rien n’a été modifié. Réessayez dans un instant.",
+        "retry": "Réessayer"
       },
       "notFound": {
         "title": "Page introuvable",

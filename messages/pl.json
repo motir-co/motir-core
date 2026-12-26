@@ -2110,7 +2110,8 @@
       "monitoring": "Monitorowanie",
       "approvals": "Zatwierdzenia",
       "bugs": "Błędy",
-      "projectType": "Typ projektu"
+      "projectType": "Typ projektu",
+      "app": "Aplikacja"
     },
     "roles": {
       "manager": {
@@ -4352,7 +4353,8 @@
         "monitoring": "Połączeniem z monitorem błędów tego projektu zarządzają osoby, które mogą zarządzać integracjami. Poproś administratora projektu, jeśli Sentry trzeba połączyć lub połączyć ponownie.",
         "environment": "Wartości środowiska repozytorium widzą osoby, które mogą przeglądać ten projekt. Zapytaj administratora projektu, jeśli potrzebujesz je zobaczyć.",
         "production": "Wydania repozytorium widzą osoby, które mogą przeglądać ten projekt. Zapytaj administratora projektu, jeśli potrzebujesz je zobaczyć.",
-        "project-type": "Typem projektu zarządzają administratorzy projektu. Poproś administratora, jeśli projekt ma stać się zwykłym projektem."
+        "project-type": "Typem projektu zarządzają administratorzy projektu. Poproś administratora, jeśli projekt ma stać się zwykłym projektem.",
+        "app": "Koszt w kredytach i termin wygaśnięcia tej aplikacji widzą osoby, które mogą przeglądać ten projekt. Zapytaj administratora projektu, jeśli potrzebujesz je zobaczyć."
       }
     },
     "organization": {
@@ -5372,6 +5374,42 @@
         "retry": "Spróbuj ponownie",
         "done": "Ten projekt jest teraz zwykłym projektem.",
         "goToSettings": "Przejdź do ustawień projektu"
+      },
+      "notFound": {
+        "title": "Nie znaleziono strony",
+        "body": "Ta strona ustawień nie jest dostępna dla tego projektu.",
+        "back": "Wróć do ustawień projektu"
+      }
+    },
+    "appSurface": {
+      "regionName": "Szczegóły aplikacji",
+      "starting": "Aplikacja jest jeszcze konfigurowana.",
+      "loading": "Ładowanie aplikacji…",
+      "credit": {
+        "label": "Koszt w kredytach",
+        "value": "{spent} / {cap} kredytów · {percent}%",
+        "spentOnly": "{spent} kredytów",
+        "source": {
+          "organisation": "Korzysta z kredytów Twojej organizacji.",
+          "free": "Limit ustalony przez bezpłatny przydział, na każdy build."
+        }
+      },
+      "meter": {
+        "near": "Blisko limitu",
+        "nearLine": "Wykorzystano {percent}% budżetu. Nowe zmiany mogą zatrzymać się na limicie.",
+        "out": "Limit osiągnięty",
+        "outLineFree": "Budżet został wykorzystany. Aplikacja nadal działa. Nie będzie zmieniana ani nie wygeneruje nic więcej, dopóki budżet nie zostanie zwiększony albo przydział nie odnowi się o 00:00 UTC."
+      },
+      "expiry": {
+        "label": "Wygasa za {time}",
+        "end": "Po upływie czasu zostanie wyłączona.",
+        "keep": "Wybierz plan, aby ją zachować"
+      },
+      "accessPlace": "Miejsce na dostęp",
+      "readError": {
+        "title": "Nie udało się wczytać tej aplikacji",
+        "body": "Nic nie zostało zmienione. Spróbuj ponownie za chwilę.",
+        "retry": "Spróbuj ponownie"
       },
       "notFound": {
         "title": "Nie znaleziono strony",
