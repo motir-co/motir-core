@@ -312,15 +312,18 @@ describe('what each listed branch enqueues', () => {
     expect(report.repos[0]).toMatchObject({ skippedForks: 2, leftAlone: 2 });
   });
 
-  it('a mixed head forwards each pull request with its own state', async () => {
+  it('a mixed head forwards its open pull request only, never the ended one beside it', async () => {
     await acme();
     relay['acme/web'] = [{ branches: ['feature/a'] }];
+    // The ended one is listed FIRST: forwarded, it could reach the code graph before
+    // the open report and retire a branch whose pull request is open.
     pulls['acme/web#feature/a'] = [
-      pull(11),
       pull(5, { state: 'closed', merged_at: MERGED_AT }),
+      pull(11),
+      pull(12),
       pull(6, {}, { ref: 'feature/a', repoId: 999 }),
     ];
-    await reconcile();
+    const report = await reconcile();
     expect(
       forwards().map((f) => [
         f.kind === 'pull_request_state' && f.pullRequestNumber,
@@ -328,7 +331,43 @@ describe('what each listed branch enqueues', () => {
       ]),
     ).toEqual([
       [11, 'open'],
-      [5, 'merged'],
+      [12, 'open'],
+    ]);
+    expect(report.repos[0]).toMatchObject({
+      forwarded: { open: 2, closed: 0, merged: 0, retire: 0 },
+      leftAlone: 0,
+    });
+  });
+
+  it('ended pull requests beside an unreadable row, or on a full page, are not forwarded', async () => {
+    await acme();
+    relay['acme/web'] = [{ branches: ['feature/a', 'busy'] }];
+    pulls['acme/web#feature/a'] = [
+      pull(5, { state: 'closed', merged_at: MERGED_AT }),
+      pull(8, { state: 'locked' }),
+    ];
+    pulls['acme/web#busy'] = Array.from({ length: 100 }, (_, i) =>
+      pull(i + 1, { state: 'closed' }, { ref: 'busy', repoId: 101 }),
+    );
+    const report = await reconcile();
+    expect(forwards()).toEqual([]);
+    expect(githubReads).toEqual(['pulls acme/web#feature/a', 'pulls acme/web#busy']);
+    expect(report.repos[0]).toMatchObject({ skippedMalformed: 1, leftAlone: 2 });
+  });
+
+  it('an open pull request on a full page is still forwarded', async () => {
+    await acme();
+    relay['acme/web'] = [{ branches: ['busy'] }];
+    pulls['acme/web#busy'] = Array.from({ length: 100 }, (_, i) =>
+      pull(i + 1, i === 99 ? {} : { state: 'closed' }, { ref: 'busy', repoId: 101 }),
+    );
+    await reconcile();
+    expect(forwards()).toEqual([
+      expect.objectContaining({
+        kind: 'pull_request_state',
+        pullRequestNumber: 100,
+        state: 'open',
+      }),
     ]);
   });
 
@@ -709,9 +748,28 @@ describe('what is wrong for every repository at once fails the pass', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('a misconfigured motir-ai client throws', async () => {
+  it('a partly configured motir-ai client throws', async () => {
     await acme();
     vi.stubEnv('MOTIR_AI_URL', '');
     await expect(reconcile()).rejects.toBeInstanceOf(MotirAiConfigError);
+    vi.stubEnv('MOTIR_AI_URL', AI);
+    vi.stubEnv('MOTIR_AI_SERVICE_TOKEN', '');
+    await expect(reconcile()).rejects.toBeInstanceOf(MotirAiConfigError);
+  });
+
+  it('a deployment with no motir-ai at all reconciles nothing and is not a failure', async () => {
+    await acme();
+    vi.stubEnv('MOTIR_AI_URL', '');
+    vi.stubEnv('MOTIR_AI_SERVICE_TOKEN', '');
+    const report = await reconcile();
+    expect(report).toEqual({
+      repos: [],
+      skippedArchived: [],
+      skippedNonGithub: [],
+      totals: expect.objectContaining({ repos: 0, forwarded: 0 }),
+    });
+    expect(aiRequests).toEqual([]);
+    expect(githubReads).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
   });
 });

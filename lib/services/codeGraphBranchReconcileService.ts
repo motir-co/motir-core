@@ -155,6 +155,12 @@ export const codeGraphBranchReconcileService = {
   async reconcile(
     opts: { workspaceId?: string; repoRef?: string } = {},
   ): Promise<CodeGraphBranchReconcileReport> {
+    // A deployment that never wanted Motir AI holds no code graph to reconcile:
+    // that is a configuration, not a fault. A partly configured one still throws
+    // from the client, below.
+    if (!process.env['MOTIR_AI_URL'] && !process.env['MOTIR_AI_SERVICE_TOKEN']) {
+      return { repos: [], skippedArchived: [], skippedNonGithub: [], totals: totalsOf([]) };
+    }
     const all = await withSystemContext((tx) =>
       githubRepoRepository.listWithInstallation(
         tx,
@@ -354,14 +360,24 @@ async function resolveBranch(pass: RepoPass, ref: string): Promise<boolean> {
   const list = await listBranchPullRequests(token, repo.owner, repo.name, repo.repoId, ref, site);
   report.skippedForks += list.forks;
   report.skippedMalformed += list.malformed;
-  if (list.pullRequests.length > 0) {
-    for (const pr of list.pullRequests) pass.decided.push(stateForward(pass, ref, pr));
+  // The code graph retires a branch the moment an ended report is recorded while
+  // no open one is, and forwards are delivered in no fixed order. So a head with
+  // an open pull request sends its open reports ONLY: an ended report beside one
+  // could land first and retire a branch whose pull request is open.
+  const open = list.pullRequests.filter((pr) => pr.state === 'open');
+  if (open.length > 0) {
+    for (const pr of open) pass.decided.push(stateForward(pass, ref, pr));
     return true;
   }
   // A row of this repository that could not be read, or a page that was full, means
-  // the head may hold a pull request this pass did not see: the branch is not
-  // retired on that.
-  if (list.malformed > 0 || list.truncated) {
+  // the head may hold a pull request this pass did not see, and it may be open:
+  // nothing is retired on that, by an ended report or by a retire.
+  const complete = list.malformed === 0 && !list.truncated;
+  if (complete && list.pullRequests.length > 0) {
+    for (const pr of list.pullRequests) pass.decided.push(stateForward(pass, ref, pr));
+    return true;
+  }
+  if (!complete) {
     report.leftAlone += 1;
     return true;
   }
