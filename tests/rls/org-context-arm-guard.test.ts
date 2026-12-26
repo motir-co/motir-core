@@ -149,6 +149,13 @@ const ORG_SWEEP: Record<string, { tables: string[]; source: 'scan' | 'hand'; why
       "the organisation's workspaces, listed before each one's build records are read in its own " +
       'workspace context (Story MOTIR-8365 · MOTIR-13394) — workspace_org_service_read',
   },
+  'lib/services/buildDirectlyExpiryService.ts#reapplyBudgetForOrganization': {
+    tables: ['workspace'],
+    source: 'scan',
+    why:
+      "the organisation's workspaces, listed before each one's keyed build records are read in its " +
+      'own workspace context (Story MOTIR-13447 · MOTIR-13555) — workspace_org_service_read',
+  },
   'lib/services/billingPropagationService.ts#setScaledTrackerState': {
     tables: ['organization'],
     source: 'scan',
@@ -756,13 +763,16 @@ describe('the guard has been SEEN to fail', () => {
     expect(withoutJoinArm.has('attachment'), 'the FROM clause is still armed').toBe(true);
     expect(withoutJoinArm.has('workspace'), 'the JOIN target is not').toBe(false);
 
-    // ⚠️ EIGHT members since MOTIR-13394 (the app-expiry pass; six since MOTIR-8966, five since MOTIR-8777, four since MOTIR-6308, three since MOTIR-4839), not one. The control removes `workspace`'s
+    // ⚠️ NINE members since MOTIR-13555 (the app-budget pass; eight since MOTIR-13394, the app-expiry pass; six since MOTIR-8966, five since MOTIR-8777, four since MOTIR-6308, three since MOTIR-4839), not one. The control removes `workspace`'s
     // org arms wholesale, so it reports every swept site that reaches that table
     // under the org context — and CI attribution now does, at both of its sites,
     // for the tenancy reason their sweep entries carry. Their presence here is the
     // control working: it is the same proof for them as for the storage cap, that
     // the JOIN target is adjudicated and not just the FROM clause.
     expect(findings(withoutJoinArm)).toEqual([
+      'lib/services/buildDirectlyExpiryService.ts#reapplyBudgetForOrganization :: workspace -> "workspace" ' +
+        'has RLS and NO app.organization_id read arm ' +
+        '(reached via workspaceRepository.listByOrganization)',
       'lib/services/buildDirectlyExpiryService.ts#reapplyExpiryForOrganization :: workspace -> "workspace" ' +
         'has RLS and NO app.organization_id read arm ' +
         '(reached via workspaceRepository.listByOrganization)',

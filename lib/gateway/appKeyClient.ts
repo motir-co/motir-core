@@ -20,6 +20,7 @@ import { GATEWAY_RUN_KEY_TIMEOUT_MS, gatewayBaseUrl } from './runKeyClient';
 //                                                → 201 {key, keyId, projectRef, coreOrganizationId, expiresAt, lane}
 //   DELETE /api/motir/app-keys/:keyId            → 200 {keyId, revoked}
 //   DELETE /api/motir/app-keys?projectRef=<ref>  → 200 {projectRef, revoked}
+//   POST   /api/motir/app-keys/:keyId/unlimited  → 200 {keyId, updated}
 //
 // authorised by `Authorization: Bearer <MOTIR_APP_KEY_MINT_SECRET>` and refusing
 // with `{ error: { code, message } }`. `expiresAt` is UNIX SECONDS.
@@ -115,6 +116,10 @@ async function jsonBody(res: Response): Promise<Record<string, unknown> | null> 
 
 function revokedCount(body: Record<string, unknown> | null): number {
   return typeof body?.['revoked'] === 'number' ? body['revoked'] : 0;
+}
+
+function updatedCount(body: Record<string, unknown> | null): number {
+  return typeof body?.['updated'] === 'number' ? body['updated'] : 0;
 }
 
 export interface MintGatewayAppKeyInput {
@@ -242,4 +247,26 @@ export async function revokeGatewayAppKeysForProject(
   });
   if (!res.ok) throw await refusal(res);
   return { projectRef, revoked: revokedCount(await jsonBody(res)) };
+}
+
+export interface LiftedGatewayAppKey {
+  keyId: number;
+  /** How many key rows the gateway changed. `0` is a normal answer: the key already
+   *  carries no ceiling, is revoked or is unknown. */
+  updated: number;
+}
+
+/**
+ * POST /api/motir/app-keys/:keyId/unlimited (MOTIR-13555): lift the quota ceiling of one
+ * existing app key in place. The key, its id, its expiry and its allow-list stay as minted,
+ * so the app holding it keeps working. Sends no body. Throws the same three typed errors.
+ */
+export async function liftGatewayAppKeyQuota(keyId: number): Promise<LiftedGatewayAppKey> {
+  const { url, secret } = appKeyTarget();
+  const res = await gatewayFetch(
+    `${url}/api/motir/app-keys/${encodeURIComponent(String(keyId))}/unlimited`,
+    { method: 'POST', headers: { Authorization: `Bearer ${secret}` } },
+  );
+  if (!res.ok) throw await refusal(res);
+  return { keyId, updated: updatedCount(await jsonBody(res)) };
 }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   appKeyLimitsProblem,
+  liftGatewayAppKeyQuota,
   mintGatewayAppKey,
   revokeGatewayAppKey,
   revokeGatewayAppKeysForProject,
@@ -217,6 +218,7 @@ describe('fail closed', () => {
     () => mintGatewayAppKey(MINT),
     () => revokeGatewayAppKey(42),
     () => revokeGatewayAppKeysForProject('proj_1'),
+    () => liftGatewayAppKeyQuota(42),
   ];
 
   it.each([
@@ -386,5 +388,82 @@ describe('answers', () => {
       revoked: 0,
     });
     await expect(revokeGatewayAppKey(43)).resolves.toEqual({ keyId: 43, revoked: 0 });
+  });
+});
+
+// Lifting an existing key's quota ceiling in place (MOTIR-13555).
+describe('liftGatewayAppKeyQuota', () => {
+  it('POSTs to the key’s unlimited path with the app-key bearer and no body', async () => {
+    const fetchMock = vi.fn(async () => json({ keyId: 42, updated: 1 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(liftGatewayAppKeyQuota(42)).resolves.toEqual({ keyId: 42, updated: 1 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = lastCall(fetchMock);
+    expect(url).toBe(`${GATEWAY}/api/motir/app-keys/42/unlimited`);
+    expect(init.method).toBe('POST');
+    expect(init.headers).toEqual({ Authorization: `Bearer ${SECRET}` });
+    expect(init.body).toBeUndefined();
+  });
+
+  it.each([
+    ['updated: 0', () => json({ keyId: 42, updated: 0 })],
+    ['no updated field', () => json({ keyId: 42 })],
+    ['a non-numeric updated', () => json({ keyId: 42, updated: 'one' })],
+    ['a body that is not JSON', () => new Response('ok', { status: 200 })],
+  ])('resolves as a success with nothing changed on %s', async (_name, respond) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => respond()),
+    );
+    await expect(liftGatewayAppKeyQuota(42)).resolves.toEqual({ keyId: 42, updated: 0 });
+  });
+
+  it.each([
+    [400, 'app_keys_not_lifted'],
+    [401, 'app_key_unauthorized'],
+    [503, 'app_keys_not_configured'],
+  ])('a %i with the gateway JSON refusal is REFUSED with its code', async (status, code) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json({ error: { code, message: 'no' } }, status)),
+    );
+    const err = await liftGatewayAppKeyQuota(42).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GatewayAppKeyRefusedError);
+    expect(err).toMatchObject({ status, code, message: 'no' });
+  });
+
+  it.each([
+    ['a 500', () => json({ error: { code: 'app_keys_not_lifted', message: 'db' } }, 500)],
+    ['a 503 with a non-JSON body', () => new Response('<html>bad gateway</html>', { status: 503 })],
+  ])('%s is UNAVAILABLE', async (_name, respond) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => respond()),
+    );
+    await expect(liftGatewayAppKeyQuota(42)).rejects.toBeInstanceOf(GatewayAppKeyUnavailableError);
+  });
+
+  it('a stalled response is aborted at the deadline and UNAVAILABLE', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+          }),
+      ),
+    );
+    const pending = liftGatewayAppKeyQuota(42).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(GATEWAY_RUN_KEY_TIMEOUT_MS);
+    expect(await pending).toBeInstanceOf(GatewayAppKeyUnavailableError);
+  });
+
+  it('sends nothing when the secret is empty', async () => {
+    vi.stubEnv('MOTIR_APP_KEY_MINT_SECRET', '');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(liftGatewayAppKeyQuota(42)).rejects.toBeInstanceOf(GatewayAppKeyConfigError);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

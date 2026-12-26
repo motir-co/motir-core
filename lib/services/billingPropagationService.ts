@@ -71,6 +71,23 @@ async function reapplyAppExpiries(organizationId: string): Promise<void> {
   }
 }
 
+/**
+ * The budget twin of {@link reapplyAppExpiries} (MOTIR-13555): once a paid plan reads as
+ * stored, the organisation's existing apps lose the ceiling on their gateway keys. A record
+ * with no expiry is reached only here. Best-effort and post-commit in the same way.
+ */
+async function reapplyAppBudgets(organizationId: string): Promise<void> {
+  try {
+    if ((await aiPlanGateService.hasPaidAiPlan(organizationId)) !== true) return;
+    await buildDirectlyExpiryService.reapplyBudgetForOrganization(organizationId);
+  } catch (err) {
+    console.error('[billing] app budget re-application failed after a billing push', {
+      organizationId,
+      err,
+    });
+  }
+}
+
 export const billingPropagationService = {
   /**
    * Persist the org's scaled-tracker subscription state (or clear it with
@@ -137,7 +154,10 @@ export const billingPropagationService = {
       const flipped = before !== org.aiIncludedSeat;
       if (flipped) await resyncSeats(input.organizationId);
       if (input.included || flipped) forgetOrgPlan(input.organizationId);
-      if (input.included) await reapplyAppExpiries(input.organizationId);
+      if (input.included) {
+        await reapplyAppExpiries(input.organizationId);
+        await reapplyAppBudgets(input.organizationId);
+      }
       return toAiIncludedSeatDTO(org);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {

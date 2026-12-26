@@ -61,6 +61,7 @@ import {
   resetHostingFakes,
 } from '@/lib/orchestrator/hosting';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
+import { billingPropagationService } from '@/lib/services/billingPropagationService';
 import { buildDirectlyExpiryService } from '@/lib/services/buildDirectlyExpiryService';
 import { buildDirectlyLaunchService } from '@/lib/services/buildDirectlyLaunchService';
 import { buildRecordService } from '@/lib/services/buildRecordService';
@@ -107,6 +108,8 @@ const host = {
   keys: new Set<number>(),
   nextKey: 1,
   mints: [] as Parameters<typeof appKeyClient.mintGatewayAppKey>[0][],
+  /** The keys whose quota ceiling the gateway was asked to lift, in order (MOTIR-13555). */
+  lifted: [] as number[],
   nextRepoId: 910_000,
   /** The effects that really happened, in order. A repeat that changes nothing is absent. */
   effects: [] as string[],
@@ -124,6 +127,7 @@ beforeEach(async () => {
     keys: new Set(),
     nextKey: 1,
     mints: [],
+    lifted: [],
     nextRepoId: 910_000,
     effects: [],
   });
@@ -214,6 +218,10 @@ function installSeams(): void {
     const revoked = host.keys.delete(keyId) ? 1 : 0;
     if (revoked) host.effects.push(`revoke:${keyId}`);
     return { keyId, revoked };
+  });
+  vi.spyOn(appKeyClient, 'liftGatewayAppKeyQuota').mockImplementation(async (keyId) => {
+    host.lifted.push(keyId);
+    return { keyId, updated: host.lifted.filter((k) => k === keyId).length === 1 ? 1 : 0 };
   });
   vi.spyOn(appKeyClient, 'revokeGatewayAppKeysForProject').mockImplementation(async (ref) => ({
     projectRef: ref,
@@ -539,6 +547,67 @@ describe('an app whose expiry is lifted stays', () => {
       failed: 0,
     });
     await expectUntouched(app);
+    // Its existing key loses its ceiling in that step: the same key, and none minted.
+    expect(host.lifted).toEqual([app.record.gatewayKeyRef]);
+    expect(host.mints).toHaveLength(1);
+    expect(host.keys.has(app.record.gatewayKeyRef!)).toBe(true);
+  });
+});
+
+// The app's own budget goes away when its organisation gets a plan (Story MOTIR-13447).
+describe('an app built before the plan loses its budget when the plan arrives', () => {
+  const push = () =>
+    billingPropagationService.setAiIncludedSeat({
+      organizationId: f.workspace.organizationId,
+      included: true,
+    });
+
+  it('by the billing push: every live app’s existing key is lifted, and nothing else moves', async () => {
+    const app = await launchOnline();
+    const second = await launchApp();
+    expect(host.mints.map((m) => m.quota)).toEqual([
+      BUILD_DIRECTLY_LIMITS.free.perAppCreditBudget,
+      BUILD_DIRECTLY_LIMITS.free.perAppCreditBudget,
+    ]);
+
+    host.subscription = 'active';
+    await push();
+    expect([...new Set(host.lifted)].sort()).toEqual(
+      [app.record.gatewayKeyRef, second.gatewayKeyRef].sort(),
+    );
+    expect(host.effects).toEqual([]);
+    expect(host.mints).toHaveLength(2);
+    expect(await recordRow(app.record.id)).toMatchObject({
+      expiresAt: null,
+      expiredAt: null,
+      gatewayKeyRef: app.record.gatewayKeyRef,
+    });
+    expect((await appRow(app.repository.id)).state).toBe('live');
+  });
+
+  it('a later push reaches an app that has no expiry left to lift', async () => {
+    const app = await launchOnline();
+    await buildDirectlyExpiryService.releaseExpiry(app.record.id, scope());
+    host.subscription = 'active';
+    await push();
+    expect(host.lifted).toEqual([app.record.gatewayKeyRef]);
+  });
+
+  it('keeps every budget while the plan cannot be read', async () => {
+    await launchOnline();
+    host.subscription = 'active';
+    host.readsBeforeOutage = 0;
+    _resetOrgPlanCache();
+    await push();
+    expect(host.lifted).toEqual([]);
+  });
+
+  it('never lifts the key of an app the sweep took down', async () => {
+    const app = await launchOnline();
+    expect(await sweep({ now: after(app.record) })).toEqual(ONE);
+    host.subscription = 'active';
+    await push();
+    expect(host.lifted).toEqual([]);
   });
 });
 

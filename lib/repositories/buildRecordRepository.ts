@@ -216,6 +216,22 @@ export const buildRecordRepository = {
     });
   },
 
+  /**
+   * One workspace's records that hold a gateway key and whose app is still up: not marked
+   * expired and no release begun. A record with no expiry is included.
+   */
+  async listWithKeyRef(workspaceId: string, tx: Prisma.TransactionClient): Promise<BuildRecord[]> {
+    return tx.buildRecord.findMany({
+      where: {
+        workspaceId,
+        gatewayKeyRef: { not: null },
+        expiredAt: null,
+        releaseStartedAt: null,
+      },
+      orderBy: { id: 'asc' },
+    });
+  },
+
   /** How many of one account's records in a workspace carry an expiry and are not expired. */
   async countLiveInScope(
     userId: string,
