@@ -20,6 +20,7 @@ import { publicAddressCertificateRefresh } from './definitions/publicAddressCert
 import { rateLimitSweep } from './definitions/rateLimitSweep';
 import { oauthSweep } from './definitions/oauthSweep';
 import { workItemEmbeddingSweep } from './definitions/workItemEmbeddingSweep';
+import { codeGraphBranchReconcile } from './definitions/codeGraphBranchReconcile';
 import { codeGraphOffboardSweep } from './definitions/codeGraphOffboardSweep';
 import { filterSubscriptionTick } from './definitions/filterSubscriptionTick';
 import { filterSubscriptionDeliver } from './definitions/filterSubscriptionDeliver';
@@ -173,6 +174,7 @@ export const jobDefinitions = [
   oauthSweep,
   workItemEmbeddingSweep,
   codeGraphOffboardSweep,
+  codeGraphBranchReconcile,
   filterSubscriptionTick,
   filterSubscriptionDeliver,
   publicFollowDigestTick,

@@ -2266,6 +2266,15 @@ export default defineConfig({
         // real: an endpoint nobody calls and a queue nobody reads are both green.
         'lib/services/codeGraphOffboardSweepService.ts',
         'lib/jobs/definitions/codeGraphOffboardSweep.ts',
+        // Bug MOTIR-13537 · MOTIR-13543 — the code-graph branch RECONCILE: the pass
+        // that re-sends a lost pull-request state or branch deletion, its GitHub
+        // read leaf and its job. Gated because what it decides is a retire, which
+        // cannot be undone: the arms that tell gone from live, fork from
+        // same-repository and "cannot ask" from "nothing listed" are the ones a
+        // happy-path test never reaches.
+        'lib/services/codeGraphBranchReconcileService.ts',
+        'lib/github/branchPullRequests.ts',
+        'lib/jobs/definitions/codeGraphBranchReconcile.ts',
         // Subtask MOTIR-2197 — the LIVE-PROJECT read seam the offboarding backstop
         // subtracts from. Gated because a wrong answer here is not a bug report,
         // it is a deleted customer code index: the consumer removes what this
@@ -6454,6 +6463,18 @@ export default defineConfig({
           lines: 90,
         },
         'lib/jobs/definitions/codeGraphOffboardSweep.ts': {
+          branches: 90,
+          functions: 90,
+          lines: 90,
+        },
+        // Bug MOTIR-13537 · MOTIR-13543 — the code-graph branch reconcile.
+        'lib/services/codeGraphBranchReconcileService.ts': {
+          branches: 90,
+          functions: 90,
+          lines: 90,
+        },
+        'lib/github/branchPullRequests.ts': { branches: 90, functions: 90, lines: 90 },
+        'lib/jobs/definitions/codeGraphBranchReconcile.ts': {
           branches: 90,
           functions: 90,
           lines: 90,

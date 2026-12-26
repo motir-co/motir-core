@@ -1,0 +1,398 @@
+import type { GithubInstallation, GithubRepo } from '@/generated/prisma/client';
+import {
+  MotirAiBadRequestError,
+  MotirAiCodeGraphRefusedError,
+  MotirAiUnavailableError,
+} from '@/lib/ai/errors';
+import { listCodeGraphUnreportedBranches } from '@/lib/ai/motirAiClient';
+import { getGitProvider } from '@/lib/git';
+import {
+  BranchPullRequestReadError,
+  listBranchPullRequests,
+  readBranchExists,
+  type BranchPullRequest,
+} from '@/lib/github/branchPullRequests';
+import { repoRefOf } from '@/lib/github/indexEnqueue';
+import type { GithubCallerContext } from '@/lib/github/restRetry';
+import { enqueueCodeGraphForward } from '@/lib/jobs/codeGraphForward';
+import type { CodeGraphForwardData } from '@/lib/jobs/types';
+import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
+import { withSystemContext } from '@/lib/workspaces/context';
+
+// THE CODE-GRAPH BRANCH RECONCILE (MOTIR-13543 · bug MOTIR-13537) — the service
+// behind `system.code-graph-branch-reconcile`.
+//
+// motir-codegraph keeps a branch's code until a pull-request report or a retire
+// lets it go. The webhook forward (`githubCodeGraphForwardService`) sends each one
+// once, and one that is lost (the delivery never came, or the code graph could not
+// apply it) is never sent again: the branch then stays live for its whole 30-day
+// window, costing derive turns, search and disk. This pass sends it again. For each
+// connected GitHub repository it asks motir-ai which branches the code graph holds
+// with no pull-request report, asks GitHub what is true of each one NOW, and
+// enqueues the existing forward:
+//
+//   - same-repository pull requests on the head → one `pull_request_state` forward
+//     per pull request, with its own state and the host's times;
+//   - none, and the branch is gone (404)        → one `retire`;
+//   - none, and the branch is live              → nothing (the 30-day window is its);
+//   - a pull request headed in a fork           → never forwarded.
+//
+// It is built on the one-time open report's reads (`openPullRequestReportService`):
+// one cross-tenant read under `withSystemContext` (`github_repo`'s RLS answers a
+// silent subset under any narrower context), and the token minted through the seam
+// with the repository's owner. The token is minted before a repository's first
+// GitHub read, so one motir-ai answers not-registered costs none; it is never
+// logged, returned or put in an error.
+//
+// ⚠️ IT KEEPS NO STATE AND WRITES NO ROW OF ITS OWN. Each forward is a `job_queue`
+// row; nothing else is written and no cursor is kept. A second pass enqueues the
+// same forwards, which the code graph's newest-wins rule answers `stale`, and a
+// pass that is missed or fails costs only the delay until the next tick.
+//
+// ⚠️ A RETIRE CANNOT BE UNDONE, SO NOTHING IS FORWARDED ON A PARTIAL READ. A
+// repository's forwards are enqueued only after every page it was given resolved;
+// an outage of motir-ai or GitHub part-way through forwards nothing for it. And
+// "the list cannot be asked for" (`not_available`) is its own outcome, never an
+// empty list.
+
+/** Pages of one repository's list read in one pass; hitting it is reported, not hidden. */
+export const MAX_UNREPORTED_BRANCH_PAGES_PER_REPO = 10;
+
+/** GitHub reads (a head's pull requests, a branch's existence) one pass may spend. */
+export const MAX_GITHUB_READS_PER_PASS = 2000;
+
+/** How one repository's part of the pass ended. */
+export type CodeGraphBranchReconcileOutcome =
+  /** The list was read and every decided forward enqueued. */
+  | 'reconciled'
+  /** motir-ai has no code graph registered for it: settled, nothing to do. */
+  | 'not_registered'
+  /** motir-ai or the code graph does not serve the list yet. Never an empty list. */
+  | 'not_available'
+  /** motir-ai (or the code graph behind it) could not answer; nothing forwarded. */
+  | 'unavailable'
+  /** The token could not be minted or GitHub could not answer; nothing forwarded. */
+  | 'github_unavailable'
+  /** motir-ai refused the request (an erased organisation, a refused cursor). */
+  | 'refused';
+
+/** One repository's part of the pass. */
+export interface CodeGraphBranchReconcileRepoReport {
+  repoRef: string;
+  organizationId: string;
+  outcome: CodeGraphBranchReconcileOutcome;
+  /** Pages of the list read. */
+  pages: number;
+  /** Branches the list named. */
+  listed: number;
+  /** Whether a bound stopped this repository before its list was fully resolved. */
+  truncated: boolean;
+  /** Forwards enqueued, by what they report. */
+  forwarded: { open: number; closed: number; merged: number; retire: number };
+  /** Branches with no pull request to report that are left to the 30-day window. */
+  leftAlone: number;
+  /** Pull requests headed in another repository, or in a deleted fork. */
+  skippedForks: number;
+  /** Same-repository rows that could not be read as a pull request of the branch. */
+  skippedMalformed: number;
+  /** Listed refs equal to the repository's default branch. */
+  skippedDefaultBranch: number;
+  /** Set when `outcome` is not `reconciled` and an error said why. */
+  error?: string;
+}
+
+/** What one pass decided and enqueued. Kept as the job's step result. */
+export interface CodeGraphBranchReconcileReport {
+  repos: CodeGraphBranchReconcileRepoReport[];
+  /** `owner/name` of every archived row skipped. */
+  skippedArchived: string[];
+  /** `owner/name` of every non-GitHub row skipped: these reads are GitHub's only. */
+  skippedNonGithub: string[];
+  totals: {
+    repos: number;
+    reconciled: number;
+    notRegistered: number;
+    notAvailable: number;
+    unavailable: number;
+    githubUnavailable: number;
+    refused: number;
+    truncated: number;
+    listed: number;
+    forwarded: number;
+    leftAlone: number;
+  };
+}
+
+type RepoWithInstallation = GithubRepo & { installation: GithubInstallation };
+
+/** The installation token could not be minted. Carries the cause's message only. */
+class InstallationTokenError extends Error {
+  constructor(cause: unknown) {
+    super(`could not mint an installation token: ${errorDetail(cause)}`);
+    this.name = 'InstallationTokenError';
+  }
+}
+
+/** The GitHub reads left in this pass, shared by every repository in it. */
+interface ReadBudget {
+  left: number;
+}
+
+/** One repository being reconciled: its row, its report and what it decided so far. */
+interface RepoPass {
+  repo: RepoWithInstallation;
+  repoRef: string;
+  report: CodeGraphBranchReconcileRepoReport;
+  decided: CodeGraphForwardData[];
+  budget: ReadBudget;
+  site: GithubCallerContext;
+  /** The installation token once minted; minted before the first GitHub read. */
+  token: string | null;
+}
+
+export const codeGraphBranchReconcileService = {
+  /** Reconcile every in-scope repository's unreported branches against GitHub. */
+  async reconcile(
+    opts: { workspaceId?: string; repoRef?: string } = {},
+  ): Promise<CodeGraphBranchReconcileReport> {
+    const all = await withSystemContext((tx) =>
+      githubRepoRepository.listWithInstallation(
+        tx,
+        opts.workspaceId ? { workspaceId: opts.workspaceId } : {},
+      ),
+    );
+    const wanted = opts.repoRef?.toLowerCase();
+    const inScope = wanted ? all.filter((r) => repoRefOf(r).toLowerCase() === wanted) : all;
+
+    const skippedNonGithub: string[] = [];
+    const skippedArchived: string[] = [];
+    const repos = new Map<string, RepoWithInstallation>();
+    for (const row of inScope) {
+      // One organisation holds one code graph per repository, however many of its
+      // workspaces connected it.
+      const key = `${row.organizationId}:${repoRefOf(row).toLowerCase()}`;
+      if (row.provider !== 'github') skippedNonGithub.push(repoRefOf(row));
+      else if (row.archived) skippedArchived.push(repoRefOf(row));
+      else if (!repos.has(key)) repos.set(key, row);
+    }
+
+    const budget: ReadBudget = { left: MAX_GITHUB_READS_PER_PASS };
+    const reports: CodeGraphBranchReconcileRepoReport[] = [];
+    for (const repo of repos.values()) reports.push(await reconcileRepo(repo, budget));
+    return { repos: reports, skippedArchived, skippedNonGithub, totals: totalsOf(reports) };
+  },
+};
+
+function totalsOf(
+  reports: CodeGraphBranchReconcileRepoReport[],
+): CodeGraphBranchReconcileReport['totals'] {
+  const count = (outcome: CodeGraphBranchReconcileOutcome) =>
+    reports.filter((r) => r.outcome === outcome).length;
+  const sum = (pick: (r: CodeGraphBranchReconcileRepoReport) => number) =>
+    reports.reduce((total, r) => total + pick(r), 0);
+  return {
+    repos: reports.length,
+    reconciled: count('reconciled'),
+    notRegistered: count('not_registered'),
+    notAvailable: count('not_available'),
+    unavailable: count('unavailable'),
+    githubUnavailable: count('github_unavailable'),
+    refused: count('refused'),
+    truncated: reports.filter((r) => r.truncated).length,
+    listed: sum((r) => r.listed),
+    forwarded: sum(
+      (r) => r.forwarded.open + r.forwarded.closed + r.forwarded.merged + r.forwarded.retire,
+    ),
+    leftAlone: sum((r) => r.leftAlone),
+  };
+}
+
+function newPass(repo: RepoWithInstallation, budget: ReadBudget): RepoPass {
+  const repoRef = repoRefOf(repo);
+  return {
+    repo,
+    repoRef,
+    report: {
+      repoRef,
+      organizationId: repo.organizationId,
+      outcome: 'reconciled',
+      pages: 0,
+      listed: 0,
+      truncated: false,
+      forwarded: { open: 0, closed: 0, merged: 0, retire: 0 },
+      leftAlone: 0,
+      skippedForks: 0,
+      skippedMalformed: 0,
+      skippedDefaultBranch: 0,
+    },
+    decided: [],
+    budget,
+    site: { caller: 'codeGraphBranchReconcile', installationId: repo.installation.installationId },
+    token: null,
+  };
+}
+
+/** One repository: read, decide, and only then enqueue. Never throws for one repository's own failure. */
+async function reconcileRepo(
+  repo: RepoWithInstallation,
+  budget: ReadBudget,
+): Promise<CodeGraphBranchReconcileRepoReport> {
+  const pass = newPass(repo, budget);
+  const { report } = pass;
+  // The pass's GitHub reads are spent: nothing is read for this repository at all,
+  // and the next pass starts again from its first page.
+  if (budget.left <= 0) {
+    report.truncated = true;
+    return report;
+  }
+
+  try {
+    report.outcome = await resolveRepo(pass);
+  } catch (err) {
+    const outcome = outcomeOfError(err);
+    // An unauthorised or misconfigured motir-ai client is wrong for every
+    // repository at once: it fails the run instead of being recorded on each.
+    if (outcome === null) throw err;
+    report.outcome = outcome;
+    report.error = errorDetail(err);
+  }
+
+  if (report.outcome !== 'reconciled') {
+    console.warn('[code-graph-branch-reconcile] repository not reconciled', {
+      repoRef: pass.repoRef,
+      outcome: report.outcome,
+      error: report.error ?? null,
+    });
+    return report;
+  }
+  for (const forward of pass.decided) {
+    // Never throws into this loop: the door logs and swallows its own failures.
+    await enqueueCodeGraphForward(forward);
+    report.forwarded[forward.kind === 'retire' ? 'retire' : forward.state] += 1;
+  }
+  return report;
+}
+
+/** Which outcome an error is, by its type; null for one that must fail the run. */
+function outcomeOfError(err: unknown): CodeGraphBranchReconcileOutcome | null {
+  if (
+    err instanceof MotirAiCodeGraphRefusedError &&
+    err.problemCode === 'codegraph_repository_not_registered'
+  ) {
+    return 'not_registered';
+  }
+  if (err instanceof MotirAiUnavailableError) return 'unavailable';
+  if (err instanceof BranchPullRequestReadError || err instanceof InstallationTokenError) {
+    return 'github_unavailable';
+  }
+  if (err instanceof MotirAiBadRequestError) return 'refused';
+  return null;
+}
+
+/** Page the repository's list and resolve every branch on it. */
+async function resolveRepo(pass: RepoPass): Promise<'reconciled' | 'not_available'> {
+  const { repo, repoRef, report } = pass;
+  let cursor: string | null = null;
+  for (let page = 0; page < MAX_UNREPORTED_BRANCH_PAGES_PER_REPO; page += 1) {
+    const answer = await listCodeGraphUnreportedBranches({
+      coreOrganizationId: repo.organizationId,
+      repoRef,
+      ...(cursor === null ? {} : { cursor }),
+    });
+    if (answer.kind === 'not_available') return 'not_available';
+    report.pages += 1;
+    report.listed += answer.branches.length;
+    for (const branch of answer.branches) {
+      if (!(await resolveBranch(pass, branch.ref))) {
+        report.truncated = true;
+        return 'reconciled';
+      }
+    }
+    cursor = answer.nextCursor;
+    if (cursor === null) return 'reconciled';
+  }
+  report.truncated = true;
+  return 'reconciled';
+}
+
+/** Spend one GitHub read of the pass's budget; false when none is left. */
+function spendRead(budget: ReadBudget): boolean {
+  if (budget.left <= 0) return false;
+  budget.left -= 1;
+  return true;
+}
+
+async function tokenOf(pass: RepoPass): Promise<string> {
+  if (pass.token !== null) return pass.token;
+  try {
+    // `owner` picks the App by the repository's provenance (MOTIR-5843). A revoked
+    // or uninstalled installation fails here and is reported on this repository.
+    const { token } = await getGitProvider('github').mintInstallationToken(
+      pass.repo.installation.installationId,
+      { owner: pass.repo.owner },
+    );
+    pass.token = token;
+    return token;
+  } catch (err) {
+    throw new InstallationTokenError(err);
+  }
+}
+
+/**
+ * Decide one listed branch. Answers false when the pass's GitHub reads ran out
+ * before the branch could be decided; nothing is decided for it then.
+ */
+async function resolveBranch(pass: RepoPass, ref: string): Promise<boolean> {
+  const { repo, report, budget, site } = pass;
+  // Defensive: the code graph never lists a default branch.
+  if (ref === repo.defaultBranch) {
+    report.skippedDefaultBranch += 1;
+    return true;
+  }
+  if (!spendRead(budget)) return false;
+  const token = await tokenOf(pass);
+  const list = await listBranchPullRequests(token, repo.owner, repo.name, repo.repoId, ref, site);
+  report.skippedForks += list.forks;
+  report.skippedMalformed += list.malformed;
+  if (list.pullRequests.length > 0) {
+    for (const pr of list.pullRequests) pass.decided.push(stateForward(pass, ref, pr));
+    return true;
+  }
+  // A row of this repository that could not be read, or a page that was full, means
+  // the head may hold a pull request this pass did not see: the branch is not
+  // retired on that.
+  if (list.malformed > 0 || list.truncated) {
+    report.leftAlone += 1;
+    return true;
+  }
+  if (!spendRead(budget)) return false;
+  if (await readBranchExists(token, repo.owner, repo.name, ref, site)) {
+    report.leftAlone += 1;
+  } else {
+    pass.decided.push({
+      kind: 'retire',
+      coreOrganizationId: repo.organizationId,
+      repoRef: pass.repoRef,
+      ref,
+    });
+  }
+  return true;
+}
+
+/** A pull request's state as the forward carries it: the host's own times, unchanged. */
+function stateForward(pass: RepoPass, ref: string, pr: BranchPullRequest): CodeGraphForwardData {
+  return {
+    kind: 'pull_request_state',
+    coreOrganizationId: pass.repo.organizationId,
+    repoRef: pass.repoRef,
+    ref,
+    pullRequestNumber: pr.number,
+    state: pr.state,
+    ...(pr.mergedAt === undefined ? {} : { mergedAt: pr.mergedAt }),
+    reportedAt: pr.updatedAt,
+  };
+}
+
+function errorDetail(err: unknown): string {
+  return err instanceof Error ? err.message : 'unknown error';
+}
