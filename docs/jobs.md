@@ -1259,9 +1259,10 @@ cluster bought nothing. The why is
 
 **Every 6 hours (UTC)**
 
-| job                     | cron           |
-| ----------------------- | -------------- |
-| `system.aws-cost-fetch` | `20 */6 * * *` |
+| job                                  | cron           |
+| ------------------------------------ | -------------- |
+| `system.aws-cost-fetch`              | `20 */6 * * *` |
+| `system.code-graph-branch-reconcile` | `45 */6 * * *` |
 
 **Daily (UTC)**
 

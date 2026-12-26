@@ -165,6 +165,8 @@ export const GITHUB_CALLERS = [
   'codeGraphPrHeadIndex',
   /** A held open code-graph forward's live read of its pull request (MOTIR-12321). */
   'codeGraphForward',
+  /** The code-graph branch reconcile's reads of one branch (MOTIR-13543). */
+  'codeGraphBranchReconcile',
   /** The `pull_request` webhook's changed-path capture. */
   'webhook.changedPaths',
   /** The decision-document capture's changed-path read. */

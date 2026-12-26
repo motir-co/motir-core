@@ -326,6 +326,16 @@ function assertsRefusalAgainstSharedStore(file: string): boolean {
  */
 const DEADLINE_IRRELEVANT: ReadonlyMap<string, string> = new Map([
   [
+    'tests/services/codeGraphBranchReconcileService.test.ts',
+    'Its 429 and 403 answers are STUBBED GitHub and motir-ai responses: the suite replaces ' +
+      '`fetch` and returns them from `/pulls`, `/branches/…` and ' +
+      '`/v1/code-graph/unreported-branches`, so the reconcile ' +
+      '(`lib/services/codeGraphBranchReconcileService.ts` through ' +
+      '`lib/github/branchPullRequests.ts` and `lib/ai/motirAiClient.ts`) can be driven down its ' +
+      '`github_unavailable` and `unavailable` outcomes (MOTIR-13543). motir-core spends no ' +
+      'budget of its own and counts no increment through the shared store for it.',
+  ],
+  [
     'tests/integration/hosting/buildDirectlyGenerationGate.test.ts',
     'Its refusals are the generation job\u2019s own typed refusals (`GenerationJobRefusedError` from ' +
       '`generationJobService.startFirstBuildGeneration`, and the path guard\u2019s refused paths): ' +

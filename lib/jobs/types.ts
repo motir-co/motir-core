@@ -777,6 +777,11 @@ export interface JobEventDataMap {
    *  what makes §14's retention window real. Cron triggered, so it carries no
    *  payload beyond the scheduled envelope. */
   'system.code-graph-offboard-sweep': SystemScheduledData;
+  /** The code-graph BRANCH RECONCILE (Bug MOTIR-13537 · MOTIR-13543) — re-sends the
+   *  pull-request state or branch deletion the code graph never applied, by listing
+   *  its unreported branches through motir-ai and resolving each against GitHub.
+   *  Cron triggered, so it carries no payload beyond the scheduled envelope. */
+  'system.code-graph-branch-reconcile': SystemScheduledData;
   /** Monthly CI-minutes reconciliation (Story MOTIR-1775 · MOTIR-1896) — cron
    *  triggered, so it carries no payload beyond the scheduled envelope. */
   'system.ci-minutes-reconcile': SystemScheduledData;

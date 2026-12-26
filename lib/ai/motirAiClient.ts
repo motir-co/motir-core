@@ -2452,6 +2452,92 @@ export async function saveCodeGraphSkippedFolders(input: {
   return skippedFoldersOf(await res.json().catch(() => null), `PUT ${SKIPPED_FOLDERS_ROUTE}`);
 }
 
+const UNREPORTED_BRANCHES_ROUTE = '/v1/code-graph/unreported-branches';
+
+/** One branch the code graph holds that no pull-request report reached (motir-ai MOTIR-13542). */
+export interface CodeGraphUnreportedBranch {
+  ref: string;
+  /** ISO-8601 with a zone, as the code graph wrote it. */
+  lastPushedAt: string;
+}
+
+/**
+ * What the unreported-branches read answers: one page of the list, or
+ * `not_available` when the list cannot be asked for at all. `not_available` is
+ * never an empty page: a caller must not read it as "no branch was left behind".
+ */
+export type CodeGraphUnreportedBranchesAnswer =
+  | { kind: 'page'; branches: CodeGraphUnreportedBranch[]; nextCursor: string | null }
+  | { kind: 'not_available' };
+
+function unreportedBranchesPageOf(body: unknown): CodeGraphUnreportedBranchesAnswer {
+  const malformed = (field: string) =>
+    new MotirAiUnavailableError(
+      `motir-ai returned a malformed '${field}' from GET ${UNREPORTED_BRANCHES_ROUTE}`,
+    );
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw malformed('body');
+  const record = body as Record<string, unknown>;
+  const rows = record['branches'];
+  if (!Array.isArray(rows)) throw malformed('branches');
+  const branches = rows.map((row: unknown) => {
+    const branch = (row ?? {}) as Record<string, unknown>;
+    if (!isStr(branch['ref']) || !isStr(branch['lastPushedAt'])) throw malformed('branches');
+    return { ref: branch['ref'], lastPushedAt: branch['lastPushedAt'] };
+  });
+  const nextCursor = record['nextCursor'];
+  if (nextCursor !== null && !isStr(nextCursor)) throw malformed('nextCursor');
+  return { kind: 'page', branches, nextCursor };
+}
+
+/**
+ * GET /v1/code-graph/unreported-branches (motir-ai MOTIR-13542) — one page of the
+ * non-default branches the code graph holds for a repository that no pull-request
+ * report reached. `limit` is sent only when given: the code graph bounds its own
+ * page.
+ *
+ * ⚠️ A MISSING ROUTE IS `not_available`, DECIDED BEFORE THE ERROR MAPPING. A motir-ai
+ * deployed before the relay answers a bare 404, which `readProblem` would turn into
+ * a synthetic `internal_error` and `errorFromProblem` into an outage; a code graph
+ * deployed before its list makes motir-ai answer `codegraph_route_not_available`.
+ * Both mean the question cannot be asked yet, which is neither an outage nor an
+ * empty list.
+ *
+ * Every other refusal THROWS through `errorFromProblem`: a 409
+ * `codegraph_repository_not_registered` as `MotirAiCodeGraphRefusedError`, a 503 as
+ * `MotirAiCodeGraphUnavailableError`. A 200 that is not the page throws
+ * `MotirAiUnavailableError`.
+ */
+export async function listCodeGraphUnreportedBranches(input: {
+  coreOrganizationId: string;
+  repoRef: string;
+  limit?: number;
+  cursor?: string;
+  timeoutMs?: number;
+}): Promise<CodeGraphUnreportedBranchesAnswer> {
+  const { url, serviceToken } = config();
+  const query = new URLSearchParams({
+    coreOrganizationId: input.coreOrganizationId,
+    repoRef: input.repoRef,
+  });
+  if (input.limit !== undefined) query.set('limit', String(input.limit));
+  if (input.cursor !== undefined) query.set('cursor', input.cursor);
+  const res = await aiFetch(
+    `${url}${UNREPORTED_BRANCHES_ROUTE}?${query.toString()}`,
+    { method: 'GET', headers: authHeaders(serviceToken) },
+    input.timeoutMs,
+  );
+  if (res.status === 404) {
+    await res.body?.cancel();
+    return { kind: 'not_available' };
+  }
+  if (!res.ok) {
+    const problem = await readProblem(res);
+    if (problem.code === 'codegraph_route_not_available') return { kind: 'not_available' };
+    throw errorFromProblem(problem);
+  }
+  return unreportedBranchesPageOf(await res.json().catch(() => null));
+}
+
 const FIRST_INDEX_RESUME_ROUTE = 'POST /v1/code-graph/first-index/resume';
 
 /** A resume motir-ai accepted: the stage it starts from, and the status it left. */

@@ -63,6 +63,12 @@ const CANONICAL_ERROR_CODES = [
   // named in `errorFromProblem` so the Code page's row shows its own copy.
   'nothing_to_resume',
   'already_running',
+  // `codegraph_route_not_available` (Bug MOTIR-13537 — motir-ai MOTIR-13542, this side
+  // MOTIR-13543): 409, the code graph behind motir-ai does not serve the
+  // unreported-branches list yet. `listCodeGraphUnreportedBranches` answers it as
+  // `not_available` before `errorFromProblem` is reached, so there it falls to the
+  // bad-request class by its status.
+  'codegraph_route_not_available',
 ] as const;
 
 // contract.md §2.3 — the jobKind enum. KEEP IN SYNC with motir-ai.
@@ -145,6 +151,7 @@ const EXPECTED_MAPPING: Record<string, new (...args: never[]) => MotirAiError> =
   upload_credential_limit_reached: MotirAiCodeGraphRefusedError, // 409 — revoke one first
   nothing_to_resume: MotirAiFirstIndexResumeRefusedError, // 409 — no failed first index
   already_running: MotirAiFirstIndexResumeRefusedError, // 409 — the first index is running
+  codegraph_route_not_available: MotirAiBadRequestError, // 409 < 500 → bad-request fallback; the list client intercepts it first
 };
 
 function problemFor(code: string, status = 400): Problem {
@@ -159,7 +166,8 @@ describe('contract: error taxonomy (§5)', () => {
         code === 'codegraph_repository_not_registered' ||
         code === 'upload_credential_limit_reached' ||
         code === 'nothing_to_resume' ||
-        code === 'already_running'
+        code === 'already_running' ||
+        code === 'codegraph_route_not_available'
           ? 409
           : code === 'not_found'
             ? 404

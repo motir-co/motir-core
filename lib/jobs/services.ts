@@ -41,6 +41,7 @@ import { aiBugTelemetryService } from '@/lib/services/aiBugTelemetryService';
 import { monitorBugEnrichmentService } from '@/lib/services/monitorBugEnrichmentService';
 import { codeGraphIndexService } from '@/lib/services/codeGraphIndexService';
 import { codeGraphIndexAllowanceService } from '@/lib/services/codeGraphIndexAllowanceService';
+import { codeGraphBranchReconcileService } from '@/lib/services/codeGraphBranchReconcileService';
 import { codeGraphOffboardSweepService } from '@/lib/services/codeGraphOffboardSweepService';
 import { firstAuditTriggerService } from '@/lib/services/firstAuditTriggerService';
 import { scipUploadManagedCredentialService } from '@/lib/services/scipUploadManagedCredentialService';
@@ -155,6 +156,7 @@ export const jobServices = {
   // The index allowance ask (MOTIR-12035) — the handoff's, kept past the fleet.
   codeGraphIndexAllowance: codeGraphIndexAllowanceService,
   codeGraphOffboardSweep: codeGraphOffboardSweepService,
+  codeGraphBranchReconcile: codeGraphBranchReconcileService,
   firstAuditTrigger: firstAuditTriggerService,
   scipUploadManagedCredential: scipUploadManagedCredentialService,
   autoPlanCadence: autoPlanCadenceService,

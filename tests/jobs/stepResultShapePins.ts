@@ -229,6 +229,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ gatesRaised: number; held: number; outcome: "clean" | "conflicted" | "failed" | "out_of_date" | "skipped" | "unknown"; promoted: number; withdrawn: number }',
   },
+  // MOTIR-13543 — the code-graph branch reconcile's pass report.
+  'reconcile-unreported-branches-v1': {
+    file: 'lib/jobs/definitions/codeGraphBranchReconcile.ts',
+    shape:
+      '{ repos: Array<{ error?: string | undefined; forwarded: { closed: number; merged: number; open: number; retire: number }; leftAlone: number; listed: number; organizationId: string; outcome: "github_unavailable" | "not_available" | "not_registered" | "reconciled" | "refused" | "unavailable"; pages: number; repoRef: string; skippedDefaultBranch: number; skippedForks: number; skippedMalformed: number; truncated: boolean }>; skippedArchived: Array<string>; skippedNonGithub: Array<string>; totals: { forwarded: number; githubUnavailable: number; leftAlone: number; listed: number; notAvailable: number; notRegistered: number; reconciled: number; refused: number; repos: number; truncated: number; unavailable: number } }',
+  },
   // The required-approval read of one branch (MOTIR-13012).
   'refresh-branch-v1': {
     file: 'lib/jobs/definitions/githubBranchApprovalsRefresh.ts',
