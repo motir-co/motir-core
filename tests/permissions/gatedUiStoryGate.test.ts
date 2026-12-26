@@ -66,6 +66,9 @@ const SERVICE_OF: Record<string, string> = {
   // MOTIR-13168 — Project type: changing a project's type is project administration, the
   // same door as Details (`assertCanManage`).
   'project-type': 'lib/services/projectAccessService.ts',
+  // MOTIR-13453 — the app's own surface: a read-only room whose one read,
+  // `projectAppSurfaceService.readSurface`, asserts `project:browse`.
+  app: 'lib/services/projectAppSurfaceService.ts',
   repositories: 'lib/services/projectRepoSetService.ts',
   // MOTIR-9966 — the Environment room's writes (`set`, `delete`) assert
   // `repository:manage`, spelled literally in `environmentConfigService`.

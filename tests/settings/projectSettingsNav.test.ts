@@ -13,12 +13,17 @@ import {
   hasVisibleSettingsArea,
   isProjectSettingsPath,
   isSettingsEntryActive,
+  settingsEntryHref,
   isSettingsEntryOfferedForKind,
   settingsEntryViewKey,
   toSettingsNavPermissions,
   type SettingsNavEntry,
   visibleSettingsNav,
 } from '@/lib/settings/projectSettingsNav';
+import {
+  APP_SURFACE_ROUTE_PATH,
+  projectAppSurfaceHref,
+} from '@/lib/settings/projectAppSurfaceHref';
 import {
   resolveSettingsRefusal,
   settingsEntryKeys,
@@ -536,6 +541,9 @@ describe('projectSettingsNav registry — grouping', () => {
       // MOTIR-13168 — `project-type` heads General: the room only a build-directly
       // project is offered (design MOTIR-13133 §15.6).
       'project-type',
+      // MOTIR-13453 — `app` sits directly under it: the project's own app, the second
+      // room only a build-directly project is offered (design MOTIR-13133 §16).
+      'app',
       'details',
       'repositories',
       // MOTIR-9966 — `environment` directly under `repositories`: a Motir
@@ -584,6 +592,35 @@ describe('projectSettingsNav registry — active detection', () => {
     // `?board=` is a query string, not a path segment — still the board route.
     expect(isSettingsEntryActive(board, '/settings/project/board')).toBe(true);
     expect(isSettingsEntryActive(board, '/settings/project/workflow')).toBe(false);
+  });
+
+  it('the App entry is active on any app address, and never on a sibling room (MOTIR-13453)', () => {
+    // Its `href` is a route TEMPLATE: the rail matches the concrete address by shape,
+    // since no address ever starts with the literal `[appId]`.
+    const app = PROJECT_SETTINGS_NAV.find((e) => e.id === 'app')!;
+    expect(app.href).toBe(APP_SURFACE_ROUTE_PATH);
+    expect(isSettingsEntryActive(app, projectAppSurfaceHref('build_1'))).toBe(true);
+    expect(isSettingsEntryActive(app, `${projectAppSurfaceHref('build_1')}/deeper`)).toBe(true);
+    expect(isSettingsEntryActive(app, '/settings/project/app')).toBe(false);
+    expect(isSettingsEntryActive(app, '/settings/project/approvals')).toBe(false);
+    expect(isSettingsEntryActive(app, '/settings/project/project-type')).toBe(false);
+    expect(isSettingsEntryActive(app, '/settings/project')).toBe(false);
+  });
+
+  it('settingsEntryHref answers the stored address, and the app address only when there is an app', () => {
+    const app = PROJECT_SETTINGS_NAV.find((e) => e.id === 'app')!;
+    const board = PROJECT_SETTINGS_NAV.find((e) => e.id === 'board')!;
+    expect(settingsEntryHref(board)).toBe(board.href);
+    expect(settingsEntryHref(board, { appId: 'build_1' })).toBe(board.href);
+    expect(settingsEntryHref(app, { appId: 'build_1' })).toBe(projectAppSurfaceHref('build_1'));
+    expect(settingsEntryHref(app, { appId: null })).toBeNull();
+    expect(settingsEntryHref(app)).toBeNull();
+    // Every other room has an address with nothing to fill in.
+    for (const entry of PROJECT_SETTINGS_ROUTES) {
+      if (entry.id === 'app') continue;
+      expect(settingsEntryHref(entry), entry.id).toBe(entry.href);
+      expect(entry.href, entry.id).not.toContain('[');
+    }
   });
 
   it('the Automation entry is active on its route, not on the area root', () => {
@@ -656,6 +693,13 @@ const KEY_EVIDENCE: Record<string, { permission: PermissionKey; source: string; 
     permission: 'project:administer',
     source: 'lib/services/projectAccessService.ts',
     gate: 'assertCanManage',
+  },
+  // MOTIR-13453 — the app's own surface is read-only and open to everyone who can
+  // browse the project: `projectAppSurfaceService.readSurface` asserts that key.
+  app: {
+    permission: 'project:browse',
+    source: 'lib/services/projectAppSurfaceService.ts',
+    gate: 'assertPermission',
   },
   details: {
     permission: 'project:administer',
@@ -949,11 +993,30 @@ describe('what each actor is offered (MOTIR-2468)', () => {
   // `project:browse` DOES open a door now. What stays pinned is that no entry's
   // WRITE key is `project:browse` — only the one declared VIEW key is — so the
   // door's presence is exactly one read-only room.
-  it('`project:browse` opens exactly ONE door — Translation, by its declared VIEW key', () => {
-    expect(PROJECT_SETTINGS_NAV.map((e) => e.permission)).not.toContain('project:browse');
+  // ⚠️ RESTATED BY MOTIR-13453 — the app's own surface is a READ-ONLY room that every
+  // reader of a build-directly project stands in, so `project:browse` is both of its
+  // keys. That is the ONE entry whose write key is `project:browse`, it is offered to
+  // build-directly projects only, and it has no control a write key could open. In a
+  // regular project the pin is exactly what it was: no offered entry's write key is
+  // `project:browse`, and the key opens one door, Translation.
+  it('`project:browse` opens exactly ONE door in a regular project — Translation, by its declared VIEW key', () => {
+    const browseWritten = PROJECT_SETTINGS_NAV.filter((e) => e.permission === 'project:browse');
+    expect(browseWritten.map((e) => e.id)).toEqual(['app']);
+    expect(browseWritten[0]!.projectKinds).toEqual(['build_directly']);
+    const regular = PROJECT_SETTINGS_NAV.filter((e) => isSettingsEntryOfferedForKind(e, 'regular'));
+    expect(regular.map((e) => e.permission)).not.toContain('project:browse');
     const browse = toSettingsNavPermissions(['project:browse']);
     expect(visibleSettingsNav(browse).map((e) => e.id)).toEqual(['translation']);
     expect(hasVisibleSettingsArea(browse)).toBe(true);
+  });
+
+  it('`project:browse` opens Project type and App in a build-directly project (MOTIR-13453)', () => {
+    const browse = toSettingsNavPermissions(['project:browse']);
+    const offered = visibleSettingsNav(browse, PROJECT_SETTINGS_NAV, {
+      publicProjectsAvailable: false,
+      projectKind: 'build_directly',
+    });
+    expect(offered.map((e) => e.id)).toEqual(['project-type', 'app']);
   });
 });
 
@@ -1158,6 +1221,11 @@ const VIEW_KEY_EVIDENCE: Record<string, { source: string; gate: string }> = {
     source: 'lib/projects/access.ts',
     gate: 'canBrowse',
   },
+  // MOTIR-13453 — the app's own surface: its one read asserts `project:browse`.
+  app: {
+    source: 'lib/services/projectAppSurfaceService.ts',
+    gate: 'assertPermission',
+  },
   'hosted-agent': {
     source: 'lib/services/projectHostedAgentSettingsService.ts',
     gate: 'assertPermission',
@@ -1272,8 +1340,10 @@ describe('the VIEW key cannot drift from its destination (MOTIR-5193)', () => {
     // MOTIR-8830 adds Translation (`project:browse`), MOTIR-9966 Environment (the same),
     // MOTIR-10037 Production (the same).
     // MOTIR-13168 adds Project type (`project:browse`), offered to build-directly only.
+    // MOTIR-13453 adds App (`project:browse`), offered to build-directly only as well.
     expect(declaring.map((e) => e.id)).toEqual([
       'project-type',
+      'app',
       'environment',
       'production',
       'hosted-agent',
@@ -1392,13 +1462,15 @@ describe('the project-kind axis', () => {
     expect(ids(BUILD)).toEqual(['build-room']);
   });
 
-  it('the shipped registry offers every room in a regular project and ONLY Project type in a build-directly one', () => {
-    expect(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, ON_CLOUD).length).toBeGreaterThan(10);
-    expect(
-      visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, ON_CLOUD).map((e) => e.id),
-    ).not.toContain('project-type');
+  it('the shipped registry offers every room in a regular project and ONLY Project type and App in a build-directly one', () => {
+    const regular = visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, ON_CLOUD).map((e) => e.id);
+    expect(regular.length).toBeGreaterThan(10);
+    expect(regular).not.toContain('project-type');
+    // MOTIR-13453 — nor the app's own surface.
+    expect(regular).not.toContain('app');
     expect(visibleSettingsNav(ADMIN, PROJECT_SETTINGS_NAV, BUILD).map((e) => e.id)).toEqual([
       'project-type',
+      'app',
     ]);
     expect(hasVisibleSettingsArea(ADMIN, BUILD)).toBe(true);
   });

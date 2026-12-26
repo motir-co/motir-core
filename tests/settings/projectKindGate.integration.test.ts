@@ -142,15 +142,22 @@ describe('the kind travels from the create path to the shell', () => {
   });
 });
 
+/** The rooms a build-directly project is offered, in rail order (MOTIR-13168 · MOTIR-13453). */
+const BUILD_DIRECTLY_ROOMS = ['project-type', 'app'];
+
 describe('one answer per kind across the four consumers', () => {
-  it('a build-directly project: Project type only, door open, guard open for it and not-found elsewhere', async () => {
+  it('a build-directly project: Project type and App only, door open, guard open for them and not-found elsewhere', async () => {
     const fx = await setup();
     await makeProject(fx, 'Direct', 'build_directly');
     const s = await surfaceOf(fx);
-    expect(s.settings).toEqual(['project-type']);
+    // MOTIR-13453 — the app's own surface joins Project type: the two rooms a
+    // build-directly project is offered.
+    expect(s.settings).toEqual(BUILD_DIRECTLY_ROOMS);
     expect(s.door).toBe(true);
     for (const [id, decision] of s.guard) {
-      expect(decision, String(id)).toEqual(id === 'project-type' ? null : { outcome: 'not_found' });
+      expect(decision, String(id)).toEqual(
+        BUILD_DIRECTLY_ROOMS.includes(String(id)) ? null : { outcome: 'not_found' },
+      );
     }
   });
 
@@ -255,7 +262,7 @@ describe('a build-directly project answers identically with and without its repo
       where: { id: row.id },
       data: { seedSource: SEED_SOURCE_ORGANIZATION },
     });
-    expect((await surfaceOf(fx)).settings).toEqual(['project-type']);
+    expect((await surfaceOf(fx)).settings).toEqual(BUILD_DIRECTLY_ROOMS);
   });
 });
 

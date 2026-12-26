@@ -1,5 +1,6 @@
 import {
   Activity,
+  AppWindow,
   Bot,
   Box,
   Bug,
@@ -24,6 +25,10 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { PermissionKey } from '@/lib/permissions/catalog';
 import type { ProjectKind } from '@/lib/dto/projects';
+import {
+  APP_SURFACE_ROUTE_PATH,
+  projectAppSurfaceHref,
+} from '@/lib/settings/projectAppSurfaceHref';
 import { isProjectKindInScope } from '@/lib/settings/projectKindScope';
 
 // The project-settings navigation REGISTRY (Story 6.5 · Subtask 6.5.2) — ONE
@@ -327,6 +332,31 @@ export const PROJECT_SETTINGS_NAV: SettingsNavEntry[] = [
     icon: Layers,
     labelKey: 'nav.projectType',
     permission: 'project:administer',
+    viewPermission: 'project:browse',
+    projectKinds: ['build_directly'],
+  },
+  {
+    // Story MOTIR-13134 · MOTIR-13453 — the app's own surface, the second room a
+    // build-directly project has (design MOTIR-13133 §16.1 / §16.4): the app's
+    // credit cost, its expiry where it has one, and the Access place.
+    //
+    // ⚠️ THE HREF IS THE ROUTE TEMPLATE, NOT AN ADDRESS. The room is addressed by
+    // the build record's id, and the totality test pairs this entry with the page
+    // on disk by that template. A surface that LINKS to the room resolves the
+    // address through {@link settingsEntryHref}, never through `href`.
+    //
+    // VERIFIED: the room ships no control of its own, and its one server gate is
+    // the read's browse assertion —
+    // `projectAppSurfaceService.readSurface` calls
+    // `projectAccessService.assertPermission(…, 'project:browse')`. So the write
+    // key and the view key are the same key. The story that fills the Access place
+    // re-keys the write key when it adds a control.
+    id: 'app',
+    group: 'general',
+    href: APP_SURFACE_ROUTE_PATH,
+    icon: AppWindow,
+    labelKey: 'nav.app',
+    permission: 'project:browse',
     viewPermission: 'project:browse',
     projectKinds: ['build_directly'],
   },
@@ -819,11 +849,50 @@ export function isProjectSettingsPath(pathname: string): boolean {
   return pathname === PROJECT_SETTINGS_ROOT || pathname.startsWith(`${PROJECT_SETTINGS_ROOT}/`);
 }
 
-/** Whether a registry entry is the active route for `pathname`. */
+/** A route template's trailing dynamic segment, e.g. the `/[appId]` of the app room. */
+const DYNAMIC_TAIL = /\/\[[^/\]]+\]$/;
+
+/**
+ * Whether `pathname` is a template's static prefix with the dynamic segment filled in,
+ * or any path below that — the same "its route and any sub-path" every static room uses.
+ */
+function matchesRouteTemplate(template: string, pathname: string): boolean {
+  const prefix = `${template.replace(DYNAMIC_TAIL, '')}/`;
+  if (!pathname.startsWith(prefix)) return false;
+  const [segment] = pathname.slice(prefix.length).split('/');
+  return Boolean(segment);
+}
+
+/**
+ * Whether a registry entry is the active route for `pathname`. An entry whose `href` is
+ * a route template (the app room) is active on any address that fills the template in:
+ * a template never equals a live path, so the plain comparison would never light it.
+ */
 export function isSettingsEntryActive(entry: SettingsNavEntry, pathname: string): boolean {
   if (!entry.href) return false;
+  if (DYNAMIC_TAIL.test(entry.href)) return matchesRouteTemplate(entry.href, pathname);
   if (entry.exact) return pathname === entry.href;
   return pathname === entry.href || pathname.startsWith(`${entry.href}/`);
+}
+
+/** What a surface that links to settings rooms knows about the active project. */
+export interface SettingsEntryHrefContext {
+  /** The build record of the project's one app; null or absent when it has none. */
+  appId?: string | null;
+}
+
+/**
+ * The address a link to `entry` opens — the ONE place a route template becomes an
+ * address (Story MOTIR-13134 · MOTIR-13453). Every static room answers its own `href`.
+ * The app room answers its address for the project's app, and `null` when the project
+ * has no app to open: the caller drops the row instead of linking to a template.
+ */
+export function settingsEntryHref(
+  entry: SettingsNavEntry,
+  context: SettingsEntryHrefContext = {},
+): string | null {
+  if (entry.id !== 'app') return entry.href;
+  return context.appId ? projectAppSurfaceHref(context.appId) : null;
 }
 
 /**
