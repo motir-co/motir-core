@@ -21,6 +21,7 @@ import { GATEWAY_RUN_KEY_TIMEOUT_MS, gatewayBaseUrl } from './runKeyClient';
 //   DELETE /api/motir/app-keys/:keyId            → 200 {keyId, revoked}
 //   DELETE /api/motir/app-keys?projectRef=<ref>  → 200 {projectRef, revoked}
 //   POST   /api/motir/app-keys/:keyId/unlimited  → 200 {keyId, updated}
+//   GET    /api/motir/app-keys/:keyId/usage      → 200 {keyId, usedQuota, remainingQuota}
 //
 // authorised by `Authorization: Bearer <MOTIR_APP_KEY_MINT_SECRET>` and refusing
 // with `{ error: { code, message } }`. `expiresAt` is UNIX SECONDS.
@@ -269,4 +270,34 @@ export async function liftGatewayAppKeyQuota(keyId: number): Promise<LiftedGatew
   );
   if (!res.ok) throw await refusal(res);
   return { keyId, updated: updatedCount(await jsonBody(res)) };
+}
+
+export interface GatewayAppKeySpend {
+  keyId: number;
+  /** What the key has spent so far, in gateway quota units. */
+  usedQuota: number;
+  /** What the key may still spend, in gateway quota units; it can be zero or below. */
+  remainingQuota: number;
+}
+
+/**
+ * GET /api/motir/app-keys/:keyId/usage (MOTIR-13451): the recorded debit and the remaining
+ * quota of one app key, as the gateway stores them. It answers the two figures and nothing
+ * else, never the key, and writes nothing. A 200 without both numbers is UNAVAILABLE, as a
+ * mint without a key is. Throws the same three typed errors.
+ */
+export async function readGatewayAppKeySpend(keyId: number): Promise<GatewayAppKeySpend> {
+  const { url, secret } = appKeyTarget();
+  const res = await gatewayFetch(
+    `${url}/api/motir/app-keys/${encodeURIComponent(String(keyId))}/usage`,
+    { method: 'GET', headers: { Authorization: `Bearer ${secret}` } },
+  );
+  if (!res.ok) throw await refusal(res);
+  const body = await jsonBody(res);
+  const usedQuota = body?.['usedQuota'];
+  const remainingQuota = body?.['remainingQuota'];
+  if (!Number.isFinite(usedQuota) || !Number.isFinite(remainingQuota)) {
+    throw new GatewayAppKeyUnavailableError('the gateway answered no usage figures');
+  }
+  return { keyId, usedQuota: usedQuota as number, remainingQuota: remainingQuota as number };
 }
