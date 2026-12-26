@@ -332,9 +332,9 @@ the rule asks for the hold itself.
 
 **The hold is the card's, not one member's (AMENDMENT, MOTIR-13535).** The second cut
 dated the hold by the pull request that closed: a merge counted when it landed while
-that pull request was an open member, since the later of its link and its last reopen
-(a `reopened_at` stamp on the row). That asks whether the merge waited for THIS pull
-request, and a held merge waits for the card. With #11 merged and held for #13, #12
+that pull request was an open member, since the later of its link and its last reopen.
+That asks whether the merge waited for THIS pull request, and a held merge waits for the
+card. With #11 merged and held for #13, #12
 linked afterwards, #13 closed and then #12 closed, the merge is older than #12's link,
 so the last close sent the card back to In Progress with #11 on the trunk and no event
 still to come, while closing #12 before #13 completed it. The same two closes in either
@@ -349,8 +349,7 @@ written for: a card completed, reopened by hand and whose follow-up is closed st
 In Progress, and so does a pull request reopened and closed again after the card was
 reopened by hand. `work_item.completedAt` cannot serve, because leaving Done clears it.
 The history is read only when the set alone could say yes (`mayHoldMergeForCard`), so a
-close with nothing merged pays no query. `github_pull_request.reopened_at` is no longer
-written or read, and the column waits for its three-phase drop (MOTIR-13538).
+close with nothing merged pays no query.
 
 A merge whose time is unknown does not count as held: `merged_at` is null on rows
 mirrored before the column existed and, briefly, between a merge and the capture that
