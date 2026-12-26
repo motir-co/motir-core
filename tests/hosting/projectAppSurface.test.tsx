@@ -108,7 +108,7 @@ import {
   seedProjectAppSurfaceScenario,
   type SeededSurface,
   type SurfaceScenario,
-} from './projectAppSurfaceFixture';
+} from '../helpers/projectAppSurfaceFixture';
 
 // The budget the stubbed key carries. It is NOT the limits table's number for this
 // builder, so a cap read from the table instead of the key is seen.
