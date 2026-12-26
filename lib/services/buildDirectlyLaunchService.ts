@@ -9,7 +9,7 @@ import {
   deriveHostingUseCase,
   matchBuildDirectlyStarter,
 } from '@/lib/hosting/buildDirectlyUseCase';
-import { limitsFor } from '@/lib/hosting/buildDirectlyLimits';
+import { ORDINARY_APP_CREDIT_BUDGET, limitsFor } from '@/lib/hosting/buildDirectlyLimits';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import { PLANNER_MODEL_FALLBACK } from '@/lib/ai/types';
 import { getMessagesFor } from '@/lib/i18n/messages';
@@ -246,7 +246,8 @@ async function applyLimits(run: Run, recordId: string): Promise<KeyLimits> {
   }
   return {
     expiresAt: expiresAt ?? new Date(now + limits.keyExpiryHorizonMs),
-    quota: limits.perAppCreditBudget,
+    // The launch work item (MOTIR-13554) removes this fallback and mints with no budget.
+    quota: limits.perAppCreditBudget ?? ORDINARY_APP_CREDIT_BUDGET,
     models: [PLANNER_MODEL_FALLBACK],
   };
 }
