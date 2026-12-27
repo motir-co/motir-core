@@ -20139,7 +20139,11 @@
         "failedBody": "The attempt used {credits} credits. The app stays on its previous version.",
         "retry": "Try this stage again",
         "stoppedBody": "The run stopped before the {stage} stage. {credits} credits were spent. The app stays on its previous version.",
-        "topUp": "Top up credit"
+        "topUp": "Top up credit",
+        "liveBodyNoCredits": "Redeployed to motir.site.",
+        "previousVersion": "The app stays on its previous version.",
+        "stoppedBodyNoCredits": "The run stopped before the {stage} stage. The app stays on its previous version.",
+        "unreadable": "We couldn’t load this change’s progress"
       },
       "refusal": {
         "noCreditBody": "Nothing was sent and nothing failed. Changes need credit. Your conversation is kept.",

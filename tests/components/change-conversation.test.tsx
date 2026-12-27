@@ -11,6 +11,12 @@ import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
 import { renderWithIntl } from '../helpers/renderWithIntl';
 
+// The run status turn the conversation mounts reads the page again through the router.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 import { ChangeConversation } from '@/app/(authed)/apps/_components/ChangeConversation';
 import { PROJECT_TYPE_SETTINGS_HREF } from '@/app/(authed)/apps/_components/ChangeScopeRefusalTurn';
 import { READER_WAIT_MS } from '@/app/(authed)/apps/_components/useChangeConversation';
@@ -108,7 +114,14 @@ const thread = (
 });
 
 const mount = (canDeploy = true) =>
-  renderWithIntl(<ChangeConversation projectId="proj 1" canDeploy={canDeploy} />);
+  renderWithIntl(
+    <ChangeConversation
+      projectId="proj 1"
+      canDeploy={canDeploy}
+      buildRecordId="build-1"
+      initialChangeRun={null}
+    />,
+  );
 /** Mount and answer the thread read. */
 async function open(view: DirectChangeThreadReadDto, canDeploy = true) {
   const utils = mount(canDeploy);
@@ -644,7 +657,15 @@ describe('a person who may not ask', () => {
 describe('the catalogue and the boundary', () => {
   it('renders in Chinese from the zh catalogue', async () => {
     const stated = summary('为每张发票添加到期日。');
-    renderWithIntl(<ChangeConversation projectId="p" canDeploy />, { locale: 'zh', messages: zh });
+    renderWithIntl(
+      <ChangeConversation
+        projectId="p"
+        canDeploy
+        buildRecordId="build-1"
+        initialChangeRun={null}
+      />,
+      { locale: 'zh', messages: zh },
+    );
     await calls[0]!.answer(
       thread([person('添加到期日。'), question(), person('到期日'), stated], {
         confirmableSummaryTurnId: stated.id,
@@ -660,14 +681,6 @@ describe('the catalogue and the boundary', () => {
     expect(screen.getByText(z.composer.helper)).toBeTruthy();
     expect(region().textContent).not.toContain(copy.title);
     expect(region().textContent).not.toContain(copy.composer.send);
-  });
-
-  it('draws the run status it is handed as the thread’s last turn', async () => {
-    renderWithIntl(
-      <ChangeConversation projectId="p" canDeploy runStatus={<div data-turn="run">run</div>} />,
-    );
-    await calls[0]!.answer(thread([person('Add a due date.'), summary()]));
-    expect(turnsDrawn().at(-1)).toBe('run:');
   });
 
   it('has no place for a structure panel, a plan-card link or a switch-to-plan control', () => {

@@ -20133,7 +20133,11 @@
         "failedBody": "这次尝试用了 {credits} 额度。应用保持在之前的版本。",
         "retry": "重试这个阶段",
         "stoppedBody": "运行在“{stage}”阶段之前停止。已用 {credits} 额度。应用保持在之前的版本。",
-        "topUp": "充值"
+        "topUp": "充值",
+        "liveBodyNoCredits": "已重新部署到 motir.site。",
+        "previousVersion": "应用保持在之前的版本。",
+        "stoppedBodyNoCredits": "运行在“{stage}”阶段之前停止。应用保持在之前的版本。",
+        "unreadable": "无法加载这次修改的进度"
       },
       "refusal": {
         "noCreditBody": "没有发送任何内容，也没有失败。修改需要额度。你的对话已保留。",

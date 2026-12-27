@@ -20142,7 +20142,11 @@
         "failedBody": "Il tentativo ha usato {credits} crediti. L’app resta alla versione precedente.",
         "retry": "Riprova questa fase",
         "stoppedBody": "L’esecuzione si è fermata prima della fase «{stage}». Sono stati spesi {credits} crediti. L’app resta alla versione precedente.",
-        "topUp": "Ricarica il credito"
+        "topUp": "Ricarica il credito",
+        "liveBodyNoCredits": "Pubblicata di nuovo su motir.site.",
+        "previousVersion": "L’app resta alla versione precedente.",
+        "stoppedBodyNoCredits": "L’esecuzione si è fermata prima della fase «{stage}». L’app resta alla versione precedente.",
+        "unreadable": "Impossibile caricare l’avanzamento di questa modifica"
       },
       "refusal": {
         "noCreditBody": "Non è stato inviato nulla e nulla è fallito. Le modifiche richiedono credito. La tua conversazione è conservata.",

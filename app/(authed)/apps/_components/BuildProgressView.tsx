@@ -2,6 +2,7 @@
 
 import { useRef } from 'react';
 import type { BuildRecordDTO } from '@/lib/dto/buildRecord';
+import type { ChangeRunReadingDto } from '@/lib/dto/changeRun';
 import type { GenerationJobProgressDto } from '@/lib/dto/buildProgress';
 import { builtAppPageHref } from '@/lib/hosting/builtAppPage';
 import { AppsReadError } from './AppsReadError';
@@ -36,6 +37,10 @@ export interface BuildProgressViewProps {
   failureMessage: string | null;
   /** The job's reading as the server rendered it. */
   initialReading: GenerationJobProgressDto | null;
+  /** The app's current change as the server rendered it; null when it has none. A change's
+   *  run and its deploy are shown by the conversation's own turn, never by this page's
+   *  header, stages or notice, which keep describing the first build. */
+  initialChangeRun: ChangeRunReadingDto | null;
   /** The idea the app was built from, in the person's words. */
   idea: string | null;
   /** The project's newest deploy; null when it has none. */
@@ -63,6 +68,7 @@ export function BuildProgressView({
   outcome,
   failureMessage,
   initialReading,
+  initialChangeRun,
   idea,
   deploy,
   running,
@@ -122,7 +128,12 @@ export function BuildProgressView({
           {/* Only an app whose first build succeeded can be changed. Before that there is
               nothing of the conversation: no composer, no disabled control, no empty place. */}
           {reading?.state === 'succeeded' ? (
-            <ChangeConversation projectId={projectId} canDeploy={canDeploy} />
+            <ChangeConversation
+              projectId={projectId}
+              canDeploy={canDeploy}
+              buildRecordId={buildRecordId}
+              initialChangeRun={initialChangeRun}
+            />
           ) : null}
         </>
       }

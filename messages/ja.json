@@ -20139,7 +20139,11 @@
         "failedBody": "この試行で {credits} クレジットを使用しました。アプリは以前のバージョンのままです。",
         "retry": "このステージを再試行",
         "stoppedBody": "「{stage}」ステージの前で実行が停止しました。{credits} クレジットを使用しました。アプリは以前のバージョンのままです。",
-        "topUp": "クレジットを追加"
+        "topUp": "クレジットを追加",
+        "liveBodyNoCredits": "motir.site に再デプロイしました。",
+        "previousVersion": "アプリは以前のバージョンのままです。",
+        "stoppedBodyNoCredits": "「{stage}」ステージの前で実行が停止しました。アプリは以前のバージョンのままです。",
+        "unreadable": "この変更の進行状況を読み込めませんでした"
       },
       "refusal": {
         "noCreditBody": "何も送信されておらず、失敗もしていません。変更にはクレジットが必要です。会話は保存されています。",

@@ -20142,7 +20142,11 @@
         "failedBody": "A tentativa usou {credits} créditos. O aplicativo permanece na versão anterior.",
         "retry": "Tentar esta etapa novamente",
         "stoppedBody": "A execução parou antes da etapa “{stage}”. {credits} créditos foram gastos. O aplicativo permanece na versão anterior.",
-        "topUp": "Recarregar crédito"
+        "topUp": "Recarregar crédito",
+        "liveBodyNoCredits": "Implantada novamente em motir.site.",
+        "previousVersion": "O aplicativo permanece na versão anterior.",
+        "stoppedBodyNoCredits": "A execução parou antes da etapa “{stage}”. O aplicativo permanece na versão anterior.",
+        "unreadable": "Não foi possível carregar o progresso desta alteração"
       },
       "refusal": {
         "noCreditBody": "Nada foi enviado e nada falhou. Alterações precisam de crédito. Sua conversa foi mantida.",

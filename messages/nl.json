@@ -20142,7 +20142,11 @@
         "failedBody": "De poging heeft {credits} tegoed gebruikt. De app blijft op de vorige versie.",
         "retry": "Deze fase opnieuw proberen",
         "stoppedBody": "De run is gestopt vóór de fase ‘{stage}’. Er is {credits} tegoed gebruikt. De app blijft op de vorige versie.",
-        "topUp": "Tegoed opwaarderen"
+        "topUp": "Tegoed opwaarderen",
+        "liveBodyNoCredits": "Opnieuw uitgerold naar motir.site.",
+        "previousVersion": "De app blijft op de vorige versie.",
+        "stoppedBodyNoCredits": "De run is gestopt vóór de fase ‘{stage}’. De app blijft op de vorige versie.",
+        "unreadable": "De voortgang van deze wijziging kon niet worden geladen"
       },
       "refusal": {
         "noCreditBody": "Er is niets verzonden en er is niets mislukt. Wijzigingen hebben tegoed nodig. Je gesprek blijft bewaard.",

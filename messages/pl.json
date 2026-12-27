@@ -20142,7 +20142,11 @@
         "failedBody": "Wykorzystane w tej próbie kredyty: {credits}. Aplikacja pozostaje w poprzedniej wersji.",
         "retry": "Spróbuj ponownie ten etap",
         "stoppedBody": "Uruchomienie zatrzymało się przed etapem „{stage}”. Wykorzystane kredyty: {credits}. Aplikacja pozostaje w poprzedniej wersji.",
-        "topUp": "Doładuj kredyty"
+        "topUp": "Doładuj kredyty",
+        "liveBodyNoCredits": "Wdrożono ponownie na motir.site.",
+        "previousVersion": "Aplikacja pozostaje w poprzedniej wersji.",
+        "stoppedBodyNoCredits": "Uruchomienie zatrzymało się przed etapem „{stage}”. Aplikacja pozostaje w poprzedniej wersji.",
+        "unreadable": "Nie udało się wczytać postępu tej zmiany"
       },
       "refusal": {
         "noCreditBody": "Nic nie zostało wysłane i nie wystąpił żaden błąd. Zmiany wymagają kredytów. Twoja rozmowa została zachowana.",

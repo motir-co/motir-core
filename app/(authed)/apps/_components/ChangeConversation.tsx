@@ -1,12 +1,14 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import type { ChangeRunReadingDto } from '@/lib/dto/changeRun';
 import { ActionFailedAlert } from './ActionFailedAlert';
 import { ChangeComposer } from './ChangeComposer';
 import { ChangeConversationReadError } from './ChangeConversationReadError';
 import { ChangeConversationSkeleton } from './ChangeConversationSkeleton';
+import { ChangeRunStatus } from './ChangeRunStatus';
 import { ChangeThread } from './ChangeThread';
 import { useChangeConversation, type ChangeNotice } from './useChangeConversation';
 
@@ -49,11 +51,18 @@ export interface ChangeConversationProps {
   projectId: string;
   /** The page's server render of whether this person may deploy, which is who may ask. */
   canDeploy: boolean;
-  /** The change run's status, drawn as the thread's last turn by the work that owns it. */
-  runStatus?: ReactNode;
+  /** The first build's record, which the app's own page is addressed by. */
+  buildRecordId: string | null;
+  /** The app's current change as the server rendered it; null when it has none. */
+  initialChangeRun: ChangeRunReadingDto | null;
 }
 
-export function ChangeConversation({ projectId, canDeploy, runStatus }: ChangeConversationProps) {
+export function ChangeConversation({
+  projectId,
+  canDeploy,
+  buildRecordId,
+  initialChangeRun,
+}: ChangeConversationProps) {
   const t = useTranslations('apps.change');
   const headingId = useId();
   const helpId = useId();
@@ -95,7 +104,16 @@ export function ChangeConversation({ projectId, canDeploy, runStatus }: ChangeCo
             confirming={confirming}
             onAnswer={(answer) => void conversation.send(answer)}
             onConfirm={conversation.confirm}
-            runStatus={runStatus}
+            runStatus={
+              <ChangeRunStatus
+                projectId={projectId}
+                buildRecordId={buildRecordId}
+                initial={initialChangeRun}
+                startedJobId={conversation.runningChange?.jobId ?? null}
+                canDeploy={canAsk}
+                onStarted={conversation.reload}
+              />
+            }
           />
           {notice && canAsk ? (
             <ChangeNoticeLine notice={notice} onRetry={conversation.retry} />

@@ -40,6 +40,7 @@ const failed = deployed('failed', { failureReason: 'release_failed' });
 const view = (over: Partial<BuildProgressViewProps>) => (
   <BuildProgressView
     projectId="project-1"
+    initialChangeRun={null}
     buildRecordId="build-1"
     jobId="job-1"
     outcome="launched"

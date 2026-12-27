@@ -26,8 +26,10 @@ async function readRunning(
   return releaseId ? { releaseId, address: app.productionAddress } : null;
 }
 
+/** The FIRST BUILD's own deploy, never a later change's: the turn that owns a change's
+ *  deploy describes it, and this page's header, stages and notice keep to the build. */
 async function readDeploy(projectId: string, scope: WorkspaceContext): Promise<BuildDeploy | null> {
-  const deploy = await directBuildDeployService.getProjectDeploy(projectId, scope);
+  const deploy = await directBuildDeployService.getFirstBuildDeploy(projectId, scope);
   if (!deploy) return null;
   const { id, state, failureReason } = deploy;
   return { id, state, failureReason };
@@ -45,8 +47,9 @@ async function readBuild(projectId: string, scope: WorkspaceContext) {
   const reading = jobId
     ? await buildProgressService.readJobProgress(jobId, projectId, { workspaceId })
     : null;
-  const [deploy, choice, canDeploy, canCreateProject] = await Promise.all([
+  const [deploy, changeRun, choice, canDeploy, canCreateProject] = await Promise.all([
     readDeploy(projectId, scope),
+    buildProgressService.readCurrentChangeRun(projectId, scope),
     build ? onboardingChoiceService.getChoice(build.choiceId, scope) : null,
     projectAccessService.canActorDeployApp(workspaceId, scope),
     projectsService.canOfferCreateProject(scope.userId, workspaceId),
@@ -54,7 +57,7 @@ async function readBuild(projectId: string, scope: WorkspaceContext) {
   // Last for the same reason: a deploy read as online has a running version to find.
   const running = await readRunning(workspaceId, build);
   const idea = choice?.ideaText ?? null;
-  return { build, jobId, reading, deploy, running, canDeploy, canCreateProject, idea };
+  return { build, jobId, reading, deploy, changeRun, running, canDeploy, canCreateProject, idea };
 }
 
 /** The streamed half. A project whose launch has not recorded its build yet is starting. */
@@ -72,7 +75,7 @@ export async function ProjectBuild({
     return null;
   });
   if (!read) return <AppsReadError />;
-  const { build, jobId, reading, ...rest } = read;
+  const { build, jobId, reading, changeRun, ...rest } = read;
   return (
     <BuildProgressView
       projectId={projectId}
@@ -81,6 +84,7 @@ export async function ProjectBuild({
       outcome={build?.outcome ?? null}
       failureMessage={build?.failureMessage ?? null}
       initialReading={reading}
+      initialChangeRun={changeRun}
       {...rest}
     />
   );

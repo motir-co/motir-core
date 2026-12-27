@@ -20142,7 +20142,11 @@
         "failedBody": "Der Versuch hat {credits} Guthaben verbraucht. Die App bleibt auf ihrer vorherigen Version.",
         "retry": "Diese Phase erneut versuchen",
         "stoppedBody": "Der Lauf wurde vor der Phase „{stage}“ angehalten. {credits} Guthaben wurden verbraucht. Die App bleibt auf ihrer vorherigen Version.",
-        "topUp": "Guthaben aufladen"
+        "topUp": "Guthaben aufladen",
+        "liveBodyNoCredits": "Erneut auf motir.site bereitgestellt.",
+        "previousVersion": "Die App bleibt auf ihrer vorherigen Version.",
+        "stoppedBodyNoCredits": "Der Lauf wurde vor der Phase „{stage}“ angehalten. Die App bleibt auf ihrer vorherigen Version.",
+        "unreadable": "Der Fortschritt dieser Änderung konnte nicht geladen werden"
       },
       "refusal": {
         "noCreditBody": "Es wurde nichts gesendet und nichts ist fehlgeschlagen. Änderungen benötigen Guthaben. Ihre Unterhaltung bleibt erhalten.",

@@ -20142,7 +20142,11 @@
         "failedBody": "El intento usó {credits} créditos. La aplicación se queda en su versión anterior.",
         "retry": "Reintentar esta etapa",
         "stoppedBody": "La ejecución se detuvo antes de la etapa «{stage}». Se gastaron {credits} créditos. La aplicación se queda en su versión anterior.",
-        "topUp": "Recargar crédito"
+        "topUp": "Recargar crédito",
+        "liveBodyNoCredits": "Se volvió a desplegar en motir.site.",
+        "previousVersion": "La aplicación se queda en su versión anterior.",
+        "stoppedBodyNoCredits": "La ejecución se detuvo antes de la etapa «{stage}». La aplicación se queda en su versión anterior.",
+        "unreadable": "No pudimos cargar el progreso de este cambio"
       },
       "refusal": {
         "noCreditBody": "No se envió nada y nada falló. Los cambios necesitan crédito. Tu conversación se conserva.",
