@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { IntlError } from 'next-intl';
 import { renderWithIntl } from '../helpers/renderWithIntl';
+import { getMessagesFor } from '@/lib/i18n/messages';
+import { locales } from '@/lib/i18n/locales';
 import { AddRepositoryPicker } from '@/app/(authed)/settings/project/repositories/_components/AddRepositoryPicker';
 import { OrganizationRepositories } from '@/app/(authed)/settings/project/repositories/_components/OrganizationRepositories';
 import { splitRoomSections } from '@/lib/projectRepos/roomSections';
@@ -123,6 +126,72 @@ describe('the picker — ONE list, TWO segments', () => {
     expect(screen.getByText('moooon/design-system')).toBeTruthy();
     expect(screen.getByText('already in this project')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /design-system/ })).toBeNull();
+  });
+});
+
+describe('⚠️ the subtitle NAMES the organisation (Bug MOTIR-13597)', () => {
+  // `repositoryPicker.subtitle` carries an `{org}` argument in every catalogue.
+  // The picker called it with no values, so next-intl raised a formatting error
+  // on every render and printed the message KEY under the title. No case here
+  // read the subtitle, and next-intl's default handler only logs — which is how
+  // the suite stayed green over a line no reader could use.
+
+  /** A translator that fails the render instead of falling back to the key. */
+  const failOnIntlError = (error: IntlError) => {
+    throw error;
+  };
+
+  it('reads the sentence with the organisation`s name in place', () => {
+    renderPicker({ organizationName: 'Acme Labs' });
+    expect(screen.getByText('Pick one Acme Labs already has, or connect a new one.')).toBeTruthy();
+    expect(screen.queryByText('repositoryPicker.subtitle')).toBeNull();
+  });
+
+  it('raises nothing under a translator that throws on a formatting error', () => {
+    const onPick = vi.fn().mockResolvedValue(undefined);
+    expect(() =>
+      renderWithIntl(
+        <AddRepositoryPicker
+          options={[OPTION('r1', 'moooon/motir-core')]}
+          alreadyHeld={[]}
+          organizationName="Acme Labs"
+          projectName="Motir"
+          installHref={null}
+          loading={false}
+          error={false}
+          open
+          onOpenChange={vi.fn()}
+          onPick={onPick}
+        />,
+        { onError: failOnIntlError },
+      ),
+    ).not.toThrow();
+  });
+
+  it.each(locales)('names the organisation in the `%s` catalogue', (locale) => {
+    const messages = getMessagesFor(locale);
+    const picker = messages.repositoryPicker as { subtitle: string };
+    // The catalogue's own sentence with its one argument filled — so the case
+    // holds each locale to ITS wording, and fails if a translation drops `{org}`.
+    expect(picker.subtitle).toContain('{org}');
+    const expected = picker.subtitle.replace('{org}', 'Acme Labs');
+
+    renderWithIntl(
+      <AddRepositoryPicker
+        options={[]}
+        alreadyHeld={[]}
+        organizationName="Acme Labs"
+        projectName="Motir"
+        installHref={null}
+        loading={false}
+        error={false}
+        open
+        onOpenChange={vi.fn()}
+        onPick={vi.fn().mockResolvedValue(undefined)}
+      />,
+      { locale, messages, onError: failOnIntlError },
+    );
+    expect(screen.getByText(expected)).toBeTruthy();
   });
 });
 
