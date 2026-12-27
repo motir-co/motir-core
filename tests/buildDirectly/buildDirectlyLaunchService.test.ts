@@ -5,6 +5,11 @@ import {
   BuildLaunchChoiceNotFoundError,
   BuildLaunchNotBuildDirectlyError,
 } from '@/lib/buildDirectly/errors';
+import {
+  ENVIRONMENT_CONFIG_KEY_ENV,
+  environmentConfigCrypto,
+} from '@/lib/environmentConfig/crypto';
+import { GENERATION_ENV } from '@/lib/generationJob/vocabulary';
 import { getMessagesFor } from '@/lib/i18n/messages';
 import { AiPlanRequiredError } from '@/lib/projectRepos/errors';
 import { TenantAppKeyNotMintedError } from '@/lib/tenantAppKeys/errors';
@@ -24,6 +29,7 @@ import {
   type BuildDirectlyLaunchResult,
 } from '@/lib/services/buildDirectlyLaunchService';
 import { buildRecordService } from '@/lib/services/buildRecordService';
+import { environmentConfigService } from '@/lib/services/environmentConfigService';
 import { generationJobService } from '@/lib/services/generationJobService';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
 import { projectRepoCreationService } from '@/lib/services/projectRepoCreationService';
@@ -33,6 +39,7 @@ import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { seedRegistryService } from '@/lib/services/seedRegistryService';
 import { tenantAppKeyService } from '@/lib/services/tenantAppKeyService';
 import { workspaceNameClaimService } from '@/lib/services/workspaceNameClaimService';
+import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 import { createTestUser } from '../fixtures/userFixtures';
 import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
@@ -60,6 +67,9 @@ const QUICK = { timeoutMs: 40, intervalMs: 5 };
 
 let f: Awaited<ReturnType<typeof makeWorkItemFixture>>;
 let logs: string[];
+// The launch stores the minted key encrypted (MOTIR-13590), so it needs the key the
+// environment-config suites stub.
+const savedConfigKey = process.env[ENVIRONMENT_CONFIG_KEY_ENV];
 
 /** The fakes' state: what exists "outside" the database. */
 const host = { repos: new Set<string>(), keys: new Map<number, string>(), nextKey: 1, nextJob: 1 };
@@ -197,6 +207,7 @@ function installFakes() {
 
 beforeEach(async () => {
   await truncateAuthTables();
+  process.env[ENVIRONMENT_CONFIG_KEY_ENV] = 'd'.repeat(64);
   resetFakes();
   f = await makeWorkItemFixture({ name: 'Shop', identifier: 'SHOP' });
   logs = [];
@@ -210,6 +221,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  if (savedConfigKey === undefined) delete process.env[ENVIRONMENT_CONFIG_KEY_ENV];
+  else process.env[ENVIRONMENT_CONFIG_KEY_ENV] = savedConfigKey;
 });
 
 afterAll(async () => {
@@ -1283,5 +1296,134 @@ describe('the rarer seams', () => {
       locale: 'en',
     });
     expect(again.outcome).toBe('launched');
+  });
+});
+
+describe('the app’s own gateway key, stored for a later change (MOTIR-13590)', () => {
+  const entries = () =>
+    adminDb.environmentConfigEntry.findMany({ orderBy: [{ workspaceId: 'asc' }, { name: 'asc' }] });
+
+  it('stores the minted key as the one production secret of the app’s repository', async () => {
+    const id = await makeChoice();
+    const result = await launch(id);
+    expect(result.outcome).toBe('launched');
+
+    const rec = await record(id);
+    const rows = await entries();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      workspaceId: f.workspaceId,
+      projectRepositoryId: rec.repositoryId,
+      environment: 'production',
+      name: GENERATION_ENV.gatewayToken,
+      isSecret: true,
+    });
+    expect(rows[0]!.value).not.toContain('sk-launch-secret');
+    expect(environmentConfigCrypto.decryptToken(rows[0]!.value)).toBe(host.keys.get(1));
+    expect(rec.gatewayKeyRef).toBe(1);
+
+    // A system write: no change row, no event, and the value in no log or record.
+    expect(await adminDb.environmentConfigChange.count()).toBe(0);
+    expect(await adminDb.jobEvent.count({ where: { name: 'environment.config.changed' } })).toBe(0);
+    expectNoKeyValue(result, rec);
+  });
+
+  it('writes no entry when the launch lost its claim before the key’s id was recorded', async () => {
+    const id = await makeChoice();
+    mode.onMint = async () => {
+      await adminDb.buildRecord.update({
+        where: { choiceId: id },
+        data: { claimedAt: new Date(Date.now() + 1000) },
+      });
+    };
+    expect((await launch(id)).outcome).toBe('in_progress');
+    expect(await entries()).toEqual([]);
+    expect(await record(id)).toMatchObject({ gatewayKeyRef: null });
+  });
+
+  it('rolls the key’s id back with a failed entry write', async () => {
+    const id = await makeChoice();
+    const write = vi
+      .spyOn(environmentConfigService, 'setSystemSecretInTx')
+      .mockImplementation(async (tx, input) => {
+        // The entry is written, then the transaction fails: both must go.
+        await tx.environmentConfigEntry.create({
+          data: {
+            workspaceId: input.workspaceId,
+            projectRepositoryId: input.projectRepositoryId,
+            environment: input.environment,
+            name: input.name,
+            isSecret: true,
+            value: 'v1.placeholder',
+          },
+        });
+        throw new Error('the entry could not be stored');
+      });
+    const result = await launch(id);
+    expect(result.outcome).toBe('failed');
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(await entries()).toEqual([]);
+    expect(await record(id)).toMatchObject({ outcome: 'failed', gatewayKeyRef: null });
+    expect(calls.revoke).toEqual([{ keyId: 1 }]);
+    expect(calls.jobs).toEqual([]);
+    expectNoKeyValue(result, await record(id));
+  });
+
+  it('a failed launch takes the entry with its repository row, and the retry stores the new key', async () => {
+    const id = await makeChoice();
+    mode.job = 'typed';
+    expect((await launch(id)).outcome).toBe('failed');
+    // No code deletes the entry: it went with the row the compensation removed.
+    expect(await adminDb.projectRepo.count()).toBe(0);
+    expect(await entries()).toEqual([]);
+
+    mode.job = 'ok';
+    expect((await launch(id)).outcome).toBe('launched');
+    const rows = await entries();
+    expect(rows).toHaveLength(1);
+    expect(environmentConfigCrypto.decryptToken(rows[0]!.value)).toBe(host.keys.get(2));
+    expect(await record(id)).toMatchObject({ gatewayKeyRef: 2 });
+  });
+
+  it('a second key for the same repository replaces the value in place', async () => {
+    const id = await makeChoice();
+    await launch(id);
+    const [first] = await entries();
+    // The launch's own write, repeated with a newer key on the same row.
+    await withWorkspaceServiceContext(f.workspaceId, (tx) =>
+      environmentConfigService.setSystemSecretInTx(tx, {
+        workspaceId: f.workspaceId,
+        projectRepositoryId: first!.projectRepositoryId,
+        environment: 'production',
+        name: GENERATION_ENV.gatewayToken,
+        value: 'sk-launch-secret-newer',
+      }),
+    );
+    const rows = await entries();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.id).toBe(first!.id);
+    expect(environmentConfigCrypto.decryptToken(rows[0]!.value)).toBe('sk-launch-secret-newer');
+  });
+
+  it('is kept inside its own workspace by the table’s policy', async () => {
+    await launch(await makeChoice());
+    const mine = f;
+    const other = await makeWorkItemFixture({ name: 'Other', identifier: 'OTH' });
+    f = other;
+    expect((await launch(await makeChoice())).outcome).toBe('launched');
+    f = mine;
+
+    const rows = await entries();
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((r) => r.workspaceId))).toEqual(
+      new Set([mine.workspaceId, other.workspaceId]),
+    );
+    for (const ws of [mine.workspaceId, other.workspaceId]) {
+      const seen = await withWorkspaceServiceContext(ws, (tx) =>
+        tx.environmentConfigEntry.findMany(),
+      );
+      expect(seen).toHaveLength(1);
+      expect(seen[0]!.workspaceId).toBe(ws);
+    }
   });
 });

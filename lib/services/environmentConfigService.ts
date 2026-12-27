@@ -47,6 +47,12 @@ import { withWorkspaceContext, withWorkspaceServiceContext } from '@/lib/workspa
 // change writes one `environment_config_change` row in its own transaction and
 // sends one `environment.config.changed` event after commit; neither carries a
 // value, and a refused or rolled-back call writes and sends nothing.
+//
+// `setSystemSecretInTx` is the ONE system-side writer (MOTIR-13590): the
+// build-directly launch stores the app's own gateway key through it, inside the
+// transaction that records the key's id. It has no session, so it applies no
+// gate, records no change row and sends no event; the name check, the
+// encryption and the repository lock are the same as a person's write.
 
 const RECENT_CHANGES_LIMIT = 20;
 
@@ -186,7 +192,39 @@ function writeEntry(
   });
 }
 
+export interface SetSystemSecretInput {
+  workspaceId: string;
+  projectRepositoryId: string;
+  environment: AppEnvironment;
+  name: string;
+  /** The plain value; it is encrypted here and stored nowhere else. */
+  value: string;
+}
+
 export const environmentConfigService = {
+  /**
+   * Store one secret for system code, in the caller's own workspace-bound
+   * transaction, so it commits and rolls back with the caller's other writes. The
+   * name is checked before anything is written. No permission gate, no change
+   * row, no event, and the answer carries nothing.
+   */
+  async setSystemSecretInTx(
+    tx: Prisma.TransactionClient,
+    input: SetSystemSecretInput,
+  ): Promise<void> {
+    assertSettableName(input.name);
+    const stored = environmentConfigCrypto.encryptToken(input.value);
+    await projectRepoRepository.lockById(input.projectRepositoryId, tx);
+    await environmentConfigEntryRepository.upsert(tx, {
+      projectRepositoryId: input.projectRepositoryId,
+      environment: input.environment,
+      name: input.name,
+      workspaceId: input.workspaceId,
+      isSecret: true,
+      value: stored,
+    });
+  },
+
   /** The repository's entries in one environment. Open to anyone who can browse
    *  the project; a secret shows only its name and that it is set. */
   async list(

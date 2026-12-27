@@ -1,6 +1,7 @@
 // MOTIR-9961 — the environment-configuration service against real Postgres: who
 // may write, the customer-repository refusal, secrets that never leave, the
 // reserved names, one change record and one event per change, and the race.
+// MOTIR-13590 — the one system-side write, `setSystemSecretInTx`.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AppEnvironment } from '@/generated/prisma/client';
 import { db } from '@/lib/db';
@@ -16,10 +17,12 @@ import {
   ReservedEnvironmentNameError,
 } from '@/lib/environmentConfig/errors';
 import { ENVIRONMENTS } from '@/lib/environmentConfig/vocabulary';
+import { GENERATION_ENV } from '@/lib/generationJob/vocabulary';
 import { SEED_SOURCE_ORGANIZATION } from '@/lib/projectRepos/vocabulary';
 import { environmentConfigService } from '@/lib/services/environmentConfigService';
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import { workspacesService } from '@/lib/services/workspacesService';
+import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 import { createTestUser } from '../fixtures';
 import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
@@ -352,5 +355,84 @@ describe('a concurrent create of one name', () => {
     expect(rows).toHaveLength(1);
     expect(['first', 'second']).toContain(rows[0]!.value);
     expect((await changeRows()).map((c) => c.action).sort()).toEqual(['added', 'replaced']);
+  });
+});
+
+describe('setSystemSecretInTx, the one system-side write', () => {
+  const KEY = 'sk-app-key-9999';
+
+  function store(workspaceId: string, repoId: string, name: string, value = KEY) {
+    return withWorkspaceServiceContext(workspaceId, (tx) =>
+      environmentConfigService.setSystemSecretInTx(tx, {
+        workspaceId,
+        projectRepositoryId: repoId,
+        environment: 'production',
+        name,
+        value,
+      }),
+    );
+  }
+
+  it('stores the gateway token as ciphertext, with no change row, no event and no answer', async () => {
+    const { repoId, workspaceId } = await setup();
+    const answer = await store(workspaceId, repoId, GENERATION_ENV.gatewayToken);
+    expect(answer).toBeUndefined();
+
+    const rows = await storedRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      workspaceId,
+      projectRepositoryId: repoId,
+      environment: 'production',
+      name: GENERATION_ENV.gatewayToken,
+      isSecret: true,
+    });
+    expect(rows[0]!.value).not.toContain(KEY);
+    expect(environmentConfigCrypto.decryptToken(rows[0]!.value)).toBe(KEY);
+    expect(await changeRows()).toEqual([]);
+    expect(configEvents()).toEqual([]);
+  });
+
+  it('replaces the value in place on a second write', async () => {
+    const { repoId, workspaceId } = await setup();
+    await store(workspaceId, repoId, GENERATION_ENV.gatewayToken);
+    await store(workspaceId, repoId, GENERATION_ENV.gatewayToken, 'sk-app-key-second');
+    const rows = await storedRows();
+    expect(rows).toHaveLength(1);
+    expect(environmentConfigCrypto.decryptToken(rows[0]!.value)).toBe('sk-app-key-second');
+  });
+
+  it.each([
+    ['a reserved name', 'MOTIR_SECRET', ReservedEnvironmentNameError],
+    ['a malformed name', '1-bad name', InvalidEnvironmentNameError],
+  ])('refuses %s before any write', async (_label, name, errorClass) => {
+    const { repoId, workspaceId } = await setup();
+    // No encryption key: a refusal that came after the name check would be the key's error.
+    delete process.env[ENVIRONMENT_CONFIG_KEY_ENV];
+    await expect(store(workspaceId, repoId, name)).rejects.toBeInstanceOf(errorClass);
+    expect(await storedRows()).toEqual([]);
+  });
+
+  it("writes in the caller's transaction, behind the repository row lock", async () => {
+    const { repoId, workspaceId } = await setup();
+    const boom = new Error('the caller failed after the write');
+    await expect(
+      withWorkspaceServiceContext(workspaceId, async (tx) => {
+        await environmentConfigService.setSystemSecretInTx(tx, {
+          workspaceId,
+          projectRepositoryId: repoId,
+          environment: 'production',
+          name: GENERATION_ENV.gatewayToken,
+          value: KEY,
+        });
+        // A second session cannot take the row while this transaction holds it.
+        const free = await adminDb.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "project_repository" WHERE "id" = ${repoId} FOR UPDATE SKIP LOCKED`;
+        expect(free).toEqual([]);
+        throw boom;
+      }),
+    ).rejects.toBe(boom);
+    // The caller rolled back, and the entry went with it.
+    expect(await storedRows()).toEqual([]);
   });
 });
