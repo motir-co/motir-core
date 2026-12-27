@@ -82,7 +82,7 @@ export async function seedBuildPage(
 /** The heading the stand-in app shows, so a spec can tell that the app itself is on screen. */
 export const APP_DOCUMENT_HEADING = 'Dog walks this week';
 
-const APP_DOCUMENT = `<!doctype html>
+export const APP_DOCUMENT = `<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8"><title>${APP_DOCUMENT_HEADING}</title></head>
   <body style="font-family: system-ui; margin: 0; padding: 2rem">
