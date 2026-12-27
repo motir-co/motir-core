@@ -1,12 +1,8 @@
 // Shared rows for the direct-build read tests (Story MOTIR-8364): a build record, its
 // generation job and stage events, written straight through the owner connection so a
 // test can place every date itself.
-import type {
-  BuildRecordOutcome,
-  GenerationJobStatus,
-  GenerationStage,
-} from '@/generated/prisma/client';
-import { GENERATION_STAGE_TEXT } from '@/lib/hosting/generationStageEvents';
+import type { BuildRecordOutcome, GenerationJobStatus } from '@/generated/prisma/client';
+import { GENERATION_STAGE_TEXT, type GenerationStage } from '@/lib/hosting/generationStageEvents';
 import { buildRecordService } from '@/lib/services/buildRecordService';
 import { createGenerationStageEventRecorder } from '@/lib/services/generationStageEventService';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';

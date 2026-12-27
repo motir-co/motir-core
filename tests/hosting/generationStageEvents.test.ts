@@ -29,8 +29,16 @@ describe('GENERATION_STAGES', () => {
     ]);
   });
 
-  it('matches the Prisma enum value for value', () => {
-    expect([...GENERATION_STAGES].sort()).toEqual(Object.values(PrismaGenerationStage).sort());
+  it("matches the Prisma enum's first-build values, value for value and in order", () => {
+    // The enum also holds the stages a change reaches (MOTIR-13574), appended after
+    // these five; the first-build list stays pinned to exactly the five.
+    const firstBuild = Object.values(PrismaGenerationStage).filter(
+      (value) => !value.startsWith('change_'),
+    );
+    expect(firstBuild).toEqual([...GENERATION_STAGES]);
+    expect(Object.values(PrismaGenerationStage).slice(0, GENERATION_STAGES.length)).toEqual([
+      ...GENERATION_STAGES,
+    ]);
   });
 
   it('accepts exactly the five stages in isGenerationStage and assertGenerationStage', () => {
