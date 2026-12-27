@@ -244,6 +244,25 @@ export const directChangeService = {
   },
 
   /**
+   * Fail a record already written whose job could not be started at all — the start
+   * threw before any job existed — so no confirmed record is left with no job. It moves
+   * only a record that has neither a job nor an outcome, and answers the record as it
+   * stands.
+   */
+  async markChangeFailed(
+    changeRecordId: string,
+    scope: ChangeScope,
+    tx?: Tx,
+  ): Promise<DirectChangeDTO> {
+    return inWorkspace(scope.workspaceId, tx, async (client) => {
+      await directChangeRepository.failIfUnsettled(changeRecordId, client);
+      const row = await directChangeRepository.findById(changeRecordId, client);
+      if (!row) throw new DirectChangeError('change_not_found');
+      return toDirectChangeDTO(row);
+    });
+  },
+
+  /**
    * Settle the record a change job names: its outcome and commit, written once. A repeat
    * or the loser of a race writes nothing and gets the record as the winner left it. A
    * credits figure is written only when one is handed and the record holds none. Null,

@@ -281,6 +281,30 @@ describe('a refused request', () => {
       'change_not_found',
     );
   });
+
+  it('markChangeFailed fails a confirmed record whose job could not be started', async () => {
+    const { changeRecordId } = await directChangeService.recordConfirmedChange(request(app));
+    const failed = await directChangeService.markChangeFailed(changeRecordId, scopeOf(app));
+    expect(failed).toMatchObject({
+      id: changeRecordId,
+      outcome: 'failed',
+      refusalCode: null,
+      generationJobId: null,
+      creditsSpent: 0,
+    });
+    // A repeat, and a record that already runs, are left as they stand.
+    expect(await directChangeService.markChangeFailed(changeRecordId, scopeOf(app))).toEqual(
+      failed,
+    );
+    const live = await running(app);
+    expect(
+      await directChangeService.markChangeFailed(live.changeRecordId, scopeOf(app)),
+    ).toMatchObject({ outcome: null, generationJobId: live.jobId });
+    await expectCode(
+      directChangeService.markChangeFailed('nope', scopeOf(app)),
+      'change_not_found',
+    );
+  });
 });
 
 describe('recordChangeOutcome', () => {

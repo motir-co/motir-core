@@ -151,6 +151,15 @@ export const directChangeRepository = {
     return result.count;
   },
 
+  /** One guarded move to failed, only while the record has neither a job nor an outcome. Returns the rows moved (0 or 1). */
+  async failIfUnsettled(id: string, tx: Prisma.TransactionClient): Promise<number> {
+    const result = await tx.directChange.updateMany({
+      where: { id, outcome: null, generationJobId: null },
+      data: { outcome: 'failed', creditsSpent: 0 },
+    });
+    return result.count;
+  },
+
   /** One guarded write of the credits figure, only while the record holds none. Returns the rows moved (0 or 1). */
   async setCreditsIfNone(
     id: string,

@@ -5,8 +5,9 @@
 // service reads or opens the app's one thread, appends a person's turn, submits ONE
 // `app_change_turn` job for it, and — once that job settles — appends Motir's turn: a
 // clarifying question, a change summary, or a change-scope refusal that is also
-// recorded as a refused request. NOTHING is written to the app's repository here: the
-// confirm action is what starts a change.
+// recorded as a refused request. A confirmed change summary, or the retry of a change
+// whose job failed, writes ONE change record and starts ONE change job (MOTIR-13582).
+// NOTHING is written to the app's repository here: the change job's container does that.
 //
 // ⚠️ TENANCY AND NETWORK. Every read and write of the thread and its turns runs inside
 // one workspace-bound transaction (`withWorkspaceContext`), and no network call — the
@@ -27,8 +28,10 @@ import { resolveTenantLanguages } from '@/lib/ai/tenantLanguages';
 import { resolveTenantOrg } from '@/lib/ai/tenantOrg';
 import { turnSubmitKey } from '@/lib/ai/turnSubmitKey';
 import {
+  DirectChangeConfirmRefusedError,
   DirectChangeConversationError,
   DirectChangeCreditRefusedError,
+  type DirectChangeConfirmRefusalCode,
   type DirectChangeCreditRefusalCode,
 } from '@/lib/buildDirectly/errors';
 import {
@@ -41,12 +44,14 @@ import type {
   DirectChangeSendDto,
   DirectChangeSettleDto,
   DirectChangeSettleOutcome,
+  DirectChangeStartedDto,
   DirectChangeThreadReadDto,
 } from '@/lib/dto/directChangeThread';
 import type {
   GenerationManifestDto,
   GenerationManifestEntryDto,
 } from '@/lib/dto/generationManifest';
+import { GenerationJobRefusedError } from '@/lib/generationJob/errors';
 import {
   toDirectChangeThreadDto,
   toDirectChangeTurnDto,
@@ -55,10 +60,12 @@ import { PRISMA_UNIQUE_VIOLATION } from '@/lib/prisma/uniqueViolation';
 import type { ProjectContext } from '@/lib/projects';
 import { directChangeThreadRepository } from '@/lib/repositories/directChangeThreadRepository';
 import { directChangeTurnRepository } from '@/lib/repositories/directChangeTurnRepository';
+import { appGatewayTokenService } from '@/lib/services/appGatewayTokenService';
 import { billingService } from '@/lib/services/billingService';
 import { buildProgressService } from '@/lib/services/buildProgressService';
 import { resolveCodeContextState } from '@/lib/services/codeContextService';
 import { directChangeService } from '@/lib/services/directChangeService';
+import { generationJobService } from '@/lib/services/generationJobService';
 import { generationManifestService } from '@/lib/services/generationManifestService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { repoFileReadService } from '@/lib/services/repoFileReadService';
@@ -132,8 +139,11 @@ async function readThreadView(ctx: ProjectContext): Promise<DirectChangeThreadRe
 }
 
 /** The first build must have succeeded and left its manifest; else there is no app to change. */
-async function requireBuiltApp(ctx: ProjectContext): Promise<BuiltApp> {
-  const pending = () => new DirectChangeConversationError('direct_change_first_build_pending');
+async function requireBuiltApp(
+  ctx: ProjectContext,
+  pending: () => Error = () =>
+    new DirectChangeConversationError('direct_change_first_build_pending'),
+): Promise<BuiltApp> {
   const record = await buildProgressService.readProjectBuild(ctx.projectId, scopeOf(ctx));
   if (!record?.generationJobId || !record.repositoryId) throw pending();
   const job = await buildProgressService.readJobProgress(
@@ -437,6 +447,100 @@ function readTurnText(input: { text?: string }): string {
   return text;
 }
 
+const confirmRefused = (
+  code: DirectChangeConfirmRefusalCode,
+  running: DirectChangeRunningDto | null = null,
+) => new DirectChangeConfirmRefusedError(code, running);
+
+/**
+ * The gates a confirm and a retry share, in order, each before anything is written: the
+ * caller may browse the project and holds `app:deploy` (asked before the thread is
+ * read), the project was built directly, its first build succeeded, and no change is
+ * being written for the app.
+ */
+async function requireChangeableApp(ctx: ProjectContext): Promise<BuiltApp> {
+  await projectAccessService.assertCanBrowse(ctx.projectId, actorOf(ctx));
+  await projectAccessService.assertCanDeployApp(ctx.workspaceId, actorOf(ctx));
+  if (ctx.project.kind !== 'build_directly') throw confirmRefused('change_not_build_directly');
+  const app = await requireBuiltApp(ctx, () => confirmRefused('change_first_build_not_succeeded'));
+  // A check, not a lock: the start's own transaction is what refuses a second change.
+  const running = await readRunningChange(ctx);
+  if (running) throw confirmRefused('change_already_running', running);
+  return app;
+}
+
+/**
+ * The credit gate of a confirm, read as the first build's launch reads it. A standing
+ * that cannot be read refuses; a change is never started on an unread standing. An
+ * empty balance records the refused request, so the Change history lists it.
+ */
+async function assertConfirmCredit(
+  ctx: ProjectContext,
+  app: BuiltApp,
+  changeText: string,
+): Promise<void> {
+  let access: Awaited<ReturnType<typeof billingService.getAiAccessForContext>>;
+  try {
+    access = await billingService.getAiAccessForContext({
+      actorUserId: ctx.userId,
+      workspaceId: ctx.workspaceId,
+    });
+  } catch (cause) {
+    throw new DirectChangeConfirmRefusedError('credit_standing_unreadable', null, { cause });
+  }
+  if (!access.applicable || access.balance > 0) return;
+  const code = access.hasPaidAiPlan ? 'budget_exhausted' : 'no_credit';
+  await directChangeService.recordRefusedChange({
+    ...changeRequest(ctx, app, changeText),
+    refusalCode: code,
+  });
+  throw confirmRefused(code);
+}
+
+/**
+ * The credit and key gates, then ONE change record and ONE change job. The app's own
+ * stored gateway key is read and handed to the start unchanged: none is minted here,
+ * and its value is neither stored on the record nor returned.
+ *
+ * A start that loses the one-running guard leaves its record refused and answers the
+ * winner's change; a start that throws before any job exists leaves its record failed.
+ * Either way no confirmed record is left with no job.
+ */
+async function startConfirmedChange(
+  ctx: ProjectContext,
+  app: BuiltApp,
+  changeText: string,
+): Promise<DirectChangeStartedDto> {
+  await assertConfirmCredit(ctx, app, changeText);
+  const gatewayToken = await appGatewayTokenService.readForChange(ctx.projectId, scopeOf(ctx));
+  if (!gatewayToken) throw confirmRefused('gateway_key_unavailable');
+
+  const { changeRecordId } = await directChangeService.recordConfirmedChange(
+    changeRequest(ctx, app, changeText),
+  );
+  try {
+    const { generationJobId } = await generationJobService.startChangeGeneration({
+      workspaceId: ctx.workspaceId,
+      projectId: ctx.projectId,
+      projectRepositoryId: app.repositoryId,
+      changeRecordId,
+      gatewayToken,
+    });
+    return { changeId: changeRecordId, jobId: generationJobId };
+  } catch (err) {
+    if (err instanceof GenerationJobRefusedError && err.code === 'change_already_running') {
+      await directChangeService.markChangeRefused(
+        changeRecordId,
+        'change_already_running',
+        scopeOf(ctx),
+      );
+      throw confirmRefused('change_already_running', await readRunningChange(ctx));
+    }
+    await directChangeService.markChangeFailed(changeRecordId, scopeOf(ctx));
+    throw err;
+  }
+}
+
 export const directChangeConversationService = {
   /**
    * The app's thread, the change being written for it and whether the caller may send.
@@ -525,5 +629,57 @@ export const directChangeConversationService = {
 
     const wrote = await landReply(ctx, { repositoryId }, person, jobId, result);
     return answer(wrote ? 'landed' : 'already_landed');
+  },
+
+  /**
+   * Confirm a Change summary: write ONE change record and start ONE change job for it.
+   * The summary must be the thread's latest turn and the turn the caller names, so a
+   * page left open on a summary the thread has moved past cannot confirm it.
+   *
+   * Refuses, in this order and each before anything is written: a caller who cannot
+   * browse the project or lacks `app:deploy`, a project that is not build-directly, a
+   * first build that has not succeeded, a change already running, a summary that is not
+   * current, no credit (recorded as a refused request), and an app with no stored key.
+   * It creates no plan and no work item, and writes nothing to the app's repository.
+   */
+  async confirmChangeSummary(
+    ctx: ProjectContext,
+    summaryTurnId: string,
+  ): Promise<DirectChangeStartedDto> {
+    const app = await requireChangeableApp(ctx);
+    const { turns } = await readThreadRows(ctx, app.repositoryId);
+    const latest = turns.at(-1);
+    if (
+      !latest ||
+      latest.id !== summaryTurnId ||
+      latest.role !== 'assistant' ||
+      latest.kind !== 'change_summary'
+    ) {
+      throw confirmRefused('change_summary_not_current');
+    }
+    return startConfirmedChange(ctx, app, latest.text);
+  },
+
+  /**
+   * Ask again for a change whose job failed: a NEW change record with the failed
+   * change's own text and ONE new change job, run from its beginning. The failed record
+   * keeps its outcome. The confirm's gates apply, with one in place of the summary
+   * gate: the named job must be the app's current change's job and must have ended
+   * failed. A change stopped for no credit is not retried here.
+   */
+  async retryFailedChange(
+    ctx: ProjectContext,
+    changeJobId: string,
+  ): Promise<DirectChangeStartedDto> {
+    const app = await requireChangeableApp(ctx);
+    const current = await directChangeService.readCurrentChange(ctx.projectId, scopeOf(ctx));
+    if (
+      !current ||
+      current.change.generationJobId !== changeJobId ||
+      current.jobStatus !== 'failed'
+    ) {
+      throw confirmRefused('change_not_retryable');
+    }
+    return startConfirmedChange(ctx, app, current.change.changeText);
   },
 };

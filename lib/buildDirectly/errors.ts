@@ -132,3 +132,44 @@ export class DirectChangeCreditRefusedError extends Error {
     this.name = 'DirectChangeCreditRefusedError';
   }
 }
+
+/** Why a confirm, or the retry of a failed change, was refused. Closed. */
+export type DirectChangeConfirmRefusalCode =
+  | 'change_not_build_directly'
+  | 'change_first_build_not_succeeded'
+  | 'change_summary_not_current'
+  | 'change_already_running'
+  | 'no_credit'
+  | 'budget_exhausted'
+  | 'credit_standing_unreadable'
+  | 'gateway_key_unavailable'
+  | 'change_not_retryable';
+
+/** The HTTP status each confirm refusal answers with. */
+export const DIRECT_CHANGE_CONFIRM_STATUS: Record<DirectChangeConfirmRefusalCode, number> = {
+  change_not_build_directly: 409,
+  change_first_build_not_succeeded: 409,
+  change_summary_not_current: 409,
+  change_already_running: 409,
+  no_credit: 402,
+  budget_exhausted: 402,
+  credit_standing_unreadable: 503,
+  gateway_key_unavailable: 409,
+  change_not_retryable: 409,
+};
+
+/**
+ * A confirm, or a retry, started no change (Story MOTIR-9816 · MOTIR-13582). `running` is
+ * set on `change_already_running` alone: the change that is being written, so the
+ * refusal can point at it.
+ */
+export class DirectChangeConfirmRefusedError extends Error {
+  constructor(
+    readonly code: DirectChangeConfirmRefusalCode,
+    readonly running: DirectChangeRunningDto | null = null,
+    options?: ErrorOptions,
+  ) {
+    super(`The change was not started: ${code}.`, options);
+    this.name = 'DirectChangeConfirmRefusedError';
+  }
+}

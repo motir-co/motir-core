@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { MotirAiError } from '@/lib/ai/errors';
 import {
+  DIRECT_CHANGE_CONFIRM_STATUS,
   DIRECT_CHANGE_CONVERSATION_STATUS,
+  DirectChangeConfirmRefusedError,
   DirectChangeConversationError,
   DirectChangeCreditRefusedError,
 } from '@/lib/buildDirectly/errors';
@@ -49,6 +51,16 @@ export function mapDirectChangeError(err: unknown): NextResponse | null {
         ...(err.running ? { runningChange: err.running } : {}),
       },
       { status: DIRECT_CHANGE_CONVERSATION_STATUS[err.code], headers: noStore },
+    );
+  }
+  if (err instanceof DirectChangeConfirmRefusedError) {
+    return NextResponse.json(
+      {
+        code: err.code,
+        error: err.message,
+        ...(err.running ? { runningChange: err.running } : {}),
+      },
+      { status: DIRECT_CHANGE_CONFIRM_STATUS[err.code], headers: noStore },
     );
   }
   if (err instanceof DirectChangeCreditRefusedError) {

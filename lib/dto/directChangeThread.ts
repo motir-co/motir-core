@@ -57,6 +57,13 @@ export interface DirectChangeThreadReadDto {
   canSend: boolean;
 }
 
+/** What a confirm, or a retry, answers: the change record it wrote and the job writing it. */
+export interface DirectChangeStartedDto {
+  changeId: string;
+  /** The change job's id: the one the change run status polls. */
+  jobId: string;
+}
+
 /** What a send answers: the appended (or re-run) turn and the job that answers it. */
 export interface DirectChangeSendDto {
   jobId: string;
