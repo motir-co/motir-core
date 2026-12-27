@@ -55,6 +55,12 @@ export interface DirectChangeThreadReadDto {
   thread: DirectChangeThreadDto;
   runningChange: DirectChangeRunningDto | null;
   canSend: boolean;
+  /**
+   * The latest turn's id when it is a change summary the caller may confirm now: they
+   * hold `app:deploy`, no change is running, and its change has not already been
+   * written. Null otherwise. The Confirm-and-write control is drawn from this alone.
+   */
+  confirmableSummaryTurnId: string | null;
 }
 
 /** What a confirm, or a retry, answers: the change record it wrote and the job writing it. */

@@ -46,8 +46,12 @@ vi.mock('@/lib/gateway/runKeyClient', async (importOriginal) => ({
 }));
 
 import { POST } from '@/app/api/apps/change/confirm/route';
+import { GET as readThread } from '@/app/api/apps/change/route';
 import { db } from '@/lib/db';
-import type { DirectChangeStartedDto } from '@/lib/dto/directChangeThread';
+import type {
+  DirectChangeStartedDto,
+  DirectChangeThreadReadDto,
+} from '@/lib/dto/directChangeThread';
 import { ENVIRONMENT_CONFIG_KEY_ENV } from '@/lib/environmentConfig/crypto';
 import { GENERATION_ENV } from '@/lib/generationJob/vocabulary';
 import { ProjectAccessDeniedError } from '@/lib/projects/errors';
@@ -321,6 +325,42 @@ describe('a confirm that is refused', () => {
     expect((await confirm({ summaryTurnId: later })).status).toBe(409);
     expect(await countWrites()).toEqual({ ...before, turns: before.turns + 4 });
     expect(seen.boots).toHaveLength(0);
+  });
+
+  it('refuses a summary whose change was already written, and confirms one whose change failed', async () => {
+    app = await buildApp(owner);
+    // An older change that succeeded does not end a summary written after it.
+    await seedChange(app, 'succeeded', 'An earlier change.');
+    const summaryTurnId = await writeSummary(app);
+    const readable = async () => {
+      const res = await readThread(
+        new Request(`http://x/api/apps/change?projectId=${app.projectId}`),
+      );
+      return ((await res.json()) as DirectChangeThreadReadDto).confirmableSummaryTurnId;
+    };
+    expect(await readable()).toBe(summaryTurnId);
+    await signIn(await addMember(owner));
+    expect(await readable()).toBeNull();
+    await signIn(owner.ownerId);
+
+    await seedChange(app, 'failed');
+    expect(await readable()).toBe(summaryTurnId);
+    const again = await confirm({ summaryTurnId });
+    expect(again.status).toBe(200);
+    const { jobId } = (await again.json()) as DirectChangeStartedDto;
+    expect(await readable()).toBeNull();
+
+    await adminDb.generationJob.update({
+      where: { id: jobId },
+      data: { status: 'succeeded', endedAt: new Date() },
+    });
+    expect(await readable()).toBeNull();
+    const before = await countWrites();
+    const res = await confirm({ summaryTurnId });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'change_summary_not_current' });
+    expect(await countWrites()).toEqual(before);
+    expect(seen.boots).toHaveLength(1);
   });
 
   it('answers 409 for an app with no thread at all', async () => {

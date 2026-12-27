@@ -128,13 +128,43 @@ async function readRunningChange(ctx: ProjectContext): Promise<DirectChangeRunni
   };
 }
 
+/**
+ * The summary's change has already been written: the app's current change was recorded
+ * after the summary and its job succeeded. A confirm appends no turn, so without this the
+ * same summary would stay the thread's latest turn and could be written a second time. A
+ * change that failed, was cancelled or stopped for no credit leaves it confirmable:
+ * confirming again is how the person asks for it again.
+ */
+async function summaryAlreadyWritten(ctx: ProjectContext, summaryAt: Date): Promise<boolean> {
+  const current = await directChangeService.readCurrentChange(ctx.projectId, scopeOf(ctx));
+  return (
+    current !== null && current.jobStatus === 'succeeded' && current.change.createdAt > summaryAt
+  );
+}
+
+/** The latest turn's id when it is a change summary this caller may confirm now, else null. */
+async function confirmableSummaryTurnId(
+  ctx: ProjectContext,
+  turns: ThreadRows['turns'],
+  view: { runningChange: DirectChangeRunningDto | null; canSend: boolean },
+): Promise<string | null> {
+  const latest = turns.at(-1);
+  if (!latest || latest.role !== 'assistant' || latest.kind !== 'change_summary') return null;
+  if (!view.canSend || view.runningChange) return null;
+  return (await summaryAlreadyWritten(ctx, latest.createdAt)) ? null : latest.id;
+}
+
 /** The thread read both the GET and a settle answer. A failed read throws; it never reads as empty. */
 async function readThreadView(ctx: ProjectContext): Promise<DirectChangeThreadReadDto> {
   const rows = await readThreadRows(ctx, await appRepositoryId(ctx));
-  return {
-    thread: toDirectChangeThreadDto(rows.thread, rows.turns),
+  const view = {
     runningChange: await readRunningChange(ctx),
     canSend: await projectAccessService.canActorDeployApp(ctx.workspaceId, actorOf(ctx)),
+  };
+  return {
+    thread: toDirectChangeThreadDto(rows.thread, rows.turns),
+    ...view,
+    confirmableSummaryTurnId: await confirmableSummaryTurnId(ctx, rows.turns, view),
   };
 }
 
@@ -655,6 +685,9 @@ export const directChangeConversationService = {
       latest.role !== 'assistant' ||
       latest.kind !== 'change_summary'
     ) {
+      throw confirmRefused('change_summary_not_current');
+    }
+    if (await summaryAlreadyWritten(ctx, latest.createdAt)) {
       throw confirmRefused('change_summary_not_current');
     }
     return startConfirmedChange(ctx, app, latest.text);

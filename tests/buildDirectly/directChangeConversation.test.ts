@@ -554,6 +554,7 @@ describe('reading the thread', () => {
       thread: { id: null, turns: [] },
       runningChange: null,
       canSend: true,
+      confirmableSummaryTurnId: null,
     });
     await build();
     expect((await read()).thread).toEqual({ id: null, turns: [] });
