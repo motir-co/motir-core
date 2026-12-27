@@ -259,6 +259,7 @@ export async function whileBuildRecordsLocked<T>(
         const cancelled = await tx.$queryRawUnsafe<{ pid: number }[]>(
           `SELECT pid, pg_cancel_backend(pid) FROM pg_locks
             WHERE NOT granted AND relation = 'build_record'::regclass
+              AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
               AND pid <> pg_backend_pid()`,
         );
         return cancelled.length;

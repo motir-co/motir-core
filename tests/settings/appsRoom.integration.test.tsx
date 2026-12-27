@@ -324,9 +324,11 @@ async function whileBuildRecordsLocked<T>(
       const waiter = async (): Promise<number> => {
         for (let attempt = 0; attempt < 400; attempt++) {
           // Read from the lock table: the waiting backend's statement text is not reliable.
+          // Every worker's database gives this table the same oid, so match the database too.
           const waiting = await tx.$queryRawUnsafe<{ pid: number }[]>(
             `SELECT pid FROM pg_locks
               WHERE NOT granted AND relation = 'build_record'::regclass
+                AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
                 AND pid <> pg_backend_pid()`,
           );
           if (waiting.length > 0) return waiting[0]!.pid;
