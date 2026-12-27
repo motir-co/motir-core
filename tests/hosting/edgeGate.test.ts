@@ -237,9 +237,7 @@ describe('the edge’s own primitives', () => {
     [`/${'a'.repeat(2048)}`, '/'],
   ])('makes the return path %j safe as %j', (raw, expected) => {
     expect(safeGateReturnPath(raw)).toBe(expected);
-    if (typeof raw === 'string' && raw !== '/.//evil.example') {
-      expect(safeReturnPath(raw)).toBe(expected);
-    }
+    if (typeof raw === 'string') expect(safeReturnPath(raw)).toBe(expected);
   });
 
   it('builds the door’s address on the contract’s own origin', () => {

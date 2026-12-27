@@ -105,6 +105,7 @@ describe('where it may send the browser', () => {
     '/a\u0000b',
     '/a\nb',
     '/%2F%2Fevil.example',
+    '/.//evil.example',
     '/%5Cevil.example',
     '/%252F%252Fevil.example',
     '/%0Ab',
