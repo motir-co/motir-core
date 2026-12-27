@@ -1,8 +1,12 @@
 // Shared rows for the direct-build read tests (Story MOTIR-8364): a build record, its
 // generation job and stage events, written straight through the owner connection so a
 // test can place every date itself.
-import type { BuildRecordOutcome, GenerationJobStatus } from '@/generated/prisma/client';
-import { stageEventText } from '@/lib/hosting/changeStageEvents';
+import type {
+  BuildRecordOutcome,
+  GenerationJobMode,
+  GenerationJobStatus,
+} from '@/generated/prisma/client';
+import { stageEventText, type StageEventStage } from '@/lib/hosting/changeStageEvents';
 import type { GenerationStage } from '@/lib/hosting/generationStageEvents';
 import { buildRecordService } from '@/lib/services/buildRecordService';
 import { createGenerationStageEventRecorder } from '@/lib/services/generationStageEventService';
@@ -39,6 +43,9 @@ export async function seedJob(
     startedAt?: Date | null;
     endedAt?: Date | null;
     repositoryId?: string;
+    /** A change-mode job when `change`; a first-build job when left out. */
+    mode?: GenerationJobMode;
+    commitSha?: string | null;
   } = {},
 ): Promise<string> {
   const { repositoryId, ...data } = input;
@@ -58,7 +65,7 @@ export async function seedJob(
 export async function seedEvents(
   o: BuildOwner,
   jobId: string,
-  events: { stage: GenerationStage; createdAt?: Date }[],
+  events: { stage: StageEventStage; createdAt?: Date }[],
 ): Promise<void> {
   await adminDb.generationStageEvent.createMany({
     data: events.map(({ stage, createdAt }, i) => ({

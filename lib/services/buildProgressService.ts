@@ -1,20 +1,30 @@
 import type { GenerationJob, Prisma } from '@/generated/prisma/client';
 import type { BuildProgressState, GenerationJobProgressDto } from '@/lib/dto/buildProgress';
 import type { BuildRecordDTO } from '@/lib/dto/buildRecord';
+import type { ChangeRunEventDto, ChangeRunReadingDto, JobRunReadingDto } from '@/lib/dto/changeRun';
 import type { GenerationStageEventDto } from '@/lib/dto/hostedGeneration';
+import { currentStageOf, deriveChangeRunState, failingStageOf } from '@/lib/hosting/changeRunState';
+import { isChangeStage } from '@/lib/hosting/changeStageEvents';
 import { isGenerationStage } from '@/lib/hosting/generationStageEvents';
 import { toBuildRecordDTO } from '@/lib/mappers/buildRecordMappers';
 import { buildRecordRepository } from '@/lib/repositories/buildRecordRepository';
+import { directDeployRepository } from '@/lib/repositories/directDeployRepository';
 import { generationJobRepository } from '@/lib/repositories/generationJobRepository';
 import type { BuildRecordScope } from '@/lib/services/buildRecordService';
+import { directChangeService } from '@/lib/services/directChangeService';
 import {
   GENERATION_STAGE_EVENTS_DEFAULT_PAGE,
   listGenerationStageEvents,
 } from '@/lib/services/generationStageEventService';
-import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
+import { projectAccessService } from '@/lib/services/projectAccessService';
+import { withWorkspaceServiceContext, type WorkspaceContext } from '@/lib/workspaces/context';
 
 // The read side of a direct build (Story MOTIR-8364 · MOTIR-13275): the project's build,
 // a build by id, and what a generation job has reached. It writes nothing.
+//
+// Beside it, the read of a CHANGE run (Story MOTIR-9816 · MOTIR-13583): what a change job
+// has reached and whether its commit is online. A change job's reading is its own shape
+// (`mode: 'change'`); the first build's reading is unchanged.
 //
 // ⚠️ THE ROW POLICIES STOP AT THE WORKSPACE. `build_record`, `generation_job` and
 // `generation_stage_event` are all workspace-scoped, and none narrows to a project, so
@@ -22,6 +32,12 @@ import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 // A row of another project answers null, exactly as a row that does not exist.
 
 export type { BuildProgressState } from '@/lib/dto/buildProgress';
+export type {
+  ChangeRunReadingDto,
+  ChangeRunStage,
+  ChangeRunState,
+  JobRunReadingDto,
+} from '@/lib/dto/changeRun';
 
 /**
  * A job that has shown no stage change for longer than this reads `stalled`: the three
@@ -79,6 +95,105 @@ function stagesReached(
   return endedShort ? events.filter((event) => event.stage !== 'finishing') : events;
 }
 
+/** The first build's reading of a job the caller's project owns. */
+async function buildProgressReading(
+  job: GenerationJob,
+  tx: Prisma.TransactionClient,
+): Promise<GenerationJobProgressDto> {
+  const events = stagesReached(job, await listAllEvents(job.id, tx));
+  const record = await buildRecordRepository.findByGenerationJobId(job.id, tx);
+  const lastEvent = events.at(-1);
+  return {
+    jobId: job.id,
+    status: job.status,
+    reason: job.reason,
+    startedAt: jobStart(job).toISOString(),
+    endedAt: job.endedAt?.toISOString() ?? null,
+    events,
+    // This read is the first build's: a change stage is not one of its five rows.
+    currentStage: lastEvent && isGenerationStage(lastEvent.stage) ? lastEvent.stage : null,
+    state: deriveState(job, lastEvent, Date.now()),
+    buildRecordId: record?.id ?? null,
+  };
+}
+
+/** The job's stored change stage events: no first-build stage and no `finishing` event. */
+async function listChangeEvents(
+  jobId: string,
+  tx: Prisma.TransactionClient,
+): Promise<ChangeRunEventDto[]> {
+  const events: ChangeRunEventDto[] = [];
+  for (const event of await listAllEvents(jobId, tx)) {
+    const { stage } = event;
+    if (isChangeStage(stage)) events.push({ ...event, stage });
+  }
+  return events;
+}
+
+/**
+ * The reading of a change-mode job the caller's project owns. The deploy record is the
+ * one of the change's own commit, never the project's newest; the credits figure is the
+ * one the job's own change record holds. Nothing is computed and no gateway is called.
+ */
+async function changeRunReading(
+  job: GenerationJob,
+  scope: WorkspaceContext,
+  tx: Prisma.TransactionClient,
+): Promise<ChangeRunReadingDto> {
+  const events = await listChangeEvents(job.id, tx);
+  const lastEvent = events.at(-1);
+  const lastStage = lastEvent?.stage ?? null;
+  const deploy =
+    job.status === 'succeeded' && job.commitSha
+      ? await directDeployRepository.findByCommit(job.projectRepositoryId, job.commitSha, tx)
+      : null;
+  const change = await directChangeService.readChangeForJob(
+    job.id,
+    { workspaceId: scope.workspaceId },
+    tx,
+  );
+  const canDeploy = await projectAccessService.canActorDeployApp(scope.workspaceId, scope, tx);
+  const deployState = deploy?.state ?? null;
+  return {
+    mode: 'change',
+    jobId: job.id,
+    status: job.status,
+    state: deriveChangeRunState({
+      jobPhase: job.status,
+      jobStartedAtMs: jobStart(job).getTime(),
+      jobEndedAtMs: job.endedAt?.getTime() ?? null,
+      lastStageEventAtMs: lastEvent ? Date.parse(lastEvent.createdAt) : null,
+      deployState,
+      deployUpdatedAtMs: deploy?.updatedAt.getTime() ?? null,
+      nowMs: Date.now(),
+      stalledAfterMs: BUILD_STALLED_AFTER_MS,
+    }),
+    reason: job.reason,
+    startedAt: jobStart(job).toISOString(),
+    endedAt: job.endedAt?.toISOString() ?? null,
+    events,
+    currentStage: currentStageOf(job.status, lastStage),
+    failingStage: failingStageOf(job.status, lastStage, deployState),
+    deploy: deploy
+      ? { id: deploy.id, state: deploy.state, failureReason: deploy.failureCode }
+      : null,
+    creditsSpent: change?.creditsSpent ?? null,
+    // A retry is offered only where there is something failed to retry.
+    canRetryDeploy: canDeploy && deployState === 'failed',
+    canRetryChange: canDeploy && job.status === 'failed',
+  };
+}
+
+/** The job when `projectId` owns it; null for another project's, another workspace's or no job. */
+async function findOwnedJob(
+  generationJobId: string,
+  projectId: string,
+  tx: Prisma.TransactionClient,
+): Promise<GenerationJob | null> {
+  const job = await generationJobRepository.findById(generationJobId, tx);
+  return job && job.projectId === projectId ? job : null;
+}
+
 export const buildProgressService = {
   /** The project's build record, the newest when it holds more than one; null when it has none. */
   async readProjectBuild(
@@ -110,23 +225,61 @@ export const buildProgressService = {
     scope: BuildRecordScope,
   ): Promise<GenerationJobProgressDto | null> {
     return withWorkspaceServiceContext(scope.workspaceId, async (tx) => {
-      const job = await generationJobRepository.findById(generationJobId, tx);
-      if (!job || job.projectId !== projectId) return null;
-      const events = stagesReached(job, await listAllEvents(job.id, tx));
-      const record = await buildRecordRepository.findByGenerationJobId(job.id, tx);
-      const lastEvent = events.at(-1);
-      return {
-        jobId: job.id,
-        status: job.status,
-        reason: job.reason,
-        startedAt: jobStart(job).toISOString(),
-        endedAt: job.endedAt?.toISOString() ?? null,
-        events,
-        // This read is the first build's: a change stage is not one of its five rows.
-        currentStage: lastEvent && isGenerationStage(lastEvent.stage) ? lastEvent.stage : null,
-        state: deriveState(job, lastEvent, Date.now()),
-        buildRecordId: record?.id ?? null,
-      };
+      const job = await findOwnedJob(generationJobId, projectId, tx);
+      return job ? buildProgressReading(job, tx) : null;
+    });
+  },
+
+  /**
+   * What a change run of `projectId` has reached; null when that project does not own
+   * the job, and null for a first-build job. `scope` names the reader, whose `app:deploy`
+   * decides the two retry flags.
+   */
+  async readChangeRun(
+    generationJobId: string,
+    projectId: string,
+    scope: WorkspaceContext,
+  ): Promise<ChangeRunReadingDto | null> {
+    return withWorkspaceServiceContext(scope.workspaceId, async (tx) => {
+      const job = await findOwnedJob(generationJobId, projectId, tx);
+      return job?.mode === 'change' ? changeRunReading(job, scope, tx) : null;
+    });
+  },
+
+  /** The reading of the app's current change; null when it has none, or none that names a job. */
+  async readCurrentChangeRun(
+    projectId: string,
+    scope: WorkspaceContext,
+  ): Promise<ChangeRunReadingDto | null> {
+    return withWorkspaceServiceContext(scope.workspaceId, async (tx) => {
+      const current = await directChangeService.readCurrentChange(
+        projectId,
+        { workspaceId: scope.workspaceId },
+        tx,
+      );
+      const jobId = current?.change.generationJobId;
+      if (!jobId) return null;
+      const job = await findOwnedJob(jobId, projectId, tx);
+      return job?.mode === 'change' ? changeRunReading(job, scope, tx) : null;
+    });
+  },
+
+  /**
+   * What the progress route answers for a job of `projectId`: the change run reading for
+   * a change-mode job, the first build's reading for any other; null when that project
+   * does not own the job.
+   */
+  async readJobRun(
+    generationJobId: string,
+    projectId: string,
+    scope: WorkspaceContext,
+  ): Promise<JobRunReadingDto | null> {
+    return withWorkspaceServiceContext(scope.workspaceId, async (tx) => {
+      const job = await findOwnedJob(generationJobId, projectId, tx);
+      if (!job) return null;
+      return job.mode === 'change'
+        ? changeRunReading(job, scope, tx)
+        : buildProgressReading(job, tx);
     });
   },
 };

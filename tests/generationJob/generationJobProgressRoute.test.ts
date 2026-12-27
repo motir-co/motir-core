@@ -75,6 +75,40 @@ describe('GET /api/generation-jobs/[id]/progress', () => {
     expect(await countRows()).toEqual(before);
   });
 
+  it('answers the change run reading for a change-mode job, and writes nothing', async () => {
+    const jobId = await seedJob(fx, { status: 'running', startedAt: new Date(), mode: 'change' });
+    await seedEvents(fx, jobId, [{ stage: 'change_entities_schema' }, { stage: 'change_screens' }]);
+    const before = await countRows();
+
+    const response = await get(jobId);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const body = await response.json();
+    expect(body).toMatchObject({
+      mode: 'change',
+      jobId,
+      status: 'running',
+      state: 'running',
+      currentStage: 'change_screens',
+      failingStage: null,
+      events: [{ stage: 'change_entities_schema' }, { stage: 'change_screens' }],
+      deploy: null,
+      creditsSpent: null,
+      canRetryDeploy: false,
+      canRetryChange: false,
+    });
+    expect(body).not.toHaveProperty('buildRecordId');
+    expect(await countRows()).toEqual(before);
+  });
+
+  it('keeps the first build reading free of the change discriminator', async () => {
+    const jobId = await seedJob(fx, { status: 'running', startedAt: new Date() });
+    const body = await (await get(jobId)).json();
+    expect(body).not.toHaveProperty('mode');
+    expect(body).toHaveProperty('buildRecordId');
+  });
+
   it('answers one 404 for a job of another project and a job that does not exist', async () => {
     const other = await createTestProject({
       workspaceId: fx.workspaceId,
