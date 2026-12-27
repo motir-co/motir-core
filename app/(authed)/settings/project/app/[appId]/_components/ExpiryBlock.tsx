@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Clock } from 'lucide-react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { buttonVariants } from '@/components/ui/Button';
+import { CHOOSE_PLAN_HREF } from '@/lib/settings/choosePlanHref';
 
 // The app's own surface's EXPIRY BLOCK (Story MOTIR-13134 · MOTIR-13452, design
 // MOTIR-13133 §16.2), drawn only for an app that carries an expiry: when it ends, what
@@ -42,9 +43,6 @@ export function remainingParts(remainingMs: number): [DurationUnit, number][] {
   return said.length > 0 ? said : [['minute', 0]];
 }
 
-/** Where the keep-it action leads: the shipped plans page. */
-export const KEEP_APP_HREF = '/plans';
-
 export function ExpiryBlock({ expiresAt }: { expiresAt: Date }) {
   const t = useTranslations('settings.appSurface.expiry');
   const format = useFormatter();
@@ -70,7 +68,10 @@ export function ExpiryBlock({ expiresAt }: { expiresAt: Date }) {
       </div>
       <p className="text-xs text-(--el-text-secondary)">{t('end')}</p>
       <div>
-        <Link href={KEEP_APP_HREF} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+        <Link
+          href={CHOOSE_PLAN_HREF}
+          className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+        >
           {t('keep')}
         </Link>
       </div>

@@ -14,8 +14,8 @@ import type {
   ProjectAppSurfaceExpiredAppDto,
   ProjectAppSurfaceLiveDto,
 } from '@/lib/dto/projectAppSurface';
-import { EXPIRED_APP_CHOOSE_PLAN_PATH } from '@/lib/hosting/expiredApp';
 import { ONBOARDING_ENTRY_PATH } from '@/lib/navigation/landing';
+import { CHOOSE_PLAN_HREF } from '@/lib/settings/choosePlanHref';
 import { renderWithIntl } from '../helpers/renderWithIntl';
 
 const stubs = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -33,7 +33,6 @@ import { CreditBlock } from '@/app/(authed)/settings/project/app/[appId]/_compon
 import { ExpiredBlock } from '@/app/(authed)/settings/project/app/[appId]/_components/ExpiredBlock';
 import {
   ExpiryBlock,
-  KEEP_APP_HREF,
   remainingParts,
 } from '@/app/(authed)/settings/project/app/[appId]/_components/ExpiryBlock';
 
@@ -208,9 +207,9 @@ describe.each(LOCALES)('in %s', (locale, messages: Catalogue) => {
       const links = screen.getAllByRole('link');
       expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
         [shared.startAgain, ONBOARDING_ENTRY_PATH],
-        [shared.choosePlan, EXPIRED_APP_CHOOSE_PLAN_PATH],
+        [shared.choosePlan, CHOOSE_PLAN_HREF],
       ]);
-      expect(EXPIRED_APP_CHOOSE_PLAN_PATH).toBe('/settings/organization/billing');
+      expect(CHOOSE_PLAN_HREF).toBe('/settings/organization/billing');
       expect(links[0]!.className).toContain('bg-(--el-accent)');
       expect(links[1]!.className).not.toContain('bg-(--el-accent)');
       for (const link of links) {
@@ -314,8 +313,11 @@ describe.each(LOCALES)('in %s', (locale, messages: Catalogue) => {
       expect(time.textContent).toBe(fill(copy.expiry.label, { time: phrase }));
       expect(screen.getByText(copy.expiry.end)).toBeTruthy();
       const keep = screen.getByRole('link', { name: copy.expiry.keep });
-      expect(keep.getAttribute('href')).toBe(KEEP_APP_HREF);
-      expect(KEEP_APP_HREF).toBe('/plans');
+      // Plan and billing settings, where a plan is chosen: the destination the expired page's
+      // own Choose a plan action reads from the same constant (MOTIR-13596). Never `/plans`,
+      // which is the planning Plans room.
+      expect(keep.getAttribute('href')).toBe(CHOOSE_PLAN_HREF);
+      expect(CHOOSE_PLAN_HREF).toBe('/settings/organization/billing');
       expect(keep.className).toContain('focus-visible:ring-(--focus-ring-color)');
       expect(screen.queryByRole('button')).toBeNull();
     });

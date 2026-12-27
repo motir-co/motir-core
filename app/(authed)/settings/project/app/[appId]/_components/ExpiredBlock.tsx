@@ -6,8 +6,9 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { buttonVariants } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import type { ProjectAppSurfaceExpiredDto } from '@/lib/dto/projectAppSurface';
-import { EXPIRED_APP_CHOOSE_PLAN_PATH, expiredAppDuration } from '@/lib/hosting/expiredApp';
+import { expiredAppDuration } from '@/lib/hosting/expiredApp';
 import { ONBOARDING_ENTRY_PATH } from '@/lib/navigation/landing';
+import { CHOOSE_PLAN_HREF } from '@/lib/settings/choosePlanHref';
 
 // The app's own surface's EXPIRED BLOCK (Story MOTIR-13402 · MOTIR-13404, design
 // MOTIR-13403 §21.2): one card in the place of the App surface header, for an app Motir
@@ -54,7 +55,7 @@ export function ExpiredBlock({ expired }: { expired: ProjectAppSurfaceExpiredDto
             {shared('startAgain')}
           </Link>
           <Link
-            href={EXPIRED_APP_CHOOSE_PLAN_PATH}
+            href={CHOOSE_PLAN_HREF}
             className={buttonVariants({ variant: 'secondary', size: 'md' })}
           >
             {shared('choosePlan')}

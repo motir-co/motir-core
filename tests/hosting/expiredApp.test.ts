@@ -1,12 +1,8 @@
 // MOTIR-13404 — what Motir says about an app it took down at its expiry, as the expired page at
-// the app's address and the app's own surface both read it: the hours it was kept for, how that
-// time is worded, and where the plan action leads.
+// the app's address and the app's own surface both read it: the hours it was kept for and how
+// that time is worded.
 import { describe, expect, it } from 'vitest';
-import {
-  EXPIRED_APP_CHOOSE_PLAN_PATH,
-  expiredAppDuration,
-  expiredAppKeptForHours,
-} from '@/lib/hosting/expiredApp';
+import { expiredAppDuration, expiredAppKeptForHours } from '@/lib/hosting/expiredApp';
 
 const CLAIMED = new Date('2026-11-24T09:15:00.000Z');
 const HOUR = 3_600_000;
@@ -36,8 +32,4 @@ describe('how the kept-for time is said', () => {
   ] as const)('%i hours reads %j, never rounded up to a day', (hours, said) => {
     expect(expiredAppDuration(hours)).toEqual(said);
   });
-});
-
-it('sends Choose a plan to the plan and billing settings', () => {
-  expect(EXPIRED_APP_CHOOSE_PLAN_PATH).toBe('/settings/organization/billing');
 });

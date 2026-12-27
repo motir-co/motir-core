@@ -4,13 +4,14 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { buttonVariants } from '@/components/ui/Button';
 import type { PublicHostExpiredApplicationDto } from '@/lib/dto/publicAddresses';
-import { EXPIRED_APP_CHOOSE_PLAN_PATH, expiredAppDuration } from '@/lib/hosting/expiredApp';
+import { expiredAppDuration } from '@/lib/hosting/expiredApp';
 import { ONBOARDING_ENTRY_PATH } from '@/lib/navigation/landing';
 import { PublicAddressesUnavailableError } from '@/lib/publicAddresses/errors';
 import {
   PublicHostNotFoundError,
   publicAddressesService,
 } from '@/lib/services/publicAddressesService';
+import { CHOOSE_PLAN_HREF } from '@/lib/settings/choosePlanHref';
 import { cn } from '@/lib/utils/cn';
 import { AuthShell } from '../_components/AuthShell';
 
@@ -70,7 +71,7 @@ export default async function ExpiredAppPage({ searchParams }: { searchParams: S
           {t('startAgain')}
         </Link>
         <Link
-          href={EXPIRED_APP_CHOOSE_PLAN_PATH}
+          href={CHOOSE_PLAN_HREF}
           className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'w-full')}
         >
           {t('choosePlan')}

@@ -1,12 +1,10 @@
 // What Motir says about an app it took down at its expiry (Story MOTIR-8365, MOTIR-13402):
-// how long the app was kept for, how that time is worded, and where its plan action leads.
+// how long the app was kept for and how that time is worded. Where its plan action leads is
+// `CHOOSE_PLAN_HREF` (lib/settings/choosePlanHref.ts), the one destination for that action.
 // The expired page at the app's address and the app's own surface in project settings both
 // read these, so the two cannot say different things about one app.
 
 const HOUR_MS = 60 * 60 * 1000;
-
-/** Where an expired app's **Choose a plan** leads: Motir's plan and billing settings. */
-export const EXPIRED_APP_CHOOSE_PLAN_PATH = '/settings/organization/billing';
 
 /**
  * The whole hours an app was kept for: from the moment its build was claimed to the moment it

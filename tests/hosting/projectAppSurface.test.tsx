@@ -522,7 +522,7 @@ describe('the surface, drawn from the read', () => {
     const expiry = surface.getByTestId('app-surface-expiry');
     expect(expiry.textContent).toContain('Expires in 6 days 4 hr');
     const keep = within(expiry).getByRole('link', { name: 'Choose a plan to keep it' });
-    expect(keep.getAttribute('href')).toBe('/plans');
+    expect(keep.getAttribute('href')).toBe('/settings/organization/billing');
     expect(surface.queryByTestId('app-surface-starting')).toBeNull();
   });
 
