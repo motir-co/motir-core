@@ -312,6 +312,7 @@ describe('the conversation errors', () => {
     expect(DIRECT_CHANGE_CONVERSATION_STATUS).toEqual({
       direct_change_not_build_directly: 404,
       direct_change_first_build_pending: 409,
+      direct_change_app_expired: 409,
       direct_change_already_running: 409,
       direct_change_boundary_unreadable: 503,
       direct_change_turn_not_found: 404,

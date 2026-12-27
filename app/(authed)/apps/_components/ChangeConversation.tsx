@@ -8,6 +8,7 @@ import { ActionFailedAlert } from './ActionFailedAlert';
 import { ChangeComposer } from './ChangeComposer';
 import { ChangeConversationReadError } from './ChangeConversationReadError';
 import { ChangeConversationSkeleton } from './ChangeConversationSkeleton';
+import { ChangeExpiredNotice } from './ChangeExpiredNotice';
 import { ChangeRunStatus } from './ChangeRunStatus';
 import { ChangeThread } from './ChangeThread';
 import { useChangeConversation, type ChangeNotice } from './useChangeConversation';
@@ -51,6 +52,8 @@ export interface ChangeConversationProps {
   projectId: string;
   /** The page's server render of whether this person may deploy, which is who may ask. */
   canDeploy: boolean;
+  /** The page's server render of whether the app has expired. */
+  appExpired: boolean;
   /** The first build's record, which the app's own page is addressed by. */
   buildRecordId: string | null;
   /** The app's current change as the server rendered it; null when it has none. */
@@ -60,6 +63,7 @@ export interface ChangeConversationProps {
 export function ChangeConversation({
   projectId,
   canDeploy,
+  appExpired,
   buildRecordId,
   initialChangeRun,
 }: ChangeConversationProps) {
@@ -69,7 +73,8 @@ export function ChangeConversation({
   const conversation = useChangeConversation(projectId);
   const { status, turns, notice, sending, confirming, awaitingReply } = conversation;
   // The server's word wins either way: the page's render may be older than a role change.
-  const canAsk = canDeploy && conversation.canSend;
+  const expired = appExpired || conversation.appExpired;
+  const canAsk = canDeploy && conversation.canSend && !expired;
   const busy = sending || confirming;
 
   return (
@@ -111,6 +116,7 @@ export function ChangeConversation({
                 initial={initialChangeRun}
                 startedJobId={conversation.runningChange?.jobId ?? null}
                 canDeploy={canAsk}
+                appExpired={expired}
                 onStarted={conversation.reload}
                 onSettled={conversation.reload}
               />
@@ -119,12 +125,16 @@ export function ChangeConversation({
           {notice && canAsk ? (
             <ChangeNoticeLine notice={notice} onRetry={conversation.retry} />
           ) : null}
-          <ChangeComposer
-            canAsk={canAsk}
-            empty={turns.length === 0}
-            waiting={awaitingReply || sending}
-            onSend={conversation.send}
-          />
+          {expired ? (
+            <ChangeExpiredNotice />
+          ) : (
+            <ChangeComposer
+              canAsk={canAsk}
+              empty={turns.length === 0}
+              waiting={awaitingReply || sending}
+              onSend={conversation.send}
+            />
+          )}
         </>
       ) : null}
     </section>

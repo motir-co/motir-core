@@ -12,16 +12,19 @@ import { useDeployRetry } from './useDeployRetry';
 /**
  * The app is built and is not online: why, what still runs, and Try again for a person who
  * may deploy. Anyone else reads who can, in the control's place; the server is the guard.
+ * An app that has expired offers neither: nobody can put it online again.
  * `deploy` is null for a build that was never given one, which has no reason to state.
  */
 export function BuildDeployNotice({
   deploy,
   previousVersionRuns,
+  appExpired,
   canDeploy,
   onMoved,
 }: {
   deploy: BuildDeploy | null;
   previousVersionRuns: boolean;
+  appExpired: boolean;
   canDeploy: boolean;
   onMoved: () => void;
 }) {
@@ -41,7 +44,7 @@ export function BuildDeployNotice({
               </p>
             ) : null}
             {previousVersionRuns ? <p className="break-words">{t('previousVersion')}</p> : null}
-            {canDeploy ? (
+            {appExpired ? null : canDeploy ? (
               <Button size="sm" loading={busy} disabled={busy} onClick={press}>
                 {t('tryAgain')}
               </Button>

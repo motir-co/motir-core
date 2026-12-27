@@ -51,11 +51,13 @@ export type DirectDeployErrorCode =
   | 'direct_deploy_not_found'
   | 'direct_deploy_not_failed'
   | 'direct_deploy_not_going_online'
-  | 'direct_deploy_no_build_record';
+  | 'direct_deploy_no_build_record'
+  | 'direct_deploy_app_expired';
 
 /**
  * A deploy could not be recorded or moved: the bound workspace holds no such deploy, the
- * deploy is not in the state the move starts from, or the project was not built directly.
+ * deploy is not in the state the move starts from, the project was not built directly, or
+ * its app has expired.
  * `state` is the state the deploy was found in, null when no deploy was found.
  */
 export class DirectDeployTransitionError extends Error {
@@ -90,6 +92,7 @@ export class DirectChangeError extends Error {
 export type DirectChangeConversationErrorCode =
   | 'direct_change_not_build_directly'
   | 'direct_change_first_build_pending'
+  | 'direct_change_app_expired'
   | 'direct_change_already_running'
   | 'direct_change_boundary_unreadable'
   | 'direct_change_turn_not_found'
@@ -101,6 +104,7 @@ export const DIRECT_CHANGE_CONVERSATION_STATUS: Record<DirectChangeConversationE
   {
     direct_change_not_build_directly: 404,
     direct_change_first_build_pending: 409,
+    direct_change_app_expired: 409,
     direct_change_already_running: 409,
     direct_change_boundary_unreadable: 503,
     direct_change_turn_not_found: 404,
@@ -137,6 +141,7 @@ export class DirectChangeCreditRefusedError extends Error {
 export type DirectChangeConfirmRefusalCode =
   | 'change_not_build_directly'
   | 'change_first_build_not_succeeded'
+  | 'change_app_expired'
   | 'change_summary_not_current'
   | 'change_already_running'
   | 'no_credit'
@@ -149,6 +154,7 @@ export type DirectChangeConfirmRefusalCode =
 export const DIRECT_CHANGE_CONFIRM_STATUS: Record<DirectChangeConfirmRefusalCode, number> = {
   change_not_build_directly: 409,
   change_first_build_not_succeeded: 409,
+  change_app_expired: 409,
   change_summary_not_current: 409,
   change_already_running: 409,
   no_credit: 402,

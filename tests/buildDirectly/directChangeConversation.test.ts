@@ -46,6 +46,7 @@ import { makeWorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { seedBuildProject, seedJob, writeLaunch, type BuildOwner } from './buildProgressFixtures';
+import { TAKEN_DOWN } from './changeStartFixtures';
 
 const CONTRACT = [
   '## Allowed',
@@ -273,6 +274,35 @@ describe('sending a turn', () => {
     expect(await adminDb.directChangeThread.count()).toBe(0);
     expect(submit).not.toHaveBeenCalled();
   });
+
+  it.each(TAKEN_DOWN)(
+    'refuses an app that %s before any AI call, and its thread can still be read',
+    async (_name, data) => {
+      await build();
+      const { turn, jobId } = await send({ text: 'Add a due date.' });
+      job.mockResolvedValue(jobView('succeeded', { kind: 'change_summary', summary: 'A date.' }));
+      const landed = await settle(jobId);
+      expect(landed).toMatchObject({ canSend: true, appExpired: false });
+      expect(landed.confirmableSummaryTurnId).not.toBeNull();
+      submit.mockClear();
+      vi.mocked(billingService.getAiAccessForContext).mockClear();
+
+      await adminDb.buildRecord.updateMany({ data });
+      for (const input of [{ text: 'And a fee.' }, { turnId: turn.id }]) {
+        await expect(send(input)).rejects.toMatchObject({ code: 'direct_change_app_expired' });
+      }
+      expect(submit).not.toHaveBeenCalled();
+      expect(billingService.getAiAccessForContext).not.toHaveBeenCalled();
+      expect(await changes()).toEqual([]);
+      const view = await read();
+      expect(view).toMatchObject({
+        canSend: false,
+        appExpired: true,
+        confirmableSummaryTurnId: null,
+      });
+      expect(view.thread.turns).toHaveLength(2);
+    },
+  );
 
   it.each(['queued', 'running'] as const)(
     'refuses while a change is %s, naming it, and sends again once it has ended',
@@ -586,6 +616,7 @@ describe('reading the thread', () => {
       thread: { id: null, turns: [] },
       runningChange: null,
       canSend: true,
+      appExpired: false,
       confirmableSummaryTurnId: null,
     });
     await build();

@@ -109,22 +109,24 @@ const thread = (
   thread: { id: turns.length ? 'thread-1' : null, turns },
   runningChange: null,
   canSend: true,
+  appExpired: false,
   confirmableSummaryTurnId: null,
   ...over,
 });
 
-const mount = (canDeploy = true) =>
+const mount = (canDeploy = true, appExpired = false) =>
   renderWithIntl(
     <ChangeConversation
       projectId="proj 1"
       canDeploy={canDeploy}
+      appExpired={appExpired}
       buildRecordId="build-1"
       initialChangeRun={null}
     />,
   );
 /** Mount and answer the thread read. */
-async function open(view: DirectChangeThreadReadDto, canDeploy = true) {
-  const utils = mount(canDeploy);
+async function open(view: DirectChangeThreadReadDto, canDeploy = true, appExpired = false) {
+  const utils = mount(canDeploy, appExpired);
   await calls[0]!.answer(view);
   return utils;
 }
@@ -654,6 +656,52 @@ describe('a person who may not ask', () => {
   });
 });
 
+describe('an app that has expired', () => {
+  const expectClosed = (text: string) => {
+    const notice = screen.getByTestId('change-app-expired');
+    expect(notice.textContent).toContain(en.expiredApp.heading);
+    expect(notice.textContent).toContain(en.settings.appSurface.expired.noWayBack);
+    expect(screen.queryByTestId('change-read-only')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    // The thread stays readable.
+    expect(screen.getByText(text)).toBeTruthy();
+  };
+
+  it.each([
+    ['the page’s own render', false, true],
+    ['the thread read', true, false],
+  ])('keeps the thread and offers nothing, by %s', async (_name, byRead, byPage) => {
+    const stated = summary();
+    await open(
+      thread([person('Add a due date.'), stated], {
+        appExpired: byRead,
+        confirmableSummaryTurnId: stated.id,
+      }),
+      true,
+      byPage,
+    );
+    expectClosed(stated.text);
+  });
+
+  it.each([
+    ['send', 'direct_change_app_expired'],
+    ['confirm', 'change_app_expired'],
+  ])('closes the conversation when a %s finds it expired', async (action, code) => {
+    const stated = summary();
+    await open(
+      thread([person('Add a due date.'), stated], { confirmableSummaryTurnId: stated.id }),
+    );
+    if (action === 'send') type('And a fee.');
+    await press(
+      action === 'send' ? sendButton() : screen.getByRole('button', { name: copy.summary.confirm }),
+    );
+    await calls[1]!.refuse(409, { code });
+    expectClosed(stated.text);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('the catalogue and the boundary', () => {
   it('renders in Chinese from the zh catalogue', async () => {
     const stated = summary('为每张发票添加到期日。');
@@ -661,6 +709,7 @@ describe('the catalogue and the boundary', () => {
       <ChangeConversation
         projectId="p"
         canDeploy
+        appExpired={false}
         buildRecordId="build-1"
         initialChangeRun={null}
       />,

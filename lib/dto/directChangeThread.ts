@@ -50,14 +50,17 @@ export interface DirectChangeRunningDto {
   changeText: string;
 }
 
-/** The thread read: the turns, the running change, and whether the caller may send. */
+/** The thread read: the turns, the running change, and what the caller may ask for. */
 export interface DirectChangeThreadReadDto {
   thread: DirectChangeThreadDto;
   runningChange: DirectChangeRunningDto | null;
+  /** The caller holds `app:deploy` and the app can still be changed. */
   canSend: boolean;
+  /** The app expired, or is being taken down: the thread can be read and nothing asked. */
+  appExpired: boolean;
   /**
    * The latest turn's id when it is a change summary the caller may confirm now: they
-   * hold `app:deploy`, no change is running, and its change has not already been
+   * hold `app:deploy`, the app has not expired, no change is running, and its change has not already been
    * written. Null otherwise. The Confirm-and-write control is drawn from this alone.
    */
   confirmableSummaryTurnId: string | null;

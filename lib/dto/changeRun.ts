@@ -53,9 +53,9 @@ export interface ChangeRunReadingDto {
   deploy: ChangeDeployReading | null;
   /** The figure the job's own change record holds; null while it holds none. */
   creditsSpent: number | null;
-  /** The deploy failed and the reader may retry it. */
+  /** The deploy failed and the reader may retry it; false once the app has expired. */
   canRetryDeploy: boolean;
-  /** The change job failed and the reader may ask for the change again. */
+  /** The change job failed and the reader may ask for the change again; false once the app has expired. */
   canRetryChange: boolean;
 }
 

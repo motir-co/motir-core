@@ -76,7 +76,9 @@ describe('a change that leaves the schema alone', () => {
         (reply.entities[0]!.fields as unknown[]).pop();
       }),
     );
-    expect(out.schemaWrites).toEqual([]);
+    // The mark that the field left is the one thing written, and it runs no migration.
+    expect(out.schemaWrites.map((write) => write.path)).toEqual([DOMAIN_SCHEMA_PATH]);
+    expect(out.schemaWrites[0]!.content).toContain('  notes String? @map("notes")');
   });
 });
 

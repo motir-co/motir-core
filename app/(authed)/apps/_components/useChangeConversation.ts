@@ -42,7 +42,7 @@ export interface ChangeNotice {
   retry: Retry | null;
 }
 
-type Problem = ChangeRefusal | 'read_only' | 'moved' | 'failed';
+type Problem = ChangeRefusal | 'read_only' | 'expired' | 'moved' | 'failed';
 
 interface RefusalBody {
   code?: string;
@@ -64,6 +64,7 @@ function problemOf(status: number, code: string | undefined): Problem {
   if (code === 'direct_change_already_running' || code === 'change_already_running') {
     return 'running';
   }
+  if (code === 'direct_change_app_expired' || code === 'change_app_expired') return 'expired';
   if (code === 'change_summary_not_current') return 'moved';
   return 'failed';
 }
@@ -104,6 +105,8 @@ export interface ChangeConversationState {
   runningChange: DirectChangeThreadReadDto['runningChange'];
   /** The server's word on whether this person may send; false until it is read. */
   canSend: boolean;
+  /** The app expired, or is being taken down: nothing can be asked of it. */
+  appExpired: boolean;
   confirmableSummaryTurnId: string | null;
   /** The newest turn is the person's and Motir's reply has not landed. */
   awaitingReply: boolean;
@@ -186,6 +189,12 @@ export function useChangeConversation(projectId: string): ChangeConversationStat
       const running = error instanceof ChangeCallError ? error.body.runningChange : undefined;
       if (problem === 'read_only') {
         setView((v) => (v ? { ...v, canSend: false, confirmableSummaryTurnId: null } : v));
+        return;
+      }
+      if (problem === 'expired') {
+        setView((v) =>
+          v ? { ...v, canSend: false, appExpired: true, confirmableSummaryTurnId: null } : v,
+        );
         return;
       }
       if (problem === 'moved') {
@@ -371,6 +380,7 @@ export function useChangeConversation(projectId: string): ChangeConversationStat
     turns,
     runningChange: view?.runningChange ?? null,
     canSend,
+    appExpired: view?.appExpired ?? false,
     confirmableSummaryTurnId: view?.confirmableSummaryTurnId ?? null,
     awaitingReply,
     sending: acting === 'send',

@@ -29,7 +29,7 @@ export interface RenderChangeInput {
 }
 
 export interface RenderedChange {
-  /** The schema and its one new migration; empty when the change leaves the schema alone. */
+  /** The schema and its new migration, as `renderSchemaChange` answered them. */
   schemaWrites: FileWrite[];
   /** The screen files the model wrote. */
   screenWrites: FileWrite[];

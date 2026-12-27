@@ -53,6 +53,12 @@ export async function buildApp(
   return { ...owner, repositoryId: launch.repositoryId, firstBuildJobId: launch.jobId };
 }
 
+/** The two moments from which an app is gone: its release began, and it was taken down. */
+export const TAKEN_DOWN = [
+  ['is being taken down', { releaseStartedAt: new Date() }],
+  ['has expired', { releaseStartedAt: new Date(), expiredAt: new Date() }],
+] as const;
+
 /** Append turns to the app's one thread, opening it when it has none. Answers the turn ids. */
 export async function writeTurns(
   app: BuiltApp,

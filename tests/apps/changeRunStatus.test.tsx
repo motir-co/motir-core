@@ -125,6 +125,7 @@ const show = (
         initial={initial}
         startedJobId={null}
         canDeploy
+        appExpired={false}
         onStarted={onStarted}
         onSettled={onSettled}
         {...over}
@@ -441,6 +442,20 @@ describe('a failed change', () => {
     expect(calls[1]).toMatchObject({ url: '/api/apps/change/retry', method: 'POST' });
   });
 
+  it('offers nothing and names nobody once the app has expired', () => {
+    show(deployFailedReading({ canRetryDeploy: true }), { appExpired: true, canDeploy: false });
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(turn().querySelector('[data-who-can]')).toBeNull();
+  });
+
+  it('has the conversation read again when the retry finds the app expired', async () => {
+    show(jobFailedReading(2, { canRetryChange: true }));
+    fireEvent.click(retryButton()!);
+    await calls[0]!.refuse(409, { code: 'change_app_expired' });
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(copy.actionFailed)).toBeNull();
+  });
+
   it('puts the change’s own deploy online again, then reads where the run is', async () => {
     stubs.retryDeploy.mockResolvedValue({ ok: true });
     show(deployFailedReading({ canRetryDeploy: true }));
@@ -619,6 +634,7 @@ describe('the poll', () => {
           initial={changeReading(1)}
           startedJobId="change-job-2"
           canDeploy
+          appExpired={false}
           onStarted={onStarted}
           onSettled={onSettled}
         />
@@ -638,6 +654,7 @@ describe('the poll', () => {
           initial={liveReading({ jobId: 'change-job-3' })}
           startedJobId="change-job-2"
           canDeploy
+          appExpired={false}
           onStarted={onStarted}
           onSettled={onSettled}
         />
@@ -684,6 +701,7 @@ describe('on the build page', () => {
   const page = (initialChangeRun: ChangeRunReadingDto | null) =>
     renderWithIntl(
       <BuildProgressView
+        appExpired={false}
         projectId="project-1"
         buildRecordId="build-1"
         jobId="job-1"
@@ -702,6 +720,7 @@ describe('on the build page', () => {
     thread: { id: null, turns: [] },
     runningChange: null,
     canSend: true,
+    appExpired: false,
     confirmableSummaryTurnId: null,
   };
   const frame = () => document.querySelector('iframe');

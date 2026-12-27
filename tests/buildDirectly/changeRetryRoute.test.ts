@@ -51,7 +51,14 @@ import { installServiceSpies, resetSeams, seen } from '../generationJob/jobFixtu
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { seedBuildProject, type BuildOwner } from './buildProgressFixtures';
-import { addMember, buildApp, countWrites, seedChange, type BuiltApp } from './changeStartFixtures';
+import {
+  addMember,
+  buildApp,
+  countWrites,
+  seedChange,
+  TAKEN_DOWN,
+  type BuiltApp,
+} from './changeStartFixtures';
 
 const access = { applicable: true, balance: 10, hasPaidAiPlan: true };
 const savedKey = process.env[ENVIRONMENT_CONFIG_KEY_ENV];
@@ -93,6 +100,19 @@ afterAll(async () => {
 });
 
 describe('the retry of a failed change', () => {
+  it.each(TAKEN_DOWN)('refuses an app that %s, before the credit read', async (_name, data) => {
+    app = await buildApp(owner);
+    const failed = await seedChange(app, 'failed', 'Add a fee to every invoice.');
+    await adminDb.buildRecord.updateMany({ data });
+    const before = await countWrites();
+    const res = await retry({ changeJobId: failed.jobId });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'change_app_expired' });
+    expect(await countWrites()).toEqual(before);
+    expect(billingService.getAiAccessForContext).not.toHaveBeenCalled();
+    expect(seen.boots).toHaveLength(0);
+  });
+
   it('writes a NEW record with the failed change’s text and starts ONE new job', async () => {
     app = await buildApp(owner);
     const failed = await seedChange(app, 'failed', 'Add a fee to every invoice.');

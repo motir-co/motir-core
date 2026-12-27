@@ -71,6 +71,7 @@ const build = {
   choiceId: 'choice-1',
   repositoryId: 'repository-1',
   expiredAt: null as Date | null,
+  releaseStartedAt: null,
   generationJobId: 'job-1',
   outcome: 'launched',
   failureMessage: null,

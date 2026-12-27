@@ -5,6 +5,7 @@ import type { ChangeRunEventDto, ChangeRunReadingDto, JobRunReadingDto } from '@
 import type { GenerationStageEventDto } from '@/lib/dto/hostedGeneration';
 import { currentStageOf, deriveChangeRunState, failingStageOf } from '@/lib/hosting/changeRunState';
 import { isChangeStage } from '@/lib/hosting/changeStageEvents';
+import { isAppTakenDown } from '@/lib/hosting/expiredApp';
 import { isGenerationStage } from '@/lib/hosting/generationStageEvents';
 import { toBuildRecordDTO } from '@/lib/mappers/buildRecordMappers';
 import { buildRecordRepository } from '@/lib/repositories/buildRecordRepository';
@@ -130,6 +131,12 @@ async function listChangeEvents(
   return events;
 }
 
+/** The project's app expired or is being taken down, so nothing of it can be tried again. */
+async function appTakenDown(projectId: string, tx: Prisma.TransactionClient): Promise<boolean> {
+  const record = await buildRecordRepository.findByProjectId(projectId, tx);
+  return record !== null && isAppTakenDown(record);
+}
+
 /**
  * The reading of a change-mode job the caller's project owns. The deploy record is the
  * one of the change's own commit, never the project's newest; the credits figure is the
@@ -154,6 +161,11 @@ async function changeRunReading(
   );
   const canDeploy = await projectAccessService.canActorDeployApp(scope.workspaceId, scope, tx);
   const deployState = deploy?.state ?? null;
+  // The record is read only where there is something failed to retry.
+  const canRetry =
+    canDeploy &&
+    (job.status === 'failed' || deployState === 'failed') &&
+    !(await appTakenDown(job.projectId, tx));
   return {
     mode: 'change',
     jobId: job.id,
@@ -178,9 +190,8 @@ async function changeRunReading(
       ? { id: deploy.id, state: deploy.state, failureReason: deploy.failureCode }
       : null,
     creditsSpent: change?.creditsSpent ?? null,
-    // A retry is offered only where there is something failed to retry.
-    canRetryDeploy: canDeploy && deployState === 'failed',
-    canRetryChange: canDeploy && job.status === 'failed',
+    canRetryDeploy: canRetry && deployState === 'failed',
+    canRetryChange: canRetry && job.status === 'failed',
   };
 }
 

@@ -64,6 +64,22 @@ describe('designChange', () => {
     );
   });
 
+  it('names a field an earlier change removed, so an unrelated change does not list it', () => {
+    const removed = renderSchemaChange(
+      reconciled((reply) => void (reply.entities[0]!.fields as unknown[]).pop()),
+      builtCurrent,
+      CHANGED_AT,
+    );
+    const said = 'Fields that are no longer part of the app.';
+    const later = composeChangeDesignMessage(input({ currentSchema: removed.schema }));
+    expect(later).toContain(said);
+    expect(later).toContain(
+      JSON.stringify([{ entity: 'Equipment Item', field: 'notes' }], null, 2),
+    );
+    const never = composeChangeDesignMessage(input());
+    expect(never.slice(never.indexOf(said)).split('\n')[1]).toBe('[]');
+  });
+
   it('returns no_credit as the gateway reported it', async () => {
     expect(await designChange(input({ modelCall: noCredit() }))).toEqual({
       outcome: 'no_credit',

@@ -17,6 +17,11 @@
 // asked, and `plan` and `schema` of the answer say how it really is: they, not the
 // reconciled plan, are what the code of the change is written against.
 //
+// ⚠️ A FIELD THE APP NO LONGER HAS IS MARKED IN THE SCHEMA. Its column stays and looks like
+// any optional field, and the stored manifest holds no fields, so the line above it is the
+// only record that it left. Every later change reads the mark; the mark goes when a change
+// asks for the field back.
+//
 // The blocks it edits were all written by the first build's renderer or by this one —
 // the model may not write a schema path — so their lines have one known shape. The model
 // blocks and the table SQL come from the first build's own helpers.
@@ -49,7 +54,10 @@ export interface LooseField {
 }
 
 export interface SchemaChange {
-  /** The schema and its one new migration; empty when the change leaves the schema alone. */
+  /**
+   * The schema and its one new migration. The schema alone when only a mark changed, and
+   * empty when the change leaves the schema alone.
+   */
   writes: FileWrite[];
   /** The schema's text after the change. */
   schema: string;
@@ -105,6 +113,42 @@ function declaredNames(block: Block): Set<string> {
   return new Set(names.filter((name) => name !== undefined));
 }
 
+/** The line above a column the app no longer uses. */
+export const RETIRED_MARK =
+  '  /// Retired: no longer a field of the app. The column only keeps its old values.';
+
+/** Where the line that declares `scalar` is, or -1. */
+const columnAt = (block: Block, scalar: string): number =>
+  block.lines.findIndex((line) => STORED_COLUMN.exec(line)?.[1] === scalar);
+
+/** Put the retired mark above a column, or take it away. Answers whether the block changed. */
+function markRetired(block: Block, scalar: string, retired: boolean): boolean {
+  const at = columnAt(block, scalar);
+  const marked = block.lines[at - 1] === RETIRED_MARK;
+  if (at === -1 || marked === retired) return false;
+  if (retired) block.lines.splice(at, 0, RETIRED_MARK);
+  else block.lines.splice(at - 1, 1);
+  return true;
+}
+
+/**
+ * The fields earlier changes took out of the app, by the name each entity has now. A
+ * relation is named as the plan names one, not by the column under it.
+ */
+export function retiredFields(
+  schema: string,
+  entities: readonly { id: string; name: string }[],
+): LooseField[] {
+  const { blocks } = readBlocks(schema);
+  return entities.flatMap((entity) => {
+    const block = blockOf(entity.id, blocks);
+    if (!block) return [];
+    return storedFields(block)
+      .filter((field) => block.lines[columnAt(block, field.scalar) - 1] === RETIRED_MARK)
+      .map((field) => ({ entity: entity.name, field: field.relationField ?? field.scalar }));
+  });
+}
+
 /** A field a block holds, as the generated lines spell it. */
 interface StoredField {
   scalar: string;
@@ -113,22 +157,24 @@ interface StoredField {
   required: boolean;
   /** The model a relation's column points at. */
   target?: string;
+  /** The name that relation is declared under. */
+  relationField?: string;
 }
 
 const STORED_COLUMN = /^\s+(\w+)\s+(\w+)(\?)?\s+@map\("([^"]+)"\)/;
-const STORED_RELATION = /^\s+\w+\s+(\w+)\??\s+@relation\([^)]*fields: \[(\w+)\]/;
+const STORED_RELATION = /^\s+(\w+)\s+(\w+)\??\s+@relation\([^)]*fields: \[(\w+)\]/;
 
 /** The domain fields of a block. The owner, the id and the timestamps are never one. */
 function storedFields(block: Block): StoredField[] {
-  const targets = new Map<string, string>();
+  const relations = new Map<string, Pick<StoredField, 'target' | 'relationField'>>();
   for (const line of block.lines) {
-    const [, target, scalar] = STORED_RELATION.exec(line) ?? [];
-    if (target && scalar) targets.set(scalar, target);
+    const [, relationField, target, scalar] = STORED_RELATION.exec(line) ?? [];
+    if (target && scalar) relations.set(scalar, { target, relationField });
   }
   return block.lines.flatMap((line) => {
     const [, scalar, prismaType, optional, column] = STORED_COLUMN.exec(line) ?? [];
     if (!scalar || !prismaType || !column || scalar === 'userId') return [];
-    return [{ scalar, column, prismaType, required: !optional, target: targets.get(scalar) }];
+    return [{ scalar, column, prismaType, required: !optional, ...relations.get(scalar) }];
   });
 }
 
@@ -159,6 +205,8 @@ function detachRemoved(block: Block, removed: ReadonlySet<string>): string[] {
     if (scalar !== undefined) scalars.add(scalar);
     return false;
   });
+  // A mark goes with the column it stands above.
+  for (const scalar of scalars) markRetired(block, scalar, false);
   block.lines = block.lines.filter((line) => {
     const name = /^\s+(\w+)\s+\S+/.exec(line)?.[1];
     if (name !== undefined && scalars.has(name) && !line.trimStart().startsWith('@@')) {
@@ -247,15 +295,17 @@ function changeStoredFields(
   entry: KeptModel,
   models: readonly Model[],
   blocks: readonly Block[],
-): { sql: string[]; retired: LooseField[]; relaxed: LooseField[] } {
+): { sql: string[]; marked: boolean; retired: LooseField[]; relaxed: LooseField[] } {
   const entity = entry.model.entity.name;
   const sql: string[] = [];
   const retired: LooseField[] = [];
   const relaxed: LooseField[] = [];
+  let marked = false;
   for (const field of entry.stored) {
     const wanted = entry.model.fields.find((candidate) => candidate.scalar === field.scalar);
     if (wanted) sql.push(...convert(entry, field, wanted, models));
     else retired.push({ entity, field: field.scalar });
+    if (markRetired(entry.block, field.scalar, !wanted)) marked = true;
     if (field.required && !wanted?.required) {
       sql.push(...relax(entry, field, blocks));
       if (wanted) relaxed.push({ entity, field: field.scalar });
@@ -263,7 +313,7 @@ function changeStoredFields(
     // The code is written against what the column really allows.
     if (wanted) wanted.required = field.required;
   }
-  return { sql, retired, relaxed };
+  return { sql, marked, retired, relaxed };
 }
 
 // ── The diff ────────────────────────────────────────────────────────────────
@@ -408,7 +458,9 @@ export function renderSchemaChange(
     retired: changed.flatMap((entry) => entry.retired),
     relaxed: changed.flatMap((entry) => entry.relaxed),
   };
-  if (statements.length === 0) return { ...answer, writes: [], schema: current.domainSchema };
+  const marked = changed.some((entry) => entry.marked);
+  if (statements.length === 0 && !marked)
+    return { ...answer, writes: [], schema: current.domainSchema };
   const body = [
     ...standing.map(renderBlock),
     ...newModels.map((model) => renderModel(model, models)),
@@ -419,10 +471,15 @@ export function renderSchemaChange(
     schema,
     writes: [
       { path: DOMAIN_SCHEMA_PATH, content: schema },
-      {
-        path: `${migrationDirectory(current, now, CHANGE_MIGRATION_NAME)}/migration.sql`,
-        content: `${statements.join('\n\n')}\n`,
-      },
+      // A mark is a comment: the database has nothing to run for it.
+      ...(statements.length === 0
+        ? []
+        : [
+            {
+              path: `${migrationDirectory(current, now, CHANGE_MIGRATION_NAME)}/migration.sql`,
+              content: `${statements.join('\n\n')}\n`,
+            },
+          ]),
     ],
   };
 }

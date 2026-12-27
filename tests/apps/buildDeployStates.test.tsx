@@ -39,6 +39,7 @@ const failed = deployed('failed', { failureReason: 'release_failed' });
 
 const view = (over: Partial<BuildProgressViewProps>) => (
   <BuildProgressView
+    appExpired={false}
     projectId="project-1"
     initialChangeRun={null}
     buildRecordId="build-1"
@@ -146,6 +147,13 @@ describe('what each deploy state shows', () => {
       expect(openApp()).toBeNull();
     },
   );
+
+  it('failed, and the app has expired since: no way to try again, and nobody named who could', () => {
+    show({ deploy: { ...deployed('failed') }, running: RUNNING, appExpired: true });
+    expect(retry()).toBeNull();
+    expect(screen.queryByText(copy.whoCan)).toBeNull();
+    expect(screen.queryByText(copy.previousVersion)).toBeNull();
+  });
 
   it('failed over a running app says the previous version still runs, and shows it', () => {
     show({ deploy: failed, running: RUNNING });

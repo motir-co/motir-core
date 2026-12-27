@@ -24,6 +24,7 @@ import { makeWorkItemFixture, type WorkItemFixture } from '../fixtures/workItemF
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { countRows, seedEvents, seedJob, seedRepository } from './buildProgressFixtures';
+import { TAKEN_DOWN } from './changeStartFixtures';
 
 const NOW = Date.parse('2026-12-27T12:00:00.000Z');
 const WAIT = BUILD_STALLED_AFTER_MS;
@@ -495,6 +496,19 @@ describe('the change run read', () => {
     await recordFor(current);
     expect((await read(older))!.creditsSpent).toBe(12);
     expect((await read(current))!.creditsSpent).toBeNull();
+  });
+
+  it.each(TAKEN_DOWN)('offers neither retry once the app %s', async (_name, data) => {
+    const failedJob = await changeJob({ status: 'failed', endedAt: new Date() });
+    await recordFor(failedJob);
+    const commitSha = 'c'.repeat(40);
+    const failedDeploy = await changeJob({ status: 'succeeded', endedAt: new Date(), commitSha });
+    await seedDeploy(commitSha, 'failed', { failureCode: 'image_build_failed' });
+    expect(await read(failedJob)).toMatchObject({ canRetryChange: true });
+    expect(await read(failedDeploy)).toMatchObject({ canRetryDeploy: true });
+    await adminDb.buildRecord.updateMany({ data });
+    expect(await read(failedJob)).toMatchObject({ state: 'failed', canRetryChange: false });
+    expect(await read(failedDeploy)).toMatchObject({ state: 'failed', canRetryDeploy: false });
   });
 
   it('offers neither retry to a reader without the deploy permission', async () => {

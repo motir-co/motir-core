@@ -5,6 +5,7 @@ import { hostedApplicationService } from '@/lib/services/hostedApplicationServic
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { projectsService } from '@/lib/services/projectsService';
+import { isAppTakenDown } from '@/lib/hosting/expiredApp';
 import type { WorkspaceContext } from '@/lib/workspaces/context';
 import { AppsReadError } from './AppsReadError';
 import type { BuildDeploy, RunningApp } from './buildPhase';
@@ -85,6 +86,7 @@ export async function ProjectBuild({
       failureMessage={build?.failureMessage ?? null}
       initialReading={reading}
       initialChangeRun={changeRun}
+      appExpired={build !== null && isAppTakenDown(build)}
       {...rest}
     />
   );

@@ -47,6 +47,8 @@ export interface BuildProgressViewProps {
   deploy: BuildDeploy | null;
   /** The version of the app that is running now; null when none is. */
   running: RunningApp | null;
+  /** The app expired, or is being taken down: it can be read about and nothing asked of it. */
+  appExpired: boolean;
   /** The reader may put this app online. */
   canDeploy: boolean;
   /** The reader may create a project, which is what both ways on from a stop do. */
@@ -72,6 +74,7 @@ export function BuildProgressView({
   idea,
   deploy,
   running,
+  appExpired,
   canDeploy,
   canCreateProject,
 }: BuildProgressViewProps) {
@@ -110,7 +113,8 @@ export function BuildProgressView({
         ) : undeployed ? (
           <BuildDeployNotice
             deploy={deploy}
-            previousVersionRuns={live !== null}
+            previousVersionRuns={live !== null && !appExpired}
+            appExpired={appExpired}
             canDeploy={canDeploy}
             onMoved={() => headingRef.current?.focus()}
           />
@@ -131,6 +135,7 @@ export function BuildProgressView({
             <ChangeConversation
               projectId={projectId}
               canDeploy={canDeploy}
+              appExpired={appExpired}
               buildRecordId={buildRecordId}
               initialChangeRun={initialChangeRun}
             />

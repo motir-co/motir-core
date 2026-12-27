@@ -33,7 +33,11 @@ const RETRY_ROUTE = '/api/apps/change/retry';
 type RetryProblem = 'read_only' | 'no_credit' | 'budget' | 'failed';
 
 /** Ask for a failed change again. One press at a time; the server decides who may. */
-function useChangeRetry(projectId: string, onStarted: (jobId: string) => void) {
+function useChangeRetry(
+  projectId: string,
+  onStarted: (jobId: string) => void,
+  onExpired: () => void,
+) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<RetryProblem | null>(null);
 
@@ -50,6 +54,8 @@ function useChangeRetry(projectId: string, onStarted: (jobId: string) => void) {
       .then(async (res) => {
         const body = (await res.json().catch(() => ({}))) as { jobId?: string; code?: string };
         if (res.ok && body.jobId) return onStarted(body.jobId);
+        // The conversation reads itself again and says so in the composer's place.
+        if (body.code === 'change_app_expired') return onExpired();
         if (res.status === 403) return setProblem('read_only');
         if (res.status === 402) {
           return setProblem(body.code === 'budget_exhausted' ? 'budget' : 'no_credit');
@@ -81,22 +87,27 @@ function FailedRun({
   reading,
   stage,
   canDeploy,
+  appExpired,
   onStarted,
+  onExpired,
   onMoved,
 }: {
   projectId: string;
   reading: ChangeRunReadingDto;
   stage: string;
   canDeploy: boolean;
+  appExpired: boolean;
   onStarted: (jobId: string) => void;
+  onExpired: () => void;
   onMoved: () => void;
 }) {
   const t = useTranslations('apps.change');
   const td = useTranslations('apps.deploy');
-  const change = useChangeRetry(projectId, onStarted);
+  const change = useChangeRetry(projectId, onStarted, onExpired);
   const deploy = useDeployRetry(reading.deploy?.id ?? null, onMoved);
   const viaDeploy = reading.canRetryDeploy;
-  const offered = viaDeploy || reading.canRetryChange;
+  // An app that has expired cannot be tried again by anyone, so neither line is drawn.
+  const offered = !appExpired && (viaDeploy || reading.canRetryChange);
   const refused = viaDeploy ? deploy.problem === 'refused' : change.problem === 'read_only';
   const busy = viaDeploy ? deploy.busy : change.busy;
   const press = () => (viaDeploy ? deploy.press() : change.press(reading.jobId));
@@ -112,7 +123,7 @@ function FailedRun({
             ? t('run.previousVersion')
             : t('run.failedBody', { credits: reading.creditsSpent })}
         </p>
-        {refused || (!offered && !canDeploy) ? (
+        {appExpired ? null : refused || (!offered && !canDeploy) ? (
           <WhoCanLine />
         ) : offered ? (
           <Button size="sm" loading={busy} disabled={busy} onClick={press}>
@@ -206,6 +217,8 @@ export interface ChangeRunStatusProps {
   /** The job of a change this browser saw start after that render; null when none. */
   startedJobId: string | null;
   canDeploy: boolean;
+  /** The app expired, so a run that failed offers nothing. */
+  appExpired: boolean;
   /** A retry started a new change, so the conversation's own read is out of date. */
   onStarted: () => void;
   /** A run this page followed ended, so what the conversation may confirm can have changed. */
@@ -218,6 +231,7 @@ export function ChangeRunStatus({
   initial,
   startedJobId,
   canDeploy,
+  appExpired,
   onStarted,
   onSettled,
 }: ChangeRunStatusProps) {
@@ -302,6 +316,8 @@ export function ChangeRunStatus({
             reading={reading}
             stage={stageName(phase.failingStage)}
             canDeploy={canDeploy}
+            appExpired={appExpired}
+            onExpired={onSettled}
             onStarted={(jobId) => {
               run.follow(jobId);
               onStarted();

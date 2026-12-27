@@ -2,8 +2,12 @@
 // column that stays may refuse a row the changed app writes.
 import { describe, expect, it } from 'vitest';
 import { reconciled } from './fixtures/builtApp.js';
-import { builtCurrent, CHANGED_AT } from './fixtures/builtApp.js';
-import { renderSchemaChange } from '../../../src/generation/change/changeSchema.js';
+import { builtCurrent, builtManifest, CHANGED_AT } from './fixtures/builtApp.js';
+import {
+  RETIRED_MARK,
+  renderSchemaChange,
+  retiredFields,
+} from '../../../src/generation/change/changeSchema.js';
 import type { CurrentFiles } from '../../../src/generation/write/domainPlanFiles.js';
 
 type Field = { name: string; kind: string; required: boolean; relation?: string };
@@ -32,10 +36,12 @@ describe('a field the change takes away', () => {
     expect(out.relaxed).toEqual([]);
   });
 
-  it('leaves an optional column as it is, and still names it as no longer part of the app', () => {
+  it('leaves an optional column as it is, marks it, and writes no migration for a mark', () => {
     const out = change((reply) => void fieldsOf(reply, ITEM).pop());
-    expect(out.writes).toEqual([]);
-    expect(out.schema).toBe(builtCurrent.domainSchema);
+    expect(out.schema).toBe(
+      builtCurrent.domainSchema.replace('  notes String?', `${RETIRED_MARK}\n  notes String?`),
+    );
+    expect(out.writes).toEqual([{ path: 'prisma/schema/domain.prisma', content: out.schema }]);
     expect(out.retired).toEqual([{ entity: 'Equipment Item', field: 'notes' }]);
   });
 
@@ -69,10 +75,64 @@ describe('a field the change takes away', () => {
   it('takes the column up again when a later change asks for the field back', () => {
     const removed = change((reply) => void fieldsOf(reply, ITEM).shift());
     const back = change(() => undefined, after(removed));
-    expect(back.writes).toEqual([]);
+    expect(back.writes).toHaveLength(1);
+    expect(back.schema).not.toContain(RETIRED_MARK);
     expect(back.retired).toEqual([]);
     // Rows without a value may exist by now, so the field is not required again.
     expect(back.plan.entities[ITEM]!.fields[0]).toMatchObject({ name: 'name', required: false });
+  });
+});
+
+describe('a field taken away, on every later change', () => {
+  const entities = builtManifest.entities;
+  const retired = (out: ReturnType<typeof change>) => retiredFields(out.schema, entities);
+
+  it.each<[string, Mutate, string, string]>([
+    ['a removed optional field', (reply) => void fieldsOf(reply, ITEM).pop(), 'notes', 'notes'],
+    ['a removed required field', (reply) => void fieldsOf(reply, ITEM).shift(), 'name', 'name'],
+    [
+      'the old name of a renamed field',
+      (reply) => {
+        fieldsOf(reply, ITEM)[0]!.name = 'title';
+      },
+      'name',
+      'name',
+    ],
+  ])('keeps %s marked and named through an unrelated change', (_name, away, scalar, field) => {
+    const first = change(away);
+    expect(retired(first)).toEqual([{ entity: 'Equipment Item', field }]);
+    const second = change((reply) => {
+      away(reply);
+      fieldsOf(reply, ITEM).push({ name: 'due date', kind: 'date', required: false });
+    }, after(first));
+    expect(sqlOf(second)).toContain('ADD COLUMN "due_date"');
+    expect(second.retired).toEqual([{ entity: 'Equipment Item', field: scalar }]);
+    expect(retired(second)).toEqual([{ entity: 'Equipment Item', field }]);
+    expect(second.schema.split(RETIRED_MARK)).toHaveLength(2);
+    // The same domain again changes nothing, the mark included.
+    const third = change((reply) => {
+      away(reply);
+      fieldsOf(reply, ITEM).push({ name: 'due date', kind: 'date', required: false });
+    }, after(second));
+    expect(third.writes).toEqual([]);
+  });
+
+  it('names a relation as the plan names it, and drops its mark with its column', () => {
+    const noItem: Mutate = (reply) => void fieldsOf(reply, LOAN).shift();
+    const first = change(noItem);
+    expect(retired(first)).toEqual([{ entity: 'Loan', field: 'item' }]);
+    const second = change((reply) => {
+      noItem(reply);
+      reply.entities.shift();
+      for (const screen of reply.screens) screen.entities = ['Loan'];
+    }, after(first));
+    expect(sqlOf(second)).toContain('DROP COLUMN "item_id"');
+    expect(second.schema).not.toContain(RETIRED_MARK);
+  });
+
+  it('names nothing for an app that lost no field, or an entity with no model', () => {
+    expect(retiredFields(builtCurrent.domainSchema, entities)).toEqual([]);
+    expect(retiredFields('', entities)).toEqual([]);
   });
 });
 

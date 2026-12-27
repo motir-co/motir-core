@@ -51,6 +51,7 @@ import type {
   GenerationManifestDto,
   GenerationManifestEntryDto,
 } from '@/lib/dto/generationManifest';
+import { isAppTakenDown } from '@/lib/hosting/expiredApp';
 import { GenerationJobRefusedError } from '@/lib/generationJob/errors';
 import {
   toDirectChangeThreadDto,
@@ -93,11 +94,9 @@ function assertBuildDirectly(ctx: ProjectContext): void {
   }
 }
 
-/** The repository row the app's thread is keyed on; null before the launch made one. */
-async function appRepositoryId(ctx: ProjectContext): Promise<string | null> {
-  const record = await buildProgressService.readProjectBuild(ctx.projectId, scopeOf(ctx));
-  return record?.repositoryId ?? null;
-}
+/** The project's build record; null before the launch wrote one. */
+const readBuildRecord = (ctx: ProjectContext) =>
+  buildProgressService.readProjectBuild(ctx.projectId, scopeOf(ctx));
 
 /** The app's thread and its turns, in one bound read. No repository row ⇒ no thread. */
 async function readThreadRows(
@@ -165,10 +164,14 @@ async function confirmableSummaryTurnId(
 
 /** The thread read both the GET and a settle answer. A failed read throws; it never reads as empty. */
 async function readThreadView(ctx: ProjectContext): Promise<DirectChangeThreadReadDto> {
-  const rows = await readThreadRows(ctx, await appRepositoryId(ctx));
+  const record = await readBuildRecord(ctx);
+  const rows = await readThreadRows(ctx, record?.repositoryId ?? null);
+  const appExpired = record !== null && isAppTakenDown(record);
+  const canDeploy = await projectAccessService.canActorDeployApp(ctx.workspaceId, actorOf(ctx));
   const view = {
     runningChange: await readRunningChange(ctx),
-    canSend: await projectAccessService.canActorDeployApp(ctx.workspaceId, actorOf(ctx)),
+    canSend: canDeploy && !appExpired,
+    appExpired,
   };
   return {
     thread: toDirectChangeThreadDto(rows.thread, rows.turns),
@@ -177,14 +180,29 @@ async function readThreadView(ctx: ProjectContext): Promise<DirectChangeThreadRe
   };
 }
 
-/** The first build must have succeeded and left its manifest; else there is no app to change. */
+/** How a door says there is no app to change yet, and that there is none any more. */
+interface NoAppRefusals {
+  pending: () => Error;
+  expired: () => Error;
+}
+
+const SEND_REFUSALS: NoAppRefusals = {
+  pending: () => new DirectChangeConversationError('direct_change_first_build_pending'),
+  expired: () => new DirectChangeConversationError('direct_change_app_expired'),
+};
+
+/**
+ * The first build must have succeeded and left its manifest, and the app must not have been
+ * taken down since: its first build still reads succeeded, and its key, hosting and
+ * repository are gone.
+ */
 async function requireBuiltApp(
   ctx: ProjectContext,
-  pending: () => Error = () =>
-    new DirectChangeConversationError('direct_change_first_build_pending'),
+  { pending, expired }: NoAppRefusals = SEND_REFUSALS,
 ): Promise<BuiltApp> {
-  const record = await buildProgressService.readProjectBuild(ctx.projectId, scopeOf(ctx));
+  const record = await readBuildRecord(ctx);
   if (!record?.generationJobId || !record.repositoryId) throw pending();
+  if (isAppTakenDown(record)) throw expired();
   const job = await buildProgressService.readJobProgress(
     record.generationJobId,
     ctx.projectId,
@@ -490,14 +508,17 @@ const confirmRefused = (
 /**
  * The gates a confirm and a retry share, in order, each before anything is written: the
  * caller may browse the project and holds `app:deploy` (asked before the thread is
- * read), the project was built directly, its first build succeeded, and no change is
- * being written for the app.
+ * read), the project was built directly, its app has not expired, its first build
+ * succeeded, and no change is being written for the app.
  */
 async function requireChangeableApp(ctx: ProjectContext): Promise<BuiltApp> {
   await projectAccessService.assertCanBrowse(ctx.projectId, actorOf(ctx));
   await projectAccessService.assertCanDeployApp(ctx.workspaceId, actorOf(ctx));
   if (ctx.project.kind !== 'build_directly') throw confirmRefused('change_not_build_directly');
-  const app = await requireBuiltApp(ctx, () => confirmRefused('change_first_build_not_succeeded'));
+  const app = await requireBuiltApp(ctx, {
+    pending: () => confirmRefused('change_first_build_not_succeeded'),
+    expired: () => confirmRefused('change_app_expired'),
+  });
   // A check, not a lock: the start's own transaction is what refuses a second change.
   const running = await readRunningChange(ctx);
   if (running) throw confirmRefused('change_already_running', running);
@@ -595,8 +616,8 @@ export const directChangeConversationService = {
    * job, and one whose job failed or was cancelled gets a new job.
    *
    * Refuses, in this order: a caller without `app:deploy`, a project that is not
-   * build-directly, an empty turn, a first build that has not succeeded, a change
-   * already running, an exhausted budget or empty credit, and an unreadable extension
+   * build-directly, an empty turn, an app that has expired, a first build that has not
+   * succeeded, a change already running, an exhausted budget or empty credit, and an unreadable extension
    * contract. A refusal appends nothing.
    */
   async sendTurn(
@@ -658,7 +679,7 @@ export const directChangeConversationService = {
       ...(await readThreadView(ctx)),
     });
 
-    const repositoryId = await appRepositoryId(ctx);
+    const repositoryId = (await readBuildRecord(ctx))?.repositoryId ?? null;
     const { person, landed } = await findSubmission(ctx, repositoryId, jobId);
     if (!person || repositoryId === null) return answer('unknown_job');
     if (landed) return answer('already_landed');
@@ -679,8 +700,8 @@ export const directChangeConversationService = {
    * page left open on a summary the thread has moved past cannot confirm it.
    *
    * Refuses, in this order and each before anything is written: a caller who cannot
-   * browse the project or lacks `app:deploy`, a project that is not build-directly, a
-   * first build that has not succeeded, a change already running, a summary that is not
+   * browse the project or lacks `app:deploy`, a project that is not build-directly, an
+   * app that has expired, a first build that has not succeeded, a change already running, a summary that is not
    * current, no credit (recorded as a refused request), and an app with no stored key.
    * It creates no plan and no work item, and writes nothing to the app's repository.
    */

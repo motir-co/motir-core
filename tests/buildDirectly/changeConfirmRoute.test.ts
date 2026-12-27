@@ -70,6 +70,7 @@ import {
   buildApp,
   countWrites,
   seedChange,
+  TAKEN_DOWN,
   writeSummary,
   writeTurns,
   type BuiltApp,
@@ -301,6 +302,18 @@ describe('a confirm that is refused', () => {
       },
     });
     await expectNothingWritten(before);
+  });
+
+  it.each(TAKEN_DOWN)('answers 409 for an app that %s', async (_name, data) => {
+    app = await buildApp(owner);
+    const summaryTurnId = await writeSummary(app);
+    await adminDb.buildRecord.updateMany({ data });
+    const before = await countWrites();
+    const res = await confirm({ summaryTurnId });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'change_app_expired' });
+    await expectNothingWritten(before);
+    expect(billingService.getAiAccessForContext).not.toHaveBeenCalled();
   });
 
   it('answers 409 for a summary the thread has moved past, and for a turn that is no summary', async () => {

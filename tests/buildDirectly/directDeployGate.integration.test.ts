@@ -316,6 +316,24 @@ describe('a deploy that fails', () => {
     expect(await shown()).toMatchObject({ state: 'online' });
   });
 
+  it.each([
+    ['is being taken down', { releaseStartedAt: new Date() }],
+    ['has expired', { expiredAt: new Date() }],
+  ])('is not started again once the app %s', async (_name, data) => {
+    const { id } = await request();
+    await directBuildDeployService.failDeploy(app.workspaceId, id, { reason: 'release_failed' });
+    await adminDb.buildRecord.updateMany({ data });
+    for (const deployId of [id, null]) {
+      await expect(
+        directBuildDeployTriggerService.retryDeploy(
+          { projectId: app.projectId, deployId },
+          actor(app.ownerId),
+        ),
+      ).rejects.toMatchObject({ code: 'direct_deploy_app_expired', state: null });
+    }
+    expect(await adminDb.directDeploy.findMany()).toMatchObject([{ id, state: 'failed' }]);
+  });
+
   it.each(MAY_NOT)('is not started again by %s', async (_who, person) => {
     const { id } = await request();
     await directBuildDeployService.failDeploy(app.workspaceId, id, { reason: 'release_failed' });
