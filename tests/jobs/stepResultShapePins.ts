@@ -212,10 +212,13 @@ export interface RetiredStepId {
  */
 export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
   // MOTIR-13155 — the generation job's own two memoized writes.
+  // MOTIR-13575 widened the stage-event DTO's `stage` with the three change stages. The
+  // id is kept: a memo written before the change holds `reading_idea`, which the wider
+  // union still holds, so a replay reads exactly as it did.
   '`generation-job:${data.generationJobId}:reading-idea`': {
     file: 'lib/services/generationJobService.ts',
     shape:
-      '{ createdAt: string; sequenceNumber: number; stage: "designing_domain" | "finishing" | "reading_idea" | "writing_schema" | "writing_screens"; text: string }',
+      '{ createdAt: string; sequenceNumber: number; stage: "change_domain_logic" | "change_entities_schema" | "change_screens" | "designing_domain" | "finishing" | "reading_idea" | "writing_schema" | "writing_screens"; text: string }',
   },
   '`generation-job:${data.generationJobId}:settle`': {
     file: 'lib/services/generationJobService.ts',
