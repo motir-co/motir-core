@@ -356,13 +356,14 @@ test('a member finds the project’s running apps in settings and opens one', as
   });
 
   await chapter('The room shows its frame while the apps load', async () => {
-    await openRoomHeld(page, 'en', async () => {
-      await beat();
-    });
+    // No beat while the lock is held: the read waits inside a transaction Prisma ends at 5 s,
+    // and a beat alone is 4 s, so a slow runner would get the read error instead of the list.
+    await openRoomHeld(page, 'en');
     // The read is let through, and the same response fills the list.
     await expect(rows(page)).toHaveCount(APPS_ROOM_PAGE_SIZE);
     expect(await shownNames(page)).toEqual(firstPage());
     await expect(main(page).getByTestId('apps-loading')).toHaveCount(0);
+    await beat();
   });
 
   await chapter('A failed read says so, and Try again recovers', async () => {
