@@ -11,7 +11,7 @@
 // free account that starts paying before its app is due.
 //
 // HOW IT IS STEERED. Every build is a real launch over the lane's seams, and the spec plays
-// the generator's container, as `acceptance-build-directly-build.spec.ts` does. The sweep is
+// the generator's container, as `regression-build-directly-build.spec.ts` does. The sweep is
 // the real job in the lane's worker: its schedule is held off and one run due now is enqueued.
 // A lifetime cannot be waited out, so an app's life is moved back in time instead. The address
 // is asked at the host contract, the answer the edge acts on: for an expired app it names

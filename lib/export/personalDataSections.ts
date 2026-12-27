@@ -72,6 +72,7 @@ export type PersonalDataDelegate =
   | 'onboardingChoice'
   | 'buildRecord'
   | 'directDeploy'
+  | 'directChange'
   | 'account'
   | 'session'
   | 'passkey'
@@ -848,6 +849,16 @@ export const PERSONAL_DATA_SECTIONS: readonly PersonalDataSection[] = [
     // its hosting path, not data about the person.
     basis: 'The app versions you put online, with how each ended.',
     redact: ['failureDetail'],
+    where: (userId) => ({ requestedByUserId: userId }),
+  },
+  {
+    table: 'direct_change',
+    model: 'directChange',
+    tier: 'tenant',
+    // Each change to a directly built app the person asked for (Story MOTIR-9816 ·
+    // MOTIR-13574): the change in the words it was confirmed or refused in, how it ended
+    // and what it cost. It holds no key value, so it is exported whole.
+    basis: 'The changes to your apps you asked for, with how each ended.',
     where: (userId) => ({ requestedByUserId: userId }),
   },
 ];

@@ -1,4 +1,4 @@
-// Acceptance E2E — an app built directly: its progress while it is made, and the running app
+// Regression E2E — an app built directly: its progress while it is made, and the running app
 // alone once it is (Story MOTIR-8364 · Subtask MOTIR-13281).
 //
 // THE RECORDED WALK (the one chaptered test that declares the story): Build it directly lands
@@ -21,7 +21,7 @@
 // from the catalogues. Every wait is a committed read, a request armed before the action
 // that makes it, or a rendered role.
 import type { Page } from '@playwright/test';
-import { test, expect } from './_helpers/acceptance-video';
+import { test, expect } from './_helpers/promoted-regression';
 import { adminDb, db, resetDatabase } from './_helpers/db-reset';
 import { signIn, signUpToOnboarding } from './_helpers/shell-session';
 import { setReaderLanguage } from './_helpers/reader-language';
@@ -435,7 +435,15 @@ test('a person watches their app being built, then opens the running app', async
     // The frame opened before its address was answered here, so ask for the page again.
     await page.reload();
     await expectAppShown(page, en, address);
-    await expectOnlyProgressWords(page, en, [address]);
+    // A finished app can be changed, so its rail also holds the empty change conversation
+    // (Story MOTIR-9816). Nothing else is added to the page.
+    const { title, help, opening, composer, starters } = en.apps.change;
+    await expect(main(page).getByRole('textbox', { name: composer.placeholder })).toBeVisible();
+    await expectOnlyProgressWords(page, en, [
+      ...[address, title, help, opening],
+      ...[composer.placeholder, composer.helper, composer.send],
+      ...[starters.addField, starters.addScreen, starters.reword],
+    ]);
   });
 
   await chapter('Open app shows the running app and nothing else', async () => {

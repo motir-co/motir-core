@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import type { DirectDeployState } from '@/generated/prisma/client';
 import type { HostingManifest } from '@/lib/hosting/manifest';
 import { directBuildDeployTriggerService } from '@/lib/services/directBuildDeployTriggerService';
+import { directChangeService } from '@/lib/services/directChangeService';
 import { adminDb } from './db-reset';
 // The emit path needs the job registry in this process — see that file.
 import './job-registry';
@@ -70,19 +71,49 @@ export async function servingApp(repositoryId: string) {
   return { ...app, address: app.productionAddress!, commitSha: app.currentRelease?.commitSha };
 }
 
-/** A change to the app is finished. Writing one is MOTIR-9816's and is not built, so the
- *  spec asks for its deploy where that story will: for the person who asked for it. */
-export function finishChange(
-  input: { workspaceId: string; repositoryId: string; commitSha: string },
+/** A change to the app is finished: its deploy is asked for by the real trigger, for the
+ *  person who asked for the change, and then its record and its succeeded job are written
+ *  as arrangement, because writing a change is MOTIR-9816's own spec. Someone who may not
+ *  deploy is refused before anything is written. */
+export async function finishChange(
+  input: { workspaceId: string; projectId: string; repositoryId: string; commitSha: string },
   requestedByUserId: string,
-) {
-  const { workspaceId, repositoryId: projectRepositoryId, commitSha } = input;
-  return directBuildDeployTriggerService.requestDeployForFinishedChange({
+): Promise<void> {
+  const { workspaceId, projectId, repositoryId: projectRepositoryId, commitSha } = input;
+  await directBuildDeployTriggerService.requestDeployForFinishedChange({
     workspaceId,
     projectRepositoryId,
     commitSha,
     requestedByUserId,
   });
+  const { changeRecordId, change } = await directChangeService.recordConfirmedChange({
+    workspaceId,
+    projectId,
+    projectRepositoryId,
+    requestedByUserId,
+    changeText: 'Show the next walk first.',
+  });
+  const now = new Date();
+  const { id: jobId } = await adminDb.generationJob.create({
+    data: {
+      workspaceId,
+      projectId,
+      projectRepositoryId,
+      mode: 'change',
+      status: 'succeeded',
+      startedAt: now,
+      endedAt: now,
+      commitSha,
+      hostingUseCase: change.hostingUseCase,
+      reportTokenHash: 'arranged',
+    },
+  });
+  await directChangeService.attachChangeJob(changeRecordId, jobId, { workspaceId });
+  await directChangeService.recordChangeOutcome(
+    jobId,
+    { outcome: 'live', commitSha },
+    { workspaceId },
+  );
 }
 
 /** The next deploy the hosting makes fails, once. */
