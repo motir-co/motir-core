@@ -60,7 +60,11 @@ export default async function ProjectAppsPage() {
           </div>
         }
       >
-        <AppsListSection projectId={ctx.projectId} actor={actor} />
+        <AppsListSection
+          projectId={ctx.projectId}
+          projectKey={ctx.project.identifier}
+          actor={actor}
+        />
       </Suspense>
     </div>
   );
