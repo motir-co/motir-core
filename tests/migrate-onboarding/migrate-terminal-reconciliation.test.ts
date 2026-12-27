@@ -5,6 +5,7 @@ import { migrateOnboardingService } from '@/lib/services/migrateOnboardingServic
 import { makeWorkItemFixture, type WorkItemFixture } from '../fixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables, truncateJobRuns } from '../helpers/db';
+import { lockWaiters } from '../helpers/lockWaiters';
 
 // THE MIGRATE-ONBOARDING TERMINAL RECONCILIATION (MOTIR-2092) — against a REAL
 // Postgres (the motir-core convention). Nothing is mocked: the cross-workspace
@@ -314,10 +315,7 @@ describe('the reconciliation is concurrency-safe', () => {
    */
   async function waitForBlockedLock(): Promise<void> {
     for (let attempt = 0; attempt < 400; attempt += 1) {
-      const rows = await adminDb.$queryRaw<Array<{ n: bigint }>>`
-        SELECT count(*)::bigint AS n FROM pg_locks WHERE NOT granted
-      `;
-      if (Number(rows[0]!.n) > 0) return;
+      if ((await lockWaiters()) > 0) return;
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
     throw new Error(
