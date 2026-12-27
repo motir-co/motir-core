@@ -72,9 +72,9 @@ function words(text: string): string[] {
 
 const capitalise = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
-const pascal = (text: string): string => words(text).map(capitalise).join('');
+export const pascal = (text: string): string => words(text).map(capitalise).join('');
 
-const camel = (text: string): string => {
+export const camel = (text: string): string => {
   const value = pascal(text);
   return value.charAt(0).toLowerCase() + value.slice(1);
 };
@@ -102,7 +102,7 @@ const PRISMA_TYPES: Record<Exclude<DomainField['kind'], 'relation'>, [string, st
 
 const RESERVED_FIELDS = new Set(['id', 'userId', 'createdAt', 'updatedAt']);
 
-interface ModelField {
+export interface ModelField {
   /** Scalar column name in the schema and the database. */
   scalar: string;
   column: string;
@@ -118,7 +118,7 @@ interface ModelField {
   };
 }
 
-interface Model {
+export interface Model {
   entity: DomainEntity;
   name: string;
   table: string;
@@ -134,8 +134,17 @@ function scalarName(field: DomainField): string {
   return /^[0-9]/.test(name) ? `f${name}` : name;
 }
 
-function buildModel(entity: DomainEntity, entities: readonly DomainEntity[]): Model {
-  const name = pascal(entity.name);
+/**
+ * One entity as a model. `identity` names the model and table an entity ALREADY has in
+ * the copy (a change keeps them, whatever the entity is called now); without it they
+ * come from the entity's name.
+ */
+export function buildModel(
+  entity: DomainEntity,
+  entities: readonly DomainEntity[],
+  identity?: { name: string; table: string },
+): Model {
+  const name = identity?.name ?? pascal(entity.name);
   const fields = entity.fields.map((field): ModelField => {
     const scalar = scalarName(field);
     const column = snake(scalar);
@@ -164,31 +173,38 @@ function buildModel(entity: DomainEntity, entities: readonly DomainEntity[]): Mo
     }
     seen.add(field.scalar);
   }
-  return { entity, name, table: snake(name), fields };
+  return { entity, name, table: identity?.table ?? snake(name), fields };
 }
 
-function renderModel(model: Model, all: readonly Model[]): string {
+/** The schema lines of one field: its scalar, and for a relation the relation line under it. */
+export function renderFieldLines(field: ModelField, all: readonly Model[]): string[] {
+  const type = `${field.prismaType}${field.required ? '' : '?'}`;
+  const lines = [`  ${field.scalar} ${type} @map("${field.column}")`];
+  if (field.relation) {
+    const target = all.find((candidate) => candidate.entity.id === field.relation?.target.id);
+    const onDelete = field.required ? 'Cascade' : 'SetNull';
+    lines.push(
+      `  ${field.relation.relationField} ${target?.name}${field.required ? '' : '?'} @relation("${field.relation.relationName}", fields: [${field.scalar}], references: [id], onDelete: ${onDelete})`,
+    );
+  }
+  return lines;
+}
+
+/** The line a relation's TARGET model carries for the other side of `field`, a field of `owner`. */
+export function renderBackRelationLine(owner: Model, field: ModelField): string {
+  return `  ${camel(owner.name)}${pascal(field.relation?.field.name ?? '')}List ${owner.name}[] @relation("${field.relation?.relationName}")`;
+}
+
+export function renderModel(model: Model, all: readonly Model[]): string {
   const lines = [
     '  id        String   @id @default(cuid())',
     '  userId    String   @map("user_id")',
   ];
-  for (const field of model.fields) {
-    const type = `${field.prismaType}${field.required ? '' : '?'}`;
-    lines.push(`  ${field.scalar} ${type} @map("${field.column}")`);
-    if (field.relation) {
-      const target = all.find((candidate) => candidate.entity.id === field.relation?.target.id);
-      const onDelete = field.required ? 'Cascade' : 'SetNull';
-      lines.push(
-        `  ${field.relation.relationField} ${target?.name}${field.required ? '' : '?'} @relation("${field.relation.relationName}", fields: [${field.scalar}], references: [id], onDelete: ${onDelete})`,
-      );
-    }
-  }
+  for (const field of model.fields) lines.push(...renderFieldLines(field, all));
   for (const other of all) {
     for (const field of other.fields) {
       if (field.relation?.target.id === model.entity.id) {
-        lines.push(
-          `  ${camel(other.name)}${pascal(field.relation.field.name)}List ${other.name}[] @relation("${field.relation.relationName}")`,
-        );
+        lines.push(renderBackRelationLine(other, field));
       }
     }
   }
@@ -200,7 +216,7 @@ function renderModel(model: Model, all: readonly Model[]): string {
   return `model ${model.name} {\n${lines.join('\n')}\n}\n`;
 }
 
-function renderTableSql(model: Model): string {
+export function renderTableSql(model: Model): string {
   const columns = [
     '    "id" TEXT NOT NULL',
     '    "user_id" TEXT NOT NULL',
@@ -225,7 +241,7 @@ function renderTableSql(model: Model): string {
   return statements.join('\n\n');
 }
 
-function renderForeignKeys(model: Model, all: readonly Model[]): string[] {
+export function renderForeignKeys(model: Model, all: readonly Model[]): string[] {
   return model.fields.flatMap((field) => {
     if (!field.relation) return [];
     const target = all.find(
@@ -238,7 +254,7 @@ function renderForeignKeys(model: Model, all: readonly Model[]): string[] {
   });
 }
 
-function assertNoCollision(models: readonly Model[], reserved: readonly string[]): void {
+export function assertNoCollision(models: readonly Model[], reserved: readonly string[]): void {
   const taken = new Set(reserved.map((name) => name.toLowerCase()));
   for (const model of models) {
     for (const name of [model.name, model.table]) {
@@ -261,7 +277,11 @@ function dateOf(stamp: string): Date {
 }
 
 /** The new migration's directory: stamped by the clock, and always after the latest existing one. */
-function migrationDirectory(current: CurrentFiles, now: Date): string {
+export function migrationDirectory(
+  current: Pick<CurrentFiles, 'migrationNames'>,
+  now: Date,
+  name = 'add_domain_models',
+): string {
   const stamp = stampOf(now);
   const latest = [...current.migrationNames]
     .map((name) => name.slice(0, 14))
@@ -271,7 +291,7 @@ function migrationDirectory(current: CurrentFiles, now: Date): string {
     latest !== undefined && latest >= stamp
       ? stampOf(new Date(dateOf(latest).getTime() + 1000))
       : stamp;
-  return `${MIGRATIONS_DIRECTORY}/${unique}_add_domain_models`;
+  return `${MIGRATIONS_DIRECTORY}/${unique}_${name}`;
 }
 
 function renderSchema(plan: DomainPlan, current: CurrentFiles, now: Date): FileWrite[] {
@@ -316,7 +336,8 @@ const exists = (key: string, catalogue: string): GenerationWriteError =>
     `The message key "${key}" already exists in ${catalogue}.`,
   );
 
-function mergeCatalogue(text: string, keys: Record<string, string>, path: string): string {
+/** Add `keys` to a catalogue's text. Add-only: a key the catalogue already holds is refused. */
+export function mergeCatalogue(text: string, keys: Record<string, string>, path: string): string {
   let tree: Tree;
   try {
     tree = JSON.parse(text) as Tree;

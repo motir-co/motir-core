@@ -47,6 +47,15 @@ const isObject = (value: unknown): value is Json =>
 // file does not itself hold it.
 const BANNED_WORDS = [['proto', 'type'].join(''), String.fromCharCode(0x539f, 0x578b)];
 
+/** `text` with every word the product never uses taken out. */
+export function stripBannedWords(text: string): string {
+  return BANNED_WORDS.reduce(
+    (cleared, word) =>
+      cleared.replace(new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ''),
+    text,
+  );
+}
+
 /** True when `text` holds a word the product never uses. */
 export function hasBannedWord(text: string): boolean {
   const lower = text.toLowerCase();
@@ -62,11 +71,12 @@ const PROVIDER_ACCESS =
 const CLIENT_IMPORT = /lib\/llm\/client/;
 
 /** Repo-relative POSIX form of a path the model named. */
-function normalizePath(path: string): string {
+export function normalizePath(path: string): string {
   return path.replace(/\/{2,}/g, '/').replace(/^(?:\.\/)+/, '');
 }
 
-function parseFiles(value: unknown): FileWrite[] {
+/** The reply's files, each held to the rules every generated file meets. */
+export function parseFiles(value: unknown): FileWrite[] {
   if (!Array.isArray(value)) throw invalid('The reply has no list of files.');
   const seen = new Set<string>();
   return value.map((entry, index) => {
@@ -114,7 +124,8 @@ function parseCatalogue(value: unknown, language: string): Record<string, string
   return Object.fromEntries(entries) as Record<string, string>;
 }
 
-function parseMessages(value: unknown): GeneratedMessages {
+/** The reply's message keys: `domain.` only, the same keys in both catalogues. */
+export function parseMessages(value: unknown): GeneratedMessages {
   if (!isObject(value)) throw invalid('The reply has no messages.');
   const en = parseCatalogue(value.en, 'en');
   const zh = parseCatalogue(value.zh, 'zh');

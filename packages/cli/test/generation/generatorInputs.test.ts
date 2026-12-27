@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHANGE_INPUTS,
+  CHANGE_LAUNCH_INPUTS,
   GENERATOR_INPUTS,
+  isChangeLaunch,
   isGeneratorLaunch,
+  missingChangeInputs,
   missingGeneratorInputs,
+  readChangeInputs,
   readGeneratorInputs,
 } from '../../src/generation/generatorInputs.js';
 
@@ -58,5 +63,65 @@ describe('the generator launch inputs', () => {
     expect(() => readGeneratorInputs(env)).toThrow(
       'missing required generator input(s): MOTIR_GENERATION_IDEA, MOTIR_GENERATION_REPO_TOKEN, LLM_GATEWAY_TOKEN',
     );
+  });
+});
+
+const fullChange = (): Record<string, string> =>
+  Object.fromEntries(CHANGE_LAUNCH_INPUTS.map((name) => [name, `${name}-value`]));
+
+describe('the change launch inputs', () => {
+  it('adds exactly two inputs, and needs them in place of the idea', () => {
+    expect([...CHANGE_INPUTS]).toEqual([
+      'MOTIR_GENERATION_CHANGE_TEXT',
+      'MOTIR_GENERATION_CHANGE_MANIFEST',
+    ]);
+    expect([...CHANGE_LAUNCH_INPUTS]).toEqual([
+      ...CHANGE_INPUTS,
+      ...GENERATOR_INPUTS.filter((name) => name !== 'MOTIR_GENERATION_IDEA'),
+    ]);
+  });
+
+  it('is a change launch only when the change text is set and not blank', () => {
+    expect(isChangeLaunch({})).toBe(false);
+    expect(isChangeLaunch(full())).toBe(false);
+    expect(isChangeLaunch({ MOTIR_GENERATION_CHANGE_TEXT: '  ' })).toBe(false);
+    expect(isChangeLaunch({ MOTIR_GENERATION_CHANGE_TEXT: 'Add a fee.' })).toBe(true);
+  });
+
+  it('reads every input, keeping the change text and the manifest as sent', () => {
+    const env = {
+      ...fullChange(),
+      MOTIR_GENERATION_CHANGE_TEXT: '  Add a fee. \n',
+      MOTIR_GENERATION_CHANGE_MANIFEST: ' {"entities":[]} ',
+      MOTIR_GENERATION_USE_CASE: ' mvp ',
+      MOTIR_GENERATION_IDEA: 'ignored',
+    };
+    expect(readChangeInputs(env)).toEqual({
+      changeText: '  Add a fee. \n',
+      changeManifest: ' {"entities":[]} ',
+      useCase: 'mvp',
+      repository: 'MOTIR_GENERATION_REPOSITORY-value',
+      reportUrl: 'MOTIR_GENERATION_REPORT_URL-value',
+      reportToken: 'MOTIR_GENERATION_REPORT_TOKEN-value',
+      repoToken: 'MOTIR_GENERATION_REPO_TOKEN-value',
+      gatewayBaseUrl: 'LLM_GATEWAY_BASE_URL-value',
+      gatewayToken: 'LLM_GATEWAY_TOKEN-value',
+    });
+  });
+
+  it('refuses with ONE message naming every missing or blank change input, and never the idea', () => {
+    const env = { ...fullChange(), MOTIR_GENERATION_CHANGE_MANIFEST: ' ', LLM_GATEWAY_TOKEN: '' };
+    expect(missingChangeInputs(env)).toEqual([
+      'MOTIR_GENERATION_CHANGE_MANIFEST',
+      'LLM_GATEWAY_TOKEN',
+    ]);
+    expect(() => readChangeInputs(env)).toThrow(
+      'missing required change input(s): MOTIR_GENERATION_CHANGE_MANIFEST, LLM_GATEWAY_TOKEN',
+    );
+  });
+
+  it('leaves a first-build launch reading exactly as it did', () => {
+    expect(missingGeneratorInputs(full())).toEqual([]);
+    expect(missingGeneratorInputs(fullChange())).toEqual(['MOTIR_GENERATION_IDEA']);
   });
 });

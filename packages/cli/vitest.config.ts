@@ -248,6 +248,18 @@ export default defineConfig({
         'src/generation/runGeneratorJob.ts': { branches: 90, functions: 90, lines: 90 },
         'src/commands/generate.ts': { branches: 90, functions: 90, lines: 90 },
 
+        // Story MOTIR-9816 · MOTIR-13581 — a change to a directly built app, in the
+        // container: the manifest and plan readers that decide every id, the schema
+        // diff, the two model calls, the write step and the runtime. Named on the way
+        // in: this is the code that decides what a change may do to an app's data.
+        'src/generation/change/changeManifest.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/change/changePlan.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/change/changePlanFiles.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/change/designChange.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/change/generateChangeCode.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/change/writeChangeCode.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/runChangeJob.ts': { branches: 90, functions: 90, lines: 90 },
+
         // UNGATED, deliberately — each is proven end-to-end instead, by the
         // story suite that runs the real binary (`tests/cli/cli-story.test.ts`):
         //   • src/index.ts   — the bin entrypoint: `process.exit` + the

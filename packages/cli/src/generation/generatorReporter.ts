@@ -2,7 +2,14 @@
 // report URL with the report token as a bearer credential. The runtime stores
 // nothing itself — every fact it knows travels through here.
 
-export type GeneratorStage = 'designing_domain' | 'writing_schema' | 'writing_screens';
+import type { ChangeStage } from '../../../../lib/hosting/changeStageEvents';
+
+/** A stage a container reports: a first build's, or a change's (MOTIR-13581). The payload shape is the same. */
+export type GeneratorStage =
+  | 'designing_domain'
+  | 'writing_schema'
+  | 'writing_screens'
+  | ChangeStage;
 
 export interface ReportedEntry {
   id: string;
