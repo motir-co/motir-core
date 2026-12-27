@@ -47,6 +47,17 @@ export const directDeployRepository = {
     });
   },
 
+  /** The deploys of a set of commits of one project's repositories, in one read. */
+  async findByCommits(
+    projectId: string,
+    commitShas: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<DirectDeploy[]> {
+    return tx.directDeploy.findMany({
+      where: { repository: { projectId }, commitSha: { in: [...commitShas] } },
+    });
+  },
+
   /** Resolve a deploy by id; null when the bound workspace cannot see it. */
   async findById(id: string, tx: Prisma.TransactionClient): Promise<DirectDeploy | null> {
     return tx.directDeploy.findUnique({ where: { id } });

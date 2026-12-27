@@ -66,3 +66,21 @@ export class DirectDeployTransitionError extends Error {
     this.name = 'DirectDeployTransitionError';
   }
 }
+
+export type DirectChangeErrorCode =
+  | 'invalid_change'
+  | 'change_not_found'
+  | 'change_no_build_record';
+
+/**
+ * The change-record service refused a call: `invalid_change` for a change text or a credits
+ * figure it will not store, `change_not_found` for a record the bound workspace does not
+ * hold, `change_no_build_record` for a project with no launch record or no derived use case.
+ * Thrown before any write.
+ */
+export class DirectChangeError extends Error {
+  constructor(readonly code: DirectChangeErrorCode) {
+    super(`The change could not be recorded: ${code}.`);
+    this.name = 'DirectChangeError';
+  }
+}
