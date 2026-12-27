@@ -5405,6 +5405,12 @@
         "end": "Sie wird offline genommen, wenn die Zeit abgelaufen ist.",
         "keep": "Plan wählen, um sie zu behalten"
       },
+      "expired": {
+        "pill": "Abgelaufen",
+        "moment": "Abgelaufen am {date}",
+        "body": "Diese App wurde mit einem kostenlosen Konto erstellt und {duration} lang aufbewahrt. Diese Zeit ist um, und die App ist unter ihrer Adresse nicht mehr erreichbar.",
+        "noWayBack": "Eine abgelaufene App lässt sich nicht wiederherstellen. Apps, die mit einem kostenpflichtigen Plan erstellt werden, laufen nicht ab."
+      },
       "accessPlace": "Platz für den Zugriff",
       "readError": {
         "title": "Diese App konnte nicht geladen werden",

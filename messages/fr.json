@@ -5405,6 +5405,12 @@
         "end": "Elle est mise hors ligne une fois le délai écoulé.",
         "keep": "Choisir un forfait pour la conserver"
       },
+      "expired": {
+        "pill": "Expirée",
+        "moment": "Expirée le {date}",
+        "body": "Cette application a été créée avec un compte gratuit et conservée pendant {duration}. Ce délai est écoulé, et l’application n’est plus disponible à son adresse.",
+        "noWayBack": "Une application expirée ne peut pas être rétablie. Les applications créées avec un forfait payant n’expirent pas."
+      },
       "accessPlace": "Emplacement de l’accès",
       "readError": {
         "title": "Impossible de charger cette application",

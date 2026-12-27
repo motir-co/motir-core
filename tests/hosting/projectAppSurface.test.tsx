@@ -70,7 +70,7 @@ import { AppSurfaceSkeleton } from '@/app/(authed)/settings/project/app/[appId]/
 import { guardSettingsPage, resolveSettingsRefusal } from '@/app/(authed)/settings/project/_guard';
 import { ProjectAppSurfaceReadError } from '@/lib/appSurface/errors';
 import { db } from '@/lib/db';
-import type { ProjectAppSurfaceDto } from '@/lib/dto/projectAppSurface';
+import type { ProjectAppSurfaceDto, ProjectAppSurfaceLiveDto } from '@/lib/dto/projectAppSurface';
 import { GatewayAppKeyUnavailableError } from '@/lib/gateway/errors';
 import { ORDINARY_APP_CREDIT_BUDGET } from '@/lib/hosting/buildDirectlyLimits';
 import { locales, type Locale } from '@/lib/i18n/locales';
@@ -153,8 +153,12 @@ async function seed(scenario: SurfaceScenario): Promise<SeededSurface> {
   return seeded;
 }
 
-const read = (s: SeededSurface, buildId = s.buildId, actor = s.actor) =>
-  projectAppSurfaceService.readSurface(buildId, s.projectId, actor);
+/** The read of an app that has not expired; an expired answer here is a broken fixture. */
+async function read(s: SeededSurface, buildId = s.buildId, actor = s.actor) {
+  const dto = await projectAppSurfaceService.readSurface(buildId, s.projectId, actor);
+  if (dto?.expired) throw new Error('the fixture app reads as expired');
+  return dto;
+}
 
 /** Sign `userId` in: the session and the workspace the request would carry. */
 function signIn(userId: string): void {
@@ -283,6 +287,7 @@ describe('the read — whose app it is', () => {
         source: 'free_allowance',
         nearLimitPercent: 80,
       },
+      expired: null,
     } satisfies ProjectAppSurfaceDto);
     expect(stubs.readGatewayAppKeySpend).toHaveBeenCalledWith(s.gatewayKeyRef);
     const wire = JSON.stringify(dto);
@@ -578,7 +583,10 @@ describe('the surface, drawn from the read', () => {
 });
 
 describe('the accessibility contract', () => {
-  const dto = (used: number, over: Partial<ProjectAppSurfaceDto> = {}): ProjectAppSurfaceDto => ({
+  const dto = (
+    used: number,
+    over: Partial<ProjectAppSurfaceLiveDto> = {},
+  ): ProjectAppSurfaceLiveDto => ({
     name: 'recipe-box',
     starting: false,
     expiresAt: new Date(NOW.getTime() + SURFACE_SCENARIOS.withExpiry.expiresInMs),
@@ -590,6 +598,7 @@ describe('the accessibility contract', () => {
       source: 'free_allowance',
       nearLimitPercent: 80,
     },
+    expired: null,
     ...over,
   });
 

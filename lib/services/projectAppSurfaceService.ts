@@ -8,6 +8,7 @@ import { creditsFromAppQuota } from '@/lib/appSurface/appCredits';
 import { ProjectAppSurfaceReadError } from '@/lib/appSurface/errors';
 import { readGatewayAppKeySpend, type GatewayAppKeySpend } from '@/lib/gateway/appKeyClient';
 import { limitsFor } from '@/lib/hosting/buildDirectlyLimits';
+import { expiredAppKeptForHours } from '@/lib/hosting/expiredApp';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import { buildProgressService } from '@/lib/services/buildProgressService';
@@ -26,6 +27,10 @@ import { withWorkspaceContext } from '@/lib/workspaces/context';
 // ⚠️ THE GATE COMES FIRST. `assertPermission(…, 'project:browse')` runs before any record
 // is read, so a member who cannot browse the project learns nothing about it. It is the
 // shipped project access policy and no second rule.
+//
+// ⚠️ AN EXPIRED APP ANSWERS ITS NAME AND ITS EXPIRY, AND NOTHING ELSE IS READ (MOTIR-13404,
+// design notes §21.3). Its key was revoked when it was taken down, so there is no figure to
+// read, and a gateway that cannot answer must not hide that the app expired.
 //
 // ⚠️ THE FIGURES ARE READ ON THE SERVER AND SHOWN IN CREDITS. The debit is the gateway's
 // own record for the app's key. The percentage and the band are computed from the raw
@@ -157,7 +162,7 @@ function settle<T>(promise: Promise<T>): Promise<Settled<T>> {
 export const projectAppSurfaceService = {
   /**
    * What the app's own surface shows for a build record `projectId` owns; null for a record
-   * it does not own. Throws the gate's refusal for an actor who cannot browse the project,
+   * it does not own. An app that was taken down answers its expired state, with no credit read. Throws the gate's refusal for an actor who cannot browse the project,
    * and `ProjectAppSurfaceReadError` when the credit figure cannot be read.
    */
   async readSurface(
@@ -167,6 +172,22 @@ export const projectAppSurfaceService = {
   ): Promise<ProjectAppSurfaceDto | null> {
     const record = await readGatedRecord(buildRecordId, projectId, actor);
     if (!record) return null;
+    if (record.expiredAt !== null) {
+      const name = await readName(record, projectId, actor);
+      if (name === null) return null;
+      return {
+        name,
+        expired: {
+          at: record.expiredAt,
+          // Kept until the moment it was due to be taken down, as the page at the app's
+          // address says it. A record with no such moment was kept until it was taken down.
+          keptForHours: expiredAppKeptForHours({
+            claimedAt: record.claimedAt,
+            keptUntil: record.expiresAt ?? record.expiredAt,
+          }),
+        },
+      };
+    }
     // Together, outside any transaction. The credit read is settled rather than awaited
     // bare so that an ownership answer (no project) is still `null` when it also fails.
     const [name, starting, credit] = await Promise.all([
@@ -176,7 +197,7 @@ export const projectAppSurfaceService = {
     ]);
     if (name === null) return null;
     if (!credit.ok) throw credit.error;
-    return { name, starting, expiresAt: record.expiresAt, credit: credit.value };
+    return { name, starting, expiresAt: record.expiresAt, credit: credit.value, expired: null };
   },
 
   /**

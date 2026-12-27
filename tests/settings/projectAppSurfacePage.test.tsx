@@ -83,6 +83,11 @@ const SURFACE: ProjectAppSurfaceDto = {
     source: 'plan',
     nearLimitPercent: 80,
   },
+  expired: null,
+};
+const EXPIRED: ProjectAppSurfaceDto = {
+  name: 'Recipe box',
+  expired: { at: new Date('2026-12-24T09:15:00Z'), keptForHours: 720 },
 };
 
 const page = (appId = 'build_1') =>
@@ -205,6 +210,40 @@ describe('the streamed section', () => {
     m.readSurface.mockResolvedValue({ ...SURFACE, starting: true });
     renderWithIntl((await AppSurfaceSection(sectionProps)) as ReactElement);
     expect(screen.getByTestId('app-surface-starting')).toBeTruthy();
+  });
+
+  it('draws the expired state the read reports, with no credit, expiry or place', async () => {
+    m.readSurface.mockResolvedValue(EXPIRED);
+    renderWithIntl(
+      <section aria-label="App details">
+        {(await AppSurfaceSection(sectionProps)) as ReactElement}
+      </section>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Recipe box' })).toBeTruthy();
+    expect(screen.getByTestId('app-surface-expired')).toBeTruthy();
+    for (const gone of [
+      'app-surface-header',
+      'app-surface-credit',
+      'app-surface-expiry',
+      'app-surface-access-place',
+      'app-surface-read-error',
+    ]) {
+      expect(screen.queryByTestId(gone)).toBeNull();
+    }
+    // The page's own region stays the one labelled region.
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual([
+      'App details',
+    ]);
+  });
+
+  it('renders the expired state in Chinese with no forbidden word', async () => {
+    m.readSurface.mockResolvedValue(EXPIRED);
+    renderWithIntl((await AppSurfaceSection(sectionProps)) as ReactElement, {
+      locale: 'zh',
+      messages: zhMessages,
+    });
+    expect(screen.getByText(zhMessages.settings.appSurface.expired.pill)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Prototype|原型|repository|仓库/i);
   });
 
   it('renders in Chinese with no forbidden word', async () => {

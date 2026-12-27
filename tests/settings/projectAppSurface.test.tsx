@@ -9,7 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
-import type { ProjectAppSurfaceCreditDto, ProjectAppSurfaceDto } from '@/lib/dto/projectAppSurface';
+import type {
+  ProjectAppSurfaceCreditDto,
+  ProjectAppSurfaceExpiredAppDto,
+  ProjectAppSurfaceLiveDto,
+} from '@/lib/dto/projectAppSurface';
+import { EXPIRED_APP_CHOOSE_PLAN_PATH } from '@/lib/hosting/expiredApp';
+import { ONBOARDING_ENTRY_PATH } from '@/lib/navigation/landing';
 import { renderWithIntl } from '../helpers/renderWithIntl';
 
 const stubs = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -24,6 +30,7 @@ import { AppSurfaceError } from '@/app/(authed)/settings/project/app/[appId]/_co
 import { AppSurfaceNotFound } from '@/app/(authed)/settings/project/app/[appId]/_components/AppSurfaceNotFound';
 import { AppSurfaceSkeleton } from '@/app/(authed)/settings/project/app/[appId]/_components/AppSurfaceSkeleton';
 import { CreditBlock } from '@/app/(authed)/settings/project/app/[appId]/_components/CreditBlock';
+import { ExpiredBlock } from '@/app/(authed)/settings/project/app/[appId]/_components/ExpiredBlock';
 import {
   ExpiryBlock,
   KEEP_APP_HREF,
@@ -56,9 +63,27 @@ const NO_CAP = credit({ spent: 1080, cap: null, percent: null, source: 'plan' })
 const NEAR = credit({ spent: 480, percent: 80, band: 'near_limit' });
 const OUT = credit({ spent: 300, cap: 300, percent: 100, band: 'reached' });
 
-function surface(over: Partial<ProjectAppSurfaceDto> = {}): ProjectAppSurfaceDto {
-  return { name: 'Expense approvals', starting: false, expiresAt: null, credit: credit(), ...over };
+function surface(over: Partial<ProjectAppSurfaceLiveDto> = {}): ProjectAppSurfaceLiveDto {
+  return {
+    name: 'Expense approvals',
+    starting: false,
+    expiresAt: null,
+    credit: credit(),
+    expired: null,
+    ...over,
+  };
 }
+
+const EXPIRED_AT = new Date('2026-12-24T09:15:00.000Z');
+function expiredSurface(keptForHours = 30 * 24): ProjectAppSurfaceExpiredAppDto {
+  return { name: 'Expense approvals', expired: { at: EXPIRED_AT, keptForHours } };
+}
+/** The kept-for time as the catalogue words it; both catalogues' plurals are `#`-only. */
+const durationOf = (message: string, n: number) =>
+  (/one \{([^}]*)\}/.exec(message)?.[1] && n === 1
+    ? /one \{([^}]*)\}/.exec(message)![1]!
+    : /other \{([^}]*)\}/.exec(message)![1]!
+  ).replace('#', String(n));
 
 /** An ICU message with its arguments filled, as the component is expected to print it. */
 const fill = (message: string, args: Record<string, string | number>) =>
@@ -120,6 +145,95 @@ describe.each(LOCALES)('in %s', (locale, messages: Catalogue) => {
       expect(text.toLowerCase()).not.toContain(['proto', 'type'].join(''));
       expect(text).not.toMatch(/repositor|仓库|原型/i);
       expect(text).not.toMatch(/sign in to keep|登录以保留/i);
+    });
+  });
+
+  describe('the expired surface', () => {
+    const shared = messages.expiredApp;
+    const date = locale === 'en' ? 'Dec 24, 2026, 9:15 AM' : '2026年12月24日 09:15';
+
+    it('draws the name with the Expired pill, then the expired block, and nothing of the live surface', () => {
+      show(<AppSurface {...expiredSurface()} />);
+      expect(screen.getAllByRole('heading').map((h) => [h.tagName, h.textContent])).toEqual([
+        ['H1', 'Expense approvals'],
+        ['H2', shared.heading],
+      ]);
+      const pill = screen.getByText(copy.expired.pill);
+      const header = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+      expect(header.contains(pill)).toBe(true);
+      expect(header.className).toContain('flex-wrap');
+      expect(pill.className).toContain('bg-(--el-archived-pill-bg)');
+      const column = screen.getByTestId('app-surface');
+      expect([...column.children]).toEqual([header, screen.getByTestId('app-surface-expired')]);
+      for (const gone of [
+        'app-surface-header',
+        'app-surface-credit',
+        'app-surface-expiry',
+        'app-surface-starting',
+        'app-surface-access-place',
+      ]) {
+        expect(screen.queryByTestId(gone)).toBeNull();
+      }
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      expect(screen.queryByRole('region')).toBeNull();
+      expect(screen.queryByRole('separator')).toBeNull();
+      expect(screen.queryByRole('button')).toBeNull();
+      expect(screen.queryByText(copy.expiry.keep)).toBeNull();
+    });
+
+    it('says when it expired in a time element, how long it was kept for and that it is not served', () => {
+      show(<ExpiredBlock expired={expiredSurface().expired} />);
+      const time = screen.getByRole('time');
+      expect(time.getAttribute('datetime')).toBe(EXPIRED_AT.toISOString());
+      expect(time.textContent).toBe(fill(copy.expired.moment, { date }));
+      const duration = durationOf(shared.duration.days, 30);
+      expect(screen.getByText(fill(copy.expired.body, { duration }))).toBeTruthy();
+      expect(screen.getByText(copy.expired.noWayBack)).toBeTruthy();
+      expect(document.body.textContent).not.toMatch(/\{|settings\.appSurface|expiredApp\./);
+    });
+
+    it.each([
+      [36, 'hours', 36],
+      [24, 'days', 1],
+      [1, 'hours', 1],
+      [48, 'days', 2],
+    ] as const)('kept for %i hours reads as %s', (hours, unit, n) => {
+      show(<ExpiredBlock expired={expiredSurface(hours).expired} />);
+      const duration = durationOf(shared.duration[unit], n);
+      expect(screen.getByText(fill(copy.expired.body, { duration }))).toBeTruthy();
+    });
+
+    it('offers the two ways on as links in reading order, primary first, with the shipped focus ring', () => {
+      show(<ExpiredBlock expired={expiredSurface().expired} />);
+      const links = screen.getAllByRole('link');
+      expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+        [shared.startAgain, ONBOARDING_ENTRY_PATH],
+        [shared.choosePlan, EXPIRED_APP_CHOOSE_PLAN_PATH],
+      ]);
+      expect(EXPIRED_APP_CHOOSE_PLAN_PATH).toBe('/settings/organization/billing');
+      expect(links[0]!.className).toContain('bg-(--el-accent)');
+      expect(links[1]!.className).not.toContain('bg-(--el-accent)');
+      for (const link of links) {
+        expect(link.className).toContain('focus-visible:ring-(--focus-ring-color)');
+        expect(link.hasAttribute('aria-disabled')).toBe(false);
+      }
+    });
+
+    it('announces the status as text, with the clock glyph hidden and no muted or faint ink', () => {
+      const { container } = show(<AppSurface {...expiredSurface()} />);
+      expect(screen.getByText(copy.expired.pill).textContent).toBe(copy.expired.pill);
+      const glyph = container.querySelector('svg');
+      expect(glyph?.getAttribute('aria-hidden')).toBe('true');
+      expect(container.innerHTML).not.toMatch(/--el-text-(muted|faint)/);
+      expect(container.innerHTML).not.toMatch(/animate-/);
+    });
+
+    it('names no kind of app, no early build and no place the code is kept', () => {
+      const { container } = show(<AppSurface {...expiredSurface(36)} />);
+      const text = container.textContent ?? '';
+      expect(text).not.toMatch(/internal tool|\bmvp\b|use[\s-]?case|用例|内部工具|使用场景/i);
+      expect(text.toLowerCase()).not.toContain(['proto', 'type'].join(''));
+      expect(text).not.toMatch(/repositor|仓库|原型/i);
     });
   });
 
@@ -325,7 +439,7 @@ describe('the component sources', () => {
     (file) => [file, readFileSync(join(COMPONENTS, file), 'utf8')] as const,
   );
 
-  it('are the seven components', () => {
+  it('are the eight components', () => {
     expect(sources.map(([file]) => file).sort()).toEqual([
       'AccessPlace.tsx',
       'AppSurface.tsx',
@@ -333,6 +447,7 @@ describe('the component sources', () => {
       'AppSurfaceNotFound.tsx',
       'AppSurfaceSkeleton.tsx',
       'CreditBlock.tsx',
+      'ExpiredBlock.tsx',
       'ExpiryBlock.tsx',
     ]);
   });
