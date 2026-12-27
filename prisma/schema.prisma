@@ -18211,8 +18211,10 @@ model DirectChangeTurn {
   role             DirectChangeTurnRole
   kind             DirectChangeTurnKind
   text             String
-  /// The choices a clarifying question offers, as a JSON array of strings.
-  suggestedAnswers Json?                @map("suggested_answers")
+  /// What the turn carries beside its text, by kind: a clarifying question's
+  /// questions, each `{ text, suggestedAnswers }`, or a change-scope refusal's
+  /// named parts as an array of strings. Null for every other turn.
+  detail           Json?
   jobId            String?              @map("job_id")
   createdAt        DateTime             @default(now()) @map("created_at")
 

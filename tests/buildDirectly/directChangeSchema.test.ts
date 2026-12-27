@@ -268,7 +268,7 @@ describe('the thread and its turns', () => {
       'role:direct_change_turn_role:NO',
       'kind:direct_change_turn_kind:NO',
       'text:text:NO',
-      'suggested_answers:jsonb:YES',
+      'detail:jsonb:YES',
       'job_id:text:YES',
       'created_at:timestamp:NO',
     ]);

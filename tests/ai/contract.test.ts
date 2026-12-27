@@ -128,6 +128,10 @@ const CANONICAL_JOB_KINDS = [
   // added in motir-ai's canonical set by the handler card. Adding it HERE, with the
   // client that sends it, keeps the two lists one decision.
   'translate',
+  // `app_change_turn` (Story MOTIR-9816 — MOTIR-13576 handler / MOTIR-13579
+  // dispatch); added in motir-ai's canonical set by the handler card. Adding it HERE,
+  // with the conversation service that sends it, keeps the two lists one decision.
+  'app_change_turn',
 ] as const;
 
 // The motir-core typed error each canonical code maps to (lib/ai/errors.ts).

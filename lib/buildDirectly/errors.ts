@@ -3,6 +3,7 @@
 // validation failure never escapes the boundary, and callers discriminate on `code`.
 
 import type { DirectDeployState } from '@/generated/prisma/client';
+import type { DirectChangeRunningDto } from '@/lib/dto/directChangeThread';
 
 export type BuildRecordErrorCode = 'invalid_build_record' | 'build_record_not_found';
 
@@ -82,5 +83,52 @@ export class DirectChangeError extends Error {
   constructor(readonly code: DirectChangeErrorCode) {
     super(`The change could not be recorded: ${code}.`);
     this.name = 'DirectChangeError';
+  }
+}
+
+/** Why the Change conversation refused a read, a send or a settle. */
+export type DirectChangeConversationErrorCode =
+  | 'direct_change_not_build_directly'
+  | 'direct_change_first_build_pending'
+  | 'direct_change_already_running'
+  | 'direct_change_boundary_unreadable'
+  | 'direct_change_turn_not_found'
+  | 'direct_change_empty_turn'
+  | 'direct_change_turn_too_long';
+
+/** The HTTP status each refusal answers with. */
+export const DIRECT_CHANGE_CONVERSATION_STATUS: Record<DirectChangeConversationErrorCode, number> =
+  {
+    direct_change_not_build_directly: 404,
+    direct_change_first_build_pending: 409,
+    direct_change_already_running: 409,
+    direct_change_boundary_unreadable: 503,
+    direct_change_turn_not_found: 404,
+    direct_change_empty_turn: 400,
+    direct_change_turn_too_long: 400,
+  };
+
+/**
+ * The Change conversation refused. `running` is set on `direct_change_already_running`
+ * alone: the change that is being written, so the refusal can point at it.
+ */
+export class DirectChangeConversationError extends Error {
+  constructor(
+    readonly code: DirectChangeConversationErrorCode,
+    readonly running: DirectChangeRunningDto | null = null,
+  ) {
+    super(`The change conversation refused: ${code}.`);
+    this.name = 'DirectChangeConversationError';
+  }
+}
+
+/** The two credit refusals a send answers: the first build's launch codes, unchanged. */
+export type DirectChangeCreditRefusalCode = 'no_credit' | 'budget_exhausted';
+
+/** A send refused because the organization has no credit to spend on it (402). */
+export class DirectChangeCreditRefusedError extends Error {
+  constructor(readonly code: DirectChangeCreditRefusalCode) {
+    super(`The change was not sent: ${code}.`);
+    this.name = 'DirectChangeCreditRefusedError';
   }
 }

@@ -188,6 +188,19 @@ export interface GuideJobOutcome {
 }
 
 /**
+ * What the next `app_change_turn` job should do (Story MOTIR-9816 · MOTIR-13579): a
+ * submit the fixture may refuse out of credits, then a job that settles `succeeded`
+ * with its `appChangeTurn` — a clarifying question with suggested answers, a change
+ * summary or a change-scope refusal — settles `failed`, or stays `running`.
+ */
+export interface ChangeTurnJobOutcome {
+  submit?: 'accepted' | 'out_of_credits';
+  status?: 'succeeded' | 'failed' | 'running';
+  /** Absent ⇒ a success with NO result, which the settle reports as failed. */
+  appChangeTurn?: unknown;
+}
+
+/**
  * What the next `translate` job should do (Story MOTIR-7735 · MOTIR-8119) — the
  * shapes of {@link GuideJobOutcome} and {@link AuthorBugJobOutcome} together: a
  * submit the fixture may refuse out of credits, then a job that settles
@@ -405,6 +418,9 @@ export interface AiJobsFixture {
   /** The `translate` outcomes, CONSUMED IN ORDER — one per submit attempt, the
    *  last repeating (MOTIR-8119). */
   translate?: TranslateJobOutcome[];
+  /** The `app_change_turn` outcomes, CONSUMED IN ORDER — one per submit attempt, the
+   *  last repeating (MOTIR-13579). */
+  change?: ChangeTurnJobOutcome[];
   /** The `plan` run outcomes, CONSUMED IN ORDER — one per planning submit that
    *  is not a routing run, the last repeating (MOTIR-7645). */
   plan?: PlanJobOutcome[];
@@ -727,6 +743,39 @@ function authorBugOutcomeAt(n: number): AuthorBugJobOutcome {
   return queue[Math.min(n, queue.length - 1)]!;
 }
 
+/** The change-turn outcome for the `n`-th `app_change_turn` submit attempt, the last repeating. */
+function changeOutcomeAt(n: number): ChangeTurnJobOutcome {
+  const queue = readFixture().change ?? [];
+  if (queue.length === 0) return {};
+  return queue[Math.min(n, queue.length - 1)]!;
+}
+
+/** The body `GET /v1/jobs/:id` answers for an `app_change_turn` job. */
+function changeTurnJobBody(index: number): Record<string, unknown> {
+  const outcome = changeOutcomeAt(index);
+  const status = outcome.status ?? 'succeeded';
+  if (status === 'failed') {
+    return {
+      status,
+      result: null,
+      error: {
+        type: 'about:blank',
+        title: 'AI job failed',
+        status: 502,
+        code: 'ai_job_failed',
+        detail: 'The fixture declared this app_change_turn job failed.',
+      },
+    };
+  }
+  return {
+    status,
+    result:
+      status === 'succeeded' && outcome.appChangeTurn !== undefined
+        ? { appChangeTurn: outcome.appChangeTurn }
+        : null,
+  };
+}
+
 /** The guide outcome for the `n`-th `guide_work_item` submit attempt, the last repeating. */
 function guideOutcomeAt(n: number): GuideJobOutcome {
   const queue = readFixture().guide ?? [];
@@ -929,7 +978,9 @@ export function installAiJobsBoundaryMock(agent: MockAgent): void {
           guideOutcomeAt(submitOrdinal(kind)).submit === 'out_of_credits') ||
         (kind === 'ask_project' && askOutcomeAt(submitOrdinal(kind)).submit === 'out_of_credits') ||
         (kind === 'translate' &&
-          translateOutcomeAt(submitOrdinal(kind)).submit === 'out_of_credits')
+          translateOutcomeAt(submitOrdinal(kind)).submit === 'out_of_credits') ||
+        (kind === 'app_change_turn' &&
+          changeOutcomeAt(submitOrdinal(kind)).submit === 'out_of_credits')
       ) {
         recordSubmit(kind, rawBody, true);
         const problem: Record<string, unknown> = {
@@ -1095,6 +1146,9 @@ export function installAiJobsBoundaryMock(agent: MockAgent): void {
       }
       if (kind === 'translate') {
         return { statusCode: 200, data: translateJobBody(id, index), responseOptions: json };
+      }
+      if (kind === 'app_change_turn') {
+        return { statusCode: 200, data: changeTurnJobBody(index), responseOptions: json };
       }
       if (kind === 'author_bug') {
         const author = authorBugOutcomeAt(index);

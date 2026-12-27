@@ -74,7 +74,7 @@ CREATE TABLE "direct_change_turn" (
     "role" "direct_change_turn_role" NOT NULL,
     "kind" "direct_change_turn_kind" NOT NULL,
     "text" TEXT NOT NULL,
-    "suggested_answers" JSONB,
+    "detail" JSONB,
     "job_id" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 

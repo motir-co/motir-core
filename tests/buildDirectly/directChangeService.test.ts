@@ -792,7 +792,7 @@ describe('the thread and turn leaves', () => {
           role: 'assistant',
           kind: 'clarifying_question',
           text: 'On every task?',
-          suggestedAnswers: [['Yes', 'Only new ones']],
+          detail: [{ text: 'Every task?', suggestedAnswers: ['Yes', 'Only new ones'] }],
           jobId: 'job-1',
         },
         tx,
@@ -803,7 +803,9 @@ describe('the thread and turn leaves', () => {
       [1, 'user', 'message'],
       [2, 'assistant', 'clarifying_question'],
     ]);
-    expect(turns[1]!.suggestedAnswers).toEqual([['Yes', 'Only new ones']]);
+    expect(turns[1]!.detail).toEqual([
+      { text: 'Every task?', suggestedAnswers: ['Yes', 'Only new ones'] },
+    ]);
     expect(
       await scope((tx) => directChangeTurnRepository.findLastByThread(thread!.id, tx)),
     ).toMatchObject({ seq: 2 });

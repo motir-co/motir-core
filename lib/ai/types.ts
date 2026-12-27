@@ -4,6 +4,7 @@
 // contract. These are the shapes the client (lib/ai/motirAiClient.ts) sends and
 // receives.
 
+import type { AppChangeTurnContext } from '@/lib/ai/appChangeTurn';
 import type { GuideContext } from '@/lib/ai/guideWorkItem';
 import type { TranslateJobInput } from '@/lib/ai/translate';
 import type { Locale } from '@/lib/i18n/locales';
@@ -116,6 +117,14 @@ export const JOB_KINDS = [
   // nothing; core keeps the answer (the translation door). Mirror of the closed
   // motir-ai enum (the open-core boundary).
   'translate',
+  // `app_change_turn` (Story MOTIR-9816 — MOTIR-13576 handler / MOTIR-13579 dispatch)
+  // — ONE turn of the Change conversation on a directly built app's build page. Core
+  // submits one per person turn (`directChangeConversationService`), carrying the
+  // app's stored manifest, its hosting use case, the copy's extension-points boundary
+  // and the whole thread as `context.appChange`. It returns ONE `appChangeTurn` — a
+  // clarifying question, a change summary or a change-scope refusal — and writes
+  // nothing; core lands the reply on the thread. Mirror of the closed motir-ai enum.
+  'app_change_turn',
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
@@ -545,6 +554,10 @@ export interface JobContextBag {
   // producer ↔ MOTIR-8176 consumer) — the wire shape motir-ai's `parseSharpenInput`
   // reads. Built from the session's STORED state, never from a client body.
   sharpen?: SharpenJobContext;
+  // The ONE Change-conversation turn an `app_change_turn` job takes (Story MOTIR-9816
+  // · MOTIR-13579 producer ↔ MOTIR-13576 consumer) — the wire shape motir-ai's
+  // `parseAppChangeInput` reads, built from the app's STORED manifest and thread.
+  appChange?: AppChangeTurnContext;
   // The ONE translation batch a `translate` job takes (Story MOTIR-7735 ·
   // MOTIR-8119 producer ↔ MOTIR-8116 consumer) — the reader's target language and
   // the `{ fieldRef, text }` fields to translate into it, in the order the answer
@@ -942,6 +955,10 @@ export interface ResultEnvelope {
   // MOTIR-8176) — that kind only. Typed `unknown` for the same reason: untrusted
   // model output, read only through `parseSharpenTurn` (lib/ai/sharpenTurn.ts).
   sharpenTurn?: unknown;
+  // The ONE turn an `app_change_turn` job produced (Story MOTIR-9816 · MOTIR-13576) —
+  // that kind only. Typed `unknown` for the same reason: untrusted model output, read
+  // only through `parseAppChangeTurn` (lib/ai/appChangeTurn.ts).
+  appChangeTurn?: unknown;
   // The translated texts a `translate` job produced (Story MOTIR-7735 ·
   // MOTIR-8116) — that kind only, one `{ fieldRef, text }` per field sent. Typed
   // `unknown` for the same reason as `authoredBug`: untrusted model output, read
