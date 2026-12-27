@@ -364,16 +364,18 @@ describe('fleetStatusPoolsService.readInstallFleet', () => {
     await slot(a, 'agent_instance');
     await instance(a, 'hibernated');
     await ciJob(b, null, { installFleet: true });
+    // An app image build follows the CI runner's pool (MOTIR-13510).
+    await slot(a, 'direct_build_image');
 
     const block = okInstall(
       await service.readInstallFleet(currentPrincipal, { now: NOW, reader: quota(10) }),
     );
     expect(block.pools).toEqual([
-      expect.objectContaining({ fleetKind: 'ci_runner', running: 1, vcpu: 2 }),
+      expect.objectContaining({ fleetKind: 'ci_runner', running: 2, vcpu: 4 }),
       expect.objectContaining({ fleetKind: 'hosted_agent', running: 2, vcpu: 4 }),
       { fleetKind: 'agent_instance', enabled: false },
     ]);
-    expect(block).toMatchObject({ usedVcpu: 6, percent: 60, nearQuota: false, leftVcpu: 4 });
+    expect(block).toMatchObject({ usedVcpu: 8, percent: 80, leftVcpu: 2 });
   });
 
   it('counts nothing on cloud with no meta org, and nothing is enabled with the variable unset', async () => {

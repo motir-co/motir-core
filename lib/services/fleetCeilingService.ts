@@ -606,9 +606,9 @@ export const fleetCeilingService = {
   },
 
   /**
-   * After the account `refusedShardId` refused a hosted-agent run's provision for
-   * capacity or an outage (MOTIR-9423): pause it, choose again among the
-   * `hosted_agent` accounts not in `tried`, and re-point the run's slot there —
+   * After the account `refusedShardId` refused a slot-holding container's provision
+   * for capacity or an outage (MOTIR-9423): pause it, choose again among the
+   * workload's accounts not in `tried`, and re-point the slot there —
    * all under `FLEET_ADMISSION_SCOPE`, so the re-choice counts what it writes.
    * Answers the next account, or null when none is left (the slot is then still
    * held, on the refused account, and the caller releases it).
@@ -617,8 +617,13 @@ export const fleetCeilingService = {
    * moved, and the answer is then null. The lock covers the choice only; the
    * caller provisions outside it.
    */
-  async moveHostedSlotAfterRefusal(
-    slot: { ref: string; ownerRef: string; organizationId: string },
+  async moveSlotAfterRefusal(
+    slot: {
+      workload: 'hosted_agent' | 'direct_build_image';
+      ref: string;
+      ownerRef: string;
+      organizationId: string;
+    },
     refusedShardId: string,
     reason: FleetShardMoveReason & FleetShardPauseReason,
     tried: ReadonlySet<string>,
@@ -628,7 +633,7 @@ export const fleetCeilingService = {
       await takeAdmissionLock(tx);
       let moved = true;
       const next = await fleetShardAdmissionService.moveAfterRefusalInTx(
-        { fleetKind: 'hosted_agent', organizationId: slot.organizationId },
+        { fleetKind: slot.workload, organizationId: slot.organizationId },
         refusedShardId,
         reason,
         tried,
@@ -636,7 +641,7 @@ export const fleetCeilingService = {
         tx,
         async (nextShardId, _reason, moveTx) => {
           moved = await slots.reassignShardInTx(
-            'hosted_agent',
+            slot.workload,
             slot.ref,
             slot.ownerRef,
             nextShardId,

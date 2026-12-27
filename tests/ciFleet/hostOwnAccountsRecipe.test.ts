@@ -623,8 +623,13 @@ describe('the Host own-accounts recipe, step by step', () => {
     await finishHosted(ownRunnerRefs.splice(0, 1));
     const next = await hostedRun(first);
     expect(next.landed).toEqual(on(runner));
-    const moved = await fleetCeilingService.moveHostedSlotAfterRefusal(
-      { ref: next.ref, ownerRef: next.ref, organizationId: first.organizationId },
+    const moved = await fleetCeilingService.moveSlotAfterRefusal(
+      {
+        workload: 'hosted_agent',
+        ref: next.ref,
+        ownerRef: next.ref,
+        organizationId: first.organizationId,
+      },
       runner.id,
       'capacity_refused',
       new Set([runner.id]),

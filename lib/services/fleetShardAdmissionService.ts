@@ -15,6 +15,7 @@ import {
 } from '@motir/orchestrator';
 import {
   fleetKindOnPool,
+  fleetPoolKindOf,
   SHARD_PAUSE_SECONDS,
   shardAdmissionCeiling,
 } from '@/lib/ciFleet/shardTargets';
@@ -67,7 +68,8 @@ import { installFleetTakesKind, isInstallOrganization } from '@/lib/ciFleet/inst
 // of those kinds (MOTIR-11232), and every other org's job is placed exactly as
 // before.
 
-/** The job admission places. */
+/** The job admission places. `fleetKind` is the workload's own; the accounts,
+ *  the switch and the count are its pool's (`fleetPoolKindOf`). */
 export interface ShardPlacementJob {
   fleetKind: FleetWorkloadKind;
   organizationId: string;
@@ -96,9 +98,14 @@ export const SHARD_CAPACITY_DETAIL =
 export const HOSTED_AGENT_SHARD_CAPACITY_DETAIL =
   "Motir's agent-run capacity is full right now. This run starts when another run finishes.";
 
+/** The words an app image build's `shard_capacity` deferral carries (MOTIR-13510). */
+export const IMAGE_BUILD_SHARD_CAPACITY_DETAIL =
+  "Motir's app-build capacity is full right now. This build can start when a runner finishes.";
+
 /** Each kind's `shard_capacity` words; a kind with none uses CI's. */
 const SHARD_CAPACITY_DETAIL_BY_KIND: Partial<Record<FleetWorkloadKind, string>> = {
   hosted_agent: HOSTED_AGENT_SHARD_CAPACITY_DETAIL,
+  direct_build_image: IMAGE_BUILD_SHARD_CAPACITY_DETAIL,
 };
 
 /** The words for a Host org's job whose OWN account of the kind is full
@@ -121,11 +128,14 @@ type ShardInFlightCounter = (
   tx: Prisma.TransactionClient,
 ) => Promise<number>;
 
-/** Each kind's per-account counter: CI, the agent runner (MOTIR-9421) and the
+/** Each POOL kind's per-account counter: CI (with the app image builds that share
+ *  its accounts, MOTIR-13510 — a machine is a machine of the quota), the agent runner (MOTIR-9421) and the
  *  agent hoster (MOTIR-9471). A slot-backed kind counts its live fleet slots on
  *  the account, never another workload's. */
 const IN_FLIGHT_ON_SHARD: Partial<Record<FleetWorkloadKind, ShardInFlightCounter>> = {
-  ci_runner: (shardId, _now, tx) => intents.countInFlightForShardInTx(shardId, tx),
+  ci_runner: async (shardId, now, tx) =>
+    (await intents.countInFlightForShardInTx(shardId, tx)) +
+    (await slots.countLiveForWorkloadOnShardInTx('direct_build_image', shardId, now, tx)),
   hosted_agent: (shardId, now, tx) =>
     slots.countLiveForWorkloadOnShardInTx('hosted_agent', shardId, now, tx),
   // The agent hoster (MOTIR-9471): every live instance placed on the account,
@@ -231,7 +241,7 @@ export const fleetShardAdmissionService = {
   ): Promise<FleetShard | null | 'plan_unknown'> {
     const own = await fleetShardRepository.findLiveOrgOwnedInTx(
       job.organizationId,
-      job.fleetKind,
+      fleetPoolKindOf(job.fleetKind),
       tx,
     );
     if (!own) return null;
@@ -245,7 +255,11 @@ export const fleetShardAdmissionService = {
     const org = await organizationRepository.findByIdInTx(job.organizationId, tx);
     const roles: FleetShardRole[] =
       org && isUnlimitedAgentOrg(org) ? ['primary', 'spare'] : ['primary'];
-    const shards = await fleetShardRepository.listActiveForKindInTx(job.fleetKind, roles, tx);
+    const shards = await fleetShardRepository.listActiveForKindInTx(
+      fleetPoolKindOf(job.fleetKind),
+      roles,
+      tx,
+    );
     return job.fleetKind === 'agent_instance'
       ? shards.filter((shard) => shard.provider === 'aws')
       : shards;
@@ -265,7 +279,8 @@ export const fleetShardAdmissionService = {
     options: { exclude?: ReadonlySet<string>; switchRead?: true } = {},
   ): Promise<ShardPlacement> {
     if (await this.installFleetTakesInTx(job, tx)) return { shardId: null, installFleet: true };
-    if (!options.switchRead && !(await fleetKindOnPool(job.fleetKind))) return { shardId: null };
+    const poolKind = fleetPoolKindOf(job.fleetKind);
+    if (!options.switchRead && !(await fleetKindOnPool(poolKind))) return { shardId: null };
 
     let best: { shardId: string; headroom: number } | null = null;
     const shards = await this.selectionSetInTx(job, tx);
@@ -275,8 +290,7 @@ export const fleetShardAdmissionService = {
       if (options.exclude?.has(shard.id)) continue;
       if (shard.admissionPausedUntil && shard.admissionPausedUntil > now) continue;
       const ceiling = own ? await this.ownCeilingInTx(shard, tx) : this.effectiveCeiling(shard);
-      const headroom =
-        ceiling - (await this.countInFlightOnShardInTx(job.fleetKind, shard.id, now, tx));
+      const headroom = ceiling - (await this.countInFlightOnShardInTx(poolKind, shard.id, now, tx));
       if (headroom <= 0) continue;
       if (
         best === null ||
@@ -335,7 +349,7 @@ export const fleetShardAdmissionService = {
     job: ShardPlacementJob,
     tx: Prisma.TransactionClient,
   ): Promise<boolean> {
-    if (!installFleetTakesKind(job.fleetKind)) return false;
+    if (!installFleetTakesKind(fleetPoolKindOf(job.fleetKind))) return false;
     if (!isCloud()) return true;
     return isInstallOrganization(await organizationRepository.findByIdInTx(job.organizationId, tx));
   },

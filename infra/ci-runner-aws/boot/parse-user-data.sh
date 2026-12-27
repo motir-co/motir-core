@@ -4,7 +4,7 @@
 #
 #   parse-user-data.sh <user-data-file> <out-dir>
 #
-# The VM has two boot modes, and user-data alone chooses between them. The parse
+# The VM has three boot modes, and user-data alone chooses between them. The parse
 # lives here, apart from `motir-runner-prepare.sh`, so its refusal rules run in a
 # unit test with no IMDS and no VM (`tests/ciFleet/awsRunnerUserData.test.ts`).
 # It makes no network call, starts nothing and never runs user-data: every line
@@ -34,9 +34,17 @@
 # variable. Which NAMES a run may carry is the adapter's allow-list; this
 # script enforces the SHAPE.
 #
+# ── Image-build mode — a directly built app's release image (MOTIR-13510) ─────
+#
+#   MOTIR_BOOT_MODE=image-build                       the mode line
+#
+# Every other line, and every file written, is container mode's: one image by
+# digest and its MOTIR_ENV_ lines. Only the mode differs, and it is what lets
+# `motir-container-entrypoint` give that one container its own Docker daemon.
+#
 # ── Refusals ────────────────────────────────────────────────────────────────
 # A line that is not KEY=value, a repeated key, a key the mode does not accept
-# (in container mode that includes the four CI keys), a malformed image or env
+# (in both container modes that includes the four CI keys), a malformed image or env
 # name: the script exits 1 and writes nothing — not the mode, not an env file.
 # An error names the KEY, never a value: user-data carries a credential in both
 # modes.
@@ -85,13 +93,15 @@ is_ci_key() {
   return 1
 }
 
-# The mode: `container` when the mode line says so, `ci` when there is none.
+# The mode the mode line names, `ci` when there is none.
 boot_mode() {
   local i
   for i in "${!KEYS[@]}"; do
     if [ "${KEYS[$i]}" = MOTIR_BOOT_MODE ]; then
-      [ "${VALUES[$i]}" = container ] || die "MOTIR_BOOT_MODE must be container (the value is not printed)"
-      echo container
+      case "${VALUES[$i]}" in
+        container | image-build) echo "${VALUES[$i]}" ;;
+        *) die "MOTIR_BOOT_MODE must be container or image-build (the value is not printed)" ;;
+      esac
       return 0
     fi
   done
@@ -117,8 +127,9 @@ write_ci() {
   printf 'ci\n' >"${TMP_DIR}/mode"
 }
 
+# Both container modes; $1 is the one the mode line named.
 write_container() {
-  local i key value name image=""
+  local mode="$1" i key value name image=""
   : >"${TMP_DIR}/container.env"
   for i in "${!KEYS[@]}"; do
     key="${KEYS[$i]}"
@@ -145,7 +156,7 @@ write_container() {
   done
   [ -n "${image}" ] || die "container mode needs MOTIR_CONTAINER_IMAGE"
   printf '%s\n' "${image}" >"${TMP_DIR}/container.image"
-  printf 'container\n' >"${TMP_DIR}/mode"
+  printf '%s\n' "${mode}" >"${TMP_DIR}/mode"
 }
 
 main() {
@@ -155,7 +166,7 @@ main() {
   mode="$(boot_mode)"
   install -d -m 0700 "${OUT_DIR}"
   TMP_DIR="$(mktemp -d "${OUT_DIR}/.parse.XXXXXX")"
-  if [ "${mode}" = container ]; then write_container; else write_ci; fi
+  if [ "${mode}" = ci ]; then write_ci; else write_container "${mode}"; fi
   # Nothing reaches <out-dir> until every line has passed: a refusal above
   # leaves no mode and no env file behind.
   for f in "${TMP_DIR}"/*; do

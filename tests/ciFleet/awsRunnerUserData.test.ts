@@ -158,7 +158,7 @@ describe('container mode — one digest-pinned image and its environment', () =>
     expectRefused(parse(`${withImage}MOTIR_ENV_A=1\nMOTIR_ENV_A=${MARKER}\n`), 'MOTIR_ENV_A twice');
   });
 
-  it('refuses a mode line that is not container', () => {
+  it('refuses a mode line that names no mode', () => {
     expectRefused(parse(`MOTIR_BOOT_MODE=${MARKER}\n`), 'MOTIR_BOOT_MODE');
   });
 
@@ -168,6 +168,25 @@ describe('container mode — one digest-pinned image and its environment', () =>
 
   it('refuses a line with an empty key, without printing it', () => {
     expectRefused(parse(`${withImage}=${MARKER}\n`), 'empty key');
+  });
+});
+
+describe('image-build mode — container mode’s lines under its own mode (MOTIR-13510)', () => {
+  const head = `MOTIR_BOOT_MODE=image-build\nMOTIR_CONTAINER_IMAGE=${IMAGE}\n`;
+
+  it('writes the image, the env and image-build to mode', () => {
+    const url = 'https://codeload.example.com/x?token=a%20b&c=d==';
+    expect(parse(`${head}MOTIR_ENV_SOURCE_URL=${url}\n`).status).toBe(0);
+    expect(written('mode')).toBe('image-build\n');
+    expect(written('container.image')).toBe(`${IMAGE}\n`);
+    expect(written('container.env')).toBe(`SOURCE_URL=${url}\n`);
+    expect(mode('container.env')).toBe(0o600);
+  });
+
+  it('refuses what container mode refuses', () => {
+    expectRefused(parse(`${head}MOTIR_INTENT_ID=${MARKER}\n`), 'CI key MOTIR_INTENT_ID');
+    expectRefused(parse(`${head}LD_PRELOAD=${MARKER}\n`), 'LD_PRELOAD');
+    expectRefused(parse('MOTIR_BOOT_MODE=image-build\n'), 'MOTIR_CONTAINER_IMAGE');
   });
 });
 

@@ -4,7 +4,6 @@
 // nothing the container says is taken for a push the registry does not hold.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeOrchestrator, OrchestratorApiError } from '@motir/orchestrator';
-import type { HostingTarget } from '@/generated/prisma/client';
 import { db } from '@/lib/db';
 import {
   DIRECT_BUILD_EXIT,
@@ -17,7 +16,11 @@ import {
 } from '@/lib/hosting/directBuildImageBuilder';
 import { DirectBuildImageFailedError, type DirectBuildImageStage } from '@/lib/hosting/errors';
 import { getHostingDeployPort, resetHostingFakes } from '@/lib/orchestrator/hosting';
-import { makeBuiltApp, type BuiltApp } from '../buildDirectly/directDeployFixtures';
+import {
+  connectBuiltApp,
+  makeBuiltApp,
+  type BuiltApp,
+} from '../buildDirectly/directDeployFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 
@@ -37,36 +40,6 @@ async function inFlight(): Promise<number> {
   return adminDb.fleetInFlightSlot.count({ where: { workload: 'direct_build_image' } });
 }
 
-async function connect(target: BuiltApp, hostingTarget: HostingTarget = 'serverless') {
-  const organizationId = (
-    await adminDb.workspace.findUniqueOrThrow({ where: { id: target.workspaceId } })
-  ).organizationId;
-  const installation = await adminDb.githubInstallation.create({
-    data: {
-      installationId: '556677',
-      workspaceId: target.workspaceId,
-      organizationId,
-      accountLogin: 'motir-projects',
-      accountType: 'Organization',
-    },
-  });
-  const githubRepo = await adminDb.githubRepo.create({
-    data: {
-      installationId: installation.id,
-      workspaceId: target.workspaceId,
-      organizationId,
-      repoId: '770001',
-      owner: 'motir-projects',
-      name: 'notes-app',
-      defaultBranch: 'main',
-    },
-  });
-  await adminDb.projectRepo.update({
-    where: { id: target.repository.id },
-    data: { githubRepoId: githubRepo.id, hostingTarget },
-  });
-}
-
 const archiveUrl = vi.fn(async (..._args: [string, string, string, string]) => ARCHIVE);
 const pushLogin = vi.fn(async () => LOGIN);
 const imageDigest = vi.fn(async (): Promise<string | null> => DIGEST);
@@ -74,7 +47,6 @@ const ensureNamespace = vi.fn();
 
 function deps(overrides: DirectBuildImageDeps = {}): DirectBuildImageDeps {
   return {
-    containers: () => fakeOrchestrator,
     hosting: () => ({
       ensurePushNamespace: (input) => {
         ensureNamespace(input);
@@ -127,7 +99,7 @@ beforeEach(async () => {
   inFlightWhileRunning = [];
   onPoll = endsWith(DIRECT_BUILD_EXIT.PUSHED);
   app = await makeBuiltApp('NOTES');
-  await connect(app);
+  await connectBuiltApp(app);
 });
 
 afterEach(() => {
@@ -249,9 +221,8 @@ describe('a call refused before a container is booted', () => {
   });
 
   it('refuses a fleet with no price for the container', async () => {
-    const unpriced = { ...fakeOrchestrator, provider: 'aws' as const };
     vi.stubEnv('FLY_FLEET_REGION', 'xx-nowhere');
-    await expectNothingAsked(build({ containers: () => unpriced }), 'container');
+    await expectNothingAsked(build(), 'container');
   });
 
   it('reports a namespace that could not be ensured', async () => {

@@ -21,8 +21,8 @@ byte at build time. This directory adds only what a VM needs and a container doe
 | `provision.sh`                       | Runs once inside the build VM: the Dockerfile's apt packages, Node in the tool cache, the Docker static binaries, the Playwright libraries, the runner (with `config.sh` deleted), the `runner` user. |
 | `boot/motir-runner-prepare.sh`       | The unit's `ExecStartPre`: user-data → the entrypoint's environment, the data volume at `/var/lib/docker`, the metadata service closed.                                                               |
 | `boot/parse-user-data.sh`            | The user-data parser the hook calls: picks the boot mode and refuses anything that mode does not accept. Text in, files out, no network.                                                              |
-| `boot/motir-vm-entrypoint.sh`        | The unit's `ExecStart`: execs the CI entrypoint in CI mode, the container entrypoint in container mode.                                                                                               |
-| `boot/motir-container-entrypoint.sh` | Container mode: dockerd, pull ONE image by digest, run it once with the run's environment.                                                                                                            |
+| `boot/motir-vm-entrypoint.sh`        | The unit's `ExecStart`: execs the CI entrypoint in CI mode, the container entrypoint in the other two.                                                                                                |
+| `boot/motir-container-entrypoint.sh` | Container and image-build mode: dockerd, pull ONE image by digest, run it once with its environment.                                                                                                  |
 | `boot/motir-runner-report-exit.sh`   | The unit's first `ExecStopPost` (MOTIR-10706): one console line saying whether the runner took its job, so a runner GitHub refused is not read as one that finished. Never fails.                     |
 | `boot/motir-ci-runner.service`       | The one unit: prepare, run the entrypoint, remove the env file, report the exit, power off when the entrypoint exits.                                                                                 |
 | `build-ami.sh`                       | `validate` (no credentials) or `build`: reads the pins, runs Packer, prints the AMI id.                                                                                                               |
@@ -73,7 +73,7 @@ the setting only moves when a person moves it.
 
 The code-graph indexer no longer boots on Motir's fleet: indexing moved to motir-codegraph, and
 MOTIR-12037 removed the index VM, its AMI setting (`MOTIR_AWS_INDEXER_AMI_ID`) and its image
-(`MOTIR_INDEXER_IMAGE`) from motir-core. This AMI is the CI runner's alone.
+(`MOTIR_INDEXER_IMAGE`) from motir-core. No indexer boots from this AMI.
 
 To check the template locally without credentials:
 
@@ -185,7 +185,8 @@ MOTIR_CONTAINER_IMAGE=<registry>/<repo>@sha256:<64 hex>
 MOTIR_ENV_<NAME>=<value>
 ```
 
-- `MOTIR_BOOT_MODE=container` is the mode line. Any other value is refused.
+- `MOTIR_BOOT_MODE=container` is the mode line. `image-build` is the other mode; any other value
+  is refused.
 - `MOTIR_CONTAINER_IMAGE` is required and must be pinned by digest: a tag, a missing digest,
   a digest that is not 64 hex characters or anything after it is refused.
 - Each `MOTIR_ENV_<NAME>=<value>` line becomes `<NAME>=<value>` in the container's
@@ -196,12 +197,39 @@ MOTIR_ENV_<NAME>=<value>
   may carry is the adapter's allow-list; the AMI enforces the shape.
 
 The prepare hook runs the same disk mount, `MOTIR_RUNNER_DOCKER_STORAGE=overlay2` and
-metadata block in both modes. The container entrypoint then starts dockerd, pulls the image
+metadata block in every mode. The container entrypoint then starts dockerd, pulls the image
 **anonymously** (there is no pull credential on the VM), checks the pulled image's
 `RepoDigests` holds the requested digest, creates it with `--env-file`, `--cap-drop ALL` and
 `--security-opt no-new-privileges` (no privilege, no host network, no mount, no Docker
 socket), deletes the env file, and `exec`s `docker start --attach`. The container's exit is
 the unit's exit, and the unit powers the VM off.
+
+## Image-build mode
+
+A directly built app's release image is built on this AMI too (MOTIR-13510): one VM runs the
+`infra/direct-build/` image once, and it pushes the app's image to the registry.
+
+```text
+MOTIR_BOOT_MODE=image-build
+MOTIR_CONTAINER_IMAGE=<registry>/<repo>@sha256:<64 hex>
+MOTIR_ENV_<NAME>=<value>
+```
+
+The lines and the refusals are container mode's. Three things differ, all in
+`boot/motir-container-entrypoint.sh`:
+
+- **The container is `--privileged`**, with an anonymous volume at `/var/lib/docker`. The image
+  starts a Docker daemon of its own and builds the app inside it, so the app's build steps run in
+  that inner daemon's unprivileged containers. The VM serves one build and terminates, as it does
+  for a CI job. The metadata block covers these containers as well.
+- **The build's output goes to `/var/log/motir-image-build.log`** on the VM, and only its last 8 KB
+  is printed. EC2 keeps 64 KB of console output, and the exit report must stay inside it.
+- **The exit status is the caller's to read.** EC2 records no exit code, so the adapter reads the
+  exit report off the console (`ec2:GetConsoleOutput`). It only names why a build failed: whether
+  one succeeded is read from the registry.
+
+**An AMI released before MOTIR-13510 refuses this mode** and powers off, so image builds need a
+[rebuilt](#rebuilding) AMI and `MOTIR_AWS_RUNNER_AMI_ID` pointed at it.
 
 ### The metadata service
 

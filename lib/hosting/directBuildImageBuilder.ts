@@ -3,6 +3,7 @@ import {
   awsManagementCredentials,
   buildContainerAccrual,
   FLEET_CONTAINER_SIZE,
+  OrchestratorNotConfiguredError,
   resolveContainerRate,
   serverlessHostingConfig,
   serverlessImageDigest,
@@ -17,6 +18,7 @@ import {
   type TeardownReason,
   type UsageAttribution,
 } from '@motir/orchestrator';
+import { INSTALL_FLEET_SHARD_ID, installFleetConfig } from '@/lib/ciFleet/installFleet';
 import { getGitProvider, requireRepoTarballUrlResolver } from '@/lib/git';
 import type { GitProviderId } from '@/lib/git/types';
 import {
@@ -30,13 +32,15 @@ import { DirectBuildImageFailedError, type DirectBuildImageStage } from '@/lib/h
 import {
   fleetRunnerRegion,
   getHostingDeployPort,
-  getOrchestrator,
   recordContainerAccrual,
   recordContainerUsage,
 } from '@/lib/orchestrator';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { fleetCeilingService } from '@/lib/services/fleetCeilingService';
+import { classifyProvisionRefusal } from '@/lib/services/fleetShardAdmissionService';
+import { fleetShardOrchestratorService } from '@/lib/services/fleetShardOrchestratorService';
+import { fleetShardService } from '@/lib/services/fleetShardService';
 import { withSystemContext } from '@/lib/workspaces/context';
 
 // A DIRECTLY BUILT APP'S COMMIT → ITS RELEASE IMAGE (Story MOTIR-13272 ·
@@ -51,6 +55,11 @@ import { withSystemContext } from '@/lib/workspaces/context';
 // ⚠️ NOTHING THE CONTAINER SAYS IS TRUSTED. Its exit code decides only which
 // failure is reported; the digest is read back from the registry.
 //
+// WHERE IT RUNS is admission's answer (MOTIR-13510), read from its fleet slot: an
+// account of the CI runner's pool, the install fleet, or — with the CI runner's
+// switch on Fly — the process-wide fleet. An account that is full or down moves the
+// build to the next one.
+//
 // ⚠️ TORN DOWN AND GIVEN BACK ON EVERY PATH. A container that could not be torn
 // down keeps its fleet slot until it ages out: it may still be running.
 
@@ -62,6 +71,11 @@ const POLL_MS = 3_000;
  *  fleet's reconciler whose machine it is. */
 const CHECKPOINT_MS = 60_000;
 const MAX_READ_FAILURES = 3;
+/** How long an ended machine's exit code may take to be readable: EC2 posts a
+ *  machine's console a few minutes after it ends. Waited out only by a build the
+ *  registry holds nothing of, to name what failed. */
+const EXIT_CODE_WAIT_MS = 240_000;
+const EXIT_CODE_POLL_MS = 15_000;
 /** The builder's Docker daemon needs a disk of its own (`ContainerSpec.dockerVolumeGb`). */
 const DOCKER_VOLUME_GB = 20;
 
@@ -84,8 +98,16 @@ type ArchiveUrlResolver = (
   commitSha: string,
 ) => Promise<string>;
 
+/** One place a build can run. */
+export interface Placement {
+  readonly orchestrator: ContainerOrchestrator;
+  readonly region: string;
+}
+
 export interface DirectBuildImageDeps {
-  readonly containers?: () => ContainerOrchestrator;
+  /** The fleet a slot's account resolves to: an account id, the install fleet's
+   *  pseudo-account id, or null for the process-wide fleet. */
+  readonly placement?: (shardId: string | null) => Promise<Placement>;
   readonly hosting?: () => Pick<HostingDeployPort, 'ensurePushNamespace'>;
   /** Throws for a host that serves no archive link. */
   readonly archiveUrlResolver?: (provider: GitProviderId) => ArchiveUrlResolver;
@@ -103,8 +125,22 @@ function pushIdentity() {
   return { config, sourceCredentials: awsManagementCredentials(process.env) };
 }
 
+async function resolvePlacement(shardId: string | null): Promise<Placement> {
+  const orchestrator = await fleetShardOrchestratorService.forShard(shardId);
+  if (shardId === null) return { orchestrator, region: fleetRunnerRegion() };
+  if (shardId === INSTALL_FLEET_SHARD_ID) {
+    return { orchestrator, region: installFleetConfig().region };
+  }
+  const shard = await fleetShardService.getShard(shardId);
+  const region = shard.aws?.region ?? shard.fly?.region;
+  if (!region) {
+    throw new OrchestratorNotConfiguredError(`fleet account ${shardId} names no region`);
+  }
+  return { orchestrator, region };
+}
+
 const DEFAULT_DEPS: Required<DirectBuildImageDeps> = {
-  containers: getOrchestrator,
+  placement: resolvePlacement,
   hosting: () => getHostingDeployPort('serverless'),
   archiveUrlResolver: (provider) => requireRepoTarballUrlResolver(getGitProvider(provider)),
   pushLogin: async ({ pushNamespace }) => {
@@ -131,16 +167,31 @@ interface Subject {
   readonly name: string;
 }
 
-/** Everything one boot needs, resolved before a slot is taken. */
+/** What is known before a slot is taken. */
 interface Plan {
   readonly input: BuildAndPushImageInput;
   readonly subject: Subject;
-  readonly orchestrator: ContainerOrchestrator;
   readonly image: string;
-  readonly region: string;
+  readonly archiveUrl: ArchiveUrlResolver;
+}
+
+/** Where the image goes, and who may put it there. */
+interface Destination {
   readonly imageRepository: string;
   readonly login: ServerlessRegistryLogin;
-  readonly archiveUrl: ArchiveUrlResolver;
+}
+
+/** A container that was booted, and the fleet it is on. */
+interface Booted {
+  readonly orchestrator: ContainerOrchestrator;
+  readonly handle: ContainerHandle;
+}
+
+/** This build's fleet slot. */
+interface Slot {
+  readonly ref: string;
+  /** The account it is on: null is the process-wide fleet. */
+  readonly shardId: string | null;
 }
 
 /** How a container ended, as the poll saw it. */
@@ -201,22 +252,34 @@ async function prepare(
 ): Promise<Plan> {
   const subject = await readSubject(input);
   const archiveUrl = await at('source', () => deps.archiveUrlResolver(subject.provider));
-  const region = fleetRunnerRegion();
-  const { image, orchestrator } = await at('container', () => ({
-    image: deps.builderImage(),
-    orchestrator: deps.containers(),
-  }));
+  const image = await at('container', () => deps.builderImage());
+  return { input, subject, image, archiveUrl };
+}
+
+/** The fleet a slot's account names, refused when nothing there has a price. */
+async function placeOn(
+  shardId: string | null,
+  deps: Required<DirectBuildImageDeps>,
+): Promise<Placement> {
+  const placement = await at('container', () => deps.placement(shardId));
+  const { orchestrator, region } = placement;
   if (!resolveContainerRate(orchestrator.provider, FLEET_CONTAINER_SIZE, region, deps.now())) {
     throw new DirectBuildImageFailedError('container', 'the container has no price');
   }
+  return placement;
+}
+
+async function destinationOf(
+  { input }: Plan,
+  deps: Required<DirectBuildImageDeps>,
+): Promise<Destination> {
   const namespace = await at('namespace', () =>
     deps
       .hosting()
       .ensurePushNamespace({ repositoryId: input.projectRepositoryId, kind: 'production' }),
   );
   const login = await at('credential', () => deps.pushLogin(namespace));
-  const { imageRepository } = namespace;
-  return { input, subject, orchestrator, image, region, imageRepository, login, archiveUrl };
+  return { imageRepository: namespace.imageRepository, login };
 }
 
 function attributionOf(subject: Subject, observedStartedAt: Date | null): UsageAttribution {
@@ -232,29 +295,83 @@ function attributionOf(subject: Subject, observedStartedAt: Date | null): UsageA
   };
 }
 
-async function boot(plan: Plan): Promise<ContainerHandle> {
-  const { subject, input, login } = plan;
+/**
+ * Boot the one container, moving on when an ACCOUNT refuses it for capacity or an
+ * outage, as a hosted run does: the slot is re-pointed under the admission lock to
+ * the next account not tried. The install fleet and the process-wide fleet have no
+ * other account to move to.
+ */
+async function boot(
+  plan: Plan,
+  { imageRepository, login }: Destination,
+  slot: Slot,
+  first: Placement,
+  deps: Required<DirectBuildImageDeps>,
+): Promise<Booted> {
+  const { subject, input } = plan;
   // Resolved last, because the host's link lives for minutes.
   const sourceUrl = await at('source', () =>
     plan.archiveUrl(subject.installationId, subject.owner, subject.name, input.commitSha),
   );
   const { observedStartedAt: _unseen, ...attribution } = attributionOf(subject, null);
-  return at('container', () =>
-    plan.orchestrator.provision({
-      ...attribution,
-      image: plan.image,
-      region: plan.region,
-      timeoutSeconds: DIRECT_BUILD_TIMEOUT_SECONDS,
-      dockerVolumeGb: DOCKER_VOLUME_GB,
-      env: {
-        SOURCE_URL: sourceUrl,
-        IMAGE_REF: directBuildArtifactRef(plan.imageRepository, input.commitSha),
-        REGISTRY: login.registry,
-        REGISTRY_USERNAME: login.username,
-        REGISTRY_PASSWORD: login.password,
-      },
-    }),
-  );
+  const spec = {
+    ...attribution,
+    image: plan.image,
+    timeoutSeconds: DIRECT_BUILD_TIMEOUT_SECONDS,
+    dockerVolumeGb: DOCKER_VOLUME_GB,
+    env: {
+      SOURCE_URL: sourceUrl,
+      IMAGE_REF: directBuildArtifactRef(imageRepository, input.commitSha),
+      REGISTRY: login.registry,
+      REGISTRY_USERNAME: login.username,
+      REGISTRY_PASSWORD: login.password,
+    },
+  };
+  const tried = new Set<string>();
+  let { orchestrator, region } = first;
+  let { shardId } = slot;
+  for (;;) {
+    try {
+      return { orchestrator, handle: await orchestrator.provision({ ...spec, region }) };
+    } catch (err) {
+      const reason = classifyProvisionRefusal(err);
+      const name = err instanceof Error ? err.name : 'unknown error';
+      if (shardId === null || shardId === INSTALL_FLEET_SHARD_ID || reason === 'job_fault') {
+        throw new DirectBuildImageFailedError('container', name, { cause: err });
+      }
+      tried.add(shardId);
+      console.warn('[directBuildImageBuilder] an account refused the boot — moving the build', {
+        shardId,
+        reason,
+        error: name,
+      });
+      const refused = shardId;
+      shardId = await at('container', () =>
+        fleetCeilingService.moveSlotAfterRefusal(
+          {
+            workload: WORKLOAD,
+            ref: slot.ref,
+            ownerRef: slot.ref,
+            organizationId: subject.organizationId,
+          },
+          refused,
+          reason,
+          tried,
+          deps.now(),
+        ),
+      );
+      if (shardId === null) {
+        throw new DirectBuildImageFailedError(
+          'container',
+          'no room on the fleet (shard_capacity)',
+          {
+            cause: err,
+          },
+        );
+      }
+      ({ orchestrator, region } = await placeOn(shardId, deps));
+    }
+  }
 }
 
 /** Why a container is over, or null while it may go on. */
@@ -286,7 +403,7 @@ function endingOf(
  *  read is over too, so it is always torn down with a reason. */
 async function watch(
   plan: Plan,
-  handle: ContainerHandle,
+  { orchestrator, handle }: Booted,
   deps: Required<DirectBuildImageDeps>,
 ): Promise<Ending> {
   const bootedAt = deps.now().getTime();
@@ -294,9 +411,7 @@ async function watch(
   let failures = 0;
   let nextCheckpoint = 0;
   for (;;) {
-    const status: ContainerStatus | null = await plan.orchestrator
-      .describe(handle)
-      .catch(() => null);
+    const status: ContainerStatus | null = await orchestrator.describe(handle).catch(() => null);
     failures = status ? 0 : failures + 1;
     startedAt ??= status?.startedAt ?? null;
     if (failures > MAX_READ_FAILURES) {
@@ -323,9 +438,13 @@ async function watch(
 
 /** Destroy the container and write down what it cost. False when it may still be
  *  running. Never throws: how the build ended is already known. */
-async function tearDown(plan: Plan, handle: ContainerHandle, ending: Ending): Promise<boolean> {
+async function tearDown(
+  plan: Plan,
+  { orchestrator, handle }: Booted,
+  ending: Ending,
+): Promise<boolean> {
   try {
-    const usage = await plan.orchestrator.teardown(
+    const usage = await orchestrator.teardown(
       handle,
       ending.reason,
       attributionOf(plan.subject, ending.startedAt),
@@ -341,8 +460,11 @@ async function tearDown(plan: Plan, handle: ContainerHandle, ending: Ending): Pr
   }
 }
 
-/** One container, inside one fleet slot. Answers how it ended. */
-async function runContainer(plan: Plan, deps: Required<DirectBuildImageDeps>): Promise<Ending> {
+/** One container, inside one fleet slot. Answers how it ended, and where. */
+async function runContainer(
+  plan: Plan,
+  deps: Required<DirectBuildImageDeps>,
+): Promise<{ ending: Ending; booted: Booted; imageRepository: string }> {
   // A ref of its own per call: a call whose process died must not hold the next out.
   const ref = `${plan.input.projectRepositoryId}:${plan.input.commitSha}:${randomUUID()}`;
   const verdict = await fleetCeilingService.reserve(
@@ -363,11 +485,14 @@ async function runContainer(plan: Plan, deps: Required<DirectBuildImageDeps>): P
   }
   let gone = true;
   try {
-    const handle = await boot(plan);
+    const shardId = verdict.installFleet ? INSTALL_FLEET_SHARD_ID : verdict.fleetShardId;
+    const placement = await placeOn(shardId, deps);
+    const destination = await destinationOf(plan, deps);
+    const booted = await boot(plan, destination, { ref, shardId }, placement, deps);
     gone = false;
-    const ending = await watch(plan, handle, deps);
-    gone = await tearDown(plan, handle, ending);
-    return ending;
+    const ending = await watch(plan, booted, deps);
+    gone = await tearDown(plan, booted, ending);
+    return { ending, booted, imageRepository: destination.imageRepository };
   } finally {
     if (gone) await fleetCeilingService.release(WORKLOAD, ref, ref);
   }
@@ -380,6 +505,21 @@ const STAGE_BY_EXIT: Readonly<Record<number, DirectBuildImageStage>> = {
   [DIRECT_BUILD_EXIT.PUSH]: 'push',
   [DIRECT_BUILD_EXIT.CREDENTIAL_REFUSED]: 'credential',
 };
+
+/** Ask an ended container for its exit code again, until it is known or the wait is
+ *  over. Null when it never came. */
+async function awaitExitCode(
+  { orchestrator, handle }: Booted,
+  deps: Required<DirectBuildImageDeps>,
+): Promise<number | null> {
+  const until = deps.now().getTime() + EXIT_CODE_WAIT_MS;
+  while (deps.now().getTime() < until) {
+    await deps.sleep(EXIT_CODE_POLL_MS);
+    const status = await orchestrator.describe(handle).catch(() => null);
+    if (status && status.exitCode !== null) return status.exitCode;
+  }
+  return null;
+}
 
 function assertPushed({ exitCode, detail }: Ending): void {
   if (exitCode === DIRECT_BUILD_EXIT.PUSHED) return;
@@ -404,10 +544,18 @@ export async function buildAndPushImage(
 ): Promise<PushedImage> {
   const deps = { ...DEFAULT_DEPS, ...overrides };
   const plan = await prepare(input, deps);
-  assertPushed(await runContainer(plan, deps));
-  const digest = await at('digest', () => deps.imageDigest(plan.imageRepository, input.commitSha));
+  const { ending, booted, imageRepository } = await runContainer(plan, deps);
+  // A container that ran to its end and whose code is still to come is judged by
+  // the registry first: a build that pushed waits for nothing.
+  const codeToCome =
+    ending.reason === 'job_completed' && ending.exitCode === null && booted.handle.reportsExitCode;
+  if (!codeToCome) assertPushed(ending);
+  const digest = await at('digest', () => deps.imageDigest(imageRepository, input.commitSha));
   if (!digest) {
+    if (codeToCome) {
+      assertPushed({ ...ending, exitCode: await awaitExitCode(booted, deps) });
+    }
     throw new DirectBuildImageFailedError('push', 'the registry holds no image at the tag');
   }
-  return { ref: directBuildArtifactRef(plan.imageRepository, input.commitSha), digest };
+  return { ref: directBuildArtifactRef(imageRepository, input.commitSha), digest };
 }

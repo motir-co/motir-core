@@ -1,4 +1,4 @@
-import type { WorkspaceRole } from '@/generated/prisma/client';
+import type { HostingTarget, WorkspaceRole } from '@/generated/prisma/client';
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import type { DeployRepositoryRow } from '@/lib/dto/directDeploy';
 import { createTestUser } from '../fixtures/userFixtures';
@@ -71,4 +71,38 @@ export async function addToOrganisation(
     data: { organizationId, userId: user.id, role },
   });
   return user.id;
+}
+
+/** Give a built app the connected repository its image is built from. */
+export async function connectBuiltApp(
+  target: BuiltApp,
+  hostingTarget: HostingTarget = 'serverless',
+) {
+  const organizationId = (
+    await adminDb.workspace.findUniqueOrThrow({ where: { id: target.workspaceId } })
+  ).organizationId;
+  const installation = await adminDb.githubInstallation.create({
+    data: {
+      installationId: '556677',
+      workspaceId: target.workspaceId,
+      organizationId,
+      accountLogin: 'motir-projects',
+      accountType: 'Organization',
+    },
+  });
+  const githubRepo = await adminDb.githubRepo.create({
+    data: {
+      installationId: installation.id,
+      workspaceId: target.workspaceId,
+      organizationId,
+      repoId: '770001',
+      owner: 'motir-projects',
+      name: 'notes-app',
+      defaultBranch: 'main',
+    },
+  });
+  await adminDb.projectRepo.update({
+    where: { id: target.repository.id },
+    data: { githubRepoId: githubRepo.id, hostingTarget },
+  });
 }

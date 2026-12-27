@@ -113,6 +113,18 @@ export const HOSTED_AGENT_ENV_NAMES = [
 const CONTAINER_IMAGE_PATTERN =
   /^[a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(\/[a-z0-9]+([._-][a-z0-9]+)*)+@sha256:[0-9a-f]{64}$/;
 
+/**
+ * THE ENV A DIRECT IMAGE BUILD CARRIES (MOTIR-13510) — `infra/direct-build/`'s
+ * whole boot contract, every name required. Two are bearer secrets.
+ */
+export const IMAGE_BUILD_ENV_NAMES = [
+  'IMAGE_REF',
+  'REGISTRY',
+  'REGISTRY_PASSWORD',
+  'REGISTRY_USERNAME',
+  'SOURCE_URL',
+] as const;
+
 /** A character that would forge a line or end the string in the AMI's parse. */
 const LINE_BREAKING = /[\n\r\0]/;
 
@@ -130,20 +142,44 @@ export function buildContainerUserData(input: {
   image: string;
   env: Readonly<Record<string, string>>;
 }): string {
+  return containerModeUserData('container', input, HOSTED_AGENT_ENV_NAMES, [
+    'MOTIR_DISPATCH_RUN_ID',
+  ]);
+}
+
+/**
+ * The AMI's IMAGE-BUILD-MODE user-data (MOTIR-13510): container mode's lines and
+ * refusals under `MOTIR_BOOT_MODE=image-build`, which gives the one container a
+ * Docker daemon of its own. An AMI released before the mode existed refuses the
+ * mode line and powers off.
+ */
+export function buildImageBuildUserData(input: {
+  image: string;
+  env: Readonly<Record<string, string>>;
+}): string {
+  return containerModeUserData('image-build', input, IMAGE_BUILD_ENV_NAMES, IMAGE_BUILD_ENV_NAMES);
+}
+
+function containerModeUserData(
+  mode: 'container' | 'image-build',
+  input: { image: string; env: Readonly<Record<string, string>> },
+  names: readonly string[],
+  required: readonly string[],
+): string {
   if (!CONTAINER_IMAGE_PATTERN.test(input.image)) {
     throw new RunnerUserDataError('bad_image', 'MOTIR_CONTAINER_IMAGE');
   }
-  const accepted = new Set<string>(HOSTED_AGENT_ENV_NAMES);
+  const accepted = new Set<string>(names);
   const keys = Object.keys(input.env).sort();
   for (const key of keys) {
     if (!accepted.has(key)) throw new RunnerUserDataError('unexpected_key', key);
     if (LINE_BREAKING.test(input.env[key]!)) throw new RunnerUserDataError('bad_value', key);
   }
-  if (!input.env['MOTIR_DISPATCH_RUN_ID']) {
-    throw new RunnerUserDataError('missing_key', 'MOTIR_DISPATCH_RUN_ID');
+  for (const key of required) {
+    if (!input.env[key]) throw new RunnerUserDataError('missing_key', key);
   }
   const lines = [
-    'MOTIR_BOOT_MODE=container',
+    `MOTIR_BOOT_MODE=${mode}`,
     `MOTIR_CONTAINER_IMAGE=${input.image}`,
     ...keys.map((key) => `MOTIR_ENV_${key}=${input.env[key]}`),
   ];
