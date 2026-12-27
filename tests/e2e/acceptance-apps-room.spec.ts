@@ -233,7 +233,7 @@ async function expectPaletteOffersApps(page: Page, offered: boolean): Promise<vo
   await expect(palette).toBeVisible();
   const label = navCopy('en', 'apps');
   await page.keyboard.type(label);
-  const option = palette.getByRole('option', { name: new RegExp(`^${label}\\b`) });
+  const option = palette.getByRole('option', { name: label, exact: true });
   if (offered) await expect(option).toBeVisible();
   else {
     // The palette has answered the query once its input holds it.
