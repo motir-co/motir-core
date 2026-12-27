@@ -1,18 +1,18 @@
 import { isCloud } from '@/lib/billing/availability';
-import { applicationHostForWorkspaceHostname } from '@/lib/hosting/applicationAddress';
 import { expiredAppKeptForHours } from '@/lib/hosting/expiredApp';
 import type { PublicHostResolutionDto, PublicProjectAddressesDto } from '@/lib/dto/publicAddresses';
 import { applicationAccessOf } from '@/lib/publicAddresses/applicationAccess';
 import { resolveApplicationTarget } from '@/lib/publicAddresses/applicationTarget';
 import { PublicAddressesUnavailableError } from '@/lib/publicAddresses/errors';
 import { expiredAppPageUrl } from '@/lib/publicAddresses/expiredAppPage';
-import { RESERVED_SEPARATOR } from '@/lib/publicAddresses/reservedNames';
+import { normaliseHost } from '@/lib/publicAddresses/normaliseHost';
 import { isTenantDomainConfigured, tenantBaseDomain } from '@/lib/publicAddresses/tenantDomain';
 import { publicProjectPath, publicSiteOrigin } from '@/lib/publicProjects/urls';
 import { buildRecordRepository } from '@/lib/repositories/buildRecordRepository';
 import { hostedApplicationRepository } from '@/lib/repositories/hostedApplicationRepository';
 import { publicAddressRepository } from '@/lib/repositories/publicAddressRepository';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
+import { tenantHostService } from '@/lib/services/tenantHostService';
 import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
 // HOST RESOLUTION — Story MOTIR-3878 · Subtask MOTIR-4217.
@@ -39,6 +39,8 @@ import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces
 // exists but is not serving yet", and the difference is exactly what would make
 // enumeration worth doing.
 
+export { normaliseHost };
+
 /** A resolution that found nothing to serve. The route answers 404. */
 export class PublicHostNotFoundError extends Error {
   readonly code = 'NOT_FOUND' as const;
@@ -46,28 +48,6 @@ export class PublicHostNotFoundError extends Error {
     super('Not found.');
     this.name = 'PublicHostNotFoundError';
   }
-}
-
-/**
- * Normalise a `Host` header into a bare hostname, or `null` if it is not one.
- *
- * ⚠️ REFUSES rather than repairs. A value carrying a scheme, a path, spaces or
- * a `@` is not a hostname somebody typed slightly wrong — it is a value that
- * reached this function from somewhere it should not have, and salvaging it
- * into "something nearby" is the shape `returnTarget.ts`'s header argues
- * against at length. A PORT is the one thing stripped, because `Host` carries
- * one legitimately (`example.com:443`).
- */
-export function normaliseHost(raw: string): string | null {
-  const trimmed = raw.trim().toLowerCase();
-  if (!trimmed) return null;
-  const withoutPort = trimmed.replace(/:\d+$/, '');
-  // A hostname is labels joined by dots. Anything else — a scheme, a slash, a
-  // space, credentials, a bracketed IPv6 literal — is refused.
-  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(withoutPort)) {
-    return null;
-  }
-  return withoutPort;
 }
 
 type HostContractApplication = NonNullable<
@@ -154,54 +134,12 @@ async function applicationOutcome(
   return { ...answer, upstream };
 }
 
-/**
- * A host under the tenant base domain: the bare `<label>` host (the workspace's
- * default application) or `<slug>--<label>` (one application's stored
- * production address). Both read under the system context, so a workspace whose
- * projects are all private answers like any other; no project row is read.
- * Everything else under the base — an unknown label or slug, a multi-label
- * host, a retired label's old app host — is the contract's single not-found.
- */
+/** A host under the tenant base domain, resolved by `tenantHostService`. */
 async function resolveTenantNamespaceHost(
   host: string,
-  base: string,
   options: { credentialed: boolean },
 ): Promise<PublicHostResolutionDto> {
-  const label = host.slice(0, host.length - base.length - 1);
-  // `a.b.<base>` is no address Motir ever holds.
-  if (!label || label.includes('.')) throw new PublicHostNotFoundError();
-
-  const isApplicationHost = label.includes(RESERVED_SEPARATOR);
-  const resolved = await withSystemContext(async (tx) => {
-    if (!isApplicationHost) {
-      const address = await publicAddressRepository.findByHostnameInTx(host, tx);
-      if (!address || address.kind !== 'workspace_subdomain') return null;
-      const workspace = await workspaceRepository.findByIdInTx(address.workspaceId, tx);
-      if (!workspace) return null;
-      const application = workspace.defaultApplicationId
-        ? await hostedApplicationRepository.findForHostContract(workspace.defaultApplicationId, tx)
-        : null;
-      return { workspace, application };
-    }
-
-    // Resolved by the stored production address, never by parsing the label.
-    const stored = await hostedApplicationRepository.findByProductionAddress(host, tx);
-    if (!stored) return null;
-    // ⚠️ THE HELD-LABEL RULE: the workspace must still hold a live label whose
-    // application host rebuilds exactly this one. A released label has no row;
-    // a renamed one rebuilds a different host — either way the old host is gone.
-    const live = await publicAddressRepository.findLiveSubdomainForWorkspace(
-      stored.workspaceId,
-      tx,
-    );
-    if (!live || applicationHostForWorkspaceHostname(stored.slug, live.hostname) !== host) {
-      return null;
-    }
-    const workspace = await workspaceRepository.findByIdInTx(stored.workspaceId, tx);
-    if (!workspace) return null;
-    const application = await hostedApplicationRepository.findForHostContract(stored.id, tx);
-    return { workspace, application };
-  });
+  const resolved = await tenantHostService.resolve(host);
   if (!resolved) throw new PublicHostNotFoundError();
   return applicationOutcome(
     host,
@@ -241,7 +179,7 @@ export const publicAddressesService = {
     // answer whatever its projects' visibility, and an `app--` host has no
     // address row of its own to find.
     if (isTenantDomainConfigured() && host.endsWith(`.${tenantBaseDomain()}`)) {
-      return resolveTenantNamespaceHost(host, tenantBaseDomain(), options);
+      return resolveTenantNamespaceHost(host, options);
     }
 
     const address = await publicAddressRepository.findByHostname(host);
