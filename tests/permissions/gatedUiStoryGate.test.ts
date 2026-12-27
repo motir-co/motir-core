@@ -77,6 +77,7 @@ const SERVICE_OF: Record<string, string> = {
   // `project:administer`, spelled literally in `productionRollbackService`; its
   // READ asserts the entry's VIEW key, `project:browse`, which VIEW_KEY_EVIDENCE pins.
   production: 'lib/services/productionRollbackService.ts',
+  apps: 'lib/services/appsRoomService.ts',
   monitoring: 'lib/services/monitorConnectionService.ts',
   members: 'lib/services/projectMembersService.ts',
   'public-page': 'lib/services/projectsService.ts',
