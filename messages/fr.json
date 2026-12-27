@@ -2107,6 +2107,7 @@
       "repositories": "Dépôts",
       "environment": "Environnement",
       "production": "Production",
+      "apps": "Applications",
       "monitoring": "Surveillance",
       "approvals": "Approbations",
       "bugs": "Bugs",
@@ -4353,6 +4354,7 @@
         "monitoring": "La connexion de ce projet à un outil de surveillance des erreurs est gérée par les personnes qui peuvent gérer les intégrations. Adressez-vous à un administrateur du projet si Sentry doit être connecté ou reconnecté.",
         "environment": "Les valeurs d’environnement d’un dépôt sont visibles par les personnes qui peuvent parcourir ce projet. Contactez un administrateur du projet si vous avez besoin de les voir.",
         "production": "Les versions déployées d’un dépôt sont visibles par les personnes qui peuvent parcourir ce projet. Contactez un administrateur du projet si vous avez besoin de les voir.",
+        "apps": "Les applications que Motir héberge pour ce projet sont visibles par les personnes qui peuvent parcourir le projet. Contactez un administrateur du projet si vous avez besoin de les voir.",
         "project-type": "Le type du projet est géré par les administrateurs du projet. Contactez un administrateur si le projet doit devenir un projet classique.",
         "app": "Le coût en crédits et l’expiration de cette application sont visibles par les personnes qui peuvent parcourir ce projet. Contactez un administrateur du projet si vous avez besoin de les voir."
       }
@@ -5157,6 +5159,36 @@
             "none": "Aucun export final n’est conservé pour cette app."
           }
         }
+      }
+    },
+    "apps": {
+      "title": "Applications",
+      "lede": "Les applications que Motir héberge pour ce projet.",
+      "list": {
+        "label": "Applications"
+      },
+      "row": {
+        "open": "Ouvrir l’application",
+        "openAria": "Ouvrir l’application {name}"
+      },
+      "empty": {
+        "title": "Aucune application pour l’instant",
+        "body": "Une application que Motir héberge pour ce projet apparaîtra ici.",
+        "action": "Partir d’une idée"
+      },
+      "showMore": "Afficher plus d’applications",
+      "loading": {
+        "status": "Chargement des applications…"
+      },
+      "error": {
+        "title": "Impossible de charger vos applications",
+        "body": "Rien n’a été modifié. Réessayez dans un instant.",
+        "retry": "Réessayer"
+      },
+      "notFound": {
+        "title": "Page introuvable",
+        "body": "Cette page de paramètres n’est pas disponible pour ce projet.",
+        "back": "Retour aux paramètres du projet"
       }
     },
     "workspaceAddress": {
