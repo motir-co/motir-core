@@ -21,12 +21,18 @@ export const SERVED_GENERATION_USE_CASES = [
   'mvp',
 ] as const satisfies readonly HostingUseCase[];
 
-/** Why a start was refused. The first two are the library entry point's codes, made before anything boots. */
+/**
+ * Why a start was refused. The first two are the library entry point's codes, made before
+ * anything boots. The last two are a change's (MOTIR-13580): the repository holds no
+ * manifest from a first build, or a change for it is already queued or running.
+ */
 export const GENERATION_REFUSAL_CODES = [
   'no_use_case',
   'use_case_not_served',
   'already_manifested',
   'already_generated',
+  'no_manifest',
+  'change_already_running',
 ] as const;
 export type GenerationRefusalCode = (typeof GENERATION_REFUSAL_CODES)[number];
 

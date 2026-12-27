@@ -1,5 +1,6 @@
 import type {
   GenerationJob,
+  GenerationJobMode,
   GenerationJobStatus,
   GenerationRepositoryState,
   HostingUseCase,
@@ -18,6 +19,8 @@ export interface GenerationJobInsert {
   hostingUseCase: HostingUseCase;
   baseCommitSha: string | null;
   reportTokenHash: string;
+  /** A first build when absent (the column's own default). */
+  mode?: GenerationJobMode;
 }
 
 /** What an accepted report writes. Never a terminal state. */
@@ -56,6 +59,17 @@ export const generationJobRepository = {
   ): Promise<GenerationJob | null> {
     return tx.generationJob.findFirst({
       where: { projectRepositoryId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+  },
+
+  /** The repository's `change` job that is queued or running, or null when none is. */
+  async findRunningChangeByRepository(
+    projectRepositoryId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<GenerationJob | null> {
+    return tx.generationJob.findFirst({
+      where: { projectRepositoryId, mode: 'change', status: { in: ['queued', 'running'] } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
   },

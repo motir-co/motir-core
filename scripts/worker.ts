@@ -56,6 +56,7 @@ import {
   monitorCredentialService,
 } from '@/lib/services/monitorCredentialService';
 import { directBuildDeployTriggerService } from '@/lib/services/directBuildDeployTriggerService';
+import { generationJobService } from '@/lib/services/generationJobService';
 // Side-effect import: evaluates every definition module so `defineJob` has
 // registered every job. See the warning above — this is not an unused import.
 import '@/lib/jobs/registry';
@@ -197,8 +198,14 @@ async function main(): Promise<void> {
       try {
         await recordEngineTerminalFailure(run, error, payload);
       } finally {
-        // A dead direct-deploy run must not leave its app going online (MOTIR-13488).
-        await directBuildDeployTriggerService.settleDeadRun(run, payload);
+        try {
+          // A dead direct-deploy run must not leave its app going online (MOTIR-13488).
+          await directBuildDeployTriggerService.settleDeadRun(run, payload);
+        } finally {
+          // A dead change run must not leave its app with a change that reads as running
+          // for ever (MOTIR-13580). Every other event is left alone.
+          await generationJobService.settleDeadChangeRun(run, payload);
+        }
       }
     },
   });

@@ -1552,6 +1552,8 @@ export const RETIRED_STEP_IDS: Record<string, RetiredStepId> = {
 export const FORWARDING_SEAMS: Record<string, string> = {
   'lib/jobs/definitions/generationFirstBuild.ts':
     "`ctx.step` adapted to `MemoizingSteps` for `generationJobService.runGenerationJob` (MOTIR-13155), whose own `steps.run('generation-job:…:reading-idea' | ':settle', …)` sites are pinned above, and which hands the same seam to `hostedAgentContainerService.advance`, whose boot / settle / charge sites are pinned above.",
+  'lib/jobs/definitions/generationChange.ts':
+    "`ctx.step` adapted to `MemoizingSteps` for `generationJobService.runChangeGenerationJob` (MOTIR-13580), which runs the same pinned `steps.run('generation-job:…:settle', …)` site as the first build and hands the same seam to `hostedAgentContainerService.advance`, whose boot / settle / charge sites are pinned above.",
   'lib/jobs/definitions/ciRunnerFleet.ts':
     "`stepSeam` — adapts `ctx.step` to `RunnerSupervisionSteps` for `ciRunnerBootService`, whose own `steps.run('boot-runner' | 'settle-runner', …)` sites are pinned above.",
   'lib/jobs/definitions/hostedRunSupervise.ts':

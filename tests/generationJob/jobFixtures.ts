@@ -155,3 +155,66 @@ export function memoSteps() {
     },
   };
 }
+
+/** A directly built app a change can be asked of (MOTIR-13580): its repository, the
+ *  launched build record and the manifest its first build stored. */
+export async function makeChangeApp(
+  identifier = 'CHG',
+  options: { manifest?: boolean; useCase?: 'internal_tool' | 'mvp' | 'planned_product' } = {},
+) {
+  const r = await makeRepository(identifier, 'internal_tool');
+  await adminDb.project.update({ where: { id: r.projectId }, data: { kind: 'build_directly' } });
+  await adminDb.buildRecord.create({
+    data: {
+      workspaceId: r.workspaceId,
+      userId: r.fx.ownerId,
+      choiceId: `choice-${identifier}`,
+      projectId: r.projectId,
+      repositoryId: r.repositoryId,
+      hostingUseCase: 'internal_tool',
+      outcome: 'launched',
+      claimedAt: new Date(),
+    },
+  });
+  if (options.manifest !== false) {
+    await adminDb.generationManifest.create({
+      data: {
+        workspaceId: r.workspaceId,
+        projectId: r.projectId,
+        projectRepositoryId: r.repositoryId,
+        hostingUseCase: options.useCase ?? 'internal_tool',
+        entities,
+        screens,
+      },
+    });
+  }
+  return r;
+}
+
+/** A confirmed change record of the app, as the confirm action leaves it. */
+export async function confirmChange(r: TestRepository, changeText = 'Add a due date to loans.') {
+  const { directChangeService } = await import('@/lib/services/directChangeService');
+  const { changeRecordId } = await directChangeService.recordConfirmedChange({
+    workspaceId: r.workspaceId,
+    projectId: r.projectId,
+    projectRepositoryId: r.repositoryId,
+    requestedByUserId: r.fx.ownerId,
+    changeText,
+  });
+  return changeRecordId;
+}
+
+/** Start a change job for a confirmed change of the app. */
+export async function startChange(r: TestRepository, changeRecordId?: string) {
+  const recordId = changeRecordId ?? (await confirmChange(r));
+  const { generationJobId } = await generationJobService.startChangeGeneration({
+    workspaceId: r.workspaceId,
+    projectId: r.projectId,
+    projectRepositoryId: r.repositoryId,
+    changeRecordId: recordId,
+    gatewayToken: GATEWAY_TOKEN,
+  });
+  const boot = seen.boots[seen.boots.length - 1];
+  const reportToken = boot?.admissionEnv?.MOTIR_GENERATION_REPORT_TOKEN ?? '';
+  return { generationJobId, changeRecordId: recordId, reportToken, boot };
+}

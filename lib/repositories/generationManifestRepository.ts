@@ -58,4 +58,20 @@ export const generationManifestRepository = {
   async findById(id: string, tx: Prisma.TransactionClient): Promise<GenerationManifest | null> {
     return tx.generationManifest.findUnique({ where: { id } });
   },
+
+  /** Write a manifest row's entities and screens in place (MOTIR-13580). The row, its
+   *  repository and its use case stay as they are. */
+  async updateEntries(
+    id: string,
+    entries: { entities: GenerationManifestEntryDto[]; screens: GenerationManifestEntryDto[] },
+    tx: Prisma.TransactionClient,
+  ): Promise<GenerationManifest> {
+    return tx.generationManifest.update({
+      where: { id },
+      data: {
+        entities: entries.entities as unknown as Prisma.InputJsonValue,
+        screens: entries.screens as unknown as Prisma.InputJsonValue,
+      },
+    });
+  },
 };

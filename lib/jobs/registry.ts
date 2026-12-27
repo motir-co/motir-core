@@ -62,6 +62,7 @@ import { productionHealthProbe } from './definitions/productionHealthProbe';
 import { hostedReleaseSweep } from './definitions/hostedReleaseSweep';
 import { productionUsageAccrual } from './definitions/productionUsageAccrual';
 import { hostedRunAdmit } from './definitions/hostedRunAdmit';
+import { generationChange } from './definitions/generationChange';
 import { generationFirstBuild } from './definitions/generationFirstBuild';
 import { hostedRunSupervise } from './definitions/hostedRunSupervise';
 import {
@@ -215,6 +216,7 @@ export const jobDefinitions = [
   hostedRunAdmit,
   hostedRunSupervise,
   generationFirstBuild,
+  generationChange,
   planDriftOnTransitioned,
   statusDerivationOnTransitioned,
   statusDerivationOnCreated,

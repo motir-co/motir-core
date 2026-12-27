@@ -6,6 +6,7 @@ import type {
 } from '@/lib/dto/generationManifest';
 import {
   GenerationManifestInvalidError,
+  GenerationManifestMissingError,
   RepositoryAlreadyManifestedError,
 } from '@/lib/generation/manifestErrors';
 import { isHostingUseCase } from '@/lib/hosting/vocabulary';
@@ -58,6 +59,38 @@ function validateEntries(
     seenIds.add(id);
     return { id, name: record.name as string, filePath: record.filePath as string };
   });
+}
+
+/** The standing entries of one kind, as stored. A stored value of another shape reads as none. */
+function standingEntries(value: unknown): GenerationManifestEntryDto[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (entry): entry is GenerationManifestEntryDto =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      isNonEmptyText((entry as GenerationManifestEntryDto).id) &&
+      isNonEmptyText((entry as GenerationManifestEntryDto).name),
+  );
+}
+
+/**
+ * One kind's reported entries with their ids settled: an entry whose name the standing
+ * manifest holds under the same kind keeps the standing id, and any other keeps the id
+ * it was reported with. A standing entry the report leaves out is not carried over.
+ */
+function keepStandingIds(
+  reported: GenerationManifestEntryDto[],
+  standing: GenerationManifestEntryDto[],
+): GenerationManifestEntryDto[] {
+  const idByName = new Map(standing.map((entry) => [entry.name, entry.id]));
+  return reported.map((entry) => ({ ...entry, id: idByName.get(entry.name) ?? entry.id }));
+}
+
+export interface UpdateGenerationManifestInput {
+  workspaceId: string;
+  projectRepositoryId: string;
+  entities: unknown;
+  screens: unknown;
 }
 
 export const generationManifestService = {
@@ -124,6 +157,40 @@ export const generationManifestService = {
       }
       const row = await generationManifestRepository.findById(id, tx);
       return toGenerationManifestDto(row as NonNullable<typeof row>);
+    });
+  },
+
+  /**
+   * Write a change's manifest over the repository's own row (MOTIR-13580); never a second
+   * row. The reported entries are validated as a first build's are, then merged against
+   * the standing manifest so an entity or screen the change kept holds the id it had.
+   * A repository with no manifest answers {@link GenerationManifestMissingError}.
+   */
+  async updateManifestInPlace(
+    input: UpdateGenerationManifestInput,
+  ): Promise<GenerationManifestDto> {
+    const reportedIds = new Set<string>();
+    const reportedEntities = validateEntries('entities', input.entities, reportedIds);
+    const reportedScreens = validateEntries('screens', input.screens, reportedIds);
+
+    return withWorkspaceServiceContext(input.workspaceId, async (tx: Prisma.TransactionClient) => {
+      const standing = await generationManifestRepository.findByProjectRepository(
+        input.projectRepositoryId,
+        tx,
+      );
+      if (!standing) throw new GenerationManifestMissingError(input.projectRepositoryId);
+      const entities = keepStandingIds(reportedEntities, standingEntries(standing.entities));
+      const screens = keepStandingIds(reportedScreens, standingEntries(standing.screens));
+      // A kept id may now equal another entry's: the merged manifest is checked as a whole.
+      const mergedIds = new Set<string>();
+      validateEntries('entities', entities, mergedIds);
+      validateEntries('screens', screens, mergedIds);
+      const row = await generationManifestRepository.updateEntries(
+        standing.id,
+        { entities, screens },
+        tx,
+      );
+      return toGenerationManifestDto(row);
     });
   },
 };
