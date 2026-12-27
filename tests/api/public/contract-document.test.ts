@@ -204,7 +204,7 @@ describe('the public contract document', () => {
     // 2.0.0 (MOTIR-9511) is the MAJOR for resolvePublicHost's breaking reshape;
     // it left these deprecations exactly as they were.
     // 2.1.0 (MOTIR-13398) adds resolvePublicHost's expired_application outcome.
-    expect(PUBLIC_CONTRACT_VERSION).toBe('2.1.0');
+    expect(PUBLIC_CONTRACT_VERSION).toBe('2.2.0');
   });
 });
 

@@ -223,6 +223,7 @@ const membersOnlyAnswer = (w: World, opensAt: string | null) => ({
   workspace: { name: 'Acme' },
   application: { id: w.applicationId, slug: 'shop' },
   opensAt,
+  gateApplies: true,
 });
 
 const noApplicationAnswer = { kind: 'no_application', workspace: { name: 'Acme' } };

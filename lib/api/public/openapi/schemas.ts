@@ -60,7 +60,8 @@ const publicProjectLinks = z
 /**
  * What `GET /api/public/hosts/{host}` answers (Story MOTIR-3878 · MOTIR-4217;
  * reshaped by Story MOTIR-4528 · MOTIR-9511 in 2.0.0, and total over the route's
- * four outcomes since MOTIR-13398 in 2.1.0).
+ * outcomes since MOTIR-13398 in 2.1.0; `gate_admitted` and `gateApplies` came with
+ * MOTIR-13614 in 2.2.0).
  *
  * A DISCRIMINATED UNION on `kind`, not one shape with nullable halves. The cases
  * share nothing but the discriminator, and a consumer that has to check which
@@ -116,11 +117,35 @@ export const publicHostResolutionSchema = z
         opensAt: z.string().nullable().meta({
           description: "The application's own address, where its members open it.",
         }),
+        gateApplies: z.boolean().meta({
+          description:
+            'Whether a member can sign in at this host: true for an address on `motir.site`, ' +
+            "false for a customer's own domain.",
+        }),
       })
       .strict()
       .meta({
         id: 'PublicHostMembersOnlyApplication',
         description: 'A host naming an application that only its members can open.',
+      }),
+    z
+      .object({
+        kind: z.literal('gate_admitted'),
+        workspace: z.object({ name: z.string() }).strict(),
+        application: z.object({ id: z.string(), slug: z.string() }).strict(),
+        gateCookie: z.string().meta({
+          description: "The signed value of the visitor's gate cookie, good for this host only.",
+        }),
+        returnPath: z.string().meta({
+          description: 'The path on this host the visitor is sent on to.',
+        }),
+      })
+      .strict()
+      .meta({
+        id: 'PublicHostGateAdmitted',
+        description:
+          "A member's single-use admission was accepted. Answered only to Motir's own edge, " +
+          'never cached, and it carries no upstream.',
       }),
     z
       .object({

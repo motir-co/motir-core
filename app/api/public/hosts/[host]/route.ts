@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 
+import type { PublicHostResolutionDto } from '@/lib/dto/publicAddresses';
 import { publicSurfaceUnavailable } from '@/lib/publicProjects/cloudGate';
 import { PublicAddressesUnavailableError } from '@/lib/publicAddresses/errors';
 import { isEdgeContractCaller } from '@/lib/publicAddresses/edgeContractToken';
 import {
   HOST_CONTRACT_CACHE_CONTROL,
   HOST_CONTRACT_CREDENTIALED_CACHE_CONTROL,
+  HOST_CONTRACT_CREDENTIALED_VARY,
+  HOST_CONTRACT_GATE_ADMITTED_CACHE_CONTROL,
   NOT_FOUND_CACHE_CONTROL,
 } from '@/lib/publicAddresses/hostContractCache';
 import {
@@ -54,7 +57,26 @@ import {
 // EVERY 200 varies on `Authorization`, so a shared cache can never hand the
 // edge an anonymous answer (no upstream) or a stranger the edge's.
 //
+// ── The visitor's gate state (MOTIR-13614) ───────────────────────────────
+//
+// The edge's call may carry what the visitor presented to a members-only app: their
+// gate cookie in `X-Motir-Gate-Pass`, or the admission they came back from the door with
+// in `X-Motir-Gate-Admission`. Both are read for the edge's bearer ONLY; from anyone else
+// they are not even looked at. A credentialed 200 varies on both.
+//
 // HTTP only: gate → one service call → map errors (the 4-layer rule).
+
+/** The cache headers of a 200: by who asked, and for a minted credential none at all. */
+function cacheHeaders(credentialed: boolean, kind: PublicHostResolutionDto['kind']) {
+  if (!credentialed) return { 'Cache-Control': HOST_CONTRACT_CACHE_CONTROL, Vary: 'Authorization' };
+  return {
+    'Cache-Control':
+      kind === 'gate_admitted'
+        ? HOST_CONTRACT_GATE_ADMITTED_CACHE_CONTROL
+        : HOST_CONTRACT_CREDENTIALED_CACHE_CONTROL,
+    Vary: HOST_CONTRACT_CREDENTIALED_VARY,
+  };
+}
 
 export async function GET(
   req: Request,
@@ -72,15 +94,12 @@ export async function GET(
   try {
     const resolution = await publicAddressesService.resolveHost(decodeURIComponent(host), {
       credentialed,
+      ...(credentialed && {
+        gatePass: req.headers.get('x-motir-gate-pass'),
+        gateAdmission: req.headers.get('x-motir-gate-admission'),
+      }),
     });
-    return NextResponse.json(resolution, {
-      headers: {
-        'Cache-Control': credentialed
-          ? HOST_CONTRACT_CREDENTIALED_CACHE_CONTROL
-          : HOST_CONTRACT_CACHE_CONTROL,
-        Vary: 'Authorization',
-      },
-    });
+    return NextResponse.json(resolution, { headers: cacheHeaders(credentialed, resolution.kind) });
   } catch (err) {
     // ⚠️ ONE refusal shape for every reason — unknown host, un-issued
     // certificate, the base domain, a non-cloud build. A caller must not be able

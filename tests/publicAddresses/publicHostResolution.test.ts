@@ -38,6 +38,7 @@ const { GET: resolveRoute } = await import('@/app/api/public/hosts/[host]/route'
 const {
   HOST_CONTRACT_CACHE_CONTROL,
   HOST_CONTRACT_CREDENTIALED_CACHE_CONTROL,
+  HOST_CONTRACT_CREDENTIALED_VARY,
   HOST_CONTRACT_MAX_AGE_SECONDS,
   NOT_FOUND_CACHE_CONTROL,
 } = await import('@/lib/publicAddresses/hostContractCache');
@@ -217,6 +218,7 @@ describe('the APPLICATION outcome (ADR MOTIR-9521 §3)', () => {
       workspace: { name: 'Acme' },
       application: { id: app.id, slug: 'shop' },
       opensAt: 'shop--acme.motir.example',
+      gateApplies: false,
     });
     expect(r).not.toHaveProperty('upstream');
     // …and the anonymous read answers the same refusal.
@@ -238,6 +240,7 @@ describe('the APPLICATION outcome (ADR MOTIR-9521 §3)', () => {
       workspace: { name: 'Acme' },
       application: { id: app.id, slug: 'shop' },
       opensAt: null,
+      gateApplies: false,
     });
     expect(resolveApplicationTarget).not.toHaveBeenCalled();
   });
@@ -478,7 +481,16 @@ describe('the published schema is total over the route’s outcomes (MOTIR-13398
     [{ kind: 'no_application', workspace }],
     [{ kind: 'application', workspace, application }],
     [{ kind: 'application', workspace, application, upstream: UPSTREAM }],
-    [{ kind: 'members_only_application', workspace, application, opensAt: null }],
+    [
+      {
+        kind: 'members_only_application',
+        workspace,
+        application,
+        opensAt: null,
+        gateApplies: true,
+      },
+    ],
+    [{ kind: 'gate_admitted', workspace, application, gateCookie: 'a.b', returnPath: '/' }],
     [
       {
         kind: 'expired_application',
@@ -646,6 +658,7 @@ describe('the motir.site arm (MOTIR-11284)', () => {
           workspace: { name: 'Acme' },
           application: { id: app.id, slug: 'shop' },
           opensAt: APP_HOST,
+          gateApplies: true,
         });
       }
       expect(resolveApplicationTarget).not.toHaveBeenCalled();
@@ -750,6 +763,7 @@ describe('the motir.site arm (MOTIR-11284)', () => {
           workspace: { name: 'Acme' },
           application: { id: app.id, slug: 'shop' },
           opensAt: APP_HOST,
+          gateApplies: true,
         });
       }
       expect(resolveApplicationTarget).not.toHaveBeenCalled();
@@ -855,14 +869,14 @@ describe('the route’s cache bound — a retired name answers for 30 seconds at
     expect(res.headers.get('Cache-Control')).not.toContain('stale-while-revalidate');
   });
 
-  it('the EDGE’s 200 is private with the same bound, and every 200 varies on Authorization', async () => {
+  it('the EDGE’s 200 is private with the same bound, and every 200 varies on who asked', async () => {
     const app = await seedApplication(host, { released: true });
     await seedCustomDomain(host, 'shop.acme.test', 'issued', app.id);
     const edge = await call('shop.acme.test', `Bearer ${EDGE_TOKEN}`);
     expect(edge.status).toBe(200);
     expect(edge.headers.get('Cache-Control')).toBe(HOST_CONTRACT_CREDENTIALED_CACHE_CONTROL);
     expect(edge.headers.get('Cache-Control')).toBe('private, max-age=30');
-    expect(edge.headers.get('Vary')).toBe('Authorization');
+    expect(edge.headers.get('Vary')).toBe(HOST_CONTRACT_CREDENTIALED_VARY);
     expect(await edge.json()).toMatchObject({ kind: 'application', upstream: UPSTREAM });
 
     // A wrong token is simply anonymous: no upstream, the shared bound.

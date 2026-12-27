@@ -33,5 +33,20 @@ export const HOST_CONTRACT_CACHE_CONTROL = `public, max-age=${HOST_CONTRACT_MAX_
  */
 export const HOST_CONTRACT_CREDENTIALED_CACHE_CONTROL = `private, max-age=${HOST_CONTRACT_MAX_AGE_SECONDS}`;
 
+/**
+ * What a credentialed 200 varies on (MOTIR-13614). The edge's call carries the
+ * visitor's gate state in two headers and the answer turns on them, so an answer
+ * kept for one visitor must never be given for another. It is sent on every
+ * credentialed 200, the arms that ignore the headers included.
+ */
+export const HOST_CONTRACT_CREDENTIALED_VARY =
+  'Authorization, X-Motir-Gate-Pass, X-Motir-Gate-Admission';
+
+/**
+ * Sent with a `gate_admitted` answer: it hands out a credential and spends an
+ * admission that works once, so no cache may keep it for any time at all.
+ */
+export const HOST_CONTRACT_GATE_ADMITTED_CACHE_CONTROL = 'private, no-store';
+
 /** Sent with every 404, so a refusal is never served for a name claimed since. */
 export const NOT_FOUND_CACHE_CONTROL = 'no-store';

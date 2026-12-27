@@ -94,16 +94,35 @@ export interface PublicHostApplicationDto {
 }
 
 /**
- * An issued customer host naming a MEMBERS-ONLY application (MOTIR-9819). The
- * member gate stands only on `motir.site`, so the edge answers a page saying the
- * app opens at `opensAt` (its production address, when it has one) — never the
- * application itself.
+ * A host naming a MEMBERS-ONLY application (MOTIR-9819), for every caller whose
+ * visitor has not been let in. The member gate stands only on `motir.site`: there
+ * the edge sends the visitor to the gate's door (MOTIR-13614); on a customer host it
+ * answers a page saying the app opens at `opensAt` (its production address, when it
+ * has one). Never the application itself.
  */
 export interface PublicHostMembersOnlyApplicationDto {
   readonly kind: 'members_only_application';
   readonly workspace: { readonly name: string };
   readonly application: { readonly id: string; readonly slug: string };
   readonly opensAt: string | null;
+  /** Whether the member gate stands on this host: true under `motir.site`, false on a
+   *  customer domain. */
+  readonly gateApplies: boolean;
+}
+
+/**
+ * The edge presented an admission and it was good, once (MOTIR-13614). It carries no
+ * upstream: the edge sets `gateCookie` and sends the browser to `returnPath`, and the
+ * visitor's next request carries the pass. It is a credential, so it is never cached.
+ */
+export interface PublicHostGateAdmittedDto {
+  readonly kind: 'gate_admitted';
+  readonly workspace: { readonly name: string };
+  readonly application: { readonly id: string; readonly slug: string };
+  /** The signed `__Host-motir-gate` value, good for this host only. */
+  readonly gateCookie: string;
+  /** The path the visitor asked for, already made safe: always a path on this host. */
+  readonly returnPath: string;
 }
 
 /**
@@ -129,6 +148,7 @@ export interface PublicHostExpiredApplicationDto {
 export type PublicHostResolutionDto =
   | PublicHostApplicationDto
   | PublicHostMembersOnlyApplicationDto
+  | PublicHostGateAdmittedDto
   | PublicHostExpiredApplicationDto
   | PublicHostNoApplicationDto;
 

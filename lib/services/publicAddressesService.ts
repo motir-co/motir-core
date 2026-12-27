@@ -1,6 +1,11 @@
 import { isCloud } from '@/lib/billing/availability';
 import { expiredAppKeptForHours } from '@/lib/hosting/expiredApp';
-import type { PublicHostResolutionDto, PublicProjectAddressesDto } from '@/lib/dto/publicAddresses';
+import type {
+  PublicHostGateAdmittedDto,
+  PublicHostMembersOnlyApplicationDto,
+  PublicHostResolutionDto,
+  PublicProjectAddressesDto,
+} from '@/lib/dto/publicAddresses';
 import { applicationAccessOf } from '@/lib/publicAddresses/applicationAccess';
 import { resolveApplicationTarget } from '@/lib/publicAddresses/applicationTarget';
 import { PublicAddressesUnavailableError } from '@/lib/publicAddresses/errors';
@@ -12,6 +17,7 @@ import { buildRecordRepository } from '@/lib/repositories/buildRecordRepository'
 import { hostedApplicationRepository } from '@/lib/repositories/hostedApplicationRepository';
 import { publicAddressRepository } from '@/lib/repositories/publicAddressRepository';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
+import { appGateService } from '@/lib/services/appGateService';
 import { tenantHostService } from '@/lib/services/tenantHostService';
 import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
@@ -74,17 +80,59 @@ async function expiredAfterHours(application: HostContractApplication): Promise<
   return expiredAppKeptForHours({ claimedAt: record.claimedAt, keptUntil: record.expiresAt });
 }
 
+/** How the contract is asked: by whom, and with what the visitor presented. */
+export interface ResolveHostOptions {
+  /** The caller is the edge. Everything else here is honoured only when it is. */
+  readonly credentialed: boolean;
+  /** The visitor's gate cookie, as they sent it. */
+  readonly gatePass?: string | null;
+  /** The admission the visitor came back from the door with. */
+  readonly gateAdmission?: string | null;
+}
+
+/**
+ * A MEMBERS-ONLY APPLICATION, asked about by someone (MOTIR-13614): whether what
+ * the visitor presented lets them in. `open` means serve it as a public one is
+ * served. The gate stands on motir.site alone and speaks to the edge alone, and
+ * whatever it cannot vouch for falls through to the refusal.
+ *
+ * With both values the admission is the one read: it is the handshake that mints
+ * the pass.
+ */
+async function membersOnlyOutcome(
+  host: string,
+  named: Pick<PublicHostGateAdmittedDto, 'workspace' | 'application'>,
+  opensAt: string | null,
+  gateApplies: boolean,
+  { credentialed, gatePass, gateAdmission }: ResolveHostOptions,
+): Promise<'open' | PublicHostGateAdmittedDto | PublicHostMembersOnlyApplicationDto> {
+  if (gateApplies && credentialed) {
+    if (gateAdmission) {
+      const consumed = await appGateService.consumeAdmission(gateAdmission, host);
+      if (consumed.ok) {
+        const { cookie, returnPath } = consumed;
+        return { kind: 'gate_admitted', ...named, gateCookie: cookie, returnPath };
+      }
+    } else if (gatePass && appGateService.verifyPass(gatePass, host)) {
+      return 'open';
+    }
+  }
+  return { kind: 'members_only_application', ...named, opensAt, gateApplies };
+}
+
 /**
  * The one outcome path for an application a host names — the customer-domain
- * arm and both motir.site arms answer through it, so the access and upstream
- * rules cannot drift between them.
+ * arm and both motir.site arms answer through it, so the access, gate and
+ * upstream rules cannot drift between them. `gateApplies` is the one thing they
+ * differ in.
  */
 async function applicationOutcome(
   host: string,
   workspace: { name: string },
   application: HostContractApplication | null,
   workspaceId: string,
-  options: { credentialed: boolean },
+  options: ResolveHostOptions,
+  gateApplies: boolean,
 ): Promise<PublicHostResolutionDto> {
   const noApplication = { kind: 'no_application', workspace: { name: workspace.name } } as const;
 
@@ -109,21 +157,23 @@ async function applicationOutcome(
 
   // ⚠️ A MEMBERS-ONLY APPLICATION IS NEVER SERVED A WAY AROUND ITS GATE
   // (MOTIR-9819). Fails closed — an absent or unknown setting is members only —
-  // and it carries no upstream on either call.
-  if (applicationAccessOf(application.access) !== 'public') {
-    return {
-      kind: 'members_only_application',
-      workspace: { name: workspace.name },
-      application: { id: application.id, slug: application.slug },
-      opensAt: application.productionAddress,
-    };
-  }
-
-  const answer = {
-    kind: 'application',
+  // and it carries an upstream only to the edge, for a visitor the gate let in.
+  const named = {
     workspace: { name: workspace.name },
     application: { id: application.id, slug: application.slug },
-  } as const;
+  };
+  if (applicationAccessOf(application.access) !== 'public') {
+    const gated = await membersOnlyOutcome(
+      host,
+      named,
+      application.productionAddress,
+      gateApplies,
+      options,
+    );
+    if (gated !== 'open') return gated;
+  }
+
+  const answer = { kind: 'application', ...named } as const;
   if (!options.credentialed) return answer;
 
   // ⚠️ THE UPSTREAM GOES ONLY TO THE EDGE. Asking the target for it is also
@@ -137,7 +187,7 @@ async function applicationOutcome(
 /** A host under the tenant base domain, resolved by `tenantHostService`. */
 async function resolveTenantNamespaceHost(
   host: string,
-  options: { credentialed: boolean },
+  options: ResolveHostOptions,
 ): Promise<PublicHostResolutionDto> {
   const resolved = await tenantHostService.resolve(host);
   if (!resolved) throw new PublicHostNotFoundError();
@@ -147,6 +197,7 @@ async function resolveTenantNamespaceHost(
     resolved.application,
     resolved.workspace.id,
     options,
+    true,
   );
 }
 
@@ -159,7 +210,7 @@ export const publicAddressesService = {
    */
   async resolveHost(
     rawHost: string,
-    options: { credentialed: boolean } = { credentialed: false },
+    options: ResolveHostOptions = { credentialed: false },
   ): Promise<PublicHostResolutionDto> {
     if (!isCloud()) throw new PublicAddressesUnavailableError();
 
@@ -210,7 +261,7 @@ export const publicAddressesService = {
         : null,
     }));
     if (!workspace) throw new PublicHostNotFoundError();
-    return applicationOutcome(host, workspace, application, address.workspaceId, options);
+    return applicationOutcome(host, workspace, application, address.workspaceId, options, false);
   },
 
   /**
