@@ -236,12 +236,14 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
   // member holds, so a member stands in it read-only (design MOTIR-6991).
   // MOTIR-8830 — and bar Translation, whose view key is `project:browse`.
   // MOTIR-10037 — and bar Production, whose view key is `project:browse` too.
-  it('a MEMBER is refused everything but Environment, Production, Motir agent, Translation, Project type and App, each with its OWN copy key', () => {
+  it('a MEMBER is refused everything but Environment, Production, Apps, Motir agent, Translation, Project type and App, each with its OWN copy key', () => {
     // MOTIR-13168 — and bar Project type, whose view key is `project:browse` too.
     // MOTIR-13453 — and bar App, read-only on `project:browse`.
+    // MOTIR-13361 — and bar Apps, read-only on `project:browse` as well.
     const admitted = new Set([
       'environment',
       'production',
+      'apps',
       'hosted-agent',
       'translation',
       'project-type',

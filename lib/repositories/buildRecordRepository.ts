@@ -28,6 +28,17 @@ export interface BuildRecordWrite {
   failureMessage?: string | null;
 }
 
+/** What the Apps room reads of a running build record: its position and its app's name. */
+const RUNNING_BUILD_RECORD_SELECT = {
+  id: true,
+  createdAt: true,
+  repository: { select: { name: true } },
+} satisfies Prisma.BuildRecordSelect;
+
+export type RunningBuildRecordRow = Prisma.BuildRecordGetPayload<{
+  select: typeof RUNNING_BUILD_RECORD_SELECT;
+}>;
+
 export const buildRecordRepository = {
   /**
    * Insert one row as `launching`, skipping (rather than failing on) a choice that already
@@ -106,6 +117,41 @@ export const buildRecordRepository = {
     tx: Prisma.TransactionClient,
   ): Promise<BuildRecord | null> {
     return tx.buildRecord.findFirst({ where: { id, projectId } });
+  },
+
+  /**
+   * One page of a project's RUNNING built apps, newest first by creation time then id, each
+   * with the name of the repository row its launch created. Running is decided here and
+   * nowhere else: the record is `launched`, the generation job it names `succeeded`, and the
+   * app is still up (no release begun, not marked expired). `page.after` is the position of
+   * the last row the caller already holds.
+   */
+  async listRunningByProject(
+    projectId: string,
+    page: { after: { createdAt: Date; id: string } | null; take: number },
+    tx: Prisma.TransactionClient,
+  ): Promise<RunningBuildRecordRow[]> {
+    const { after, take } = page;
+    return tx.buildRecord.findMany({
+      where: {
+        projectId,
+        outcome: 'launched',
+        generationJob: { is: { status: 'succeeded' } },
+        releaseStartedAt: null,
+        expiredAt: null,
+        ...(after
+          ? {
+              OR: [
+                { createdAt: { lt: after.createdAt } },
+                { createdAt: after.createdAt, id: { lt: after.id } },
+              ],
+            }
+          : {}),
+      },
+      select: RUNNING_BUILD_RECORD_SELECT,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take,
+    });
   },
 
   /** The record whose build ran this generation job; null for a job no record names. */

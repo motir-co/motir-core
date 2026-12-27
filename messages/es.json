@@ -2107,6 +2107,7 @@
       "repositories": "Repositorios",
       "environment": "Entorno",
       "production": "Producción",
+      "apps": "Aplicaciones",
       "monitoring": "Monitorización",
       "approvals": "Aprobaciones",
       "bugs": "Errores",
@@ -4353,6 +4354,7 @@
         "monitoring": "La conexión del monitor de errores de este proyecto la gestionan las personas que pueden gestionar integraciones. Pide a un administrador del proyecto que conecte o vuelva a conectar Sentry si hace falta.",
         "environment": "Los valores de entorno de un repositorio se muestran a las personas que pueden explorar este proyecto. Pregunte a un administrador del proyecto si necesita verlos.",
         "production": "Las versiones publicadas de un repositorio se muestran a las personas que pueden explorar este proyecto. Pide a un administrador del proyecto si necesitas verlas.",
+        "apps": "Las aplicaciones que Motir aloja para este proyecto se muestran a las personas que pueden explorar el proyecto. Pide a un administrador del proyecto si necesitas verlas.",
         "project-type": "El tipo de proyecto lo gestionan los administradores del proyecto. Pide a un administrador que lo cambie si el proyecto debe pasar a ser un proyecto normal.",
         "app": "El coste en créditos y la caducidad de esta aplicación se muestran a las personas que pueden explorar este proyecto. Pregunte a un administrador del proyecto si necesita verlos."
       }
@@ -5157,6 +5159,36 @@
             "none": "No se guarda ninguna exportación final para esta app."
           }
         }
+      }
+    },
+    "apps": {
+      "title": "Aplicaciones",
+      "lede": "Las aplicaciones que Motir aloja para este proyecto.",
+      "list": {
+        "label": "Aplicaciones"
+      },
+      "row": {
+        "open": "Abrir aplicación",
+        "openAria": "Abrir la aplicación {name}"
+      },
+      "empty": {
+        "title": "Aún no hay aplicaciones",
+        "body": "Una aplicación que Motir aloje para este proyecto aparecerá aquí.",
+        "action": "Empezar con una idea"
+      },
+      "showMore": "Mostrar más aplicaciones",
+      "loading": {
+        "status": "Cargando aplicaciones…"
+      },
+      "error": {
+        "title": "No pudimos cargar tus aplicaciones",
+        "body": "No se ha cambiado nada. Inténtalo de nuevo en un momento.",
+        "retry": "Reintentar"
+      },
+      "notFound": {
+        "title": "Página no encontrada",
+        "body": "Esta página de ajustes no está disponible para este proyecto.",
+        "back": "Volver a los ajustes del proyecto"
       }
     },
     "workspaceAddress": {

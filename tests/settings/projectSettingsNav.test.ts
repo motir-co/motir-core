@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { Cloud, Globe, Megaphone, Rocket, Variable } from 'lucide-react';
+import { AppWindow, Cloud, Globe, Megaphone, Rocket, Variable } from 'lucide-react';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -253,10 +253,12 @@ describe('projectSettingsNav registry — access matrix (rides the 6.4.3 policy)
       'translation',
     ]);
     // MOTIR-9966: and, in a project holding a repository Motir hosts, Environment
-    // (its view key is `project:browse` too); MOTIR-10037: and Production (the same).
+    // (its view key is `project:browse` too); MOTIR-10037: and Production (the same);
+    // MOTIR-13361: and Apps, read-only on `project:browse`.
     expect(visibleSettingsNav(MEMBER, PROJECT_SETTINGS_NAV, SELF_HOSTED).map((e) => e.id)).toEqual([
       'environment',
       'production',
+      'apps',
       'translation',
     ]);
   });
@@ -318,15 +320,18 @@ describe('the Public page room (Story MOTIR-3875 · MOTIR-4243)', () => {
     // MOTIR-8830: and Translation, whose view key is `project:browse`.
     // MOTIR-9966: and Environment, whose view key is `project:browse` too.
     // MOTIR-10037: and Production, the same.
+    // MOTIR-13361: and Apps, read-only on `project:browse`.
     expect(visibleSettingsNav(MEMBER, PROJECT_SETTINGS_NAV, ON_CLOUD).map((e) => e.id)).toEqual([
       'environment',
       'production',
+      'apps',
       'hosted-agent',
       'translation',
     ]);
     expect(visibleSettingsNav(VIEWER, PROJECT_SETTINGS_NAV, ON_CLOUD).map((e) => e.id)).toEqual([
       'environment',
       'production',
+      'apps',
       'translation',
     ]);
   });
@@ -529,6 +534,67 @@ describe('the Production room (Story MOTIR-9797 · MOTIR-10037)', () => {
   });
 });
 
+describe('the Apps room (Story MOTIR-13080 · MOTIR-13361)', () => {
+  const entry = PROJECT_SETTINGS_NAV.find((e) => e.id === 'apps');
+  const WITH_REPO = { publicProjectsAvailable: false, motirRepositoriesPresent: true };
+  const NO_MOTIR_REPOSITORY = { publicProjectsAvailable: true, hostedRunsAvailable: true };
+
+  it('is registered per the design table, directly under Production, with the AppWindow glyph', () => {
+    expect(entry).toBeTruthy();
+    expect(entry!.group).toBe('general');
+    expect(entry!.href).toBe('/settings/project/apps');
+    expect(entry!.labelKey).toBe('nav.apps');
+    expect(entry!.icon).toBe(AppWindow);
+    // A read-only room: one key, declared twice.
+    expect(entry!.permission).toBe('project:browse');
+    expect(entry!.viewPermission).toBe('project:browse');
+    expect(entry!.motirRepositoriesOnly).toBe(true);
+    expect(entry!.projectKinds).toBeUndefined();
+    const ids = PROJECT_SETTINGS_NAV.map((e) => e.id);
+    expect(ids.indexOf('apps')).toBe(ids.indexOf('production') + 1);
+  });
+
+  it('is ABSENT from a project holding no repository Motir hosts, and under the default availability', () => {
+    for (const held of [ADMIN, MEMBER, VIEWER]) {
+      expect(
+        visibleSettingsNav(held, PROJECT_SETTINGS_NAV, NO_MOTIR_REPOSITORY).map((e) => e.id),
+      ).not.toContain('apps');
+      expect(visibleSettingsNav(held).map((e) => e.id)).not.toContain('apps');
+    }
+  });
+
+  it('is offered to an admin, a member and a viewer who hold browse, and to nobody who does not', () => {
+    for (const held of [ADMIN, MEMBER, VIEWER]) {
+      expect(visibleSettingsNav(held, PROJECT_SETTINGS_NAV, WITH_REPO).map((e) => e.id)).toContain(
+        'apps',
+      );
+    }
+    expect(
+      visibleSettingsNav(NO_ACCESS, PROJECT_SETTINGS_NAV, WITH_REPO).map((e) => e.id),
+    ).not.toContain('apps');
+  });
+
+  it('is NOT offered in a build-directly project, where App stands instead', () => {
+    expect(isSettingsEntryOfferedForKind(entry!, 'regular')).toBe(true);
+    expect(isSettingsEntryOfferedForKind(entry!, 'build_directly')).toBe(false);
+    for (const held of [ADMIN, MEMBER, VIEWER]) {
+      const offered = visibleSettingsNav(held, PROJECT_SETTINGS_NAV, {
+        ...WITH_REPO,
+        projectKind: 'build_directly',
+      }).map((e) => e.id);
+      expect(offered).not.toContain('apps');
+      expect(offered).toContain('app');
+    }
+  });
+
+  it('lights its own row on its address, and no other row', () => {
+    expect(isSettingsEntryActive(entry!, '/settings/project/apps')).toBe(true);
+    const app = PROJECT_SETTINGS_NAV.find((e) => e.id === 'app')!;
+    expect(isSettingsEntryActive(app, '/settings/project/apps')).toBe(false);
+    expect(isSettingsEntryActive(entry!, app.href)).toBe(false);
+  });
+});
+
 describe('projectSettingsNav registry — grouping', () => {
   it('groups in rail order, only non-empty groups, entries within their group', () => {
     const groups = groupSettingsNav(PROJECT_SETTINGS_NAV);
@@ -552,6 +618,9 @@ describe('projectSettingsNav registry — grouping', () => {
       // MOTIR-10037 — `production` directly under `environment`: what is live for
       // a Motir repository and Roll back (design/hosting).
       'production',
+      // MOTIR-13361 — `apps` directly under `production`: the project's running
+      // built apps (design MOTIR-13079, corrected by MOTIR-13133 §16.4).
+      'apps',
       // MOTIR-5262 — `monitoring` directly under `repositories`: both hold a third
       // party's credential and the inventory bound to it (design/monitoring §6).
       'monitoring',
@@ -835,6 +904,13 @@ const KEY_EVIDENCE: Record<string, { permission: PermissionKey; source: string; 
     source: 'lib/services/productionRollbackService.ts',
     gate: "assertPermission(projectId, actor, 'project:administer')",
   },
+  // MOTIR-13361 — the Apps room is read-only and open to everyone who can browse
+  // the project: `appsRoomService.listRunningApps` asserts that key.
+  apps: {
+    permission: 'project:browse',
+    source: 'lib/services/appsRoomService.ts',
+    gate: 'assertPermission',
+  },
 };
 
 describe('every registry entry names the key its DESTINATION asserts (MOTIR-2468)', () => {
@@ -942,10 +1018,11 @@ describe('what each actor is offered (MOTIR-2468)', () => {
     expect(hasVisibleSettingsArea(VIEWER)).toBe(true);
     // A viewer may not start a hosted run, so it does not see the Motir agent room;
     // in a project holding a Motir repository it reads Environment (MOTIR-9966)
-    // and Production (MOTIR-10037).
+    // and Production (MOTIR-10037) and Apps (MOTIR-13361).
     expect(visibleSettingsNav(VIEWER, PROJECT_SETTINGS_NAV, ON_CLOUD).map((e) => e.id)).toEqual([
       'environment',
       'production',
+      'apps',
       'translation',
     ]);
   });
@@ -999,12 +1076,21 @@ describe('what each actor is offered (MOTIR-2468)', () => {
   // build-directly projects only, and it has no control a write key could open. In a
   // regular project the pin is exactly what it was: no offered entry's write key is
   // `project:browse`, and the key opens one door, Translation.
-  it('`project:browse` opens exactly ONE door in a regular project — Translation, by its declared VIEW key', () => {
+  // ⚠️ RESTATED BY MOTIR-13361 — the Apps room is the second READ-ONLY room: every
+  // reader of a regular project that holds a repository Motir hosts stands in it, so
+  // `project:browse` is both of its keys too, and it has no control a write key could
+  // open. So the pin reads: the ONLY entries whose write key is `project:browse` are
+  // the two that declare the same key as their view key (a room with no write), and
+  // in a project holding no Motir repository the key still opens one door, Translation.
+  it('`project:browse` is a WRITE key only on a read-only room, and opens ONE door — Translation — where Motir hosts nothing', () => {
     const browseWritten = PROJECT_SETTINGS_NAV.filter((e) => e.permission === 'project:browse');
-    expect(browseWritten.map((e) => e.id)).toEqual(['app']);
+    expect(browseWritten.map((e) => e.id)).toEqual(['app', 'apps']);
+    for (const entry of browseWritten) expect(entry.viewPermission).toBe('project:browse');
     expect(browseWritten[0]!.projectKinds).toEqual(['build_directly']);
     const regular = PROJECT_SETTINGS_NAV.filter((e) => isSettingsEntryOfferedForKind(e, 'regular'));
-    expect(regular.map((e) => e.permission)).not.toContain('project:browse');
+    expect(regular.filter((e) => e.permission === 'project:browse').map((e) => e.id)).toEqual([
+      'apps',
+    ]);
     const browse = toSettingsNavPermissions(['project:browse']);
     expect(visibleSettingsNav(browse).map((e) => e.id)).toEqual(['translation']);
     expect(hasVisibleSettingsArea(browse)).toBe(true);
@@ -1242,6 +1328,11 @@ const VIEW_KEY_EVIDENCE: Record<string, { source: string; gate: string }> = {
     source: 'lib/services/productionPanelService.ts',
     gate: "permissions.has('project:browse')",
   },
+  // MOTIR-13361 — the Apps room: its one read asserts `project:browse`.
+  apps: {
+    source: 'lib/services/appsRoomService.ts',
+    gate: 'assertPermission',
+  },
 };
 
 /** The repo-relative `page.tsx` a settings route renders from. */
@@ -1341,11 +1432,13 @@ describe('the VIEW key cannot drift from its destination (MOTIR-5193)', () => {
     // MOTIR-10037 Production (the same).
     // MOTIR-13168 adds Project type (`project:browse`), offered to build-directly only.
     // MOTIR-13453 adds App (`project:browse`), offered to build-directly only as well.
+    // MOTIR-13361 adds Apps (`project:browse`), offered to a regular project only.
     expect(declaring.map((e) => e.id)).toEqual([
       'project-type',
       'app',
       'environment',
       'production',
+      'apps',
       'hosted-agent',
       'translation',
     ]);

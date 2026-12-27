@@ -453,6 +453,29 @@ export const PROJECT_SETTINGS_NAV: SettingsNavEntry[] = [
     motirRepositoriesOnly: true,
   },
   {
+    id: 'apps',
+    group: 'general',
+    href: '/settings/project/apps',
+    // `AppWindow` — the glyph the approved design draws (MOTIR-13079).
+    icon: AppWindow,
+    labelKey: 'nav.apps',
+    // Story MOTIR-13080 · MOTIR-13361, drawn by MOTIR-13079 as corrected by
+    // MOTIR-13133 §16.4. The project's running built apps, each with the one
+    // control that opens it. DIRECTLY UNDER Production: the third room about what
+    // Motir hosts for the project, and its own room because a member reads it.
+    //
+    // A READ-ONLY ROOM: it has no write, so the write key and the view key are
+    // the same key. VERIFIED: `appsRoomService.listRunningApps` asserts
+    // `projectAccessService.assertPermission(…, 'project:browse')`. Its evidence
+    // row is in `tests/settings/projectSettingsNav.test.ts`'s VIEW_KEY_EVIDENCE.
+    permission: 'project:browse',
+    viewPermission: 'project:browse',
+    // A PROJECT fact: absent from a project holding no repository Motir hosts.
+    // No `projectKinds`: the default-closed rule offers it in a regular project
+    // only, so `App` (build-directly) and `Apps` are never in one rail.
+    motirRepositoriesOnly: true,
+  },
+  {
     id: 'monitoring',
     group: 'general',
     href: '/settings/project/monitoring',
