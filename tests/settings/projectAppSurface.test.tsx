@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 // MOTIR-13452 — the app's own surface's components over the real en and zh catalogues:
 // every state the design lists, what each draws and what it must not, and the
-// accessibility contract. The components take the read's DTO as props and fetch nothing,
-// so nothing here is stubbed but the router the retry calls.
+// accessibility contract. The components take the read's DTO as props and fetch nothing but
+// the Access place's own setting (`appSurfaceAccessPlace.test.tsx`), so nothing here is
+// stubbed but that request and the router the retry calls.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,8 +66,14 @@ const NO_CAP = credit({ spent: 1080, cap: null, percent: null, source: 'plan' })
 const NEAR = credit({ spent: 480, percent: 80, band: 'near_limit' });
 const OUT = credit({ spent: 300, cap: 300, percent: 100, band: 'reached' });
 
-function surface(over: Partial<ProjectAppSurfaceLiveDto> = {}): ProjectAppSurfaceLiveDto {
+/** What the surface hands the Access place beside its DTO. */
+const PLACE = { projectKey: 'EX', repositoryId: 'repo_1', address: 'expenses--acme.motir.site' };
+
+function surface(
+  over: Partial<ProjectAppSurfaceLiveDto> = {},
+): ProjectAppSurfaceLiveDto & typeof PLACE {
   return {
+    ...PLACE,
     name: 'Expense approvals',
     starting: false,
     expiresAt: null,
@@ -77,8 +84,8 @@ function surface(over: Partial<ProjectAppSurfaceLiveDto> = {}): ProjectAppSurfac
 }
 
 const EXPIRED_AT = new Date('2026-12-24T09:15:00.000Z');
-function expiredSurface(keptForHours = 30 * 24): ProjectAppSurfaceExpiredAppDto {
-  return { name: 'Expense approvals', expired: { at: EXPIRED_AT, keptForHours } };
+function expiredSurface(keptForHours = 30 * 24): ProjectAppSurfaceExpiredAppDto & typeof PLACE {
+  return { ...PLACE, name: 'Expense approvals', expired: { at: EXPIRED_AT, keptForHours } };
 }
 /** Puts the viewer in `timeZone`, whatever zone the machine running the test is in. */
 function viewerIn(timeZone: string) {
@@ -100,9 +107,14 @@ const durationOf = (message: string, n: number) =>
 const fill = (message: string, args: Record<string, string | number>) =>
   message.replace(/\{(\w+)\}/g, (_m, key: string) => String(args[key]));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  // The Access place's read stays in flight: what it answers is its own suite's.
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+});
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -116,6 +128,7 @@ describe.each(LOCALES)('in %s', (locale, messages: Catalogue) => {
       const headings = screen.getAllByRole('heading');
       expect(headings.map((h) => [h.tagName, h.textContent])).toEqual([
         ['H1', 'Expense approvals'],
+        ['H2', copy.access.heading],
       ]);
       expect(screen.getByTestId('app-surface-header')).toBeTruthy();
       const regions = screen.getAllByRole('region');
@@ -388,15 +401,18 @@ describe.each(LOCALES)('in %s', (locale, messages: Catalogue) => {
   });
 
   describe('the Access place', () => {
-    it('is one labelled region that is empty and not focusable', () => {
-      const { container } = show(<AccessPlace />);
+    it('is one labelled region holding the Access heading and the Access setting', async () => {
+      const read = { access: 'members_only', editable: true };
+      vi.stubGlobal('fetch', async () => new Response(JSON.stringify(read)));
+      show(<AccessPlace {...PLACE} />);
       const place = screen.getByRole('region', { name: copy.accessPlace });
-      expect(place.childNodes).toHaveLength(0);
       expect(place.hasAttribute('tabindex')).toBe(false);
-      expect(
-        container.querySelectorAll('a, button, input, select, textarea, [tabindex]'),
-      ).toHaveLength(0);
-      expect(place.className).toContain('border-dashed');
+      expect(within(place).getByRole('heading', { level: 2 }).textContent).toBe(
+        copy.access.heading,
+      );
+      const group = await within(place).findByRole('radiogroup', { name: copy.access.heading });
+      expect(within(group).getAllByRole('radio')).toHaveLength(2);
+      expect(screen.getAllByRole('radio')).toHaveLength(2);
     });
   });
 
@@ -496,8 +512,9 @@ describe('the component sources', () => {
     (file) => [file, readFileSync(join(COMPONENTS, file), 'utf8')] as const,
   );
 
-  it('are the eight components', () => {
+  it('are the ten components', () => {
     expect(sources.map(([file]) => file).sort()).toEqual([
+      'AccessBadge.tsx',
       'AccessPlace.tsx',
       'AppSurface.tsx',
       'AppSurfaceError.tsx',
@@ -506,6 +523,7 @@ describe('the component sources', () => {
       'CreditBlock.tsx',
       'ExpiredBlock.tsx',
       'ExpiryBlock.tsx',
+      'MakePublicConfirmation.tsx',
     ]);
   });
 

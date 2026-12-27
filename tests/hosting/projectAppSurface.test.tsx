@@ -214,6 +214,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   _resetOrgPlanCache();
 });
 afterAll(async () => {
@@ -582,6 +583,9 @@ describe('the surface, drawn from the read', () => {
   });
 });
 
+/** What the surface hands the Access place beside its DTO. */
+const PLACE = { projectKey: 'RB', repositoryId: 'repo_1', address: 'recipe-box--acme.motir.site' };
+
 describe('the accessibility contract', () => {
   const dto = (
     used: number,
@@ -602,16 +606,16 @@ describe('the accessibility contract', () => {
     ...over,
   });
 
-  it('the components draw no region beside the Access place, which holds nothing focusable', () => {
-    renderWithIntl(<AppSurface {...dto(300_000)} />, { now: NOW });
+  it('the components draw no region beside the Access place, which holds the Access setting', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ access: 'members_only', editable: true }));
+    renderWithIntl(<AppSurface {...dto(300_000)} {...PLACE} />, { now: NOW });
     const regions = screen.getAllByRole('region');
     expect(regions).toHaveLength(1);
     const access = regions[0]!;
     expect(access.getAttribute('aria-label')).toBe('Access place');
-    expect(access.querySelectorAll('a, button, input, select, textarea, [tabindex]')).toHaveLength(
-      0,
-    );
     expect(access.hasAttribute('tabindex')).toBe(false);
+    const heading = within(access).getByRole('heading', { level: 2 }).textContent!;
+    expect(await within(access).findByRole('radiogroup', { name: heading })).toBeTruthy();
   });
 
   it.each([
@@ -621,7 +625,7 @@ describe('the accessibility contract', () => {
   ])(
     'the meter is a progressbar carrying its values beside the figures (%i)',
     (used, text, band) => {
-      renderWithIntl(<AppSurface {...dto(used)} />, { now: NOW });
+      renderWithIntl(<AppSurface {...dto(used)} {...PLACE} />, { now: NOW });
       const meter = screen.getByRole('progressbar');
       expect(meter.getAttribute('aria-valuemin')).toBe('0');
       expect(meter.getAttribute('aria-valuemax')).toBe(String(KEY_BUDGET_CREDITS));
@@ -638,7 +642,7 @@ describe('the accessibility contract', () => {
   );
 
   it('the expiry reads as text, with one link and no timer role', () => {
-    renderWithIntl(<AppSurface {...dto(0)} />, { now: NOW });
+    renderWithIntl(<AppSurface {...dto(0)} {...PLACE} />, { now: NOW });
     const expiry = screen.getByTestId('app-surface-expiry');
     expect(expiry.textContent).toContain('Expires in 6 days 4 hr');
     expect(expiry.querySelector('[role="timer"], [aria-live]')).toBeNull();
@@ -772,7 +776,7 @@ describe('the copy, from the catalogues', () => {
     debit(KEY_BUDGET);
     const dto = (await read(s))!;
     const zh = getMessagesFor('zh') as unknown as Record<string, unknown>;
-    renderWithIntl(<AppSurface {...dto} />, { locale: 'zh', messages: zh, now: NOW });
+    renderWithIntl(<AppSurface {...dto} {...PLACE} />, { locale: 'zh', messages: zh, now: NOW });
     const drawn = document.body.textContent!;
     expect(drawn).toContain('已达上限');
     expect(drawn).toContain('选择套餐以保留');

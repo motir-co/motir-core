@@ -9,7 +9,7 @@ import zhMessages from '@/messages/zh.json';
 
 // THE /settings/project/app/{appId} ROOM (Story MOTIR-13134 · MOTIR-13453) — the real
 // page, streamed section and not-found modules. The session, the active project, the
-// destination guard, the two services and the translator are stubbed at their module
+// destination guard, the services and the translator are stubbed at their module
 // boundaries; the service's own reads are `projectAppSurfaceService.test.ts`'s, the
 // components' are `projectAppSurface.test.tsx`'s, and the guard's kind decision is
 // `settings-destination-guard.test.tsx`'s.
@@ -22,6 +22,7 @@ const m = vi.hoisted(() => ({
   readSurface: vi.fn(),
   readSurfaceName: vi.fn(),
   getPermissions: vi.fn(),
+  getApplicationForRepository: vi.fn(),
   redirect: vi.fn((to: string) => {
     throw new Error(`redirect:${to}`);
   }),
@@ -40,6 +41,9 @@ vi.mock('@/lib/services/buildProgressService', () => ({
 }));
 vi.mock('@/lib/services/projectAppSurfaceService', () => ({
   projectAppSurfaceService: { readSurface: m.readSurface, readSurfaceName: m.readSurfaceName },
+}));
+vi.mock('@/lib/services/hostedApplicationService', () => ({
+  hostedApplicationService: { getApplicationForRepository: m.getApplicationForRepository },
 }));
 vi.mock('@/lib/services/projectAccessService', () => ({
   projectAccessService: { getPermissions: m.getPermissions },
@@ -68,7 +72,7 @@ const CTX = {
   projectId: 'p1',
   userId: 'u',
   workspaceId: 'w',
-  project: { kind: 'build_directly' },
+  project: { kind: 'build_directly', identifier: 'RB' },
 };
 const ACTOR = { userId: 'u', workspaceId: 'w' };
 const SURFACE: ProjectAppSurfaceDto = {
@@ -92,19 +96,31 @@ const EXPIRED: ProjectAppSurfaceDto = {
 
 const page = (appId = 'build_1') =>
   ProjectAppSurfacePage({ params: Promise.resolve({ appId }) }) as Promise<ReactElement>;
-const sectionProps = { appId: 'build_1', projectId: 'p1', actor: ACTOR, name: 'Recipe box' };
+const sectionProps = {
+  appId: 'build_1',
+  projectId: 'p1',
+  actor: ACTOR,
+  name: 'Recipe box',
+  projectKey: 'RB',
+  repositoryId: 'repo_1',
+};
 
 beforeEach(() => {
   for (const fn of Object.values(m)) fn.mockClear();
   m.getSession.mockResolvedValue({ user: { id: 'u' } });
   m.getActiveProject.mockResolvedValue(CTX);
   m.guardSettingsPage.mockResolvedValue(null);
-  m.readOwnedBuild.mockResolvedValue({ id: 'build_1' });
+  m.readOwnedBuild.mockResolvedValue({ id: 'build_1', repositoryId: 'repo_1' });
   m.readSurfaceName.mockResolvedValue('Recipe box');
   m.readSurface.mockResolvedValue(SURFACE);
   m.getPermissions.mockResolvedValue(new Set(['project:browse']));
+  m.getApplicationForRepository.mockResolvedValue({ productionAddress: 'box--acme.motir.site' });
+  vi.stubGlobal('fetch', async () => Response.json({ access: 'members_only', editable: true }));
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('the app surface page — what is settled before anything streams', () => {
   it('redirects a signed-out visitor to sign-in', async () => {
@@ -161,6 +177,12 @@ describe('the app surface page — the room it returns', () => {
     expect(m.readSurface).not.toHaveBeenCalled();
   });
 
+  it('hands on a build that names no repository row as one', async () => {
+    m.readOwnedBuild.mockResolvedValue({ id: 'build_1', repositoryId: null });
+    const section = findFirst(await page(), AppSurfaceSection)!;
+    expect(section.props).toEqual({ ...sectionProps, repositoryId: null });
+  });
+
   it('keeps the page when the name cannot be read: the section gets no name', async () => {
     m.readSurfaceName.mockRejectedValue(new Error('down'));
     const section = findFirst<{ name: string | null }>(await page(), AppSurfaceSection)!;
@@ -204,6 +226,34 @@ describe('the streamed section', () => {
     expect(screen.getByTestId('app-surface-read-error')).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     expect(m.notFound).not.toHaveBeenCalled();
+  });
+
+  it('hands the Access place the app’s address, read for its repository row', async () => {
+    renderWithIntl((await AppSurfaceSection(sectionProps)) as ReactElement);
+    expect(m.getApplicationForRepository).toHaveBeenCalledWith('w', 'repo_1');
+    expect(await screen.findByText('The app’s address is box--acme.motir.site.')).toBeTruthy();
+  });
+
+  it.each([
+    ['throws', () => m.getApplicationForRepository.mockRejectedValue(new Error('down'))],
+    ['throws no error', () => m.getApplicationForRepository.mockRejectedValue('down')],
+    ['finds no application', () => m.getApplicationForRepository.mockResolvedValue(null)],
+  ])('keeps the surface, with no address, when that read %s', async (_name, arrange) => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    arrange();
+    renderWithIntl((await AppSurfaceSection(sectionProps)) as ReactElement);
+    expect(await screen.findByRole('radiogroup')).toBeTruthy();
+    expect(screen.queryByTestId('app-surface-read-error')).toBeNull();
+    expect(screen.queryByText(/address is/)).toBeNull();
+    logged.mockRestore();
+  });
+
+  it('asks for no address when the build names no repository row', async () => {
+    renderWithIntl(
+      (await AppSurfaceSection({ ...sectionProps, repositoryId: null })) as ReactElement,
+    );
+    expect(m.getApplicationForRepository).not.toHaveBeenCalled();
+    expect(screen.getByTestId('app-surface-access-place')).toBeTruthy();
   });
 
   it('draws the starting state the read reports', async () => {
