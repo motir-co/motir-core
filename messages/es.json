@@ -5437,6 +5437,12 @@
         "end": "Se retira cuando se acaba el tiempo.",
         "keep": "Elige un plan para conservarla"
       },
+      "expired": {
+        "pill": "Caducada",
+        "moment": "Caducó el {date}",
+        "body": "Esta app se creó con una cuenta gratuita y se conservó durante {duration}. Ese tiempo ha terminado y la app ya no está disponible en su dirección.",
+        "noWayBack": "Una app caducada no se puede recuperar. Las apps creadas con un plan de pago no caducan."
+      },
       "accessPlace": "Lugar del acceso",
       "readError": {
         "title": "No pudimos cargar esta aplicación",

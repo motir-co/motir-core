@@ -2,8 +2,10 @@
 // the destination guard's refusal for it, in every catalogue the product declares: every key says
 // something, takes the arguments English takes, and never names the place the code is kept, the
 // word the product does not use for an app a person builds, or a kind of app. English and Chinese
-// are the published copy table's own words (design/build-directly/design-notes.md §16.7), so they
-// are held character for character.
+// are the published copy table's own words (design/build-directly/design-notes.md §16.7, and §21.5
+// for the expired state, MOTIR-13404), so they are held character for character. The expired state's
+// heading, its two actions and its kept-for time are the expired page's own strings (`expiredApp.*`),
+// which `tests/components/expired-app-page.test.tsx` holds.
 import { describe, expect, it } from 'vitest';
 import { locales, type Locale } from '@/lib/i18n/locales';
 import { getMessagesFor } from '@/lib/i18n/messages';
@@ -26,6 +28,12 @@ const EN: Record<string, string> = {
   'appSurface.expiry.label': 'Expires in {time}',
   'appSurface.expiry.end': 'It is taken down when the time is up.',
   'appSurface.expiry.keep': 'Choose a plan to keep it',
+  'appSurface.expired.pill': 'Expired',
+  'appSurface.expired.moment': 'Expired on {date}',
+  'appSurface.expired.body':
+    'This app was built on a free account and was kept for {duration}. That time is up, and the app is no longer served at its address.',
+  'appSurface.expired.noWayBack':
+    'An expired app cannot be brought back. Apps built on a paid plan do not expire.',
   'appSurface.accessPlace': 'Access place',
   'appSurface.readError.title': 'We couldn’t load this app',
   'appSurface.readError.body': 'Nothing was changed. Try again in a moment.',
@@ -53,6 +61,11 @@ const ZH: Record<string, string> = {
   'appSurface.expiry.label': '将在 {time} 后过期',
   'appSurface.expiry.end': '时间到后将被下线。',
   'appSurface.expiry.keep': '选择套餐以保留',
+  'appSurface.expired.pill': '已过期',
+  'appSurface.expired.moment': '已于 {date} 过期',
+  'appSurface.expired.body':
+    '这个应用由免费账户构建，保留了 {duration}。保留时间已到，它的地址不再提供这个应用。',
+  'appSurface.expired.noWayBack': '已过期的应用无法恢复。使用付费套餐构建的应用不会过期。',
   'appSurface.accessPlace': '访问设置位',
   'appSurface.readError.title': '无法加载这个应用',
   'appSurface.readError.body': '没有任何改动。请稍后再试。',
@@ -68,10 +81,12 @@ const GUARD_KEY = 'noAccess.section.app';
 const KEYS = [...Object.keys(EN), GUARD_KEY];
 
 // A translated catalogue is read through the English fallback, which would answer a missing key in
-// English. These four are sentences no other language writes the way English does, so a key the
+// English. These are sentences no other language writes the way English does, so a key the
 // fallback filled is seen here as well as by the parity gate.
 const SENTENCES = [
   'appSurface.starting',
+  'appSurface.expired.body',
+  'appSurface.expired.noWayBack',
   'appSurface.meter.outLineFree',
   'appSurface.readError.body',
   'appSurface.notFound.body',
@@ -102,7 +117,7 @@ const values = (locale: Locale) => KEYS.map((key) => [key, read(locale, key)] as
 
 it('covers every string the surface, its rail row and its guard read', () => {
   expect(Object.keys(ZH)).toEqual(Object.keys(EN));
-  expect(KEYS).toHaveLength(24);
+  expect(KEYS).toHaveLength(28);
   expect(locales).toHaveLength(11);
 });
 
@@ -119,9 +134,11 @@ it('takes the arguments the surface passes', () => {
   expect(args(EN['appSurface.credit.spentOnly']!)).toEqual(['spent']);
   expect(args(EN['appSurface.meter.nearLine']!)).toEqual(['percent']);
   expect(args(EN['appSurface.expiry.label']!)).toEqual(['time']);
+  expect(args(EN['appSurface.expired.moment']!)).toEqual(['date']);
+  expect(args(EN['appSurface.expired.body']!)).toEqual(['duration']);
 });
 
-it('adds nothing else under the surface: no expired state, no removed place, no use-case label', () => {
+it('adds nothing else under the surface: no removed place, no use-case label', () => {
   const surface = read('en', 'appSurface');
   const leaves = (node: unknown, path: string): string[] =>
     typeof node === 'string'

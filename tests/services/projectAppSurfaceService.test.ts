@@ -47,19 +47,33 @@ let sibling: BuildOwner;
 let foreign: WorkItemFixture;
 
 const actorOf = (o: BuildOwner) => ({ userId: o.ownerId, workspaceId: o.workspaceId });
-const read = (id: string, o: BuildOwner = mine) =>
+const readAny = (id: string, o: BuildOwner = mine) =>
   projectAppSurfaceService.readSurface(id, o.projectId, actorOf(o));
+/** The read of an app that has not expired; an expired answer here is a broken fixture. */
+async function read(id: string, o: BuildOwner = mine) {
+  const dto = await readAny(id, o);
+  if (dto?.expired) throw new Error('the fixture app reads as expired');
+  return dto;
+}
 const readName = (id: string, o: BuildOwner = mine) =>
   projectAppSurfaceService.readSurfaceName(id, o.projectId, actorOf(o));
 
 /** A build with the columns the shared fixture does not place. */
 async function build(
   o: BuildOwner,
-  input: Parameters<typeof seedBuild>[1] & { gatewayKeyRef?: number; expiresAt?: Date } = {},
+  input: Parameters<typeof seedBuild>[1] & {
+    gatewayKeyRef?: number;
+    expiresAt?: Date;
+    expiredAt?: Date;
+    claimedAt?: Date;
+  } = {},
 ): Promise<string> {
-  const { gatewayKeyRef, expiresAt, ...seed } = input;
+  const { gatewayKeyRef, expiresAt, expiredAt, claimedAt, ...seed } = input;
   const id = await seedBuild(o, seed);
-  await adminDb.buildRecord.update({ where: { id }, data: { gatewayKeyRef, expiresAt } });
+  await adminDb.buildRecord.update({
+    where: { id },
+    data: { gatewayKeyRef, expiresAt, expiredAt, claimedAt },
+  });
   return id;
 }
 
@@ -220,6 +234,82 @@ describe('the expiry and the starting state', () => {
   });
 });
 
+describe('an app that was taken down at its expiry', () => {
+  const CLAIMED = new Date('2026-11-24T09:15:00.000Z');
+  const DUE = new Date('2026-12-24T09:15:00.000Z');
+  const TAKEN_DOWN = new Date('2026-12-24T09:19:30.000Z');
+  const expired = (over: Partial<Parameters<typeof build>[1]> = {}) =>
+    build(mine, { claimedAt: CLAIMED, expiresAt: DUE, expiredAt: TAKEN_DOWN, ...over });
+
+  it('answers the name, the moment and the hours it was kept for, and nothing else', async () => {
+    const dto = await readAny(await expired({ gatewayKeyRef: 4242 }));
+    expect(dto).toEqual({
+      name: expect.any(String),
+      expired: { at: TAKEN_DOWN, keptForHours: 30 * 24 },
+    });
+    expect(JSON.stringify(dto)).not.toContain('4242');
+  });
+
+  it('reads no credit figure, no standing and no job, so a gateway that is down cannot hide it', async () => {
+    stubs.readGatewayAppKeySpend.mockRejectedValue(new GatewayAppKeyUnavailableError('down'));
+    stubs.limitsFor.mockRejectedValue(new Error('down'));
+    const readJob = vi.spyOn(buildProgressService, 'readJobProgress');
+    const id = await expired({
+      gatewayKeyRef: 7,
+      generationJobId: await seedJob(mine, { status: 'running' }),
+    });
+    expect((await readAny(id))?.expired).toEqual({ at: TAKEN_DOWN, keptForHours: 30 * 24 });
+    expect(stubs.readGatewayAppKeySpend).not.toHaveBeenCalled();
+    expect(stubs.limitsFor).not.toHaveBeenCalled();
+    expect(readJob).not.toHaveBeenCalled();
+    readJob.mockRestore();
+  });
+
+  it('counts whole hours to the moment it was due, never to the later sweep, and never under one', async () => {
+    const hours = async (dueMs: number) =>
+      (await readAny(await expired({ expiresAt: new Date(CLAIMED.getTime() + dueMs) })))?.expired
+        ?.keptForHours;
+    expect(await hours(36 * 3_600_000 + 59 * 60_000)).toBe(36);
+    expect(await hours(24 * 3_600_000)).toBe(24);
+    expect(await hours(10 * 60_000)).toBe(1);
+  });
+
+  it('counts to the moment it was taken down for a record that carries no due moment', async () => {
+    const id = await build(mine, {
+      claimedAt: CLAIMED,
+      expiredAt: new Date(CLAIMED.getTime() + 5 * 3_600_000),
+    });
+    expect((await readAny(id))?.expired?.keptForHours).toBe(5);
+  });
+
+  it('still answers null for a sibling project’s expired record', async () => {
+    const id = await build(sibling, { claimedAt: CLAIMED, expiresAt: DUE, expiredAt: TAKEN_DOWN });
+    expect(await readAny(id)).toBeNull();
+  });
+
+  it('answers null when the project itself cannot be loaded', async () => {
+    const id = await expired();
+    const { projectRepository } = await import('@/lib/repositories/projectRepository');
+    // The gate loads the project first; the service's own read is the second.
+    const stored = projectRepository.findById.bind(projectRepository);
+    let reads = 0;
+    const gone = vi
+      .spyOn(projectRepository, 'findById')
+      .mockImplementation(async (projectId, tx) =>
+        ++reads % 2 === 1 ? stored(projectId, tx) : null,
+      );
+    try {
+      expect(await readAny(id)).toBeNull();
+    } finally {
+      gone.mockRestore();
+    }
+  });
+
+  it('answers a record that has not been taken down as not expired', async () => {
+    expect((await read(await build(mine, { expiresAt: EXPIRES })))?.expired).toBeNull();
+  });
+});
+
 describe('the credit figures', () => {
   it('turns quota into whole credits', () => {
     expect(creditsFromAppQuota(1_500_000)).toBe(1080);
@@ -246,7 +336,13 @@ describe('the credit figures', () => {
 
   it('carries no key value and no key reference', async () => {
     const dto = await read(await build(mine, { gatewayKeyRef: 4242 }));
-    expect(Object.keys(dto ?? {}).sort()).toEqual(['credit', 'expiresAt', 'name', 'starting']);
+    expect(Object.keys(dto ?? {}).sort()).toEqual([
+      'credit',
+      'expired',
+      'expiresAt',
+      'name',
+      'starting',
+    ]);
     expect(JSON.stringify(dto)).not.toContain('4242');
   });
 

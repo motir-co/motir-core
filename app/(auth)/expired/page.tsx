@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { buttonVariants } from '@/components/ui/Button';
 import type { PublicHostExpiredApplicationDto } from '@/lib/dto/publicAddresses';
+import { expiredAppDuration } from '@/lib/hosting/expiredApp';
 import { ONBOARDING_ENTRY_PATH } from '@/lib/navigation/landing';
 import { PublicAddressesUnavailableError } from '@/lib/publicAddresses/errors';
 import {
@@ -49,10 +50,8 @@ export default async function ExpiredAppPage({ searchParams }: { searchParams: S
   if (!expired) notFound();
 
   const t = await getTranslations('expiredApp');
-  const hours = expired.keptForHours;
-  // Whole days as days; anything else in hours, never rounded up to a day.
-  const duration =
-    hours % 24 === 0 ? t('duration.days', { n: hours / 24 }) : t('duration.hours', { n: hours });
+  const kept = expiredAppDuration(expired.keptForHours);
+  const duration = t(`duration.${kept.unit}`, { n: kept.n });
 
   return (
     <AuthShell

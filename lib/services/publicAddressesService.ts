@@ -1,5 +1,6 @@
 import { isCloud } from '@/lib/billing/availability';
 import { applicationHostForWorkspaceHostname } from '@/lib/hosting/applicationAddress';
+import { expiredAppKeptForHours } from '@/lib/hosting/expiredApp';
 import type { PublicHostResolutionDto, PublicProjectAddressesDto } from '@/lib/dto/publicAddresses';
 import { applicationAccessOf } from '@/lib/publicAddresses/applicationAccess';
 import { resolveApplicationTarget } from '@/lib/publicAddresses/applicationTarget';
@@ -73,8 +74,6 @@ type HostContractApplication = NonNullable<
   Awaited<ReturnType<typeof hostedApplicationRepository.findForHostContract>>
 >;
 
-const HOUR_MS = 60 * 60 * 1000;
-
 /**
  * How many whole hours an app was kept before Motir took it down at its expiry,
  * or null when it was not taken down that way (MOTIR-13398).
@@ -92,8 +91,7 @@ async function expiredAfterHours(application: HostContractApplication): Promise<
     buildRecordRepository.findByRepositoryId(application.projectRepositoryId, tx),
   );
   if (!record?.expiredAt || !record.expiresAt) return null;
-  const keptMs = record.expiresAt.getTime() - record.claimedAt.getTime();
-  return Math.max(1, Math.floor(keptMs / HOUR_MS));
+  return expiredAppKeptForHours({ claimedAt: record.claimedAt, keptUntil: record.expiresAt });
 }
 
 /**

@@ -5437,6 +5437,12 @@
         "end": "De app wordt offline gehaald als de tijd om is.",
         "keep": "Kies een abonnement om de app te behouden"
       },
+      "expired": {
+        "pill": "Verlopen",
+        "moment": "Verlopen op {date}",
+        "body": "Deze app is met een gratis account gebouwd en {duration} bewaard. Die tijd is voorbij en de app is niet meer beschikbaar op haar adres.",
+        "noWayBack": "Een verlopen app kan niet worden teruggehaald. Apps die met een betaald abonnement zijn gebouwd, verlopen niet."
+      },
       "accessPlace": "Plek voor toegang",
       "readError": {
         "title": "We konden deze app niet laden",
