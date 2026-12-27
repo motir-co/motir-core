@@ -1,19 +1,14 @@
 import type { GenerationStageEvent } from '@/generated/prisma/client';
 import type { GenerationStageEventDto } from '@/lib/dto/hostedGeneration';
-import { assertGenerationStage } from '@/lib/hosting/generationStageEvents';
 
 // Row → DTO for a generation job's stage events (Story MOTIR-8361 · MOTIR-13150).
+// The stored enum and the DTO's stage hold the same eight values — the first build's
+// five and a change's three (MOTIR-13575) — so the row's stage maps straight across.
 
 export function toGenerationStageEventDto(row: GenerationStageEvent): GenerationStageEventDto {
-  // INTERIM (MOTIR-13574): the stored enum also holds the three change stages, and
-  // this DTO still carries the first build's five. No change stage is written yet;
-  // the change stage vocabulary (MOTIR-13575) widens the DTO and maps the row's
-  // stage into it instead of narrowing here.
-  const stage: string = row.stage;
-  assertGenerationStage(stage);
   return {
     sequenceNumber: row.sequenceNumber,
-    stage,
+    stage: row.stage,
     text: row.text,
     createdAt: row.createdAt.toISOString(),
   };

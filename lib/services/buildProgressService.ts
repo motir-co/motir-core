@@ -2,6 +2,7 @@ import type { GenerationJob, Prisma } from '@/generated/prisma/client';
 import type { BuildProgressState, GenerationJobProgressDto } from '@/lib/dto/buildProgress';
 import type { BuildRecordDTO } from '@/lib/dto/buildRecord';
 import type { GenerationStageEventDto } from '@/lib/dto/hostedGeneration';
+import { isGenerationStage } from '@/lib/hosting/generationStageEvents';
 import { toBuildRecordDTO } from '@/lib/mappers/buildRecordMappers';
 import { buildRecordRepository } from '@/lib/repositories/buildRecordRepository';
 import { generationJobRepository } from '@/lib/repositories/generationJobRepository';
@@ -121,7 +122,8 @@ export const buildProgressService = {
         startedAt: jobStart(job).toISOString(),
         endedAt: job.endedAt?.toISOString() ?? null,
         events,
-        currentStage: lastEvent?.stage ?? null,
+        // This read is the first build's: a change stage is not one of its five rows.
+        currentStage: lastEvent && isGenerationStage(lastEvent.stage) ? lastEvent.stage : null,
         state: deriveState(job, lastEvent, Date.now()),
         buildRecordId: record?.id ?? null,
       };

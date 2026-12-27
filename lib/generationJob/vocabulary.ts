@@ -41,6 +41,17 @@ export const CONTAINER_REPORTED_STAGES = [
   'writing_screens',
 ] as const;
 
+/**
+ * The stages a change-mode container reports (MOTIR-13575). This module imports no
+ * value, so the three literals are repeated here; a test pins the list equal to
+ * `CHANGE_STAGES` in `lib/hosting/changeStageEvents.ts`.
+ */
+export const CONTAINER_REPORTED_CHANGE_STAGES = [
+  'change_entities_schema',
+  'change_screens',
+  'change_domain_logic',
+] as const;
+
 /** The job's reason codes, one per way it fails or stops. */
 export const GENERATION_JOB_REASONS = {
   stoppedForNoCredit: 'The idea could not be built: the credit for the model ran out.',
@@ -61,6 +72,9 @@ export const GENERATION_ENV = {
   gatewayToken: 'LLM_GATEWAY_TOKEN',
   reportToken: 'MOTIR_GENERATION_REPORT_TOKEN',
   gitToken: 'MOTIR_GENERATION_REPO_TOKEN',
+  // A change run only (MOTIR-13575): the confirmed change, and the app's stored manifest.
+  changeText: 'MOTIR_GENERATION_CHANGE_TEXT',
+  changeManifest: 'MOTIR_GENERATION_CHANGE_MANIFEST',
 } as const;
 
 /** The fleet dispatch id of a generation job's container — one job, one container. */

@@ -2,7 +2,8 @@
 // generation job and stage events, written straight through the owner connection so a
 // test can place every date itself.
 import type { BuildRecordOutcome, GenerationJobStatus } from '@/generated/prisma/client';
-import { GENERATION_STAGE_TEXT, type GenerationStage } from '@/lib/hosting/generationStageEvents';
+import { stageEventText } from '@/lib/hosting/changeStageEvents';
+import type { GenerationStage } from '@/lib/hosting/generationStageEvents';
 import { buildRecordService } from '@/lib/services/buildRecordService';
 import { createGenerationStageEventRecorder } from '@/lib/services/generationStageEventService';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
@@ -65,7 +66,7 @@ export async function seedEvents(
       generationJobId: jobId,
       sequenceNumber: i + 1,
       stage,
-      text: GENERATION_STAGE_TEXT[stage],
+      text: stageEventText(stage),
       ...(createdAt ? { createdAt } : {}),
     })),
   });

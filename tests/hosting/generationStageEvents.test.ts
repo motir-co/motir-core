@@ -3,6 +3,7 @@
 // stage carries. Pure: no database.
 import { describe, expect, it } from 'vitest';
 import { GenerationStage as PrismaGenerationStage } from '@/generated/prisma/client';
+import { CHANGE_STAGES } from '@/lib/hosting/changeStageEvents';
 import { GenerationStageInvalidError, GenerationStageTextInvalidError } from '@/lib/hosting/errors';
 import {
   GENERATION_STAGES,
@@ -29,16 +30,9 @@ describe('GENERATION_STAGES', () => {
     ]);
   });
 
-  it("matches the Prisma enum's first-build values, value for value and in order", () => {
-    // The enum also holds the stages a change reaches (MOTIR-13574), appended after
-    // these five; the first-build list stays pinned to exactly the five.
-    const firstBuild = Object.values(PrismaGenerationStage).filter(
-      (value) => !value.startsWith('change_'),
-    );
-    expect(firstBuild).toEqual([...GENERATION_STAGES]);
-    expect(Object.values(PrismaGenerationStage).slice(0, GENERATION_STAGES.length)).toEqual([
-      ...GENERATION_STAGES,
-    ]);
+  it('with the change stages, matches the Prisma enum value for value and in order', () => {
+    // The enum holds the first build's five, then the stages a change reaches.
+    expect(Object.values(PrismaGenerationStage)).toEqual([...GENERATION_STAGES, ...CHANGE_STAGES]);
   });
 
   it('accepts exactly the five stages in isGenerationStage and assertGenerationStage', () => {
