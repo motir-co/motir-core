@@ -5437,6 +5437,12 @@
         "end": "It is taken down when the time is up.",
         "keep": "Choose a plan to keep it"
       },
+      "expired": {
+        "pill": "Expired",
+        "moment": "Expired on {date}",
+        "body": "This app was built on a free account and was kept for {duration}. That time is up, and the app is no longer served at its address.",
+        "noWayBack": "An expired app cannot be brought back. Apps built on a paid plan do not expire."
+      },
       "accessPlace": "Access place",
       "readError": {
         "title": "We couldn’t load this app",

@@ -5437,6 +5437,12 @@
         "end": "Ele sai do ar quando o tempo acaba.",
         "keep": "Escolha um plano para mantê-lo"
       },
+      "expired": {
+        "pill": "Expirado",
+        "moment": "Expirou em {date}",
+        "body": "Este app foi criado com uma conta gratuita e mantido por {duration}. Esse prazo acabou, e o app não está mais disponível no endereço dele.",
+        "noWayBack": "Um app expirado não pode ser recuperado. Apps criados com um plano pago não expiram."
+      },
       "accessPlace": "Lugar do acesso",
       "readError": {
         "title": "Não foi possível carregar este aplicativo",

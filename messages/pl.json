@@ -5437,6 +5437,12 @@
         "end": "Po upływie czasu zostanie wyłączona.",
         "keep": "Wybierz plan, aby ją zachować"
       },
+      "expired": {
+        "pill": "Wygasła",
+        "moment": "Wygasła {date}",
+        "body": "Ta aplikacja została zbudowana na darmowym koncie i była przechowywana przez {duration}. Ten czas minął i aplikacja nie jest już dostępna pod swoim adresem.",
+        "noWayBack": "Wygasłej aplikacji nie można przywrócić. Aplikacje zbudowane w płatnym planie nie wygasają."
+      },
       "accessPlace": "Miejsce na dostęp",
       "readError": {
         "title": "Nie udało się wczytać tej aplikacji",

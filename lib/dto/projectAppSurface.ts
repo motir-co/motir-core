@@ -21,7 +21,16 @@ export interface ProjectAppSurfaceCreditDto {
   nearLimitPercent: number;
 }
 
-export interface ProjectAppSurfaceDto {
+/** What is said about an app that was taken down at its expiry. */
+export interface ProjectAppSurfaceExpiredDto {
+  /** When the app was taken down. */
+  at: Date;
+  /** The whole hours the app was kept for, at least one. */
+  keptForHours: number;
+}
+
+/** The surface of an app that has not expired. */
+export interface ProjectAppSurfaceLiveDto {
   /** The app's name, as stored. Never empty. */
   name: string;
   /** Whether the app's build is still being set up. */
@@ -29,4 +38,18 @@ export interface ProjectAppSurfaceDto {
   /** When the app is due to be taken down; null for an app that carries no expiry. */
   expiresAt: Date | null;
   credit: ProjectAppSurfaceCreditDto;
+  expired: null;
 }
+
+/**
+ * The surface of an app that was taken down at its expiry. It carries no credit figure and
+ * no expiry: the app's key is revoked, and the moment it counted down to has passed.
+ */
+export interface ProjectAppSurfaceExpiredAppDto {
+  /** The app's name, as stored. Never empty. */
+  name: string;
+  expired: ProjectAppSurfaceExpiredDto;
+}
+
+/** `expired` tells the two apart: null for an app that has not expired. */
+export type ProjectAppSurfaceDto = ProjectAppSurfaceLiveDto | ProjectAppSurfaceExpiredAppDto;

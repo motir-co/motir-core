@@ -5437,6 +5437,12 @@
         "end": "Viene messa offline allo scadere del tempo.",
         "keep": "Scegli un piano per mantenerla"
       },
+      "expired": {
+        "pill": "Scaduta",
+        "moment": "Scaduta il {date}",
+        "body": "Questa app è stata creata con un account gratuito e conservata per {duration}. Quel periodo è terminato e l’app non è più disponibile al suo indirizzo.",
+        "noWayBack": "Un’app scaduta non può essere ripristinata. Le app create con un piano a pagamento non scadono."
+      },
       "accessPlace": "Posto dell’accesso",
       "readError": {
         "title": "Non siamo riusciti a caricare questa app",
