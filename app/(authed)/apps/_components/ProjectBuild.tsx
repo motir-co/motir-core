@@ -75,6 +75,7 @@ export async function ProjectBuild({
   const { build, jobId, reading, ...rest } = read;
   return (
     <BuildProgressView
+      projectId={projectId}
       buildRecordId={build?.id ?? null}
       jobId={jobId}
       outcome={build?.outcome ?? null}

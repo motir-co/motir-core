@@ -9,6 +9,7 @@ import { BuildDeployNotice } from './BuildDeployNotice';
 import { BuildElapsedTime } from './BuildElapsedTime';
 import { BuildHeader } from './BuildHeader';
 import { BuildPageLayout } from './BuildPageLayout';
+import { ChangeConversation } from './ChangeConversation';
 import { buildPhaseOf, type BuildDeploy, type BuildPhase, type RunningApp } from './buildPhase';
 import { BuildPreview } from './BuildPreview';
 import { BuildStageList } from './BuildStageList';
@@ -25,6 +26,8 @@ import { useGenerationProgress, useServerPoll } from './useGenerationProgress';
 // presses something, so polling it would never end.
 
 export interface BuildProgressViewProps {
+  /** The project the app belongs to; the change conversation reads its one thread. */
+  projectId: string;
   /** The build this page is about; null before the launch has recorded one. */
   buildRecordId: string | null;
   /** The job to show; null before the launch has named one. */
@@ -54,6 +57,7 @@ function liveApp(phase: BuildPhase, running: RunningApp | null): RunningApp | nu
 }
 
 export function BuildProgressView({
+  projectId,
   buildRecordId,
   jobId,
   outcome,
@@ -115,6 +119,11 @@ export function BuildProgressView({
             <BuildElapsedTime startedAt={reading.startedAt} endedAt={reading.endedAt} />
           ) : null}
           <BuildStageList reading={reading} phase={phase} address={live?.address ?? null} />
+          {/* Only an app whose first build succeeded can be changed. Before that there is
+              nothing of the conversation: no composer, no disabled control, no empty place. */}
+          {reading?.state === 'succeeded' ? (
+            <ChangeConversation projectId={projectId} canDeploy={canDeploy} />
+          ) : null}
         </>
       }
     />

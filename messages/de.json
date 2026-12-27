@@ -20159,8 +20159,11 @@
       "loading": "Ihre Unterhaltung wird geladen…",
       "loadError": {
         "title": "Diese Unterhaltung konnte nicht geladen werden",
-        "body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal."
-      }
+        "body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.",
+        "retry": "Erneut versuchen"
+      },
+      "actionFailed": "Das hat nicht geklappt. Nichts wurde geändert.",
+      "retry": "Erneut versuchen"
     },
     "history": {
       "nav": "Build-Verlauf",

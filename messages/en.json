@@ -20156,8 +20156,11 @@
       "loading": "Loading your conversation…",
       "loadError": {
         "title": "We couldn’t load this conversation",
-        "body": "Nothing was changed. Try again in a moment."
-      }
+        "body": "Nothing was changed. Try again in a moment.",
+        "retry": "Try again"
+      },
+      "actionFailed": "That did not go through. Nothing changed.",
+      "retry": "Retry"
     },
     "history": {
       "nav": "Build history",

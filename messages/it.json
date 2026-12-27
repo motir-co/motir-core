@@ -20159,8 +20159,11 @@
       "loading": "Caricamento della conversazione…",
       "loadError": {
         "title": "Impossibile caricare questa conversazione",
-        "body": "Non è stato modificato nulla. Riprova tra un momento."
-      }
+        "body": "Non è stato modificato nulla. Riprova tra un momento.",
+        "retry": "Riprova"
+      },
+      "actionFailed": "L’operazione non è riuscita. Non è cambiato nulla.",
+      "retry": "Riprova"
     },
     "history": {
       "nav": "Cronologia delle build",

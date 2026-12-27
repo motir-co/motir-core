@@ -39,6 +39,7 @@ const failed = deployed('failed', { failureReason: 'release_failed' });
 
 const view = (over: Partial<BuildProgressViewProps>) => (
   <BuildProgressView
+    projectId="project-1"
     buildRecordId="build-1"
     jobId="job-1"
     outcome="launched"
@@ -209,7 +210,12 @@ describe('the page reads itself again', () => {
 
   it('for the deploy of a build the poll saw end before the page had read one', async () => {
     vi.useFakeTimers();
-    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => succeeded }));
+    // The job's poll is answered; the change conversation's own read is held open.
+    vi.stubGlobal('fetch', (url: string) =>
+      url.startsWith('/api/apps/change')
+        ? new Promise(() => {})
+        : Promise.resolve({ ok: true, json: async () => succeeded }),
+    );
     show({ initialReading: buildReading(4) });
     await pass(POLL_MS);
     expect(headline().textContent).toBe(copy.heading.goingOnline);

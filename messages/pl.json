@@ -20159,8 +20159,11 @@
       "loading": "Ładowanie rozmowy…",
       "loadError": {
         "title": "Nie udało się wczytać tej rozmowy",
-        "body": "Nic nie zostało zmienione. Spróbuj ponownie za chwilę."
-      }
+        "body": "Nic nie zostało zmienione. Spróbuj ponownie za chwilę.",
+        "retry": "Spróbuj ponownie"
+      },
+      "actionFailed": "Nie udało się. Nic się nie zmieniło.",
+      "retry": "Ponów"
     },
     "history": {
       "nav": "Historia buildów",
