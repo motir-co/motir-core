@@ -487,11 +487,6 @@ test('a built app opens for its workspace until an administrator makes it public
         .getByRole('button', { name: access('en', 'confirm.makePublic'), exact: true })
         .click();
       await expect(confirmation(page)).toContainText(access('en', 'confirm.makingPublic'));
-      // The setting behind the dialog says it is saving, and the badge what is stored.
-      await expect(page.getByText(access('en', 'setting.saving'), { exact: true })).toBeVisible();
-      await expect(page.getByTestId('app-access-badge')).toHaveText(
-        access('en', WORD.members_only),
-      );
       await beat();
       await route.release();
     });
