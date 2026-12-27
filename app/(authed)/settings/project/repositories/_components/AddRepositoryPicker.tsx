@@ -116,7 +116,12 @@ export function AddRepositoryPicker({
   };
 
   return (
-    <Modal open={open} onOpenChange={setOpen} title={t('title')} description={t('subtitle')}>
+    <Modal
+      open={open}
+      onOpenChange={setOpen}
+      title={t('title')}
+      description={t('subtitle', { org: organizationName })}
+    >
       {/* ⚠️ `Modal.Body`, not a bare flex column (MOTIR-2491). This list is as
           tall as the organisation has repositories — a number this call site
           cannot know — so the fields SCROLL and the connect segment below stays

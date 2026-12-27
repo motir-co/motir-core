@@ -10,6 +10,7 @@ import {
   PublicHostNotFoundError,
   publicAddressesService,
 } from '@/lib/services/publicAddressesService';
+import { CHOOSE_PLAN_HREF } from '@/lib/settings/choosePlanHref';
 import { cn } from '@/lib/utils/cn';
 import { AuthShell } from '../_components/AuthShell';
 
@@ -22,8 +23,6 @@ import { AuthShell } from '../_components/AuthShell';
 // and a host that is not expired is Motir's not-found.
 
 export const dynamic = 'force-dynamic';
-
-const CHOOSE_PLAN_PATH = '/settings/organization/billing';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -73,7 +72,7 @@ export default async function ExpiredAppPage({ searchParams }: { searchParams: S
           {t('startAgain')}
         </Link>
         <Link
-          href={CHOOSE_PLAN_PATH}
+          href={CHOOSE_PLAN_HREF}
           className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'w-full')}
         >
           {t('choosePlan')}

@@ -1,5 +1,5 @@
 import { render, type RenderOptions, type RenderResult } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { NextIntlClientProvider, type IntlError } from 'next-intl';
 import type { ReactElement, ReactNode } from 'react';
 import enMessages from '@/messages/en.json';
 import { defaultLocale } from '@/lib/i18n/locales';
@@ -21,6 +21,7 @@ export function renderWithIntl(
     locale = defaultLocale,
     messages = enMessages,
     now,
+    onError,
     ...options
   }: Omit<RenderOptions, 'wrapper'> & {
     locale?: string;
@@ -29,11 +30,16 @@ export function renderWithIntl(
      * relative-date assertion is deterministic (and next-intl does not fall back
      * to the environment clock). Mirrors `i18n/request.ts`'s per-request `now`. */
     now?: Date;
+    /** Replaces next-intl's error handler, which only logs. Pass one that THROWS
+     * to make a missing key or an unformattable message fail the render: by
+     * default a message whose ICU argument was never supplied falls back to its
+     * key and the test passes anyway (Bug MOTIR-13597). */
+    onError?: (error: IntlError) => void;
   } = {},
 ): RenderResult {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <NextIntlClientProvider locale={locale} messages={messages} now={now}>
+      <NextIntlClientProvider locale={locale} messages={messages} now={now} onError={onError}>
         <DatePickerFormatAdapter>{children}</DatePickerFormatAdapter>
       </NextIntlClientProvider>
     );

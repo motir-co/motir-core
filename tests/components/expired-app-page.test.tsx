@@ -2,12 +2,15 @@
 // MOTIR-13398 — `/expired`, Motir's page for an app it took down at its expiry. The page runs
 // through its real route module and the real `i18n/request.ts`, so its language is the one
 // order's answer; the host's resolution, the session and the request are the seams.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { renderWithIntl as render } from '../helpers/renderWithIntl';
 import { locales } from '@/lib/i18n/locales';
 import { PublicAddressesUnavailableError } from '@/lib/publicAddresses/errors';
+import { CHOOSE_PLAN_HREF } from '@/lib/settings/choosePlanHref';
 import de from '@/messages/de.json';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
@@ -90,7 +93,7 @@ describe('the expired app page', () => {
     expect(screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual(
       [
         [en.expiredApp.startAgain, '/onboarding'],
-        [en.expiredApp.choosePlan, '/settings/organization/billing'],
+        [en.expiredApp.choosePlan, CHOOSE_PLAN_HREF],
       ],
     );
   });
@@ -112,6 +115,27 @@ describe('the expired app page', () => {
       title: zh.expiredApp.metaTitle,
       robots: { index: false, follow: false },
     });
+  });
+});
+
+describe('where choosing a plan leads', () => {
+  // MOTIR-13596: the app surface's keep-it action opened `/plans`, the planning Plans room,
+  // while this page opened plan and billing. Both now read one constant, and neither source
+  // writes a destination of its own.
+  const SOURCES = [
+    'app/(auth)/expired/page.tsx',
+    'app/(authed)/settings/project/app/[appId]/_components/ExpiryBlock.tsx',
+  ] as const;
+
+  it('is plan and billing settings', () => {
+    expect(CHOOSE_PLAN_HREF).toBe('/settings/organization/billing');
+  });
+
+  it.each(SOURCES)('%s reads the shared constant and writes no path of its own', (file) => {
+    const source = readFileSync(join(process.cwd(), file), 'utf8');
+    expect(source).toContain("import { CHOOSE_PLAN_HREF } from '@/lib/settings/choosePlanHref';");
+    expect(source).toContain('href={CHOOSE_PLAN_HREF}');
+    expect(source).not.toMatch(/['"`]\/(?:plans|settings\/organization\/billing)['"`]/);
   });
 });
 

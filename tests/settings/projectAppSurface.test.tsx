@@ -10,6 +10,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
 import type { ProjectAppSurfaceCreditDto, ProjectAppSurfaceDto } from '@/lib/dto/projectAppSurface';
+import { CHOOSE_PLAN_HREF } from '@/lib/settings/choosePlanHref';
 import { renderWithIntl } from '../helpers/renderWithIntl';
 
 const stubs = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -26,7 +27,6 @@ import { AppSurfaceSkeleton } from '@/app/(authed)/settings/project/app/[appId]/
 import { CreditBlock } from '@/app/(authed)/settings/project/app/[appId]/_components/CreditBlock';
 import {
   ExpiryBlock,
-  KEEP_APP_HREF,
   remainingParts,
 } from '@/app/(authed)/settings/project/app/[appId]/_components/ExpiryBlock';
 
@@ -200,8 +200,11 @@ describe.each(LOCALES)('in %s', (locale, messages: Catalogue) => {
       expect(time.textContent).toBe(fill(copy.expiry.label, { time: phrase }));
       expect(screen.getByText(copy.expiry.end)).toBeTruthy();
       const keep = screen.getByRole('link', { name: copy.expiry.keep });
-      expect(keep.getAttribute('href')).toBe(KEEP_APP_HREF);
-      expect(KEEP_APP_HREF).toBe('/plans');
+      // Plan and billing settings, where a plan is chosen: the destination the expired page's
+      // own Choose a plan action reads from the same constant (MOTIR-13596). Never `/plans`,
+      // which is the planning Plans room.
+      expect(keep.getAttribute('href')).toBe(CHOOSE_PLAN_HREF);
+      expect(CHOOSE_PLAN_HREF).toBe('/settings/organization/billing');
       expect(keep.className).toContain('focus-visible:ring-(--focus-ring-color)');
       expect(screen.queryByRole('button')).toBeNull();
     });
