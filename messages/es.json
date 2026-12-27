@@ -20185,8 +20185,11 @@
       "loading": "Cargando el historial…",
       "loadError": {
         "title": "No pudimos cargar el historial de compilaciones",
-        "body": "No se cambió nada. Vuelve a intentarlo en un momento."
-      }
+        "body": "No se cambió nada. Vuelve a intentarlo en un momento.",
+        "retry": "Reintentar"
+      },
+      "listLabel": "Historial de cambios",
+      "credits": "{count} créditos"
     }
   },
   "expiredApp": {

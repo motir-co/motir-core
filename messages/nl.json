@@ -20185,8 +20185,11 @@
       "loading": "De geschiedenis wordt geladen…",
       "loadError": {
         "title": "De buildgeschiedenis kon niet worden geladen",
-        "body": "Er is niets gewijzigd. Probeer het zo opnieuw."
-      }
+        "body": "Er is niets gewijzigd. Probeer het zo opnieuw.",
+        "retry": "Opnieuw proberen"
+      },
+      "listLabel": "Wijzigingsgeschiedenis",
+      "credits": "{count} credits"
     }
   },
   "expiredApp": {

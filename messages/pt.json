@@ -20185,8 +20185,11 @@
       "loading": "Carregando o histórico…",
       "loadError": {
         "title": "Não foi possível carregar o histórico de builds",
-        "body": "Nada foi alterado. Tente novamente em instantes."
-      }
+        "body": "Nada foi alterado. Tente novamente em instantes.",
+        "retry": "Tentar novamente"
+      },
+      "listLabel": "Histórico de alterações",
+      "credits": "{count} créditos"
     }
   },
   "expiredApp": {

@@ -3,11 +3,14 @@
 import type { DirectDeployState } from '@/generated/prisma/client';
 import { DirectDeployTransitionError } from '@/lib/buildDirectly/errors';
 import type { WorkspaceContext } from '@/lib/workspaces/context';
+import type { ChangeHistoryPageDTO } from '@/lib/dto/directChange';
 import { WorkspacePermissionDeniedError } from '@/lib/workspaces/errors';
 import { getActiveProject } from '@/lib/projects';
 import { buildProgressService } from '@/lib/services/buildProgressService';
 import { directBuildDeployTriggerService } from '@/lib/services/directBuildDeployTriggerService';
+import { directChangeService } from '@/lib/services/directChangeService';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
+import { projectAccessService } from '@/lib/services/projectAccessService';
 import {
   recordCreateProjectChoiceAction,
   type RecordCreateProjectChoiceResult,
@@ -86,5 +89,37 @@ export async function retryDeployAction(deployId: string | null): Promise<Deploy
     return { ok: true, state: deploy.state };
   } catch (error) {
     return deployRefusal(error);
+  }
+}
+
+/** One more page of the Build history, or why there is none to give. */
+export type BuildHistoryPageOutcome =
+  | { ok: true; page: ChangeHistoryPageDTO }
+  | { ok: false; code: 'NOT_FOUND' | 'NOT_BUILD_DIRECTLY' | 'FAILED' };
+
+/**
+ * The next page of the active project's Build history (MOTIR-13586). A READ, open to anyone
+ * who can browse the project: it asserts no deploy permission. The client sends only the
+ * cursor the last page gave it; which project is read here, and a project that was not
+ * built directly has no history to page.
+ */
+export async function readBuildHistoryPageAction(
+  cursor: string | null,
+): Promise<BuildHistoryPageOutcome> {
+  try {
+    const active = await getActiveProject();
+    if (!active) return { ok: false, code: 'NOT_FOUND' };
+    if (active.project.kind !== 'build_directly') return { ok: false, code: 'NOT_BUILD_DIRECTLY' };
+    const { userId, workspaceId, projectId } = active;
+    await projectAccessService.assertCanBrowse(projectId, { userId, workspaceId });
+    const page = await directChangeService.listChangeHistory(
+      projectId,
+      { workspaceId },
+      { cursor },
+    );
+    return { ok: true, page };
+  } catch (error) {
+    console.error('[build-history] the next page could not be read', { detail: String(error) });
+    return { ok: false, code: 'FAILED' };
   }
 }

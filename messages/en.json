@@ -20182,8 +20182,11 @@
       "loading": "Loading the history…",
       "loadError": {
         "title": "We couldn’t load the build history",
-        "body": "Nothing was changed. Try again in a moment."
-      }
+        "body": "Nothing was changed. Try again in a moment.",
+        "retry": "Try again"
+      },
+      "listLabel": "Change history",
+      "credits": "{count} credits"
     }
   },
   "expiredApp": {

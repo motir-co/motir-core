@@ -20176,8 +20176,11 @@
       "loading": "正在加载历史…",
       "loadError": {
         "title": "无法加载构建历史",
-        "body": "没有任何改动。请稍后再试。"
-      }
+        "body": "没有任何改动。请稍后再试。",
+        "retry": "重试"
+      },
+      "listLabel": "修改历史",
+      "credits": "{count} 额度"
     }
   },
   "expiredApp": {

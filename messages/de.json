@@ -20185,8 +20185,11 @@
       "loading": "Verlauf wird geladen…",
       "loadError": {
         "title": "Der Build-Verlauf konnte nicht geladen werden",
-        "body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal."
-      }
+        "body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.",
+        "retry": "Erneut versuchen"
+      },
+      "listLabel": "Änderungsverlauf",
+      "credits": "{count} Credits"
     }
   },
   "expiredApp": {

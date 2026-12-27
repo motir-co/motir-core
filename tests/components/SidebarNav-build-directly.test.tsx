@@ -41,7 +41,8 @@ const PROJECT = {
 const USER = { name: 'Yue', email: 'yue@example.com' };
 const ADMIN = [...BUILTIN_ROLE_PERMISSIONS.admin];
 
-const APP_HREF = PROJECT_NAV_ACCESS.find((e) => e.projectKinds?.includes('build_directly'))!.href;
+const APP_HREF = PROJECT_NAV_ACCESS.find((e) => e.href === '/apps')!.href;
+const HISTORY_HREF = PROJECT_NAV_ACCESS.find((e) => e.href === '/apps/history')!.href;
 const REGULAR_ROWS = [
   'Workbench',
   'Work Items',
@@ -89,12 +90,53 @@ afterEach(() => {
 });
 
 describe('the build-directly rail', () => {
-  it('offers the App row alone in the primary section, then Settings', () => {
+  it('offers Build, then Build history, in the primary section, then Settings', () => {
     renderRail('build_directly');
-    expect(labels()).toEqual(['Build', 'Settings']);
+    expect(labels()).toEqual(['Build', 'Build history', 'Settings']);
     const build = screen.getByRole('link', { name: 'Build' });
     expect(build.getAttribute('href')).toBe(APP_HREF);
     for (const row of REGULAR_ROWS) expect(screen.queryByRole('link', { name: row })).toBeNull();
+  });
+
+  it('puts the Build history row directly under Build, on its own address', () => {
+    renderRail('build_directly');
+    const history = screen.getByRole('link', { name: 'Build history' });
+    expect(history.getAttribute('href')).toBe(HISTORY_HREF);
+    expect(HISTORY_HREF).toBe('/apps/history');
+    expect(history.querySelector('svg.lucide-history')).not.toBeNull();
+    // On another page neither row is current.
+    expect(history.getAttribute('aria-current')).toBeNull();
+  });
+
+  it.each([
+    ['/apps', 'Build'],
+    ['/apps/build_1', 'Build'],
+    ['/apps/history', 'Build history'],
+  ])('on %s only the %s row is current', (path, current) => {
+    pathname = path;
+    renderRail('build_directly');
+    for (const name of ['Build', 'Build history']) {
+      expect(screen.getByRole('link', { name }).getAttribute('aria-current')).toBe(
+        name === current ? 'page' : null,
+      );
+    }
+  });
+
+  it('announces the Build history row in the collapsed rail and in the drawer', () => {
+    collapsedRef.value = true;
+    renderRail('build_directly');
+    expect(screen.getByRole('link', { name: 'Build history' }).getAttribute('href')).toBe(
+      HISTORY_HREF,
+    );
+    cleanup();
+    collapsedRef.value = false;
+    renderRail('build_directly', { variant: 'drawer' });
+    expect(screen.getByRole('link', { name: 'Build history' })).toBeTruthy();
+  });
+
+  it('offers the Build history row to a member holding no keys', () => {
+    renderRail('build_directly', { permissions: [] });
+    expect(screen.getByRole('link', { name: 'Build history' })).toBeTruthy();
   });
 
   it('the Settings door opens onto the Project type room', () => {
@@ -111,14 +153,14 @@ describe('the build-directly rail', () => {
     expect(screen.queryByRole('link', { name: 'Codebase' })).toBeNull();
     cleanup();
     renderRail('build_directly', { variant: 'drawer' });
-    expect(labels()).toEqual(['Build', 'Settings']);
+    expect(labels()).toEqual(['Build', 'Build history', 'Settings']);
   });
 
   it('never renders the Resume onboarding row, even when one is in progress', () => {
     resumeRef.value = true;
     renderRail('build_directly');
     expect(screen.queryByRole('link', { name: /Resume onboarding/ })).toBeNull();
-    expect(labels()).toEqual(['Build', 'Settings']);
+    expect(labels()).toEqual(['Build', 'Build history', 'Settings']);
   });
 
   it('shows no regular settings room and only Project type in the settings rail', () => {
@@ -183,6 +225,8 @@ describe('the build-directly rail', () => {
       { locale: 'zh', messages: zhMessages },
     );
     expect(screen.getByRole('link', { name: '构建' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: zhMessages.apps.history.nav })).toBeTruthy();
+    expect(zhMessages.apps.history.nav).toBe('构建历史');
   });
 });
 
@@ -192,6 +236,7 @@ describe('the regular rail is unchanged', () => {
     const links = labels();
     for (const row of REGULAR_ROWS) expect(links).toContain(row);
     expect(links).not.toContain('Build');
+    expect(links).not.toContain('Build history');
     expect(links).toContain('Settings');
   });
 });

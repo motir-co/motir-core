@@ -20185,8 +20185,11 @@
       "loading": "Chargement de l’historique…",
       "loadError": {
         "title": "Impossible de charger l’historique des builds",
-        "body": "Rien n’a été modifié. Réessayez dans un instant."
-      }
+        "body": "Rien n’a été modifié. Réessayez dans un instant.",
+        "retry": "Réessayer"
+      },
+      "listLabel": "Historique des modifications",
+      "credits": "{count} crédits"
     }
   },
   "expiredApp": {

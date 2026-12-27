@@ -20185,8 +20185,11 @@
       "loading": "Caricamento della cronologia…",
       "loadError": {
         "title": "Impossibile caricare la cronologia delle build",
-        "body": "Non è stato modificato nulla. Riprova tra un momento."
-      }
+        "body": "Non è stato modificato nulla. Riprova tra un momento.",
+        "retry": "Riprova"
+      },
+      "listLabel": "Cronologia delle modifiche",
+      "credits": "{count} crediti"
     }
   },
   "expiredApp": {

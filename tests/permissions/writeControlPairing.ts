@@ -91,6 +91,7 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
     kind: 'self',
     reason: 'the actor records their own pick through `recordCreateProjectChoiceAction`',
   },
+  'apps/_actions.ts#readBuildHistoryPageAction': READ,
   'apps/_actions.ts#retryDeployAction': { kind: 'key', key: 'app:deploy' },
   'apps/_actions.ts#tryAgainAction': {
     kind: 'self',
