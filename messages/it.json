@@ -2107,6 +2107,7 @@
       "repositories": "Repository",
       "environment": "Ambiente",
       "production": "Produzione",
+      "apps": "App",
       "monitoring": "Monitoraggio",
       "approvals": "Approvazioni",
       "bugs": "Bug",
@@ -4353,6 +4354,7 @@
         "monitoring": "Il collegamento al sistema di monitoraggio degli errori di questo progetto è gestito da chi può gestire le integrazioni. Chiedi a un amministratore del progetto se Sentry va collegato o ricollegato.",
         "environment": "I valori di ambiente di un repository sono mostrati alle persone che possono consultare questo progetto. Chiedi a un amministratore del progetto se hai bisogno di vederli.",
         "production": "I rilasci di un repository sono mostrati alle persone che possono consultare questo progetto. Chiedi a un amministratore del progetto se hai bisogno di vederli.",
+        "apps": "Le app che Motir ospita per questo progetto sono mostrate alle persone che possono consultare il progetto. Chiedi a un amministratore del progetto se hai bisogno di vederle.",
         "project-type": "Il tipo di progetto è gestito dagli amministratori del progetto. Chiedi a un amministratore se il progetto deve diventare un progetto normale.",
         "app": "Il costo in crediti e la scadenza di questa app sono mostrati alle persone che possono consultare questo progetto. Chiedi a un amministratore del progetto se hai bisogno di vederli."
       }
@@ -5157,6 +5159,36 @@
             "none": "Per questa app non viene conservato alcun export finale."
           }
         }
+      }
+    },
+    "apps": {
+      "title": "App",
+      "lede": "Le app che Motir ospita per questo progetto.",
+      "list": {
+        "label": "App"
+      },
+      "row": {
+        "open": "Apri l’app",
+        "openAria": "Apri l’app {name}"
+      },
+      "empty": {
+        "title": "Ancora nessuna app",
+        "body": "Un’app che Motir ospita per questo progetto comparirà qui.",
+        "action": "Inizia da un’idea"
+      },
+      "showMore": "Mostra altre app",
+      "loading": {
+        "status": "Caricamento delle app…"
+      },
+      "error": {
+        "title": "Non siamo riusciti a caricare le tue app",
+        "body": "Non è stato modificato nulla. Riprova tra un momento.",
+        "retry": "Riprova"
+      },
+      "notFound": {
+        "title": "Pagina non trovata",
+        "body": "Questa pagina delle impostazioni non è disponibile per questo progetto.",
+        "back": "Torna alle impostazioni del progetto"
       }
     },
     "workspaceAddress": {

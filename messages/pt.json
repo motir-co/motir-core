@@ -2107,6 +2107,7 @@
       "repositories": "Repositórios",
       "environment": "Ambiente",
       "production": "Produção",
+      "apps": "Aplicativos",
       "monitoring": "Monitoramento",
       "approvals": "Aprovações",
       "bugs": "Bugs",
@@ -4353,6 +4354,7 @@
         "monitoring": "A conexão deste projeto com o monitor de erros é gerenciada por quem pode gerenciar integrações. Peça a um administrador do projeto se o Sentry precisar ser conectado ou reconectado.",
         "environment": "Os valores de ambiente de um repositório aparecem para quem pode navegar neste projeto. Peça a um administrador do projeto se precisar vê-los.",
         "production": "As versões de um repositório aparecem para quem pode navegar neste projeto. Peça a um administrador do projeto se precisar vê-las.",
+        "apps": "Os aplicativos que o Motir hospeda para este projeto aparecem para quem pode navegar no projeto. Peça a um administrador do projeto se precisar vê-los.",
         "project-type": "O tipo do projeto é gerido pelos administradores do projeto. Peça a um administrador se o projeto deve passar a ser um projeto normal.",
         "app": "O custo em créditos e a expiração deste aplicativo aparecem para quem pode navegar neste projeto. Peça a um administrador do projeto se precisar vê-los."
       }
@@ -5157,6 +5159,36 @@
             "none": "Nenhuma exportação final é guardada para este app."
           }
         }
+      }
+    },
+    "apps": {
+      "title": "Aplicativos",
+      "lede": "Os aplicativos que o Motir hospeda para este projeto.",
+      "list": {
+        "label": "Aplicativos"
+      },
+      "row": {
+        "open": "Abrir aplicativo",
+        "openAria": "Abrir o aplicativo {name}"
+      },
+      "empty": {
+        "title": "Ainda não há aplicativos",
+        "body": "Um aplicativo que o Motir hospeda para este projeto aparecerá aqui.",
+        "action": "Começar com uma ideia"
+      },
+      "showMore": "Mostrar mais aplicativos",
+      "loading": {
+        "status": "Carregando aplicativos…"
+      },
+      "error": {
+        "title": "Não foi possível carregar seus aplicativos",
+        "body": "Nada foi alterado. Tente novamente em instantes.",
+        "retry": "Tentar novamente"
+      },
+      "notFound": {
+        "title": "Página não encontrada",
+        "body": "Esta página de definições não está disponível para este projeto.",
+        "back": "Voltar às definições do projeto"
       }
     },
     "workspaceAddress": {

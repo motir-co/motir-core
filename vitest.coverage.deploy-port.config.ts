@@ -243,6 +243,8 @@ export default defineConfig({
       // MOTIR-13526 — the lock an expiry release and a takeover share adds an error to
       // errors.ts and a locked read to the hosted-application repository.
       'tests/hosting/takeoverReleaseExclusion.test.ts',
+      // MOTIR-13358 — the Apps room's cursor adds its refusal to errors.ts.
+      'tests/hosting/appsRoomCursor.test.ts',
     ],
     coverage: {
       provider: 'v8',

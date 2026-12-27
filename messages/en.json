@@ -2107,6 +2107,7 @@
       "repositories": "Repositories",
       "environment": "Environment",
       "production": "Production",
+      "apps": "Apps",
       "monitoring": "Monitoring",
       "approvals": "Approvals",
       "bugs": "Bugs",
@@ -4353,6 +4354,7 @@
         "monitoring": "This project's error-monitor connection is managed by people who can manage integrations. Ask a project admin if Sentry needs connecting or reconnecting.",
         "environment": "A repository's environment values are shown to people who can browse this project. Ask a project admin if you need to see them.",
         "production": "A repository's releases are shown to people who can browse this project. Ask a project admin if you need to see them.",
+        "apps": "The apps Motir hosts for this project are shown to people who can browse the project. Ask a project admin if you need to see them.",
         "project-type": "Changing this project’s type is managed by project admins. Ask an admin if the project should become a regular project.",
         "app": "This app’s credit cost and expiry are shown to people who can browse this project. Ask a project admin if you need to see them."
       }
@@ -5157,6 +5159,36 @@
             "none": "No final export is kept for this app."
           }
         }
+      }
+    },
+    "apps": {
+      "title": "Apps",
+      "lede": "The apps Motir hosts for this project.",
+      "list": {
+        "label": "Apps"
+      },
+      "row": {
+        "open": "Open app",
+        "openAria": "Open app for {name}"
+      },
+      "empty": {
+        "title": "No apps yet",
+        "body": "An app Motir hosts for this project will appear here.",
+        "action": "Start from an idea"
+      },
+      "showMore": "Show more apps",
+      "loading": {
+        "status": "Loading apps…"
+      },
+      "error": {
+        "title": "We couldn’t load your apps",
+        "body": "Nothing was changed. Try again in a moment.",
+        "retry": "Try again"
+      },
+      "notFound": {
+        "title": "Page not found",
+        "body": "This settings page is not available for this project.",
+        "back": "Back to project settings"
       }
     },
     "workspaceAddress": {

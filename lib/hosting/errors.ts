@@ -493,6 +493,16 @@ export class InvalidReleaseCursorError extends Error {
   }
 }
 
+/** An Apps room cursor that did not decode (MOTIR-13358). Thrown before any read, so a
+ *  hand-edited token answers 400 instead of restarting from the first page. → 400 */
+export class InvalidAppsCursorError extends Error {
+  readonly code = 'INVALID_APPS_CURSOR' as const;
+  constructor() {
+    super('Invalid apps cursor.');
+    this.name = 'InvalidAppsCursorError';
+  }
+}
+
 // ── The idle policy (MOTIR-12107) ─────────────────────────────────────────────
 
 /** A request's idle policy is not one the route takes — an unknown mode, or a
