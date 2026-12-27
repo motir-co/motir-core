@@ -162,8 +162,9 @@ function settle<T>(promise: Promise<T>): Promise<Settled<T>> {
 export const projectAppSurfaceService = {
   /**
    * What the app's own surface shows for a build record `projectId` owns; null for a record
-   * it does not own. An app that was taken down answers its expired state, with no credit read. Throws the gate's refusal for an actor who cannot browse the project,
-   * and `ProjectAppSurfaceReadError` when the credit figure cannot be read.
+   * it does not own. An app that was taken down answers its expired state, with no credit
+   * read. Throws the gate's refusal for an actor who cannot browse the project, and
+   * `ProjectAppSurfaceReadError` when the credit figure cannot be read.
    */
   async readSurface(
     buildRecordId: string,

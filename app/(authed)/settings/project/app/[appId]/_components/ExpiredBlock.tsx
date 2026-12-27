@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { buttonVariants } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import type { ProjectAppSurfaceExpiredDto } from '@/lib/dto/projectAppSurface';
+import { useViewerTimeZone } from '@/lib/hooks/useViewerTimeZone';
 import { expiredAppDuration } from '@/lib/hosting/expiredApp';
 import { ONBOARDING_ENTRY_PATH } from '@/lib/navigation/landing';
 import { CHOOSE_PLAN_HREF } from '@/lib/settings/choosePlanHref';
@@ -28,6 +29,7 @@ export function ExpiredBlock({ expired }: { expired: ProjectAppSurfaceExpiredDto
   const t = useTranslations('settings.appSurface.expired');
   const shared = useTranslations('expiredApp');
   const format = useFormatter();
+  const timeZone = useViewerTimeZone();
   const instant = new Date(expired.at);
   const kept = expiredAppDuration(expired.keptForHours);
   const duration = shared(`duration.${kept.unit}`, { n: kept.n });
@@ -40,7 +42,11 @@ export function ExpiredBlock({ expired }: { expired: ProjectAppSurfaceExpiredDto
             <Clock aria-hidden className="size-4 shrink-0 text-(--el-text-secondary)" />
             <time dateTime={instant.toISOString()} className="font-medium text-(--el-text)">
               {t('moment', {
-                date: format.dateTime(instant, { dateStyle: 'medium', timeStyle: 'short' }),
+                date: format.dateTime(instant, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                  timeZone,
+                }),
               })}
             </time>
           </div>

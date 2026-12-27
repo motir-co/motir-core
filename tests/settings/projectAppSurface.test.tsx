@@ -6,7 +6,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { hydrateRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
 import type {
@@ -77,6 +80,15 @@ const EXPIRED_AT = new Date('2026-12-24T09:15:00.000Z');
 function expiredSurface(keptForHours = 30 * 24): ProjectAppSurfaceExpiredAppDto {
   return { name: 'Expense approvals', expired: { at: EXPIRED_AT, keptForHours } };
 }
+/** Puts the viewer in `timeZone`, whatever zone the machine running the test is in. */
+function viewerIn(timeZone: string) {
+  const resolved = Intl.DateTimeFormat.prototype.resolvedOptions;
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (
+    this: Intl.DateTimeFormat,
+  ) {
+    return { ...resolved.call(this), timeZone };
+  });
+}
 /** The kept-for time as the catalogue words it; both catalogues' plurals are `#`-only. */
 const durationOf = (message: string, n: number) =>
   (/one \{([^}]*)\}/.exec(message)?.[1] && n === 1
@@ -89,7 +101,10 @@ const fill = (message: string, args: Record<string, string | number>) =>
   message.replace(/\{(\w+)\}/g, (_m, key: string) => String(args[key]));
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe.each(LOCALES)('in %s', (locale, messages: Catalogue) => {
   const copy = messages.settings.appSurface;
@@ -181,6 +196,7 @@ describe.each(LOCALES)('in %s', (locale, messages: Catalogue) => {
     });
 
     it('says when it expired in a time element, how long it was kept for and that it is not served', () => {
+      viewerIn('UTC');
       show(<ExpiredBlock expired={expiredSurface().expired} />);
       const time = screen.getByRole('time');
       expect(time.getAttribute('datetime')).toBe(EXPIRED_AT.toISOString());
@@ -189,6 +205,45 @@ describe.each(LOCALES)('in %s', (locale, messages: Catalogue) => {
       expect(screen.getByText(fill(copy.expired.body, { duration }))).toBeTruthy();
       expect(screen.getByText(copy.expired.noWayBack)).toBeTruthy();
       expect(document.body.textContent).not.toMatch(/\{|settings\.appSurface|expiredApp\./);
+    });
+
+    // 01:15Z on the 24th is still the 23rd in Los Angeles, so a UTC print has the date wrong too.
+    const lateUtc = { at: new Date('2026-12-24T01:15:00.000Z'), keptForHours: 30 * 24 };
+    const lateIn =
+      locale === 'en'
+        ? { utc: 'Dec 24, 2026, 1:15 AM', la: 'Dec 23, 2026, 5:15 PM' }
+        : { utc: '2026年12月24日 01:15', la: '2026年12月23日 17:15' };
+
+    it("prints the moment in the viewer's own time zone, not the app-wide UTC default", () => {
+      viewerIn('America/Los_Angeles');
+      show(<ExpiredBlock expired={lateUtc} />);
+      const time = screen.getByRole('time');
+      expect(time.textContent).toBe(fill(copy.expired.moment, { date: lateIn.la }));
+      expect(time.getAttribute('datetime')).toBe(lateUtc.at.toISOString());
+    });
+
+    it("hydrates over the server's UTC text without a mismatch, then shows the viewer's zone", async () => {
+      viewerIn('America/Los_Angeles');
+      const ui = (
+        <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC" now={NOW}>
+          <ExpiredBlock expired={lateUtc} />
+        </NextIntlClientProvider>
+      );
+      const container = document.createElement('div');
+      container.innerHTML = renderToString(ui);
+      const printed = () => container.querySelector('time')?.textContent;
+      expect(printed()).toBe(fill(copy.expired.moment, { date: lateIn.utc }));
+
+      const onRecoverableError = vi.fn();
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      let root: Root | undefined;
+      await act(async () => {
+        root = hydrateRoot(container, ui, { onRecoverableError });
+      });
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(printed()).toBe(fill(copy.expired.moment, { date: lateIn.la }));
+      await act(async () => root?.unmount());
     });
 
     it.each([
