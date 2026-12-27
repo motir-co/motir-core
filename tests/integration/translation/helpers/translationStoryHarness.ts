@@ -21,6 +21,7 @@ import type { WorkspaceContext } from '@/lib/workspaces';
 import { createV1ProjectCaller } from '../../../fixtures/apiV1Fixtures';
 import { adminDb } from '../../../helpers/adminDb';
 import { truncateAuthTables } from '../../../helpers/db';
+import { lockWaiters as anyLockWaiters } from '../../../helpers/lockWaiters';
 import {
   ZH,
   installMotirAi,
@@ -173,12 +174,8 @@ export function nextSubmit(seam: MotirAiSeam): Promise<void> {
   );
 }
 
-/** How many backends are waiting on an advisory lock right now. */
-export async function lockWaiters(): Promise<number> {
-  const r = await adminDb.$queryRaw<{ n: bigint }[]>`
-    SELECT count(*)::bigint AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`;
-  return Number(r[0]!.n);
-}
+/** How many of this database's backends are waiting on an advisory lock right now. */
+export const lockWaiters = (): Promise<number> => anyLockWaiters('advisory');
 
 /** Let the held job (the mock's `running`) settle as a success. */
 export function release(seam: MotirAiSeam): void {

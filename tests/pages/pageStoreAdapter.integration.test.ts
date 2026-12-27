@@ -165,7 +165,7 @@ describe('pageStoreFor(tx) — the package procedures on real Postgres', () => {
           (
             await adminDb.$queryRaw<Array<{ n: bigint }>>`
               SELECT count(*) AS n FROM pg_stat_activity
-               WHERE wait_event_type = 'Lock' AND query LIKE '%FROM "page"%FOR UPDATE%'
+               WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FROM "page"%FOR UPDATE%'
             `
           )[0]!.n,
       )

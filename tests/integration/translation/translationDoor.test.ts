@@ -19,6 +19,7 @@ import type { WorkItemFixture } from '../../fixtures/workItemFixtures';
 import { createTestUser } from '../../fixtures/userFixtures';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
+import { lockWaiters } from '../../helpers/lockWaiters';
 
 // THE TRANSLATION DOOR (Story MOTIR-7735 · Subtask MOTIR-8120) against a REAL
 // database: the real store, the real advisory locks, the real item reads and
@@ -278,15 +279,7 @@ describe('single flight', () => {
       data: { descriptionMd: 'Die neue Beschreibung' },
     });
     const second = press(item.id, fx.ctx, depsWith(client));
-    await expect
-      .poll(
-        async () =>
-          (
-            await adminDb.$queryRaw<{ n: bigint }[]>`
-              SELECT count(*) AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`
-          )[0]!.n,
-      )
-      .toBeGreaterThan(BigInt(0));
+    await expect.poll(() => lockWaiters('advisory')).toBeGreaterThan(0);
     release();
     const [a, b] = await Promise.all([first, second]);
 
@@ -326,30 +319,39 @@ describe('single flight', () => {
     const fx = await makeWorkItemFixture();
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    const holder = withFieldLocks(['k'], () => gate, fx.ctx);
-    await expect
-      .poll(
-        async () =>
-          (
-            await adminDb.$queryRaw<{ n: bigint }[]>`
-              SELECT count(*) AS n FROM pg_locks WHERE locktype = 'advisory' AND granted`
-          )[0]!.n,
-      )
-      .toBeGreaterThan(BigInt(0));
-    let ran = false;
-    await expect(
-      withFieldLocks(
-        ['k'],
-        async () => {
-          ran = true;
-        },
-        fx.ctx,
-        { waitMs: 200 },
-      ),
-    ).rejects.toBeInstanceOf(FieldLockTimeoutError);
-    expect(ran).toBe(false);
-    release();
-    await holder;
+    let signalLocked!: () => void;
+    const locked = new Promise<void>((r) => (signalLocked = r));
+    const holder = withFieldLocks(
+      ['k'],
+      () => {
+        signalLocked();
+        return gate;
+      },
+      fx.ctx,
+    );
+    try {
+      // The holder says so itself: the server's lock table also lists everybody else's
+      // advisory locks, and one of those is not this one (MOTIR-13608). Raced with the
+      // holder, so a holder that fails to take the lock fails here rather than hangs.
+      await Promise.race([locked, holder]);
+      let ran = false;
+      await expect(
+        withFieldLocks(
+          ['k'],
+          async () => {
+            ran = true;
+          },
+          fx.ctx,
+          { waitMs: 200 },
+        ),
+      ).rejects.toBeInstanceOf(FieldLockTimeoutError);
+      expect(ran).toBe(false);
+    } finally {
+      // Whatever the assertions said, end the holder's transaction: left open, it fails
+      // every test after this one.
+      release();
+      await holder;
+    }
   });
 });
 

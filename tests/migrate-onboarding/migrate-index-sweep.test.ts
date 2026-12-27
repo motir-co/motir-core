@@ -11,6 +11,7 @@ import { jobSchedules } from '@/lib/jobs/schedules';
 import { makeWorkItemFixture, type WorkItemFixture } from '../fixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables, truncateJobRuns } from '../helpers/db';
+import { lockWaiters } from '../helpers/lockWaiters';
 import { randomToken } from '../helpers/random';
 import { organizationIdOf } from '../helpers/organizationOf';
 
@@ -323,10 +324,7 @@ describe('the index sweep is concurrency-safe', () => {
    */
   async function waitForBlockedLock(): Promise<void> {
     for (let attempt = 0; attempt < 400; attempt += 1) {
-      const rows = await adminDb.$queryRaw<Array<{ n: bigint }>>`
-        SELECT count(*)::bigint AS n FROM pg_locks WHERE NOT granted
-      `;
-      if (Number(rows[0]!.n) > 0) return;
+      if ((await lockWaiters()) > 0) return;
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
     throw new Error(
