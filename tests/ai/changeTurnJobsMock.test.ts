@@ -49,8 +49,8 @@ const tenant = {
   workspaceId: 'ws-1',
   projectId: 'proj-1',
   projectKey: 'ACME',
-  sourceLanguage: 'en',
-  contentLanguage: 'en',
+  sourceLanguage: 'en' as const,
+  contentLanguage: 'en' as const,
 };
 const appChange: AppChangeTurnContext = {
   hostingUseCase: 'internal_tool',
