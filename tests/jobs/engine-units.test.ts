@@ -1058,7 +1058,7 @@ describe('the last uncovered arms — failure serialization, reconnection, the h
       // Kill the listening backend from another session — a real disconnection.
       await adminDb.$executeRawUnsafe(
         `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-          WHERE query LIKE 'LISTEN %' AND pid <> pg_backend_pid()`,
+          WHERE datname = current_database() AND query LIKE 'LISTEN %' AND pid <> pg_backend_pid()`,
       );
 
       // It notices and reports the degrade…

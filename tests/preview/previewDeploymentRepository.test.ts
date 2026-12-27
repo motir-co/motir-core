@@ -211,7 +211,7 @@ describe('previewDeploymentRepository', () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     const blocked = await adminDb.$queryRaw<Array<{ waiting: bigint }>>`
       SELECT count(*)::bigint AS waiting FROM pg_stat_activity
-       WHERE wait_event_type = 'Lock' AND query ILIKE '%preview_deployment%'
+       WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%preview_deployment%'
     `;
     expect(Number(blocked[0]!.waiting)).toBeGreaterThanOrEqual(1);
     releaseA();

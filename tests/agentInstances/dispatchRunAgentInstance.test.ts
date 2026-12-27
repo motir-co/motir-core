@@ -300,7 +300,7 @@ describe('at most one RUNNING run per agent — enforced by the database', () =>
           (
             await adminDb.$queryRaw<{ n: number }[]>`
               SELECT count(*)::int AS n FROM pg_stat_activity
-               WHERE wait_event_type = 'Lock' AND query ILIKE '%dispatch_run%'`
+               WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%dispatch_run%'`
           )[0]!.n,
         { timeout: 10_000 },
       )
