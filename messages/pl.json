@@ -5453,6 +5453,36 @@
         "title": "Nie znaleziono strony",
         "body": "Ta strona ustawień nie jest dostępna dla tego projektu.",
         "back": "Wróć do ustawień projektu"
+      },
+      "access": {
+        "heading": "Kto może otworzyć tę aplikację",
+        "value": {
+          "membersOnly": "Tylko członkowie",
+          "public": "Publiczny"
+        },
+        "badge": {
+          "loading": "Sprawdzanie, kto może ją otworzyć…"
+        },
+        "setting": {
+          "membersOnlyHint": "Zalogowani członkowie obszaru roboczego, do którego należy ta aplikacja, mogą ją otworzyć. Pozostałe osoby są proszone o zalogowanie się.",
+          "publicHint": "Każdy, kto ma link, może ją otworzyć.",
+          "address": "Adres aplikacji to {address}.",
+          "saving": "Zapisywanie…",
+          "saved": "Zapisano. Teraz każdy, kto ma link, może otworzyć aplikację.",
+          "saveFailed": "Zmiana nie została zapisana. Aplikacja nadal ma ustawienie „Tylko członkowie”.",
+          "retry": "Ponów",
+          "readOnly": "Tylko administratorzy projektu mogą to zmienić. Możesz zobaczyć bieżące ustawienie.",
+          "loading": "Wczytywanie ustawienia…",
+          "readError": "Nie udało się odczytać, kto może otworzyć tę aplikację"
+        },
+        "confirm": {
+          "title": "Udostępnić tę aplikację publicznie?",
+          "body": "Każdy, kto ma link, może otworzyć aplikację pod adresem {address} bez logowania. W każdej chwili możesz wrócić do ustawienia „Tylko członkowie”.",
+          "cancel": "Anuluj",
+          "makePublic": "Udostępnij publicznie",
+          "makingPublic": "Udostępnianie publicznie…",
+          "cancelled": "Anulowano. Ustawienie się nie zmieniło: aplikacja nadal ma ustawienie „Tylko członkowie”."
+        }
       }
     }
   },

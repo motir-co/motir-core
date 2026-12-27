@@ -5453,6 +5453,36 @@
         "title": "Pagina non trovata",
         "body": "Questa pagina delle impostazioni non è disponibile per questo progetto.",
         "back": "Torna alle impostazioni del progetto"
+      },
+      "access": {
+        "heading": "Chi può aprire questa app",
+        "value": {
+          "membersOnly": "Solo membri",
+          "public": "Pubblico"
+        },
+        "badge": {
+          "loading": "Verifica di chi può aprirla…"
+        },
+        "setting": {
+          "membersOnlyHint": "I membri dell’area di lavoro proprietaria di questa app possono aprirla dopo aver effettuato l’accesso. A tutti gli altri viene chiesto di accedere.",
+          "publicHint": "Chiunque abbia il link può aprirla.",
+          "address": "L’indirizzo dell’app è {address}.",
+          "saving": "Salvataggio…",
+          "saved": "Salvato. Ora chiunque abbia il link può aprire l’app.",
+          "saveFailed": "La modifica non è stata salvata. L’app è ancora impostata su «Solo membri».",
+          "retry": "Riprova",
+          "readOnly": "Solo gli amministratori del progetto possono modificare questa impostazione. Puoi vedere l’impostazione attuale.",
+          "loading": "Caricamento dell’impostazione…",
+          "readError": "Non siamo riusciti a leggere chi può aprire questa app"
+        },
+        "confirm": {
+          "title": "Rendere pubblica questa app?",
+          "body": "Chiunque abbia il link può aprire l’app all’indirizzo {address} senza accedere. Puoi tornare a «Solo membri» in qualsiasi momento.",
+          "cancel": "Annulla",
+          "makePublic": "Rendi pubblica",
+          "makingPublic": "Passaggio a pubblico…",
+          "cancelled": "Annullato. L’impostazione non è cambiata: l’app è ancora impostata su «Solo membri»."
+        }
       }
     }
   },

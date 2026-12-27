@@ -5453,6 +5453,36 @@
         "title": "Page not found",
         "body": "This settings page is not available for this project.",
         "back": "Back to project settings"
+      },
+      "access": {
+        "heading": "Who can open this app",
+        "value": {
+          "membersOnly": "Members only",
+          "public": "Public"
+        },
+        "badge": {
+          "loading": "Checking who can open it…"
+        },
+        "setting": {
+          "membersOnlyHint": "Signed-in members of the workspace that owns this app can open it. Everyone else is asked to sign in.",
+          "publicHint": "Anyone with the link can open it.",
+          "address": "The app’s address is {address}.",
+          "saving": "Saving…",
+          "saved": "Saved. Anyone with the link can now open the app.",
+          "saveFailed": "The change was not saved. The app is still Members only.",
+          "retry": "Retry",
+          "readOnly": "Only project administrators can change this. You can see the current setting.",
+          "loading": "Loading the setting…",
+          "readError": "We couldn’t read who can open this app"
+        },
+        "confirm": {
+          "title": "Make this app public?",
+          "body": "Anyone with the link can open the app at {address}, without signing in. You can switch back to Members only at any time.",
+          "cancel": "Cancel",
+          "makePublic": "Make public",
+          "makingPublic": "Making public…",
+          "cancelled": "Cancelled. The setting is unchanged: the app is still Members only."
+        }
       }
     }
   },

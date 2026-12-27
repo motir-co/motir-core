@@ -5453,6 +5453,36 @@
         "title": "找不到页面",
         "body": "此项目没有这个设置页。",
         "back": "返回项目设置"
+      },
+      "access": {
+        "heading": "谁可以打开这个应用",
+        "value": {
+          "membersOnly": "仅限成员",
+          "public": "公开"
+        },
+        "badge": {
+          "loading": "正在确认谁可以打开…"
+        },
+        "setting": {
+          "membersOnlyHint": "拥有这个应用的工作区中，已登录的成员可以打开。其他人会被要求登录。",
+          "publicHint": "任何拿到链接的人都可以打开。",
+          "address": "应用地址是 {address}。",
+          "saving": "正在保存…",
+          "saved": "已保存。现在任何拿到链接的人都可以打开这个应用。",
+          "saveFailed": "没有保存修改。应用仍是“仅限成员”。",
+          "retry": "重试",
+          "readOnly": "只有项目管理员可以更改这项设置。你可以查看当前设置。",
+          "loading": "正在加载设置…",
+          "readError": "无法读取谁可以打开这个应用"
+        },
+        "confirm": {
+          "title": "要将这个应用设为公开吗？",
+          "body": "任何拿到链接的人都可以不登录就打开 {address} 上的应用。你可以随时改回“仅限成员”。",
+          "cancel": "取消",
+          "makePublic": "设为公开",
+          "makingPublic": "正在设为公开…",
+          "cancelled": "已取消。设置没有变化：应用仍是“仅限成员”。"
+        }
       }
     }
   },

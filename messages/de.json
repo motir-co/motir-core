@@ -5453,6 +5453,36 @@
         "title": "Seite nicht gefunden",
         "body": "Diese Einstellungsseite ist für dieses Projekt nicht verfügbar.",
         "back": "Zurück zu den Projekteinstellungen"
+      },
+      "access": {
+        "heading": "Wer diese App öffnen kann",
+        "value": {
+          "membersOnly": "Nur Mitglieder",
+          "public": "Öffentlich"
+        },
+        "badge": {
+          "loading": "Es wird geprüft, wer sie öffnen kann…"
+        },
+        "setting": {
+          "membersOnlyHint": "Angemeldete Mitglieder des Arbeitsbereichs, dem diese App gehört, können sie öffnen. Alle anderen werden aufgefordert, sich anzumelden.",
+          "publicHint": "Alle, die den Link haben, können sie öffnen.",
+          "address": "Die Adresse der App ist {address}.",
+          "saving": "Wird gespeichert…",
+          "saved": "Gespeichert. Alle, die den Link haben, können die App jetzt öffnen.",
+          "saveFailed": "Die Änderung wurde nicht gespeichert. Für die App gilt weiterhin „Nur Mitglieder“.",
+          "retry": "Erneut versuchen",
+          "readOnly": "Nur Projektadministratoren können dies ändern. Sie können die aktuelle Einstellung sehen.",
+          "loading": "Einstellung wird geladen…",
+          "readError": "Es konnte nicht gelesen werden, wer diese App öffnen kann"
+        },
+        "confirm": {
+          "title": "Diese App öffentlich machen?",
+          "body": "Alle, die den Link haben, können die App unter {address} öffnen, ohne sich anzumelden. Sie können jederzeit zu „Nur Mitglieder“ zurückwechseln.",
+          "cancel": "Abbrechen",
+          "makePublic": "Öffentlich machen",
+          "makingPublic": "Wird öffentlich gemacht…",
+          "cancelled": "Abgebrochen. Die Einstellung ist unverändert: Für die App gilt weiterhin „Nur Mitglieder“."
+        }
       }
     }
   },

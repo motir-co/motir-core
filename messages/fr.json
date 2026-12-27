@@ -5453,6 +5453,36 @@
         "title": "Page introuvable",
         "body": "Cette page de paramètres n’est pas disponible pour ce projet.",
         "back": "Retour aux paramètres du projet"
+      },
+      "access": {
+        "heading": "Qui peut ouvrir cette application",
+        "value": {
+          "membersOnly": "Membres uniquement",
+          "public": "Public"
+        },
+        "badge": {
+          "loading": "Vérification des personnes qui peuvent l’ouvrir…"
+        },
+        "setting": {
+          "membersOnlyHint": "Les membres connectés de l’espace de travail propriétaire de cette application peuvent l’ouvrir. Toutes les autres personnes sont invitées à se connecter.",
+          "publicHint": "Toute personne disposant du lien peut l’ouvrir.",
+          "address": "L’adresse de l’application est {address}.",
+          "saving": "Enregistrement…",
+          "saved": "Enregistré. Toute personne disposant du lien peut désormais ouvrir l’application.",
+          "saveFailed": "La modification n’a pas été enregistrée. L’application est toujours réglée sur « Membres uniquement ».",
+          "retry": "Réessayer",
+          "readOnly": "Seuls les administrateurs du projet peuvent modifier ce réglage. Vous pouvez voir le réglage actuel.",
+          "loading": "Chargement du réglage…",
+          "readError": "Impossible de lire qui peut ouvrir cette application"
+        },
+        "confirm": {
+          "title": "Rendre cette application publique ?",
+          "body": "Toute personne disposant du lien peut ouvrir l’application à l’adresse {address}, sans se connecter. Vous pouvez revenir à « Membres uniquement » à tout moment.",
+          "cancel": "Annuler",
+          "makePublic": "Rendre publique",
+          "makingPublic": "Passage en public…",
+          "cancelled": "Annulé. Le réglage n’a pas changé : l’application est toujours réglée sur « Membres uniquement »."
+        }
       }
     }
   },
