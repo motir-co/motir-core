@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { RepositoriesRoom } from '@/app/(authed)/settings/project/repositories/_components/RepositoriesRoom';
 import { renderWithIntl } from '../helpers/renderWithIntl';
+
+type RenderIntlOptions = NonNullable<Parameters<typeof renderWithIntl>[1]>;
 import { SEED_SOURCE_ORGANIZATION } from '@/lib/projectRepos/vocabulary';
 import { summarizeRepositories } from '@/lib/projectRepos/roomSections';
 import type { OrgRepoOptionDto } from '@/lib/dto/organizationRepos';
@@ -113,7 +115,7 @@ afterEach(() => {
 });
 
 /** The room, mounted as somebody who administers the organisation. */
-function room(rows: ProjectRepoDto[], canAdd = true) {
+function room(rows: ProjectRepoDto[], canAdd = true, intl: RenderIntlOptions = {}) {
   renderWithIntl(
     <RepositoriesRoom
       projectKey="ACME"
@@ -125,6 +127,7 @@ function room(rows: ProjectRepoDto[], canAdd = true) {
       organizationInventoryHref="/settings/organization/git"
       nowIso="2026-09-06T12:00:00.000Z"
     />,
+    intl,
   );
 }
 
@@ -202,6 +205,36 @@ describe('the organisation section, and the room’s one add door', () => {
     // the honest answer, and its link out is the only thing left to offer.
     room([], false);
     expect(screen.queryByRole('button', { name: /Add repository/i })).toBeNull();
+  });
+});
+
+describe('⚠️ the room formats EVERY message it renders (Bug MOTIR-13597)', () => {
+  // The picker is mounted with the room, open or closed, and its subtitle carries
+  // an `{org}` argument it was never given. next-intl's default handler logs and
+  // prints the key, so every case above passed over it. These mount the room
+  // under a translator that THROWS instead, in the states that draw the picker.
+  const failOnIntlError = (error: unknown) => {
+    throw error;
+  };
+
+  it('a project holding an organisation repository raises nothing, door closed', () => {
+    expect(() =>
+      room([ORG_ROW('r1', 'motir-core')], true, { onError: failOnIntlError }),
+    ).not.toThrow();
+    expect(screen.getByText('From your organisation')).toBeTruthy();
+  });
+
+  it('a project holding nothing raises nothing', () => {
+    expect(() => room([], true, { onError: failOnIntlError })).not.toThrow();
+  });
+
+  it('opening the door raises nothing, and the line under the title names the organisation', async () => {
+    fetchMock.mockResolvedValue(answer({ repositories: [OPTION('o1', 'moooon/motir-ai')] }));
+    room([ORG_ROW('r1', 'motir-core')], true, { onError: failOnIntlError });
+    fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
+    expect(
+      await screen.findByText('Pick one moooon already has, or connect a new one.'),
+    ).toBeTruthy();
   });
 });
 
