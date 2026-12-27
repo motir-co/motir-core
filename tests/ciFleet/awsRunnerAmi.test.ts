@@ -834,7 +834,7 @@ describe('container mode (MOTIR-9419) — the same AMI runs ONE digest-pinned im
     expect(entry).toContain('MODE="${1:-container}"');
     // Privilege and a mount exist in the image-build arm alone (MOTIR-13510).
     const imageBuildArm =
-      'image-build) isolation=(--privileged --mount type=volume,destination=/var/lib/docker) ;;';
+      "image-build) isolation=(--privileged --mount 'type=volume,destination=/var/lib/docker') ;;";
     expect(entry).toContain(imageBuildArm);
     expect(entry.replace(imageBuildArm, '')).not.toMatch(/--privileged|--mount/);
     expect(entry).not.toMatch(/--network[ =]host|--net[ =]host|\s-v\s|--volume|docker\.sock/);

@@ -50,7 +50,7 @@ die() { printf '[motir-container-entrypoint] FATAL: %s\n' "$*" >&2; exit 1; }
 
 case "${MODE}" in
   container) isolation=(--security-opt no-new-privileges --cap-drop ALL) ;;
-  image-build) isolation=(--privileged --mount type=volume,destination=/var/lib/docker) ;;
+  image-build) isolation=(--privileged --mount 'type=volume,destination=/var/lib/docker') ;;
   *) die "unknown container mode" ;;
 esac
 
