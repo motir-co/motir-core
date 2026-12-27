@@ -20098,6 +20098,92 @@
       "refused": "Nie możesz umieścić tej aplikacji online. Zwróć się do menedżera obszaru roboczego.",
       "actionFailed": "Nie udało się. Nic się nie zmieniło.",
       "retry": "Ponów"
+    },
+    "change": {
+      "title": "Zmień tę aplikację",
+      "help": "Opisz zmianę. Motir może zadać jedno lub dwa pytania, zanim cokolwiek zapisze.",
+      "opening": "Co chcesz zmienić w aplikacji? Opisz to własnymi słowami.",
+      "composer": {
+        "placeholder": "Opisz zmianę albo odpowiedz Motir…",
+        "helper": "Nic nie zostanie zapisane, dopóki nie potwierdzisz.",
+        "send": "Wyślij",
+        "sendBusy": "Wysyłanie jest wyłączone, dopóki Motir nie odpowie."
+      },
+      "starters": {
+        "label": "Podpowiedzi na start",
+        "addField": "Dodaj pole do czegoś, co śledzę",
+        "addScreen": "Dodaj ekran dla czegoś nowego",
+        "reword": "Zmień tekst na ekranie"
+      },
+      "thinking": "Zastanawiam się nad Twoją zmianą…",
+      "question": {
+        "lead": "{count, plural, one {Zanim cokolwiek zapiszę, jedno pytanie.} few {Zanim cokolwiek zapiszę, # pytania.} many {Zanim cokolwiek zapiszę, # pytań.} other {Zanim cokolwiek zapiszę, # pytania.}}",
+        "waiting": "Czekam na Twoją odpowiedź. Nic nie zostało zapisane.",
+        "suggestedAnswer": "Sugerowane odpowiedzi"
+      },
+      "summary": {
+        "lead": "Oto co zmienię:",
+        "confirm": "Potwierdź i zapisz",
+        "confirmHelper": "Nic nie zostanie zapisane, dopóki nie potwierdzisz. Możesz kontynuować rozmowę, aby to zmienić."
+      },
+      "stage": {
+        "change_entities_schema": "Encje i schemat",
+        "change_screens": "Ekrany",
+        "change_domain_logic": "Logika domenowa i akcje wspierane przez AI",
+        "deploy": "Wdrożenie na motir.site"
+      },
+      "run": {
+        "queued": "Oczekiwanie na rozpoczęcie zmiany",
+        "running": "Zapisywanie zmiany",
+        "stalled": "To trwa dłużej niż zwykle. Nadal trwa praca nad etapem „{stage}”. Kredyty są nadal naliczane. To nie jest błąd.",
+        "live": "Twoja zmiana jest online",
+        "liveBody": "Wdrożono ponownie na motir.site. Kredyty: {credits}.",
+        "failedHeading": "Etap „{stage}” nie został ukończony",
+        "failedBody": "Wykorzystane w tej próbie kredyty: {credits}. Aplikacja pozostaje w poprzedniej wersji.",
+        "retry": "Spróbuj ponownie ten etap",
+        "stoppedBody": "Uruchomienie zatrzymało się przed etapem „{stage}”. Wykorzystane kredyty: {credits}. Aplikacja pozostaje w poprzedniej wersji.",
+        "topUp": "Doładuj kredyty"
+      },
+      "refusal": {
+        "noCreditBody": "Nic nie zostało wysłane i nie wystąpił żaden błąd. Zmiany wymagają kredytów. Twoja rozmowa została zachowana.",
+        "budgetBody": "Aplikacja nadal działa. Nie zostanie zmieniona, dopóki budżet nie zostanie zwiększony.",
+        "runningHeading": "Zmiana jest już zapisywana",
+        "runningBody": "W danej chwili działa tylko jedna zmiana. Twoja wiadomość nie została wysłana. Obserwuj trwającą zmianę albo otwórz aplikację."
+      },
+      "scope": {
+        "heading": "Ta zmiana wykracza poza to, czego może dotknąć bezpośrednia zmiana",
+        "body": "Wymaga pracy nad: {parts}, a bezpośrednia zmiana nie może zapisać tych części. Możesz zmienić ten projekt na zwykły projekt w ustawieniach „Typ projektu”, a potem zaplanować tam tę zmianę.",
+        "wayOn": "Przejdź do ustawień „Typ projektu”"
+      },
+      "readOnly": "Możesz czytać tę rozmowę. O zmiany mogą prosić członkowie projektu, którzy mogą wdrażać.",
+      "loading": "Ładowanie rozmowy…",
+      "loadError": {
+        "title": "Nie udało się wczytać tej rozmowy",
+        "body": "Nic nie zostało zmienione. Spróbuj ponownie za chwilę."
+      }
+    },
+    "history": {
+      "nav": "Historia buildów",
+      "title": "Historia buildów",
+      "breadcrumb": "Projekt · Historia buildów",
+      "description": "Każdy build i każda zmiana, o którą poproszono w tej aplikacji, od najnowszych.",
+      "backToBuild": "Wróć do Buduj",
+      "empty": "Nic tu jeszcze nie ma. Buildy i zmiany pojawią się tutaj.",
+      "emptyChanges": "Nie poproszono jeszcze o żadne zmiany. Wcześniejsze prośby pojawią się tutaj.",
+      "showMore": "Pokaż więcej",
+      "endOfList": "To wszystkie dotychczasowe buildy i zmiany.",
+      "outcome": {
+        "buildLive": "Build online",
+        "changeLive": "Zmiana online",
+        "failed": "Niepowodzenie",
+        "refused": "Odrzucono",
+        "stopped": "Zatrzymano"
+      },
+      "loading": "Ładowanie historii…",
+      "loadError": {
+        "title": "Nie udało się wczytać historii buildów",
+        "body": "Nic nie zostało zmienione. Spróbuj ponownie za chwilę."
+      }
     }
   },
   "expiredApp": {

@@ -20098,6 +20098,92 @@
       "refused": "Sie dürfen diese App nicht online stellen. Wenden Sie sich an einen Manager des Workspace.",
       "actionFailed": "Das hat nicht geklappt. Nichts wurde geändert.",
       "retry": "Erneut versuchen"
+    },
+    "change": {
+      "title": "Diese App ändern",
+      "help": "Beschreiben Sie eine Änderung. Motir stellt möglicherweise ein oder zwei Fragen, bevor etwas geschrieben wird.",
+      "opening": "Was möchten Sie an der App ändern? Beschreiben Sie es in Ihren eigenen Worten.",
+      "composer": {
+        "placeholder": "Änderung beschreiben oder Motir antworten…",
+        "helper": "Es wird nichts geschrieben, bis Sie bestätigen.",
+        "send": "Senden",
+        "sendBusy": "Senden ist erst möglich, wenn Motir geantwortet hat."
+      },
+      "starters": {
+        "label": "Einstiegsvorschläge",
+        "addField": "Ein Feld zu etwas hinzufügen, das ich erfasse",
+        "addScreen": "Eine Ansicht für etwas Neues hinzufügen",
+        "reword": "Den Wortlaut in einer Ansicht ändern"
+      },
+      "thinking": "Ihre Änderung wird durchdacht…",
+      "question": {
+        "lead": "{count, plural, one {Bevor ich etwas schreibe, eine Frage.} other {Bevor ich etwas schreibe, # Fragen.}}",
+        "waiting": "Warten auf Ihre Antwort. Es wurde noch nichts geschrieben.",
+        "suggestedAnswer": "Antwortvorschläge"
+      },
+      "summary": {
+        "lead": "Das werde ich ändern:",
+        "confirm": "Bestätigen und schreiben",
+        "confirmHelper": "Es wird nichts geschrieben, bis Sie bestätigen. Sie können weiterschreiben, um die Änderung anzupassen."
+      },
+      "stage": {
+        "change_entities_schema": "Entitäten und Schema",
+        "change_screens": "Ansichten",
+        "change_domain_logic": "Fachlogik und KI-gestützte Aktionen",
+        "deploy": "Auf motir.site bereitstellen"
+      },
+      "run": {
+        "queued": "Warten auf den Start Ihrer Änderung",
+        "running": "Ihre Änderung wird geschrieben",
+        "stalled": "Das dauert länger als üblich. Es wird noch an „{stage}“ gearbeitet. Guthaben wird weiterhin gezählt. Das ist kein Fehler.",
+        "live": "Ihre Änderung ist online",
+        "liveBody": "Erneut auf motir.site bereitgestellt. {credits} Guthaben.",
+        "failedHeading": "„{stage}“ wurde nicht abgeschlossen",
+        "failedBody": "Der Versuch hat {credits} Guthaben verbraucht. Die App bleibt auf ihrer vorherigen Version.",
+        "retry": "Diese Phase erneut versuchen",
+        "stoppedBody": "Der Lauf wurde vor der Phase „{stage}“ angehalten. {credits} Guthaben wurden verbraucht. Die App bleibt auf ihrer vorherigen Version.",
+        "topUp": "Guthaben aufladen"
+      },
+      "refusal": {
+        "noCreditBody": "Es wurde nichts gesendet und nichts ist fehlgeschlagen. Änderungen benötigen Guthaben. Ihre Unterhaltung bleibt erhalten.",
+        "budgetBody": "Die App läuft weiter. Sie wird erst geändert, wenn das Budget erhöht wird.",
+        "runningHeading": "Es wird bereits eine Änderung geschrieben",
+        "runningBody": "Es läuft immer nur eine Änderung. Ihre Nachricht wurde nicht gesendet. Verfolgen Sie die laufende Änderung oder öffnen Sie die App."
+      },
+      "scope": {
+        "heading": "Diese Änderung liegt außerhalb dessen, was eine direkte Änderung anfassen kann",
+        "body": "Sie erfordert Arbeit an {parts}, und eine direkte Änderung kann diese Teile nicht schreiben. Sie können dieses Projekt in den Einstellungen unter „Projekttyp“ in ein reguläres Projekt umwandeln und die Änderung dann dort planen.",
+        "wayOn": "Zu den Einstellungen „Projekttyp“"
+      },
+      "readOnly": "Sie können diese Unterhaltung lesen. Projektmitglieder, die bereitstellen dürfen, können Änderungen anfordern.",
+      "loading": "Ihre Unterhaltung wird geladen…",
+      "loadError": {
+        "title": "Diese Unterhaltung konnte nicht geladen werden",
+        "body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal."
+      }
+    },
+    "history": {
+      "nav": "Build-Verlauf",
+      "title": "Build-Verlauf",
+      "breadcrumb": "Projekt · Build-Verlauf",
+      "description": "Jeder Build und jede Änderung, die für diese App angefordert wurde, die neuesten zuerst.",
+      "backToBuild": "Zurück zu Bauen",
+      "empty": "Hier ist noch nichts. Builds und Änderungen erscheinen hier.",
+      "emptyChanges": "Es wurden noch keine Änderungen angefordert. Frühere Anfragen erscheinen hier.",
+      "showMore": "Mehr anzeigen",
+      "endOfList": "Das sind alle bisherigen Builds und Änderungen.",
+      "outcome": {
+        "buildLive": "Build online",
+        "changeLive": "Änderung online",
+        "failed": "Fehlgeschlagen",
+        "refused": "Abgelehnt",
+        "stopped": "Angehalten"
+      },
+      "loading": "Verlauf wird geladen…",
+      "loadError": {
+        "title": "Der Build-Verlauf konnte nicht geladen werden",
+        "body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal."
+      }
     }
   },
   "expiredApp": {

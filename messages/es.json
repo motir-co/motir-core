@@ -20098,6 +20098,92 @@
       "refused": "No puedes poner esta aplicación en línea. Pregunta a un gestor del espacio de trabajo.",
       "actionFailed": "No se pudo completar. No ha cambiado nada.",
       "retry": "Reintentar"
+    },
+    "change": {
+      "title": "Cambiar esta aplicación",
+      "help": "Describe un cambio. Motir puede hacer una o dos preguntas antes de escribir nada.",
+      "opening": "¿Qué te gustaría cambiar de la aplicación? Descríbelo con tus propias palabras.",
+      "composer": {
+        "placeholder": "Describe un cambio o responde a Motir…",
+        "helper": "No se escribe nada hasta que confirmes.",
+        "send": "Enviar",
+        "sendBusy": "No se puede enviar hasta que Motir responda."
+      },
+      "starters": {
+        "label": "Sugerencias para empezar",
+        "addField": "Añadir un campo a algo que registro",
+        "addScreen": "Añadir una pantalla para algo nuevo",
+        "reword": "Cambiar el texto de una pantalla"
+      },
+      "thinking": "Pensando en tu cambio…",
+      "question": {
+        "lead": "{count, plural, one {Antes de escribir nada, una pregunta.} other {Antes de escribir nada, # preguntas.}}",
+        "waiting": "Esperando tu respuesta. No se ha escrito nada.",
+        "suggestedAnswer": "Respuestas sugeridas"
+      },
+      "summary": {
+        "lead": "Esto es lo que voy a cambiar:",
+        "confirm": "Confirmar y escribir",
+        "confirmHelper": "No se escribe nada hasta que confirmes. Puedes seguir conversando para ajustarlo."
+      },
+      "stage": {
+        "change_entities_schema": "Entidades y esquema",
+        "change_screens": "Pantallas",
+        "change_domain_logic": "Lógica de dominio y acciones con IA",
+        "deploy": "Desplegar en motir.site"
+      },
+      "run": {
+        "queued": "Esperando para empezar tu cambio",
+        "running": "Escribiendo tu cambio",
+        "stalled": "Está tardando más de lo habitual. Se sigue trabajando en «{stage}». El crédito se sigue contando. Esto no ha fallado.",
+        "live": "Tu cambio está en línea",
+        "liveBody": "Se volvió a desplegar en motir.site. {credits} créditos.",
+        "failedHeading": "«{stage}» no terminó",
+        "failedBody": "El intento usó {credits} créditos. La aplicación se queda en su versión anterior.",
+        "retry": "Reintentar esta etapa",
+        "stoppedBody": "La ejecución se detuvo antes de la etapa «{stage}». Se gastaron {credits} créditos. La aplicación se queda en su versión anterior.",
+        "topUp": "Recargar crédito"
+      },
+      "refusal": {
+        "noCreditBody": "No se envió nada y nada falló. Los cambios necesitan crédito. Tu conversación se conserva.",
+        "budgetBody": "La aplicación sigue funcionando. No cambiará hasta que se aumente el presupuesto.",
+        "runningHeading": "Ya se está escribiendo un cambio",
+        "runningBody": "Solo se ejecuta un cambio a la vez. Tu mensaje no se envió. Sigue el cambio en curso o abre la aplicación."
+      },
+      "scope": {
+        "heading": "Este cambio queda fuera de lo que un cambio directo puede tocar",
+        "body": "Necesita trabajo en {parts}, y un cambio directo no puede escribir esas partes. Puedes cambiar este proyecto a un proyecto normal en su configuración de «Tipo de proyecto» y planificar allí este cambio.",
+        "wayOn": "Ir a la configuración de «Tipo de proyecto»"
+      },
+      "readOnly": "Puedes leer esta conversación. Los miembros del proyecto que pueden desplegar pueden pedir cambios.",
+      "loading": "Cargando tu conversación…",
+      "loadError": {
+        "title": "No pudimos cargar esta conversación",
+        "body": "No se cambió nada. Vuelve a intentarlo en un momento."
+      }
+    },
+    "history": {
+      "nav": "Historial de compilaciones",
+      "title": "Historial de compilaciones",
+      "breadcrumb": "Proyecto · Historial de compilaciones",
+      "description": "Cada compilación y cada cambio pedido para esta aplicación, lo más reciente primero.",
+      "backToBuild": "Volver a Construir",
+      "empty": "Aún no hay nada aquí. Las compilaciones y los cambios aparecen aquí.",
+      "emptyChanges": "Aún no se han pedido cambios. Las solicitudes anteriores aparecen aquí.",
+      "showMore": "Mostrar más",
+      "endOfList": "Estas son todas las compilaciones y cambios hasta ahora.",
+      "outcome": {
+        "buildLive": "Compilación en línea",
+        "changeLive": "Cambio en línea",
+        "failed": "Fallido",
+        "refused": "Rechazado",
+        "stopped": "Detenido"
+      },
+      "loading": "Cargando el historial…",
+      "loadError": {
+        "title": "No pudimos cargar el historial de compilaciones",
+        "body": "No se cambió nada. Vuelve a intentarlo en un momento."
+      }
     }
   },
   "expiredApp": {

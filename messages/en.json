@@ -20095,6 +20095,92 @@
       "refused": "You may not put this app online. Ask a workspace manager.",
       "actionFailed": "That did not go through. Nothing changed.",
       "retry": "Retry"
+    },
+    "change": {
+      "title": "Change this app",
+      "help": "Describe a change. Motir may ask a question or two before it writes anything.",
+      "opening": "What would you like to change about the app? Describe it in your own words.",
+      "composer": {
+        "placeholder": "Describe a change, or answer Motir…",
+        "helper": "Nothing is written until you confirm.",
+        "send": "Send",
+        "sendBusy": "Send is off until Motir replies."
+      },
+      "starters": {
+        "label": "Starter prompts",
+        "addField": "Add a field to something I track",
+        "addScreen": "Add a screen for something new",
+        "reword": "Change the wording on a screen"
+      },
+      "thinking": "Thinking about your change…",
+      "question": {
+        "lead": "{count, plural, one {Before I write anything, one question.} other {Before I write anything, # questions.}}",
+        "waiting": "Waiting on your answer. Nothing has been written.",
+        "suggestedAnswer": "Suggested answers"
+      },
+      "summary": {
+        "lead": "Here is what I will change:",
+        "confirm": "Confirm and write",
+        "confirmHelper": "Nothing is written until you confirm. You can keep talking to change it."
+      },
+      "stage": {
+        "change_entities_schema": "Entities and schema",
+        "change_screens": "Screens",
+        "change_domain_logic": "Domain logic and AI-backed actions",
+        "deploy": "Deploy to motir.site"
+      },
+      "run": {
+        "queued": "Waiting to start your change",
+        "running": "Writing your change",
+        "stalled": "Taking longer than usual. Still working on {stage}. Credit is still being counted. This has not failed.",
+        "live": "Your change is live",
+        "liveBody": "Redeployed to motir.site. {credits} credits.",
+        "failedHeading": "{stage} did not finish",
+        "failedBody": "The attempt used {credits} credits. The app stays on its previous version.",
+        "retry": "Try this stage again",
+        "stoppedBody": "The run stopped before the {stage} stage. {credits} credits were spent. The app stays on its previous version.",
+        "topUp": "Top up credit"
+      },
+      "refusal": {
+        "noCreditBody": "Nothing was sent and nothing failed. Changes need credit. Your conversation is kept.",
+        "budgetBody": "The app keeps running. It will not change until the budget is raised.",
+        "runningHeading": "A change is already being written",
+        "runningBody": "One change runs at a time. Your message was not sent. Watch the running change, or open the app."
+      },
+      "scope": {
+        "heading": "This change is outside what a direct change can touch",
+        "body": "It needs work on {parts}, and a direct change cannot write those. You can change this project into a regular project in its Project type settings, then plan this change there.",
+        "wayOn": "Go to Project type settings"
+      },
+      "readOnly": "You can read this conversation. Project members who can deploy can ask for changes.",
+      "loading": "Loading your conversation…",
+      "loadError": {
+        "title": "We couldn’t load this conversation",
+        "body": "Nothing was changed. Try again in a moment."
+      }
+    },
+    "history": {
+      "nav": "Build history",
+      "title": "Build history",
+      "breadcrumb": "Project · Build history",
+      "description": "Every build and every change asked for on this app, newest first.",
+      "backToBuild": "Back to Build",
+      "empty": "Nothing here yet. Builds and changes appear here.",
+      "emptyChanges": "No changes asked for yet. Past requests appear here.",
+      "showMore": "Show more",
+      "endOfList": "That is every build and change so far.",
+      "outcome": {
+        "buildLive": "Build live",
+        "changeLive": "Change live",
+        "failed": "Failed",
+        "refused": "Refused",
+        "stopped": "Stopped"
+      },
+      "loading": "Loading the history…",
+      "loadError": {
+        "title": "We couldn’t load the build history",
+        "body": "Nothing was changed. Try again in a moment."
+      }
     }
   },
   "expiredApp": {

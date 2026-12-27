@@ -20098,6 +20098,92 @@
       "refused": "Non puoi mettere online questa app. Chiedi a un manager dello spazio di lavoro.",
       "actionFailed": "L’operazione non è riuscita. Non è cambiato nulla.",
       "retry": "Riprova"
+    },
+    "change": {
+      "title": "Modifica questa app",
+      "help": "Descrivi una modifica. Motir potrebbe fare una o due domande prima di scrivere qualcosa.",
+      "opening": "Che cosa vorresti modificare nell’app? Descrivilo con parole tue.",
+      "composer": {
+        "placeholder": "Descrivi una modifica o rispondi a Motir…",
+        "helper": "Non viene scritto nulla finché non confermi.",
+        "send": "Invia",
+        "sendBusy": "L’invio è disattivato finché Motir non risponde."
+      },
+      "starters": {
+        "label": "Spunti iniziali",
+        "addField": "Aggiungi un campo a qualcosa che registro",
+        "addScreen": "Aggiungi una schermata per qualcosa di nuovo",
+        "reword": "Cambia il testo di una schermata"
+      },
+      "thinking": "Sto riflettendo sulla tua modifica…",
+      "question": {
+        "lead": "{count, plural, one {Prima di scrivere qualcosa, una domanda.} other {Prima di scrivere qualcosa, # domande.}}",
+        "waiting": "In attesa della tua risposta. Non è stato scritto nulla.",
+        "suggestedAnswer": "Risposte suggerite"
+      },
+      "summary": {
+        "lead": "Ecco che cosa modificherò:",
+        "confirm": "Conferma e scrivi",
+        "confirmHelper": "Non viene scritto nulla finché non confermi. Puoi continuare la conversazione per modificarla."
+      },
+      "stage": {
+        "change_entities_schema": "Entità e schema",
+        "change_screens": "Schermate",
+        "change_domain_logic": "Logica di dominio e azioni basate sull’IA",
+        "deploy": "Pubblicare su motir.site"
+      },
+      "run": {
+        "queued": "In attesa di avviare la tua modifica",
+        "running": "Scrittura della tua modifica",
+        "stalled": "Ci vuole più tempo del solito. Il lavoro su «{stage}» continua. Il credito continua a essere conteggiato. Non è un errore.",
+        "live": "La tua modifica è online",
+        "liveBody": "Pubblicata di nuovo su motir.site. {credits} crediti.",
+        "failedHeading": "«{stage}» non è stata completata",
+        "failedBody": "Il tentativo ha usato {credits} crediti. L’app resta alla versione precedente.",
+        "retry": "Riprova questa fase",
+        "stoppedBody": "L’esecuzione si è fermata prima della fase «{stage}». Sono stati spesi {credits} crediti. L’app resta alla versione precedente.",
+        "topUp": "Ricarica il credito"
+      },
+      "refusal": {
+        "noCreditBody": "Non è stato inviato nulla e nulla è fallito. Le modifiche richiedono credito. La tua conversazione è conservata.",
+        "budgetBody": "L’app continua a funzionare. Non verrà modificata finché il budget non sarà aumentato.",
+        "runningHeading": "Una modifica è già in fase di scrittura",
+        "runningBody": "Viene eseguita una modifica alla volta. Il tuo messaggio non è stato inviato. Segui la modifica in corso oppure apri l’app."
+      },
+      "scope": {
+        "heading": "Questa modifica va oltre ciò che una modifica diretta può toccare",
+        "body": "Richiede lavoro su {parts}, e una modifica diretta non può scrivere queste parti. Puoi passare questo progetto a un progetto normale nelle impostazioni «Tipo di progetto» e poi pianificare lì questa modifica.",
+        "wayOn": "Vai alle impostazioni «Tipo di progetto»"
+      },
+      "readOnly": "Puoi leggere questa conversazione. I membri del progetto che possono pubblicare possono chiedere modifiche.",
+      "loading": "Caricamento della conversazione…",
+      "loadError": {
+        "title": "Impossibile caricare questa conversazione",
+        "body": "Non è stato modificato nulla. Riprova tra un momento."
+      }
+    },
+    "history": {
+      "nav": "Cronologia delle build",
+      "title": "Cronologia delle build",
+      "breadcrumb": "Progetto · Cronologia delle build",
+      "description": "Ogni build e ogni modifica richiesta per questa app, dalla più recente.",
+      "backToBuild": "Torna a Costruisci",
+      "empty": "Qui non c’è ancora nulla. Le build e le modifiche compaiono qui.",
+      "emptyChanges": "Nessuna modifica richiesta finora. Le richieste passate compaiono qui.",
+      "showMore": "Mostra altro",
+      "endOfList": "Queste sono tutte le build e le modifiche finora.",
+      "outcome": {
+        "buildLive": "Build online",
+        "changeLive": "Modifica online",
+        "failed": "Non riuscita",
+        "refused": "Rifiutata",
+        "stopped": "Interrotta"
+      },
+      "loading": "Caricamento della cronologia…",
+      "loadError": {
+        "title": "Impossibile caricare la cronologia delle build",
+        "body": "Non è stato modificato nulla. Riprova tra un momento."
+      }
     }
   },
   "expiredApp": {

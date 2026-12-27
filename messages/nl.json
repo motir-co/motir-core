@@ -20098,6 +20098,92 @@
       "refused": "Je mag deze app niet online zetten. Vraag het een manager van de werkruimte.",
       "actionFailed": "Dat is niet gelukt. Er is niets gewijzigd.",
       "retry": "Opnieuw"
+    },
+    "change": {
+      "title": "Deze app wijzigen",
+      "help": "Beschrijf een wijziging. Motir kan een of twee vragen stellen voordat er iets wordt geschreven.",
+      "opening": "Wat wil je aan de app wijzigen? Beschrijf het in je eigen woorden.",
+      "composer": {
+        "placeholder": "Beschrijf een wijziging of antwoord Motir…",
+        "helper": "Er wordt niets geschreven totdat je bevestigt.",
+        "send": "Verzenden",
+        "sendBusy": "Verzenden kan pas weer als Motir heeft geantwoord."
+      },
+      "starters": {
+        "label": "Startsuggesties",
+        "addField": "Een veld toevoegen aan iets wat ik bijhoud",
+        "addScreen": "Een scherm toevoegen voor iets nieuws",
+        "reword": "De tekst op een scherm wijzigen"
+      },
+      "thinking": "Er wordt nagedacht over je wijziging…",
+      "question": {
+        "lead": "{count, plural, one {Voordat ik iets schrijf, één vraag.} other {Voordat ik iets schrijf, # vragen.}}",
+        "waiting": "Er wordt gewacht op je antwoord. Er is niets geschreven.",
+        "suggestedAnswer": "Voorgestelde antwoorden"
+      },
+      "summary": {
+        "lead": "Dit ga ik wijzigen:",
+        "confirm": "Bevestigen en schrijven",
+        "confirmHelper": "Er wordt niets geschreven totdat je bevestigt. Je kunt verder praten om het aan te passen."
+      },
+      "stage": {
+        "change_entities_schema": "Entiteiten en schema",
+        "change_screens": "Schermen",
+        "change_domain_logic": "Domeinlogica en AI-ondersteunde acties",
+        "deploy": "Uitrollen naar motir.site"
+      },
+      "run": {
+        "queued": "Er wordt gewacht tot je wijziging start",
+        "running": "Je wijziging wordt geschreven",
+        "stalled": "Dit duurt langer dan normaal. Er wordt nog gewerkt aan ‘{stage}’. Tegoed wordt nog steeds geteld. Dit is niet mislukt.",
+        "live": "Je wijziging is live",
+        "liveBody": "Opnieuw uitgerold naar motir.site. {credits} tegoed.",
+        "failedHeading": "‘{stage}’ is niet afgerond",
+        "failedBody": "De poging heeft {credits} tegoed gebruikt. De app blijft op de vorige versie.",
+        "retry": "Deze fase opnieuw proberen",
+        "stoppedBody": "De run is gestopt vóór de fase ‘{stage}’. Er is {credits} tegoed gebruikt. De app blijft op de vorige versie.",
+        "topUp": "Tegoed opwaarderen"
+      },
+      "refusal": {
+        "noCreditBody": "Er is niets verzonden en er is niets mislukt. Wijzigingen hebben tegoed nodig. Je gesprek blijft bewaard.",
+        "budgetBody": "De app blijft draaien. De app wordt pas gewijzigd als het budget is verhoogd.",
+        "runningHeading": "Er wordt al een wijziging geschreven",
+        "runningBody": "Er loopt één wijziging tegelijk. Je bericht is niet verzonden. Volg de lopende wijziging of open de app."
+      },
+      "scope": {
+        "heading": "Deze wijziging valt buiten wat een directe wijziging kan aanraken",
+        "body": "Er is werk nodig aan {parts}, en een directe wijziging kan die onderdelen niet schrijven. Je kunt dit project in de instellingen onder ‘Projecttype’ omzetten naar een gewoon project en deze wijziging daar plannen.",
+        "wayOn": "Naar de instellingen voor ‘Projecttype’"
+      },
+      "readOnly": "Je kunt dit gesprek lezen. Projectleden die mogen uitrollen, kunnen om wijzigingen vragen.",
+      "loading": "Je gesprek wordt geladen…",
+      "loadError": {
+        "title": "Dit gesprek kon niet worden geladen",
+        "body": "Er is niets gewijzigd. Probeer het zo opnieuw."
+      }
+    },
+    "history": {
+      "nav": "Buildgeschiedenis",
+      "title": "Buildgeschiedenis",
+      "breadcrumb": "Project · Buildgeschiedenis",
+      "description": "Elke build en elke wijziging die voor deze app is gevraagd, de nieuwste eerst.",
+      "backToBuild": "Terug naar Bouwen",
+      "empty": "Hier staat nog niets. Builds en wijzigingen verschijnen hier.",
+      "emptyChanges": "Er zijn nog geen wijzigingen gevraagd. Eerdere verzoeken verschijnen hier.",
+      "showMore": "Meer tonen",
+      "endOfList": "Dit zijn alle builds en wijzigingen tot nu toe.",
+      "outcome": {
+        "buildLive": "Build live",
+        "changeLive": "Wijziging live",
+        "failed": "Mislukt",
+        "refused": "Geweigerd",
+        "stopped": "Gestopt"
+      },
+      "loading": "De geschiedenis wordt geladen…",
+      "loadError": {
+        "title": "De buildgeschiedenis kon niet worden geladen",
+        "body": "Er is niets gewijzigd. Probeer het zo opnieuw."
+      }
     }
   },
   "expiredApp": {

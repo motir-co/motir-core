@@ -913,6 +913,10 @@ const BANNED_WORD_ALLOWLIST: Partial<Record<Locale, Record<string, string>>> = {
     'monitoring.picker.subtitle': "a Sentry issue — the monitor's own noun",
     'oauthConsent.refused.next': 'problem — 出了问题 / 有问题 / 遇到问题, not a work item',
     'oauthConsent.errors.unexpected': 'problem — 出了问题 / 有问题 / 遇到问题, not a work item',
+    'apps.change.help':
+      'a question — 问几个问题 is what Motir asks before it writes, not a work item (MOTIR-13577)',
+    'apps.change.question.lead':
+      'a question — 问 # 个问题 is what Motir asks before it writes, not a work item (MOTIR-13577)',
   },
   ja: {
     'pages.editor.toolbar.embedWorkItemLabel':
