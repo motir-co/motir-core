@@ -13,15 +13,18 @@ import { screenPagePath, type FileWrite } from '../write/domainPlanFiles.js';
 import { GenerationWriteError } from '../write/errors.js';
 import { parseFiles, parseMessages, type GeneratedCode } from '../write/generateDomainCode.js';
 import type { ReconciledChange } from './changePlan.js';
+import type { SchemaChange } from './changeSchema.js';
 
 export interface GenerateChangeCodeInput {
   /** The confirmed change, in the person's words. */
   changeText: string;
   change: ReconciledChange;
+  /** The domain as the schema will really hold it. */
+  schemaChange: Pick<SchemaChange, 'plan' | 'retired' | 'relaxed'>;
   packs: readonly LoadedRulePack[];
   /** The allowed entries of the copy's contract. */
   allowedPaths: readonly string[];
-  /** The copy's own domain files as they stand, by path, shown to the model. */
+  /** The copy's own domain files as they stand, by path, with the schema as the change leaves it. */
   currentFiles: Readonly<Record<string, string>>;
   gatewayBaseUrl: string;
   gatewayToken: string;
@@ -66,7 +69,7 @@ export function parseChangeCode(reply: string, change: ReconciledChange): Genera
 
 /** The user message of the change's write call. */
 export function composeChangeWriteMessage(input: GenerateChangeCodeInput): string {
-  const { change } = input;
+  const { change, schemaChange } = input;
   const pages = change.plan.screens.map((screen) => ({
     id: screen.id,
     name: screen.name,
@@ -75,7 +78,7 @@ export function composeChangeWriteMessage(input: GenerateChangeCodeInput): strin
   }));
   return [
     `Change asked for:\n${input.changeText}`,
-    `The app's domain after the change:\n${JSON.stringify(change.plan, null, 2)}`,
+    `The app's domain after the change:\n${JSON.stringify(schemaChange.plan, null, 2)}`,
     `Each screen is a page at exactly this path. A screen marked new has no page yet:\n${JSON.stringify(pages, null, 2)}`,
     `Removed by the change, so nothing may still use them:\n${JSON.stringify(
       {
@@ -85,11 +88,13 @@ export function composeChangeWriteMessage(input: GenerateChangeCodeInput): strin
       null,
       2,
     )}`,
+    `Fields the app no longer has. Their columns stay in the schema and are optional, so never read or write them:\n${JSON.stringify(schemaChange.retired, null, 2)}`,
+    `Fields that were required and may now hold no value (null), so every use of one, in a file above too, must allow that:\n${JSON.stringify(schemaChange.relaxed, null, 2)}`,
     `Files may only be written under these paths:\n${input.allowedPaths.join('\n')}`,
-    `The app's own files as they stand:\n${JSON.stringify(input.currentFiles, null, 2)}`,
+    `The app's own files as they stand, with the schema already as it is after the change:\n${JSON.stringify(input.currentFiles, null, 2)}`,
     'Answer with a single JSON object and nothing else, shaped as:',
     '{ "files": [ { "path": string, "content": string } ], "messages": { "en": { "domain.<key>": string }, "zh": { "domain.<key>": string } } }',
-    'Write only the files the change needs: a new file, or the complete new content of a file above. Every new screen gets its page. The schema and the migration are written from the domain above, not by you. Add message keys only: never repeat a key the app already has.',
+    'Write only the files the change needs: a new file, or the complete new content of a file above. Every new screen gets its page. A field that is not required in the domain above can hold no value, even where the change asked for it to be required: ask for it in the form, and allow null where it is read. The schema and the migration are written from the domain above, not by you. Add message keys only: never repeat a key the app already has.',
   ].join('\n\n');
 }
 

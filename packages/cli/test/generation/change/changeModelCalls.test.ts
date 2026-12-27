@@ -13,7 +13,15 @@ import {
 } from '../../../src/generation/change/generateChangeCode.js';
 import { DomainDesignError } from '../../../src/generation/domainDesignErrors.js';
 import type { GatewayModelCall } from '../../../src/generation/gatewayModel.js';
-import { builtManifest, builtSchema, changeReply, reconciled } from './fixtures/builtApp.js';
+import { renderSchemaChange } from '../../../src/generation/change/changeSchema.js';
+import {
+  builtCurrent,
+  builtManifest,
+  builtSchema,
+  CHANGED_AT,
+  changeReply,
+  reconciled,
+} from './fixtures/builtApp.js';
 
 const replying = (content: string): GatewayModelCall =>
   vi.fn<GatewayModelCall>().mockResolvedValue({ outcome: 'reply', content });
@@ -105,6 +113,7 @@ describe('generateChangeCode', () => {
   const input = (overrides: Partial<GenerateChangeCodeInput> = {}): GenerateChangeCodeInput => ({
     changeText: 'Add people.',
     change: withPeople,
+    schemaChange: renderSchemaChange(overrides.change ?? withPeople, builtCurrent, CHANGED_AT),
     packs: [],
     allowedPaths: ['features/**'],
     currentFiles: { 'features/loans/actions.ts': 'export const lend = 1;\n' },
@@ -137,6 +146,26 @@ describe('generateChangeCode', () => {
     });
     expect(composeChangeWriteMessage(input({ change }))).toContain(
       '"entities": [\n    "Equipment Item"\n  ]',
+    );
+  });
+
+  it('shows each field as the schema will hold it, and names the retired and the relaxed ones', () => {
+    const change = reconciled((reply) => {
+      const fields = reply.entities[0]!.fields as Record<string, unknown>[];
+      fields.shift();
+      fields.push({ name: 'phone', kind: 'string', required: true });
+      (reply.entities[1]!.fields as Record<string, unknown>[])[1]!.required = false;
+    });
+    const message = composeChangeWriteMessage(input({ change }));
+    // Asked for as required, and shown as the nullable column it really is.
+    expect(message).toContain(
+      '"name": "phone",\n          "kind": "string",\n          "required": false',
+    );
+    expect(message).toContain(
+      'never read or write them:\n[\n  {\n    "entity": "Equipment Item",\n    "field": "name"\n  }\n]',
+    );
+    expect(message).toContain(
+      'must allow that:\n[\n  {\n    "entity": "Loan",\n    "field": "borrower"\n  }\n]',
     );
   });
 

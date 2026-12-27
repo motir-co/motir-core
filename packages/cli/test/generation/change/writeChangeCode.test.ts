@@ -138,6 +138,26 @@ describe('writeChangeCode', () => {
     expect(user).toContain('features/loans/reminder.ts');
   });
 
+  it('shows the model the schema as the change leaves it', async () => {
+    app = await builtApp();
+    const modelCall = replying(peopleReply());
+    await run({ modelCall });
+    const { user } = vi.mocked(modelCall).mock.calls[0]![0];
+    expect(user).toContain('  fee Int? @map(\\"fee\\")');
+    expect(user).toContain('model Person {');
+  });
+
+  it('refuses a kind a stored field cannot take before the code is asked for', async () => {
+    app = await builtApp();
+    const modelCall = replying(peopleReply());
+    const change = reconciled((reply) => {
+      (reply.entities[0]!.fields as Record<string, unknown>[])[0]!.kind = 'int';
+    });
+    await expect(run({ modelCall, change })).rejects.toMatchObject({ code: 'plan_unrenderable' });
+    expect(modelCall).not.toHaveBeenCalled();
+    expect(git(app.dir, 'status', '--porcelain')).toBe('');
+  });
+
   it('announces the screens and the logic stages in order, each before its files', async () => {
     app = await builtApp();
     const seen: string[] = [];

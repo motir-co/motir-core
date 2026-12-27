@@ -497,6 +497,7 @@ model User {
   buildRecords      BuildRecord[]
   directDeploys     DirectDeploy[]
   directChanges     DirectChange[]
+  directChangeTurns DirectChangeTurn[]
 }
 
 /// Degrees of platform-staff access (ADR: `docs/decisions/platform-staff-auth.md`,
@@ -18204,26 +18205,31 @@ model DirectChangeThread {
 /// because RLS does not traverse foreign keys. A turn goes with its thread and its
 /// workspace. Workspace tenant data under RLS: `direct_change_turn_active_workspace`.
 model DirectChangeTurn {
-  id               String               @id @default(cuid())
-  workspaceId      String               @map("workspace_id")
-  threadId         String               @map("thread_id")
-  seq              Int
-  role             DirectChangeTurnRole
-  kind             DirectChangeTurnKind
-  text             String
+  id           String               @id @default(cuid())
+  workspaceId  String               @map("workspace_id")
+  threadId     String               @map("thread_id")
+  seq          Int
+  role         DirectChangeTurnRole
+  kind         DirectChangeTurnKind
+  text         String
   /// What the turn carries beside its text, by kind: a clarifying question's
   /// questions, each `{ text, suggestedAnswers }`, or a change-scope refusal's
   /// named parts as an array of strings. Null for every other turn.
-  detail           Json?
-  jobId            String?              @map("job_id")
-  createdAt        DateTime             @default(now()) @map("created_at")
+  detail       Json?
+  jobId        String?              @map("job_id")
+  /// Who sent a person's turn; null on Motir's turns, and once that account is gone. A
+  /// reply can be landed by another person's browser, so the sender is kept here.
+  authorUserId String?              @map("author_user_id")
+  createdAt    DateTime             @default(now()) @map("created_at")
 
   workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   thread    DirectChangeThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author    User?              @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
 
   @@unique([threadId, seq])
   @@unique([threadId, jobId, role])
   @@index([workspaceId])
+  @@index([authorUserId])
   @@map("direct_change_turn")
 }
 

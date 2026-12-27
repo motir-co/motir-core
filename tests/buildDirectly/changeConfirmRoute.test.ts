@@ -46,6 +46,7 @@ vi.mock('@/lib/gateway/runKeyClient', async (importOriginal) => ({
 }));
 
 import { POST } from '@/app/api/apps/change/confirm/route';
+import { POST as RETRY } from '@/app/api/apps/change/retry/route';
 import { GET as readThread } from '@/app/api/apps/change/route';
 import { db } from '@/lib/db';
 import type {
@@ -361,6 +362,35 @@ describe('a confirm that is refused', () => {
     expect(await res.json()).toMatchObject({ code: 'change_summary_not_current' });
     expect(await countWrites()).toEqual(before);
     expect(seen.boots).toHaveLength(1);
+  });
+
+  it('keeps a summary confirmable when the retry of an older change succeeded after it', async () => {
+    app = await buildApp(owner);
+    const older = await seedChange(app, 'failed', 'Add a fee.');
+    const summaryTurnId = await writeSummary(app, 'Add a due date to every invoice.');
+    const retried = await RETRY(
+      new Request('http://x/api/apps/change/retry', {
+        method: 'POST',
+        body: JSON.stringify({ changeJobId: older.jobId, projectId: app.projectId }),
+      }),
+    );
+    expect(retried.status).toBe(200);
+    const { jobId } = (await retried.json()) as DirectChangeStartedDto;
+    await adminDb.generationJob.update({
+      where: { id: jobId },
+      data: { status: 'succeeded', endedAt: new Date() },
+    });
+
+    const thread = await readThread(
+      new Request(`http://x/api/apps/change?projectId=${app.projectId}`),
+    );
+    expect(await thread.json()).toMatchObject({ confirmableSummaryTurnId: summaryTurnId });
+    expect((await confirm({ summaryTurnId })).status).toBe(200);
+    expect((await changes()).map((record) => record.changeText)).toEqual([
+      'Add a fee.',
+      'Add a fee.',
+      'Add a due date to every invoice.',
+    ]);
   });
 
   it('answers 409 for an app with no thread at all', async () => {

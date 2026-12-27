@@ -64,7 +64,7 @@ import { appGatewayTokenService } from '@/lib/services/appGatewayTokenService';
 import { billingService } from '@/lib/services/billingService';
 import { buildProgressService } from '@/lib/services/buildProgressService';
 import { resolveCodeContextState } from '@/lib/services/codeContextService';
-import { directChangeService } from '@/lib/services/directChangeService';
+import { directChangeService, type ChangeRequestInput } from '@/lib/services/directChangeService';
 import { generationJobService } from '@/lib/services/generationJobService';
 import { generationManifestService } from '@/lib/services/generationManifestService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
@@ -130,15 +130,24 @@ async function readRunningChange(ctx: ProjectContext): Promise<DirectChangeRunni
 
 /**
  * The summary's change has already been written: the app's current change was recorded
- * after the summary and its job succeeded. A confirm appends no turn, so without this the
- * same summary would stay the thread's latest turn and could be written a second time. A
- * change that failed, was cancelled or stopped for no credit leaves it confirmable:
- * confirming again is how the person asks for it again.
+ * after the summary, holds the summary's own text, and its job succeeded. A confirm and a
+ * retry both record the text they write unchanged, so the text is what ties a change to
+ * its summary: the retry of an OLDER change is recorded after the summary too, and must
+ * not end it. A confirm appends no turn, so without this the same summary would stay the
+ * thread's latest turn and could be written a second time. A change that failed, was
+ * cancelled or stopped for no credit leaves it confirmable: confirming again is how the
+ * person asks for it again.
  */
-async function summaryAlreadyWritten(ctx: ProjectContext, summaryAt: Date): Promise<boolean> {
+async function summaryAlreadyWritten(
+  ctx: ProjectContext,
+  summary: Pick<DirectChangeTurn, 'text' | 'createdAt'>,
+): Promise<boolean> {
   const current = await directChangeService.readCurrentChange(ctx.projectId, scopeOf(ctx));
   return (
-    current !== null && current.jobStatus === 'succeeded' && current.change.createdAt > summaryAt
+    current !== null &&
+    current.jobStatus === 'succeeded' &&
+    current.change.createdAt > summary.createdAt &&
+    current.change.changeText === summary.text
   );
 }
 
@@ -151,7 +160,7 @@ async function confirmableSummaryTurnId(
   const latest = turns.at(-1);
   if (!latest || latest.role !== 'assistant' || latest.kind !== 'change_summary') return null;
   if (!view.canSend || view.runningChange) return null;
-  return (await summaryAlreadyWritten(ctx, latest.createdAt)) ? null : latest.id;
+  return (await summaryAlreadyWritten(ctx, latest)) ? null : latest.id;
 }
 
 /** The thread read both the GET and a settle answer. A failed read throws; it never reads as empty. */
@@ -194,8 +203,7 @@ async function requireBuiltApp(
 /** Refuse — and record the refused request — when the organization has no credit to spend. */
 async function assertCreditStanding(
   ctx: ProjectContext,
-  app: BuiltApp,
-  changeText: string,
+  request: ChangeRequestInput,
 ): Promise<void> {
   // A throw from this read is a failure of the send, not a refusal.
   const access = await billingService.getAiAccessForContext({
@@ -206,19 +214,22 @@ async function assertCreditStanding(
   const code: DirectChangeCreditRefusalCode = access.hasPaidAiPlan
     ? 'budget_exhausted'
     : 'no_credit';
-  await directChangeService.recordRefusedChange({
-    ...changeRequest(ctx, app, changeText),
-    refusalCode: code,
-  });
+  await directChangeService.recordRefusedChange({ ...request, refusalCode: code });
   throw new DirectChangeCreditRefusedError(code);
 }
 
-function changeRequest(ctx: ProjectContext, app: BuiltApp, changeText: string) {
+/** Who asked for what, on which app. The asker is the caller unless a turn names its sender. */
+function changeRequest(
+  ctx: ProjectContext,
+  app: Pick<BuiltApp, 'repositoryId'>,
+  changeText: string,
+  requestedByUserId: string | null = ctx.userId,
+): ChangeRequestInput {
   return {
     workspaceId: ctx.workspaceId,
     projectId: ctx.projectId,
     projectRepositoryId: app.repositoryId,
-    requestedByUserId: ctx.userId,
+    requestedByUserId,
     changeText,
   };
 }
@@ -281,6 +292,7 @@ async function appendPersonTurn(
         role: 'user',
         kind: 'message',
         text,
+        authorUserId: ctx.userId,
       },
       tx,
     );
@@ -364,18 +376,14 @@ async function submitTurnJob(
  */
 async function refuseOutOfCredits(
   ctx: ProjectContext,
-  app: BuiltApp,
-  changeText: string,
+  request: ChangeRequestInput,
   appendedTurnId: string | null,
 ): Promise<never> {
   await withWorkspaceContext(actorOf(ctx), async (tx) => {
     if (appendedTurnId !== null) {
       await directChangeTurnRepository.withdrawUnsubmitted(appendedTurnId, tx);
     }
-    await directChangeService.recordRefusedChange(
-      { ...changeRequest(ctx, app, changeText), refusalCode: 'no_credit' },
-      tx,
-    );
+    await directChangeService.recordRefusedChange({ ...request, refusalCode: 'no_credit' }, tx);
   });
   throw new DirectChangeCreditRefusedError('no_credit');
 }
@@ -399,7 +407,8 @@ function replyColumns(result: AppChangeTurnResult): {
 
 /**
  * Land Motir's reply for `jobId` in ONE bound transaction: the turn, and for a
- * change-scope refusal the refused request beside it. Answers false when the reply was
+ * change-scope refusal the refused request beside it, under the person who SENT the turn:
+ * the caller is whoever's page settled it. Answers false when the reply was
  * already there, whether a settle landed it first or a concurrent one collides.
  */
 async function landReply(
@@ -433,11 +442,7 @@ async function landReply(
       if (result.kind === 'change_scope_refusal') {
         await directChangeService.recordRefusedChange(
           {
-            workspaceId: ctx.workspaceId,
-            projectId: ctx.projectId,
-            projectRepositoryId: app.repositoryId,
-            requestedByUserId: ctx.userId,
-            changeText: person.text,
+            ...changeRequest(ctx, app, person.text, person.authorUserId),
             refusalCode: 'change_scope_refusal',
           },
           tx,
@@ -611,10 +616,17 @@ export const directChangeConversationService = {
       }
     }
     const changeText = rerun?.turn.text ?? text ?? '';
+    // Another person may ask again for a turn; the words stay the sender's.
+    const request = changeRequest(
+      ctx,
+      app,
+      changeText,
+      rerun ? rerun.turn.authorUserId : ctx.userId,
+    );
 
     const running = await readRunningChange(ctx);
     if (running) throw new DirectChangeConversationError('direct_change_already_running', running);
-    await assertCreditStanding(ctx, app, changeText);
+    await assertCreditStanding(ctx, request);
     const boundary = await readBoundary(ctx);
 
     const { turn, turns } = rerun ?? (await appendPersonTurn(ctx, app.repositoryId, changeText));
@@ -623,7 +635,7 @@ export const directChangeConversationService = {
       jobId = await submitTurnJob(ctx, turn, buildAppChangeContext(app.manifest, boundary, turns));
     } catch (err) {
       if (!(err instanceof MotirAiOutOfCreditsError)) throw err;
-      return refuseOutOfCredits(ctx, app, changeText, rerun ? null : turn.id);
+      return refuseOutOfCredits(ctx, request, rerun ? null : turn.id);
     }
     await withWorkspaceContext(actorOf(ctx), (tx) =>
       directChangeTurnRepository.setJobId(turn.id, jobId, tx),
@@ -687,7 +699,7 @@ export const directChangeConversationService = {
     ) {
       throw confirmRefused('change_summary_not_current');
     }
-    if (await summaryAlreadyWritten(ctx, latest.createdAt)) {
+    if (await summaryAlreadyWritten(ctx, latest)) {
       throw confirmRefused('change_summary_not_current');
     }
     return startConfirmedChange(ctx, app, latest.text);

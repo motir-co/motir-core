@@ -73,6 +73,7 @@ export type PersonalDataDelegate =
   | 'buildRecord'
   | 'directDeploy'
   | 'directChange'
+  | 'directChangeTurn'
   | 'account'
   | 'session'
   | 'passkey'
@@ -860,6 +861,15 @@ export const PERSONAL_DATA_SECTIONS: readonly PersonalDataSection[] = [
     // and what it cost. It holds no key value, so it is exported whole.
     basis: 'The changes to your apps you asked for, with how each ended.',
     where: (userId) => ({ requestedByUserId: userId }),
+  },
+  {
+    table: 'direct_change_turn',
+    model: 'directChangeTurn',
+    tier: 'tenant',
+    // Each message the person sent in an app's change conversation (Story MOTIR-9816 ·
+    // MOTIR-13574): their own words. Motir's replies name no author, so none is exported.
+    basis: 'The messages you sent to change your apps.',
+    where: (userId) => ({ authorUserId: userId }),
   },
 ];
 

@@ -66,6 +66,7 @@ beforeEach(() => {
   vi.setSystemTime(Date.parse('2026-12-27T10:01:00.000Z'));
   stubs.refresh.mockReset();
   stubs.retryDeploy.mockReset();
+  onSettled.mockReset();
   holdFramePages();
   calls = [];
   abortRejects = true;
@@ -110,6 +111,7 @@ afterEach(() => {
 });
 
 const onStarted = vi.fn();
+const onSettled = vi.fn();
 const show = (
   initial: ChangeRunReadingDto | null,
   over: Partial<ChangeRunStatusProps> = {},
@@ -124,6 +126,7 @@ const show = (
         startedJobId={null}
         canDeploy
         onStarted={onStarted}
+        onSettled={onSettled}
         {...over}
       />
     </div>,
@@ -560,6 +563,7 @@ describe('the poll', () => {
     await calls[0]!.answer(last);
     await pass(POLL_MS * 3);
     expect(calls).toHaveLength(1);
+    expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
   it('does not poll a run the server already rendered as settled', async () => {
@@ -567,6 +571,7 @@ describe('the poll', () => {
     await pass(POLL_MS * 3);
     expect(calls).toHaveLength(0);
     expect(stubs.refresh).not.toHaveBeenCalled();
+    expect(onSettled).not.toHaveBeenCalled();
   });
 
   it('keeps the last reading through a failed tick', async () => {
@@ -615,6 +620,7 @@ describe('the poll', () => {
           startedJobId="change-job-2"
           canDeploy
           onStarted={onStarted}
+          onSettled={onSettled}
         />
       </div>,
     );
@@ -633,6 +639,7 @@ describe('the poll', () => {
           startedJobId="change-job-2"
           canDeploy
           onStarted={onStarted}
+          onSettled={onSettled}
         />
       </div>,
     );
@@ -744,6 +751,31 @@ describe('on the build page', () => {
     expect(calls[0]!.url).toBe(progressUrl('change-job-5'));
     await calls[0]!.answer(changeReading(1, { jobId: 'change-job-5' }));
     expect(turn().dataset.job).toBe('change-job-5');
+  });
+
+  it('offers Confirm again without a reload once a retried older change has ended', async () => {
+    const summary = {
+      id: 'turn-2',
+      sequenceNumber: 2,
+      role: 'assistant' as const,
+      kind: 'change_summary' as const,
+      text: 'Add a due date to every invoice.',
+      questions: [],
+      outOfScope: [],
+      jobId: 'reply-1',
+      createdAt: '2026-12-27T10:00:00.000Z',
+    };
+    const thread = { id: 'thread-1', turns: [summary] };
+    threadView = { ...emptyThread, thread };
+    page(goingOnlineReading());
+    await pass(0);
+    expect(screen.queryByRole('button', { name: copy.summary.confirm })).toBeNull();
+    threadView = { ...emptyThread, thread, confirmableSummaryTurnId: summary.id };
+    await pass(POLL_MS);
+    await calls[0]!.answer(liveReading());
+    await pass(0);
+    expect(state()).toBe('live');
+    expect(screen.getByRole('button', { name: copy.summary.confirm })).toBeTruthy();
   });
 
   it('draws no run status before the conversation is read, and none for an app never changed', async () => {

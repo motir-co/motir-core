@@ -270,9 +270,13 @@ describe('the thread and its turns', () => {
       'text:text:NO',
       'detail:jsonb:YES',
       'job_id:text:YES',
+      'author_user_id:text:YES',
       'created_at:timestamp:NO',
     ]);
+    expect(found).toHaveProperty('direct_change_turn_author_user_id_idx');
+    // A turn outlives the account that sent it.
     expect(await foreignKeys('direct_change_turn')).toEqual([
+      'author_user_id -> user (n)',
       'thread_id -> direct_change_thread (c)',
       'workspace_id -> workspace (c)',
     ]);

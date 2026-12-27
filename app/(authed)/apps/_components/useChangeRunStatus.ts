@@ -45,11 +45,14 @@ export interface ChangeRunStatusState {
 export function useChangeRunStatus({
   initial,
   startedJobId,
+  onSettled,
 }: {
   /** The current change's reading as the server rendered it; null when there is none. */
   initial: ChangeRunReadingDto | null;
   /** The job of a change this browser saw start after that render; null when none. */
   startedJobId: string | null;
+  /** Told once when a run this page followed ends: what may be confirmed can change with it. */
+  onSettled: () => void;
 }): ChangeRunStatusState {
   const initialJobId = initial?.jobId ?? null;
   // The job followed is whichever source named a new one last: the server render, the
@@ -92,6 +95,24 @@ export function useChangeRunStatus({
     });
   }, [jobId, ended, hasReading, take]);
   useServerPoll(goingOnline(reading));
+
+  // The end is told once per run, whichever read brought it, and never for a run that had
+  // already ended when the page first drew it.
+  const settled = isSettledChangeRun(phase.state);
+  const openJobId = useRef<string | null>(null);
+  const onSettledRef = useRef(onSettled);
+  useEffect(() => {
+    onSettledRef.current = onSettled;
+  });
+  useEffect(() => {
+    if (!settled) {
+      openJobId.current = jobId;
+      return;
+    }
+    if (openJobId.current !== jobId) return;
+    openJobId.current = null;
+    onSettledRef.current();
+  }, [settled, jobId]);
 
   const unmounted = useRef(new AbortController());
   useEffect(() => {

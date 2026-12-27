@@ -51,6 +51,7 @@ export function composeChangeDesignMessage(input: DesignChangeInput): string {
     `  "screens": [ { "${MANIFEST_ID_KEY}": string (the id above, for a screen the app already has; leave out for a new one), "name": string, "destination": string, "entities": [ entity names the screen shows ] } ],`,
     '  "actions": [ { "name": string, "kind": string, "description": string, "entity": string (optional, an entity name) } ] }',
     `Field kinds: ${FIELD_KINDS.join(', ')}. Action kinds: ${ACTION_KINDS.join(', ')}; use "ai" only where the change needs a model.`,
+    'A field the app already has keeps its name and its kind. Its kind may only become "string" or "text" (from int, float, boolean or date) or "float" (from int). For any other new kind, and for a relation to another entity, leave the old field out and add a field with a name the entity does not have yet. A field you leave out keeps its stored values but is no longer part of the app.',
     'List every entity and screen the app keeps, with the fields it has after the change. An entity or a screen you leave out is removed from the app. Change only what the change asks for.',
   ].join('\n');
 }

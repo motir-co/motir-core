@@ -239,6 +239,7 @@ describe('the thread mappers', () => {
     text: 'Add a due date.',
     detail: null,
     jobId: null,
+    authorUserId: null,
     createdAt: at,
     ...over,
   });

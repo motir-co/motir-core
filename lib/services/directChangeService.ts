@@ -59,7 +59,8 @@ export interface ChangeRequestInput {
   workspaceId: string;
   projectId: string;
   projectRepositoryId: string;
-  requestedByUserId: string;
+  /** Null when the account that asked is gone. */
+  requestedByUserId: string | null;
   changeText: string;
 }
 

@@ -78,10 +78,10 @@ const changes = () => adminDb.directChange.findMany({ orderBy: { createdAt: 'asc
 const jobView = (status: string, appChangeTurn?: unknown) =>
   ({ status, result: appChangeTurn === undefined ? null : { appChangeTurn } }) as never;
 
-async function addMember(): Promise<string> {
+async function addMember(workspaceRole: 'member' | 'manager' = 'member'): Promise<string> {
   const user = await createTestUser();
   await adminDb.workspaceMembership.create({
-    data: { userId: user.id, workspaceId: app.workspaceId, workspaceRole: 'member' },
+    data: { userId: user.id, workspaceId: app.workspaceId, workspaceRole },
   });
   return user.id;
 }
@@ -491,6 +491,38 @@ describe('settling a turn', () => {
         refusalCode: 'change_scope_refusal',
         generationJobId: null,
       },
+    ]);
+  });
+
+  it('records a refusal under the person who sent the turn, whoever’s page settles it', async () => {
+    await build();
+    const { jobId } = await send({ text: 'Let people sign in with a passkey.' });
+    const second = await addMember('manager');
+    await signIn(second);
+    job.mockResolvedValue(
+      jobView('succeeded', {
+        kind: 'change_scope_refusal',
+        outOfScope: ['sign-in'],
+        refusal: 'That changes sign-in.',
+      }),
+    );
+    expect((await settle(jobId)).outcome).toBe('landed');
+    expect((await turns()).map((turn) => turn.authorUserId)).toEqual([app.ownerId, null]);
+    expect(await changes()).toMatchObject([
+      { requestedByUserId: app.ownerId, refusalCode: 'change_scope_refusal' },
+    ]);
+  });
+
+  it('records a refused re-run of another person’s turn under that person', async () => {
+    await build();
+    const { jobId, turn } = await send({ text: 'Add a due date.' });
+    job.mockResolvedValue(jobView('failed'));
+    await signIn(await addMember('manager'));
+    Object.assign(access, { balance: 0 });
+    await expect(send({ turnId: turn.id })).rejects.toMatchObject({ code: 'budget_exhausted' });
+    expect(jobId).toBe('job_1');
+    expect(await changes()).toMatchObject([
+      { requestedByUserId: app.ownerId, changeText: 'Add a due date.' },
     ]);
   });
 

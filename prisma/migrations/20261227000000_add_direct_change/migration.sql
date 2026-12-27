@@ -76,6 +76,7 @@ CREATE TABLE "direct_change_turn" (
     "text" TEXT NOT NULL,
     "detail" JSONB,
     "job_id" TEXT,
+    "author_user_id" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "direct_change_turn_pkey" PRIMARY KEY ("id")
@@ -104,6 +105,9 @@ CREATE INDEX "direct_change_thread_workspace_id_idx" ON "direct_change_thread"("
 
 -- CreateIndex
 CREATE INDEX "direct_change_turn_workspace_id_idx" ON "direct_change_turn"("workspace_id");
+
+-- CreateIndex
+CREATE INDEX "direct_change_turn_author_user_id_idx" ON "direct_change_turn"("author_user_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "direct_change_turn_thread_id_seq_key" ON "direct_change_turn"("thread_id", "seq");
@@ -137,6 +141,9 @@ ALTER TABLE "direct_change_turn" ADD CONSTRAINT "direct_change_turn_workspace_id
 
 -- AddForeignKey
 ALTER TABLE "direct_change_turn" ADD CONSTRAINT "direct_change_turn_thread_id_fkey" FOREIGN KEY ("thread_id") REFERENCES "direct_change_thread"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "direct_change_turn" ADD CONSTRAINT "direct_change_turn_author_user_id_fkey" FOREIGN KEY ("author_user_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- Row-level security — one PERMISSIVE FOR ALL policy per table against
 -- `current_setting('app.workspace_id', true)` (an unset GUC yields NULL, so every row

@@ -112,6 +112,7 @@ export function ChangeConversation({
                 startedJobId={conversation.runningChange?.jobId ?? null}
                 canDeploy={canAsk}
                 onStarted={conversation.reload}
+                onSettled={conversation.reload}
               />
             }
           />

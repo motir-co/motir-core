@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { renderChangeWrites } from '../../../src/generation/change/changePlanFiles.js';
 import {
   CHANGE_MIGRATION_NAME,
-  renderChangeWrites,
-} from '../../../src/generation/change/changePlanFiles.js';
+  renderSchemaChange,
+} from '../../../src/generation/change/changeSchema.js';
 import type { ReconciledChange } from '../../../src/generation/change/changePlan.js';
 import {
   DOMAIN_SCHEMA_PATH,
@@ -29,7 +30,7 @@ const render = (
     generatedFiles: options.files ?? [],
     messages: options.messages ?? NONE,
     current: options.current ?? builtCurrent,
-    now: CHANGED_AT,
+    schemaChange: renderSchemaChange(change, options.current ?? builtCurrent, CHANGED_AT),
   });
 const content = (out: ReturnType<typeof render>, path: string): string =>
   out.schemaWrites.find((write) => write.path === path)?.content ?? '';

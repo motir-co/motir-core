@@ -208,6 +208,8 @@ export interface ChangeRunStatusProps {
   canDeploy: boolean;
   /** A retry started a new change, so the conversation's own read is out of date. */
   onStarted: () => void;
+  /** A run this page followed ended, so what the conversation may confirm can have changed. */
+  onSettled: () => void;
 }
 
 export function ChangeRunStatus({
@@ -217,11 +219,12 @@ export function ChangeRunStatus({
   startedJobId,
   canDeploy,
   onStarted,
+  onSettled,
 }: ChangeRunStatusProps) {
   const t = useTranslations('apps.change');
   const tp = useTranslations('apps.progress');
   const lineId = useId();
-  const run = useChangeRunStatus({ initial, startedJobId });
+  const run = useChangeRunStatus({ initial, startedJobId, onSettled });
   const { reading, phase } = run;
 
   if (run.jobId === null) return null;

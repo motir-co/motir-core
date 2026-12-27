@@ -42,6 +42,7 @@ import { GenerationWriteError } from '../write/errors.js';
 import { hasBannedWord, stripBannedWords } from '../write/generateDomainCode.js';
 import type { ReconciledChange } from './changePlan.js';
 import { renderChangeWrites } from './changePlanFiles.js';
+import { renderSchemaChange } from './changeSchema.js';
 import { generateChangeCode } from './generateChangeCode.js';
 
 export interface WriteChangeCodeInput {
@@ -208,12 +209,16 @@ function checkoutEditor(repositoryDir: string) {
 export async function writeChangeCode(input: WriteChangeCodeInput): Promise<WriteChangeCodeResult> {
   const { repositoryDir, change, rules, gateway } = input;
   const current = readCurrentFiles(repositoryDir);
+  // Before the model call: a schema change that cannot be made is refused with nothing
+  // spent on its code, and the code is written against the schema as it will really be.
+  const schemaChange = renderSchemaChange(change, current, (input.now ?? (() => new Date()))());
   const generated = await generateChangeCode({
     changeText: input.changeText,
     change,
+    schemaChange,
     packs: rules.packs,
     allowedPaths: rules.pathGuard.allowedPaths,
-    currentFiles: domainFiles(repositoryDir, current.domainSchema),
+    currentFiles: domainFiles(repositoryDir, schemaChange.schema),
     gatewayBaseUrl: gateway.baseUrl,
     gatewayToken: gateway.token,
     modelCall: input.modelCall,
@@ -225,7 +230,7 @@ export async function writeChangeCode(input: WriteChangeCodeInput): Promise<Writ
     generatedFiles: generated.code.files,
     messages: generated.code.messages,
     current,
-    now: (input.now ?? (() => new Date()))(),
+    schemaChange,
   });
   const writes = [...rendered.schemaWrites, ...rendered.screenWrites, ...rendered.logicWrites];
   assertNoBannedWord(writes);

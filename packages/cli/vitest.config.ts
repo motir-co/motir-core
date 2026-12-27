@@ -255,6 +255,7 @@ export default defineConfig({
         'src/generation/change/changeManifest.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/change/changePlan.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/change/changePlanFiles.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/change/changeSchema.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/change/designChange.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/change/generateChangeCode.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/change/writeChangeCode.ts': { branches: 90, functions: 90, lines: 90 },

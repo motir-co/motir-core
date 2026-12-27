@@ -20,6 +20,8 @@ export interface DirectChangeTurnInsert {
   /** The kind's own payload: a clarifying question's questions, or a refusal's named parts. */
   detail?: Prisma.InputJsonValue;
   jobId?: string | null;
+  /** Who sent a person's turn; a Motir turn has none. */
+  authorUserId?: string | null;
 }
 
 export const directChangeTurnRepository = {
@@ -44,7 +46,6 @@ export const directChangeTurnRepository = {
     return tx.directChangeTurn.findFirst({ where: { threadId }, orderBy: { seq: 'desc' } });
   },
 
-  /** The turn of one role that names a motir-ai job in this thread; null when none does. */
   /** The turn by id; null when the workspace holds none. */
   async findById(id: string, tx: Prisma.TransactionClient): Promise<DirectChangeTurn | null> {
     return tx.directChangeTurn.findUnique({ where: { id } });
@@ -70,6 +71,7 @@ export const directChangeTurnRepository = {
     return result.count;
   },
 
+  /** The turn of one role that names a motir-ai job in this thread; null when none does. */
   async findByJob(
     threadId: string,
     jobId: string,
