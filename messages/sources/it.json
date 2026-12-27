@@ -15426,5 +15426,13 @@
   "expiredApp.startAgain": "Start again from an idea",
   "expiredApp.choosePlan": "Choose a plan",
   "expiredApp.duration.days": "{n, plural, one {# day} other {# days}}",
-  "expiredApp.duration.hours": "{n, plural, one {# hour} other {# hours}}"
+  "expiredApp.duration.hours": "{n, plural, one {# hour} other {# hours}}",
+  "appGate.refused.metaTitle": "App access",
+  "appGate.refused.pill": "Members only",
+  "appGate.refused.title": "You don’t have access to this app",
+  "appGate.refused.body": "This app opens only for members of the workspace that owns it. If someone shared this link with you, ask them to add you to the workspace, then open the link again.",
+  "appGate.refused.signedInAs": "Signed in as <strong>{email}</strong>",
+  "appGate.refused.home": "Go to Motir",
+  "appGate.refused.switch": "Sign in with a different account",
+  "appGate.refused.switchHint": "You’ll come back to this app after you sign in."
 }

@@ -20178,5 +20178,17 @@
       "days": "{n, plural, one {# dag} other {# dagen}}",
       "hours": "{n, plural, one {# uur} other {# uur}}"
     }
+  },
+  "appGate": {
+    "refused": {
+      "metaTitle": "Toegang tot de app",
+      "pill": "Alleen leden",
+      "title": "Je hebt geen toegang tot deze app",
+      "body": "Deze app is alleen open voor leden van de werkruimte waar de app van is. Heeft iemand deze link met je gedeeld? Vraag diegene dan om je aan de werkruimte toe te voegen en open de link opnieuw.",
+      "signedInAs": "Ingelogd als <strong>{email}</strong>",
+      "home": "Naar Motir",
+      "switch": "Inloggen met een ander account",
+      "switchHint": "Na het inloggen kom je terug bij deze app."
+    }
   }
 }

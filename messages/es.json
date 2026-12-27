@@ -20178,5 +20178,17 @@
       "days": "{n, plural, one {# día} other {# días}}",
       "hours": "{n, plural, one {# hora} other {# horas}}"
     }
+  },
+  "appGate": {
+    "refused": {
+      "metaTitle": "Acceso a la app",
+      "pill": "Solo miembros",
+      "title": "No tienes acceso a esta app",
+      "body": "Esta app solo se abre para los miembros del espacio de trabajo propietario. Si alguien te compartió este enlace, pídele que te añada al espacio de trabajo y vuelve a abrir el enlace.",
+      "signedInAs": "Sesión iniciada como <strong>{email}</strong>",
+      "home": "Ir a Motir",
+      "switch": "Iniciar sesión con otra cuenta",
+      "switchHint": "Volverás a esta app después de iniciar sesión."
+    }
   }
 }

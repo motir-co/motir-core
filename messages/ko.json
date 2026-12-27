@@ -20172,5 +20172,17 @@
       "days": "{n, plural, other {#일}}",
       "hours": "{n, plural, other {#시간}}"
     }
+  },
+  "appGate": {
+    "refused": {
+      "metaTitle": "앱 액세스",
+      "pill": "멤버 전용",
+      "title": "이 앱에 대한 액세스 권한이 없습니다",
+      "body": "이 앱은 앱을 소유한 워크스페이스의 멤버만 열 수 있습니다. 누군가 이 링크를 공유했다면 워크스페이스에 추가해 달라고 요청한 다음 링크를 다시 여세요.",
+      "signedInAs": "<strong>{email}</strong>(으)로 로그인됨",
+      "home": "Motir로 이동",
+      "switch": "다른 계정으로 로그인",
+      "switchHint": "로그인하면 이 앱으로 돌아옵니다."
+    }
   }
 }

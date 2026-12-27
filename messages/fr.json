@@ -20178,5 +20178,17 @@
       "days": "{n, plural, one {# jour} other {# jours}}",
       "hours": "{n, plural, one {# heure} other {# heures}}"
     }
+  },
+  "appGate": {
+    "refused": {
+      "metaTitle": "Accès à l’application",
+      "pill": "Membres uniquement",
+      "title": "Vous n’avez pas accès à cette application",
+      "body": "Cette application ne s’ouvre que pour les membres de l’espace de travail qui en est propriétaire. Si quelqu’un vous a partagé ce lien, demandez-lui de vous ajouter à l’espace de travail, puis rouvrez le lien.",
+      "signedInAs": "Connecté en tant que <strong>{email}</strong>",
+      "home": "Aller sur Motir",
+      "switch": "Se connecter avec un autre compte",
+      "switchHint": "Vous reviendrez à cette application après vous être connecté."
+    }
   }
 }

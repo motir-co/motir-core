@@ -20169,5 +20169,17 @@
       "days": "{n, plural, other {# 天}}",
       "hours": "{n, plural, other {# 小时}}"
     }
+  },
+  "appGate": {
+    "refused": {
+      "metaTitle": "应用访问",
+      "pill": "仅限成员",
+      "title": "你无权访问此应用",
+      "body": "此应用仅对拥有它的工作区的成员开放。如果是别人分享给你的链接，请让对方把你加入该工作区，然后重新打开链接。",
+      "signedInAs": "当前登录：<strong>{email}</strong>",
+      "home": "前往 Motir",
+      "switch": "使用其他账号登录",
+      "switchHint": "登录后你会回到此应用。"
+    }
   }
 }
