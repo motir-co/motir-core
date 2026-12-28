@@ -1,3 +1,10 @@
+import type {
+  DirectRunCreditOutcome,
+  GenerationJobMode,
+  HostingUseCase,
+} from '@/generated/prisma/client';
+import type { BuildDirectlyStanding } from '@/lib/hosting/buildDirectlyLimits';
+
 // What one build-directly run cost, as the run-credit service answers it (Story MOTIR-8367).
 
 /** What one call of the recording entry point did. */
@@ -19,4 +26,29 @@ export interface RecordRunCreditResultDTO {
   /** Whether this call moved the row. */
   changed: boolean;
   state: RecordRunCreditState;
+}
+
+/** One recorded run of a build: its first build or one change. It names no gateway key. */
+export interface DirectRunCreditRunDto {
+  id: string;
+  runKind: GenerationJobMode;
+  generationJobId: string;
+  /** The use case the launch derived, off the build record; null when that holds none. */
+  hostingUseCase: HostingUseCase | null;
+  /** The builder's standing when the run was first recorded. */
+  segment: BuildDirectlyStanding;
+  /** Null while the run is going. */
+  outcome: DirectRunCreditOutcome | null;
+  figureFinal: boolean;
+  /** Whole credits. A figure that is not final can still rise. */
+  credits: number;
+  /** ISO 8601, UTC. */
+  createdAt: string;
+}
+
+/** One build's recorded runs, oldest first, with what they cost together. */
+export interface BuildRunCreditsDto {
+  buildRecordId: string;
+  runs: DirectRunCreditRunDto[];
+  totalCredits: number;
 }
