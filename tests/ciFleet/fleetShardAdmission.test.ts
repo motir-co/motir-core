@@ -18,6 +18,7 @@ import {
   classifyProvisionRefusal,
   fleetShardAdmissionService,
   HOSTED_AGENT_SHARD_CAPACITY_DETAIL,
+  IMAGE_BUILD_SHARD_CAPACITY_DETAIL,
   SHARD_CAPACITY_DETAIL,
 } from '@/lib/services/fleetShardAdmissionService';
 import { fleetShardRepository } from '@/lib/repositories/fleetShardRepository';
@@ -591,6 +592,58 @@ describe('the agent runner on its pool (MOTIR-9421)', () => {
     );
     expect(none).toBeNull();
     expect(reassigned).toHaveLength(1);
+  });
+});
+
+describe('an app image build on the CI runner’s pool (MOTIR-13510)', () => {
+  async function buildSlot(fx: Fixture, shard: FleetShard, ref: string, liveMs = 3_600_000) {
+    await adminDb.fleetInFlightSlot.create({
+      data: {
+        workload: 'direct_build_image',
+        ref,
+        organizationId: fx.organizationId,
+        fleetShardId: shard.id,
+        expiresAt: new Date(NOW.getTime() + liveMs),
+      },
+    });
+  }
+  const choose = (fx: Fixture) =>
+    withSystemContext((tx) =>
+      fleetShardAdmissionService.chooseInTx(
+        { fleetKind: 'direct_build_image', organizationId: fx.organizationId },
+        NOW,
+        tx,
+      ),
+    );
+
+  it('goes where CI goes: a CI account under its switch, none while the switch is Fly', async () => {
+    const fx = await seedTenant();
+    const ci = await account(2);
+    await account(50, { fleetKind: 'hosted_agent' });
+    wireFleetKindSwitch('ci_runner', () => true);
+    expect(await choose(fx)).toEqual({ shardId: ci.id });
+    wireFleetKindSwitch('ci_runner', () => false);
+    expect(await choose(fx)).toEqual({ shardId: null });
+  });
+
+  it('shares one ceiling with CI, whichever of the two filled it', async () => {
+    const fx = await seedTenant();
+    const a = await account(2);
+    wireFleetKindSwitch('ci_runner', () => true);
+    await occupy(fx, a, 1);
+    // A lapsed slot takes no room.
+    await buildSlot(fx, a, 'lapsed', -1);
+    expect(await choose(fx)).toEqual({ shardId: a.id });
+    await buildSlot(fx, a, 'live');
+    expect(await choose(fx)).toEqual({
+      deferred: 'shard_capacity',
+      detail: IMAGE_BUILD_SHARD_CAPACITY_DETAIL,
+    });
+    const intent = await seedIntent(fx);
+    expect(await ciRunnerAdmissionService.admit(intent)).toMatchObject({
+      outcome: 'deferred',
+      reason: 'shard_capacity',
+    });
   });
 });
 

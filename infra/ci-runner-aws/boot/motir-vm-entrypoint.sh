@@ -11,6 +11,8 @@
 #              installed unchanged: one JIT-config GitHub job.
 #   container  motir-container-entrypoint — one digest-pinned OCI image, run
 #              once with the run's environment (a hosted agent run).
+#   image-build  the same entrypoint, told to give the container its own Docker
+#              daemon: it builds a directly built app's image (MOTIR-13510).
 #
 # Any other mode, or no mode file, is a boot that cannot be trusted: exit
 # non-zero and let the unit power the VM off.
@@ -26,6 +28,6 @@ mode="$(cat "${MODE_FILE}")"
 
 case "${mode}" in
   ci) exec /usr/local/bin/motir-ci-runner-entrypoint ;;
-  container) exec /usr/local/bin/motir-container-entrypoint ;;
+  container | image-build) exec /usr/local/bin/motir-container-entrypoint "${mode}" ;;
   *) die "unknown boot mode in ${MODE_FILE}" ;;
 esac

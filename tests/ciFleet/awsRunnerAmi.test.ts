@@ -801,10 +801,12 @@ describe('container mode (MOTIR-9419) — the same AMI runs ONE digest-pinned im
     expect(parse).toContain('key="${line%%=*}"');
   });
 
-  it('the dispatch execs the CI entrypoint for ci, the container entrypoint for container, and refuses anything else', () => {
+  it('the dispatch execs the CI entrypoint for ci, the container entrypoint for container and image-build, and refuses anything else', () => {
     expect(dispatch).toContain('MODE_FILE=/run/motir/mode');
     expect(dispatch).toContain('ci) exec /usr/local/bin/motir-ci-runner-entrypoint ;;');
-    expect(dispatch).toContain('container) exec /usr/local/bin/motir-container-entrypoint ;;');
+    expect(dispatch).toContain(
+      'container | image-build) exec /usr/local/bin/motir-container-entrypoint "${mode}" ;;',
+    );
     expect(dispatch).toContain('*) die "unknown boot mode in ${MODE_FILE}" ;;');
     expect(dispatch).toContain('die() { printf');
     expect(dispatch).toMatch(/exit 1; \}/);
@@ -818,19 +820,35 @@ describe('container mode (MOTIR-9419) — the same AMI runs ONE digest-pinned im
       'grep -qxF "${repo}@${digest}" <<<"${pulled}"',
       'docker create --rm --env-file "${ENV_FILE}"',
       'rm -f "${ENV_FILE}" "${IMAGE_FILE}"',
-      'exec docker start --attach "${NAME}"',
+      '[ "${MODE}" = image-build ] || exec docker start --attach "${NAME}"',
     ].map((line) => {
       const at = entry.indexOf(line);
       expect(at, line).toBeGreaterThanOrEqual(0);
       return at;
     });
     expect([...steps].sort((a, b) => a - b)).toEqual(steps);
-    expect(entry).toContain('--security-opt no-new-privileges --cap-drop ALL');
-    expect(entry).not.toMatch(
-      /--privileged|--network[ =]host|--net[ =]host|\s-v\s|--volume|--mount|docker\.sock/,
+    // The one isolation line of the mode an agent run boots in, and the default.
+    expect(entry).toContain(
+      'container) isolation=(--security-opt no-new-privileges --cap-drop ALL) ;;',
     );
-    // The last executable line hands the process to the container.
-    expect(entry.trim().split('\n').at(-1)).toBe('exec docker start --attach "${NAME}"');
+    expect(entry).toContain('MODE="${1:-container}"');
+    // Privilege and a mount exist in the image-build arm alone (MOTIR-13510).
+    const imageBuildArm =
+      "image-build) isolation=(--privileged --mount 'type=volume,destination=/var/lib/docker') ;;";
+    expect(entry).toContain(imageBuildArm);
+    expect(entry.replace(imageBuildArm, '')).not.toMatch(/--privileged|--mount/);
+    expect(entry).not.toMatch(/--network[ =]host|--net[ =]host|\s-v\s|--volume|docker\.sock/);
+    expect(entry).toContain('*) die "unknown container mode" ;;');
+  });
+
+  it('an image build ends with its container’s status, its log in a file and only the tail on the console', () => {
+    // The exit report reads this unit's exit, and EC2 keeps 64 KB of console.
+    expect(entry.trim().split('\n').slice(-4)).toEqual([
+      'status=0',
+      'docker start --attach "${NAME}" >"${BUILD_LOG}" 2>&1 || status=$?',
+      'tail -c 8192 "${BUILD_LOG}"',
+      'exit "${status}"',
+    ]);
   });
 
   it('no boot file passes a container env value on a command line', () => {
@@ -858,10 +876,12 @@ describe('container mode (MOTIR-9419) — the same AMI runs ONE digest-pinned im
     }
   });
 
-  it('the README documents the container-mode contract, and nothing in infra/ci-runner/ changed for it', () => {
+  it('the README documents both image modes’ contract, and nothing in infra/ci-runner/ changed for it', () => {
     for (const term of [
       '## Container mode',
       'MOTIR_BOOT_MODE=container',
+      '## Image-build mode',
+      'MOTIR_BOOT_MODE=image-build',
       'MOTIR_CONTAINER_IMAGE',
       'MOTIR_ENV_<NAME>',
       'anonymously',

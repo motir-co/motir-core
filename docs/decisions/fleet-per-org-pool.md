@@ -625,3 +625,35 @@ What bounds it instead of a plan:
 A **paying** organisation's build is held to its plan's own figure, as any hosted run is. Every other
 `establish`, hosted run, index and CI job of an organisation without a plan is refused as before, so
 the CI of a free account's app still waits for a plan.
+
+## AMENDMENT 4 — an app image build runs on the CI runner's pool (MOTIR-13510, 2026-12-27)
+
+A directly built app's release image is built by one short-lived container
+(`direct_build_image`, MOTIR-13493). Until this card it booted only on the process-wide Fly fleet,
+which production does not have, so no directly built app could go online there.
+
+**It has no pool, switch or accounts of its own. It uses the CI runner's.** Wherever A1.3 to A1.5
+ask about a fleet kind, an image build asks as `ci_runner` (`fleetPoolKindOf`,
+`lib/ciFleet/shardTargets.ts`): the same Fly↔AWS switch, the same shared accounts, the same own
+account, and the install fleet where that takes the CI runner.
+
+**One account ceiling holds both.** A CI account's in-flight count is its live CI runners plus the
+live image-build slots placed on it: for either kind's admission, on the Fleet status page, and in the
+headroom pass (A1.10) that pool growth and the 70% alert read.
+
+**A build that finds no room waits.** Its deploy stays going online and the `direct-deploy` job asks
+again every two minutes for about two hours (`DIRECT_DEPLOY_ROOM_MAX_ATTEMPTS`); only then does the
+deploy fail. A deploy that waited gives way to a newer one of the same app.
+
+Why the CI runner's pool:
+
+- The two are the same machine: the CI runner AMI, a Docker daemon on a data disk, code Motir did
+  not write, one job and then gone. The agent runner's boot has no privilege, and this needs it.
+- A build takes minutes and a few happen per app, so an account kept warm for them would sit idle.
+- A new kind would need its own switch, accounts, quota and constraint before the first build ran.
+
+An image build is always **on demand**, never Spot: it is a person waiting for their app, and
+nothing re-queues it the way GitHub re-queues a job.
+
+What bounds how many run is unchanged: the organisation's pool, and AMENDMENT 3 for an account
+without a plan.

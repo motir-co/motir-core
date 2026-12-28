@@ -202,6 +202,13 @@ export interface ContainerHandle {
    * launch never asked, and ran on `on_demand`.
    */
   readonly capacity?: ContainerCapacity;
+  /**
+   * Set when this container reports its own exit code by a way the adapter must
+   * look for (MOTIR-13510): an EC2 machine that builds an image prints it on its
+   * console. `ContainerStatus.exitCode` then can arrive a few minutes after the
+   * container is first seen `terminal`.
+   */
+  readonly reportsExitCode?: true;
 }
 
 /**

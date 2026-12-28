@@ -6,7 +6,11 @@ import {
   defaultBuildAndPushImage,
   type BuildAndPushImage,
 } from '@/lib/hosting/directBuildArtifact';
-import { DirectBuildImageFailedError, ReleaseInProgressError } from '@/lib/hosting/errors';
+import {
+  DirectBuildImageFailedError,
+  DirectBuildImageNoRoomError,
+  ReleaseInProgressError,
+} from '@/lib/hosting/errors';
 import { hostedReleaseRepository } from '@/lib/repositories/hostedReleaseRepository';
 import { directBuildDeployService } from '@/lib/services/directBuildDeployService';
 import { hostedApplicationService } from '@/lib/services/hostedApplicationService';
@@ -28,7 +32,8 @@ import { withSystemContext } from '@/lib/workspaces/context';
 // ⚠️ TWO RUNS, ONE RELEASE. The release path's lock on the application row admits one.
 // The other finds that release in flight at its own commit and leaves the row to it.
 
-/** What carrying a deploy came to. `in_progress`: another run is carrying it. */
+/** What carrying a deploy came to. `in_progress`: another run is carrying it. `no_room`:
+ *  the fleet had no room to build its image, and nothing was started (MOTIR-13510). */
 export type DirectReleaseOutcome =
   | { readonly outcome: 'online'; readonly deploy: DirectDeployDTO }
   | {
@@ -36,7 +41,8 @@ export type DirectReleaseOutcome =
       readonly reason: DirectDeployFailureCode;
       readonly deploy: DirectDeployDTO;
     }
-  | { readonly outcome: 'in_progress'; readonly deploy: DirectDeployDTO };
+  | { readonly outcome: 'in_progress'; readonly deploy: DirectDeployDTO }
+  | { readonly outcome: 'no_room'; readonly deploy: DirectDeployDTO };
 
 export interface DirectBuildReleaseInput {
   readonly workspaceId: string;
@@ -60,6 +66,9 @@ class DeployStepFailed extends Error {
 
 /** Another run of this same deploy is carrying it. */
 class CarriedElsewhere extends Error {}
+
+/** The fleet has no room for the image build yet. The row stays going online. */
+class WaitingForRoom extends Error {}
 
 /** The recorded outcome of a row, whoever wrote it. */
 function outcomeOf(deploy: DirectDeployDTO): DirectReleaseOutcome {
@@ -89,6 +98,7 @@ async function buildImage(deploy: DirectDeployDTO, build: BuildAndPushImage): Pr
     const { projectRepositoryId, commitSha } = deploy;
     return (await build({ projectRepositoryId, commitSha })).ref;
   } catch (error) {
+    if (error instanceof DirectBuildImageNoRoomError) throw new WaitingForRoom(error.detail);
     if (!(error instanceof DirectBuildImageFailedError)) throw error;
     throw new DeployStepFailed('image_build_failed', `${error.stage}: ${error.detail}`);
   }
@@ -183,6 +193,14 @@ async function releaseDeploy(
     await carry(deploy, deps);
   } catch (error) {
     if (error instanceof CarriedElsewhere) return outcomeOf(await readDeploy(input));
+    if (error instanceof WaitingForRoom) {
+      console.warn('[directBuildReleaseService] the image build waits for the fleet', {
+        deployId,
+        detail: error.message,
+      });
+      const now = outcomeOf(await readDeploy(input));
+      return now.outcome === 'in_progress' ? { outcome: 'no_room', deploy: now.deploy } : now;
+    }
     const failure = failureFor(error, deploy);
     return settle(input, () => directBuildDeployService.failDeploy(workspaceId, deployId, failure));
   }

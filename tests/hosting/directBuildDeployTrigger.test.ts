@@ -13,6 +13,7 @@ import { directBuildDeployService } from '@/lib/services/directBuildDeployServic
 import {
   DIRECT_DEPLOY_JOB_ID,
   DIRECT_DEPLOY_MAX_ATTEMPTS,
+  DIRECT_DEPLOY_ROOM_MAX_ATTEMPTS,
   DIRECT_DEPLOY_WAIT_MS,
   directBuildDeployTriggerService as trigger,
 } from '@/lib/services/directBuildDeployTriggerService';
@@ -327,6 +328,48 @@ describe('the run', () => {
     expect(result).toEqual({ outcome: 'failed', reason: 'release_in_progress', state: 'failed' });
     expect(slept).toEqual(Array(DIRECT_DEPLOY_MAX_ATTEMPTS - 1).fill(DIRECT_DEPLOY_WAIT_MS));
     expect((await deploys())[0]).toMatchObject({ failureCode: 'release_in_progress' });
+  });
+
+  const noRoom: CarriedDeploy = { outcome: 'no_room', reason: null, state: 'going_online' };
+  const held: CarriedDeploy = { outcome: 'in_progress', reason: null, state: 'going_online' };
+
+  it('waits for room to build on a count of its own, then fails the deploy', async () => {
+    const deploy = await going();
+    const carry = vi.spyOn(directBuildReleaseService, 'carryDeployOnline');
+    // Tries held up by a release in flight are not counted against the room.
+    for (let i = 1; i < DIRECT_DEPLOY_MAX_ATTEMPTS; i += 1) carry.mockResolvedValueOnce(held);
+    carry.mockResolvedValue(noRoom);
+    const { result, slept } = await run(deploy.id);
+    expect(result).toEqual({ outcome: 'failed', reason: 'image_build_failed', state: 'failed' });
+    expect(slept).toHaveLength(
+      DIRECT_DEPLOY_MAX_ATTEMPTS - 1 + DIRECT_DEPLOY_ROOM_MAX_ATTEMPTS - 1,
+    );
+    expect((await deploys())[0]).toMatchObject({ failureCode: 'image_build_failed' });
+  });
+
+  it('that waited for room gives way to a newer deploy of the app', async () => {
+    const older = await going();
+    const carry = vi
+      .spyOn(directBuildReleaseService, 'carryDeployOnline')
+      .mockImplementationOnce(async () => {
+        await directBuildDeployService.requestDeploy(app.repository, 'f'.repeat(40), app.ownerId);
+        return noRoom;
+      });
+    const { result } = await run(older.id);
+    expect(result).toEqual({ outcome: 'failed', reason: 'release_in_progress', state: 'failed' });
+    expect(carry).toHaveBeenCalledTimes(1);
+  });
+
+  it('that waited for room answers a deploy settled meanwhile as it stands', async () => {
+    const deploy = await going();
+    const online: CarriedDeploy = { outcome: 'online', reason: null, state: 'online' };
+    vi.spyOn(directBuildReleaseService, 'carryDeployOnline')
+      .mockImplementationOnce(async () => {
+        await directBuildDeployService.completeDeploy(app.workspaceId, deploy.id);
+        return noRoom;
+      })
+      .mockResolvedValue(online);
+    expect((await run(deploy.id)).result).toEqual(online);
   });
 
   it('that died fails its deploy, and leaves a settled one and other jobs alone', async () => {

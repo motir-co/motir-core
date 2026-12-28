@@ -35,7 +35,12 @@ import {
   isAwsCapacityCode,
 } from './capacityErrors';
 import { AWS_SHARD_TAG_KEY } from './network';
-import { buildContainerUserData, buildRunnerUserData, encodeUserData } from './userData';
+import {
+  buildContainerUserData,
+  buildImageBuildUserData,
+  buildRunnerUserData,
+  encodeUserData,
+} from './userData';
 
 export * from './userData';
 export * from './capacityErrors';
@@ -394,10 +399,29 @@ const LAUNCH_PAYLOADS: Record<
     };
   },
   agent_instance: () => notOnAws('agent_instance'),
-  // The runner AMI's container mode drops every capability, so no Docker daemon can
-  // run in it, and an EC2 instance answers no exit code (MOTIR-13493).
-  direct_build_image: () => notOnAws('direct_build_image'),
+  // The AMI's image-build mode (MOTIR-13510): container mode drops every
+  // capability, and the builder runs a Docker daemon.
+  direct_build_image: (spec, shardTag) => ({
+    userData: encodeUserData(buildImageBuildUserData({ image: spec.image, env: spec.env })),
+    tags: tagsFor(spec, shardTag),
+  }),
 };
+
+/** The line the AMI prints as an image-build VM powers off
+ *  (`infra/ci-runner-aws/boot/motir-runner-report-exit.sh`). */
+const IMAGE_BUILD_EXIT_LINE =
+  /\[motir-runner-exit\] boot mode image-build ended \(result=\S+ exited=(\d{1,3})\)/g;
+
+/**
+ * The exit status an image-build VM reported on its console, or null when it
+ * reported none. The LAST line wins: the report is printed after everything the
+ * build prints. The console holds the app's own build output too, so this is a
+ * claim, never proof that anything was pushed.
+ */
+export function imageBuildExitCode(console: string | null): number | null {
+  const last = [...(console ?? '').matchAll(IMAGE_BUILD_EXIT_LINE)].at(-1);
+  return last ? Number(last[1]) : null;
+}
 
 function notOnAws(workload: ContainerSpec['workload']): never {
   throw new OrchestratorNotConfiguredError(
@@ -864,6 +888,29 @@ export function createAwsOrchestrator(config: AwsOrchestratorConfig): ContainerO
     }
   }
 
+  /**
+   * How an ended image build exited (MOTIR-13510). EC2 keeps no exit code, so it
+   * is read from the console: the buffered output, which EC2 posts shortly AFTER
+   * an instance ends, else the live one. So null means "not known yet" as often
+   * as "never", and a caller that needs the code asks again. A refused read is
+   * null too: it must not turn a machine that ended into one that cannot be read.
+   */
+  async function reportedExit(handle: ContainerHandle): Promise<number | null> {
+    if (!handle.reportsExitCode) return null;
+    try {
+      return (
+        imageBuildExitCode(await ec2.getConsoleOutput(handle.id)) ??
+        imageBuildExitCode(await ec2.getConsoleOutput(handle.id, { latest: true }))
+      );
+    } catch (err) {
+      console.warn('[awsOrchestrator] could not read an image build’s console', {
+        instanceId: handle.id,
+        detail: err instanceof Ec2ApiError ? err.code : 'unknown',
+      });
+      return null;
+    }
+  }
+
   /** Terminate; an id EC2 no longer knows is already gone. */
   async function terminate(id: string): Promise<void> {
     try {
@@ -946,7 +993,10 @@ export function createAwsOrchestrator(config: AwsOrchestratorConfig): ContainerO
         spec.capacity !== 'spot' ||
         spec.architecture === 'arm64'
       ) {
-        return toHandle(await zoneWalk(spec, payload, shard, start, onDemand));
+        const handle = toHandle(await zoneWalk(spec, payload, shard, start, onDemand));
+        return spec.workload === 'direct_build_image'
+          ? { ...handle, reportsExitCode: true }
+          : handle;
       }
       const types = await spotTypes();
       const spot =
@@ -964,9 +1014,11 @@ export function createAwsOrchestrator(config: AwsOrchestratorConfig): ContainerO
       // and supervision polls far more often than that — so WHY it ended is read
       // here, while it still can be (MOTIR-11728).
       const reclaim = (await reclaimed(instance)) ? { reclaimed: true } : {};
-      if (instance.state === 'terminated') return { ...gone(handle), ...reclaim };
+      if (instance.state === 'terminated') {
+        return { ...gone(handle), ...reclaim, exitCode: await reportedExit(handle) };
+      }
       return {
-        exitCode: null,
+        exitCode: terminal ? await reportedExit(handle) : null,
         ...reclaim,
         handleId: handle.id,
         exists: true,

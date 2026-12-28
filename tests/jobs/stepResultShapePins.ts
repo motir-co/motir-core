@@ -257,10 +257,13 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
   },
   // A directly built app goes online (MOTIR-13488): one try per wait while a release this
   // run did not open is in flight.
+  // MOTIR-13510 WIDENED it by `no_room` (the fleet had no slot for the image build) and kept
+  // the id: the step builds and releases, so a new id would do both again on a resumed run,
+  // and a memo written before the change holds an outcome the new union still has.
   '`direct-deploy-${attempt}`': {
     file: 'lib/jobs/definitions/directDeploy.ts',
     shape:
-      '{ outcome: "failed" | "in_progress" | "online"; reason: "image_build_failed" | "release_failed" | "release_in_progress" | "unknown" | null; state: "failed" | "going_online" | "online" }',
+      '{ outcome: "failed" | "in_progress" | "no_room" | "online"; reason: "image_build_failed" | "release_failed" | "release_in_progress" | "unknown" | null; state: "failed" | "going_online" | "online" }',
   },
   // A production config change redeploys the live release (MOTIR-10032).
   // MOTIR-12127 WIDENED it by `skipped_taken_over` (a repository whose takeover

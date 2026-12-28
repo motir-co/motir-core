@@ -729,8 +729,13 @@ describe('a hosted run boots on the account its slot chose (MOTIR-9423)', () => 
       ),
     );
 
-    const next = await fleetCeilingService.moveHostedSlotAfterRefusal(
-      { ref: 'dispatch-shared', ownerRef: 'run-intruder', organizationId: tenant.organizationId },
+    const next = await fleetCeilingService.moveSlotAfterRefusal(
+      {
+        workload: 'hosted_agent',
+        ref: 'dispatch-shared',
+        ownerRef: 'run-intruder',
+        organizationId: tenant.organizationId,
+      },
       a.id,
       'capacity_refused',
       new Set([a.id]),

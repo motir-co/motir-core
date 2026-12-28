@@ -762,8 +762,9 @@ export const hostedAgentContainerService = {
         });
         let nextId: string | null;
         try {
-          nextId = await fleetCeilingService.moveHostedSlotAfterRefusal(
+          nextId = await fleetCeilingService.moveSlotAfterRefusal(
             {
+              workload: HOSTED_AGENT_WORKLOAD,
               ref: request.dispatchId,
               ownerRef: request.runId,
               organizationId: request.organizationId,

@@ -279,6 +279,18 @@ export function poolAccountRaiseTargetVcpu(kind: FleetWorkloadKind): number {
   return POOL_ACCOUNT_RAISE_TARGET_VCPU[kind];
 }
 
+/**
+ * WHICH KIND'S POOL a workload boots on — its own, but for an app image build
+ * (MOTIR-13510), which shares the CI runner's: the same AMI, the same one-job VM
+ * with a Docker daemon, the same exposure (it runs a tenant's own build steps).
+ * So it has no accounts and no switch of its own: it follows the CI runner's
+ * switch, lands on the CI runner's accounts, and is COUNTED on them beside the CI
+ * runners — `docs/decisions/fleet-per-org-pool.md` AMENDMENT 4.
+ */
+export function fleetPoolKindOf(kind: FleetWorkloadKind): FleetWorkloadKind {
+  return kind === 'direct_build_image' ? 'ci_runner' : kind;
+}
+
 /** Reads one fleet kind's Fly↔AWS switch: true = the kind boots on its pool. */
 export type FleetKindSwitchReader = () => boolean | Promise<boolean>;
 

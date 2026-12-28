@@ -96,7 +96,10 @@ export function peakOverlap(intervals: ReadonlyArray<{ start: number; end: numbe
   return peak;
 }
 
-/** Peak CI runners on one account over the window, from boot/settle intervals. */
+/** Peak machines on one CI account over the window: CI runners from their boot/settle
+ *  intervals, and the app image builds that share the account (MOTIR-13510) from their live
+ *  slots. A slot goes when its build ends, so one that ended inside the window is not
+ *  counted here; it was by the pass of the minute before. */
 async function ciRunnerPeak(
   shardId: string,
   now: Date,
@@ -111,12 +114,25 @@ async function ciRunnerPeak(
     },
     select: { bootedAt: true, settledAt: true },
   });
-  return peakOverlap(
-    rows.map((row) => ({
+  const builds = await tx.fleetInFlightSlot.findMany({
+    where: {
+      workload: 'direct_build_image',
+      fleetShardId: shardId,
+      claimedAt: { lte: now },
+      expiresAt: { gt: now },
+    },
+    select: { claimedAt: true },
+  });
+  return peakOverlap([
+    ...rows.map((row) => ({
       start: Math.max(row.bootedAt!.getTime(), since.getTime()),
       end: Math.min((row.settledAt ?? now).getTime(), now.getTime()),
     })),
-  );
+    ...builds.map(({ claimedAt }) => ({
+      start: Math.max(claimedAt.getTime(), since.getTime()),
+      end: now.getTime(),
+    })),
+  ]);
 }
 
 /** Each kind's peak-in-flight reader on an account. CI is wired; each other

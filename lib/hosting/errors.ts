@@ -695,3 +695,12 @@ export class DirectBuildImageFailedError extends Error {
     this.name = 'DirectBuildImageFailedError';
   }
 }
+
+/** Nothing was built because the fleet has no room for the build right now: it is
+ *  worth asking again, which a failed build is not (MOTIR-13510). */
+export class DirectBuildImageNoRoomError extends DirectBuildImageFailedError {
+  constructor(why: string, options?: ErrorOptions) {
+    super('container', `no room on the fleet (${why})`, options);
+    this.name = 'DirectBuildImageNoRoomError';
+  }
+}

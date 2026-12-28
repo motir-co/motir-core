@@ -3,8 +3,11 @@
 // digest. Every ending tears the container down and gives its slot back, and
 // nothing the container says is taken for a push the registry does not hold.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeOrchestrator, OrchestratorApiError } from '@motir/orchestrator';
-import type { HostingTarget } from '@/generated/prisma/client';
+import {
+  fakeOrchestrator,
+  OrchestratorApiError,
+  OrchestratorNotConfiguredError,
+} from '@motir/orchestrator';
 import { db } from '@/lib/db';
 import {
   DIRECT_BUILD_EXIT,
@@ -15,9 +18,18 @@ import {
   buildAndPushImage,
   type DirectBuildImageDeps,
 } from '@/lib/hosting/directBuildImageBuilder';
-import { DirectBuildImageFailedError, type DirectBuildImageStage } from '@/lib/hosting/errors';
+import {
+  DirectBuildImageFailedError,
+  DirectBuildImageNoRoomError,
+  type DirectBuildImageStage,
+} from '@/lib/hosting/errors';
 import { getHostingDeployPort, resetHostingFakes } from '@/lib/orchestrator/hosting';
-import { makeBuiltApp, type BuiltApp } from '../buildDirectly/directDeployFixtures';
+import { fleetCeilingService } from '@/lib/services/fleetCeilingService';
+import {
+  connectBuiltApp,
+  makeBuiltApp,
+  type BuiltApp,
+} from '../buildDirectly/directDeployFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 
@@ -37,36 +49,6 @@ async function inFlight(): Promise<number> {
   return adminDb.fleetInFlightSlot.count({ where: { workload: 'direct_build_image' } });
 }
 
-async function connect(target: BuiltApp, hostingTarget: HostingTarget = 'serverless') {
-  const organizationId = (
-    await adminDb.workspace.findUniqueOrThrow({ where: { id: target.workspaceId } })
-  ).organizationId;
-  const installation = await adminDb.githubInstallation.create({
-    data: {
-      installationId: '556677',
-      workspaceId: target.workspaceId,
-      organizationId,
-      accountLogin: 'motir-projects',
-      accountType: 'Organization',
-    },
-  });
-  const githubRepo = await adminDb.githubRepo.create({
-    data: {
-      installationId: installation.id,
-      workspaceId: target.workspaceId,
-      organizationId,
-      repoId: '770001',
-      owner: 'motir-projects',
-      name: 'notes-app',
-      defaultBranch: 'main',
-    },
-  });
-  await adminDb.projectRepo.update({
-    where: { id: target.repository.id },
-    data: { githubRepoId: githubRepo.id, hostingTarget },
-  });
-}
-
 const archiveUrl = vi.fn(async (..._args: [string, string, string, string]) => ARCHIVE);
 const pushLogin = vi.fn(async () => LOGIN);
 const imageDigest = vi.fn(async (): Promise<string | null> => DIGEST);
@@ -74,7 +56,6 @@ const ensureNamespace = vi.fn();
 
 function deps(overrides: DirectBuildImageDeps = {}): DirectBuildImageDeps {
   return {
-    containers: () => fakeOrchestrator,
     hosting: () => ({
       ensurePushNamespace: (input) => {
         ensureNamespace(input);
@@ -127,7 +108,7 @@ beforeEach(async () => {
   inFlightWhileRunning = [];
   onPoll = endsWith(DIRECT_BUILD_EXIT.PUSHED);
   app = await makeBuiltApp('NOTES');
-  await connect(app);
+  await connectBuiltApp(app);
 });
 
 afterEach(() => {
@@ -249,9 +230,8 @@ describe('a call refused before a container is booted', () => {
   });
 
   it('refuses a fleet with no price for the container', async () => {
-    const unpriced = { ...fakeOrchestrator, provider: 'aws' as const };
     vi.stubEnv('FLY_FLEET_REGION', 'xx-nowhere');
-    await expectNothingAsked(build({ containers: () => unpriced }), 'container');
+    await expectNothingAsked(build(), 'container');
   });
 
   it('reports a namespace that could not be ensured', async () => {
@@ -365,8 +345,31 @@ describe('a boot that fails', () => {
     vi.stubEnv('MOTIR_FLEET_MAX_IN_FLIGHT', '0');
     const error = await failure(build());
     expect(error).toMatchObject({ stage: 'container' });
+    expect(error).toBeInstanceOf(DirectBuildImageNoRoomError);
     expect(error.detail).toContain('no room on the fleet');
     expect(fakeOrchestrator.specs).toEqual([]);
+  });
+});
+
+describe('a slot or a boot that waiting would not change', () => {
+  it('is a failed build when the organisation may not run it', async () => {
+    vi.spyOn(fleetCeilingService, 'reserve').mockResolvedValueOnce({
+      outcome: 'deferred',
+      reason: 'ai_plan_required',
+      detail: 'no plan',
+    });
+    const error = await failure(build());
+    expect(error).not.toBeInstanceOf(DirectBuildImageNoRoomError);
+    expect(error.detail).toBe('no slot on the fleet (ai_plan_required)');
+  });
+
+  it('is a failed build when the fleet is not configured, and no room when it is down', async () => {
+    const boot = vi.spyOn(fakeOrchestrator, 'provision');
+    boot.mockRejectedValueOnce(new OrchestratorNotConfiguredError('no fleet'));
+    expect(await failure(build())).not.toBeInstanceOf(DirectBuildImageNoRoomError);
+    boot.mockRejectedValueOnce(new OrchestratorApiError('fly', 503, 'down'));
+    expect(await failure(build())).toBeInstanceOf(DirectBuildImageNoRoomError);
+    expect(await inFlight()).toBe(0);
   });
 });
 

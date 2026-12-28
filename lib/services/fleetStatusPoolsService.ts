@@ -235,9 +235,19 @@ async function readInstallCounts(now: Date): Promise<InstallCounts> {
       running.set(
         kind,
         // A CI runner writes no slot: its in-flight intents on the install fleet
-        // are what admission placed there (MOTIR-11232).
+        // are what admission placed there (MOTIR-11232). An app image build follows
+        // the CI runner and does hold a slot (MOTIR-13510).
         kind === 'ci_runner'
-          ? await ciRunnerProvisioningIntentRepository.countInFlightOnInstallFleetInTx(orgIds, tx)
+          ? (await ciRunnerProvisioningIntentRepository.countInFlightOnInstallFleetInTx(
+              orgIds,
+              tx,
+            )) +
+              (await fleetInFlightSlotRepository.countLiveUnplacedForWorkload(
+                'direct_build_image',
+                orgIds,
+                now,
+                tx,
+              ))
           : await fleetInFlightSlotRepository.countLiveUnplacedForWorkload(kind, orgIds, now, tx),
       );
     }
