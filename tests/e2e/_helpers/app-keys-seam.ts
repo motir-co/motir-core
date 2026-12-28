@@ -1,5 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { AppKeyUsageRow, AppKeysControl, AppKeysJournalEntry } from '@/lib/test-app-keys-mock';
+import type {
+  AppKeyRunDebitRow,
+  AppKeyUsageRow,
+  AppKeysControl,
+  AppKeysJournalEntry,
+} from '@/lib/test-app-keys-mock';
 
 // THE SPEC'S OWN HALF of `lib/test-app-keys-mock.ts`'s two-file seam (Story
 // MOTIR-8363 · MOTIR-13214): flip the control file's refuse-the-next-mint switch
@@ -92,6 +97,50 @@ export function clearAppKeyUsageRefusal(keyId: number): void {
 export function resetAppKeyUsage(): void {
   const { usage: _usage, ...rest } = readControl();
   writeFileSync(controlPath(), JSON.stringify(rest));
+}
+
+// ── The run debit read (Story MOTIR-8367 · MOTIR-13655) ─────────────────────
+// What the gateway debited from one key over the run it is asked about. Its rows are not
+// the usage rows, so a run's figure and the key's lifetime figures are set apart.
+
+function writeRunDebit(keyId: number, change: Partial<AppKeyRunDebitRow>) {
+  const control = readControl();
+  const debits = { ...(control.debits ?? {}) };
+  debits[String(keyId)] = { debitedQuota: 0, ...debits[String(keyId)], ...change };
+  writeFileSync(controlPath(), JSON.stringify({ ...control, debits }));
+}
+
+/** Set the debit the run read answers for `keyId`, in quota units. */
+export function setAppKeyRunDebit(keyId: number, debitedQuota: number): void {
+  writeRunDebit(keyId, { debitedQuota });
+}
+
+/** Hold `keyId`'s run debit answer open: a read made from now on waits for the release. */
+export function holdAppKeyRunDebit(keyId: number): void {
+  writeRunDebit(keyId, { hold: true });
+}
+
+/** Let a held run debit answer through; it answers the figure stored now. */
+export function releaseAppKeyRunDebit(keyId: number): void {
+  writeRunDebit(keyId, { hold: false });
+}
+
+/** Make `keyId`'s run debit read fail the way the gateway's own failed read does. */
+export function refuseAppKeyRunDebit(keyId: number): void {
+  writeRunDebit(keyId, { refuse: true });
+}
+
+/** Let `keyId`'s run debit read answer its figure again. */
+export function clearAppKeyRunDebitRefusal(keyId: number): void {
+  writeRunDebit(keyId, { refuse: false });
+}
+
+/** Forget one key's run debit and switches, or every key's when none is named. */
+export function resetAppKeyRunDebit(keyId?: number): void {
+  const { debits, ...rest } = readControl();
+  const kept = { ...(keyId === undefined ? {} : debits) };
+  if (keyId !== undefined) delete kept[String(keyId)];
+  writeFileSync(controlPath(), JSON.stringify({ ...rest, debits: kept }));
 }
 
 /** Truncate the journal — call once per test, before anything the test wants to see. */

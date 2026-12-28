@@ -8,6 +8,7 @@ import {
   MOTIR_APP_KEY_MINT_SECRET_ENV_VAR,
   liftGatewayAppKeyQuota,
   mintGatewayAppKey,
+  readGatewayAppKeyRunDebit,
   readGatewayAppKeySpend,
   revokeGatewayAppKey,
   revokeGatewayAppKeysForProject,
@@ -420,6 +421,118 @@ describe('read one key’s usage', () => {
   });
 });
 
+// MOTIR-13655: the run debit read, driven per key and apart from the usage figures.
+describe('read one key’s run debit', () => {
+  const FROM = 1_700_000_000;
+  const TO = FROM + 600;
+  const bound = { from: new Date(FROM * 1000), to: new Date(TO * 1000) };
+  const debit = (keyId: number | string, query = `from=${FROM}&to=${TO}`, bearer?: string | null) =>
+    gw('GET', `${KEYS}/${keyId}/debit?${query}`, undefined, bearer);
+  const code = async (res: Response) => (await res.json()).error.code;
+
+  it('answers the debit the spec gave that key with the window echoed, and another key its own', async () => {
+    helper.setAppKeyRunDebit(41, 300_000);
+    helper.setAppKeyRunDebit(42, 0);
+    const res = await debit(41);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ keyId: 41, from: FROM, to: TO, debitedQuota: 300_000 });
+    expect(await (await debit(42)).json()).toMatchObject({ keyId: 42, debitedQuota: 0 });
+  });
+
+  it('through the real client, and is not the key’s lifetime figure', async () => {
+    helper.setAppKeyUsage(41, { usedQuota: 900, remainingQuota: 9 });
+    helper.setAppKeyRunDebit(41, 100);
+    expect(await readGatewayAppKeyRunDebit(41, bound)).toEqual({ keyId: 41, debitedQuota: 100 });
+    expect(await readGatewayAppKeySpend(41)).toMatchObject({ usedQuota: 900 });
+  });
+
+  it('refuses an undeclared key with 404, a bad id and a bad window with 400', async () => {
+    helper.setAppKeyUsage(41, { usedQuota: 900, remainingQuota: 9 });
+    const missing = await debit(41);
+    expect(missing.status).toBe(404);
+    expect(await code(missing)).toBe('app_key_not_found');
+    for (const id of ['abc', '0', '-3', '1.5']) {
+      const res = await debit(id);
+      expect(res.status, id).toBe(400);
+      expect(await code(res)).toBe('invalid_app_key_request');
+    }
+    helper.setAppKeyRunDebit(41, 1);
+    for (const query of ['', `from=${FROM}`, `from=${TO}&to=${FROM}`, `from=-1&to=${TO}`]) {
+      const res = await debit(41, query);
+      expect(res.status, query).toBe(400);
+      expect(await code(res)).toBe('invalid_app_key_request');
+    }
+  });
+
+  it('stands behind the same gate as the other app-key requests', async () => {
+    helper.setAppKeyRunDebit(41, 1);
+    expect((await debit(41, undefined, 'wrong')).status).toBe(401);
+    vi.stubEnv(MOTIR_APP_KEY_MINT_SECRET_ENV_VAR, '');
+    expect((await debit(41)).status).toBe(503);
+  });
+
+  it('the refusal answers 500 app_key_debit_not_read and clears with no restart', async () => {
+    helper.setAppKeyRunDebit(41, 5);
+    helper.refuseAppKeyRunDebit(41);
+    const res = await debit(41);
+    expect(res.status).toBe(500);
+    expect(await code(res)).toBe('app_key_debit_not_read');
+    await expect(readGatewayAppKeyRunDebit(41, bound)).rejects.toBeInstanceOf(Error);
+    helper.clearAppKeyRunDebitRefusal(41);
+    expect(await readGatewayAppKeyRunDebit(41, bound)).toMatchObject({ debitedQuota: 5 });
+  });
+
+  it('a held answer stays open until released, then answers the figure stored at that moment', async () => {
+    helper.setAppKeyRunDebit(41, 5);
+    helper.holdAppKeyRunDebit(41);
+    let settled = false;
+    const held = debit(41).then((res) => {
+      settled = true;
+      return res;
+    });
+    helper.setAppKeyRunDebit(42, 2);
+    await debit(42);
+    expect(settled).toBe(false);
+    helper.setAppKeyRunDebit(41, 8);
+    helper.releaseAppKeyRunDebit(41);
+    expect(await (await held).json()).toMatchObject({ keyId: 41, debitedQuota: 8 });
+  });
+
+  it('a held key forgotten before its release answers zero', async () => {
+    helper.holdAppKeyRunDebit(41);
+    const held = debit(41);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    helper.resetAppKeyRunDebit(41);
+    expect(await (await held).json()).toMatchObject({ keyId: 41, debitedQuota: 0 });
+  });
+
+  it('writes nothing to the ledger, journals its GET, and shadows no other request', async () => {
+    const { keyId } = await (await mint()).json();
+    helper.setAppKeyRunDebit(keyId, 1);
+    const before = readAppKeysControl();
+    helper.resetAppKeysJournal();
+    await debit(keyId);
+    expect(readAppKeysControl()).toEqual(before);
+    expect(helper.readAppKeysJournal()).toEqual([
+      { method: 'GET', path: `${KEYS}/${keyId}/debit?from=${FROM}&to=${TO}`, body: null },
+    ]);
+    expect(await (await gw('DELETE', `${KEYS}/${keyId}`)).json()).toEqual({ keyId, revoked: 1 });
+  });
+
+  it('the reset forgets one key or all, and keeps the usage figures and the ledger', async () => {
+    await mint();
+    helper.setAppKeyUsage(41, { usedQuota: 1, remainingQuota: 9 });
+    for (const key of [41, 42]) helper.setAppKeyRunDebit(key, key);
+    helper.resetAppKeyRunDebit(41);
+    expect((await debit(41)).status).toBe(404);
+    expect((await debit(42)).status).toBe(200);
+    helper.resetAppKeyRunDebit();
+    expect((await debit(42)).status).toBe(404);
+    expect(readAppKeysControl()).toMatchObject({ usage: { '41': { usedQuota: 1 } } });
+    expect(readAppKeysControl().minted).toHaveLength(1);
+  });
+});
+
 describe('revoke a project', () => {
   it('counts only that project’s live keys, repeats at 0 and leaves another project alone', async () => {
     const a1 = await (await mint('proj_a')).json();
@@ -540,6 +653,12 @@ describe('spec helper', () => {
       () => helper.releaseAppKeyUsage(1),
       () => helper.refuseAppKeyUsage(1),
       () => helper.clearAppKeyUsageRefusal(1),
+      helper.resetAppKeyRunDebit,
+      () => helper.setAppKeyRunDebit(1, 0),
+      () => helper.holdAppKeyRunDebit(1),
+      () => helper.releaseAppKeyRunDebit(1),
+      () => helper.refuseAppKeyRunDebit(1),
+      () => helper.clearAppKeyRunDebitRefusal(1),
     ]) {
       expect(call).toThrow(helper.AppKeysSeamPathUnsetError);
     }
