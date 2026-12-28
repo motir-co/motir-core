@@ -4144,6 +4144,23 @@ the repository host through the connected GitHub App; an unconnected repository,
 a card pinning no repository, or a host that does not answer produces no entry
 rather than a guess. It rides this tool only, and only without `planId`.
 
+A `duplicate-bug` entry (`kind: "duplicate-bug"`, severity
+`likely-duplicate-bug`) names a bug that says nearly the same thing as another
+not-done bug in the project (MOTIR-4468). The two are compared by MEANING — the
+cosine similarity of the embeddings of each card's title and description, the same
+vectors `search_work_items_semantic` ranks — so two people describing one defect in
+different words are still paired. It carries the other bug as `referenced` /
+`referencedStatus` and the `similarity` that matched (0.85 or more), nearest first,
+at most three per bug. The remedy is to read the named bug and, when they are one
+defect, move anything new onto the older card and cancel the other. A `done`,
+`cancelled` or archived bug never produces one, and neither does a card that is not
+a bug. Similar wording is not proof: bugs written to one template can score this
+high and be different defects. When the embedding service is not configured or does
+not answer, there is no entry, so an empty list is not evidence that the bug is new.
+It rides this tool only, on both paths: with `planId`, a bug the plan proposes is
+compared with the project's existing open bugs, but not with another bug in the
+same plan.
+
 `valid`, `blockers`, and an item's readiness are **identical** whether or not
 advisories are emitted, at EVERY severity — a card legitimately names cards it
 does not depend on (out-of-scope sections, context refs, contrast references, a

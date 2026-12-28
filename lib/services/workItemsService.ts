@@ -311,6 +311,7 @@ import type {
   WorkItemSoftBlockDto,
   WorkItemCoverageAdvisoryDto,
   WorkItemTitleCoverageAdvisoryDto,
+  WorkItemDuplicateBugAdvisoryDto,
   WorkItemProseAdvisoryDto,
   CrossLevelEdgeDto,
   InvalidEdgeDto,
@@ -334,6 +335,7 @@ import {
   type ProseAdvisorySubject,
 } from '@/lib/services/proseGraphAdvisoryService';
 import { buildPathReferenceAdvisories } from '@/lib/services/pathReferenceAdvisoryService';
+import { buildDuplicateBugAdvisories } from '@/lib/services/duplicateBugAdvisoryService';
 import { containerCoverageFinding, unnamedTitleWords } from '@/lib/workItems/containerCoverage';
 import { acceptanceCriteriaTexts } from '@/lib/workItems/proseVsGraph';
 import { sectionFindingsFor } from '@/lib/workItems/sections/validity';
@@ -9631,8 +9633,8 @@ async function computeOwnBlockerReadiness(
  * not-done members — a SEPARATE, never-blocking channel, computed by
  * `buildProseVsGraphAdvisories`. `valid` and `blockers` are byte-identical
  * whether or not advisories are emitted; nothing below reads `advisories`.
- * The container-COVERAGE (MOTIR-5362) and PATH-REFERENCE (MOTIR-5424) families
- * ride the same channel, and are validate-only.
+ * The container-COVERAGE (MOTIR-5362), PATH-REFERENCE (MOTIR-5424) and
+ * DUPLICATE-BUG (MOTIR-4468) families ride the same channel, and are validate-only.
  */
 async function computeWorkItemValidity(
   root: WorkItemDto,
@@ -9747,6 +9749,18 @@ async function computeWorkItemValidity(
     terminalForProject,
     ctx,
   );
+  // The DUPLICATE-BUG family (MOTIR-4468), off the same scanned bodies.
+  const duplicateBugs = await computeSubtreeDuplicateBugAdvisories(
+    notDone.map((member, i) => ({
+      id: member.id,
+      identifier: member.identifier,
+      kind: member.kind,
+      descriptionMd: subjects[i]?.descriptionMd ?? null,
+    })),
+    root.projectId,
+    terminalForProject,
+    ctx,
+  );
   return {
     key: root.identifier,
     // Finishable AND every cross-parent edge onto an OPEN blocker covered
@@ -9760,7 +9774,7 @@ async function computeWorkItemValidity(
     blockers,
     invalidEdges,
     crossLevelEdges,
-    advisories: [...prose, ...coverage, ...titleCoverage, ...pathReferences],
+    advisories: [...prose, ...coverage, ...titleCoverage, ...pathReferences, ...duplicateBugs],
     softBlocks,
     // MOTIR-9032 — the SAME scanned bodies, parsed against the section registry.
     // Advisory: `valid` above is computed without it.
@@ -9773,6 +9787,46 @@ async function computeWorkItemValidity(
       })),
     ),
   };
+}
+
+/**
+ * The DUPLICATE-BUG advisories (MOTIR-4468) of a validated subtree: its not-done
+ * `bug` members, each with the title the subtree walk does not carry. No read at
+ * all when the subtree holds no open bug.
+ */
+async function computeSubtreeDuplicateBugAdvisories(
+  members: ReadonlyArray<{
+    id: string;
+    identifier: string;
+    kind: string;
+    descriptionMd: string | null;
+  }>,
+  projectId: string,
+  terminalStatusKeys: ReadonlySet<string>,
+  ctx: ServiceContext,
+): Promise<WorkItemDuplicateBugAdvisoryDto[]> {
+  const bugs = members.filter((m) => m.kind === 'bug');
+  if (bugs.length === 0) return [];
+  const titles = new Map(
+    (
+      await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+        workItemRepository.findTitlesByIds(
+          bugs.map((b) => b.id),
+          ctx.workspaceId,
+          tx,
+        ),
+      )
+    ).map((r) => [r.id, r.title] as const),
+  );
+  return buildDuplicateBugAdvisories(
+    bugs.flatMap((bug) => {
+      const title = titles.get(bug.id);
+      return title === undefined ? [] : [{ ...bug, title }];
+    }),
+    projectId,
+    terminalStatusKeys,
+    ctx,
+  );
 }
 
 /**

@@ -1002,7 +1002,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // Re-pinned for MOTIR-10860, summary UNCHANGED: an `invalidEdges` row onto a DONE
     // blocker is still listed, marked `blockerDone: true`, and no longer counts
     // against `valid`; the three questions are the same.
-    descriptionFingerprint: 'c09e833ea827',
+    // Re-pinned for MOTIR-4468, summary UNCHANGED: the new `duplicate-bug` advisory
+    // family never touches the finishability verdict this line describes.
+    descriptionFingerprint: '3951973a8af9',
   },
   get_plan_code_reads: {
     // MOTIR-10122: what each planner session read, at which commit — the evidence a check of a
