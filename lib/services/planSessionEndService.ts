@@ -37,6 +37,7 @@ import {
 } from '@/lib/planChange/failureRecord';
 import type { PlanSessionFailureRecord } from '@/lib/planChange/sessionWaitingState';
 import { getJob } from '@/lib/ai/motirAiClient';
+import type { EndedPlanJob } from '@/lib/services/planJobCancelService';
 import type { AutoResumeOutcome } from '@/lib/services/planSessionResumeService';
 import { clearWithin as clearPlanningSessionGate } from '@/lib/services/planningSessionGateService';
 
@@ -78,6 +79,9 @@ export interface PlanSessionEndActor {
 export interface PlanSessionEndResult {
   ended: boolean;
   session: PlanChangeSession;
+  /** The `generating` plan a PERSON's end discarded, whose job the caller cancels once the
+   *  transaction commits (`cancelJobOfEndedPlan`, Bug MOTIR-8411). Absent otherwise. */
+  discardedPlan?: EndedPlanJob;
 }
 
 /** The reasons whose end leaves the session's cards and its `generating` plan to
@@ -193,12 +197,14 @@ export async function endSessionWithin(
   await clearPlanningSessionGate(tx, { sessionId, cause: 'session_ended' });
   if (!ownsRelease) return { ended: true, session };
 
+  let discardedPlan: EndedPlanJob | undefined;
   if (latestPlanId) {
     const plan = await planRepository.findById(latestPlanId, workspaceId, tx);
     // A person's DISCARD (MOTIR-13020) also gives up a `stopped` walk: its plan never finished
     // being written, so it is declined `discarded` like a `generating` one.
     if (plan?.status === 'generating' || (reason === 'discarded' && plan?.status === 'stopped')) {
       const byPerson = (reason === 'restarted' || reason === 'discarded') && by.endedById !== null;
+      if (byPerson && plan.status === 'generating') discardedPlan = plan;
       await planRepository.update(
         plan.id,
         {
@@ -229,7 +235,7 @@ export async function endSessionWithin(
     }
   }
   await planTargetLockService.releaseForSessionWithin(sessionId, by.actor, tx, { system: true });
-  return { ended: true, session };
+  return { ended: true, session, ...(discardedPlan ? { discardedPlan } : {}) };
 }
 
 /**
