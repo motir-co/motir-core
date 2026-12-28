@@ -25,6 +25,7 @@ import {
   isSubsumptionCheckExempt,
   leafNoCriteria,
   leafNoDescription,
+  missingSize,
   overGateSizing,
   underAuthored,
   selfBlockingDesignCriteria,
@@ -243,6 +244,11 @@ export async function buildProseVsGraphAdvisories(
   options: {
     mislabelledLinks?: boolean;
     /**
+     * Emit the MISSING-SIZE advisory (MOTIR-13666). On by default; dispatch turns
+     * it off, because the remedy is the author's and an agent cannot act on it.
+     */
+    missingSizes?: boolean;
+    /**
      * Emit the RUNNER-STOP advisories (MOTIR-10380) — the stops the runner makes
      * on a card's body that a reading of the card finds. Off by default: only
      * `validate_plan` asks for them, so no payload of `validate_work_item`, the
@@ -252,6 +258,7 @@ export async function buildProseVsGraphAdvisories(
   } = {},
 ): Promise<WorkItemProseAdvisoryDto[]> {
   const checkLinks = options.mislabelledLinks ?? true;
+  const missingSizes = options.missingSizes ?? true;
   const runnerStops = options.runnerStops ?? false;
   // Scan every body once, dropping the exempt references as we go. The LINKS
   // (MOTIR-9007) are scanned separately and keep the exempt ones: a link to the
@@ -383,6 +390,9 @@ export async function buildProseVsGraphAdvisories(
     if (sizing) advisories.push(sizing);
     const underAuthoredFound = underAuthoredAdvisory(s.subject);
     if (underAuthoredFound) advisories.push(underAuthoredFound);
+    // An under-authored card already says both numbers are absent.
+    const unsized = missingSizes && !underAuthoredFound ? missingSizeAdvisory(s.subject) : null;
+    if (unsized) advisories.push(unsized);
     if (runnerStops) {
       const leafBody = leafBodyRunnerStopAdvisory(s.subject);
       if (leafBody) advisories.push(leafBody);
@@ -624,6 +634,16 @@ function underAuthoredAdvisory(subject: ProseAdvisorySubject): WorkItemProseAdvi
     severity: 'under-authored',
     criteria: found.criteria,
   };
+}
+
+/**
+ * THE MISSING-SIZE advisory for ONE subject (MOTIR-13666) — a childless task, bug
+ * or subtask with no story points, no estimate, or neither. The counterpart of
+ * {@link sizingAdvisory}, which reads only the numbers that are present.
+ */
+function missingSizeAdvisory(subject: ProseAdvisorySubject): WorkItemProseAdvisoryDto | null {
+  const missing = missingSize(subject);
+  return missing && { kind: 'shape', item: subject.item, severity: 'missing-size', missing };
 }
 
 /**
@@ -1315,8 +1335,9 @@ export async function buildDispatchProseAdvisories(
     undefined,
     // The MISLABELLED-LINK check (MOTIR-9007) is an AUTHORING finding, reported by
     // `validate_work_item` / `validate_plan` while the body is still being written.
-    // Dispatch does not run it: its wire contract carries no such member.
-    { mislabelledLinks: false },
+    // Dispatch does not run it: its wire contract carries no such member. The
+    // MISSING-SIZE check (MOTIR-13666) is an authoring finding on the same terms.
+    { mislabelledLinks: false, missingSizes: false },
   );
   return advisories.filter(
     (a) => a.kind === 'shape' || a.kind === 'subsumption' || a.severity === 'likely-missing-edge',

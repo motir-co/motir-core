@@ -2039,6 +2039,7 @@ export type WorkItemProseShapeSeverityDto =
   | 'body-edit-above-field-move'
   | 'likely-blocker-count-mismatch'
   | 'under-authored'
+  | 'missing-size'
   | 'likely-mislabelled-link'
   | RunnerStopSeverityDto;
 
@@ -2426,6 +2427,28 @@ export interface WorkItemProseUnderAuthoredAdvisoryDto extends WorkItemProseShap
 }
 
 /**
+ * A CHILDLESS task, bug or subtask missing its `storyPoints`, its
+ * `estimateMinutes`, or both (MOTIR-13666) — the half
+ * {@link WorkItemProseSizingAdvisoryDto} cannot read, since it compares only the
+ * numbers that are present. A card can carry both: one number missing, the other
+ * over the gate.
+ *
+ * Named as a FACT like {@link WorkItemProseUnderAuthoredAdvisoryDto}, and never
+ * emitted beside it: that member already says the same numbers are absent. Not
+ * reported on a container, a card with children, or an `executor: human` card.
+ * Zero is a size.
+ *
+ * ⚠️ Never a gate, and an AUTHORING finding: `validate_work_item` and
+ * `validate_plan` report it, the dispatch surfaces do not.
+ * `docs/decisions/under-authored-shape-family.md` (the MOTIR-13666 amendment).
+ */
+export interface WorkItemProseMissingSizeAdvisoryDto extends WorkItemProseShapeAdvisoryBaseDto {
+  severity: 'missing-size';
+  /** The absent columns, story points first. Never empty. */
+  missing: ('storyPoints' | 'estimateMinutes')[];
+}
+
+/**
  * A RUNNER-STOP body advisory (MOTIR-10380): a childless, non-exempt leaf whose
  * description is null or blank (`leaf-no-description`), or whose body has no
  * enumerated acceptance criterion (`leaf-no-criteria`, with `criteria` saying
@@ -2526,6 +2549,7 @@ export type WorkItemProseShapeAdvisoryDto =
   | WorkItemProseBodyAboveFieldMoveAdvisoryDto
   | WorkItemProseBlockerCountAdvisoryDto
   | WorkItemProseUnderAuthoredAdvisoryDto
+  | WorkItemProseMissingSizeAdvisoryDto
   | WorkItemProseMislabelledLinkAdvisoryDto
   | WorkItemProseRunnerStopAdvisoryDto;
 
@@ -2892,6 +2916,13 @@ export function isUnderAuthoredAdvisory(
   a: WorkItemValidityAdvisoryDto,
 ): a is WorkItemProseUnderAuthoredAdvisoryDto {
   return a.kind === 'shape' && a.severity === 'under-authored';
+}
+
+/** Narrow an advisory to the MISSING-SIZE shape (MOTIR-13666). */
+export function isMissingSizeAdvisory(
+  a: WorkItemValidityAdvisoryDto,
+): a is WorkItemProseMissingSizeAdvisoryDto {
+  return a.kind === 'shape' && a.severity === 'missing-size';
 }
 
 /**

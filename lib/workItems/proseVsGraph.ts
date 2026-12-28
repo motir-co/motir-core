@@ -1175,7 +1175,7 @@ export interface OverGateSizing {
  *
  * A `null` on either column is unestimated, never zero: it cannot cross a
  * ceiling, and the gate's *"every leaf MUST carry a non-null estimate"* limb is
- * a different finding this check deliberately does not make.
+ * a different finding, made by {@link missingSize} (MOTIR-13666).
  */
 export function overGateSizing(card: {
   executor: string | null | undefined;
@@ -1276,6 +1276,50 @@ export function underAuthored(card: {
   return {
     criteria: parsed.headed.includes('acceptanceCriteria') ? 'no-criterion' : 'no-heading',
   };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// THE MISSING-SIZE CHECK (MOTIR-13666) — a childless leaf with no story points,
+// no estimate, or neither.
+//
+// The over-gate check compares the numbers that ARE there, and the under-authored
+// check needs the type, the executor and the criteria absent too, so a leaf with
+// good criteria and no size passed both. MOTIR-5652 was that card: seven criteria,
+// no size, and seven children once it was re-planned.
+//
+// A null check like the under-authored one, and a SEPARATE finding: that one says
+// the card is empty altogether, this one says a written card was never sized. See
+// the MOTIR-13666 amendment in `docs/decisions/under-authored-shape-family.md`.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A sizing column a card can be missing, by its own field name. */
+export type SizeField = 'storyPoints' | 'estimateMinutes';
+
+/**
+ * The sizing columns the card is missing — story points first — or `null` when it
+ * has both or is exempt. Zero is a size.
+ *
+ * Exempt: a card with CHILDREN (sized by rollup), a container KIND (epic / story),
+ * and `executor: 'human'`, whose work the gate does not size. A card with no
+ * executor yet is NOT exempt: it is an unsized leaf whoever ends up running it.
+ *
+ * The caller drops this finding on a card {@link underAuthored} already reports,
+ * which names the same two columns.
+ */
+export function missingSize(card: {
+  /** Absent means the caller does not know, and is not exempt. */
+  kind?: string | null | undefined;
+  hasChildren: boolean;
+  storyPoints: number | null | undefined;
+  estimateMinutes: number | null | undefined;
+  executor: string | null | undefined;
+}): SizeField[] | null {
+  if (card.hasChildren || card.executor === 'human') return null;
+  if (card.kind != null && !isTypeableKind(card.kind as WorkItemKindDto)) return null;
+  const missing: SizeField[] = [];
+  if (card.storyPoints == null) missing.push('storyPoints');
+  if (card.estimateMinutes == null) missing.push('estimateMinutes');
+  return missing.length > 0 ? missing : null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

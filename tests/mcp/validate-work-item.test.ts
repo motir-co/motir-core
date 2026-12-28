@@ -64,6 +64,12 @@ async function connectClient(ctx: ServiceContext): Promise<Client> {
   return client;
 }
 
+/**
+ * A size for a fixture leaf, so a case about another advisory family does not also
+ * carry `missing-size` (MOTIR-13666).
+ */
+const SIZED = { storyPoints: 3, estimateMinutes: 45 } as const;
+
 // Typed so the fixture is not UNDER-AUTHORED (MOTIR-5427): a bare leaf carries that
 // advisory, and these suites assert on the OTHER families.
 const mk = (
@@ -78,7 +84,7 @@ const mk = (
       kind,
       title,
       parentId,
-      ...(isTypeableKind(kind) ? { type: 'code' as const } : {}),
+      ...(isTypeableKind(kind) ? { type: 'code' as const, ...SIZED } : {}),
     },
     fx.ctx,
   );
@@ -496,7 +502,7 @@ const mkBody = (
       title,
       descriptionMd,
       parentId,
-      ...(isTypeableKind(kind) ? { type: 'code' as const } : {}),
+      ...(isTypeableKind(kind) ? { type: 'code' as const, ...SIZED } : {}),
     },
     fx.ctx,
   );
@@ -1164,7 +1170,15 @@ describe('workItemsService.validateWorkItem — the MISLABELLED-LINK advisory sc
     explanationMd: string,
   ) =>
     workItemsService.createWorkItem(
-      { projectId: fx.projectId, kind: 'task', type: 'code', title, descriptionMd, explanationMd },
+      {
+        projectId: fx.projectId,
+        kind: 'task',
+        type: 'code',
+        ...SIZED,
+        title,
+        descriptionMd,
+        explanationMd,
+      },
       fx.ctx,
     );
 
@@ -1291,7 +1305,15 @@ describe('workItemsService.validateWorkItem — the ORDERING advisory', () => {
     parentId?: string,
   ) =>
     workItemsService.createWorkItem(
-      { projectId: fx.projectId, kind: 'task', title, descriptionMd, parentId, ...fields },
+      {
+        projectId: fx.projectId,
+        kind: 'task',
+        ...SIZED,
+        title,
+        descriptionMd,
+        parentId,
+        ...fields,
+      },
       fx.ctx,
     );
 
@@ -1420,6 +1442,7 @@ describe('validate_work_item (MCP) — the ORDERING advisory reaches the author'
       {
         projectId: fx.projectId,
         kind: 'task',
+        ...SIZED,
         title: 'Offboarding decision',
         descriptionMd: POST_MERGE_BODY,
       },
@@ -1533,7 +1556,15 @@ describe('workItemsService.validateWorkItem — the REPO-STRADDLE advisory', () 
     parentId?: string,
   ) =>
     workItemsService.createWorkItem(
-      { projectId: fx.projectId, kind: 'task', title, descriptionMd, targetRepo, parentId },
+      {
+        projectId: fx.projectId,
+        kind: 'task',
+        ...SIZED,
+        title,
+        descriptionMd,
+        targetRepo,
+        parentId,
+      },
       fx.ctx,
     );
 
@@ -1630,6 +1661,7 @@ describe('validate_work_item (MCP) — the REPO-STRADDLE advisory reaches the au
       {
         projectId: fx.projectId,
         kind: 'task',
+        ...SIZED,
         title: 'Code-graph offboarding',
         descriptionMd: STRADDLE_BODY,
         targetRepo: 'motir-core',
@@ -1695,6 +1727,7 @@ describe('validate_work_item (MCP) — the REPO-STRADDLE advisory reaches the au
       {
         projectId: fx.projectId,
         kind: 'task',
+        ...SIZED,
         title: 'Both shape defects',
         descriptionMd: [
           '## Acceptance criteria',
@@ -1858,6 +1891,155 @@ describe('workItemsService.validateWorkItem — THE ESTIMATION GATE advisory', (
     expect(result.advisories).toMatchObject([
       { item: child.identifier, severity: 'likely-over-gate-sizing' },
     ]);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// THE MISSING-SIZE ADVISORY (MOTIR-13666) — the half the estimation gate cannot
+// read. MOTIR-5652 had seven good criteria and no size, so neither the over-gate
+// check (it compares numbers) nor the under-authored one (it needs everything
+// absent) said a word, and the re-plan made it seven children.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('validate_work_item — THE MISSING-SIZE advisory', () => {
+  const CRITERIA = '## Acceptance criteria\n\n- the thing is built and covered.';
+  const make = (
+    fx: Awaited<ReturnType<typeof makeWorkItemFixture>>,
+    title: string,
+    fields: Partial<Parameters<typeof workItemsService.createWorkItem>[0]> = {},
+  ) =>
+    workItemsService.createWorkItem(
+      {
+        projectId: fx.projectId,
+        kind: 'bug',
+        title,
+        descriptionMd: CRITERIA,
+        type: 'code',
+        executor: 'coding_agent',
+        ...fields,
+      },
+      fx.ctx,
+    );
+  const validate = (fx: Awaited<ReturnType<typeof makeWorkItemFixture>>, identifier: string) =>
+    workItemsService.validateWorkItem(fx.projectId, identifier, fx.ctx);
+
+  it('REPRODUCES MOTIR-5652: good criteria, a type, no size — and names both numbers', async () => {
+    const fx = await makeWorkItemFixture();
+    const card = await make(fx, 'Raises no gate at all');
+    expect((await validate(fx, card.identifier)).advisories).toEqual([
+      {
+        kind: 'shape',
+        item: card.identifier,
+        severity: 'missing-size',
+        missing: ['storyPoints', 'estimateMinutes'],
+      },
+    ]);
+  });
+
+  it('names only the number that is missing, and zero is a size', async () => {
+    const fx = await makeWorkItemFixture();
+    const noMinutes = await make(fx, 'Points only', { kind: 'task', storyPoints: 3 });
+    const noPoints = await make(fx, 'Minutes only', { estimateMinutes: 45 });
+    const zero = await make(fx, 'Zero', { storyPoints: 0, estimateMinutes: 0 });
+
+    expect((await validate(fx, noMinutes.identifier)).advisories).toMatchObject([
+      { severity: 'missing-size', missing: ['estimateMinutes'] },
+    ]);
+    expect((await validate(fx, noPoints.identifier)).advisories).toMatchObject([
+      { severity: 'missing-size', missing: ['storyPoints'] },
+    ]);
+    expect((await validate(fx, zero.identifier)).advisories).toEqual([]);
+  });
+
+  it('one number missing and the other over the gate is BOTH findings', async () => {
+    const fx = await makeWorkItemFixture();
+    const card = await make(fx, 'Big and half-sized', { storyPoints: 13 });
+    const { advisories } = await validate(fx, card.identifier);
+    expect(advisories).toHaveLength(2);
+    expect(advisories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          severity: 'likely-over-gate-sizing',
+          threshold: 'story_points',
+          storyPoints: 13,
+          estimateMinutes: null,
+        }),
+        expect.objectContaining({ severity: 'missing-size', missing: ['estimateMinutes'] }),
+      ]),
+    );
+  });
+
+  it('an UNDER-AUTHORED card keeps its one advisory', async () => {
+    const fx = await makeWorkItemFixture();
+    const card = await workItemsService.createWorkItem(
+      { projectId: fx.projectId, kind: 'task', title: 'Bare', descriptionMd: 'Prose only.' },
+      fx.ctx,
+    );
+    expect((await validate(fx, card.identifier)).advisories).toMatchObject([
+      { severity: 'under-authored' },
+    ]);
+  });
+
+  it('is silent on an epic, a story, a parent and a human card — and reports the unsized child', async () => {
+    const fx = await makeWorkItemFixture();
+    const container = { descriptionMd: CRITERIA, type: undefined, executor: undefined };
+    const epic = await make(fx, 'Epic', { ...container, kind: 'epic' });
+    const story = await make(fx, 'Story', { ...container, kind: 'story' });
+    const human = await make(fx, 'Flip the setting', { type: 'manual', executor: 'human' });
+    const parent = await make(fx, 'Parent bug');
+    const child = await make(fx, 'Child', { kind: 'subtask', parentId: parent.id });
+
+    for (const card of [epic, story, human]) {
+      expect((await validate(fx, card.identifier)).advisories).toEqual([]);
+    }
+    const { advisories } = await validate(fx, parent.identifier);
+    expect(advisories.filter((a) => a.kind === 'shape')).toMatchObject([
+      { item: child.identifier, severity: 'missing-size' },
+    ]);
+  });
+
+  it('`valid`, `blockers` and readiness are the same with and without it', async () => {
+    const fx = await makeWorkItemFixture();
+    const unsized = await make(fx, 'Unsized');
+    const sized = await make(fx, 'Sized', { storyPoints: 3, estimateMinutes: 45 });
+    const a = await validate(fx, unsized.identifier);
+    const b = await validate(fx, sized.identifier);
+    expect(a.advisories).toHaveLength(1);
+    expect(b.advisories).toEqual([]);
+    expect({ valid: a.valid, blockers: a.blockers }).toEqual({
+      valid: b.valid,
+      blockers: b.blockers,
+    });
+    expect(a.valid).toBe(true);
+
+    const readinessOf = async (identifier: string) =>
+      (await workItemsService.getIssueDetail(fx.projectId, identifier, fx.ctx)).readiness;
+    expect(await readinessOf(unsized.identifier)).toEqual(await readinessOf(sized.identifier));
+    expect((await readinessOf(unsized.identifier)).ready).toBe(true);
+  });
+
+  it('the MCP text names what is missing, on a card that is still VALID', async () => {
+    const fx = await makeWorkItemFixture();
+    const neither = await make(fx, 'Neither');
+    const noMinutes = await make(fx, 'Points only', { storyPoints: 3 });
+    const client = await connectClient(fx.ctx);
+    const call = async (key: string) =>
+      JSON.stringify(
+        (
+          (await client.callTool({
+            name: 'validate_work_item',
+            arguments: { key },
+          })) as CallToolResult
+        ).content,
+      );
+
+    const both = await call(neither.identifier);
+    expect(both).toContain('is VALID');
+    expect(both).toContain('NOT a blocker');
+    expect(both).toContain(`${neither.identifier} has no story points and no estimate`);
+    expect(both).not.toContain('sized OVER the estimation gate');
+    const one = await call(noMinutes.identifier);
+    expect(one).toContain(`${noMinutes.identifier} has no estimate (missing-size)`);
   });
 });
 

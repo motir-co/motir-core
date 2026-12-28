@@ -4055,8 +4055,19 @@ carries the exact `claim`, its `claimedCount` and the graph's current
 `blockerCount`; the body-edit member carries `bodyEdit` and `fieldMove`. Only two
 of the six carry `criterionIndex`, so narrow on `severity` before reading one.
 
-One more `shape` member is reported by `validate_work_item` and `validate_plan`
-only, never on the dispatch wire: **`likely-mislabelled-link`** (MOTIR-9007). A
+Two more `shape` members are reported by `validate_work_item` and `validate_plan`
+only, never on the dispatch wire.
+
+**`missing-size`** (MOTIR-13666): a childless task, bug or subtask with no
+`storyPoints`, no `estimateMinutes`, or neither. It carries `missing`, the absent
+fields by name (`["storyPoints", "estimateMinutes"]` when both are). Zero is a
+size. An epic, a story, a card with children and an `executor: human` card never
+get it, and neither does a card already reported `under-authored`, which names the
+same absent numbers. `likely-over-gate-sizing` compares only the numbers that are
+present, so a card with one missing and the other past the gate gets both. Set
+the size; like every advisory it changes neither `valid` nor readiness.
+
+**`likely-mislabelled-link`** (MOTIR-9007). A
 link `[label](motir:<id>)` in the card's description OR its explanation (both
 bodies are scanned, MOTIR-9938) whose `label` names one or more work-item keys
 (a token whose prefix is a project identifier in the workspace) none of which
@@ -5621,7 +5632,7 @@ patches — the same entries `validate_work_item { planId }` yields for that car
 `likely-self-blocking-design` (`designCriterionIndex` + `surfaceCriterionIndex`),
 `likely-repo-straddle` and `likely-ordering-violation` (`criterionIndex`),
 `likely-over-gate-sizing`, `likely-post-merge-child-under-container`,
-`under-authored`, `likely-blocker-count-mismatch` and
+`under-authored`, `missing-size`, `likely-blocker-count-mismatch` and
 `body-edit-above-field-move`. The reference and subsumption families are not
 shape and stay `validate_work_item`'s. A runner reads a two-index entry as LIFT
 and stops, so a planner disposes of each before sealing: re-word the criterion,

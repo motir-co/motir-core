@@ -61,6 +61,12 @@ beforeEach(async () => {
 });
 
 /**
+ * A size for a fixture leaf, so a case about another advisory family does not also
+ * carry `missing-size` (MOTIR-13666).
+ */
+const SIZED = { storyPoints: 3, estimateMinutes: 45 } as const;
+
+/**
  * The advisories a case is ABOUT, with the RUNNER-STOP members (MOTIR-10380) left
  * out. Those are a plan read's alone, and most fixtures here build leaves with no
  * body or no criteria, so a case asserting another family narrows to it rather than
@@ -111,7 +117,7 @@ const mk = (
       title,
       parentId,
       // Typed so a leaf is not UNDER-AUTHORED (MOTIR-5427); containers cannot carry one.
-      ...(kind === 'task' || kind === 'subtask' ? { type: 'code' as const } : {}),
+      ...(kind === 'task' || kind === 'subtask' ? { type: 'code' as const, ...SIZED } : {}),
     },
     fx.ctx,
   );
@@ -130,7 +136,7 @@ async function outsideTask(fx: WorkItemFixture, title: string, projectId = fx.pr
     fx.ctx,
   );
   const item = await workItemsService.createWorkItem(
-    { projectId, kind: 'task', type: 'code', title, parentId: elsewhere.id },
+    { projectId, kind: 'task', type: 'code', ...SIZED, title, parentId: elsewhere.id },
     fx.ctx,
   );
   return Object.assign(item, { elsewhere });
@@ -756,6 +762,7 @@ describe('planValidityService.validateProjectedPlan — the WHOLE-forest rule (M
         projectId: projectQ.id,
         kind: 'task',
         type: 'code',
+        ...SIZED,
         title: 'Cross-project blocker',
         parentId: qStory.id,
       },
@@ -1145,6 +1152,7 @@ describe('planValidityService.validateProjectedWorkItem — prose-vs-graph advis
       proposedFields: {
         title: 'New child',
         kind: 'subtask',
+        ...SIZED,
         descriptionMd: `## Acceptance criteria\n- built on ${refToken('SUB', substrate.id)}`,
       },
       parentRef: story.id,
@@ -1176,7 +1184,7 @@ describe('planValidityService.validateProjectedWorkItem — prose-vs-graph advis
     const planId = await freshPlan(fx);
     const withSibling = await addProposal(fx, planId, {
       op: 'add',
-      proposedFields: { title: 'Producer', kind: 'subtask', type: 'code' },
+      proposedFields: { title: 'Producer', kind: 'subtask', type: 'code', ...SIZED },
       parentRef: story.id,
     });
     const producerItemId = itemIdByTitle(withSibling, 'Producer');
@@ -1185,6 +1193,7 @@ describe('planValidityService.validateProjectedWorkItem — prose-vs-graph advis
       proposedFields: {
         title: 'Consumer',
         kind: 'subtask',
+        ...SIZED,
         descriptionMd: `## Acceptance criteria\n- reads what ${planRefToken('Producer', producerItemId)} writes`,
       },
       parentRef: story.id,
@@ -1214,7 +1223,7 @@ describe('planValidityService.validateProjectedWorkItem — prose-vs-graph advis
     const planId = await freshPlan(fx);
     const p = await addProposal(fx, planId, {
       op: 'add',
-      proposedFields: { title: 'Producer', kind: 'subtask', type: 'code' },
+      proposedFields: { title: 'Producer', kind: 'subtask', type: 'code', ...SIZED },
       parentRef: story.id,
     });
     const producerItemId = itemIdByTitle(p, 'Producer');
@@ -1223,6 +1232,7 @@ describe('planValidityService.validateProjectedWorkItem — prose-vs-graph advis
       proposedFields: {
         title: 'Consumer',
         kind: 'subtask',
+        ...SIZED,
         descriptionMd: `## Acceptance criteria\n- reads ${planRefToken('Producer', producerItemId)}`,
       },
       parentRef: story.id,
@@ -1284,6 +1294,7 @@ describe('planValidityService.validateProjectedWorkItem — prose-vs-graph advis
         title: 'New child',
         kind: 'subtask',
         type: 'code',
+        ...SIZED,
         descriptionMd: `Built on ${refToken('SHIPPED', shipped.id)}.`,
       },
       parentRef: story.id,
@@ -1345,6 +1356,7 @@ describe('the MISLABELLED-LINK advisory on a PROPOSED body (MOTIR-9007)', () => 
         title: 'New child',
         kind: 'subtask',
         type: 'code',
+        ...SIZED,
         descriptionMd: `Built on ${refToken(meant.identifier, opened.id)}.`,
       },
       parentRef: story.id,
@@ -1448,6 +1460,7 @@ describe('the MISLABELLED-LINK advisory on a PROPOSED body (MOTIR-9007)', () => 
         projectId: fx.projectId,
         kind: 'task',
         type: 'code',
+        ...SIZED,
         title: 'Old card',
         descriptionMd: refToken('PROD-99', opened.id),
       },
@@ -1460,6 +1473,7 @@ describe('the MISLABELLED-LINK advisory on a PROPOSED body (MOTIR-9007)', () => 
         title: 'Clean add',
         kind: 'task',
         type: 'code',
+        ...SIZED,
         descriptionMd: `Uses ${refToken(opened.identifier, opened.id)}.`,
       },
     });
@@ -2072,6 +2086,49 @@ describe('planValidityService.validateProjectedWorkItem — THE ESTIMATION GATE,
     expect(plainAdvisories(shrunk.advisories)).toEqual([]);
   });
 
+  it('reports a proposal with NO size, and goes quiet once the plan sets one (MOTIR-13666)', async () => {
+    const fx = await makeWorkItemFixture();
+    const story = await mk(fx, 'Story', 'story');
+    const child = await workItemsService.createWorkItem(
+      {
+        projectId: fx.projectId,
+        kind: 'subtask',
+        title: 'Unsized today',
+        parentId: story.id,
+        type: 'code',
+        executor: 'coding_agent',
+      },
+      fx.ctx,
+    );
+    const planId = await freshPlan(fx);
+    const p = await addProposal(fx, planId, {
+      op: 'add',
+      proposedFields: { title: 'Points only', kind: 'subtask', type: 'code', storyPoints: 3 },
+      parentRef: story.id,
+    });
+    await addProposal(fx, planId, { op: 'modify', workItemId: child.id, patch: { ...SIZED } });
+    await plansService.markPlanned(planId, fx.ctx);
+
+    const expected = [
+      {
+        kind: 'shape',
+        item: `planItem:${itemIdByTitle(p, 'Points only')}`,
+        severity: 'missing-size',
+        missing: ['estimateMinutes'],
+      },
+    ];
+    const subtree = await planValidityService.validateProjectedWorkItem(
+      planId,
+      story.identifier,
+      fx.ctx,
+    );
+    expect(subtree.valid).toBe(true);
+    expect(plainAdvisories(subtree.advisories)).toEqual(expected);
+    expect(
+      plainAdvisories(await planValidityService.projectedShapeAdvisories(planId, fx.ctx)),
+    ).toEqual(expected);
+  });
+
   it('falls through to the STORED sizing when the plan touches neither number', async () => {
     // The third arm of the sparse patch: an absent key leaves the row's own
     // number standing, so a re-titled card is still measured.
@@ -2182,6 +2239,7 @@ describe('planValidityService.validateProjectedWorkItem — THE DESIGN GATE, pro
       proposedFields: {
         title: 'Draws and builds',
         kind: 'subtask',
+        ...SIZED,
         executor: 'coding_agent',
         descriptionMd: selfBlockingBody,
       },
@@ -2224,6 +2282,7 @@ describe('planValidityService.validateProjectedWorkItem — THE DESIGN GATE, pro
       proposedFields: {
         title: 'The design amendment',
         kind: 'subtask',
+        ...SIZED,
         type: 'design',
         executor: 'coding_agent',
       },
@@ -2234,6 +2293,7 @@ describe('planValidityService.validateProjectedWorkItem — THE DESIGN GATE, pro
       proposedFields: {
         title: 'Builds what the drawing decides',
         kind: 'subtask',
+        ...SIZED,
         executor: 'coding_agent',
         descriptionMd: selfBlockingBody,
       },
@@ -2274,7 +2334,12 @@ describe('planValidityService.validateProjectedWorkItem — THE DESIGN GATE, pro
     const parentRef = `planItem:${itemIdByTitle(parent, 'Draws and builds')}`;
     await addProposal(fx, planId, {
       op: 'add',
-      proposedFields: { title: 'The design amendment', kind: 'subtask', executor: 'coding_agent' },
+      proposedFields: {
+        title: 'The design amendment',
+        kind: 'subtask',
+        ...SIZED,
+        executor: 'coding_agent',
+      },
       parentRef,
     });
     await plansService.markPlanned(planId, fx.ctx);
@@ -2990,6 +3055,7 @@ describe('planValidityService — SECTION findings parsed from the projected bod
             title: 'Prose',
             kind: 'task',
             type: 'code',
+            ...SIZED,
             descriptionMd: 'Just prose.',
           },
         },
@@ -2999,6 +3065,7 @@ describe('planValidityService — SECTION findings parsed from the projected bod
             title: 'Partial',
             kind: 'task',
             type: 'code',
+            ...SIZED,
             descriptionMd: incomplete,
           },
         },
@@ -3274,6 +3341,7 @@ describe('planValidityService — the MULTI-REPO runner stop, projected (MOTIR-1
         projectId: fx.projectId,
         kind: 'task',
         type: 'code',
+        ...SIZED,
         title: 'One repo',
         descriptionMd: TWO_REPO_BODY,
         targetRepos: ['motir-core'],
@@ -3338,6 +3406,7 @@ describe('validate_plan — the three runner-stop advisories together (MOTIR-103
         projectId: fx.projectId,
         kind: 'task',
         type: 'code',
+        ...SIZED,
         title: 'Both repos',
         descriptionMd: TWO_REPOS,
         targetRepos: ['motir-core', 'motir-ai'],
