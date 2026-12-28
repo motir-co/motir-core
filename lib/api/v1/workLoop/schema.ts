@@ -14,6 +14,7 @@ import type { ScopeClaimDto } from '@/lib/dto/scopeClaim';
 import {
   isBodyAboveFieldMoveAdvisory,
   isMislabelledLinkAdvisory,
+  isMissingSizeAdvisory,
   isPostMergeChildAdvisory,
   isBlockerCountAdvisory,
   isSelfBlockingDesignAdvisory,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/dto/workItems';
 import type {
   WorkItemProseMislabelledLinkAdvisoryDto,
+  WorkItemProseMissingSizeAdvisoryDto,
   WorkItemProsePostMergeChildAdvisoryDto,
 } from '@/lib/dto/workItems';
 import type { DispatchPromptDto } from '@/lib/dto/dispatch';
@@ -515,15 +517,21 @@ export function presentDispatchPrompt(dto: DispatchPromptDto): V1DispatchPrompt 
     // check no parent, so it never emits one here; the filter keeps the wire
     // contract unchanged (no new variant, no contract-version move) and makes the
     // mapper total over the DTO union. The MISLABELLED-LINK member (MOTIR-9007)
-    // is the same case: the dispatch builder switches that check off.
+    // and the MISSING-SIZE member (MOTIR-13666) are the same case: the dispatch
+    // builder switches both checks off.
     advisories: dto.advisories
       .filter(
         (
           advisory,
         ): advisory is Exclude<
           typeof advisory,
-          WorkItemProsePostMergeChildAdvisoryDto | WorkItemProseMislabelledLinkAdvisoryDto
-        > => !isPostMergeChildAdvisory(advisory) && !isMislabelledLinkAdvisory(advisory),
+          | WorkItemProsePostMergeChildAdvisoryDto
+          | WorkItemProseMislabelledLinkAdvisoryDto
+          | WorkItemProseMissingSizeAdvisoryDto
+        > =>
+          !isPostMergeChildAdvisory(advisory) &&
+          !isMislabelledLinkAdvisory(advisory) &&
+          !isMissingSizeAdvisory(advisory),
       )
       .map((advisory) => {
         // The RUNNER-STOP members (MOTIR-10380) first: they carry no

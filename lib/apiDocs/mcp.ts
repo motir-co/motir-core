@@ -1002,7 +1002,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // Re-pinned for MOTIR-10860, summary UNCHANGED: an `invalidEdges` row onto a DONE
     // blocker is still listed, marked `blockerDone: true`, and no longer counts
     // against `valid`; the three questions are the same.
-    descriptionFingerprint: 'c09e833ea827',
+    // Re-pinned for MOTIR-13666, summary UNCHANGED: the new `missing-size` advisory is
+    // another severity on the channel, outside the verdict.
+    descriptionFingerprint: '103c0cbdf2f0',
   },
   get_plan_code_reads: {
     // MOTIR-10122: what each planner session read, at which commit — the evidence a check of a
@@ -1068,7 +1070,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // Re-pinned for MOTIR-10860, summary UNCHANGED: an `invalidEdges` row whose
     // committed blocker is DONE is still listed, marked `blockerDone: true`, and no
     // longer counts against `valid`; the four questions are the same.
-    descriptionFingerprint: '0dec5905e6a3',
+    // Re-pinned for MOTIR-13666, summary UNCHANGED: the new `missing-size` advisory is
+    // another severity on the channel, outside the verdict.
+    descriptionFingerprint: '4d7b8a55fb81',
   },
   get_plan_status: {
     // Re-pinned for MOTIR-3064, summary UNCHANGED and deliberately so: the tool

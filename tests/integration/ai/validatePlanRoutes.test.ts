@@ -25,6 +25,12 @@ const SERVICE_SECRET = 'core-callback-secret-test';
  * any fixture leaf with no body or no criteria, and these cases assert the route's
  * pass-through of the other families; the runner stops have their own cases.
  */
+/**
+ * A size for a fixture leaf, so a case about another advisory family does not also
+ * carry `missing-size` (MOTIR-13666).
+ */
+const SIZED = { storyPoints: 3, estimateMinutes: 45 } as const;
+
 const withoutRunnerStops = <V extends { advisories: WorkItemValidityAdvisoryDto[] }>(v: V): V => ({
   ...v,
   advisories: v.advisories.filter((a) => !isRunnerStopAdvisory(a)),
@@ -67,7 +73,7 @@ const mk = (
       title,
       parentId,
       // Typed so a leaf is not UNDER-AUTHORED (MOTIR-5427); containers cannot carry one.
-      ...(kind === 'task' || kind === 'subtask' ? { type: 'code' as const } : {}),
+      ...(kind === 'task' || kind === 'subtask' ? { type: 'code' as const, ...SIZED } : {}),
     },
     fx.ctx,
   );
@@ -477,6 +483,7 @@ describe('POST /api/internal/ai/validate-plan-forest', () => {
             title: 'New child',
             kind: 'subtask',
             type: 'code',
+            ...SIZED,
             descriptionMd: `Reads ${link('PROD-404', 'cl_no_such_card')}.`,
           },
           parentRef: story.id,
@@ -498,6 +505,7 @@ describe('POST /api/internal/ai/validate-plan-forest', () => {
             title: 'Clean child',
             kind: 'subtask',
             type: 'code',
+            ...SIZED,
             descriptionMd: `Reads ${link(opened.identifier, opened.id)}.`,
           },
           parentRef: otherStory.id,

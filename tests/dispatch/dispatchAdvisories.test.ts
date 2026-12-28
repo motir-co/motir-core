@@ -6,7 +6,8 @@ import { workItemsService } from '@/lib/services/workItemsService';
 import { sprintsService } from '@/lib/services/sprintsService';
 import { runDispatchPrompt } from '@/lib/mcp/tools/dispatchPrompt';
 import { runClaimNextReady } from '@/lib/mcp/tools/claimNextReady';
-import { isReferenceAdvisory } from '@/lib/dto/workItems';
+import { isMissingSizeAdvisory, isReferenceAdvisory } from '@/lib/dto/workItems';
+import { presentDispatchPrompt } from '@/lib/api/v1/workLoop/schema';
 import type {
   ExecutorDto,
   WorkItemProseAdvisoryDto,
@@ -233,8 +234,40 @@ describe('buildDispatchProseAdvisories — the single-card resolver', () => {
     expect(await buildDispatchProseAdvisories(card, fx.ctx)).toEqual([]);
     // …and the full-tier surface still sees it, so this is a scope, not a loss.
     const validity = await workItemsService.validateWorkItem(fx.projectId, card.identifier, fx.ctx);
-    expect(keys(validity.advisories)).toEqual([record.identifier]);
-    expect(validity.advisories[0]?.severity).toBe('advisory');
+    const references = validity.advisories.filter(isReferenceAdvisory);
+    expect(keys(references)).toEqual([record.identifier]);
+    expect(references[0]?.severity).toBe('advisory');
+  });
+
+  it('leaves MISSING-SIZE to the authoring surfaces — an agent cannot size its own card (MOTIR-13666)', async () => {
+    const fx = await makeWorkItemFixture();
+    const card = await workItemsService.createWorkItem(
+      {
+        projectId: fx.projectId,
+        kind: 'bug',
+        title: 'Good criteria, no size',
+        descriptionMd: '## Acceptance criteria\n\n- built and covered.',
+        type: 'code',
+        executor: 'coding_agent',
+      },
+      fx.ctx,
+    );
+    const validity = await workItemsService.validateWorkItem(fx.projectId, card.identifier, fx.ctx);
+    expect(validity.advisories).toMatchObject([{ severity: 'missing-size' }]);
+
+    const dto = await dispatchPromptService.getDispatchPrompt(
+      fx.projectId,
+      card.identifier,
+      fx.ctx,
+    );
+    expect(dto.advisories).toEqual([]);
+    // The v1 mapper is total over the union: a stray one is dropped, not published.
+    expect(
+      presentDispatchPrompt({
+        ...dto,
+        advisories: validity.advisories.filter(isMissingSizeAdvisory),
+      }).advisories,
+    ).toEqual([]);
   });
 
   it('reports EVERY unedged reference an AC names, deterministically ordered', async () => {
