@@ -18,8 +18,8 @@ import { BuildStoppedStates, stoppedStateOf } from './BuildStoppedStates';
 import { useGenerationProgress, useServerPoll } from './useGenerationProgress';
 
 // THE BUILD PAGE'S VIEW (Story MOTIR-8364 · MOTIR-13277; the preview and the deploy are
-// MOTIR-13489's, design/build-directly § 19). It shows ONE JOB and the project's newest
-// deploy: every stage comes from the reading the server rendered or the poll fetched, and
+// MOTIR-13489's, design/build-directly § 19). It shows ONE JOB and that build's
+// own deploy: every stage comes from the reading the server rendered or the poll fetched, and
 // every deploy state from the server render, never from this browser's memory.
 //
 // ⚠️ THE JOB'S POLL ENDS WHEN THE JOB DOES. From there the page reads its own server render
@@ -43,7 +43,7 @@ export interface BuildProgressViewProps {
   initialChangeRun: ChangeRunReadingDto | null;
   /** The idea the app was built from, in the person's words. */
   idea: string | null;
-  /** The project's newest deploy; null when it has none. */
+  /** The first build's own deploy; null when it has none. */
   deploy: BuildDeploy | null;
   /** The version of the app that is running now; null when none is. */
   running: RunningApp | null;
@@ -114,7 +114,7 @@ export function BuildProgressView({
           <BuildDeployNotice
             deploy={deploy}
             previousVersionRuns={live !== null && !appExpired}
-            appExpired={appExpired}
+            retryable={!appExpired && !deploy?.later}
             canDeploy={canDeploy}
             onMoved={() => headingRef.current?.focus()}
           />

@@ -248,12 +248,53 @@ describe('the reads', () => {
     const change = await request(a, 'change');
     await adminDb.directDeploy.update({ where: { id: change.id }, data: { state: 'failed' } });
 
-    expect(await read(a)).toMatchObject({ id: first.id, commitSha: 'first', state: 'online' });
+    expect(await read(a)).toMatchObject({
+      deploy: { id: first.id, commitSha: 'first', state: 'online' },
+    });
     // The newest deploy is the change's, which the first-build read never answers.
     expect(
       await directBuildDeployService.getProjectDeploy(a.projectId, { workspaceId: a.workspaceId }),
     ).toMatchObject({ id: change.id });
     expect(await read(a, b)).toBeNull();
+  });
+
+  it('says what came after the first build’s deploy: nothing, one not online, one online', async () => {
+    const job = await adminDb.generationJob.create({
+      data: {
+        workspaceId: a.workspaceId,
+        projectId: a.projectId,
+        projectRepositoryId: a.repository.id,
+        hostingUseCase: 'mvp',
+        reportTokenHash: 'hash',
+        status: 'succeeded',
+        commitSha: 'c1',
+      },
+    });
+    await adminDb.buildRecord.update({
+      where: { id: a.buildRecordId },
+      data: { generationJobId: job.id },
+    });
+    const later = async () =>
+      (await directBuildDeployService.getFirstBuildDeploy(a.projectId, a))?.later;
+    /** Ask for a commit's deploy, `minute` minutes on, already in `state`. */
+    const ask = async (commit: string, minute: number, state: DirectDeployState) => {
+      const { id } = await request(a, commit);
+      const createdAt = new Date(Date.UTC(2026, 0, 1, 0, minute));
+      await adminDb.directDeploy.update({ where: { id }, data: { state, createdAt } });
+      return id;
+    };
+    await ask('c1', 0, 'failed');
+    // Another workspace's deploy is not this project's.
+    await request(b, 'other');
+    expect(await later()).toBeNull();
+
+    const change = await ask('change', 1, 'going_online');
+    expect(await later()).toBe('not_online');
+    await adminDb.directDeploy.update({ where: { id: change }, data: { state: 'online' } });
+    expect(await later()).toBe('online');
+    // The app stays online through a newer change that fails.
+    await ask('next', 2, 'failed');
+    expect(await later()).toBe('online');
   });
 
   it('answers one deploy by id inside its own workspace only', async () => {

@@ -28,12 +28,13 @@ async function readRunning(
 }
 
 /** The FIRST BUILD's own deploy, never a later change's: the turn that owns a change's
- *  deploy describes it, and this page's header, stages and notice keep to the build. */
+ *  deploy describes it, and this page's header, stages and notice keep to the build. What
+ *  the later ones came to is read with it, so a failure they have outlived is not shown. */
 async function readDeploy(projectId: string, scope: WorkspaceContext): Promise<BuildDeploy | null> {
-  const deploy = await directBuildDeployService.getFirstBuildDeploy(projectId, scope);
-  if (!deploy) return null;
-  const { id, state, failureReason } = deploy;
-  return { id, state, failureReason };
+  const first = await directBuildDeployService.getFirstBuildDeploy(projectId, scope);
+  if (!first) return null;
+  const { id, state, failureReason } = first.deploy;
+  return { id, state, failureReason, later: first.later };
 }
 
 /**

@@ -17,6 +17,16 @@ export interface DirectDeployDTO {
   updatedAt: Date;
 }
 
+/** What the deploys asked for after the first build's came to: one went online, or none has. */
+export type LaterDeploys = 'online' | 'not_online';
+
+/** The first build's own deploy, and what came after it. */
+export interface FirstBuildDeployDTO {
+  deploy: DirectDeployDTO;
+  /** Null while this deploy is the project's newest, which is the only one to try again. */
+  later: LaterDeploys | null;
+}
+
 /** The repository row a deploy is asked for, read by the caller from a trusted source. */
 export interface DeployRepositoryRow {
   id: string;

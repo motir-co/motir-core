@@ -3,7 +3,13 @@ import {
   DirectDeployTransitionError,
   type DirectDeployErrorCode,
 } from '@/lib/buildDirectly/errors';
-import type { DeployFailure, DeployRepositoryRow, DirectDeployDTO } from '@/lib/dto/directDeploy';
+import type {
+  DeployFailure,
+  DeployRepositoryRow,
+  DirectDeployDTO,
+  FirstBuildDeployDTO,
+  LaterDeploys,
+} from '@/lib/dto/directDeploy';
 import { toDirectDeployDTO } from '@/lib/mappers/directDeployMappers';
 import { buildRecordRepository } from '@/lib/repositories/buildRecordRepository';
 import {
@@ -58,6 +64,18 @@ async function move(
   if (!row) throw new DirectDeployTransitionError('direct_deploy_not_found');
   if (moved === 0) throw new DirectDeployTransitionError(refusal, row.state);
   return toDirectDeployDTO(row);
+}
+
+/** What the project's deploys after the first build's own came to; null when it is the newest. */
+async function readLaterDeploys(
+  projectId: string,
+  firstId: string,
+  tx: Tx,
+): Promise<LaterDeploys | null> {
+  const newest = await directDeployRepository.findLatestByProject(projectId, tx);
+  if (newest?.id === firstId) return null;
+  const online = await directDeployRepository.countOthersInState(projectId, firstId, 'online', tx);
+  return online > 0 ? 'online' : 'not_online';
 }
 
 export const directBuildDeployService = {
@@ -172,13 +190,14 @@ export const directBuildDeployService = {
   /**
    * The deploy of the FIRST BUILD's own commit: the project's build record names the job,
    * the job its commit, and the commit its deploy. Null when the first build led to none.
-   * A change has a deploy of its own commit, and this never answers it, so the build page
-   * keeps describing the first build whatever a later change's deploy is doing.
+   * A change has a deploy of its own commit, and this never answers it. It says beside the
+   * deploy what the later ones came to, because a first deploy that failed says nothing of
+   * an app a change has put online since, and only the newest deploy can be tried again.
    */
   async getFirstBuildDeploy(
     projectId: string,
     scope: { workspaceId: string },
-  ): Promise<DirectDeployDTO | null> {
+  ): Promise<FirstBuildDeployDTO | null> {
     return withWorkspaceServiceContext(scope.workspaceId, async (tx) => {
       const record = await buildRecordRepository.findByProjectId(projectId, tx);
       const job = record?.generationJobId
@@ -190,7 +209,9 @@ export const directBuildDeployService = {
         job.commitSha,
         tx,
       );
-      return row ? toDirectDeployDTO(row) : null;
+      if (!row) return null;
+      const later = await readLaterDeploys(projectId, row.id, tx);
+      return { deploy: toDirectDeployDTO(row), later };
     });
   },
 };

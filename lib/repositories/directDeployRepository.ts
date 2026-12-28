@@ -85,6 +85,18 @@ export const directDeployRepository = {
     });
   },
 
+  /** How many of a project's deploys, but this one, are in the state. */
+  async countOthersInState(
+    projectId: string,
+    exceptId: string,
+    state: DirectDeployState,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    return tx.directDeploy.count({
+      where: { repository: { projectId }, id: { not: exceptId }, state },
+    });
+  },
+
   /** The newest deploy a build's record led to; null when it led to none. */
   async findByBuildRecordId(
     buildRecordId: string,

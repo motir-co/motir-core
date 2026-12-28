@@ -710,7 +710,7 @@ describe('on the build page', () => {
         initialReading={buildReading(5, { state: 'succeeded', status: 'succeeded' })}
         initialChangeRun={initialChangeRun}
         idea="A booking page"
-        deploy={{ id: 'deploy-1', state: 'online', failureReason: null }}
+        deploy={{ id: 'deploy-1', state: 'online', failureReason: null, later: null }}
         running={{ releaseId: 'release-1', address: 'app.motir.e2e' }}
         canDeploy
         canCreateProject

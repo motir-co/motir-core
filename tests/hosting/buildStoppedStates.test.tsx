@@ -271,7 +271,7 @@ it('a finished build is not stopped by what its record says', () => {
     view({
       outcome: 'failed',
       initialReading: buildReading(5, { state: 'succeeded' }),
-      deploy: { id: 'deploy-1', state: 'online', failureReason: null },
+      deploy: { id: 'deploy-1', state: 'online', failureReason: null, later: null },
     }),
   );
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(en.apps.deploy.heading.online);
