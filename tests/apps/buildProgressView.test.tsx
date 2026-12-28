@@ -81,7 +81,7 @@ const props = (over: Partial<BuildProgressViewProps> = {}): BuildProgressViewPro
   initialReading: buildReading(0),
   initialChangeRun: null,
   idea: 'A booking page for my dog-walking business',
-  deploy: { id: 'deploy-1', state: 'online', failureReason: null },
+  deploy: { id: 'deploy-1', state: 'online', failureReason: null, later: null },
   running: { releaseId: 'release-1', address: null },
   appExpired: false,
   canDeploy: true,

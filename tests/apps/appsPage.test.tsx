@@ -83,6 +83,8 @@ const deploy = {
   failureReason: 'release_failed',
   failureDetail: 'exit 137 in acme/web',
 };
+/** The first build's deploy, with nothing after it. */
+const only = (over = {}) => ({ deploy: { ...deploy, ...over }, later: null });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -140,7 +142,7 @@ describe('the build', () => {
 
   it('opens the app of the project’s own build record', async () => {
     stubs.readJobProgress.mockResolvedValue(buildReading(5, { state: 'succeeded' }));
-    stubs.getFirstBuildDeploy.mockResolvedValue({ ...deploy, state: 'online' });
+    stubs.getFirstBuildDeploy.mockResolvedValue(only({ state: 'online' }));
     stubs.getApplication.mockResolvedValue({
       currentRelease: { id: 'release-1' },
       productionAddress: 'app.motir.e2e',
@@ -167,13 +169,28 @@ describe('the build', () => {
     [false, false],
   ])('offers Try again by the deploy permission alone: %s', async (canDeploy, offered) => {
     stubs.readJobProgress.mockResolvedValue(buildReading(5, { state: 'succeeded' }));
-    stubs.getFirstBuildDeploy.mockResolvedValue(deploy);
+    stubs.getFirstBuildDeploy.mockResolvedValue(only());
     stubs.canDeploy.mockResolvedValue(canDeploy);
     await show();
     expect(stubs.canDeploy).toHaveBeenCalledWith('workspace-1', actor);
     expect(screen.queryByRole('button', { name: en.apps.deploy.tryAgain }) !== null).toBe(offered);
     // The stored detail is never on the page.
     expect(document.body.innerHTML).not.toContain(deploy.failureDetail);
+  });
+
+  it('reads as online once a later change went online, whatever its first deploy came to', async () => {
+    stubs.readJobProgress.mockResolvedValue(buildReading(5, { state: 'succeeded' }));
+    stubs.getFirstBuildDeploy.mockResolvedValue({ deploy, later: 'online' });
+    stubs.getApplication.mockResolvedValue({
+      currentRelease: { id: 'release-2' },
+      productionAddress: 'app.motir.e2e',
+    });
+    await show();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      en.apps.deploy.heading.online,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: en.apps.deploy.tryAgain })).toBeNull();
   });
 
   it.each([true, false])('offers the ways on from a stop by that answer alone: %s', async (may) => {
@@ -188,7 +205,7 @@ describe('the build', () => {
   it('keeps an expired app’s address, where its visitors read that it has expired', async () => {
     stubs.readProjectBuild.mockResolvedValue({ ...build, expiredAt: new Date() });
     stubs.readJobProgress.mockResolvedValue(buildReading(5, { state: 'succeeded' }));
-    stubs.getFirstBuildDeploy.mockResolvedValue({ ...deploy, state: 'online' });
+    stubs.getFirstBuildDeploy.mockResolvedValue(only({ state: 'online' }));
     stubs.getApplication.mockResolvedValue({
       currentRelease: null,
       productionAddress: 'app.motir.e2e',

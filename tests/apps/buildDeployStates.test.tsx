@@ -34,7 +34,7 @@ const ADDRESS = 'dog-walks--acme.motir.site';
 const RUNNING = { releaseId: 'release-1', address: ADDRESS };
 const succeeded = buildReading(5, { state: 'succeeded', endedAt: '2026-12-23T10:05:00.000Z' });
 const deployed = (state: string, over: Partial<BuildDeploy> = {}) =>
-  ({ id: 'deploy-1', state, failureReason: null, ...over }) as BuildDeploy;
+  ({ id: 'deploy-1', state, failureReason: null, later: null, ...over }) as BuildDeploy;
 const failed = deployed('failed', { failureReason: 'release_failed' });
 
 const view = (over: Partial<BuildProgressViewProps>) => (
@@ -162,6 +162,34 @@ describe('what each deploy state shows', () => {
     expect(openApp()).toBeTruthy();
     expect(within(row()).queryByText(ADDRESS)).toBeNull();
   });
+
+  it.each(['failed', 'going_online'])(
+    'a later change is online over a first deploy that is %s: the app is ready, with no notice',
+    (state) => {
+      show({ deploy: { ...failed, ...deployed(state, { later: 'online' }) }, running: RUNNING });
+      expect(headline().textContent).toBe(copy.heading.online);
+      expect(screen.getByText(copy.ready)).toBeTruthy();
+      expect(rowMark()).toBe(marker.done);
+      expect(within(row()).getByText(ADDRESS)).toBeTruthy();
+      expect(frame()).toBeTruthy();
+      expect(openApp()).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByText(copy.previousVersion)).toBeNull();
+      expect(retry()).toBeNull();
+    },
+  );
+
+  it.each([true, false])(
+    'failed, and a later change is not online yet: the reason, with nothing to press (may deploy: %s)',
+    (canDeploy) => {
+      show({ deploy: { ...failed, later: 'not_online' }, canDeploy });
+      expect(headline().textContent).toBe(copy.heading.failed);
+      const reason = en.apps.stopped.reason.replace('{reason}', copy.reason.releaseFailed);
+      expect(within(screen.getByRole('alert')).getByText(reason)).toBeTruthy();
+      expect(retry()).toBeNull();
+      expect(screen.queryByText(copy.whoCan)).toBeNull();
+    },
+  );
 
   it('a build that was never given a deploy is not online, with no reason made up', () => {
     show({});
