@@ -20,6 +20,7 @@ import {
   assembleReviewPrompt,
   type ReviewCriteriaGroupForPrompt,
   type ReviewPullRequestForPrompt,
+  type ReviewRunRecordForPrompt,
   type ReviewVerdict,
 } from '@/lib/dispatch/reviewPromptTemplate';
 import type {
@@ -28,13 +29,17 @@ import type {
   ReviewPromptDto,
   ReviewPullRequestDto,
 } from '@/lib/dto/agentReview';
-import { splitPlanBody } from '@/lib/markdown/planBody';
+import { deliverablesOf, splitPlanBody } from '@/lib/markdown/planBody';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
 import { dispatchRunCardRepository } from '@/lib/repositories/dispatchRunCardRepository';
 import { dispatchRunEventRepository } from '@/lib/repositories/dispatchRunEventRepository';
 import { dispatchRunRepository } from '@/lib/repositories/dispatchRunRepository';
 import { reviewVerdictRecordRepository } from '@/lib/repositories/reviewVerdictRecordRepository';
+import {
+  runDiscrepancyRecordRepository,
+  type RunDiscrepancyRecordWithEntries,
+} from '@/lib/repositories/runDiscrepancyRecordRepository';
 import { reviewVerdictRecordService } from '@/lib/services/reviewVerdictRecordService';
 import { workItemDeliveryRepository } from '@/lib/repositories/workItemDeliveryRepository';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
@@ -306,7 +311,37 @@ async function criteriaTreeOf(
           ? 'done'
           : 'open',
     criteria: splitPlanBody(row.descriptionMd).acceptanceCriteria,
+    deliverables: deliverablesOf(row.descriptionMd),
   }));
+}
+
+/**
+ * What the runs recorded about each card the review covers (MOTIR-13638), in the checklist's order:
+ * the deviations from the plan, then the decisions, of every record a card holds. A skipped card is
+ * not reviewed, so its record is left out; a card with none is absent.
+ */
+function runRecordsOf(
+  groups: readonly ReviewCriteriaGroupForPrompt[],
+  rows: Awaited<ReturnType<typeof readCriteriaTree>>,
+  records: readonly RunDiscrepancyRecordWithEntries[],
+): ReviewRunRecordForPrompt[] {
+  const idOf = new Map(rows.map((row) => [row.identifier, row.id]));
+  return groups
+    .filter((group) => group.state !== 'skipped')
+    .map((group) => ({
+      key: group.key,
+      entries: records
+        .filter((record) => record.workItemId === idOf.get(group.key))
+        .flatMap((record) => record.entries)
+        .map((entry) => ({
+          kind: entry.kind === 'point' ? ('deviation' as const) : ('decision' as const),
+          planText: entry.planText,
+          outcomeText: entry.outcomeText,
+          why: entry.why,
+          alternatives: entry.alternatives,
+        })),
+    }))
+    .filter((record) => record.entries.length > 0);
 }
 
 async function hasVerdict(run: ReviewRunRef, ctx: ServiceContext): Promise<boolean> {
@@ -500,6 +535,16 @@ export const agentReviewRunService = {
     // the verdict cannot carry is not logged twice.
     const openBugs = await reviewBugFilingService.listOpenBugs(item, ctx.workspaceId);
 
+    const criteriaTree = await criteriaTreeOf(tree, projectId, ctx.workspaceId);
+    const recorded = await withWorkspaceContext(
+      { userId: ctx.userId, workspaceId: ctx.workspaceId },
+      (tx) =>
+        runDiscrepancyRecordRepository.listByWorkItems(
+          tree.map((row) => row.id),
+          tx,
+        ),
+    );
+
     const { prompt } = assembleReviewPrompt({
       key: item.identifier,
       title: item.title,
@@ -510,7 +555,8 @@ export const agentReviewRunService = {
       subjectVersion: reviewed.subjectVersion,
       pullRequests,
       conventions,
-      criteriaTree: await criteriaTreeOf(tree, projectId, ctx.workspaceId),
+      criteriaTree,
+      runRecords: runRecordsOf(criteriaTree, tree, recorded),
       openBugs,
     });
 

@@ -25,6 +25,7 @@ import { bearer, withTokenFor } from '../../fixtures/apiV1Fixtures';
 const { usersService } = await import('@/lib/services/usersService');
 const { workspacesService } = await import('@/lib/services/workspacesService');
 const { projectsService } = await import('@/lib/services/projectsService');
+const { runDiscrepancyService } = await import('@/lib/services/runDiscrepancyService');
 const { workItemsService } = await import('@/lib/services/workItemsService');
 const { githubInstallationService } = await import('@/lib/services/githubInstallationService');
 const { githubWebhookService } = await import('@/lib/services/githubWebhookService');
@@ -299,6 +300,35 @@ describe('GET …/review-prompt — the brief, for the review run’s own card o
       { projectId: s.project.id, kind: 'task', title: 'Bare child', parentId: story.id },
       s.ctx,
     );
+    const promised = await workItemsService.createWorkItem(
+      {
+        projectId: s.project.id,
+        kind: 'task',
+        title: 'Promising child',
+        parentId: story.id,
+        descriptionMd: `## Deliverables\n\n- \`GET /count\` answers \`{ count }\`.\n\n${crit('It holds.')}`,
+      },
+      s.ctx,
+    );
+    await runDiscrepancyService.recordDiscrepancy(
+      {
+        key: promised.identifier,
+        points: [
+          { planAsked: 'Read the cache.', built: 'Reads the table.', why: 'It is cleared.' },
+        ],
+        decisions: [
+          { planSaid: 'nothing', chose: 'Counts archived widgets.', why: 'It is listed.' },
+        ],
+      },
+      s.ctx,
+    );
+    await runDiscrepancyService.recordDiscrepancy(
+      {
+        key: dropped.identifier,
+        points: [{ planAsked: 'x', built: 'Never handed over.', why: 'x' }],
+      },
+      s.ctx,
+    );
     // A card of ANOTHER workspace, forced under the story behind every guard: the tree is
     // read inside the run's workspace context, so it never appears.
     const strangerUser = await usersService.createUser({
@@ -328,7 +358,7 @@ describe('GET …/review-prompt — the brief, for the review run’s own card o
     }
     await workItemsService.updateStatus(dropped.id, 'cancelled', s.ctx);
     // The story is reviewed once the cards under it are finished.
-    for (const child of [grandchild, first, second, bare]) {
+    for (const child of [grandchild, first, second, bare, promised]) {
       await workItemsService.updateStatus(child.id, 'in_progress', s.ctx);
       await workItemsService.updateStatus(child.id, 'done', s.ctx);
     }
@@ -375,6 +405,13 @@ describe('GET …/review-prompt — the brief, for the review run’s own card o
     expect(prompt).toContain('    - Second child holds.');
     expect(prompt).not.toContain('Dropped child holds.');
     expect(prompt).not.toContain('Foreign child');
+    // The promises of a card under the story, and what its run recorded (MOTIR-13638).
+    expect(prompt).toContain('    Deliverables:\n      - `GET /count` answers `{ count }`.');
+    expect(prompt).toContain('WHAT THE RUN RECORDED');
+    expect(prompt).toContain('      the run built: Reads the table.');
+    expect(prompt).toContain('      the run chose: Counts archived widgets.');
+    expect(prompt.indexOf('- DEVIATION')).toBeLessThan(prompt.indexOf('- DECISION'));
+    expect(prompt).not.toContain('Never handed over.');
     expect(prompt).toContain('    (This card names no acceptance criteria.');
     expect(prompt).toContain(`ONE verdict, for ${story.identifier} — the run target — only.`);
   });

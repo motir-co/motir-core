@@ -53,6 +53,16 @@ HOW TO REVIEW
   - Write ONE checklist row per criterion, each \`met\`, \`not met\` or \`cannot tell\`.
     A \`met\` row QUOTES its evidence: the file and line, or the test that pins it.
     A \`met\` without evidence is not allowed: write that row as \`cannot tell\`.
+  - Then write ONE more row for each RESULT or CONTRACT in Deliverables that no
+    criterion covers, on this card and on every card under it: a route with its
+    fields, answers and refusals, a name other work uses, a format, what a person
+    sees. It is judged exactly like a criterion, with the same three statuses.
+  - A FILE LIST gets no row. An older card may list files, tests or helpers in its
+    Deliverables: they said where to look. Which files changed, or did not, is never
+    a finding on its own.
+  - The APPROACH is direction, not a promise. Leaving it is no finding when the
+    results, the contracts and the criteria hold, recorded or not. A defect the route
+    the run took causes is still a finding, like any other defect.
   - A card that names no criteria is a checklist row of its own, and a finding.
   - Rank every finding blocker, major, minor or nit.
   - Class every MINOR finding by who introduced it:
@@ -222,6 +232,16 @@ HOW TO REVIEW
   - Write ONE checklist row per criterion, each \`met\`, \`not met\` or \`cannot tell\`.
     A \`met\` row QUOTES its evidence: the file and line, or the test that pins it.
     A \`met\` without evidence is not allowed: write that row as \`cannot tell\`.
+  - Then write ONE more row for each RESULT or CONTRACT in Deliverables that no
+    criterion covers, on this card and on every card under it: a route with its
+    fields, answers and refusals, a name other work uses, a format, what a person
+    sees. It is judged exactly like a criterion, with the same three statuses.
+  - A FILE LIST gets no row. An older card may list files, tests or helpers in its
+    Deliverables: they said where to look. Which files changed, or did not, is never
+    a finding on its own.
+  - The APPROACH is direction, not a promise. Leaving it is no finding when the
+    results, the contracts and the criteria hold, recorded or not. A defect the route
+    the run took causes is still a finding, like any other defect.
   - A card that names no criteria is a checklist row of its own, and a finding.
   - Rank every finding blocker, major, minor or nit.
   - Class every MINOR finding by who introduced it:
@@ -382,6 +402,16 @@ HOW TO REVIEW
   - Write ONE checklist row per criterion, each \`met\`, \`not met\` or \`cannot tell\`.
     A \`met\` row QUOTES its evidence: the file and line, or the test that pins it.
     A \`met\` without evidence is not allowed: write that row as \`cannot tell\`.
+  - Then write ONE more row for each RESULT or CONTRACT in Deliverables that no
+    criterion covers, on this card and on every card under it: a route with its
+    fields, answers and refusals, a name other work uses, a format, what a person
+    sees. It is judged exactly like a criterion, with the same three statuses.
+  - A FILE LIST gets no row. An older card may list files, tests or helpers in its
+    Deliverables: they said where to look. Which files changed, or did not, is never
+    a finding on its own.
+  - The APPROACH is direction, not a promise. Leaving it is no finding when the
+    results, the contracts and the criteria hold, recorded or not. A defect the route
+    the run took causes is still a finding, like any other defect.
   - A card that names no criteria is a checklist row of its own, and a finding.
   - Rank every finding blocker, major, minor or nit.
   - Class every MINOR finding by who introduced it:

@@ -6,6 +6,7 @@ import {
   CONVENTION_SHORTENED_LINE,
   REVIEW_BUGS_MAX,
   REVIEW_CONVENTION_MAX_CHARS,
+  REVIEW_RUN_RECORD_MAX_CHARS,
   type ReviewPromptInput,
 } from '@/lib/dispatch/reviewPromptTemplate';
 
@@ -357,5 +358,121 @@ describe('assembleReviewPrompt — the criteria checklist over the tree', () => 
       );
       expect(prompt).not.toContain('(None.)');
     });
+  });
+});
+
+// ── What a card promises, and what the run recorded (Story MOTIR-13628 · MOTIR-13638) ──
+
+describe('assembleReviewPrompt — results and contracts, the Approach, and the run’s own record', () => {
+  const flat = (text: string) => text.replace(/\s+/g, ' ');
+  const DEVIATION = {
+    kind: 'deviation' as const,
+    planText: 'Read the count from the cache.',
+    outcomeText: 'Reads it from the table.',
+    why: 'The cache is cleared on every deploy.',
+    alternatives: null,
+  };
+  const DECISION = {
+    kind: 'decision' as const,
+    planText: 'nothing',
+    outcomeText: 'Counts archived widgets too.\nThe header says so.',
+    why: 'The list shows them.',
+    alternatives: 'Leaving them out.',
+  };
+
+  it('asks for a row per result or contract no criterion covers, and none for a file list', () => {
+    const prompt = flat(assembleReviewPrompt(TWO_REPOSITORY_CARD).prompt);
+    expect(prompt).toContain(
+      'write ONE more row for each RESULT or CONTRACT in Deliverables that no criterion covers, ' +
+        'on this card and on every card under it',
+    );
+    expect(prompt).toContain(
+      'It is judged exactly like a criterion, with the same three statuses.',
+    );
+    expect(prompt).toContain('A FILE LIST gets no row.');
+    expect(prompt).toContain('Which files changed, or did not, is never a finding on its own.');
+  });
+
+  it('says leaving the Approach is no finding while the result holds, and a defect it causes is', () => {
+    const prompt = flat(assembleReviewPrompt(TWO_REPOSITORY_CARD).prompt);
+    expect(prompt).toContain(
+      'Leaving it is no finding when the results, the contracts and the criteria hold, recorded or not.',
+    );
+    expect(prompt).toContain('A defect the route the run took causes is still a finding');
+  });
+
+  it('shows the Deliverables of every card under the run target, and of no skipped one', () => {
+    const { prompt } = assembleReviewPrompt({
+      ...TWO_REPOSITORY_CARD,
+      criteriaTree: [
+        { key: 'ACME-7', title: 'Top', state: 'open', criteria: ['- a'], deliverables: ['- top'] },
+        {
+          key: 'ACME-8',
+          title: 'The API',
+          state: 'done',
+          criteria: ['- b'],
+          deliverables: ['- **The route:**', '', '  - answers `{ count }`'],
+        },
+        { key: 'ACME-9', title: 'No promise', state: 'open', criteria: ['- c'], deliverables: [] },
+        { key: 'ACME-10', title: 'Dropped', state: 'skipped', criteria: [], deliverables: ['- x'] },
+      ],
+    });
+    expect(prompt).toContain('    Its Deliverables are in THE CARD above.');
+    expect(prompt).not.toContain('- top');
+    expect(prompt).toContain(
+      '    Deliverables:\n      - **The route:**\n\n        - answers `{ count }`',
+    );
+    expect(prompt.match(/^ {4}Deliverables:$/gm)).toHaveLength(1);
+    expect(prompt).not.toContain('- x');
+  });
+
+  it('hands over the deviations and decisions the run recorded, per card, and how to read them', () => {
+    const { prompt } = assembleReviewPrompt({
+      ...TWO_REPOSITORY_CARD,
+      runRecords: [
+        { key: 'ACME-7', entries: [DEVIATION, DECISION] },
+        { key: 'ACME-8', entries: [] },
+      ],
+    });
+    expect(prompt).toContain('WHAT THE RUN RECORDED — its decisions and its deviations');
+    expect(prompt).toContain(
+      [
+        '  ACME-7',
+        '    - DEVIATION',
+        '      the plan asked: Read the count from the cache.',
+        '      the run built: Reads it from the table.',
+        '      why: The cache is cleared on every deploy.',
+        '    - DECISION',
+        '      the plan said: nothing',
+        '      the run chose: Counts archived widgets too.',
+        '        The header says so.',
+        '      why: The list shows them.',
+        '      alternatives: Leaving them out.',
+      ].join('\n'),
+    );
+    expect(prompt).not.toContain('  ACME-8');
+    expect(flat(prompt)).toContain('A deviation is not a finding by itself');
+    expect(flat(prompt)).toContain('leaves a criterion unmet, is still `not met`.');
+    expect(prompt.indexOf('WHAT THE RUN RECORDED')).toBeLessThan(prompt.indexOf('HOW TO REVIEW'));
+  });
+
+  it('a card with no record reviews exactly as before', () => {
+    const without = assembleReviewPrompt(TWO_REPOSITORY_CARD).prompt;
+    expect(without).not.toContain('WHAT THE RUN RECORDED');
+    for (const runRecords of [[], [{ key: 'ACME-7', entries: [] }]])
+      expect(assembleReviewPrompt({ ...TWO_REPOSITORY_CARD, runRecords }).prompt).toBe(without);
+  });
+
+  it('bounds the record and counts what it leaves out', () => {
+    const long = { ...DEVIATION, why: 'w'.repeat(REVIEW_RUN_RECORD_MAX_CHARS / 2) };
+    const shown = (count: number) =>
+      assembleReviewPrompt({
+        ...TWO_REPOSITORY_CARD,
+        runRecords: [{ key: 'ACME-7', entries: Array.from({ length: count }, () => long) }],
+      }).prompt;
+    expect(shown(1)).not.toContain('not shown, for length');
+    expect(shown(2)).toContain('(1 more recorded entry is not shown, for length.)');
+    expect(shown(3)).toContain('(2 more recorded entries are not shown, for length.)');
+    expect(shown(3).match(/- DEVIATION/g)).toHaveLength(1);
   });
 });

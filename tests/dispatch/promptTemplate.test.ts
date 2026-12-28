@@ -28,7 +28,7 @@ import { GET_CODING_CONVENTION_TOOL_NAME as REGISTERED_GET_CODING_CONVENTION } f
 import { GET_DESIGN_TOOL_NAME as REGISTERED_GET_DESIGN } from '@/lib/mcp/tools/getDesign';
 import { LIST_DESIGNS_TOOL_NAME as REGISTERED_LIST_DESIGNS } from '@/lib/mcp/tools/listDesigns';
 import { MOTIR_DESIGN_DIR_ENV as CLI_MOTIR_DESIGN_DIR_ENV } from '../../packages/cli/src/designFiles';
-import { splitPlanBody } from '@/lib/markdown/planBody';
+import { deliverablesOf, splitPlanBody } from '@/lib/markdown/planBody';
 import { extractContextRefs } from '@/lib/markdown/contextRefs';
 import type { WorkItemTypeDto } from '@/lib/dto/workItems';
 import { INIT_SUBJECT } from '@/lib/workItems/initCard';
@@ -154,6 +154,47 @@ describe('splitPlanBody — the plan-body section parser', () => {
     expect(extractContextRefs(md)).toEqual(['path/one.ts', 'plain ref two']);
     expect(extractContextRefs(null)).toEqual([]);
     expect(extractContextRefs('No refs here.')).toEqual([]);
+  });
+});
+
+describe('deliverablesOf — what a card promises (MOTIR-13638)', () => {
+  it('reads the section verbatim, sub-headings and nesting included, up to the next heading of its level', () => {
+    const md = [
+      'Intro.',
+      '',
+      '## Deliverables',
+      '',
+      '- **The route:** `POST /exports`',
+      '  - answers `202`',
+      '',
+      '### On the page',
+      '',
+      '- A button.',
+      '',
+      '## Approach',
+      '',
+      '- A job.',
+    ].join('\n');
+    expect(deliverablesOf(md)).toEqual([
+      '- **The route:** `POST /exports`',
+      '  - answers `202`',
+      '',
+      '### On the page',
+      '',
+      '- A button.',
+    ]);
+  });
+
+  it('is empty for a card with no section, an empty one, and a heading that only mentions it', () => {
+    for (const md of [
+      null,
+      undefined,
+      '',
+      'Prose.',
+      '## Deliverables\n\n## Approach\n\n- A job.',
+      '## Deliverables we dropped\n\n- A route.',
+    ])
+      expect(deliverablesOf(md)).toEqual([]);
   });
 });
 

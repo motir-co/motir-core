@@ -132,6 +132,19 @@ export const runDiscrepancyRecordRepository = {
     });
   },
 
+  /** Every record a set of cards hold, with entries, oldest first. */
+  async listByWorkItems(
+    workItemIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<RunDiscrepancyRecordWithEntries[]> {
+    if (workItemIds.length === 0) return [];
+    return tx.runDiscrepancyRecord.findMany({
+      where: { workItemId: { in: [...workItemIds] } },
+      include: { entries: { orderBy: ENTRY_ORDER } },
+      orderBy: [{ recordedAt: 'asc' }, { id: 'asc' }],
+    });
+  },
+
   /** Per run, how many records its legs hold and how many points and decisions in them. */
   async countsByRuns(
     dispatchRunIds: readonly string[],
