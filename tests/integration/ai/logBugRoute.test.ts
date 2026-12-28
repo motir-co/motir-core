@@ -164,6 +164,39 @@ describe('POST /api/internal/ai/log-bug — the filing, and what it records', ()
     expect(kept.folderId).toBeNull();
   });
 
+  it('the size of the fix is written at birth; absent means unsized; a bad one is refused (MOTIR-5655)', async () => {
+    const fx = await makeFixture();
+    const jobId = 'job_log_bug_size';
+    await openPlan(fx, jobId);
+
+    const sized = await file(fx, jobId, { title: 'Sized', storyPoints: 3, estimateMinutes: 45 });
+    const unsized = await file(fx, jobId, { title: 'Unsized' });
+    expect(sized.status).toBe(201);
+    expect(unsized.status).toBe(201);
+    const rowOf = async (res: Response) =>
+      adminDb.workItem.findUniqueOrThrow({
+        where: { id: ((await res.json()) as { id: string }).id },
+      });
+    const a = await rowOf(sized);
+    expect(Number(a.storyPoints)).toBe(3);
+    expect(a.estimateMinutes).toBe(45);
+    const b = await rowOf(unsized);
+    expect(b.storyPoints).toBeNull();
+    expect(b.estimateMinutes).toBeNull();
+
+    for (const bad of [
+      { storyPoints: '3' },
+      { storyPoints: -1 },
+      { estimateMinutes: 12.5 },
+      { estimateMinutes: -5 },
+    ]) {
+      const res = await file(fx, jobId, { title: 'Bad size', ...bad });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { code: string }).code).toBe('LOG_BUG_INVALID');
+    }
+    expect(await adminDb.workItem.count({ where: { title: 'Bad size' } })).toBe(0);
+  });
+
   it('files under a parent named by key, inside the token’s project', async () => {
     const fx = await makeFixture();
     const jobId = 'job_log_bug_parent';
