@@ -47,6 +47,12 @@ concurrency:
   group: release-design-system-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  # A stalled `git fetch` fails after 60 s, so `actions/checkout` retries it
+  # instead of hanging until the job's timeout (MOTIR-13692; `ci.yml` says why).
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000' # bytes per second
+  GIT_HTTP_LOW_SPEED_TIME: '60' # seconds under the limit before git aborts
+
 jobs:
   release:
     runs-on: ${{ vars.MOTIR_RUNNER || 'ubuntu-latest' }}

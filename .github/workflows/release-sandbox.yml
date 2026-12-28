@@ -45,6 +45,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # A stalled `git fetch` fails after 60 s, so `actions/checkout` retries it
+  # instead of hanging until the job's timeout (MOTIR-13692; `ci.yml` says why).
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000' # bytes per second
+  GIT_HTTP_LOW_SPEED_TIME: '60' # seconds under the limit before git aborts
   # The SAME repository `sandbox-images.yml` publishes to, and lowercase for the
   # same reason: OCI repository names are lowercase-only, so
   # `ghcr.io/Motir-Co/...` is not a reference docker will resolve at all. Two

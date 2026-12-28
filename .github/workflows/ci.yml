@@ -222,6 +222,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # git waits forever on a transfer that goes quiet: it has no low-speed abort by
+  # default. So a fetch that STALLED inside `actions/checkout` never failed, the
+  # retry built into checkout (three attempts) never ran, and the job sat silent
+  # until its `timeout-minutes` cancelled it with no test run (MOTIR-13692). These
+  # two make git give up on a transfer under 1000 bytes/s for 60 seconds, so the
+  # stall becomes a failed fetch and checkout tries again.
+  # `env` does not cross into a called workflow, so EVERY workflow file that checks
+  # out carries its own pair. `tests/ci-checkout-stall-abort.test.ts` holds that.
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000' # bytes per second
+  GIT_HTTP_LOW_SPEED_TIME: '60' # seconds under the limit before git aborts
+
 # ── Job time ceilings (MOTIR-3569, widened to every workflow by MOTIR-3768) ────
 #
 # EVERY job below that declares `runs-on` also declares `timeout-minutes`.
