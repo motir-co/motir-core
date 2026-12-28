@@ -9,9 +9,9 @@ import { gatewayAccountService } from '@/lib/services/gatewayAccountService';
 //
 // BEARER ONLY, and deliberately not a `/api/v1` operation: the token is the
 // gateway website's (client `motir-gateway`, resource `/api/gateway`), not a
-// personal access token, and it carries no permission keys — the person and
-// their org roles are the whole grant (`docs/decisions/permission-inventory.md`
-// R105).
+// personal access token, and it carries no permission keys — the person, their
+// org roles and whether they are a platform superadmin are the whole grant
+// (`docs/decisions/permission-inventory.md` R105).
 //
 //   200 { person, organizations }   never cached
 //   401 { code: unauthorized }      no usable gateway token, whatever the reason

@@ -11,8 +11,15 @@ import type { OrgMembershipWithOrgState } from '@/lib/repositories/organizationM
 // Subtask MOTIR-12642). Pure functions; the service calls them just before
 // returning.
 
-export function toGatewayPersonDTO(user: Pick<User, 'id' | 'name' | 'email'>): GatewayPersonDTO {
-  return { id: user.id, name: user.name, email: user.email };
+export function toGatewayPersonDTO(
+  user: Pick<User, 'id' | 'name' | 'email' | 'platformRole'>,
+): GatewayPersonDTO {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    platformSuperadmin: user.platformRole === 'superadmin',
+  };
 }
 
 export function toGatewayOrganizationDTO(
