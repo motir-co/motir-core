@@ -122,6 +122,7 @@ import { PROJECT_SCOPE_KEY, type PlanChangeScope } from '@/lib/planChange/scope'
 import { offerRestartStopKey } from '@/lib/planChange/offerRestart';
 import { attachmentsService } from '@/lib/services/attachmentsService';
 import { endSession, endSessionWithin } from '@/lib/services/planSessionEndService';
+import { cancelJobOfEndedPlan } from '@/lib/services/planJobCancelService';
 import { replanOfferOf, replanOfferStateOf } from '@/lib/planning/guideReplanOffer';
 import { KEEP_PLANNING_MARKER_BODY } from '@/lib/planChange/restart';
 
@@ -2852,7 +2853,7 @@ export const planChangeSessionsService = {
     const session = await requireSession(pctx, address);
     assertRestartable(session, pctx);
     const now = new Date();
-    return withWorkspaceContext(
+    const { result, discardedPlan } = await withWorkspaceContext(
       { userId: pctx.userId, workspaceId: pctx.workspaceId, projectId: pctx.projectId },
       async (tx) => {
         // The scope lock FIRST, as every start takes it: a first turn racing this
@@ -2864,11 +2865,17 @@ export const planChangeSessionsService = {
           pctx.userId,
           tx,
         );
-        await endSessionWithin(tx, session.id, pctx.workspaceId, 'restarted', {
-          endedById: pctx.userId,
-          actor: { userId: pctx.userId, workspaceId: pctx.workspaceId },
-          now,
-        });
+        const { discardedPlan } = await endSessionWithin(
+          tx,
+          session.id,
+          pctx.workspaceId,
+          'restarted',
+          {
+            endedById: pctx.userId,
+            actor: { userId: pctx.userId, workspaceId: pctx.workspaceId },
+            now,
+          },
+        );
         const open =
           (await planChangeSessionRepository.findResumableForUser(
             pctx.projectId,
@@ -2898,13 +2905,17 @@ export const planChangeSessionsService = {
             },
             tx,
           ));
-        return {
+        const result = {
           outcome: 'restarted' as const,
           endedSessionId: session.id,
           session: await toDto(next, pctx, tx),
         };
+        return { result, discardedPlan };
       },
     );
+    // The plan the restart discarded may have a job still writing it (Bug MOTIR-8411).
+    if (discardedPlan) await cancelJobOfEndedPlan(discardedPlan);
+    return result;
   },
 
   /**

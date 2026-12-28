@@ -98,8 +98,11 @@ export class PlanNotGeneratingError extends Error {
             ? 'It is in the review queue: send the same batch with `revision: true` to append to ' +
               'it where it stands. The plan stays `planned`, and the append lands on its timeline ' +
               'with the harness and model that made it.'
-            : 'Only a `generating` plan takes an ordinary append, and only a `planned` one takes a ' +
-              'revision.'),
+            : status === 'declined' || status === 'approved'
+              ? 'It has been decided, so nothing more can be written to it, as an append or as a ' +
+                'revision. Stop this planning run; what is still wanted goes in a new plan.'
+              : 'Only a `generating` plan takes an ordinary append, and only a `planned` one takes a ' +
+                'revision.'),
     );
     this.name = 'PlanNotGeneratingError';
   }

@@ -34,6 +34,7 @@ import {
 } from '@/lib/plans/revisionReason';
 
 import { planRepository, type PlanUpdateInput } from '@/lib/repositories/planRepository';
+import { cancelJobOfEndedPlan } from '@/lib/services/planJobCancelService';
 import {
   planItemRepository,
   type PlanItemCreateInput,
@@ -11319,7 +11320,7 @@ export const plansService = {
     // "who decides", not "who writes to a plan row".
     await projectAccessService.assertPermission(plan.projectId, ctx, 'ai:decide_plan');
 
-    const { row, count } = await withWorkspaceContext(
+    const { row, count, from } = await withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId, projectId: plan.projectId },
       (tx) => declineWithin(tx, planId, ctx, { viaGate: false }),
     );
@@ -11328,6 +11329,10 @@ export const plansService = {
     // (MOTIR-2787). The tree was never touched, so there is nothing else to undo.
     await releasePlanTargetLocks(plan, ctx);
     await offerKeptFarRequests(plan, ctx);
+    // A `generating` plan may have a job still writing it: tell motir-ai to stop (Bug
+    // MOTIR-8411). `from` is the status read under the lock, so a plan that closed while
+    // this call was in flight cancels nothing. Last, so a slow motir-ai delays no release above.
+    if (from === 'generating') await cancelJobOfEndedPlan(row);
     return toPlanDto(row, count);
   },
 
@@ -12152,5 +12157,5 @@ async function declineWithin(
     },
     tx,
   );
-  return { row: updated, count: n };
+  return { row: updated, count: n, from: fresh.status };
 }
