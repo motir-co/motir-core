@@ -82,6 +82,15 @@ describe('estimationService.setEstimate', () => {
     expect(updated.storyPoints).toBe(0.5);
   });
 
+  it('accepts a two-decimal value whose product with 100 is inexact (MOTIR-13691)', async () => {
+    const fx = await makeWorkItemFixture({ name: 'Inexact' });
+    const item = await createTask(fx, 'A');
+    for (const points of [1.1, 0.07, 2.01]) {
+      const updated = await estimationService.setEstimate(item.id, points, fx.ctx);
+      expect(updated.storyPoints).toBe(points);
+    }
+  });
+
   it('clears the estimate when points is null', async () => {
     const fx = await makeWorkItemFixture({ name: 'Clear' });
     const item = await createTask(fx, 'A');

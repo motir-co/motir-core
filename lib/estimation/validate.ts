@@ -37,8 +37,11 @@ export function validateStoryPoints(points: number | null): number | null {
     throw new InvalidEstimateError(`A story-point estimate must not exceed ${MAX_STORY_POINTS}.`);
   }
   // Two-decimal-place cap (the column is Decimal(6, 2)) — reject finer precision
-  // up front rather than letting Postgres silently round it.
-  if (Math.round(points * 100) !== points * 100) {
+  // up front rather than letting Postgres silently round it. Compare the value
+  // with ITSELF rounded, never `points * 100` with a whole number: the product
+  // is inexact in binary floating point (`1.1 * 100` is 110.00000000000001), so
+  // that test refuses valid two-decimal values.
+  if (Number(points.toFixed(2)) !== points) {
     throw new InvalidEstimateError('A story-point estimate allows at most two decimal places.');
   }
   return points;
