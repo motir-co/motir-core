@@ -20136,6 +20136,102 @@
       "refused": "Você não pode colocar este aplicativo no ar. Fale com um gerente do espaço de trabalho.",
       "actionFailed": "Não deu certo. Nada mudou.",
       "retry": "Repetir"
+    },
+    "change": {
+      "title": "Alterar este aplicativo",
+      "help": "Descreva uma alteração. O Motir pode fazer uma ou duas perguntas antes de escrever qualquer coisa.",
+      "opening": "O que você gostaria de alterar no aplicativo? Descreva com suas próprias palavras.",
+      "composer": {
+        "placeholder": "Descreva uma alteração ou responda ao Motir…",
+        "helper": "Nada é escrito até você confirmar.",
+        "send": "Enviar",
+        "sendBusy": "O envio fica desativado até o Motir responder."
+      },
+      "starters": {
+        "label": "Sugestões para começar",
+        "addField": "Adicionar um campo a algo que eu acompanho",
+        "addScreen": "Adicionar uma tela para algo novo",
+        "reword": "Alterar o texto de uma tela"
+      },
+      "thinking": "Pensando na sua alteração…",
+      "question": {
+        "lead": "{count, plural, one {Antes de escrever qualquer coisa, uma pergunta.} other {Antes de escrever qualquer coisa, # perguntas.}}",
+        "waiting": "Aguardando sua resposta. Nada foi escrito.",
+        "suggestedAnswer": "Respostas sugeridas"
+      },
+      "summary": {
+        "lead": "Isto é o que vou alterar:",
+        "confirm": "Confirmar e escrever",
+        "confirmHelper": "Nada é escrito até você confirmar. Você pode continuar conversando para ajustar."
+      },
+      "stage": {
+        "change_entities_schema": "Entidades e esquema",
+        "change_screens": "Telas",
+        "change_domain_logic": "Lógica de domínio e ações com IA",
+        "deploy": "Implantar em motir.site"
+      },
+      "run": {
+        "queued": "Aguardando para iniciar sua alteração",
+        "running": "Escrevendo sua alteração",
+        "stalled": "Está demorando mais que o normal. O trabalho em “{stage}” continua. O crédito continua sendo contado. Isto não falhou.",
+        "live": "Sua alteração está no ar",
+        "liveBody": "Implantada novamente em motir.site. {credits} créditos.",
+        "failedHeading": "“{stage}” não foi concluída",
+        "failedBody": "A tentativa usou {credits} créditos. O aplicativo permanece na versão anterior.",
+        "retry": "Tentar esta etapa novamente",
+        "stoppedBody": "A execução parou antes da etapa “{stage}”. {credits} créditos foram gastos. O aplicativo permanece na versão anterior.",
+        "topUp": "Recarregar crédito",
+        "liveBodyNoCredits": "Implantada novamente em motir.site.",
+        "previousVersion": "O aplicativo permanece na versão anterior.",
+        "stoppedBodyNoCredits": "A execução parou antes da etapa “{stage}”. O aplicativo permanece na versão anterior.",
+        "unreadable": "Não foi possível carregar o progresso desta alteração"
+      },
+      "refusal": {
+        "noCreditBody": "Nada foi enviado e nada falhou. Alterações precisam de crédito. Sua conversa foi mantida.",
+        "budgetBody": "O aplicativo continua funcionando. Ele não será alterado até que o orçamento seja aumentado.",
+        "runningHeading": "Uma alteração já está sendo escrita",
+        "runningBody": "Apenas uma alteração é executada por vez. Sua mensagem não foi enviada. Acompanhe a alteração em andamento ou abra o aplicativo."
+      },
+      "scope": {
+        "heading": "Esta alteração está fora do que uma alteração direta pode tocar",
+        "body": "Ela precisa de trabalho em {parts}, e uma alteração direta não pode escrever essas partes. Você pode mudar este projeto para um projeto normal nas configurações de “Tipo de projeto” e depois planejar esta alteração lá.",
+        "wayOn": "Ir para as configurações de “Tipo de projeto”"
+      },
+      "readOnly": "Você pode ler esta conversa. Membros do projeto que podem implantar podem pedir alterações.",
+      "loading": "Carregando sua conversa…",
+      "loadError": {
+        "title": "Não foi possível carregar esta conversa",
+        "body": "Nada foi alterado. Tente novamente em instantes.",
+        "retry": "Tentar novamente"
+      },
+      "actionFailed": "Não deu certo. Nada mudou.",
+      "retry": "Repetir"
+    },
+    "history": {
+      "nav": "Histórico de builds",
+      "title": "Histórico de builds",
+      "breadcrumb": "Projeto · Histórico de builds",
+      "description": "Cada build e cada alteração pedida para este aplicativo, do mais recente ao mais antigo.",
+      "backToBuild": "Voltar para Construir",
+      "empty": "Ainda não há nada aqui. Builds e alterações aparecem aqui.",
+      "emptyChanges": "Nenhuma alteração pedida ainda. Pedidos anteriores aparecem aqui.",
+      "showMore": "Mostrar mais",
+      "endOfList": "Estes são todos os builds e alterações até agora.",
+      "outcome": {
+        "buildLive": "Build no ar",
+        "changeLive": "Alteração no ar",
+        "failed": "Falhou",
+        "refused": "Recusada",
+        "stopped": "Interrompida"
+      },
+      "loading": "Carregando o histórico…",
+      "loadError": {
+        "title": "Não foi possível carregar o histórico de builds",
+        "body": "Nada foi alterado. Tente novamente em instantes.",
+        "retry": "Tentar novamente"
+      },
+      "listLabel": "Histórico de alterações",
+      "credits": "{count} créditos"
     }
   },
   "expiredApp": {

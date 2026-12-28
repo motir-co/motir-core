@@ -2,16 +2,18 @@ import { Prisma } from '@/generated/prisma/client';
 import type { GenerationStageEventDto } from '@/lib/dto/hostedGeneration';
 import { GenerationStageSequenceTakenError } from '@/lib/hosting/errors';
 import {
-  GENERATION_STAGE_TEXT,
-  assertGenerationStage,
-  assertPlainStageText,
-  type GenerationStage,
-} from '@/lib/hosting/generationStageEvents';
+  assertStageEventStage,
+  stageEventText,
+  type StageEventStage,
+} from '@/lib/hosting/changeStageEvents';
+import { assertPlainStageText } from '@/lib/hosting/generationStageEvents';
 import { toGenerationStageEventDto } from '@/lib/mappers/hostedGenerationMappers';
 import { generationStageEventRepository } from '@/lib/repositories/generationStageEventRepository';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
-// The stage events of a first-build generation job (Story MOTIR-8361 · MOTIR-13150).
+// The stage events of a generation job (Story MOTIR-8361 · MOTIR-13150): a first
+// build's, and a change's (MOTIR-13575). Both are numbered and stored the same way,
+// and every sentence comes from the one lookup, `stageEventText`.
 //
 // ⚠️ THE NEXT SEQUENCE NUMBER IS THE JOB'S HIGHEST PLUS ONE, READ INSIDE THE
 // APPEND'S TRANSACTION. The generation job is the single appender of its own
@@ -24,7 +26,7 @@ export const GENERATION_STAGE_EVENTS_DEFAULT_PAGE = 200;
 
 export interface GenerationStageEventRecorder {
   /** Store one event for `stage`. Joins `tx` when given, else opens its own workspace-bound transaction. */
-  append(stage: GenerationStage, tx?: Prisma.TransactionClient): Promise<GenerationStageEventDto>;
+  append(stage: StageEventStage, tx?: Prisma.TransactionClient): Promise<GenerationStageEventDto>;
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -34,10 +36,10 @@ function isUniqueViolation(error: unknown): boolean {
 async function appendIn(
   workspaceId: string,
   generationJobId: string,
-  stage: GenerationStage,
+  stage: StageEventStage,
   tx: Prisma.TransactionClient,
 ): Promise<GenerationStageEventDto> {
-  const text = GENERATION_STAGE_TEXT[stage];
+  const text = stageEventText(stage);
   assertPlainStageText(text);
   const sequenceNumber =
     ((await generationStageEventRepository.maxSequenceNumber(generationJobId, tx)) ?? 0) + 1;
@@ -62,7 +64,7 @@ export function createGenerationStageEventRecorder(
 ): GenerationStageEventRecorder {
   return {
     async append(stage, tx) {
-      assertGenerationStage(stage);
+      assertStageEventStage(stage);
       if (tx) return appendIn(workspaceId, generationJobId, stage, tx);
       return withWorkspaceServiceContext(workspaceId, (own) =>
         appendIn(workspaceId, generationJobId, stage, own),

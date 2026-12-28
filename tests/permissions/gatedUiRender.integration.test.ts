@@ -144,12 +144,12 @@ describe('a seeded role renders exactly what it holds', () => {
         (e) => e.href,
       ),
     );
-    // …and a build-directly project is offered the App destination alone.
+    // …and a build-directly project is offered Build and Build history alone.
     expect(
       PROJECT_NAV_ACCESS.filter((e) =>
         canOfferNavDestination(e.href, shell.held, 'build_directly'),
       ).map((e) => e.href),
-    ).toEqual(['/apps']);
+    ).toEqual(['/apps', '/apps/history']);
   });
 
   // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·

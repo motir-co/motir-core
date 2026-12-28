@@ -10,6 +10,7 @@ import {
   directDeployRepository,
   type DirectDeployWrite,
 } from '@/lib/repositories/directDeployRepository';
+import { generationJobRepository } from '@/lib/repositories/generationJobRepository';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
@@ -164,6 +165,31 @@ export const directBuildDeployService = {
   ): Promise<DirectDeployDTO | null> {
     return withWorkspaceServiceContext(scope.workspaceId, async (tx) => {
       const row = await directDeployRepository.findLatestByProject(projectId, tx);
+      return row ? toDirectDeployDTO(row) : null;
+    });
+  },
+
+  /**
+   * The deploy of the FIRST BUILD's own commit: the project's build record names the job,
+   * the job its commit, and the commit its deploy. Null when the first build led to none.
+   * A change has a deploy of its own commit, and this never answers it, so the build page
+   * keeps describing the first build whatever a later change's deploy is doing.
+   */
+  async getFirstBuildDeploy(
+    projectId: string,
+    scope: { workspaceId: string },
+  ): Promise<DirectDeployDTO | null> {
+    return withWorkspaceServiceContext(scope.workspaceId, async (tx) => {
+      const record = await buildRecordRepository.findByProjectId(projectId, tx);
+      const job = record?.generationJobId
+        ? await generationJobRepository.findById(record.generationJobId, tx)
+        : null;
+      if (!job?.commitSha) return null;
+      const row = await directDeployRepository.findByCommit(
+        job.projectRepositoryId,
+        job.commitSha,
+        tx,
+      );
       return row ? toDirectDeployDTO(row) : null;
     });
   },

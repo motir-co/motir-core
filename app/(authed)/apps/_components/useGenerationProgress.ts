@@ -20,20 +20,26 @@ export function isTerminalProgress(state: BuildProgressState): boolean {
   return TERMINAL.includes(state);
 }
 
-async function fetchProgress(jobId: string, signal: AbortSignal) {
+/** One read of a job's reading: a first build's, or a change's, as the route answers it. */
+export async function fetchJobReading<T>(jobId: string, signal: AbortSignal): Promise<T> {
   const res = await fetch(`/api/generation-jobs/${encodeURIComponent(jobId)}/progress`, {
     cache: 'no-store',
     signal,
   });
   if (!res.ok) throw new Error(`The progress read answered ${res.status}`);
-  return (await res.json()) as GenerationJobProgressDto;
+  return (await res.json()) as T;
 }
 
-/** Reads one job on the cadence until it ends or the returned stop runs. */
-function pollJob(
+/**
+ * Reads one job on the cadence until `hasEnded` says its reading is the last, or the
+ * returned stop runs. `immediate` reads once at the start, for a job with no reading yet.
+ */
+export function pollJobReading<T>(
   jobId: string,
-  onReading: (reading: GenerationJobProgressDto) => void,
+  hasEnded: (reading: T) => boolean,
+  onReading: (reading: T) => void,
   onFailure: () => void,
+  { immediate = false }: { immediate?: boolean } = {},
 ): () => void {
   let stopped = false;
   let issued = 0;
@@ -49,11 +55,11 @@ function pollJob(
     const mine = { ctrl: new AbortController(), since: Date.now() };
     out = mine;
     const current = () => !stopped && seq > applied;
-    fetchProgress(jobId, mine.ctrl.signal)
+    fetchJobReading<T>(jobId, mine.ctrl.signal)
       .then((reading) => {
         if (!current()) return;
         applied = seq;
-        if (isTerminalProgress(reading.state)) stop();
+        if (hasEnded(reading)) stop();
         onReading(reading);
       })
       .catch(() => {
@@ -70,6 +76,7 @@ function pollJob(
     clearInterval(timer);
     out?.ctrl.abort();
   };
+  if (immediate) tick();
   return stop;
 }
 
@@ -119,7 +126,12 @@ export function useGenerationProgress({
 
   useEffect(() => {
     if (jobId === null || ended) return;
-    return pollJob(jobId, setPolled, () => setFailedJobId(jobId));
+    return pollJobReading<GenerationJobProgressDto>(
+      jobId,
+      (next) => isTerminalProgress(next.state),
+      setPolled,
+      () => setFailedJobId(jobId),
+    );
   }, [jobId, ended]);
   useServerPoll(jobId === null && !ended);
 

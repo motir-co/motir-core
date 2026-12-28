@@ -328,10 +328,25 @@ describe('the project-kind axis (MOTIR-13166)', () => {
     expect(canOfferNavDestination('/items/MOTIR-1', ADMIN)).toBe(false);
   });
 
-  it('exactly the App destination is offered in a build-directly project', () => {
+  it('exactly Build and Build history are offered in a build-directly project', () => {
     const offered = PROJECT_NAV_ACCESS.filter((e) =>
       canOfferNavDestination(e.href, ADMIN, BUILD_DIRECTLY),
     ).map((e) => e.href);
-    expect(offered).toEqual(['/apps']);
+    expect(offered).toEqual(['/apps', '/apps/history']);
+  });
+
+  it('the Build history destination is browse-only and build-directly scoped, by its own entry', () => {
+    const entry = PROJECT_NAV_ACCESS.find((e) => e.href === '/apps/history')!;
+    expect(entry.requires).toBe('browse-only');
+    expect(entry.projectKinds).toEqual(['build_directly']);
+    // Placed after the family root, and matched by its exact href rather than through it.
+    expect(PROJECT_NAV_ACCESS.indexOf(entry)).toBe(
+      PROJECT_NAV_ACCESS.findIndex((e) => e.href === '/apps') + 1,
+    );
+    for (const held of [ADMIN, MEMBER, VIEWER]) {
+      expect(canOfferNavDestination('/apps/history', held, BUILD_DIRECTLY)).toBe(true);
+      expect(canOfferNavDestination('/apps/history', held)).toBe(false);
+      expect(canOfferNavDestination('/apps/history', held, 'regular')).toBe(false);
+    }
   });
 });

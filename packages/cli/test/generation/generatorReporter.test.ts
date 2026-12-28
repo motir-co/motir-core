@@ -96,4 +96,10 @@ describe('the generator reporter', () => {
       globalThis.fetch = original;
     }
   });
+
+  it('posts a change stage in the same payload shape as a first-build stage', async () => {
+    const { fetchStub, reporter } = setup(new Response('{}', { status: 200 }));
+    expect((await reporter.postStage('change_entities_schema')).ok).toBe(true);
+    expect(bodyOf(fetchStub)).toEqual({ kind: 'stage', stage: 'change_entities_schema' });
+  });
 });

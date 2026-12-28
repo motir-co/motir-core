@@ -32,3 +32,13 @@ export class GenerationManifestInvalidError extends Error {
     this.name = 'GenerationManifestInvalidError';
   }
 }
+
+/** A change reported its manifest for a repository that holds none; nothing was written. → 409 */
+export class GenerationManifestMissingError extends Error {
+  readonly code = 'generation_manifest_missing' as const;
+
+  constructor(readonly projectRepositoryId: string) {
+    super('This repository has no manifest from a first build, so a change cannot update it.');
+    this.name = 'GenerationManifestMissingError';
+  }
+}

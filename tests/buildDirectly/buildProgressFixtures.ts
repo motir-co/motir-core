@@ -3,10 +3,11 @@
 // test can place every date itself.
 import type {
   BuildRecordOutcome,
+  GenerationJobMode,
   GenerationJobStatus,
-  GenerationStage,
 } from '@/generated/prisma/client';
-import { GENERATION_STAGE_TEXT } from '@/lib/hosting/generationStageEvents';
+import { stageEventText, type StageEventStage } from '@/lib/hosting/changeStageEvents';
+import type { GenerationStage } from '@/lib/hosting/generationStageEvents';
 import { buildRecordService } from '@/lib/services/buildRecordService';
 import { createGenerationStageEventRecorder } from '@/lib/services/generationStageEventService';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
@@ -42,6 +43,9 @@ export async function seedJob(
     startedAt?: Date | null;
     endedAt?: Date | null;
     repositoryId?: string;
+    /** A change-mode job when `change`; a first-build job when left out. */
+    mode?: GenerationJobMode;
+    commitSha?: string | null;
   } = {},
 ): Promise<string> {
   const { repositoryId, ...data } = input;
@@ -61,7 +65,7 @@ export async function seedJob(
 export async function seedEvents(
   o: BuildOwner,
   jobId: string,
-  events: { stage: GenerationStage; createdAt?: Date }[],
+  events: { stage: StageEventStage; createdAt?: Date }[],
 ): Promise<void> {
   await adminDb.generationStageEvent.createMany({
     data: events.map(({ stage, createdAt }, i) => ({
@@ -69,7 +73,7 @@ export async function seedEvents(
       generationJobId: jobId,
       sequenceNumber: i + 1,
       stage,
-      text: GENERATION_STAGE_TEXT[stage],
+      text: stageEventText(stage),
       ...(createdAt ? { createdAt } : {}),
     })),
   });

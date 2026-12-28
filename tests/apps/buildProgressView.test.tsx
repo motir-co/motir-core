@@ -36,13 +36,20 @@ interface Call {
   fail: (status?: number) => Promise<void>;
 }
 let calls: Call[];
+let conversationReads: string[];
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(Date.parse(JOB_STARTED_AT) + 65_000);
   refresh.mockReset();
   calls = [];
+  conversationReads = [];
   vi.stubGlobal('fetch', (url: string, init: { signal: AbortSignal }) => {
+    // The change conversation's own read is held open: it is another surface's test.
+    if (url.startsWith('/api/apps/change')) {
+      conversationReads.push(url);
+      return new Promise(() => {});
+    }
     return new Promise((resolve, reject) => {
       const settle = (res: Partial<Response>) =>
         act(async () => {
@@ -66,14 +73,17 @@ afterEach(() => {
 });
 
 const props = (over: Partial<BuildProgressViewProps> = {}): BuildProgressViewProps => ({
+  projectId: 'project-1',
   buildRecordId: 'build-1',
   jobId: 'job-1',
   outcome: 'launched',
   failureMessage: null,
   initialReading: buildReading(0),
+  initialChangeRun: null,
   idea: 'A booking page for my dog-walking business',
   deploy: { id: 'deploy-1', state: 'online', failureReason: null },
   running: { releaseId: 'release-1', address: null },
+  appExpired: false,
   canDeploy: true,
   canCreateProject: true,
   ...over,
@@ -234,6 +244,36 @@ describe('the poll', () => {
     expect(screen.queryByText(en.apps.readError.title)).toBeNull();
     expect(headline()).toBe(copy.stage.reading_idea);
   });
+
+  it('mounts the change conversation only once the first build has succeeded', async () => {
+    const conversation = () => screen.queryByTestId('change-conversation');
+    show({ canDeploy: true });
+    expect(conversation()).toBeNull();
+    await pass(POLL_MS);
+    await calls[0]!.answer(buildReading(4));
+    // Nothing of it before the build ends: no composer, no control, no empty place.
+    expect(conversation()).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByText(en.apps.change.title)).toBeNull();
+    expect(conversationReads).toHaveLength(0);
+    await pass(POLL_MS);
+    await calls[1]!.answer(buildReading(5, { state: 'succeeded', endedAt: JOB_STARTED_AT }));
+    expect(conversation()).not.toBeNull();
+    expect(conversationReads).toEqual(['/api/apps/change?projectId=project-1']);
+    // It sits in the rail under the stages, and leaves the page its one h1.
+    const rail = document.querySelector('aside')!;
+    expect(rail.contains(conversation())).toBe(true);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
+  it.each(['failed', 'stopped_for_no_credit', 'stalled'] as const)(
+    'mounts nothing of the conversation for a build that is %s',
+    (state) => {
+      show({ initialReading: buildReading(3, { state }) });
+      expect(screen.queryByTestId('change-conversation')).toBeNull();
+      expect(conversationReads).toHaveLength(0);
+    },
+  );
 
   it.each(['succeeded', 'failed', 'stopped_for_no_credit'] as const)(
     'stops when the job is %s',

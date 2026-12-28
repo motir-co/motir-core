@@ -20,6 +20,10 @@ function noActiveProject(): Response {
 // job another project owns and a job that does not exist answer the same 404, so the
 // route never says whether an id exists elsewhere. Keyed on the job alone.
 //
+// A change-mode job answers the change run reading (`mode: 'change'`, MOTIR-13583): the
+// change's own stages, the deploy of its commit and whether the reader may retry. A
+// first-build job answers the first build's reading, unchanged.
+//
 // The browse assert is the route's own gate: the active project already answers only an
 // enterable one, and a reader who loses access between the two reads is told the same 404.
 //
@@ -41,7 +45,8 @@ export async function GET(
   }
 
   const { id } = await params;
-  const progress = await buildProgressService.readJobProgress(id, ctx.projectId, {
+  const progress = await buildProgressService.readJobRun(id, ctx.projectId, {
+    userId: ctx.userId,
     workspaceId: ctx.workspaceId,
   });
   if (!progress) {

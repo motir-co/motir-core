@@ -46,6 +46,9 @@ afterEach(() => {
 
 const view = (over: Partial<BuildProgressViewProps>) => (
   <BuildProgressView
+    appExpired={false}
+    projectId="project-1"
+    initialChangeRun={null}
     buildRecordId="build-1"
     jobId="job-1"
     outcome="launched"

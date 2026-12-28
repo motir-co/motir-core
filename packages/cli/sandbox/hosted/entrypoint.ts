@@ -64,8 +64,37 @@ export function isGeneratorLaunch(env: NodeJS.ProcessEnv): boolean {
   return Boolean(env[GENERATOR_MARKER]?.trim());
 }
 
+/**
+ * A CHANGE launch (MOTIR-13581) is a generator launch whose change text is set and not
+ * blank. It has no idea — the change text is its instruction — so it is validated
+ * against its own list. (Kept in step with `src/generation/generatorInputs.ts`.)
+ */
+export const CHANGE_MARKER = 'MOTIR_GENERATION_CHANGE_TEXT';
+export const CHANGE_LAUNCH_INPUTS = [
+  'MOTIR_GENERATION_CHANGE_TEXT',
+  'MOTIR_GENERATION_CHANGE_MANIFEST',
+  'MOTIR_GENERATION_USE_CASE',
+  'MOTIR_GENERATION_REPOSITORY',
+  'MOTIR_GENERATION_REPORT_URL',
+  'MOTIR_GENERATION_REPORT_TOKEN',
+  'MOTIR_GENERATION_REPO_TOKEN',
+  'LLM_GATEWAY_BASE_URL',
+  'LLM_GATEWAY_TOKEN',
+] as const;
+
+export function isChangeLaunch(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env[CHANGE_MARKER]?.trim());
+}
+
 /** Validate a generator launch; throws with EVERY missing input named at once. */
 export function readGeneratorLaunch(env: NodeJS.ProcessEnv): { mode: 'generate' } {
+  if (isChangeLaunch(env)) {
+    const absent = CHANGE_LAUNCH_INPUTS.filter((name) => !env[name]?.trim());
+    if (absent.length > 0) {
+      throw new Error(`missing required change input(s): ${absent.join(', ')}`);
+    }
+    return { mode: 'generate' };
+  }
   const missing = GENERATOR_INPUTS.filter((name) => !env[name]?.trim());
   if (missing.length > 0) {
     throw new Error(`missing required generator input(s): ${missing.join(', ')}`);

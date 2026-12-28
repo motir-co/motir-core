@@ -15,7 +15,8 @@ const stubs = vi.hoisted(() => ({
   refresh: vi.fn(),
   readProjectBuild: vi.fn(),
   readJobProgress: vi.fn(),
-  getProjectDeploy: vi.fn(),
+  readCurrentChangeRun: vi.fn(),
+  getFirstBuildDeploy: vi.fn(),
   getApplication: vi.fn(),
   getChoice: vi.fn(),
   canDeploy: vi.fn(),
@@ -38,7 +39,7 @@ vi.mock('@/app/(authed)/apps/_actions', () => ({
   retryDeployAction: vi.fn(),
 }));
 vi.mock('@/lib/services/directBuildDeployService', () => ({
-  directBuildDeployService: { getProjectDeploy: stubs.getProjectDeploy },
+  directBuildDeployService: { getFirstBuildDeploy: stubs.getFirstBuildDeploy },
 }));
 vi.mock('@/lib/services/hostedApplicationService', () => ({
   hostedApplicationService: { getApplicationForRepository: stubs.getApplication },
@@ -56,6 +57,7 @@ vi.mock('@/lib/services/buildProgressService', () => ({
   buildProgressService: {
     readProjectBuild: stubs.readProjectBuild,
     readJobProgress: stubs.readJobProgress,
+    readCurrentChangeRun: stubs.readCurrentChangeRun,
   },
 }));
 
@@ -69,6 +71,7 @@ const build = {
   choiceId: 'choice-1',
   repositoryId: 'repository-1',
   expiredAt: null as Date | null,
+  releaseStartedAt: null,
   generationJobId: 'job-1',
   outcome: 'launched',
   failureMessage: null,
@@ -89,7 +92,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', () => new Promise(() => {}));
   stubs.readProjectBuild.mockResolvedValue(build);
   stubs.readJobProgress.mockResolvedValue(buildReading(2));
-  stubs.getProjectDeploy.mockResolvedValue(null);
+  stubs.getFirstBuildDeploy.mockResolvedValue(null);
+  stubs.readCurrentChangeRun.mockResolvedValue(null);
   stubs.getApplication.mockResolvedValue(null);
   stubs.getChoice.mockResolvedValue({ ideaText: 'A booking page' });
   stubs.canDeploy.mockResolvedValue(true);
@@ -136,7 +140,7 @@ describe('the build', () => {
 
   it('opens the app of the project’s own build record', async () => {
     stubs.readJobProgress.mockResolvedValue(buildReading(5, { state: 'succeeded' }));
-    stubs.getProjectDeploy.mockResolvedValue({ ...deploy, state: 'online' });
+    stubs.getFirstBuildDeploy.mockResolvedValue({ ...deploy, state: 'online' });
     stubs.getApplication.mockResolvedValue({
       currentRelease: { id: 'release-1' },
       productionAddress: 'app.motir.e2e',
@@ -147,7 +151,9 @@ describe('the build', () => {
     );
     expect(screen.getAllByText('app.motir.e2e')).toHaveLength(2);
     expect(stubs.getApplication).toHaveBeenCalledWith('workspace-1', 'repository-1');
-    expect(stubs.getProjectDeploy).toHaveBeenCalledWith('project-1', actor);
+    // The FIRST BUILD's own deploy, and the app's current change for the first paint.
+    expect(stubs.getFirstBuildDeploy).toHaveBeenCalledWith('project-1', actor);
+    expect(stubs.readCurrentChangeRun).toHaveBeenCalledWith('project-1', actor);
   });
 
   it('shows the idea it was built from', async () => {
@@ -161,7 +167,7 @@ describe('the build', () => {
     [false, false],
   ])('offers Try again by the deploy permission alone: %s', async (canDeploy, offered) => {
     stubs.readJobProgress.mockResolvedValue(buildReading(5, { state: 'succeeded' }));
-    stubs.getProjectDeploy.mockResolvedValue(deploy);
+    stubs.getFirstBuildDeploy.mockResolvedValue(deploy);
     stubs.canDeploy.mockResolvedValue(canDeploy);
     await show();
     expect(stubs.canDeploy).toHaveBeenCalledWith('workspace-1', actor);
@@ -182,7 +188,7 @@ describe('the build', () => {
   it('keeps an expired app’s address, where its visitors read that it has expired', async () => {
     stubs.readProjectBuild.mockResolvedValue({ ...build, expiredAt: new Date() });
     stubs.readJobProgress.mockResolvedValue(buildReading(5, { state: 'succeeded' }));
-    stubs.getProjectDeploy.mockResolvedValue({ ...deploy, state: 'online' });
+    stubs.getFirstBuildDeploy.mockResolvedValue({ ...deploy, state: 'online' });
     stubs.getApplication.mockResolvedValue({
       currentRelease: null,
       productionAddress: 'app.motir.e2e',
@@ -204,7 +210,8 @@ describe('the build', () => {
   it.each([
     'readProjectBuild',
     'readJobProgress',
-    'getProjectDeploy',
+    'getFirstBuildDeploy',
+    'readCurrentChangeRun',
     'getApplication',
     'canDeploy',
     'canCreate',

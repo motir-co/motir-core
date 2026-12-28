@@ -20136,6 +20136,102 @@
       "refused": "Vous ne pouvez pas mettre cette application en ligne. Adressez-vous à un gestionnaire de l’espace de travail.",
       "actionFailed": "L’opération n’a pas abouti. Rien n’a changé.",
       "retry": "Réessayer"
+    },
+    "change": {
+      "title": "Modifier cette application",
+      "help": "Décrivez une modification. Motir peut poser une ou deux questions avant d’écrire quoi que ce soit.",
+      "opening": "Que souhaitez-vous modifier dans l’application ? Décrivez-le avec vos propres mots.",
+      "composer": {
+        "placeholder": "Décrivez une modification ou répondez à Motir…",
+        "helper": "Rien n’est écrit tant que vous n’avez pas confirmé.",
+        "send": "Envoyer",
+        "sendBusy": "L’envoi est désactivé jusqu’à la réponse de Motir."
+      },
+      "starters": {
+        "label": "Suggestions de départ",
+        "addField": "Ajouter un champ à un élément que je suis",
+        "addScreen": "Ajouter un écran pour quelque chose de nouveau",
+        "reword": "Modifier le texte d’un écran"
+      },
+      "thinking": "Réflexion sur votre modification…",
+      "question": {
+        "lead": "{count, plural, one {Avant d’écrire quoi que ce soit, une question.} other {Avant d’écrire quoi que ce soit, # questions.}}",
+        "waiting": "En attente de votre réponse. Rien n’a été écrit.",
+        "suggestedAnswer": "Réponses suggérées"
+      },
+      "summary": {
+        "lead": "Voici ce que je vais modifier :",
+        "confirm": "Confirmer et écrire",
+        "confirmHelper": "Rien n’est écrit tant que vous n’avez pas confirmé. Vous pouvez poursuivre la conversation pour l’ajuster."
+      },
+      "stage": {
+        "change_entities_schema": "Entités et schéma",
+        "change_screens": "Écrans",
+        "change_domain_logic": "Logique métier et actions assistées par l’IA",
+        "deploy": "Déployer sur motir.site"
+      },
+      "run": {
+        "queued": "En attente du démarrage de votre modification",
+        "running": "Écriture de votre modification",
+        "stalled": "Cela prend plus de temps que d’habitude. Le travail continue sur « {stage} ». Le crédit continue d’être compté. Ce n’est pas un échec.",
+        "live": "Votre modification est en ligne",
+        "liveBody": "Redéployée sur motir.site. {credits} crédits.",
+        "failedHeading": "« {stage} » ne s’est pas terminée",
+        "failedBody": "La tentative a utilisé {credits} crédits. L’application reste sur sa version précédente.",
+        "retry": "Réessayer cette étape",
+        "stoppedBody": "L’exécution s’est arrêtée avant l’étape « {stage} ». {credits} crédits ont été dépensés. L’application reste sur sa version précédente.",
+        "topUp": "Recharger le crédit",
+        "liveBodyNoCredits": "Redéployée sur motir.site.",
+        "previousVersion": "L’application reste sur sa version précédente.",
+        "stoppedBodyNoCredits": "L’exécution s’est arrêtée avant l’étape « {stage} ». L’application reste sur sa version précédente.",
+        "unreadable": "Impossible de charger la progression de cette modification"
+      },
+      "refusal": {
+        "noCreditBody": "Rien n’a été envoyé et rien n’a échoué. Les modifications nécessitent du crédit. Votre conversation est conservée.",
+        "budgetBody": "L’application continue de fonctionner. Elle ne sera pas modifiée tant que le budget n’aura pas été augmenté.",
+        "runningHeading": "Une modification est déjà en cours d’écriture",
+        "runningBody": "Une seule modification s’exécute à la fois. Votre message n’a pas été envoyé. Suivez la modification en cours ou ouvrez l’application."
+      },
+      "scope": {
+        "heading": "Cette modification dépasse ce qu’une modification directe peut toucher",
+        "body": "Elle nécessite un travail sur {parts}, et une modification directe ne peut pas écrire ces parties. Vous pouvez passer ce projet à un projet classique dans ses paramètres « Type de projet », puis y planifier cette modification.",
+        "wayOn": "Aller aux paramètres « Type de projet »"
+      },
+      "readOnly": "Vous pouvez lire cette conversation. Les membres du projet qui peuvent déployer peuvent demander des modifications.",
+      "loading": "Chargement de votre conversation…",
+      "loadError": {
+        "title": "Impossible de charger cette conversation",
+        "body": "Rien n’a été modifié. Réessayez dans un instant.",
+        "retry": "Réessayer"
+      },
+      "actionFailed": "L’opération n’a pas abouti. Rien n’a changé.",
+      "retry": "Réessayer"
+    },
+    "history": {
+      "nav": "Historique des builds",
+      "title": "Historique des builds",
+      "breadcrumb": "Projet · Historique des builds",
+      "description": "Chaque build et chaque modification demandée pour cette application, les plus récents en premier.",
+      "backToBuild": "Retour à Construire",
+      "empty": "Rien ici pour l’instant. Les builds et les modifications apparaissent ici.",
+      "emptyChanges": "Aucune modification demandée pour l’instant. Les demandes passées apparaissent ici.",
+      "showMore": "Afficher plus",
+      "endOfList": "Ce sont tous les builds et modifications à ce jour.",
+      "outcome": {
+        "buildLive": "Build en ligne",
+        "changeLive": "Modification en ligne",
+        "failed": "Échec",
+        "refused": "Refusée",
+        "stopped": "Arrêtée"
+      },
+      "loading": "Chargement de l’historique…",
+      "loadError": {
+        "title": "Impossible de charger l’historique des builds",
+        "body": "Rien n’a été modifié. Réessayez dans un instant.",
+        "retry": "Réessayer"
+      },
+      "listLabel": "Historique des modifications",
+      "credits": "{count} crédits"
     }
   },
   "expiredApp": {

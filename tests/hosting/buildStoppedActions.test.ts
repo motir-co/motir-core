@@ -67,9 +67,10 @@ describe.each([
   });
 });
 
-it('exports the two ways on and the deploy retry, and nothing else', () => {
+it('exports the two ways on, the deploy retry and the Build history read, and nothing else', () => {
   expect(Object.keys(actions).sort()).toEqual([
     'makePlanAction',
+    'readBuildHistoryPageAction',
     'retryDeployAction',
     'tryAgainAction',
   ]);

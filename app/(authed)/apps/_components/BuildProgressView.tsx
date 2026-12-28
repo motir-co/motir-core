@@ -2,6 +2,7 @@
 
 import { useRef } from 'react';
 import type { BuildRecordDTO } from '@/lib/dto/buildRecord';
+import type { ChangeRunReadingDto } from '@/lib/dto/changeRun';
 import type { GenerationJobProgressDto } from '@/lib/dto/buildProgress';
 import { builtAppPageHref } from '@/lib/hosting/builtAppPage';
 import { AppsReadError } from './AppsReadError';
@@ -9,6 +10,7 @@ import { BuildDeployNotice } from './BuildDeployNotice';
 import { BuildElapsedTime } from './BuildElapsedTime';
 import { BuildHeader } from './BuildHeader';
 import { BuildPageLayout } from './BuildPageLayout';
+import { ChangeConversation } from './ChangeConversation';
 import { buildPhaseOf, type BuildDeploy, type BuildPhase, type RunningApp } from './buildPhase';
 import { BuildPreview } from './BuildPreview';
 import { BuildStageList } from './BuildStageList';
@@ -25,6 +27,8 @@ import { useGenerationProgress, useServerPoll } from './useGenerationProgress';
 // presses something, so polling it would never end.
 
 export interface BuildProgressViewProps {
+  /** The project the app belongs to; the change conversation reads its one thread. */
+  projectId: string;
   /** The build this page is about; null before the launch has recorded one. */
   buildRecordId: string | null;
   /** The job to show; null before the launch has named one. */
@@ -33,12 +37,18 @@ export interface BuildProgressViewProps {
   failureMessage: string | null;
   /** The job's reading as the server rendered it. */
   initialReading: GenerationJobProgressDto | null;
+  /** The app's current change as the server rendered it; null when it has none. A change's
+   *  run and its deploy are shown by the conversation's own turn, never by this page's
+   *  header, stages or notice, which keep describing the first build. */
+  initialChangeRun: ChangeRunReadingDto | null;
   /** The idea the app was built from, in the person's words. */
   idea: string | null;
   /** The project's newest deploy; null when it has none. */
   deploy: BuildDeploy | null;
   /** The version of the app that is running now; null when none is. */
   running: RunningApp | null;
+  /** The app expired, or is being taken down: it can be read about and nothing asked of it. */
+  appExpired: boolean;
   /** The reader may put this app online. */
   canDeploy: boolean;
   /** The reader may create a project, which is what both ways on from a stop do. */
@@ -54,14 +64,17 @@ function liveApp(phase: BuildPhase, running: RunningApp | null): RunningApp | nu
 }
 
 export function BuildProgressView({
+  projectId,
   buildRecordId,
   jobId,
   outcome,
   failureMessage,
   initialReading,
+  initialChangeRun,
   idea,
   deploy,
   running,
+  appExpired,
   canDeploy,
   canCreateProject,
 }: BuildProgressViewProps) {
@@ -100,7 +113,8 @@ export function BuildProgressView({
         ) : undeployed ? (
           <BuildDeployNotice
             deploy={deploy}
-            previousVersionRuns={live !== null}
+            previousVersionRuns={live !== null && !appExpired}
+            appExpired={appExpired}
             canDeploy={canDeploy}
             onMoved={() => headingRef.current?.focus()}
           />
@@ -115,6 +129,17 @@ export function BuildProgressView({
             <BuildElapsedTime startedAt={reading.startedAt} endedAt={reading.endedAt} />
           ) : null}
           <BuildStageList reading={reading} phase={phase} address={live?.address ?? null} />
+          {/* Only an app whose first build succeeded can be changed. Before that there is
+              nothing of the conversation: no composer, no disabled control, no empty place. */}
+          {reading?.state === 'succeeded' ? (
+            <ChangeConversation
+              projectId={projectId}
+              canDeploy={canDeploy}
+              appExpired={appExpired}
+              buildRecordId={buildRecordId}
+              initialChangeRun={initialChangeRun}
+            />
+          ) : null}
         </>
       }
     />

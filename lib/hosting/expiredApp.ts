@@ -21,3 +21,14 @@ export function expiredAppDuration(keptForHours: number): { unit: 'days' | 'hour
     ? { unit: 'days', n: keptForHours / 24 }
     : { unit: 'hours', n: keptForHours };
 }
+
+/**
+ * The app is gone, or is being taken down: its key, its hosting and its database are released
+ * with it, so nothing may be asked of it from the moment the release begins.
+ */
+export function isAppTakenDown(record: {
+  releaseStartedAt: Date | null;
+  expiredAt: Date | null;
+}): boolean {
+  return record.expiredAt !== null || record.releaseStartedAt !== null;
+}

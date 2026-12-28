@@ -153,11 +153,14 @@ export const buildRecordService = {
    * Write what the launch has created onto its row, while it still holds the claim. A
    * holder that lost its claim (or whose row is settled) changes nothing and gets the row
    * as it stands with `moved: false`; a choice with no record throws the typed not-found.
+   * `whenMoved` runs in the same transaction, only when the update moved, so what it
+   * writes commits and rolls back together with the progress fields.
    */
   async recordProgress(
     claim: BuildClaim,
     fields: BuildProgressFields,
     scope: BuildRecordScope,
+    whenMoved?: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<{ record: BuildRecordDTO; moved: boolean }> {
     return withWorkspaceServiceContext(scope.workspaceId, async (tx) => {
       const data: BuildProgressFields = {};
@@ -173,6 +176,8 @@ export const buildRecordService = {
         data,
         tx,
       );
+      // The caller's own writes ride this transaction, and only when the claim still held.
+      if (count === 1 && whenMoved) await whenMoved(tx);
       const row = await buildRecordRepository.findByChoiceId(claim.choiceId, tx);
       if (!row) throw notFound();
       return { record: toBuildRecordDTO(row), moved: count === 1 };

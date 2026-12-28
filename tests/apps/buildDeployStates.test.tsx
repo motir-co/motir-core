@@ -39,6 +39,9 @@ const failed = deployed('failed', { failureReason: 'release_failed' });
 
 const view = (over: Partial<BuildProgressViewProps>) => (
   <BuildProgressView
+    appExpired={false}
+    projectId="project-1"
+    initialChangeRun={null}
     buildRecordId="build-1"
     jobId="job-1"
     outcome="launched"
@@ -145,6 +148,13 @@ describe('what each deploy state shows', () => {
     },
   );
 
+  it('failed, and the app has expired since: no way to try again, and nobody named who could', () => {
+    show({ deploy: { ...deployed('failed') }, running: RUNNING, appExpired: true });
+    expect(retry()).toBeNull();
+    expect(screen.queryByText(copy.whoCan)).toBeNull();
+    expect(screen.queryByText(copy.previousVersion)).toBeNull();
+  });
+
   it('failed over a running app says the previous version still runs, and shows it', () => {
     show({ deploy: failed, running: RUNNING });
     expect(within(screen.getByRole('alert')).getByText(copy.previousVersion)).toBeTruthy();
@@ -209,7 +219,12 @@ describe('the page reads itself again', () => {
 
   it('for the deploy of a build the poll saw end before the page had read one', async () => {
     vi.useFakeTimers();
-    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => succeeded }));
+    // The job's poll is answered; the change conversation's own read is held open.
+    vi.stubGlobal('fetch', (url: string) =>
+      url.startsWith('/api/apps/change')
+        ? new Promise(() => {})
+        : Promise.resolve({ ok: true, json: async () => succeeded }),
+    );
     show({ initialReading: buildReading(4) });
     await pass(POLL_MS);
     expect(headline().textContent).toBe(copy.heading.goingOnline);

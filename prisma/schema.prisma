@@ -496,6 +496,8 @@ model User {
   onboardingChoices OnboardingChoice[]
   buildRecords      BuildRecord[]
   directDeploys     DirectDeploy[]
+  directChanges     DirectChange[]
+  directChangeTurns DirectChangeTurn[]
 }
 
 /// Degrees of platform-staff access (ADR: `docs/decisions/platform-staff-auth.md`,
@@ -2031,6 +2033,9 @@ model Workspace {
   onboardingChoices OnboardingChoice[]
   buildRecords      BuildRecord[]
   directDeploys     DirectDeploy[]
+  directChanges     DirectChange[]
+  directChangeThreads DirectChangeThread[]
+  directChangeTurns DirectChangeTurn[]
 }
 
 /// A Project groups work items inside a workspace (Story 1.3). The
@@ -2510,6 +2515,7 @@ model Project {
   repos                       ProjectRepo[]
   hostedApplications          HostedApplication[]
   generationManifests         GenerationManifest[]
+  directChanges               DirectChange[]
   // The project's runner groups in CONNECTED orgs (Story MOTIR-8699 · MOTIR-8712)
   // — one per org other than the provisioning org that owns some of the project's
   // private repositories and has the provisioning App installed. The provisioning
@@ -11551,6 +11557,8 @@ model ProjectRepo {
   /// takeover_state`) both do.
   buildRecords BuildRecord[]
   directDeploys DirectDeploy[]
+  directChanges DirectChange[]
+  directChangeThread DirectChangeThread?
 
   @@index([workspaceId])
   @@index([projectId])
@@ -17876,6 +17884,9 @@ model GenerationJob {
   projectId                 String                     @map("project_id")
   projectRepositoryId       String                     @map("project_repository_id")
   hostingUseCase            HostingUseCase             @map("hosting_use_case")
+  /// A first build or a change to an app that is already built (MOTIR-13574).
+  /// Every job written before the column existed is a first build.
+  mode                      GenerationJobMode          @default(first_build)
   status                    GenerationJobStatus        @default(queued)
   /// One plain-language line: why it failed or stopped.
   reason                    String?
@@ -17901,10 +17912,21 @@ model GenerationJob {
 
   workspace    Workspace     @relation("GenerationJobWorkspace", fields: [workspaceId], references: [id], onDelete: Cascade)
   buildRecords BuildRecord[]
+  directChange DirectChange?
 
   @@index([workspaceId])
   @@index([projectRepositoryId])
   @@map("generation_job")
+}
+
+/// Whether a generation job writes an app for the first time or changes one that
+/// is already built (Story MOTIR-9816 · MOTIR-13574). A change is the same job in
+/// another mode, so both are bounded by the same rule packs and path guard.
+enum GenerationJobMode {
+  first_build
+  change
+
+  @@map("generation_job_mode")
 }
 
 enum GenerationJobStatus {
@@ -17925,13 +17947,19 @@ enum GenerationRepositoryState {
   @@map("generation_repository_state")
 }
 
-/// The closed five-stage vocabulary of a generation run (`GENERATION_STAGES`).
+/// The closed stage vocabulary of a generation run: the five stages a first build
+/// reaches (`GENERATION_STAGES`), then the three a change reaches (MOTIR-13574),
+/// appended to the existing type so the first build's values keep their order.
+/// Putting a change online is not a stage: it is read from the deploy record.
 enum GenerationStage {
   reading_idea
   designing_domain
   writing_schema
   writing_screens
   finishing
+  change_entities_schema
+  change_screens
+  change_domain_logic
 
   @@map("generation_stage")
 }
@@ -18081,6 +18109,147 @@ enum DirectDeployState {
   failed
 
   @@map("direct_deploy_state")
+}
+
+/// One request to change a directly built app (Story MOTIR-9816 · MOTIR-13574): who
+/// asked, what they asked for, when, the hosting use case the launch derived, the
+/// change job that ran it, how it ended, the commit it produced and what it spent.
+/// A confirmed change is written with no outcome and settled once, when its job
+/// ends; a refused request is written already `refused` with its `refusal_code`.
+/// Whether the change is serving is the deploy record's state, never this column.
+/// The row goes with its workspace, project and repository; it outlives the job row
+/// and the asking user (both `SET NULL`). One change job holds one record (the
+/// unique index on `generation_job_id`). There is deliberately no column for a
+/// use-case answer, a plan, a work item or a gateway key value, and `credits_spent`
+/// is recorded from the gateway's debit, never computed here. Workspace tenant data
+/// under RLS: `direct_change_active_workspace` (the
+/// `current_setting('app.workspace_id', true)` gate).
+model DirectChange {
+  id                  String                   @id @default(cuid())
+  workspaceId         String                   @map("workspace_id")
+  projectId           String                   @map("project_id")
+  projectRepositoryId String                   @map("project_repository_id")
+  requestedByUserId   String?                  @map("requested_by_user_id")
+  changeText          String                   @map("change_text")
+  hostingUseCase      HostingUseCase           @map("hosting_use_case")
+  generationJobId     String?                  @map("generation_job_id")
+  outcome             DirectChangeOutcome?
+  commitSha           String?                  @map("commit_sha")
+  refusalCode         DirectChangeRefusalCode? @map("refusal_code")
+  /// Whole credits, empty until the gateway's debit for the change job is read.
+  creditsSpent        Int?                     @map("credits_spent")
+  createdAt           DateTime                 @default(now()) @map("created_at")
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  repository    ProjectRepo    @relation(fields: [projectRepositoryId], references: [id], onDelete: Cascade)
+  generationJob GenerationJob? @relation(fields: [generationJobId], references: [id], onDelete: SetNull)
+  requestedBy   User?          @relation(fields: [requestedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([generationJobId])
+  @@index([workspaceId])
+  @@index([projectId, createdAt])
+  @@index([projectRepositoryId])
+  @@index([requestedByUserId])
+  @@map("direct_change")
+}
+
+/// How a change request ended, one value per label the Change history shows: `live`
+/// (its job succeeded with a commit), `failed`, `refused` and `stopped_for_no_credit`.
+enum DirectChangeOutcome {
+  live
+  failed
+  refused
+  stopped_for_no_credit
+
+  @@map("direct_change_outcome")
+}
+
+/// Why a change request was refused. Closed: a credit or budget refusal writes
+/// nothing to the thread and starts no job, so the record is where its reason lives.
+enum DirectChangeRefusalCode {
+  no_credit
+  budget_exhausted
+  change_scope_refusal
+  change_already_running
+
+  @@map("direct_change_refusal_code")
+}
+
+/// The one change conversation of a directly built app (Story MOTIR-9816 ·
+/// MOTIR-13574). ONE row per project repository: the unique index on
+/// `project_repository_id` is what refuses a second thread for one app. It goes with
+/// its workspace and its repository, and its turns go with it. It holds no text of
+/// its own. Workspace tenant data under RLS: `direct_change_thread_active_workspace`.
+model DirectChangeThread {
+  id                  String   @id @default(cuid())
+  workspaceId         String   @map("workspace_id")
+  projectRepositoryId String   @unique @map("project_repository_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  workspace  Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository ProjectRepo        @relation(fields: [projectRepositoryId], references: [id], onDelete: Cascade)
+  turns      DirectChangeTurn[]
+
+  @@index([workspaceId])
+  @@map("direct_change_thread")
+}
+
+/// One turn of a change conversation (Story MOTIR-9816 · MOTIR-13574): the person's
+/// message or Motir's reply. `seq` orders the thread; it is a plain integer the
+/// appending writer allocates, with no default, and `(thread_id, seq)` is unique so
+/// two turns cannot hold one position. `job_id` is the motir-ai job that produced a
+/// reply: `(thread_id, job_id, role)` is unique, so one settled job lands one Motir
+/// turn and a second concurrent settle collides on the insert (a person's turn
+/// carries the job it started, under its own role). `workspace_id` rides the row
+/// because RLS does not traverse foreign keys. A turn goes with its thread and its
+/// workspace. Workspace tenant data under RLS: `direct_change_turn_active_workspace`.
+model DirectChangeTurn {
+  id           String               @id @default(cuid())
+  workspaceId  String               @map("workspace_id")
+  threadId     String               @map("thread_id")
+  seq          Int
+  role         DirectChangeTurnRole
+  kind         DirectChangeTurnKind
+  text         String
+  /// What the turn carries beside its text, by kind: a clarifying question's
+  /// questions, each `{ text, suggestedAnswers }`, or a change-scope refusal's
+  /// named parts as an array of strings. Null for every other turn.
+  detail       Json?
+  jobId        String?              @map("job_id")
+  /// Who sent a person's turn; null on Motir's turns, and once that account is gone. A
+  /// reply can be landed by another person's browser, so the sender is kept here.
+  authorUserId String?              @map("author_user_id")
+  createdAt    DateTime             @default(now()) @map("created_at")
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  thread    DirectChangeThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author    User?              @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@unique([threadId, seq])
+  @@unique([threadId, jobId, role])
+  @@index([workspaceId])
+  @@index([authorUserId])
+  @@map("direct_change_turn")
+}
+
+/// Who said a turn: the person (`user`) or Motir (`assistant`) — the two values
+/// `PlanChangeTurnRole` carries for the same thing.
+enum DirectChangeTurnRole {
+  user
+  assistant
+
+  @@map("direct_change_turn_role")
+}
+
+/// What a turn is: the person's message, or one of Motir's three replies.
+enum DirectChangeTurnKind {
+  message
+  clarifying_question
+  change_summary
+  change_scope_refusal
+
+  @@map("direct_change_turn_kind")
 }
 
 /// Why a deploy failed, as the build page's copy knows it. Closed, with `unknown` so a

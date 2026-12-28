@@ -1,4 +1,5 @@
 import { createTranslator } from 'next-intl';
+import type { Prisma } from '@/generated/prisma/client';
 import {
   BuildLaunchChoiceNotFoundError,
   BuildLaunchNotBuildDirectlyError,
@@ -10,12 +11,14 @@ import {
   matchBuildDirectlyStarter,
 } from '@/lib/hosting/buildDirectlyUseCase';
 import { limitsFor } from '@/lib/hosting/buildDirectlyLimits';
+import { GENERATION_ENV } from '@/lib/generationJob/vocabulary';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
 import { PLANNER_MODEL_FALLBACK } from '@/lib/ai/types';
 import { getMessagesFor } from '@/lib/i18n/messages';
 import type { Locale } from '@/lib/i18n/locales';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { billingService } from '@/lib/services/billingService';
+import { environmentConfigService } from '@/lib/services/environmentConfigService';
 import {
   BUILD_LAUNCH_CLAIM_STALE_MS,
   buildClaimOf,
@@ -263,8 +266,17 @@ interface Run {
   entrance: BuildDirectlyEntrance;
 }
 
-async function progress(run: Run, fields: BuildProgressFields): Promise<void> {
-  const { moved } = await buildRecordService.recordProgress(run.claim, fields, run.scope);
+async function progress(
+  run: Run,
+  fields: BuildProgressFields,
+  whenMoved?: (tx: Prisma.TransactionClient) => Promise<void>,
+): Promise<void> {
+  const { moved } = await buildRecordService.recordProgress(
+    run.claim,
+    fields,
+    run.scope,
+    whenMoved,
+  );
   if (!moved) throw new ClaimLost();
 }
 
@@ -405,9 +417,20 @@ async function runLaunch(
     ...keyLimits,
   });
   run.mintedKeyId = minted.keyId;
-  await progress(run, { gatewayKeyRef: minted.keyId });
+  // The key's id and its value land together: the value is stored encrypted as the app's
+  // own production secret, in the transaction that records the id, so a later change run
+  // reads it back instead of minting a second key.
+  await progress(run, { gatewayKeyRef: minted.keyId }, (tx) =>
+    environmentConfigService.setSystemSecretInTx(tx, {
+      workspaceId,
+      projectRepositoryId: row.id,
+      environment: 'production',
+      name: GENERATION_ENV.gatewayToken,
+      value: minted.key,
+    }),
+  );
 
-  // JOB — the key value reaches the container as the gateway token and goes no further.
+  // JOB — the key value also reaches the first build's container as its gateway token.
   const { generationJobId } = await generationJobService.startFirstBuildGeneration({
     workspaceId,
     projectId,

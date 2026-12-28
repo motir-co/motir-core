@@ -84,6 +84,7 @@ vi.mock('@/lib/gateway/runKeyClient', async (importOriginal) => ({
 
 import BuildPathPage from '@/app/(onboarding)/onboarding/build/[choiceId]/page';
 import { db } from '@/lib/db';
+import { ENVIRONMENT_CONFIG_KEY_ENV } from '@/lib/environmentConfig/crypto';
 import * as appKeyClient from '@/lib/gateway/appKeyClient';
 import { GatewayAppKeyRefusedError } from '@/lib/gateway/errors';
 import { GENERATION_ENV } from '@/lib/generationJob/vocabulary';
@@ -233,8 +234,13 @@ function installSeams(): void {
   }));
 }
 
+// The launch stores the minted key encrypted (MOTIR-13590), so it needs the key the
+// environment-config suites stub.
+const savedConfigKey = process.env[ENVIRONMENT_CONFIG_KEY_ENV];
+
 beforeEach(async () => {
   await truncateAuthTables();
+  process.env[ENVIRONMENT_CONFIG_KEY_ENV] = 'd'.repeat(64);
   resetSeams();
   resetHost();
   acting.locale = 'en';
@@ -253,6 +259,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  if (savedConfigKey === undefined) delete process.env[ENVIRONMENT_CONFIG_KEY_ENV];
+  else process.env[ENVIRONMENT_CONFIG_KEY_ENV] = savedConfigKey;
 });
 
 afterAll(async () => {

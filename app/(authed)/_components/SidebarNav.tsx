@@ -231,14 +231,16 @@ function ResumeInProgressBadge({ label }: { label: string }) {
 }
 
 /**
- * The App nav row's destination (Story MOTIR-13098 · MOTIR-13170), read off the
- * navigation-access map's build-directly-scoped entry — never typed here, so the
- * rail and the ⌘K palette name one address. Empty only if that entry is removed,
- * in which case the row is simply not offered.
+ * A build-directly project's two primary rows (Story MOTIR-13098 · MOTIR-13170; the
+ * Build history row is MOTIR-13586's), read off the navigation-access map by their exact
+ * href, so the rail and the ⌘K palette name one address. Two entries carry the
+ * build-directly kind, so "the first entry of that kind" no longer names one row. A row
+ * whose entry is removed from the map is simply not offered.
  */
-const APP_NAV_HREF = PROJECT_NAV_ACCESS.find((entry) =>
-  entry.projectKinds?.includes('build_directly'),
-)?.href;
+const navHref = (href: string): string | undefined =>
+  PROJECT_NAV_ACCESS.find((entry) => entry.href === href)?.href;
+const APP_NAV_HREF = navHref('/apps');
+const BUILD_HISTORY_NAV_HREF = navHref('/apps/history');
 
 export function SidebarNav({
   activeProject,
@@ -258,6 +260,7 @@ export function SidebarNav({
 }: SidebarNavProps) {
   const t = useTranslations('shell');
   const ts = useTranslations('settings');
+  const th = useTranslations('apps.history');
   const pathname = usePathname();
   const [storeCollapsed] = useSidebarCollapsed();
   // The "Resume onboarding" signal (MOTIR-1533) — read unconditionally (before
@@ -663,7 +666,22 @@ export function SidebarNav({
               icon: <Hammer />,
               label: t('nav.build'),
               href: APP_NAV_HREF,
-              active: isActive(pathname, APP_NAV_HREF),
+              // The history page lives under `/apps`, and only its own row is current there.
+              active:
+                isActive(pathname, APP_NAV_HREF) &&
+                !(BUILD_HISTORY_NAV_HREF && isActive(pathname, BUILD_HISTORY_NAV_HREF)),
+            },
+          ]
+        : []),
+      // The Build history nav row (Story MOTIR-9816 · MOTIR-13586, design § 17.3):
+      // directly under Build, and kept or dropped by the same kind-taking gate.
+      ...(BUILD_HISTORY_NAV_HREF
+        ? [
+            {
+              icon: <History />,
+              label: th('nav'),
+              href: BUILD_HISTORY_NAV_HREF,
+              active: isActive(pathname, BUILD_HISTORY_NAV_HREF),
             },
           ]
         : []),

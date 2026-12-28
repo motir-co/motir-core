@@ -21,12 +21,18 @@ export const SERVED_GENERATION_USE_CASES = [
   'mvp',
 ] as const satisfies readonly HostingUseCase[];
 
-/** Why a start was refused. The first two are the library entry point's codes, made before anything boots. */
+/**
+ * Why a start was refused. The first two are the library entry point's codes, made before
+ * anything boots. The last two are a change's (MOTIR-13580): the repository holds no
+ * manifest from a first build, or a change for it is already queued or running.
+ */
 export const GENERATION_REFUSAL_CODES = [
   'no_use_case',
   'use_case_not_served',
   'already_manifested',
   'already_generated',
+  'no_manifest',
+  'change_already_running',
 ] as const;
 export type GenerationRefusalCode = (typeof GENERATION_REFUSAL_CODES)[number];
 
@@ -39,6 +45,17 @@ export const CONTAINER_REPORTED_STAGES = [
   'designing_domain',
   'writing_schema',
   'writing_screens',
+] as const;
+
+/**
+ * The stages a change-mode container reports (MOTIR-13575). This module imports no
+ * value, so the three literals are repeated here; a test pins the list equal to
+ * `CHANGE_STAGES` in `lib/hosting/changeStageEvents.ts`.
+ */
+export const CONTAINER_REPORTED_CHANGE_STAGES = [
+  'change_entities_schema',
+  'change_screens',
+  'change_domain_logic',
 ] as const;
 
 /** The job's reason codes, one per way it fails or stops. */
@@ -61,6 +78,9 @@ export const GENERATION_ENV = {
   gatewayToken: 'LLM_GATEWAY_TOKEN',
   reportToken: 'MOTIR_GENERATION_REPORT_TOKEN',
   gitToken: 'MOTIR_GENERATION_REPO_TOKEN',
+  // A change run only (MOTIR-13575): the confirmed change, and the app's stored manifest.
+  changeText: 'MOTIR_GENERATION_CHANGE_TEXT',
+  changeManifest: 'MOTIR_GENERATION_CHANGE_MANIFEST',
 } as const;
 
 /** The fleet dispatch id of a generation job's container — one job, one container. */

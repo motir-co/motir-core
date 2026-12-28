@@ -48,6 +48,7 @@ vi.mock('@/lib/gateway/runKeyClient', async (importOriginal) => ({
 import { getOrgSubscription, getOrgUsage } from '@/lib/ai/motirAiClient';
 import { resetOwnedOrgCache } from '@/lib/ciMetering/ownedOrgs';
 import { db } from '@/lib/db';
+import { ENVIRONMENT_CONFIG_KEY_ENV } from '@/lib/environmentConfig/crypto';
 import * as appKeyClient from '@/lib/gateway/appKeyClient';
 import { repoProvisioningClient, type ProvisionedRepo } from '@/lib/github/repoProvisioning';
 import * as repoArchive from '@/lib/github/repoArchive';
@@ -135,6 +136,8 @@ beforeEach(async () => {
   vi.stubEnv('MOTIR_FLEET_ORCHESTRATOR', 'fake');
   vi.stubEnv('MOTIR_PUBLIC_TENANT_DOMAIN', BASE);
   vi.stubEnv('GITHUB_FALLBACK_ORG', 'motir-projects');
+  // The launch stores the minted key encrypted (MOTIR-13590).
+  vi.stubEnv(ENVIRONMENT_CONFIG_KEY_ENV, 'd'.repeat(64));
   for (const level of ['log', 'warn', 'error', 'info'] as const) {
     vi.spyOn(console, level).mockImplementation(() => undefined);
   }

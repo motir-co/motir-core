@@ -214,6 +214,48 @@ describe('the reads', () => {
     expect(await read(a, b)).toBeNull();
   });
 
+  it('answers the first build’s own deploy even after a change has a deploy of its own', async () => {
+    const read = (app: BuiltApp, scope = app) =>
+      directBuildDeployService.getFirstBuildDeploy(app.projectId, {
+        workspaceId: scope.workspaceId,
+      });
+    // No job named yet, then a job with no commit: the first build led to no deploy.
+    expect(await read(a)).toBeNull();
+    const job = await adminDb.generationJob.create({
+      data: {
+        workspaceId: a.workspaceId,
+        projectId: a.projectId,
+        projectRepositoryId: a.repository.id,
+        hostingUseCase: 'mvp',
+        reportTokenHash: 'hash',
+        status: 'succeeded',
+      },
+    });
+    await adminDb.buildRecord.update({
+      where: { id: a.buildRecordId },
+      data: { generationJobId: job.id },
+    });
+    expect(await read(a)).toBeNull();
+    // A commit with no deploy record: still none.
+    await adminDb.generationJob.update({ where: { id: job.id }, data: { commitSha: 'first' } });
+    expect(await read(a)).toBeNull();
+
+    const first = await request(a, 'first');
+    await adminDb.directDeploy.update({
+      where: { id: first.id },
+      data: { state: 'online', createdAt: new Date('2026-01-01T00:00:00.000Z') },
+    });
+    const change = await request(a, 'change');
+    await adminDb.directDeploy.update({ where: { id: change.id }, data: { state: 'failed' } });
+
+    expect(await read(a)).toMatchObject({ id: first.id, commitSha: 'first', state: 'online' });
+    // The newest deploy is the change's, which the first-build read never answers.
+    expect(
+      await directBuildDeployService.getProjectDeploy(a.projectId, { workspaceId: a.workspaceId }),
+    ).toMatchObject({ id: change.id });
+    expect(await read(a, b)).toBeNull();
+  });
+
   it('answers one deploy by id inside its own workspace only', async () => {
     const dto = await request(a);
     expect(await directBuildDeployService.getDeploy(a.workspaceId, dto.id)).toEqual(dto);

@@ -5,8 +5,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  CHANGE_LAUNCH_INPUTS,
   cliArgs,
   GENERATOR_INPUTS,
+  isChangeLaunch,
   isGeneratorLaunch,
   readLaunch,
   REQUIRED_INPUTS,
@@ -86,6 +88,53 @@ describe('generator launch detection and validation', () => {
     expect(() => readLaunch(env)).toThrow(
       'missing required generator input(s): MOTIR_GENERATION_IDEA, LLM_GATEWAY_TOKEN',
     );
+  });
+});
+
+const changeEnv = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
+  ...Object.fromEntries(CHANGE_LAUNCH_INPUTS.map((name) => [name, `${name}-v`])),
+  ...extra,
+});
+
+describe('a change launch', () => {
+  it('is a generator launch whose change text is set, validated against its own list', () => {
+    expect(isChangeLaunch(generatorEnv())).toBe(false);
+    expect(isChangeLaunch(generatorEnv({ MOTIR_GENERATION_CHANGE_TEXT: ' ' }))).toBe(false);
+    expect(isChangeLaunch(changeEnv())).toBe(true);
+    expect([...CHANGE_LAUNCH_INPUTS]).toEqual([
+      'MOTIR_GENERATION_CHANGE_TEXT',
+      'MOTIR_GENERATION_CHANGE_MANIFEST',
+      ...GENERATOR_INPUTS.filter((name) => name !== 'MOTIR_GENERATION_IDEA'),
+    ]);
+  });
+
+  it('keeps the launcher list in step with the CLI list', async () => {
+    const cli = await import('../../src/generation/generatorInputs.js');
+    expect([...CHANGE_LAUNCH_INPUTS]).toEqual([...cli.CHANGE_LAUNCH_INPUTS]);
+  });
+
+  it('spawns `motir generate` for a complete change launch, with no idea', () => {
+    expect(cliArgs(readLaunch(changeEnv()))).toEqual(['generate']);
+  });
+
+  it('names EVERY missing change input in one message, and never the idea', () => {
+    const env = changeEnv();
+    delete env.MOTIR_GENERATION_CHANGE_MANIFEST;
+    delete env.LLM_GATEWAY_TOKEN;
+    expect(() => readLaunch(env)).toThrow(
+      'missing required change input(s): MOTIR_GENERATION_CHANGE_MANIFEST, LLM_GATEWAY_TOKEN',
+    );
+  });
+
+  it('exits 20 naming the missing change inputs, and starts nothing', async () => {
+    const { bin, log } = fakeCli('exit 0');
+    const env = changeEnv();
+    delete env.MOTIR_GENERATION_CHANGE_MANIFEST;
+    const { code, stderr } = await launch(env, bin);
+    expect(code).toBe(SETUP_FAILED);
+    expect(stderr).toContain('MOTIR_GENERATION_CHANGE_MANIFEST');
+    expect(stderr).not.toContain('MOTIR_GENERATION_IDEA');
+    expect(() => readFileSync(log)).toThrow();
   });
 });
 

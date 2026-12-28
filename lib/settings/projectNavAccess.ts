@@ -234,6 +234,20 @@ export const PROJECT_NAV_ACCESS: NavAccessEntry[] = [
       'App row as a build-directly project’s one primary row for every member. Re-read the pairing ' +
       'when the app-page story (MOTIR-8364) ships the page.',
   },
+  {
+    // The Build history destination (Story MOTIR-9816 · MOTIR-13586, design § 17.3): the
+    // second primary row of a build-directly project, directly under Build. It sits
+    // AFTER `/apps` and is matched by its exact href, so the family root's
+    // `coversSubpaths` never has to answer for it.
+    href: '/apps/history',
+    requires: 'browse-only',
+    projectKinds: ['build_directly'],
+    evidence:
+      '`app/(authed)/apps/history/page.tsx` reads `memberPageContext()` and answers ' +
+      '`notFound()` for any project whose kind is not `build_directly`; its read ' +
+      '(`directChangeService.listChangeHistory`) and its next-page action assert browse ' +
+      'access and no `app:deploy`, so every member who can browse the project reads it.',
+  },
 ];
 
 /** The AI planning entry point (`plan-with-ai`, and the sprint-planning door). */

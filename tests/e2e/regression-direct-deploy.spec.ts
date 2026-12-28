@@ -1,4 +1,4 @@
-// Acceptance E2E: an app built directly goes online by itself, and who may put one online or
+// Regression E2E: an app built directly goes online by itself, and who may put one online or
 // create a project (Story MOTIR-13272 · Subtask MOTIR-13492).
 //
 // THE RECORDED WALK (the one test that declares the story): an idea is built directly; the
@@ -17,10 +17,15 @@
 // as long as the page is looked at. The app's document is request interception
 // (`AppDocument`), so what is proved is Motir's record, its page and the address it opens.
 //
+// WHERE A LATER VERSION IS SHOWN. The page's heading, stages and notice describe the first
+// build. A change's deploy is shown by the change's own turn in the conversation (Story
+// MOTIR-9816), so every chapter about a later version reads that turn, and that the heading
+// still says the app is online.
+//
 // Every expected string is read from the catalogues. Every wait is a committed read, a
 // response armed before the action that makes it, or a rendered role.
 import type { Page, Request } from '@playwright/test';
-import { test, expect } from './_helpers/acceptance-video';
+import { test, expect } from './_helpers/promoted-regression';
 import { adminDb, db, resetDatabase } from './_helpers/db-reset';
 import { SHELL_PASSWORD, signIn, signUpToOnboarding } from './_helpers/shell-session';
 import { setReaderLanguage } from './_helpers/reader-language';
@@ -239,6 +244,34 @@ async function expectDeploy(page: Page, copy: Copy, heading: string, mark: Mark)
   await expect(row.getByRole('img', { name: marker[mark] })).toBeVisible();
 }
 
+const changeRun = (page: Page) => main(page).getByTestId('change-run-status');
+
+/** The change's own turn says `line` with its deploy marked, and the heading above it still
+ *  describes the first build, which is online. */
+async function expectChangeDeploy(
+  page: Page,
+  copy: Copy,
+  state: 'running' | 'live' | 'failed',
+  mark: Mark,
+) {
+  const { run, stage } = copy.apps.change;
+  const line = {
+    running: run.running,
+    live: run.live,
+    failed: run.failedHeading.replace('{stage}', stage.deploy),
+  }[state];
+  await expect(changeRun(page)).toHaveAttribute('data-state', state, { timeout: 60_000 });
+  await expect(changeRun(page).getByText(line)).toBeVisible();
+  const row = changeRun(page).locator(`[data-stage="${DEPLOY_ROW}"]`);
+  await expect(row).toContainText(stage.deploy);
+  await expect(row.getByRole('img', { name: copy.apps.progress.marker[mark] })).toBeVisible();
+  await expectDeploy(page, copy, copy.apps.deploy.heading.online, 'done');
+}
+
+/** Why the change's deploy failed, said under its row. */
+const expectCause = (page: Page, copy: Copy, cause: string) =>
+  expect(changeRun(page)).toContainText(copy.apps.stopped.reason.replace('{reason}', cause));
+
 /** The running app is on the page itself, at the address Motir recorded for it. */
 async function expectPreview(page: Page, copy: Copy, address: string) {
   const frame = main(page)
@@ -257,7 +290,7 @@ async function expectItsWords(page: Page, what: string) {
 }
 
 const tryAgain = (page: Page, copy: Copy) =>
-  main(page).getByRole('button', { name: copy.apps.deploy.tryAgain, exact: true });
+  changeRun(page).getByRole('button', { name: copy.apps.change.run.retry, exact: true });
 
 /** Open the project dropdown. */
 async function openSwitcher(page: Page, copy: Copy) {
@@ -340,14 +373,14 @@ async function walk(page: Page, locale: Locale, { chapter, beat }: Pace) {
     holdHosting('deploy');
     await finishChange({ ...build, commitSha: CHANGE }, manager.id);
     await page.goto(BUILD_PAGE_PATH);
-    await expectDeploy(page, copy, heading.goingOnline, 'inProgress');
+    await expectChangeDeploy(page, copy, 'running', 'inProgress');
     // The version before it keeps running until the new one takes its place.
     await expectPreview(page, copy, address);
     expect(await servingApp(build.repositoryId)).toMatchObject({ commitSha: FIRST_BUILD_COMMIT });
     await beat();
     releaseHosting();
     await deployReaches(build.repositoryId, 'online', CHANGE);
-    await expectDeploy(page, copy, heading.online, 'done');
+    await expectChangeDeploy(page, copy, 'live', 'done');
     await expectPreview(page, copy, address);
     expect(await servingApp(build.repositoryId)).toMatchObject({ commitSha: CHANGE, address });
   });
@@ -359,12 +392,10 @@ async function walk(page: Page, locale: Locale, { chapter, beat }: Pace) {
       await finishChange({ ...build, commitSha: NEXT_CHANGE }, manager.id);
       await deployReaches(build.repositoryId, 'failed', NEXT_CHANGE);
       await page.goto(BUILD_PAGE_PATH);
-      await expectDeploy(page, copy, heading.failed, 'failed');
+      await expectChangeDeploy(page, copy, 'failed', 'failed');
       const alert = main(page).getByRole('alert');
-      await expect(alert).toContainText(
-        copy.apps.stopped.reason.replace('{reason}', reason.releaseFailed),
-      );
-      await expect(alert).toContainText(deploy.previousVersion);
+      await expectCause(page, copy, reason.releaseFailed);
+      await expect(alert).toContainText(copy.apps.change.run.previousVersion);
       await expect(tryAgain(page, copy)).toBeEnabled();
       await expectPreview(page, copy, address);
       expect(await servingApp(build.repositoryId)).toMatchObject({ commitSha: CHANGE, address });
@@ -377,7 +408,7 @@ async function walk(page: Page, locale: Locale, { chapter, beat }: Pace) {
     await switchPerson(page, member, locale);
     await page.goto(BUILD_PAGE_PATH);
     const alert = main(page).getByRole('alert');
-    await expect(alert).toContainText(reason.releaseFailed);
+    await expectCause(page, copy, reason.releaseFailed);
     await expect(alert).toContainText(deploy.whoCan);
     await expect(tryAgain(page, copy)).toHaveCount(0);
     await beat();
@@ -391,11 +422,11 @@ async function walk(page: Page, locale: Locale, { chapter, beat }: Pace) {
     await page.goto(BUILD_PAGE_PATH);
     holdHosting('deploy');
     await tryAgain(page, copy).click();
-    await expectDeploy(page, copy, heading.goingOnline, 'inProgress');
+    await expectChangeDeploy(page, copy, 'running', 'inProgress');
     await beat();
     releaseHosting();
     await deployReaches(build.repositoryId, 'online', NEXT_CHANGE);
-    await expectDeploy(page, copy, heading.online, 'done');
+    await expectChangeDeploy(page, copy, 'live', 'done');
     await expectPreview(page, copy, address);
     expect(await servingApp(build.repositoryId)).toMatchObject({ commitSha: NEXT_CHANGE, address });
     await expect(main(page).getByRole('alert')).toHaveCount(0);
@@ -637,11 +668,11 @@ test('one success reported twice is one deploy, and only someone who may deploy 
     await deployReaches(build.repositoryId, 'failed', CHANGE);
     await switchPerson(page, deployer, 'en');
     await page.goto(BUILD_PAGE_PATH);
-    await expectDeploy(page, en, en.apps.deploy.heading.failed, 'failed');
+    await expectChangeDeploy(page, en, 'failed', 'failed');
     await beat();
     await tryAgain(page, en).click();
     await deployReaches(build.repositoryId, 'online', CHANGE);
-    await expectDeploy(page, en, en.apps.deploy.heading.online, 'done');
+    await expectChangeDeploy(page, en, 'live', 'done');
     expect(await servingApp(build.repositoryId)).toMatchObject({ commitSha: CHANGE });
   });
 

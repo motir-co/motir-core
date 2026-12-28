@@ -8,11 +8,8 @@ import {
   GenerationStageInvalidError,
   GenerationStageSequenceTakenError,
 } from '@/lib/hosting/errors';
-import {
-  GENERATION_STAGES,
-  GENERATION_STAGE_TEXT,
-  type GenerationStage,
-} from '@/lib/hosting/generationStageEvents';
+import { CHANGE_STAGES, CHANGE_STAGE_TEXT, stageEventText } from '@/lib/hosting/changeStageEvents';
+import { GENERATION_STAGES, type GenerationStage } from '@/lib/hosting/generationStageEvents';
 import {
   GENERATION_STAGE_EVENTS_DEFAULT_PAGE,
   createGenerationStageEventRecorder,
@@ -64,7 +61,7 @@ describe('createGenerationStageEventRecorder', () => {
     expect(stored.map((event) => event.sequenceNumber)).toEqual([1, 2, 3, 4, 5]);
     expect(stored.map((event) => event.stage)).toEqual([...GENERATION_STAGES]);
     for (const event of stored) {
-      expect(event.text).toBe(GENERATION_STAGE_TEXT[event.stage]);
+      expect(event.text).toBe(stageEventText(event.stage));
       expect(new Date(event.createdAt).toISOString()).toBe(event.createdAt);
     }
   });
@@ -81,7 +78,34 @@ describe('createGenerationStageEventRecorder', () => {
     ]);
   });
 
-  it('refuses a stage outside the five before anything is written', async () => {
+  it('records a change stage with its own sentence, as the job’s next event (MOTIR-13575)', async () => {
+    const { workspaceId } = await makeWorkItemFixture();
+    const recorder = createGenerationStageEventRecorder(workspaceId, 'job-change');
+    await recorder.append('reading_idea');
+    const stored = [];
+    for (const stage of CHANGE_STAGES) stored.push(await recorder.append(stage));
+
+    expect(stored.map((event) => [event.sequenceNumber, event.stage, event.text])).toEqual(
+      CHANGE_STAGES.map((stage, i) => [i + 2, stage, CHANGE_STAGE_TEXT[stage]]),
+    );
+    // What was stored, and what the lister reads back, are the same change stages.
+    const rows = await adminDb.generationStageEvent.findMany({
+      where: { generationJobId: 'job-change' },
+      orderBy: { sequenceNumber: 'asc' },
+    });
+    expect(rows.slice(1).map((row) => [row.stage, row.text])).toEqual(
+      CHANGE_STAGES.map((stage) => [stage, CHANGE_STAGE_TEXT[stage]]),
+    );
+    const events = await read(workspaceId, 'job-change');
+    expect(events.slice(1)).toEqual(stored);
+
+    await expect(recorder.append('change_nothing' as GenerationStage)).rejects.toBeInstanceOf(
+      GenerationStageInvalidError,
+    );
+    expect(await adminDb.generationStageEvent.count()).toBe(4);
+  });
+
+  it('refuses a stage of neither vocabulary before anything is written', async () => {
     const { workspaceId } = await makeWorkItemFixture();
     const recorder = createGenerationStageEventRecorder(workspaceId, 'job-bad');
     await expect(recorder.append('nope' as GenerationStage)).rejects.toBeInstanceOf(

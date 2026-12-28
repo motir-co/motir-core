@@ -6,6 +6,7 @@ import {
   prepareEventInTransaction,
   type PreparedWorkspaceEvent,
 } from '@/lib/jobs/sendEvent';
+import { isAppTakenDown } from '@/lib/hosting/expiredApp';
 import { buildRecordRepository } from '@/lib/repositories/buildRecordRepository';
 import { directDeployRepository } from '@/lib/repositories/directDeployRepository';
 import { generationJobRepository } from '@/lib/repositories/generationJobRepository';
@@ -197,7 +198,8 @@ export const directBuildDeployTriggerService = {
   /**
    * Try again. `deployId` is the failed deploy a person is looking at, and must still be
    * the project's newest: an older one would put an older version back. Null asks for the
-   * deploy a succeeded build never got. The permission is asked before anything is read.
+   * deploy a succeeded build never got. The permission is asked before anything is read. An
+   * app that has expired, or is being taken down, is refused: there is nowhere to put it.
    */
   async retryDeploy(
     input: { projectId: string; deployId: string | null },
@@ -206,6 +208,10 @@ export const directBuildDeployTriggerService = {
     const prepared = await prepare();
     return withWorkspaceServiceContext(actor.workspaceId, async (tx) => {
       await projectAccessService.assertCanDeployApp(actor.workspaceId, actor, tx);
+      const record = await buildRecordRepository.findByProjectId(input.projectId, tx);
+      if (record && isAppTakenDown(record)) {
+        throw new DirectDeployTransitionError('direct_deploy_app_expired');
+      }
       const newest = await directDeployRepository.findLatestByProject(input.projectId, tx);
       if (!newest && input.deployId === null) {
         return startForBuild(input.projectId, actor, prepared, tx);
