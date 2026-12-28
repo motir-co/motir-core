@@ -35,6 +35,10 @@ on:
         default: false
 
 env:
+  # A stalled `git fetch` fails after 60 s, so `actions/checkout` retries it
+  # instead of hanging until the job's timeout (MOTIR-13692; `ci.yml` says why).
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000' # bytes per second
+  GIT_HTTP_LOW_SPEED_TIME: '60' # seconds under the limit before git aborts
   # OCI repository names are lowercase-only, so the `moooon-B-V` org is spelled
   # lowercase here — `ghcr.io/Motir-Co/...` is not a pullable reference at all,
   # docker rejects it before any network call. Hardcoded rather than derived from
