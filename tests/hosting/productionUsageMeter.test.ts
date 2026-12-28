@@ -686,6 +686,9 @@ describe('the daily charge', () => {
   });
 
   it('writes no slice into a day already being charged', async () => {
+    // MOTIR-13623 — midday, so the extra minute below stays in the charging day.
+    // On the real clock at 22:59 UTC it is tomorrow's, which rightly gets a slice.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-23T12:00:00.000Z') });
     const live = await liveApp();
     const until = new Date(live.liveAt.getTime() + HOUR);
     releaseUsage(until);
