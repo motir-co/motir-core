@@ -28,6 +28,20 @@ export interface DirectRunCreditInsert {
   gatewayKeyRef: number | null;
 }
 
+/** The columns the cost report reads, and nothing that identifies whose run it was. */
+const REPORT_COLUMNS = {
+  runKind: true,
+  hostingUseCase: true,
+  segment: true,
+  outcome: true,
+  creditsSpent: true,
+  isFinal: true,
+} satisfies Prisma.DirectRunCreditSelect;
+
+export type RunCreditReportRow = Prisma.DirectRunCreditGetPayload<{
+  select: typeof REPORT_COLUMNS;
+}>;
+
 export const directRunCreditRepository = {
   /**
    * Insert a run's row, skipping (rather than failing on) a job that already has one: a
@@ -60,6 +74,14 @@ export const directRunCreditRepository = {
       where: { buildRecordId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
+  },
+
+  /**
+   * Every recorded run in every workspace, for the operator's cost report. Cross-tenant by
+   * design: call it under `withSystemContext`, whose read arm on this table it relies on.
+   */
+  async listAllRunCreditsForReport(tx: Prisma.TransactionClient): Promise<RunCreditReportRow[]> {
+    return tx.directRunCredit.findMany({ select: REPORT_COLUMNS });
   },
 
   /** Raise a live run's figure, only to a strictly higher one. Returns the rows moved (0 or 1). */

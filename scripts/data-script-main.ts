@@ -57,8 +57,8 @@ export interface DataScript {
 }
 
 /**
- * The scripts the entry runs, by the name an operator types. Each is a
- * `workflow_dispatch` data script that changes production rows; adding one here
+ * The scripts the entry runs, by the name an operator types. Each changes production
+ * rows, except `report-run-credits`, which only reads them; adding one here
  * is what ships it in the image. A loader, so nothing evaluates the database
  * client before the URL is composed.
  */
@@ -72,6 +72,7 @@ export const DATA_SCRIPTS = {
   'backfill-aws-costs': () => import('./backfill-aws-costs'),
   'first-index-pass': () => import('./first-index-pass'),
   'report-open-pull-requests': () => import('./report-open-pull-requests'),
+  'report-run-credits': () => import('./report-run-credits'),
   'retire-hosted-mirrors': () => import('./retire-hosted-mirrors'),
   'repair-context-refs': () => import('./repair-context-refs'),
 } satisfies Record<string, () => Promise<DataScript>>;
