@@ -517,7 +517,6 @@ describe('the code graph’s own index, refused or failing (MOTIR-12850)', () =>
   });
 
   it.each([
-    [{ FAKE_DOCKER_PULL_EXIT: '1' }, `the indexer image ${IMAGE} could not be pulled`],
     [{ MOTIR_SCIP_INSTALL_COMMAND: 'exit 4' }, 'the install failed (MOTIR_SCIP_INSTALL_COMMAND)'],
     [{ FAKE_DOCKER_RUN_EXIT: '125' }, 'the indexer image did not run (exit 125)'],
   ] as Array<[Record<string, string>, string]>)('%j exits 2: %s', async (env, message) => {
@@ -564,6 +563,84 @@ describe('the code graph’s own index, refused or failing (MOTIR-12850)', () =>
       expect(seen).toEqual([]);
     },
   );
+});
+
+describe('the indexer image pull (MOTIR-13695)', () => {
+  // The two messages motir-gateway's red uploads carried on 2026-12-28.
+  const TIMEOUT =
+    'Error response from daemon: Get "https://ghcr.io/v2/": net/http: request canceled while waiting for connection (Client.Timeout exceeded while awaiting headers)';
+  const pulls = () => dockerCalls().filter((c) => c[0] === 'pull');
+  const count = (text: string, part: string) => text.split(part).length - 1;
+  const posts = () => seen.filter((s) => s.method === 'POST');
+
+  it('a pull that fails once and then succeeds lets the upload carry on', async () => {
+    const r = await run({ FAKE_DOCKER_PULL_FAILS: '1', FAKE_DOCKER_PULL_ERROR: TIMEOUT });
+    expect(r.code).toBe(0);
+    expect(pulls()).toHaveLength(2);
+    expect(count(r.out, TIMEOUT)).toBe(1);
+    expect(r.out).toContain(
+      `retrying: the indexer image ${IMAGE} could not be pulled — attempt 1 of 2 in 0s`,
+    );
+    expect(posts()).toHaveLength(1);
+    expect(lines(r).at(-1)).toMatch(/^accepted: /);
+  });
+
+  it('a pull that always fails prints docker’s error for each attempt, then exits 4', async () => {
+    const r = await run({ FAKE_DOCKER_PULL_EXIT: '1', FAKE_DOCKER_PULL_ERROR: TIMEOUT });
+    expect(r.code).toBe(4);
+    expect(pulls()).toHaveLength(3);
+    expect(count(r.out, TIMEOUT)).toBe(3);
+    expect(lines(r).at(-1)).toBe(
+      `unreachable: the indexer image ${IMAGE} could not be pulled after 3 attempts — nothing was uploaded, re-run the job`,
+    );
+    expect(dockerCalls().map((c) => c[0])).not.toContain('run');
+    expect(posts()).toEqual([]);
+  });
+
+  it('a failing pull that prints nothing is still retried, and says so with its exit code', async () => {
+    const r = await run({ FAKE_DOCKER_PULL_EXIT: '7' });
+    expect(r.code).toBe(4);
+    expect(count(r.out, 'docker pull failed (exit 7) and printed no error')).toBe(3);
+  });
+
+  it('backs off, doubling the wait between attempts', async () => {
+    const r = await run({
+      FAKE_DOCKER_PULL_FAILS: '2',
+      FAKE_DOCKER_PULL_ERROR: TIMEOUT,
+      MOTIR_SCIP_RETRY_SECONDS: '1',
+    });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('attempt 1 of 2 in 1s');
+    expect(r.out).toContain('attempt 2 of 2 in 2s');
+  });
+
+  it.each([
+    'Error response from daemon: manifest unknown',
+    'Error response from daemon: error from registry: denied',
+    'Error response from daemon: Head "https://ghcr.io/v2/x/manifests/y": unauthorized: authentication required',
+    `Error response from daemon: failed to resolve reference "${IMAGE}": ${IMAGE}: not found`,
+    'no matching manifest for linux/amd64 in the manifest list entries',
+  ])('a permanent refusal fails after one attempt with exit 2: %s', async (error) => {
+    const r = await run({ FAKE_DOCKER_PULL_EXIT: '1', FAKE_DOCKER_PULL_ERROR: error });
+    expect(r.code).toBe(2);
+    expect(pulls()).toHaveLength(1);
+    expect(count(r.out, error)).toBe(1);
+    expect(lines(r).at(-1)).toBe(
+      `error: the indexer image ${IMAGE} could not be pulled — nothing was uploaded`,
+    );
+    expect(posts()).toEqual([]);
+  });
+
+  it.each([
+    'Error response from daemon: received unexpected HTTP status: 503 Service Unavailable',
+    'Error response from daemon: Get "https://ghcr.io/v2/": read tcp 10.0.0.1:1->140.82.0.1:443: read: connection reset by peer',
+    'Error response from daemon: Get "https://ghcr.io/v2/": dial tcp: lookup ghcr.io: no such host',
+    'Error response from daemon: toomanyrequests: retry later',
+  ])('a transient failure is retried: %s', async (error) => {
+    const r = await run({ FAKE_DOCKER_PULL_FAILS: '1', FAKE_DOCKER_PULL_ERROR: error });
+    expect(r.code).toBe(0);
+    expect(pulls()).toHaveLength(2);
+  });
 });
 
 describe('an unreachable code graph', () => {

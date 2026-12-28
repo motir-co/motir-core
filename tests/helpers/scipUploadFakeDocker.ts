@@ -11,6 +11,9 @@ import { join } from 'node:path';
 //
 // FAKE_DOCKER_PULL_EXIT, FAKE_DOCKER_CHOWN_EXIT and FAKE_DOCKER_RUN_EXIT make the
 // pull, the hand-back `chown` or every other `run` exit with that code instead.
+// FAKE_DOCKER_PULL_ERROR is what a failing pull prints on stderr, and
+// FAKE_DOCKER_PULL_FAILS=<n> fails only the first n pulls (counted from
+// FAKE_DOCKER_LOG), so a registry that recovers can be driven (MOTIR-13695).
 
 export const FAKE_DOCKER = [
   '#!/usr/bin/env bash',
@@ -19,7 +22,15 @@ export const FAKE_DOCKER = [
   '  printf \'%s\\n\' "${line//$\'\\n\'/\\\\n}" >> "$FAKE_DOCKER_LOG"',
   'fi',
   'case "$1" in',
-  '  pull) exit "${FAKE_DOCKER_PULL_EXIT:-0}" ;;',
+  '  pull)',
+  '    code="${FAKE_DOCKER_PULL_EXIT:-0}"',
+  '    if [ -n "${FAKE_DOCKER_PULL_FAILS:-}" ]; then',
+  '      code=0',
+  '      [ "$(grep -c "^pull" "$FAKE_DOCKER_LOG")" -le "$FAKE_DOCKER_PULL_FAILS" ] && code=1',
+  '    fi',
+  '    [ "$code" != 0 ] && [ -n "${FAKE_DOCKER_PULL_ERROR:-}" ] && printf \'%s\\n\' "$FAKE_DOCKER_PULL_ERROR" >&2',
+  '    exit "$code"',
+  '    ;;',
   '  run) shift ;;',
   '  *) exit 0 ;;',
   'esac',

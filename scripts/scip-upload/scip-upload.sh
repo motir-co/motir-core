@@ -66,8 +66,10 @@
 #      answered with an earlier upload of the same file that the code graph refused
 #   1  also: the upload host serves no such indexer (indexer_not_found)
 #   2  a configuration or indexing error, before the upload — a missing or bad
-#      setting, or the install, build or emit failing (the step named)
-#   4  the code graph unreachable (a connection failure, 429 or 503) after retries
+#      setting, the indexer image refused by its registry (unknown or denied), or
+#      the install, build or emit failing (the step named)
+#   4  the code graph unreachable (a connection failure, 429 or 503), or the indexer
+#      image not pulled from its registry, after retries
 set -uo pipefail
 
 token="${MOTIR_SCIP_UPLOAD_TOKEN:-}"
@@ -175,6 +177,41 @@ unreachable() {
   exit 4
 }
 
+# Docker's own words for a pull no retry can fix: the image or its platform is not
+# there, or this machine may not read it. Anything else — a timeout, a reset, a 5xx, a
+# 429, a message this script does not know — is taken for a passing registry failure.
+permanent_pull_error() {
+  grep -Eqi 'manifest unknown|no matching manifest|denied|unauthorized|: not found' "$1"
+}
+
+# Pull the indexer image, retried like a request to the code graph (MOTIR-13695): one
+# slow answer from the registry must not cost the upload. Docker's error is printed for
+# every failed attempt, so the log says which kind of failure it was. A permanent refusal
+# is a configuration error (exit 2) at once; running out of attempts exits 4.
+pull_image() {
+  local attempt=0 wait="$retry_seconds" code error="$work/pull-error"
+  while :; do
+    "$docker" pull --quiet --platform linux/amd64 "$image" > /dev/null 2> "$error" && return 0
+    code=$?
+    if [ -s "$error" ]; then
+      say "docker pull failed (exit ${code}): $(cat "$error")"
+    else
+      say "docker pull failed (exit ${code}) and printed no error"
+    fi
+    if permanent_pull_error "$error"; then
+      config_error "the indexer image ${image} could not be pulled — nothing was uploaded"
+    fi
+    if [ "$attempt" -ge "$retries" ]; then
+      say "unreachable: the indexer image ${image} could not be pulled after $((attempt + 1)) attempts — nothing was uploaded, re-run the job"
+      exit 4
+    fi
+    attempt=$((attempt + 1))
+    say "retrying: the indexer image ${image} could not be pulled — attempt ${attempt} of ${retries} in ${wait}s"
+    sleep "$wait"
+    wait=$((wait * 2))
+  done
+}
+
 # A refusal of the request itself: its HTTP status, error code and message.
 refused_request() {
   local code message
@@ -266,8 +303,7 @@ else
 fi
 
 say "indexing: ${indexer} in ${root} with ${image} (${install_source})"
-"$docker" pull --quiet --platform linux/amd64 "$image" > /dev/null \
-  || config_error "the indexer image ${image} could not be pulled — nothing was uploaded"
+pull_image
 rm -f "${root%/}/${file}"
 # The image's user writes the checkout, as the worker's sandbox user writes its
 # copy of the source; the files go back to this user afterwards.
