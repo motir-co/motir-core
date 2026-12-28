@@ -42,7 +42,7 @@ afterAll(async () => {
 });
 
 interface Account {
-  person: { id: string; name: string; email: string };
+  person: { id: string; name: string; email: string; platformSuperadmin: boolean };
   organizations: Array<{
     id: string;
     name: string;
@@ -76,7 +76,12 @@ describe('GET /api/gateway/account', () => {
     const { res, body } = await read(await storeGatewayToken(owner.id));
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(body.person).toEqual({ id: owner.id, name: owner.name, email: owner.email });
+    expect(body.person).toEqual({
+      id: owner.id,
+      name: owner.name,
+      email: owner.email,
+      platformSuperadmin: false,
+    });
     expect(body.organizations).toEqual([
       {
         id: workspace.organizationId,
@@ -138,6 +143,47 @@ describe('GET /api/gateway/account', () => {
     expect(refused.res.headers.get('cache-control')).toBe('no-store');
     await adminDb.user.update({ where: { id: owner.id }, data: { suspendedAt: null } });
     expect((await read(bearer)).res.status).toBe(200);
+  });
+});
+
+describe('person.platformSuperadmin', () => {
+  it('is true for the superadmin role only', async () => {
+    const { owner } = await createTestWorkspace();
+    const bearer = await storeGatewayToken(owner.id);
+    for (const [platformRole, expected] of [
+      ['superadmin', true],
+      ['operator', false],
+      ['support', false],
+      [null, false],
+    ] as const) {
+      await adminDb.user.update({ where: { id: owner.id }, data: { platformRole } });
+      const { res, body } = await read(bearer);
+      expect(res.status).toBe(200);
+      expect(body.person.platformSuperadmin).toBe(expected);
+    }
+  });
+
+  it('is false from the next call once the role is taken away, with the same token', async () => {
+    const { owner } = await createTestWorkspace();
+    await adminDb.user.update({ where: { id: owner.id }, data: { platformRole: 'superadmin' } });
+    const bearer = await storeGatewayToken(owner.id);
+    expect((await read(bearer)).body.person.platformSuperadmin).toBe(true);
+    await adminDb.user.update({ where: { id: owner.id }, data: { platformRole: null } });
+    expect((await read(bearer)).body.person.platformSuperadmin).toBe(false);
+  });
+
+  it('does not lift a refusal: a suspended superadmin and an unusable token stay refused', async () => {
+    const { owner } = await createTestWorkspace();
+    await adminDb.user.update({
+      where: { id: owner.id },
+      data: { platformRole: 'superadmin', suspendedAt: new Date() },
+    });
+    const suspended = await read(await storeGatewayToken(owner.id));
+    expect(suspended.res.status).toBe(403);
+    expect(suspended.body).toEqual({ code: 'account_suspended' });
+    const unusable = await read('nope');
+    expect(unusable.res.status).toBe(401);
+    expect(unusable.body).toEqual({ code: 'unauthorized' });
   });
 });
 

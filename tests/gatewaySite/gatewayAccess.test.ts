@@ -69,6 +69,7 @@ describe('requireGatewayPerson', () => {
       id: user.id,
       name: 'Ada',
       email: user.email,
+      platformSuperadmin: false,
     });
   });
 

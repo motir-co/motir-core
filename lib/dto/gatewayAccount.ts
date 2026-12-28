@@ -8,6 +8,12 @@ export interface GatewayPersonDTO {
   id: string;
   name: string;
   email: string;
+  /**
+   * Whether the person's platform role is `superadmin`. A support or operator
+   * staff member, and everyone else, is false. It opens the gateway's admin
+   * pages (Story MOTIR-13680); it grants nothing in Motir itself.
+   */
+  platformSuperadmin: boolean;
 }
 
 export interface GatewayOrganizationDTO {
