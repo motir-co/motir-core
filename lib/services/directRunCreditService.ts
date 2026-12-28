@@ -7,7 +7,7 @@ import type {
   Prisma,
 } from '@/generated/prisma/client';
 import { creditsFromAppQuota } from '@/lib/appSurface/appCredits';
-import type { RecordRunCreditResultDTO } from '@/lib/dto/directRunCredit';
+import type { RecordRunCreditResultDTO, RecordRunCreditState } from '@/lib/dto/directRunCredit';
 import { readGatewayAppKeyRunDebit } from '@/lib/gateway/appKeyClient';
 import { GatewayAppKeyError } from '@/lib/gateway/errors';
 import { limitsFor } from '@/lib/hosting/buildDirectlyLimits';
@@ -87,6 +87,13 @@ async function resolveRun(input: RecordRunCreditInput): Promise<ResolvedRun | nu
   });
 }
 
+/** What a log line may say of a failure: its code or its name, never its message. */
+function codeOf(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === 'string') return code;
+  return error instanceof Error ? error.name : 'unknown';
+}
+
 /** How the run ended, by its job's own status; null while it is queued or running. */
 function outcomeOf(job: GenerationJob): DirectRunCreditOutcome | null {
   return job.status === 'queued' || job.status === 'running' ? null : job.status;
@@ -114,8 +121,9 @@ async function readCredits(run: ResolvedRun): Promise<number | null> {
     if (!(err instanceof GatewayAppKeyError)) throw err;
     console.warn('[directRunCredit] the gateway debit of a run was not read', {
       workspaceId: job.workspaceId,
+      runCreditId: run.row?.id ?? null,
       generationJobId: job.id,
-      error: err.name,
+      error: codeOf(err),
     });
     return null;
   }
@@ -193,5 +201,26 @@ export const directRunCreditService = {
     const credits = await readCredits(run);
     if (credits === null) return { ...stored, state: 'gateway_unavailable' };
     return writeReading(run, credits);
+  },
+
+  /**
+   * {@link directRunCreditService.recordRunCredit} for a caller whose own work has already
+   * committed: a job's start, its settle and the sweep. Never throws. A failure is logged by
+   * ids and a code and answered, and the sweep reads the run again.
+   */
+  async tryRecordRunCredit(input: RecordRunCreditInput): Promise<RecordRunCreditState | 'failed'> {
+    try {
+      return (await directRunCreditService.recordRunCredit(input)).state;
+    } catch (err) {
+      console.error(
+        '[directRunCredit] a run could not be recorded; the next sweep reads it again',
+        {
+          workspaceId: input.workspaceId,
+          generationJobId: input.generationJobId,
+          error: codeOf(err),
+        },
+      );
+      return 'failed';
+    }
   },
 };

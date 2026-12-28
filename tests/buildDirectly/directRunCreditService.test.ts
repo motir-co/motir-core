@@ -320,8 +320,9 @@ describe('a gateway that does not answer', () => {
     // The log names the run and the kind of failure, never the gateway's words.
     expect(warn).toHaveBeenLastCalledWith(expect.any(String), {
       workspaceId: o.workspaceId,
+      runCreditId: before!.id,
       generationJobId: jobId,
-      error: error.name,
+      error: error instanceof GatewayAppKeyRefusedError ? error.code : error.name,
     });
 
     // A later reading finishes the run.
@@ -332,6 +333,21 @@ describe('a gateway that does not answer', () => {
     const { jobId } = await firstBuild();
     gateway.mockRejectedValueOnce(new RangeError('bug'));
     await expect(record(jobId)).rejects.toBeInstanceOf(RangeError);
+  });
+
+  it('the reading beside a job’s own work answers any fault, and logs ids and a name', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { jobId } = await firstBuild();
+    const input = { workspaceId: o.workspaceId, generationJobId: jobId };
+    for (const [thrown, logged] of [
+      [new RangeError('bug'), 'RangeError'],
+      ['odd', 'unknown'],
+    ] as const) {
+      gateway.mockRejectedValueOnce(thrown);
+      expect(await directRunCreditService.tryRecordRunCredit(input)).toBe('failed');
+      expect(error).toHaveBeenLastCalledWith(expect.any(String), { ...input, error: logged });
+    }
+    expect(await directRunCreditService.tryRecordRunCredit(input)).toBe('recorded');
   });
 });
 

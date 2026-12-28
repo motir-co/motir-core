@@ -896,6 +896,7 @@ export interface JobEventDataMap {
    *  design. */
   'system.direct-build-expiry-sweep': SystemScheduledData;
   'system.direct-build-budget-sweep': SystemScheduledData;
+  'system.direct-run-credit-sweep': SystemScheduledData;
   /** The grace-window reminder sweep (Story MOTIR-9800 · MOTIR-12136) —
    *  enqueues the 7-day and 1-day notice of each `grace` application whose
    *  `stopsAt` is that close. Cross-tenant by design. */

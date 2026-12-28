@@ -457,7 +457,8 @@ describe('a change job’s settle', () => {
     expect(await change(changeRecordId)).toMatchObject({
       outcome: 'live',
       commitSha: MOVED_SHA,
-      creditsSpent: null,
+      // The fixture app holds no gateway key, so its run cost nothing.
+      creditsSpent: 0,
     });
     expect(seen.revoked).toEqual([WRITE_TOKEN]);
     expect(deployAsk).toHaveBeenCalledTimes(1);

@@ -49,6 +49,7 @@ import {
 } from '@/lib/services/hostedAgentContainerService';
 import { directBuildDeployTriggerService } from '@/lib/services/directBuildDeployTriggerService';
 import { directChangeService } from '@/lib/services/directChangeService';
+import { directRunCreditService } from '@/lib/services/directRunCreditService';
 import { generationManifestService } from '@/lib/services/generationManifestService';
 import { generationAppShellService } from '@/lib/services/generationAppShellService';
 import { createGenerationStageEventRecorder } from '@/lib/services/generationStageEventService';
@@ -152,10 +153,10 @@ const detailOf = (err: unknown): string =>
 /**
  * Fail the job with a stated reason, in its one terminal write. Used where nothing ran.
  * A change job's record gets its failed outcome in the same transaction, so no confirmed
- * change is left naming a job that ended with no outcome.
+ * change is left naming a job that ended with no outcome. The run's credits are then fixed.
  */
 async function failBeforeRun(job: GenerationJob, reason: string): Promise<void> {
-  await withWorkspaceServiceContext(job.workspaceId, async (tx) => {
+  const ended = await withWorkspaceServiceContext(job.workspaceId, async (tx) => {
     const ended = await generationJobRepository.markTerminal(
       job.id,
       {
@@ -175,6 +176,20 @@ async function failBeforeRun(job: GenerationJob, reason: string): Promise<void> 
         tx,
       );
     }
+    return ended;
+  });
+  if (ended) await recordRunCredit(job);
+}
+
+/**
+ * Take a reading of what the run has cost (MOTIR-13657). Always outside a transaction, after
+ * the write it follows has committed. It never throws, so it can neither stop a start nor
+ * undo a settle: a reading that fails is finished by `system.direct-run-credit-sweep`.
+ */
+async function recordRunCredit(job: GenerationJob): Promise<void> {
+  await directRunCreditService.tryRecordRunCredit({
+    workspaceId: job.workspaceId,
+    generationJobId: job.id,
   });
 }
 
@@ -214,6 +229,8 @@ interface BootJobInput {
  */
 async function bootJob(input: BootJobInput): Promise<void> {
   const { job, fleet } = input;
+  // The run gets its row before anything can spend, so a boot that never returns has one too.
+  await recordRunCredit(job);
   const request: HostedAgentContainerRequest = {
     dispatchId: generationJobDispatchId(job.id),
     runId: job.id,
@@ -703,6 +720,7 @@ export const generationJobService = {
           // After the terminal write committed: the ask opens its own transaction.
           await askDeployForChange(job, job.commitSha, settled.requestedByUserId);
         }
+        await recordRunCredit(job);
       }
       return status;
     }
@@ -732,6 +750,7 @@ export const generationJobService = {
       // settle or a repeated queue pass never writes it again. A failure here is logged
       // by ids and a code and leaves the settled state alone.
       if (status === 'succeeded') await applyAppShellFlag(workspaceId, job);
+      await recordRunCredit(job);
     }
     return status;
   },

@@ -74,6 +74,30 @@ export const generationJobRepository = {
     });
   },
 
+  /**
+   * The ids of one workspace's runs whose credits are not fixed yet, running ones first: every
+   * job of a directly built app with no final `direct_run_credit` row, one with no row at all
+   * included. Raw SQL because the run row holds the job's id without a relation.
+   */
+  async listIdsWithoutFinalRunCredit(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT j.id
+        FROM generation_job j
+       WHERE j.workspace_id = ${workspaceId}
+         AND NOT EXISTS (SELECT 1 FROM direct_run_credit c
+                          WHERE c.generation_job_id = j.id AND c.is_final)
+         AND EXISTS (SELECT 1 FROM build_record b
+                      WHERE b.workspace_id = j.workspace_id
+                        AND (b.project_id = j.project_id
+                          OR b.repository_id = j.project_repository_id
+                          OR b.generation_job_id = j.id))
+       ORDER BY (j.ended_at IS NOT NULL), j.created_at, j.id`;
+    return rows.map(({ id }) => id);
+  },
+
   /** Store the encrypted write credential the container was booted with. */
   async setWriteCredential(
     id: string,
