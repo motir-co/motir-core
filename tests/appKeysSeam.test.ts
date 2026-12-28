@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MockAgent, setGlobalDispatcher } from 'undici';
@@ -623,6 +631,25 @@ describe('path ownership', () => {
 });
 
 describe('spec helper', () => {
+  // A reader that opened the file before a write must still read the whole old file: written
+  // in place, it can read an empty one, which ends a held answer early with zeros.
+  it.each([
+    ['the spec', () => helper.releaseAppKeyUsage(7)],
+    ['the server', () => gw('POST', KEYS, mintBody())],
+  ])('%s replaces the control file whole, never in place', async (_writer, write) => {
+    helper.setAppKeyUsage(7, { usedQuota: 5, remainingQuota: 6 });
+    helper.holdAppKeyUsage(7);
+    const before = readFileSync(controlPath, 'utf8');
+    const reader = openSync(controlPath, 'r');
+    try {
+      await write();
+      expect(readFileSync(reader, 'utf8')).toBe(before);
+      expect(readFileSync(controlPath, 'utf8')).not.toBe(before);
+    } finally {
+      closeSync(reader);
+    }
+  });
+
   it('refuse / clear keep the minted ledger; reset empties the journal', async () => {
     const { keyId } = await (await mint()).json();
     helper.refuseAppKeyMint();

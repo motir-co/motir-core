@@ -5,6 +5,7 @@ import type {
   AppKeysControl,
   AppKeysJournalEntry,
 } from '@/lib/test-app-keys-mock';
+import { replaceFixtureFileSync } from '@/lib/test-fixture-file';
 
 // THE SPEC'S OWN HALF of `lib/test-app-keys-mock.ts`'s two-file seam (Story
 // MOTIR-8363 · MOTIR-13214): flip the control file's refuse-the-next-mint switch
@@ -38,15 +39,24 @@ function readControl(): AppKeysControl {
   }
 }
 
+/**
+ * Replace the control file whole. The server re-reads it every 50ms while it holds an answer
+ * open, and a file caught half-written reads as "nothing declared": the hold ends early and
+ * the page shows zeros.
+ */
+function writeControl(control: AppKeysControl): void {
+  replaceFixtureFileSync(controlPath(), JSON.stringify(control));
+}
+
 /** Make the next mint (and every one after) answer 409 `app_key_not_minted`. */
 export function refuseAppKeyMint(): void {
-  writeFileSync(controlPath(), JSON.stringify({ ...readControl(), refuseMint: true }));
+  writeControl({ ...readControl(), refuseMint: true });
 }
 
 /** Let mints succeed again; the minted ledger survives. */
 export function clearAppKeyMintRefusal(): void {
   const { refuseMint: _refuseMint, ...rest } = readControl();
-  writeFileSync(controlPath(), JSON.stringify(rest));
+  writeControl(rest);
 }
 
 // ── The usage read (Story MOTIR-13134 · MOTIR-13456) ────────────────────────
@@ -57,7 +67,7 @@ function writeUsage(keyId: number, change: (row: AppKeyUsageRow | undefined) => 
   const control = readControl();
   const usage = { ...(control.usage ?? {}) };
   usage[String(keyId)] = change(usage[String(keyId)]);
-  writeFileSync(controlPath(), JSON.stringify({ ...control, usage }));
+  writeControl({ ...control, usage });
 }
 
 const NO_FIGURES = { usedQuota: 0, remainingQuota: 0 };
@@ -96,7 +106,7 @@ export function clearAppKeyUsageRefusal(keyId: number): void {
 /** Forget every key's usage figures and switches; the minted ledger survives. */
 export function resetAppKeyUsage(): void {
   const { usage: _usage, ...rest } = readControl();
-  writeFileSync(controlPath(), JSON.stringify(rest));
+  writeControl(rest);
 }
 
 // ── The run debit read (Story MOTIR-8367 · MOTIR-13655) ─────────────────────
@@ -107,7 +117,7 @@ function writeRunDebit(keyId: number, change: Partial<AppKeyRunDebitRow>) {
   const control = readControl();
   const debits = { ...(control.debits ?? {}) };
   debits[String(keyId)] = { debitedQuota: 0, ...debits[String(keyId)], ...change };
-  writeFileSync(controlPath(), JSON.stringify({ ...control, debits }));
+  writeControl({ ...control, debits });
 }
 
 /** Set the debit the run read answers for `keyId`, in quota units. */
@@ -140,7 +150,7 @@ export function resetAppKeyRunDebit(keyId?: number): void {
   const { debits, ...rest } = readControl();
   const kept = { ...(keyId === undefined ? {} : debits) };
   if (keyId !== undefined) delete kept[String(keyId)];
-  writeFileSync(controlPath(), JSON.stringify({ ...rest, debits: kept }));
+  writeControl({ ...rest, debits: kept });
 }
 
 /** Truncate the journal — call once per test, before anything the test wants to see. */

@@ -46,7 +46,7 @@ import { MOTIR_APP_KEY_MINT_SECRET_ENV_VAR } from '@/lib/gateway/appKeyClient';
 import {
   appendFixtureFileSync,
   readFixtureFileSync,
-  writeFixtureFileSync,
+  replaceFixtureFileSync,
 } from '@/lib/test-fixture-file';
 import { headerOf } from '@/lib/test-selfserve-api-mock';
 import type { MockAgent } from 'undici';
@@ -137,7 +137,7 @@ export function readAppKeysControl(): AppKeysControl {
 
 function writeControl(control: AppKeysControl): void {
   const path = process.env['MOTIR_APP_KEYS_CONTROL_PATH'];
-  if (path) writeFixtureFileSync(path, JSON.stringify(control));
+  if (path) replaceFixtureFileSync(path, JSON.stringify(control));
 }
 
 function journal(method: string, path: string, body: unknown): void {
