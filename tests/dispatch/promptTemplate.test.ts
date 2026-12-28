@@ -3138,15 +3138,15 @@ describe('the CONTINUE block and workflow (MOTIR-6531)', () => {
 // ── THE CARD IS WRONG, in two ways — the WHAT test, BUILD THROUGH and STOP (MOTIR-8658) ──
 //
 // Story MOTIR-8651. A run that finds its card wrong first asks ONE question about the WHAT. Yes
-// builds through and records a discrepancy; no stops exactly as before. The test's wording is the
-// decision page's (MOTIR-8654), quoted verbatim — where this suite and that page disagree, the
-// page wins.
+// builds through and records a discrepancy; no stops exactly as before. The WHAT names the boundary
+// and the contracts in Deliverables since MOTIR-13634 (`docs/decisions/run-findings-protocol.md`).
 
 describe('THE CARD IS WRONG — the WHAT test, BUILD THROUGH and STOP (MOTIR-8658)', () => {
   const WHAT_TEST = [
-    "Is the WHAT — the card's outcome and its acceptance criteria — unchanged,",
-    "consistent with itself and with shipped reality and other cards' scope, and",
-    'reachable by this run alone?',
+    "Is the WHAT — the card's outcome, its boundary, its acceptance criteria and",
+    'the results and contracts in its Deliverables — unchanged, consistent with',
+    "itself and with shipped reality and other cards' scope, and reachable by this",
+    'run alone?',
   ].join(' ');
   const flat = (text: string) => text.replace(/\s+/g, ' ');
 
@@ -3498,11 +3498,10 @@ describe('DECIDE WHAT THE CARD LEAVES OPEN — a run never asks, decides by best
 
   it('keeps the WHAT out of it: a question that changes the WHAT is THE CARD IS WRONG, not a question', () => {
     const block = blockOf(assembleDispatchPrompt(source()).prompt);
-    expect(block).toContain(
-      "card's outcome or an acceptance criterion — is not yours to decide: that is",
-    );
-    expect(block).toContain(
-      'THE CARD IS WRONG below, and its STOP is an action you take, not a question.',
+    expect(block.replace(/\s+/g, ' ')).toContain(
+      "card's outcome, its boundary, an acceptance criterion, or a result or contract in " +
+        'Deliverables — is not yours to decide: that is THE CARD IS WRONG below, and its STOP ' +
+        'is an action you take, not a question.',
     );
   });
 
@@ -3510,7 +3509,7 @@ describe('DECIDE WHAT THE CARD LEAVES OPEN — a run never asks, decides by best
     const block = blockOf(assembleDispatchPrompt(source({ key: 'PROD-42' })).prompt);
     expect(RECORD_DISCREPANCY_TOOL_NAME).toBe(RECORD_RUN_DISCREPANCY_TOOL_NAME);
     expect(block).toContain(
-      'RECORD every decision you made, ONCE, after you have built and before you commit,',
+      'RECORD those decisions, ONCE, after you have built and before you commit,',
     );
     expect(block).toContain(`with the ${RECORD_RUN_DISCREPANCY_TOOL_NAME} tool:`);
     expect(block).toContain('         key:       PROD-42');
@@ -3589,6 +3588,127 @@ describe('DECIDE WHAT THE CARD LEAVES OPEN — a run never asks, decides by best
       expect(outcome).not.toContain(HEADING);
       expect(outcome).not.toContain('decisions');
     }
+  });
+});
+
+// ─── HOW TO READ THE CARD (Story MOTIR-13628 · MOTIR-13634) ─────────────────
+//
+// A card states results, contracts and direction; the run finds the files. The prompt says which
+// parts bind, which are leads, and that the assumptions are checked before anything is built on them.
+describe('HOW TO READ THE CARD — what binds, what is a lead, what to check first (MOTIR-13634)', () => {
+  const HEADING = 'HOW TO READ THE CARD — what binds and what is a lead';
+  const flat = (text: string) => text.replace(/\s+/g, ' ');
+  const promptOf = (over: Partial<DispatchPromptSource> = {}) =>
+    assembleDispatchPrompt(source({ executor: 'coding_agent', ...over })).prompt;
+  /** From the block's heading to the steps it governs. */
+  const blockOf = (prompt: string): string => {
+    const at = prompt.indexOf(HEADING);
+    expect(at, 'a HOW TO READ THE CARD section').toBeGreaterThan(-1);
+    const end = prompt.indexOf('\nWHAT TO DO\n', at);
+    expect(end, 'it sits before WHAT TO DO').toBeGreaterThan(at);
+    return flat(prompt.slice(at, end));
+  };
+
+  const AGENT_TYPES = [
+    'code',
+    'design',
+    'test',
+    'content',
+    'copy',
+    'translate',
+    'research',
+    'review',
+    'verification',
+    'decision',
+    'choice',
+    'deploy',
+    'legal',
+    'chore',
+    null,
+  ] as const satisfies readonly (WorkItemTypeDto | null)[];
+
+  it.each(AGENT_TYPES)('type %s is told what binds and what is a lead', (type) => {
+    const block = blockOf(promptOf({ type }));
+    const [binds, leads] = block.split('WHAT IS A LEAD') as [string, string];
+    expect(binds).toContain('the outcome;');
+    expect(binds).toContain('every acceptance criterion;');
+    expect(binds).toContain('the scope boundary');
+    expect(binds).toContain('every result and contract in "Deliverables"');
+    expect(leads).toContain('"Approach" is the direction to follow');
+    expect(leads).toContain('"Context refs" are where to start reading.');
+    expect(leads).toContain('YOU find which files change and which tests your change breaks');
+  });
+
+  it('an init card and a continued session carry it too, and a MANUAL item does not', () => {
+    blockOf(promptOf({ subject: 'init' }));
+    blockOf(promptOf({ sessionBranch: 'motir/auto-1' }));
+    expect(promptOf({ type: 'manual', executor: 'human' })).not.toContain(HEADING);
+  });
+
+  it('a contract in Deliverables stops the run as a criterion does; a better route does not', () => {
+    const prompt = promptOf();
+    const block = blockOf(prompt);
+    expect(block).toContain(
+      'a contract you cannot deliver as stated is a STOP under THE CARD IS WRONG below, exactly ' +
+        'like a criterion you cannot meet.',
+    );
+    expect(block).toContain('take it and record it: that is BUILD THROUGH below, never a reason');
+
+    const outcome = flat(prompt.slice(prompt.indexOf('Decide which FIRST')));
+    const yes = outcome.slice(outcome.indexOf('YES means'), outcome.indexOf('NO means STOP'));
+    const no = outcome.slice(outcome.indexOf('NO means STOP'), outcome.indexOf('A NAME YOUR CARD'));
+    expect(yes).toContain('the code shows a better route than the Approach');
+    expect(no).toContain('a contract in Deliverables cannot be delivered as stated');
+    expect(no).toContain('even when every criterion could still hold');
+  });
+
+  it('checks each assumption before building on it, and says what a false one means', () => {
+    const block = blockOf(promptOf());
+    const check = block.slice(block.indexOf('WHAT TO CHECK FIRST'));
+    expect(check).toContain('each point under "Assumptions"');
+    expect(check).toContain('BEFORE you build anything on it');
+    expect(check).toContain(
+      'it is false and everything that binds can still be delivered: build on what the code shows;',
+    );
+    expect(check).toContain('it is false and something that binds cannot be delivered: STOP');
+  });
+
+  it('separates a decision, a deviation and a detail, and a false assumption is no deviation', () => {
+    const prompt = flat(promptOf());
+    expect(prompt).toContain('A DECISION worth recording: the card left it open and a reviewer');
+    expect(prompt).toContain('A DEVIATION: the card STATED it and you built something else');
+    expect(prompt).toContain('It needs neither. Record none of these.');
+    expect(prompt).toContain(
+      'A point under "Assumptions" that proves FALSE is no deviation: the card said it was ' +
+        'unchecked, so it is not a planning mistake.',
+    );
+    expect(prompt).toContain('A point under "Assumptions" that proved false is never one of them.');
+  });
+
+  it('reads an earlier card the same way: the files it lists are leads, its contracts bind', () => {
+    const prompt = promptOf({
+      descriptionMd: [
+        'The export is slow.',
+        '',
+        '## Deliverables',
+        '',
+        '- `lib/export.ts` — a new worker',
+        '- `POST /exports` answers `202` with `id`',
+        '',
+        '## Context refs',
+        '',
+        '- `lib/reports.ts`',
+      ].join('\n'),
+    });
+    expect(blockOf(prompt)).toContain(
+      'a list of files under "Deliverables" included, is a place to look.',
+    );
+    expect(blockOf(prompt)).toContain(
+      'A file the card does not name is not out of scope, and one it names may need no change.',
+    );
+    expect(prompt).toContain('- Context refs — where to START reading, not the files to change:');
+    // Nothing still tells the agent to read the named files as the whole of the change.
+    expect(prompt).not.toContain('READ these before you start');
   });
 });
 
