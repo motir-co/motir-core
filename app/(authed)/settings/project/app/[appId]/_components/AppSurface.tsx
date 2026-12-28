@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Pill';
 import type { ProjectAppSurfaceDto, ProjectAppSurfaceLiveDto } from '@/lib/dto/projectAppSurface';
-import { AccessPlace } from './AccessPlace';
+import { AccessPlace, type AccessPlaceProps } from './AccessPlace';
 import { CreditBlock } from './CreditBlock';
 import { ExpiredBlock } from './ExpiredBlock';
 import { ExpiryBlock } from './ExpiryBlock';
@@ -16,7 +16,8 @@ import { ExpiryBlock } from './ExpiryBlock';
 // ⚠️ IT DRAWS NO LABELLED REGION OF ITS OWN. The page's Suspense wrapper is the surface's
 // one region, named for the app details; the Access place is the only region in here.
 //
-// ⚠️ PROPS DOWN, NOTHING FETCHED. Every value is a field of the read's DTO. While the
+// ⚠️ PROPS DOWN, NOTHING FETCHED. Every value is a field of the read's DTO, beside the three
+// the Access place takes to read and write who can open the app (MOTIR-13610). While the
 // build is still being set up the header says so and draws no Expiry block.
 
 /**
@@ -38,7 +39,7 @@ export function AppSurfaceName({ name, expired = false }: { name: string; expire
 // ⚠️ AN EXPIRED APP DRAWS ITS NAME, THE EXPIRED PILL AND THE EXPIRED BLOCK, AND NOTHING ELSE
 // (MOTIR-13404, design MOTIR-13403 §21): no App surface header, no Credit block, no Expiry
 // block and no Access place, with nothing left where they were.
-export function AppSurface(surface: ProjectAppSurfaceDto) {
+export function AppSurface(surface: ProjectAppSurfaceDto & AccessPlaceProps) {
   if (surface.expired === null) return <LiveAppSurface {...surface} />;
   return (
     <div className="flex flex-col gap-6" data-testid="app-surface">
@@ -48,7 +49,15 @@ export function AppSurface(surface: ProjectAppSurfaceDto) {
   );
 }
 
-function LiveAppSurface({ name, starting, expiresAt, credit }: ProjectAppSurfaceLiveDto) {
+function LiveAppSurface({
+  name,
+  starting,
+  expiresAt,
+  credit,
+  projectKey,
+  repositoryId,
+  address,
+}: ProjectAppSurfaceLiveDto & AccessPlaceProps) {
   const t = useTranslations('settings.appSurface');
   const showExpiry = expiresAt !== null && !starting;
   return (
@@ -73,7 +82,13 @@ function LiveAppSurface({ name, starting, expiresAt, credit }: ProjectAppSurface
           </div>
         </div>
       </Card>
-      <AccessPlace />
+      {/* Keyed by the app it reads, so another app never shows the last one's access. */}
+      <AccessPlace
+        key={`${projectKey}/${repositoryId ?? ''}`}
+        projectKey={projectKey}
+        repositoryId={repositoryId}
+        address={address}
+      />
     </div>
   );
 }

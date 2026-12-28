@@ -7,13 +7,21 @@ import { addressOf, pageFor, pageHeaders } from '../../packages/hosting-edge/src
 // status and the shared response headers, the names escaped, and none of Motir's
 // chrome.
 
-type PageOutcome = Exclude<EdgeOutcome, { kind: 'forward' | 'expired-application' }>;
+type PageOutcome = Exclude<
+  EdgeOutcome,
+  { kind: 'forward' | 'expired-application' | 'gate-admitted' }
+>;
 
 /** Every page-answering outcome, one per variant. */
 const OUTCOMES: Record<string, PageOutcome> = {
   noApplication: { kind: 'no-application', name: 'Acme' },
-  membersWithAddress: { kind: 'members-only', name: 'Acme', opensAt: 'shop--acme.motir.site' },
-  membersWithoutAddress: { kind: 'members-only', name: 'Acme', opensAt: null },
+  membersWithAddress: {
+    kind: 'members-only',
+    name: 'Acme',
+    opensAt: 'shop--acme.motir.site',
+    gateApplies: false,
+  },
+  membersWithoutAddress: { kind: 'members-only', name: 'Acme', opensAt: null, gateApplies: false },
   unavailable: { kind: 'unavailable', name: 'Acme' },
   notFound: { kind: 'not-found' },
 };
@@ -94,7 +102,7 @@ describe('interpolation', () => {
         'Ben &amp; Jerry&#39;s &lt;script&gt;alert(1)&lt;/script&gt; &quot;Shop&quot;',
       );
     }
-    const members = pageFor({ kind: 'members-only', name, opensAt: null }).body;
+    const members = pageFor({ kind: 'members-only', name, opensAt: null, gateApplies: false }).body;
     expect(members).not.toContain('<script>');
   });
 
@@ -108,7 +116,7 @@ describe('interpolation', () => {
     [''],
   ])('an opensAt of %j renders the without-address sentence', (opensAt) => {
     expect(addressOf(opensAt)).toBeNull();
-    const { body } = pageFor({ kind: 'members-only', name: 'Acme', opensAt });
+    const { body } = pageFor({ kind: 'members-only', name: 'Acme', opensAt, gateApplies: false });
     expect(body).toContain('has made this site available to its members only.');
     expect(body).not.toContain('<a ');
   });

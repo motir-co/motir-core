@@ -213,18 +213,17 @@ async function expectCredit(page: Page, locale: Locale, usedQuota: number, band:
   await expect(meter).toHaveAttribute('data-band', band);
 }
 
-/** The one place under the header: a labelled region holding nothing a person can use. */
-async function expectEmptyAccessPlace(page: Page, locale: Locale = 'en') {
+/** The one place under the header: a labelled region holding who can open the app. */
+async function expectAccessPlace(page: Page, locale: Locale = 'en') {
   const places = surface(page, locale).getByRole('region');
   await expect(places).toHaveCount(1);
   const place = page.getByRole('region', {
     name: surfaceCopy(locale, 'accessPlace'),
     exact: true,
   });
-  await expect(place).toBeVisible();
-  await expect(
-    place.locator('a, button, input, select, textarea, [tabindex], h1, h2, h3, h4, h5, h6'),
-  ).toHaveCount(0);
+  const name = surfaceCopy(locale, 'access.heading');
+  await expect(place.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+  await expect(place.getByRole('radiogroup', { name, exact: true })).toBeVisible();
   await expect(place).not.toHaveAttribute('tabindex', /.*/);
 }
 
@@ -325,7 +324,7 @@ test('a built app has its own surface in its project’s settings', async ({
   });
 
   await chapter('One empty Access place stands under the header', async () => {
-    await expectEmptyAccessPlace(page);
+    await expectAccessPlace(page);
     await beat();
   });
 
@@ -445,7 +444,7 @@ test('a built app has its own surface in its project’s settings', async ({
     await expect(
       main(page).getByRole('link', { name: surfaceCopy('en', 'expiry.keep'), exact: true }),
     ).toHaveCount(0);
-    await expectEmptyAccessPlace(page);
+    await expectAccessPlace(page);
     await beat();
   });
 
@@ -456,7 +455,7 @@ test('a built app has its own surface in its project’s settings', async ({
       surfaceCopy('en', 'starting'),
     );
     await expectCredit(page, 'en', 0, 'normal');
-    await expectEmptyAccessPlace(page);
+    await expectAccessPlace(page);
     await beat();
   });
 
@@ -518,7 +517,7 @@ test('a built app has its own surface in its project’s settings', async ({
     await expect(
       expiry(page).getByRole('link', { name: surfaceCopy('zh', 'expiry.keep'), exact: true }),
     ).toBeVisible();
-    await expectEmptyAccessPlace(page, 'zh');
+    await expectAccessPlace(page, 'zh');
     await expectItsWords(page, 'zh', 'the surface in Chinese');
     await beat();
 
@@ -571,7 +570,7 @@ test('an app whose organisation holds a plan shows its credits with no cap', asy
   }
   expect(await credit(page).innerText()).not.toContain('%');
   await expect(expiry(page)).toHaveCount(0);
-  await expectEmptyAccessPlace(page);
+  await expectAccessPlace(page);
   await expectItsWords(page, 'en', 'the surface on a plan');
 });
 

@@ -1,18 +1,24 @@
 import { isCloud } from '@/lib/billing/availability';
-import { applicationHostForWorkspaceHostname } from '@/lib/hosting/applicationAddress';
 import { expiredAppKeptForHours } from '@/lib/hosting/expiredApp';
-import type { PublicHostResolutionDto, PublicProjectAddressesDto } from '@/lib/dto/publicAddresses';
+import type {
+  PublicHostGateAdmittedDto,
+  PublicHostMembersOnlyApplicationDto,
+  PublicHostResolutionDto,
+  PublicProjectAddressesDto,
+} from '@/lib/dto/publicAddresses';
 import { applicationAccessOf } from '@/lib/publicAddresses/applicationAccess';
 import { resolveApplicationTarget } from '@/lib/publicAddresses/applicationTarget';
 import { PublicAddressesUnavailableError } from '@/lib/publicAddresses/errors';
 import { expiredAppPageUrl } from '@/lib/publicAddresses/expiredAppPage';
-import { RESERVED_SEPARATOR } from '@/lib/publicAddresses/reservedNames';
+import { normaliseHost } from '@/lib/publicAddresses/normaliseHost';
 import { isTenantDomainConfigured, tenantBaseDomain } from '@/lib/publicAddresses/tenantDomain';
 import { publicProjectPath, publicSiteOrigin } from '@/lib/publicProjects/urls';
 import { buildRecordRepository } from '@/lib/repositories/buildRecordRepository';
 import { hostedApplicationRepository } from '@/lib/repositories/hostedApplicationRepository';
 import { publicAddressRepository } from '@/lib/repositories/publicAddressRepository';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
+import { appGateService } from '@/lib/services/appGateService';
+import { tenantHostService } from '@/lib/services/tenantHostService';
 import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
 // HOST RESOLUTION — Story MOTIR-3878 · Subtask MOTIR-4217.
@@ -39,6 +45,8 @@ import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces
 // exists but is not serving yet", and the difference is exactly what would make
 // enumeration worth doing.
 
+export { normaliseHost };
+
 /** A resolution that found nothing to serve. The route answers 404. */
 export class PublicHostNotFoundError extends Error {
   readonly code = 'NOT_FOUND' as const;
@@ -46,28 +54,6 @@ export class PublicHostNotFoundError extends Error {
     super('Not found.');
     this.name = 'PublicHostNotFoundError';
   }
-}
-
-/**
- * Normalise a `Host` header into a bare hostname, or `null` if it is not one.
- *
- * ⚠️ REFUSES rather than repairs. A value carrying a scheme, a path, spaces or
- * a `@` is not a hostname somebody typed slightly wrong — it is a value that
- * reached this function from somewhere it should not have, and salvaging it
- * into "something nearby" is the shape `returnTarget.ts`'s header argues
- * against at length. A PORT is the one thing stripped, because `Host` carries
- * one legitimately (`example.com:443`).
- */
-export function normaliseHost(raw: string): string | null {
-  const trimmed = raw.trim().toLowerCase();
-  if (!trimmed) return null;
-  const withoutPort = trimmed.replace(/:\d+$/, '');
-  // A hostname is labels joined by dots. Anything else — a scheme, a slash, a
-  // space, credentials, a bracketed IPv6 literal — is refused.
-  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(withoutPort)) {
-    return null;
-  }
-  return withoutPort;
 }
 
 type HostContractApplication = NonNullable<
@@ -94,17 +80,59 @@ async function expiredAfterHours(application: HostContractApplication): Promise<
   return expiredAppKeptForHours({ claimedAt: record.claimedAt, keptUntil: record.expiresAt });
 }
 
+/** How the contract is asked: by whom, and with what the visitor presented. */
+export interface ResolveHostOptions {
+  /** The caller is the edge. Everything else here is honoured only when it is. */
+  readonly credentialed: boolean;
+  /** The visitor's gate cookie, as they sent it. */
+  readonly gatePass?: string | null;
+  /** The admission the visitor came back from the door with. */
+  readonly gateAdmission?: string | null;
+}
+
+/**
+ * A MEMBERS-ONLY APPLICATION, asked about by someone (MOTIR-13614): whether what
+ * the visitor presented lets them in. `open` means serve it as a public one is
+ * served. The gate stands on motir.site alone and speaks to the edge alone, and
+ * whatever it cannot vouch for falls through to the refusal.
+ *
+ * With both values the admission is the one read: it is the handshake that mints
+ * the pass.
+ */
+async function membersOnlyOutcome(
+  host: string,
+  named: Pick<PublicHostGateAdmittedDto, 'workspace' | 'application'>,
+  opensAt: string | null,
+  gateApplies: boolean,
+  { credentialed, gatePass, gateAdmission }: ResolveHostOptions,
+): Promise<'open' | PublicHostGateAdmittedDto | PublicHostMembersOnlyApplicationDto> {
+  if (gateApplies && credentialed) {
+    if (gateAdmission) {
+      const consumed = await appGateService.consumeAdmission(gateAdmission, host);
+      if (consumed.ok) {
+        const { cookie, returnPath } = consumed;
+        return { kind: 'gate_admitted', ...named, gateCookie: cookie, returnPath };
+      }
+    } else if (gatePass && appGateService.verifyPass(gatePass, host)) {
+      return 'open';
+    }
+  }
+  return { kind: 'members_only_application', ...named, opensAt, gateApplies };
+}
+
 /**
  * The one outcome path for an application a host names — the customer-domain
- * arm and both motir.site arms answer through it, so the access and upstream
- * rules cannot drift between them.
+ * arm and both motir.site arms answer through it, so the access, gate and
+ * upstream rules cannot drift between them. `gateApplies` is the one thing they
+ * differ in.
  */
 async function applicationOutcome(
   host: string,
   workspace: { name: string },
   application: HostContractApplication | null,
   workspaceId: string,
-  options: { credentialed: boolean },
+  options: ResolveHostOptions,
+  gateApplies: boolean,
 ): Promise<PublicHostResolutionDto> {
   const noApplication = { kind: 'no_application', workspace: { name: workspace.name } } as const;
 
@@ -129,21 +157,23 @@ async function applicationOutcome(
 
   // ⚠️ A MEMBERS-ONLY APPLICATION IS NEVER SERVED A WAY AROUND ITS GATE
   // (MOTIR-9819). Fails closed — an absent or unknown setting is members only —
-  // and it carries no upstream on either call.
-  if (applicationAccessOf(application.access) !== 'public') {
-    return {
-      kind: 'members_only_application',
-      workspace: { name: workspace.name },
-      application: { id: application.id, slug: application.slug },
-      opensAt: application.productionAddress,
-    };
-  }
-
-  const answer = {
-    kind: 'application',
+  // and it carries an upstream only to the edge, for a visitor the gate let in.
+  const named = {
     workspace: { name: workspace.name },
     application: { id: application.id, slug: application.slug },
-  } as const;
+  };
+  if (applicationAccessOf(application.access) !== 'public') {
+    const gated = await membersOnlyOutcome(
+      host,
+      named,
+      application.productionAddress,
+      gateApplies,
+      options,
+    );
+    if (gated !== 'open') return gated;
+  }
+
+  const answer = { kind: 'application', ...named } as const;
   if (!options.credentialed) return answer;
 
   // ⚠️ THE UPSTREAM GOES ONLY TO THE EDGE. Asking the target for it is also
@@ -154,54 +184,12 @@ async function applicationOutcome(
   return { ...answer, upstream };
 }
 
-/**
- * A host under the tenant base domain: the bare `<label>` host (the workspace's
- * default application) or `<slug>--<label>` (one application's stored
- * production address). Both read under the system context, so a workspace whose
- * projects are all private answers like any other; no project row is read.
- * Everything else under the base — an unknown label or slug, a multi-label
- * host, a retired label's old app host — is the contract's single not-found.
- */
+/** A host under the tenant base domain, resolved by `tenantHostService`. */
 async function resolveTenantNamespaceHost(
   host: string,
-  base: string,
-  options: { credentialed: boolean },
+  options: ResolveHostOptions,
 ): Promise<PublicHostResolutionDto> {
-  const label = host.slice(0, host.length - base.length - 1);
-  // `a.b.<base>` is no address Motir ever holds.
-  if (!label || label.includes('.')) throw new PublicHostNotFoundError();
-
-  const isApplicationHost = label.includes(RESERVED_SEPARATOR);
-  const resolved = await withSystemContext(async (tx) => {
-    if (!isApplicationHost) {
-      const address = await publicAddressRepository.findByHostnameInTx(host, tx);
-      if (!address || address.kind !== 'workspace_subdomain') return null;
-      const workspace = await workspaceRepository.findByIdInTx(address.workspaceId, tx);
-      if (!workspace) return null;
-      const application = workspace.defaultApplicationId
-        ? await hostedApplicationRepository.findForHostContract(workspace.defaultApplicationId, tx)
-        : null;
-      return { workspace, application };
-    }
-
-    // Resolved by the stored production address, never by parsing the label.
-    const stored = await hostedApplicationRepository.findByProductionAddress(host, tx);
-    if (!stored) return null;
-    // ⚠️ THE HELD-LABEL RULE: the workspace must still hold a live label whose
-    // application host rebuilds exactly this one. A released label has no row;
-    // a renamed one rebuilds a different host — either way the old host is gone.
-    const live = await publicAddressRepository.findLiveSubdomainForWorkspace(
-      stored.workspaceId,
-      tx,
-    );
-    if (!live || applicationHostForWorkspaceHostname(stored.slug, live.hostname) !== host) {
-      return null;
-    }
-    const workspace = await workspaceRepository.findByIdInTx(stored.workspaceId, tx);
-    if (!workspace) return null;
-    const application = await hostedApplicationRepository.findForHostContract(stored.id, tx);
-    return { workspace, application };
-  });
+  const resolved = await tenantHostService.resolve(host);
   if (!resolved) throw new PublicHostNotFoundError();
   return applicationOutcome(
     host,
@@ -209,6 +197,7 @@ async function resolveTenantNamespaceHost(
     resolved.application,
     resolved.workspace.id,
     options,
+    true,
   );
 }
 
@@ -221,7 +210,7 @@ export const publicAddressesService = {
    */
   async resolveHost(
     rawHost: string,
-    options: { credentialed: boolean } = { credentialed: false },
+    options: ResolveHostOptions = { credentialed: false },
   ): Promise<PublicHostResolutionDto> {
     if (!isCloud()) throw new PublicAddressesUnavailableError();
 
@@ -241,7 +230,7 @@ export const publicAddressesService = {
     // answer whatever its projects' visibility, and an `app--` host has no
     // address row of its own to find.
     if (isTenantDomainConfigured() && host.endsWith(`.${tenantBaseDomain()}`)) {
-      return resolveTenantNamespaceHost(host, tenantBaseDomain(), options);
+      return resolveTenantNamespaceHost(host, options);
     }
 
     const address = await publicAddressRepository.findByHostname(host);
@@ -272,7 +261,7 @@ export const publicAddressesService = {
         : null,
     }));
     if (!workspace) throw new PublicHostNotFoundError();
-    return applicationOutcome(host, workspace, application, address.workspaceId, options);
+    return applicationOutcome(host, workspace, application, address.workspaceId, options, false);
   },
 
   /**

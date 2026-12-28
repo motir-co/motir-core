@@ -260,8 +260,9 @@ export const PUBLIC_OPERATIONS: readonly PublicOperation[] = [
     summary: 'Resolve a HOST to the tenant content served at it',
     description:
       'Turns a `Host` header into what should be rendered at it — the one read a renderer makes ' +
-      'before a page exists. Answers one of four shapes: `application`, a public application ' +
-      'to serve; `members_only_application`, one only its members can open; ' +
+      'before a page exists. Answers one of five shapes: `application`, an application to serve; ' +
+      '`members_only_application`, one only its members can open, saying whether they can sign ' +
+      'in at this host; `gate_admitted`, a member just let in to one; ' +
       '`expired_application`, an app that reached its expiry and was taken down, with how long ' +
       "it was kept and Motir's own page to send a visitor to; " +
       'and `no_application`, a live host with nothing to serve yet. ' +
@@ -271,6 +272,10 @@ export const PUBLIC_OPERATIONS: readonly PublicOperation[] = [
       'caller must not be able to tell "no such tenant" from "a tenant exists but is not serving ' +
       'yet", because that difference is what would make walking hostnames worth doing. ' +
       'A 200 may be cached for 30 seconds with no revalidate window; a 404 is `no-store`. ' +
+      "Only Motir's own edge is told where an application lives, and only its " +
+      'call may carry a visitor’s gate state, in `X-Motir-Gate-Pass` or `X-Motir-Gate-Admission`; ' +
+      'from any other caller both are ignored. Its 200 is private and varies on both headers, ' +
+      'and a `gate_admitted` answer is `no-store`. ' +
       'Anonymous, and no session could change the answer (MOTIR-4217).',
     parameters: [
       {

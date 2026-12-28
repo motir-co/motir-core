@@ -1,9 +1,13 @@
 // The edge's ONE call per request (MOTIR-10127): `GET {MOTIR_BASE_URL}/api/public/hosts/{host}`
-// with the edge's bearer, parsed into exactly six outcomes.
+// with the edge's bearer, parsed into exactly seven outcomes.
 //
-// The contract (`app/api/public/hosts/[host]/route.ts`) answers four kinds and
+// The contract (`app/api/public/hosts/[host]/route.ts`) answers five kinds and
 // one 404. Only a credentialed `application` answer carries `upstream`, so the
 // bearer is what makes a forward possible at all.
+//
+// What the visitor holds for the app gate rides this same call (MOTIR-13615):
+// their gate cookie in `X-Motir-Gate-Pass`, or the admission they came back from
+// the door with in `X-Motir-Gate-Admission`. The contract verifies both.
 //
 // ── FAIL CLOSED ───────────────────────────────────────────────────────────
 //
@@ -11,7 +15,9 @@
 // other status, a body that is not JSON, an unknown `kind`, an `application`
 // with no `upstream`, an origin that is not an `https:` URL, a network error and
 // a timeout; so is an `expired_application` with no name, no whole number of
-// hours, or no page on Motir's own origin. The origin comes from this answer and ONLY from it — nothing a
+// hours, or no page on Motir's own origin, a `members_only_application` that does
+// not say whether the gate applies, and a `gate_admitted` whose cookie cannot be
+// set. The origin comes from this answer and ONLY from it — nothing a
 // request carries can choose where the edge connects, so a crafted `Host` cannot
 // turn it into an open proxy.
 //
@@ -26,6 +32,7 @@
 // only staleness in the system, and this file adds none on top.
 
 import { canPresent, type CredentialKind } from './credential.ts';
+import { isUsableGateValue, safeGateReturnPath } from './gate.ts';
 
 /** How long one contract call may take before the visitor gets the 404. */
 export const CONTRACT_TIMEOUT_MS = 5_000;
@@ -38,7 +45,20 @@ export type EdgeOutcome =
       readonly credential: 'origin_secret' | 'none';
     }
   | { readonly kind: 'no-application'; readonly name: string }
-  | { readonly kind: 'members-only'; readonly name: string; readonly opensAt: string | null }
+  | {
+      readonly kind: 'members-only';
+      readonly name: string;
+      readonly opensAt: string | null;
+      /** Whether the member gate stands on this host: a visitor can be let in. */
+      readonly gateApplies: boolean;
+    }
+  | {
+      readonly kind: 'gate-admitted';
+      /** The signed gate cookie's value, for this host. */
+      readonly gateCookie: string;
+      /** A path on this host, already made safe. */
+      readonly returnPath: string;
+    }
   | {
       readonly kind: 'expired-application';
       readonly name: string;
@@ -50,6 +70,16 @@ export type EdgeOutcome =
   | { readonly kind: 'not-found' };
 
 const NOT_FOUND: EdgeOutcome = { kind: 'not-found' };
+
+/** What the visitor presented to the gate, if anything. */
+export type GateInput =
+  | { readonly kind: 'pass'; readonly value: string }
+  | { readonly kind: 'admission'; readonly value: string };
+
+const GATE_HEADERS = {
+  pass: 'x-motir-gate-pass',
+  admission: 'x-motir-gate-admission',
+} as const satisfies Record<GateInput['kind'], string>;
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -64,12 +94,16 @@ export interface ContractClientOptions {
 /** Resolve one `Host` against the contract. Never throws. */
 export function createContractClient(options: ContractClientOptions) {
   const timeoutMs = options.timeoutMs ?? CONTRACT_TIMEOUT_MS;
-  return async function resolve(host: string): Promise<EdgeOutcome> {
+  return async function resolve(host: string, gate: GateInput | null = null): Promise<EdgeOutcome> {
     let res: Response;
     try {
       res = await options.fetch(`${options.baseUrl}/api/public/hosts/${encodeURIComponent(host)}`, {
         method: 'GET',
-        headers: { authorization: `Bearer ${options.token}`, accept: 'application/json' },
+        headers: {
+          authorization: `Bearer ${options.token}`,
+          accept: 'application/json',
+          ...(gate && { [GATE_HEADERS[gate.kind]]: gate.value }),
+        },
         signal: AbortSignal.timeout(timeoutMs),
         redirect: 'error',
       });
@@ -125,7 +159,7 @@ export function motirPageUrl(raw: unknown, baseUrl: string): string | null {
   return url.href;
 }
 
-/** The contract's answer, read into the edge's six outcomes. */
+/** The contract's answer, read into the edge's seven outcomes. */
 export function parseOutcome(body: unknown, baseUrl: string): EdgeOutcome {
   if (!isRecord(body) || !isRecord(body.workspace)) return NOT_FOUND;
   const name = body.workspace.name;
@@ -135,10 +169,19 @@ export function parseOutcome(body: unknown, baseUrl: string): EdgeOutcome {
     case 'no_application':
       return { kind: 'no-application', name };
     case 'members_only_application':
+      if (typeof body.gateApplies !== 'boolean') return NOT_FOUND;
       return {
         kind: 'members-only',
         name,
         opensAt: typeof body.opensAt === 'string' ? body.opensAt : null,
+        gateApplies: body.gateApplies,
+      };
+    case 'gate_admitted':
+      if (!isUsableGateValue(body.gateCookie)) return NOT_FOUND;
+      return {
+        kind: 'gate-admitted',
+        gateCookie: body.gateCookie,
+        returnPath: safeGateReturnPath(body.returnPath),
       };
     case 'expired_application': {
       const hours = body.keptForHours;

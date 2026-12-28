@@ -69,7 +69,14 @@ export default async function ProjectAppSurfacePage({ params }: AppSurfacePagePr
       {/* Keyed by app, so another app's address shows the skeleton again rather than
           the previous app's figures. */}
       <Suspense key={appId} fallback={<AppSurfaceSkeleton />}>
-        <AppSurfaceSection appId={appId} projectId={ctx.projectId} actor={actor} name={name} />
+        <AppSurfaceSection
+          appId={appId}
+          projectId={ctx.projectId}
+          actor={actor}
+          name={name}
+          projectKey={ctx.project.identifier}
+          repositoryId={build.repositoryId}
+        />
       </Suspense>
     </section>
   );

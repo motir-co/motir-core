@@ -30,6 +30,7 @@
   "exclude": ["node_modules", "packages", ".tsout"],
   "references": [
     { "path": "../../../tsconfig.app.json" },
-    { "path": "../../../tsconfig.scripts.json" }
+    { "path": "../../../tsconfig.scripts.json" },
+    { "path": "../../../packages/hosting-edge" }
   ]
 }

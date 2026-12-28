@@ -4,6 +4,8 @@
 //
 // What the upstream receives: the visitor's method, path, query, body, cookies
 // and every other header as sent (original case and order), EXCEPT
+//   - `Cookie`, which loses Motir's own cookies (`gate.ts`) and is dropped when
+//     nothing is left: an app never reads a visitor's gate cookie;
 //   - `Host`, which becomes the origin's own host — TLS and virtual hosting at
 //     the origin need its name, and the app reads the customer host from
 //   - `x-forwarded-host` (the visitor's host) and `x-forwarded-proto: https`,
@@ -21,6 +23,7 @@ import type { ClientRequest, IncomingMessage, RequestOptions, ServerResponse } f
 import { request as httpsRequest } from 'node:https';
 import type { Duplex } from 'node:stream';
 import { connect as tlsConnect } from 'node:tls';
+import { withoutMotirCookies } from './gate.ts';
 
 /** How the edge reaches an origin. Injected so a test can stand a loopback
  *  upstream in for a remote TLS one; production is always `https` / `tls`. */
@@ -59,7 +62,9 @@ export function forwardedRawHeaders(req: IncomingMessage, target: ForwardTarget)
     const name = req.rawHeaders[i]!;
     const lower = name.toLowerCase();
     if (DROPPED.has(lower) || lower.startsWith('x-motir-')) continue;
-    out.push(name, req.rawHeaders[i + 1]!);
+    const value = req.rawHeaders[i + 1]!;
+    const sent = lower === 'cookie' ? withoutMotirCookies(value) : value;
+    if (sent !== null) out.push(name, sent);
   }
   out.push('X-Forwarded-Host', target.visitorHost, 'X-Forwarded-Proto', 'https');
   out.push(...target.credential);

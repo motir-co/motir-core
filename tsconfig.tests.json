@@ -128,5 +128,11 @@
   // `../../scripts/deployFreshness.mjs` must redirect into the scripts project
   // rather than pull those files into this program as sources of its own — a file
   // belongs to exactly one project.
-  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.scripts.json" }]
+  // The edge as well: `tests/e2e/_helpers/app-public-host.ts` runs its server
+  // (MOTIR-13617).
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.scripts.json" },
+    { "path": "./packages/hosting-edge" }
+  ]
 }

@@ -5453,6 +5453,36 @@
         "title": "Página não encontrada",
         "body": "Esta página de definições não está disponível para este projeto.",
         "back": "Voltar às definições do projeto"
+      },
+      "access": {
+        "heading": "Quem pode abrir este app",
+        "value": {
+          "membersOnly": "Somente membros",
+          "public": "Público"
+        },
+        "badge": {
+          "loading": "Verificando quem pode abrir…"
+        },
+        "setting": {
+          "membersOnlyHint": "Membros do espaço de trabalho dono deste app podem abri-lo depois de entrar na conta. As outras pessoas recebem o pedido para entrar.",
+          "publicHint": "Qualquer pessoa com o link pode abri-lo.",
+          "address": "O endereço do app é {address}.",
+          "saving": "Salvando…",
+          "saved": "Salvo. Agora qualquer pessoa com o link pode abrir o app.",
+          "saveFailed": "A alteração não foi salva. O app continua em “Somente membros”.",
+          "retry": "Tentar novamente",
+          "readOnly": "Somente administradores do projeto podem alterar isso. Você pode ver a configuração atual.",
+          "loading": "Carregando a configuração…",
+          "readError": "Não foi possível ler quem pode abrir este app"
+        },
+        "confirm": {
+          "title": "Tornar este app público?",
+          "body": "Qualquer pessoa com o link pode abrir o app em {address} sem entrar na conta. Você pode voltar para “Somente membros” a qualquer momento.",
+          "cancel": "Cancelar",
+          "makePublic": "Tornar público",
+          "makingPublic": "Tornando público…",
+          "cancelled": "Cancelado. A configuração não mudou: o app continua em “Somente membros”."
+        }
       }
     }
   },
@@ -20243,6 +20273,18 @@
     "duration": {
       "days": "{n, plural, one {# dia} other {# dias}}",
       "hours": "{n, plural, one {# hora} other {# horas}}"
+    }
+  },
+  "appGate": {
+    "refused": {
+      "metaTitle": "Acesso ao app",
+      "pill": "Somente membros",
+      "title": "Você não tem acesso a este app",
+      "body": "Este app só abre para membros do espaço de trabalho dono dele. Se alguém compartilhou este link com você, peça para essa pessoa adicionar você ao espaço de trabalho e abra o link de novo.",
+      "signedInAs": "Conectado como <strong>{email}</strong>",
+      "home": "Ir para o Motir",
+      "switch": "Entrar com outra conta",
+      "switchHint": "Você voltará a este app depois de fazer login."
     }
   }
 }

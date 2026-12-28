@@ -3198,6 +3198,13 @@ export default defineConfig({
         'lib/preview/failureReason.ts',
         'lib/services/previewGateService.ts',
         'lib/repositories/previewGateAdmissionRepository.ts',
+        // The app gate: a members-only app at its motir.site address (MOTIR-9817).
+        'lib/hosting/appGate.ts',
+        'lib/hosting/applicationAccessClient.ts',
+        'lib/publicAddresses/normaliseHost.ts',
+        'lib/services/tenantHostService.ts',
+        'lib/services/appGateService.ts',
+        'lib/repositories/appGateAdmissionRepository.ts',
         'components/preview/PreviewGateFrame.tsx',
         // The preview on a pull request's row (MOTIR-10099).
         'lib/preview/url.ts',
@@ -8452,6 +8459,42 @@ export default defineConfig({
           statements: 90,
         },
         'lib/repositories/previewGateAdmissionRepository.ts': {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+        'lib/hosting/appGate.ts': {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+        'lib/hosting/applicationAccessClient.ts': {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+        'lib/publicAddresses/normaliseHost.ts': {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+        'lib/services/tenantHostService.ts': {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+        'lib/services/appGateService.ts': {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+        'lib/repositories/appGateAdmissionRepository.ts': {
           lines: 90,
           functions: 90,
           branches: 90,

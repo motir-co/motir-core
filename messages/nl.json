@@ -5453,6 +5453,36 @@
         "title": "Pagina niet gevonden",
         "body": "Deze instellingenpagina is niet beschikbaar voor dit project.",
         "back": "Terug naar projectinstellingen"
+      },
+      "access": {
+        "heading": "Wie deze app kan openen",
+        "value": {
+          "membersOnly": "Alleen leden",
+          "public": "Openbaar"
+        },
+        "badge": {
+          "loading": "Controleren wie de app kan openen…"
+        },
+        "setting": {
+          "membersOnlyHint": "Ingelogde leden van de werkruimte waar deze app van is, kunnen de app openen. Alle anderen wordt gevraagd in te loggen.",
+          "publicHint": "Iedereen met de link kan de app openen.",
+          "address": "Het adres van de app is {address}.",
+          "saving": "Opslaan…",
+          "saved": "Opgeslagen. Iedereen met de link kan de app nu openen.",
+          "saveFailed": "De wijziging is niet opgeslagen. De app staat nog op ‘Alleen leden’.",
+          "retry": "Opnieuw proberen",
+          "readOnly": "Alleen projectbeheerders kunnen dit wijzigen. Je kunt de huidige instelling zien.",
+          "loading": "De instelling laden…",
+          "readError": "We konden niet lezen wie deze app kan openen"
+        },
+        "confirm": {
+          "title": "Deze app openbaar maken?",
+          "body": "Iedereen met de link kan de app openen op {address}, zonder in te loggen. Je kunt altijd terug naar ‘Alleen leden’.",
+          "cancel": "Annuleren",
+          "makePublic": "Openbaar maken",
+          "makingPublic": "Openbaar maken…",
+          "cancelled": "Geannuleerd. De instelling is niet gewijzigd: de app staat nog op ‘Alleen leden’."
+        }
       }
     }
   },
@@ -20243,6 +20273,18 @@
     "duration": {
       "days": "{n, plural, one {# dag} other {# dagen}}",
       "hours": "{n, plural, one {# uur} other {# uur}}"
+    }
+  },
+  "appGate": {
+    "refused": {
+      "metaTitle": "Toegang tot de app",
+      "pill": "Alleen leden",
+      "title": "Je hebt geen toegang tot deze app",
+      "body": "Deze app is alleen open voor leden van de werkruimte waar de app van is. Heeft iemand deze link met je gedeeld? Vraag diegene dan om je aan de werkruimte toe te voegen en open de link opnieuw.",
+      "signedInAs": "Ingelogd als <strong>{email}</strong>",
+      "home": "Naar Motir",
+      "switch": "Inloggen met een ander account",
+      "switchHint": "Na het inloggen kom je terug bij deze app."
     }
   }
 }

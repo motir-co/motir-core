@@ -308,7 +308,7 @@ describe('the typecheck lane reads its own heap number (MOTIR-4294)', () => {
         testOptions[key],
       );
     }
-    // The same base options, and the same two referenced projects — expressed
+    // The same base options, and the same referenced projects — expressed
     // from the probe's own directory, three levels down.
     expect(probe.extends).toBe('../../../tsconfig.base.json');
     expect(tests.extends).toBe('./tsconfig.base.json');

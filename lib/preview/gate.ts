@@ -234,6 +234,8 @@ export function safeReturnPath(raw: string | null | undefined): string {
   try {
     const resolved = new URL(raw, 'https://preview.invalid');
     if (resolved.origin !== 'https://preview.invalid') return '/';
+    // Resolving can itself make `//host` (`/.//host`), so the result is checked too.
+    if (resolved.pathname.startsWith('//')) return '/';
     return `${resolved.pathname}${resolved.search}${resolved.hash}`;
   } catch {
     return '/';

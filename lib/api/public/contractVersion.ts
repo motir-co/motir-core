@@ -126,8 +126,14 @@
  *   never declared, are now in the schema, and `project`, which the route stopped
  *   answering, is out of it. Additive under §D: no outcome the route already
  *   answered changed its shape or its status.
+ * - `2.2.0` — MOTIR-13614 (Story MOTIR-9817) puts the member gate behind
+ *   `resolvePublicHost`: `members_only_application` gains `gateApplies`, whether a
+ *   member can sign in at the host asked about, and a new outcome, `gate_admitted`,
+ *   answers the edge's call that carries a member's admission. Additive under §D: one
+ *   added response field and one new outcome that no anonymous caller can receive; no
+ *   existing field, status or operation moved.
  */
-export const PUBLIC_CONTRACT_VERSION = '2.1.0';
+export const PUBLIC_CONTRACT_VERSION = '2.2.0';
 
 /** The MAJOR, for the document's own identity. */
 export const PUBLIC_API_MAJOR = 2;
