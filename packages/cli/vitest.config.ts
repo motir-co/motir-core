@@ -42,6 +42,8 @@ export default defineConfig({
         // one": the branch that decides whether a run gave up is not allowed to
         // be the untested one.
         'src/ciWatch.ts': { branches: 90, functions: 90, lines: 90 },
+        // What a repair is told to keep (MOTIR-13640).
+        'src/cardPromises.ts': { branches: 90, functions: 90, lines: 90 },
         'src/dispatchLeg.ts': { branches: 90, functions: 90, lines: 90 },
         'src/autoLoop.ts': { branches: 90, functions: 90, lines: 90 },
         // Story MOTIR-4906 · Subtask MOTIR-5337 (the story gate) — the scoped run's

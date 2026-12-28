@@ -874,3 +874,36 @@ and its stop-site table (the runbook and the `motir-run` skill), and `motir-meta
 `prompts/check-plan.md` STEP 2, which stops reporting such a difference as a BUILD THROUGH
 finding. The planner-side twin — the claim check crediting a name a not-done blocker declares — is
 [MOTIR-11407](motir:cmwicrhbj01vd01adovjg148n).
+
+## AMENDMENT — what binds includes the boundary and the contracts in Deliverables; the rest of a card is a lead (MOTIR-13634, 2026-12-28)
+
+> **Amended 2026-12-28 by MOTIR-13634 (Story MOTIR-13628).** The MOTIR-8654 amendment above calls
+> the WHAT _"the card's outcome and acceptance criteria"_. A card now states results, contracts
+> and direction and leaves the build to the run, so the WHAT is stated in full.
+
+**Why.** With the outcome and the criteria alone as the WHAT, a run could change a route another
+work item relies on and call it the HOW. In the other direction, nothing said that the files a
+card names are only places to look, or that its assumptions were never checked.
+
+**Decision.** The dispatched prompt carries one block, HOW TO READ THE CARD, before the steps of
+every type an agent runs:
+
+- **What binds** is the outcome, the acceptance criteria, the scope boundary, and every result and
+  contract in Deliverables. A run that cannot deliver one of them as stated **stops**.
+- **What is a lead** is the Approach, the context refs, and any file, test or helper the card names,
+  a list of files under Deliverables included. A better route than the Approach is **built through**
+  and recorded as a deviation.
+- **What is checked first** is each point under Assumptions. A false one is built around while
+  everything that binds can still be delivered, and stops the run when it cannot.
+
+The ONE question asks about the same WHAT. What a run records is sorted into three kinds: a
+**decision** a reviewer would want to know, a **deviation** from what the card stated, and a
+**detail** that needs neither. An assumption that proves false is not a deviation, so it is no
+planning-bug signal.
+
+The reading is the same for a card written before the story: its listed files are leads and its
+contracts bind.
+
+**Where it is carried.** `lib/dispatch/promptTemplate.ts` (`readTheCard`, `whatTest`,
+`decideWhatIsOpen`, `buildThroughSteps`), pinned in `tests/dispatch/promptTemplate.test.ts`;
+`motir-meta` `prompts/run.md`; and the `motir-run` skill.

@@ -1,6 +1,7 @@
 import { runAgent as defaultRunAgent, type AgentRunResult } from './agentRun.js';
 import type { ParsedAgentCommand } from './agentProfiles.js';
-import type { MotirClient, WorkItemDelivery } from './client.js';
+import { promiseSection, readCardPromises, type CardPromises } from './cardPromises.js';
+import type { MotirClient, WorkItemDelivery, WorkItemDetail } from './client.js';
 
 // WATCH CI, AND FIX RED (Story MOTIR-3655 · MOTIR-3685) — the phase every lane
 // runs after its pull requests are open.
@@ -452,6 +453,9 @@ export function renderFixPrompt(input: {
    * `auto`, which hold no repair) it only says to change nothing.
    */
   repairRunId?: string;
+  /** What the card promises (MOTIR-13640) — see `cardPromises.ts`. Absent ⇒ the prompt names
+   *  the card as unread, and still says what the repair must keep. */
+  promises?: CardPromises | null;
 }): string {
   // WHAT to merge is the branch each pull request TARGETS, not the default
   // branch: a stacked pull request is based on its parent's branch and CI
@@ -542,6 +546,7 @@ export function renderFixPrompt(input: {
     }
     lines.push('');
   }
+  lines.push(...promiseSection(input.key, input.promises));
   lines.push('## What to do');
   lines.push('');
   lines.push('1. **MERGE THE LATEST BASE BRANCH FIRST — before you read anything as a');
@@ -576,6 +581,10 @@ export function renderFixPrompt(input: {
   lines.push('     the second time slower, on a shared machine, and NOT merged with');
   lines.push('     the base as CI will merge it at verdict time — so it is the');
   lines.push('     less trustworthy copy.');
+  lines.push('   - **THE CHECK CAN ONLY PASS BY CHANGING A PROMISE** — one of those under');
+  lines.push('     "What the repair must keep". Stop: change NOTHING, and report it as that');
+  lines.push('     section says. A check that is wrong about the card is not fixed by making');
+  lines.push('     the card wrong.');
   lines.push('   - **INHERITED** — the base branch is red on its own, or the log names');
   lines.push('     a file your diff never touched. Say so and change NOTHING here:');
   lines.push('     step 1 was the whole fix if there was one, and repairing somebody');
@@ -614,6 +623,9 @@ export interface AcceptanceRerunInput {
   /** The story's open delivery — `owner/name`, number and URL. */
   pullRequests: ReadonlyArray<{ repo: string; number: number; url: string }>;
   checkouts: readonly FixCheckout[];
+  /** What the card promises (MOTIR-13640) — see `cardPromises.ts`. Absent ⇒ the prompt names
+   *  the card as unread, and still says what the repair must keep. */
+  promises?: CardPromises | null;
 }
 
 function renderRefusalQuote(refusal: AcceptanceRerunInput['refusal']): string[] {
@@ -683,6 +695,7 @@ export function renderAcceptanceRerunPrompt(input: AcceptanceRerunInput): string
   lines.push('asks for that, make NO commit, stop, and say so in one paragraph: the reviewer');
   lines.push('re-plans the story in Motir instead.');
   lines.push('');
+  lines.push(...promiseSection(input.key, input.promises));
   lines.push('## What to do');
   lines.push('');
   lines.push('1. **Merge each pull request\u2019s base branch first** (a merge, never a rebase),');
@@ -796,6 +809,9 @@ export interface ReviewFixInput {
   /** The card's open delivery — `owner/name`, number and URL. */
   pullRequests: ReadonlyArray<{ repo: string; number: number; url: string }>;
   checkouts: readonly FixCheckout[];
+  /** What the card promises (MOTIR-13640) — see `cardPromises.ts`. Absent ⇒ the prompt names
+   *  the card as unread, and still says what the repair must keep. */
+  promises?: CardPromises | null;
 }
 
 /**
@@ -871,6 +887,7 @@ export function renderReviewFixPrompt(input: ReviewFixInput): string {
   );
   lines.push('so in one paragraph naming the finding.');
   lines.push('');
+  lines.push(...promiseSection(input.key, input.promises));
   lines.push('## What to do');
   lines.push('');
   lines.push('1. **Merge each pull request\u2019s base branch first** (a merge, never a rebase),');
@@ -905,6 +922,9 @@ export interface BaseMergeInput {
     outOfDate: boolean;
   }>;
   checkouts: readonly FixCheckout[];
+  /** What the card promises (MOTIR-13640) — see `cardPromises.ts`. Absent ⇒ the prompt names
+   *  the card as unread, and still says what the repair must keep. */
+  promises?: CardPromises | null;
 }
 
 /**
@@ -941,6 +961,7 @@ export function renderBaseMergePrompt(input: BaseMergeInput): string {
   lines.push('');
   lines.push(...renderCheckoutList(input.checkouts));
   lines.push('');
+  lines.push(...promiseSection(input.key, input.promises));
   lines.push('## What to do');
   lines.push('');
   // One name when the set agrees, a pointer to the list above when it does not, exactly as
@@ -1025,14 +1046,24 @@ const realWait = (): Promise<void> =>
 
 export async function runCiWatchPhase(input: CiWatchPhaseInput): Promise<CiWatchOutcome> {
   const runAgentFn = input.runAgentFn ?? defaultRunAgent;
+  // The watch reads the card on every poll, so the fix takes the body from the read that
+  // showed the red (MOTIR-13640) and asks only for the children, once per watch.
+  let lastRead: WorkItemDetail | null = null;
+  let promises: CardPromises | null = null;
   return watchAndFixCi({
-    client: input.client,
+    client: {
+      getWorkItem: async (key) => {
+        lastRead = await input.client.getWorkItem(key);
+        return lastRead;
+      },
+    },
     key: input.key,
     report: input.report,
     ...(input.onEvent ? { onEvent: input.onEvent } : {}),
     wait: input.wait ?? realWait,
     ...(input.maxPolls === undefined ? {} : { maxPolls: input.maxPolls }),
     fix: async (failing, attempt) => {
+      promises ??= await readCardPromises(input.client, input.key, input.title, lastRead);
       // One line naming the form it is about to run — never a continuation it did not launch.
       input.report(
         input.resumeAgent
@@ -1046,6 +1077,7 @@ export async function runCiWatchPhase(input: CiWatchPhaseInput): Promise<CiWatch
           title: input.title,
           failing,
           attempt,
+          promises,
           ...(input.checkouts ? { checkouts: input.checkouts } : {}),
           ...(input.repairRunId ? { repairRunId: input.repairRunId } : {}),
         }),

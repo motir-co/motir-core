@@ -94,6 +94,8 @@ interface Harness {
 
 let h: Harness;
 
+const CARD_BODY = 'What it is for.\n\n## Deliverables\n\n- `GET /export` answers `text/csv`.';
+
 /**
  * A git that knows one remote branch per headRef, no local branches, and — once
  * a worktree is added — answers `rev-parse --abbrev-ref HEAD` with its branch.
@@ -141,6 +143,18 @@ function setup(opts: {
       return claims.length > 1 ? claims.shift()! : claims[0]!;
     },
     getWorkItem: async (key: string) => {
+      // The read a review, re-run or base-merge turn takes the card's promises from
+      // (MOTIR-13640) comes before any agent, and is not the CI watch's poll.
+      const [claim] = opts.claims;
+      const beforeTurn =
+        h.agents.length === 0 &&
+        (claim!.reviewRefusal !== null ||
+          claim!.acceptanceRefusal !== null ||
+          claim!.pullRequests.some((pr) => pr.conflicted || pr.outOfDate));
+      if (beforeTurn) {
+        calls.push({ tool: 'read_card', args: key });
+        return { item: { descriptionMd: CARD_BODY }, children: [] } as unknown as WorkItemDetail;
+      }
       calls.push({ tool: 'get_work_item', args: key });
       const deliveries = verdicts.length > 1 ? verdicts.shift()! : (verdicts[0] ?? []);
       return { deliveries } as unknown as WorkItemDetail;
@@ -503,6 +517,7 @@ describe('motir fix — an acceptance sent back with Re-run (MOTIR-6502)', () =>
     await fixCommand('PROD-60', {}, deps);
 
     expect(h.agents[0]!.prompt).toContain('The reviewer sent it back on 2026-09-26');
+    expect(h.agents[0]!.prompt).toContain('> - `GET /export` answers `text/csv`.');
     expect(h.agents[0]!.prompt).toContain('> (no reason was recorded)');
   });
 });
@@ -712,6 +727,7 @@ describe('motir fix — a card a REVIEW sent back (MOTIR-6822)', () => {
     await fixCommand('PROD-70', {}, deps);
 
     expect(h.agents[0]!.prompt).toContain('The review agent sent it back on 2026-09-29:');
+    expect(h.agents[0]!.prompt).toContain('> - `GET /export` answers `text/csv`.');
     expect(h.agents[0]!.prompt).toContain('> (no findings were recorded)');
   });
 });
@@ -1155,6 +1171,7 @@ describe('motir fix — a pull request behind or conflicting with its base', () 
 
     expect(h.agents).toHaveLength(1);
     expect(h.agents[0]!.prompt).toContain('**acme/motir-core#131** CONFLICTS with `release`');
+    expect(h.agents[0]!.prompt).toContain('> - `GET /export` answers `text/csv`.');
     expect(h.agents[0]!.prompt).toContain('git merge origin/release');
     expect(closes()).toEqual([{ runId: 'run_fix_1', stopReason: 'completed' }]);
   });

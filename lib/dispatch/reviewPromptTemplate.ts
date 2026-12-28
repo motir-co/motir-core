@@ -34,6 +34,12 @@ import { splitPlanBody } from '@/lib/markdown/planBody';
 //     reviewed against the card only. The list is resolved by
 //     `reviewConventionsService.resolveReviewConventions`; this file only renders it.
 //
+//   · THE PROMISES (MOTIR-13638) — a result or contract in a card's Deliverables that no
+//     criterion covers is a checklist row, judged like a criterion. The Approach is direction:
+//     leaving it is no finding while the results, contracts and criteria hold, and what the run
+//     recorded about it is handed over (WHAT THE RUN RECORDED), so a recorded deviation is not
+//     read as a mistake. The verdict rule itself did not change.
+//
 // ⚠️ IT NAMES NO CONVENTION FILE UNCONDITIONALLY. A repository's own `CLAUDE.md` /
 // `AGENTS.md` is mentioned only as "if the checkout has one" (§8.5: never required), so a
 // reviewer is never sent after a file most repositories lack, and a missing one is never a
@@ -105,6 +111,13 @@ export function capConvention(contentMd: string): { text: string; shortened: boo
   return { text: `${cut.trimEnd()}\n${CONVENTION_SHORTENED_LINE}`, shortened: true };
 }
 
+/**
+ * How many characters of the run's own record the prompt carries (MOTIR-13638). A record's
+ * entries are up to 2,000 characters a field, so a story of many cards could crowd out the
+ * card. The entries past the bound are counted, never dropped in silence.
+ */
+export const REVIEW_RUN_RECORD_MAX_CHARS = 60_000;
+
 /** One pull request of the delivery set, at the head the review is about. */
 export interface ReviewPullRequestForPrompt {
   /** `owner/name`. */
@@ -132,6 +145,25 @@ export interface ReviewCriteriaGroupForPrompt {
   state: 'open' | 'done' | 'skipped';
   /** The card's acceptance-criteria lines, as `splitPlanBody` reads them. */
   criteria: readonly string[];
+  /** The lines of its Deliverables section, as `deliverablesOf` reads them (MOTIR-13638). */
+  deliverables?: readonly string[];
+}
+
+/** One deviation or decision a run recorded on a card, its fields as the run sent them. */
+export interface ReviewRunRecordEntryForPrompt {
+  kind: 'deviation' | 'decision';
+  /** What the plan asked for, or said about it. */
+  planText: string;
+  /** What the run built, or chose. */
+  outcomeText: string;
+  why: string;
+  alternatives: string | null;
+}
+
+/** What the runs of one card recorded (MOTIR-13638), in the order they recorded it. */
+export interface ReviewRunRecordForPrompt {
+  key: string;
+  entries: readonly ReviewRunRecordEntryForPrompt[];
 }
 
 /** A not-done bug already filed against the card under review (MOTIR-10513). */
@@ -170,6 +202,11 @@ export interface ReviewPromptInput {
    * {@link REVIEW_OPEN_BUGS_LISTED_MAX}. Omitted or empty ⇒ the section says none is filed.
    */
   openBugs?: readonly ReviewOpenBugForPrompt[];
+  /**
+   * What the runs recorded about the reviewed cards, in tree order (MOTIR-13638). Omitted, empty
+   * or holding no entry ⇒ no WHAT THE RUN RECORDED section at all.
+   */
+  runRecords?: readonly ReviewRunRecordForPrompt[];
 }
 
 export interface AssembledReviewPrompt {
@@ -246,7 +283,71 @@ function criteriaGroupLines(group: ReviewCriteriaGroupForPrompt, index: number):
           '    (This card names no acceptance criteria. That is a checklist row of its own and',
           '    a finding — never a pass.)',
         ]),
+    ...promisedLines(group.deliverables ?? [], index === 0),
   ];
+}
+
+/** What a card in the checklist promises. The run target's own is in THE CARD already. */
+function promisedLines(deliverables: readonly string[], isRunTarget: boolean): string[] {
+  if (deliverables.length === 0) return [];
+  if (isRunTarget) return ['    Its Deliverables are in THE CARD above.'];
+  return ['    Deliverables:', ...deliverables.map((line) => (line ? `      ${line}` : ''))];
+}
+
+/** One recorded entry, its fields labelled as the card's own record labels them. */
+function runRecordEntryLines(entry: ReviewRunRecordEntryForPrompt): string[] {
+  const [head, plan, outcome] =
+    entry.kind === 'deviation'
+      ? ['DEVIATION', 'the plan asked', 'the run built']
+      : ['DECISION', 'the plan said', 'the run chose'];
+  const field = (label: string, text: string): string[] => {
+    const [first = '', ...rest] = text.trim().split('\n');
+    return [`      ${label}: ${first}`, ...rest.map((line) => (line ? `        ${line}` : ''))];
+  };
+  return [
+    `    - ${head}`,
+    ...field(plan!, entry.planText),
+    ...field(outcome!, entry.outcomeText),
+    ...field('why', entry.why),
+    ...(entry.alternatives ? field('alternatives', entry.alternatives) : []),
+  ];
+}
+
+/** The run's own record: what it decided and where it left the plan, within the bound. */
+function runRecordSectionLines(records: readonly ReviewRunRecordForPrompt[]): string[] {
+  const entries: string[] = [];
+  let used = 0;
+  let left = 0;
+  for (const record of records) {
+    const shown: string[] = [];
+    for (const entry of record.entries) {
+      const lines = runRecordEntryLines(entry);
+      const size = lines.join('\n').length;
+      if (left > 0 || used + size > REVIEW_RUN_RECORD_MAX_CHARS) left += 1;
+      else {
+        used += size;
+        shown.push(...lines);
+      }
+    }
+    if (shown.length > 0) entries.push('', `  ${record.key}`, ...shown);
+  }
+  if (entries.length === 0 && left === 0) return [];
+  return section('WHAT THE RUN RECORDED — its decisions and its deviations from the plan', [
+    '  The run that built this wrote down where it left the plan and what it decided. Read it',
+    '  before you judge a difference between a card and the code.',
+    '  - A deviation is not a finding by itself: judge what was built by the results, the',
+    '    contracts and the criteria it has to meet.',
+    '  - It is not an excuse either. A recorded deviation that changes a promised result or',
+    '    contract, or leaves a criterion unmet, is still `not met`.',
+    '  - It is the run’s own account. Check in the code what it says was built.',
+    ...entries,
+    ...(left > 0
+      ? [
+          '',
+          `  (${left} more recorded ${left === 1 ? 'entry is' : 'entries are'} not shown, for length.)`,
+        ]
+      : []),
+  ]);
 }
 
 /** The criteria part: the whole tree's checklist, or the run target's own listing. */
@@ -347,6 +448,7 @@ export function assembleReviewPrompt(input: ReviewPromptInput): AssembledReviewP
         ...input.pullRequests.flatMap(pullRequestLines),
       ],
     ),
+    ...runRecordSectionLines(input.runRecords ?? []),
     ...conventionSectionLines(input.conventions ?? []),
     ...section('HOW TO REVIEW', [
       '  - Read the whole diff of every pull request above, and enough of the surrounding',
@@ -355,6 +457,16 @@ export function assembleReviewPrompt(input: ReviewPromptInput): AssembledReviewP
       '  - Write ONE checklist row per criterion, each `met`, `not met` or `cannot tell`.',
       '    A `met` row QUOTES its evidence: the file and line, or the test that pins it.',
       '    A `met` without evidence is not allowed: write that row as `cannot tell`.',
+      '  - Then write ONE more row for each RESULT or CONTRACT in Deliverables that no',
+      '    criterion covers, on this card and on every card under it: a route with its',
+      '    fields, answers and refusals, a name other work uses, a format, what a person',
+      '    sees. It is judged exactly like a criterion, with the same three statuses.',
+      '  - A FILE LIST gets no row. An older card may list files, tests or helpers in its',
+      '    Deliverables: they said where to look. Which files changed, or did not, is never',
+      '    a finding on its own.',
+      '  - The APPROACH is direction, not a promise. Leaving it is no finding when the',
+      '    results, the contracts and the criteria hold, recorded or not. A defect the route',
+      '    the run took causes is still a finding, like any other defect.',
       '  - A card that names no criteria is a checklist row of its own, and a finding.',
       '  - Rank every finding blocker, major, minor or nit.',
       '  - Class every MINOR finding by who introduced it:',

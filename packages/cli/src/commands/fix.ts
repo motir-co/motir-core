@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { runAgent as defaultRunAgent, type AgentRunResult } from '../agentRun.js';
 import type { ParsedAgentCommand } from '../agentProfiles.js';
+import { readCardPromises, type CardPromises } from '../cardPromises.js';
 import {
   pluralize,
   queueReasonInWords,
@@ -682,6 +683,13 @@ async function repair(input: {
     });
 
     const runAgentFn = deps.runAgentFn ?? defaultRunAgent;
+    // What the card promises, for the one agent turn that runs BEFORE the watch — a review, a
+    // re-run or a base merge (MOTIR-13640). A plain red build has none, and the watch reads it.
+    const stale = claim.pullRequests.filter((pr) => pr.conflicted || pr.outOfDate);
+    const promises =
+      claim.reviewRefusal !== null || claim.acceptanceRefusal !== null || stale.length > 0
+        ? await readCardPromises(client, key, claim.title)
+        : null;
     const rerun: AcceptanceRerunInput | null =
       claim.repairClass === 'acceptance_rerun' && claim.acceptanceRefusal !== null
         ? {
@@ -690,6 +698,7 @@ async function repair(input: {
             refusal: claim.acceptanceRefusal,
             pullRequests: claim.pullRequests,
             checkouts: prepared.checkouts,
+            promises,
           }
         : null;
 
@@ -701,6 +710,7 @@ async function repair(input: {
             refusal: claim.reviewRefusal,
             pullRequests: claim.pullRequests,
             checkouts: prepared.checkouts,
+            promises,
           }
         : null;
 
@@ -780,13 +790,13 @@ async function repair(input: {
     // CI loop reads green on its first poll and closes a repair that pushed nothing. A
     // review or re-run turn already merges the base first, so it runs on a `ci` repair only.
     if (!review && !rerun) {
-      const stale = claim.pullRequests.filter((pr) => pr.conflicted || pr.outOfDate);
       if (stale.length > 0) {
         const settled = await runBaseMergeTurn({
           reporter,
           key,
           title: claim.title,
           stale,
+          promises,
           checkouts: prepared.checkouts,
           command: agent.parsed,
           runAgentFn,
@@ -898,6 +908,7 @@ async function runBaseMergeTurn(input: {
   key: string;
   title: string;
   stale: readonly RepairPullRequest[];
+  promises: CardPromises | null;
   checkouts: readonly FixCheckout[];
   command: ParsedAgentCommand;
   runAgentFn: NonNullable<FixDeps['runAgentFn']>;
@@ -919,6 +930,7 @@ async function runBaseMergeTurn(input: {
       title: input.title,
       pullRequests: stale,
       checkouts: input.checkouts,
+      promises: input.promises,
     }),
     cwd: input.checkouts[0]!.path,
   });

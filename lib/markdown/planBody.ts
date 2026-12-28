@@ -70,6 +70,36 @@ function refOfBullet(bulletText: string): string {
   return backtick ? (backtick[1] ?? '').trim() : (item.split(/\s[—–-]\s/)[0] ?? '').trim();
 }
 
+/** The heading of the section that states what a card promises: its results and contracts. */
+const DELIVERABLES_HEADING = /^(#{2,})\s+deliverables\s*:?\s*$/i;
+
+/**
+ * The lines of a card's Deliverables section, verbatim, without its heading and without the blank
+ * lines around it; empty when the card has none. The section runs to the next heading of its own
+ * level or above, so a sub-heading inside it stays with it, and so
+ * does a `#` line inside a code fence, which is no heading.
+ *
+ * A reader BESIDE {@link splitPlanBody}, not a fourth part of it: the section stays in `body`,
+ * where a prompt that prints the whole card already shows it.
+ */
+export function deliverablesOf(md: string | null | undefined): string[] {
+  const lines: string[] = [];
+  let level = 0;
+  let fenced = false;
+  for (const line of (md ?? '').split('\n')) {
+    if (level === 0) {
+      level = DELIVERABLES_HEADING.exec(line)?.[1]?.length ?? 0;
+      continue;
+    }
+    if (/^\s*(?:```|~~~)/.test(line)) fenced = !fenced;
+    const heading = fenced ? null : /^(#+)\s/.exec(line);
+    if (heading && heading[1]!.length <= level) break;
+    lines.push(line.trimEnd());
+  }
+  const text = lines.join('\n').replace(/^\n+|\n+$/g, '');
+  return text.length > 0 ? text.split('\n') : [];
+}
+
 /**
  * Partition a plan-authored Markdown body into its narrative, its acceptance
  * criteria, and its context refs. Case-insensitive on the section headings and

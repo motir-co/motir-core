@@ -671,7 +671,8 @@ function withConventionStep(steps: readonly string[], src: DispatchPromptSource)
  */
 const WHAT_TO_DO: Record<WorkItemTypeDto, string[]> = {
   code: [
-    '1. Read the card description above and every file it names under "Context refs".',
+    '1. Read the card description above, then start from its "Context refs" and find',
+    '   the code the change needs. They are where to start, not the list of files.',
     '2. Implement the change.',
     CONVENTION_STEP,
     `   ⚠️ If this change ${RENDERED_SURFACE_TRIGGER}`,
@@ -1615,7 +1616,7 @@ function contextSection(
   );
 
   if (contextRefs.length > 0) {
-    facts.push('- Context refs — READ these before you start:');
+    facts.push('- Context refs — where to START reading, not the files to change:');
     for (const ref of contextRefs) facts.push(`    - ${ref}`);
   } else {
     facts.push('- Context refs: none named on the card.');
@@ -2851,6 +2852,49 @@ function openPullRequestStep(): string[] {
 }
 
 /**
+ * HOW TO READ THE CARD — what binds, what is a lead, and what to check first (Story MOTIR-13628 ·
+ * MOTIR-13634).
+ *
+ * A card states its outcome, its boundary and its decisions, and leaves the build to the run,
+ * because the run sees newer code than the plan did. This block says so before the steps start.
+ *
+ * ⚠️ ONE READING FOR EVERY CARD. A card written before the story lists files in its Deliverables;
+ * its files are read as leads and its contracts bind, so there is no second set of rules.
+ *
+ * Rendered for every type an agent runs, and never for a MANUAL item, which a person does.
+ */
+function readTheCard(): string[] {
+  return [
+    'WHAT BINDS — deliver it as the card states it:',
+    '  - the outcome;',
+    '  - every acceptance criterion;',
+    '  - the scope boundary: what this card owns, and what it leaves to others;',
+    '  - every result and contract in "Deliverables" — a route with its fields,',
+    '    answers and refusals, a name, a format, what a person sees. Other work may',
+    '    rely on it, so a contract you cannot deliver as stated is a STOP under THE',
+    '    CARD IS WRONG below, exactly like a criterion you cannot meet.',
+    '',
+    'WHAT IS A LEAD — where the plan points you:',
+    '  - "Approach" is the direction to follow, with the reasons for it. When the',
+    '    code shows a better route to the same result, take it and record it: that is',
+    '    BUILD THROUGH below, never a reason to stop.',
+    '  - "Context refs" are where to start reading.',
+    '  - A file, a test or a helper named anywhere on the card, a list of files under',
+    '    "Deliverables" included, is a place to look. YOU find which files change and',
+    '    which tests your change breaks, in the code as it is now. A file the card',
+    '    does not name is not out of scope, and one it names may need no change.',
+    '',
+    'WHAT TO CHECK FIRST — each point under "Assumptions". The plan did not check',
+    'it. Check it against the current code BEFORE you build anything on it:',
+    '  - it is true: build on it;',
+    '  - it is false and everything that binds can still be delivered: build on what',
+    '    the code shows;',
+    '  - it is false and something that binds cannot be delivered: STOP, under THE',
+    '    CARD IS WRONG below.',
+  ];
+}
+
+/**
  * DECIDE WHAT THE CARD LEAVES OPEN — the never-ask rule and the decision record (MOTIR-10000).
  *
  * ⚠️ A RUN NEVER ASKS ABOUT THE IMPLEMENTATION. Nobody is there to answer mid-run, and a
@@ -2920,10 +2964,24 @@ function decideWhatIsOpen(src: DispatchPromptSource, lane: 'code' | 'decision' |
     'because it is the easiest, the smallest or the quickest to ship.',
     '',
     'This is about the HOW. An open question that would change the WHAT — the',
-    "card's outcome or an acceptance criterion — is not yours to decide: that is",
-    'THE CARD IS WRONG below, and its STOP is an action you take, not a question.',
+    "card's outcome, its boundary, an acceptance criterion, or a result or contract",
+    'in Deliverables — is not yours to decide: that is THE CARD IS WRONG below, and',
+    'its STOP is an action you take, not a question.',
     '',
-    `RECORD every decision you made, ONCE, after you have built and before ${beforeDelivery},`,
+    'Sort what you did differently or settled yourself into THREE kinds:',
+    '  - A DECISION worth recording: the card left it open and a reviewer would want',
+    '    to know what you chose — another choice was reasonable, or something people',
+    '    or other work depend on follows from it. Record it as below.',
+    '  - A DEVIATION: the card STATED it and you built something else — another route',
+    '    than its Approach, a statement about the code that is false. It is a point',
+    '    of BUILD THROUGH below, not a decision.',
+    '  - A DETAIL: a name, a helper, a file, a test you changed because your change',
+    '    broke it. It needs neither. Record none of these.',
+    'A point under "Assumptions" that proves FALSE is no deviation: the card said it',
+    'was unchecked, so it is not a planning mistake. What you built instead is a',
+    'decision when a reviewer would want to know it, and a detail when not.',
+    '',
+    `RECORD those decisions, ONCE, after you have built and before ${beforeDelivery},`,
     `with the ${RECORD_DISCREPANCY_TOOL_NAME} tool:`,
     '',
     `         key:       ${src.key}`,
@@ -2937,7 +2995,7 @@ function decideWhatIsOpen(src: DispatchPromptSource, lane: 'code' | 'decision' |
     '  If you also BUILT THROUGH (THE CARD IS WRONG below), send the decisions in',
     '  that SAME call beside its points: the record is one call per run, and a',
     '  second call is refused DISCREPANCY_ALREADY_RECORDED. A run that decided',
-    '  nothing the card left open sends no decisions.',
+    '  nothing a reviewer would want to know sends no decisions.',
     ...where,
     '  A missing record never stops delivery: if the call errors or is refused, still',
     '  deliver, and write the exact line',
@@ -2965,36 +3023,44 @@ function decideWhatIsOpen(src: DispatchPromptSource, lane: 'code' | 'decision' |
 function cardIsWrongHeader(): string[] {
   return [
     'THE CARD IS WRONG — its premise is false, a precondition it names has not',
-    'shipped, or an acceptance criterion cannot be satisfied. It can be wrong in two',
-    'different ways, and the first thing to do is decide which. Do NOT improvise a',
-    'fix that changes what the card asks for.',
+    'shipped, or an acceptance criterion or a contract in its Deliverables cannot be',
+    'satisfied. It can be wrong in two different ways, and the first thing to do is',
+    'decide which. Do NOT improvise a fix that changes what the card asks for.',
     '',
   ];
 }
 
 /**
- * The ONE question a run asks when it finds its card wrong. The question is quoted VERBATIM from
- * the decision page (MOTIR-8654), so that every runner text — this prompt, `run.md`, the
- * `motir-run` skill — asks the same thing; the sorting lines are the page's stop-site table, cut
- * to the rows a dispatched agent can meet.
+ * The ONE question a run asks when it finds its card wrong. Every runner text — this prompt,
+ * `run.md`, the `motir-run` skill — asks it in the same words; the sorting lines are the decision
+ * page's stop-site table (MOTIR-8654), cut to the rows a dispatched agent can meet.
+ *
+ * ⚠️ THE WHAT INCLUDES THE CONTRACTS IN DELIVERABLES AND THE BOUNDARY (MOTIR-13634). It used to be
+ * the outcome and the criteria alone, so a run could change a route another work item relies on and
+ * call it the HOW. {@link readTheCard} says the same split before the work starts.
  */
 function whatTest(src: DispatchPromptSource): string[] {
   return [
-    `Decide which FIRST, before you change anything. The WHAT of ${src.key} is its outcome`,
-    'and its acceptance criteria; everything else it says — the route, the helper it',
-    'names, the file it says to edit — is the HOW. Ask ONE question:',
+    `Decide which FIRST, before you change anything. The WHAT of ${src.key} is what BINDS`,
+    'you: its outcome, its boundary, its acceptance criteria, and the results and',
+    'contracts in its Deliverables. Everything else it says — its Approach, the',
+    'helper it names, the file it says to edit — is the HOW. Ask ONE question:',
     '',
-    "  Is the WHAT — the card's outcome and its acceptance criteria — unchanged,",
-    "  consistent with itself and with shipped reality and other cards' scope, and",
-    '  reachable by this run alone?',
+    "  Is the WHAT — the card's outcome, its boundary, its acceptance criteria and",
+    '  the results and contracts in its Deliverables — unchanged, consistent with',
+    "  itself and with shipped reality and other cards' scope, and reachable by this",
+    '  run alone?',
     '',
-    '  YES means BUILD THROUGH. For example: a precondition the card names is false',
-    '  but you can work around it inside this card; existing code the plan never',
-    '  said to change conflicts with it; or a planned HOW cannot be built as written',
-    '  while the outcome is reachable another way.',
-    '  NO means STOP. The WHAT must change; its criteria contradict each other,',
-    "  shipped reality or another card's scope; it needs a person's decision, a",
-    "  credential, or another card's unbuilt work; or it cannot ship as one piece.",
+    '  YES means BUILD THROUGH. For example: the code shows a better route than the',
+    '  Approach; a point under "Assumptions" or a precondition the card names is',
+    '  false but you can work around it inside this card; existing code the plan',
+    '  never said to change conflicts with it; or a planned HOW cannot be built as',
+    '  written while the outcome is reachable another way.',
+    '  NO means STOP. The WHAT must change; a contract in Deliverables cannot be',
+    '  delivered as stated, even when every criterion could still hold, because',
+    '  other work may rely on it; its criteria contradict each other, shipped',
+    "  reality or another card's scope; it needs a person's decision, a credential,",
+    "  or another card's unbuilt work; or it cannot ship as one piece.",
     '',
   ];
 }
@@ -3104,18 +3170,21 @@ function buildThroughSteps(
   return [
     'BUILD THROUGH — the WHAT holds. You are not stopping. In order:',
     '',
-    "  1. Do NOT revert. Build to the card's outcome and acceptance criteria, by the",
-    '     route that reaches them. What still holds from STOP: no adjacent fix, no',
-    '     widening of the WHAT, nothing outside what the WHAT needs. You change the',
-    '     ROUTE, never the WHAT. Never edit, re-scope, re-parent or archive any card.',
+    "  1. Do NOT revert. Build to the card's outcome and acceptance criteria and",
+    '     every result and contract in its Deliverables, by the route that reaches',
+    '     them. What still holds from STOP: no adjacent fix, no widening of the WHAT,',
+    '     nothing outside what the WHAT needs. You change the ROUTE, never the WHAT.',
+    '     Never edit, re-scope, re-parent or archive any card.',
     `  2. Call the ${RECORD_DISCREPANCY_TOOL_NAME} tool ONCE, after you have built and`,
     `     before ${beforeDelivery}:`,
     '',
     `         key:    ${src.key}`,
     '         points: one entry per deviation, each { planAsked, built, why } —',
     '                 what the plan asked, what you built instead, and why the',
-    "                 plan's way could not be followed",
+    "                 plan's way could not be followed, or was not the better one",
     '',
+    '     A point under "Assumptions" that proved false is never one of them. With no',
+    '     point and no decision to record, make no call.',
     '     1–20 points, each field 1–2000 characters. Put EVERY deviation in this one',
     '     call, never one call per point. Do not repeat it: a second call is refused',
     '     DISCREPANCY_ALREADY_RECORDED and writes nothing. It answers',
@@ -4135,6 +4204,11 @@ export function assembleDispatchPrompt(src: DispatchPromptSource): AssembledDisp
     // The WORK CONTENT LANGUAGE (MOTIR-8745) sits between the card's context and
     // its steps, and renders NOTHING when the caller passed no language.
     ...contentLanguageBlock(src, manual),
+    // HOW TO READ THE CARD (MOTIR-13634) sits directly before the steps it governs, for every
+    // agent lane.
+    ...(manual
+      ? []
+      : [...section('HOW TO READ THE CARD — what binds and what is a lead', readTheCard()), '']),
     ...section('WHAT TO DO', whatToDo),
     '',
     ...section('ACCEPTANCE CRITERIA — every one must hold', acceptanceSection(acceptanceCriteria)),

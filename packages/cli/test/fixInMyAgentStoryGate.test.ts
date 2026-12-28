@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { promiseOf } from '../src/cardPromises.js';
 import { agentProfileById, type ParsedAgentCommand } from '../src/agentProfiles.js';
 import { chooseRepairAgent } from '../src/agentResume.js';
 import { CI_FIX_ATTEMPTS, renderFixPrompt, runCiWatchPhase } from '../src/ciWatch.js';
@@ -90,6 +91,7 @@ describe('a recorded session is the session a fix resumes', () => {
         title: 'the card',
         failing: [delivery('failing')],
         attempt: 1,
+        promises: { cards: [promiseOf('PROD-7', 'the card', null)], unread: [] },
       }),
     );
   });

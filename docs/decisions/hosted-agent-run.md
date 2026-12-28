@@ -315,6 +315,7 @@ A card's delivery set has gone green in a project with the review agent on, and 
 
 - **Both bodies of the card** (description and explanation), its **acceptance criteria**, its published **How to test**, and **every pull request of the delivery set at the reviewed head** — the `subjectVersion` the gate names, never a head read later. A card with pull requests in two repositories is ONE review over both.
 - **The coding convention for each repository, when there is one** — §8.5.
+- **What each card promises and what the run recorded** (MOTIR-13638, 2026-12-28) — the **Deliverables** of every card under the run target beside its criteria, and the **deviations and decisions** the runs recorded on the reviewed cards (`REVIEW_RUN_RECORD_MAX_CHARS`; none ⇒ no section). A result or contract no criterion covers is a checklist row; leaving the Approach is no finding while the results, contracts and criteria hold; a file list gets no row. The verdict rule is unchanged.
 - It reads them from a **server-assembled review prompt** (MOTIR-6821), served to the run through its token. The run does not assemble its own brief, for the same reason a build run does not: the prompt is the same text for every agent by design.
 
 #### 8.3 · What it never writes
