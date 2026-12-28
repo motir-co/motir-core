@@ -1,6 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client';
 import { DirectDeployTransitionError } from '@/lib/buildDirectly/errors';
-import type { DirectDeployDTO } from '@/lib/dto/directDeploy';
+import type { DeployFailure, DirectDeployDTO } from '@/lib/dto/directDeploy';
 import {
   dispatchEventInTransaction,
   prepareEventInTransaction,
@@ -42,6 +42,21 @@ export const DIRECT_DEPLOY_JOB_ID = 'hosting/direct-deploy.requested' as const;
  *  never waits on it for good. */
 export const DIRECT_DEPLOY_MAX_ATTEMPTS = 6;
 export const DIRECT_DEPLOY_WAIT_MS = 2 * 60_000;
+
+/** Tries while the fleet has no room to build the app's image, two minutes apart: about two
+ *  hours, on a count of their own (MOTIR-13510). A full account frees as CI jobs finish, so
+ *  only a fleet that stays full or down for that long fails the deploy. */
+export const DIRECT_DEPLOY_ROOM_MAX_ATTEMPTS = 60;
+
+/** Which try this is, as the job counts them. */
+export interface DirectDeployTry {
+  /** The last one a release that is not this run's may still hold up. */
+  lastTry?: boolean;
+  /** The last one that may find the fleet full. */
+  lastRoomTry?: boolean;
+  /** This run has already waited for room. */
+  waitedForRoom?: boolean;
+}
 
 /** The event's payload. Ids only. */
 export interface DirectDeployRequestedData {
@@ -134,6 +149,29 @@ async function startForBuild(
   return deploy;
 }
 
+/** Whether the app was asked to go online at another commit after this deploy was. */
+async function isSuperseded(workspaceId: string, deployId: string): Promise<boolean> {
+  return withWorkspaceServiceContext(workspaceId, async (tx) => {
+    const deploy = await directDeployRepository.findById(deployId, tx);
+    if (deploy?.state !== 'going_online') return false;
+    const newest = await directDeployRepository.findLatestByProjectRepository(
+      deploy.projectRepositoryId,
+      tx,
+    );
+    return newest !== null && newest.id !== deploy.id;
+  });
+}
+
+/** Record the run's deploy as failed, and answer the job. */
+async function failRun(
+  workspaceId: string,
+  deployId: string,
+  failure: DeployFailure,
+): Promise<CarriedDeploy> {
+  const failed = await directBuildDeployService.failDeploy(workspaceId, deployId, failure);
+  return { outcome: 'failed', reason: failed.failureReason, state: failed.state };
+}
+
 export const directBuildDeployTriggerService = {
   /** Resolve the event before the transaction that will queue it opens. Null, logged, when
    *  it cannot be: the caller's own work must still stand. */
@@ -219,19 +257,31 @@ export const directBuildDeployTriggerService = {
     });
   },
 
-  /** One try of the queued run. `lastTry` fails a deploy still held up by a release that is
-   *  not this run's, rather than leaving it going online with nothing carrying it. */
-  async runDirectDeploy(
-    input: DirectBuildReleaseInput & { lastTry?: boolean },
-  ): Promise<CarriedDeploy> {
-    const { workspaceId, deployId, lastTry = false } = input;
+  /** One try of the queued run. The last try of either wait fails the deploy, rather than
+   *  leaving it going online with nothing carrying it. A run that waited for room gives way
+   *  to a newer deploy of the app: going online after it would put the older version back. */
+  async runDirectDeploy(input: DirectBuildReleaseInput & DirectDeployTry): Promise<CarriedDeploy> {
+    const { workspaceId, deployId, lastTry, lastRoomTry, waitedForRoom } = input;
+    if (waitedForRoom && (await isSuperseded(workspaceId, deployId))) {
+      return failRun(workspaceId, deployId, {
+        reason: 'release_in_progress',
+        detail: 'a newer deploy was asked for while this one waited for room',
+      });
+    }
     const carried = await directBuildReleaseService.carryDeployOnline({ workspaceId, deployId });
-    if (carried.outcome !== 'in_progress' || !lastTry) return carried;
-    const failed = await directBuildDeployService.failDeploy(workspaceId, deployId, {
-      reason: 'release_in_progress',
-      detail: 'the release in flight never settled',
-    });
-    return { outcome: 'failed', reason: failed.failureReason, state: failed.state };
+    if (carried.outcome === 'in_progress' && lastTry) {
+      return failRun(workspaceId, deployId, {
+        reason: 'release_in_progress',
+        detail: 'the release in flight never settled',
+      });
+    }
+    if (carried.outcome === 'no_room' && lastRoomTry) {
+      return failRun(workspaceId, deployId, {
+        reason: 'image_build_failed',
+        detail: 'the fleet had no room to build the image',
+      });
+    }
+    return carried;
   },
 
   /** A queued run ended for good without settling its deploy (the worker's terminal-failure

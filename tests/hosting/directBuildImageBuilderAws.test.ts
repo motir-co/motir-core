@@ -13,9 +13,18 @@ import {
   buildAndPushImage,
   type DirectBuildImageDeps,
 } from '@/lib/hosting/directBuildImageBuilder';
-import type { DirectBuildImageFailedError } from '@/lib/hosting/errors';
+import {
+  DirectBuildImageNoRoomError,
+  type DirectBuildImageFailedError,
+} from '@/lib/hosting/errors';
+import type { HostingManifest } from '@/lib/hosting/manifest';
+import { directDeploy } from '@/lib/jobs/definitions/directDeploy';
+import { jobServices } from '@/lib/jobs/services';
 import { setAwsEc2OverrideForTests } from '@/lib/orchestrator';
+import { resetDatabaseFakes } from '@/lib/orchestrator/database';
 import { resetHostingFakes } from '@/lib/orchestrator/hosting';
+import { directBuildDeployService } from '@/lib/services/directBuildDeployService';
+import { directBuildReleaseService } from '@/lib/services/directBuildReleaseService';
 import { fleetShardOrchestratorService } from '@/lib/services/fleetShardOrchestratorService';
 import {
   connectBuiltApp,
@@ -202,10 +211,12 @@ describe('a build on the CI runner’s pool', () => {
   it('gives its slot back when every account refuses, and when none has room', async () => {
     const only = await account('ci-only', 5);
     ec2s.get(only.id)!.failNext('runInstances', 'VcpuLimitExceeded', 400);
-    expect((await failure()).detail).toContain('no room on the fleet (shard_capacity)');
+    const refused = await failure();
+    expect(refused).toBeInstanceOf(DirectBuildImageNoRoomError);
+    expect(refused.detail).toBe('no room on the fleet (shard_capacity)');
     await expectClean();
     // Paused by that refusal.
-    expect((await failure()).detail).toContain('no room on the fleet (shard_capacity)');
+    expect(await failure()).toBeInstanceOf(DirectBuildImageNoRoomError);
     expect(launched()).toEqual([]);
   });
 
@@ -213,8 +224,77 @@ describe('a build on the CI runner’s pool', () => {
     const first = await account('ci-first', 50);
     await account('ci-second', 5);
     ec2s.get(first.id)!.failNext('runInstances', 'InvalidParameterValue', 400);
-    expect((await failure()).stage).toBe('container');
+    const fault = await failure();
+    expect(fault.stage).toBe('container');
+    expect(fault).not.toBeInstanceOf(DirectBuildImageNoRoomError);
     expect(launched()).toEqual([]);
+    await expectClean();
+  });
+});
+
+describe('a deploy whose build finds the pool full', () => {
+  const MANIFEST: HostingManifest = {
+    schemaVersion: 1,
+    targets: ['serverless'],
+    port: 3000,
+    healthCheck: { path: '/api/health' },
+    startCommand: 'node server.js',
+    buildCommand: 'pnpm build',
+    requires: { websockets: false, backgroundWork: false },
+    database: { kind: 'none' },
+  };
+
+  it('goes online by itself once a slot frees, with no retry pressed', async () => {
+    vi.stubEnv('ENVIRONMENT_CONFIG_ENCRYPTION_KEY', 'cd'.repeat(32));
+    vi.stubEnv('MOTIR_PUBLIC_TENANT_DOMAIN', 'motir.site');
+    resetDatabaseFakes();
+    await adminDb.projectRepo.update({
+      where: { id: app.repository.id },
+      data: { seedSource: 'initialised', state: 'created', hostingSize: 'small' },
+    });
+    const pool = await account('ci-a', 1);
+    // The account's one place is taken by another organisation's machine.
+    await adminDb.fleetInFlightSlot.create({
+      data: {
+        workload: 'direct_build_image',
+        ref: 'someone-else',
+        organizationId: 'org-other',
+        fleetShardId: pool.id,
+        expiresAt: new Date(Date.now() + 3_600_000),
+      },
+    });
+    const deploy = await directBuildDeployService.requestDeploy(
+      app.repository,
+      COMMIT,
+      app.ownerId,
+    );
+    const carry = directBuildReleaseService.carryDeployOnline;
+    vi.spyOn(directBuildReleaseService, 'carryDeployOnline').mockImplementation((input) =>
+      carry(input, {
+        buildAndPushImage: (commit) => buildAndPushImage(commit, deps),
+        readManifest: async () => MANIFEST,
+      }),
+    );
+    const states: string[] = [];
+    const ctx = {
+      event: { data: { workspaceId: app.workspaceId, deployId: deploy.id, idempotencyKey: 'k' } },
+      step: {
+        run: (_id: string, fn: () => unknown) => fn(),
+        sleep: async () => {
+          states.push((await adminDb.directDeploy.findFirstOrThrow()).state);
+          expect(launched()).toEqual([]);
+          if (states.length === 2) await adminDb.fleetInFlightSlot.deleteMany({});
+        },
+      },
+    };
+
+    const result = await (
+      directDeploy.handler as unknown as (c: typeof ctx, s: typeof jobServices) => Promise<unknown>
+    )(ctx, jobServices);
+
+    expect(result).toEqual({ outcome: 'online', reason: null, state: 'online' });
+    expect(states).toEqual(['going_online', 'going_online']);
+    expect(launched().map((vm) => vm.shard)).toEqual([pool.id]);
     await expectClean();
   });
 });
@@ -285,7 +365,9 @@ describe('the install fleet', () => {
   it('has no other account to move to', async () => {
     await account('ci-a', 5);
     ec2s.get(INSTALL_FLEET_SHARD_ID)!.failNext('runInstances', 'VcpuLimitExceeded', 400);
-    expect((await failure()).stage).toBe('container');
+    const refused = await failure();
+    expect(refused).toBeInstanceOf(DirectBuildImageNoRoomError);
+    expect(refused.detail).toBe('no room on the fleet (capacity_refused)');
     expect(launched()).toEqual([]);
     await expectClean();
   });

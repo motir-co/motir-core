@@ -165,6 +165,7 @@ beforeEach(async () => {
   await truncateAuthTables();
   await adminDb.githubRunnerCallEvent.deleteMany({});
   await adminDb.ciRunnerProvisioningIntent.deleteMany({});
+  await adminDb.fleetInFlightSlot.deleteMany({});
   await adminDb.fleetShard.deleteMany({});
   captureException.mockReset();
   rateLimit = { limit: 15_000, used: 10 };
@@ -264,6 +265,38 @@ describe('compute, peak not sample, per account', () => {
     expect(result.readings).toContainEqual(
       expect.objectContaining({ subject: { shardId: shard.id }, limit: 'vcpu', used: 70 }),
     );
+  });
+
+  it('counts the app image builds on the account beside its CI runners (MOTIR-13510)', async () => {
+    const tenant = await seedTenant();
+    const shard = await account({ vcpuQuota: 100 });
+    const elsewhere = await account({ vcpuQuota: 100 });
+    await intent(tenant, {
+      fleetShardId: shard.id,
+      bootedAt: new Date(NOW.getTime() - MIN),
+      status: 'running',
+    });
+    const slot = (ref: string, fleetShardId: string, workload: string, expiresIn: number) => ({
+      workload,
+      ref,
+      fleetShardId,
+      organizationId: tenant.organizationId,
+      claimedAt: new Date(NOW.getTime() - 10 * MIN),
+      expiresAt: new Date(NOW.getTime() + expiresIn),
+    });
+    await adminDb.fleetInFlightSlot.createMany({
+      data: [
+        slot('live', shard.id, 'direct_build_image', MIN),
+        slot('lapsed', shard.id, 'direct_build_image', -MIN),
+        slot('other-kind', shard.id, 'hosted_agent', MIN),
+      ],
+    });
+
+    const readings = await fleetShardHeadroomService.readAccountHeadroom(NOW);
+
+    const used = (id: string) => readings.find((r) => r.shardId === id)?.usedVcpu;
+    expect(used(shard.id)).toBe(4);
+    expect(used(elsewhere.id)).toBe(0);
   });
 
   it('34 overlapping (68 vCPU) raise nothing', async () => {

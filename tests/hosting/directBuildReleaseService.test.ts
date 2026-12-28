@@ -10,7 +10,7 @@ import {
 } from '@/lib/hosting/directBuildArtifact';
 import { buildAndPushImage } from '@/lib/hosting/directBuildImageBuilder';
 import { db } from '@/lib/db';
-import { DirectBuildImageFailedError } from '@/lib/hosting/errors';
+import { DirectBuildImageFailedError, DirectBuildImageNoRoomError } from '@/lib/hosting/errors';
 import type { HostingManifest } from '@/lib/hosting/manifest';
 import { resetDatabaseFakes } from '@/lib/orchestrator/database';
 import { getHostingDeployPort, resetHostingFakes } from '@/lib/orchestrator/hosting';
@@ -126,6 +126,29 @@ describe('releaseDeploy', () => {
     ]);
     expect(serverlessReleaseCommandFake().calls).toHaveLength(1);
     expect((await application()).productionAddress).toBe('acme-app--acme.motir.site');
+  });
+
+  it('leaves a deploy going online when the fleet has no room for its build', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const deploy = await request();
+    const full = deps(async () => {
+      throw new DirectBuildImageNoRoomError('shard_capacity');
+    });
+    expect(await service.releaseDeploy(at(deploy.id), full)).toMatchObject({ outcome: 'no_room' });
+    expect(await stored(deploy.id)).toMatchObject({ state: 'going_online', failureCode: null });
+    expect(await releases()).toEqual([]);
+
+    expect(await service.releaseDeploy(at(deploy.id), deps())).toMatchObject({ outcome: 'online' });
+  });
+
+  it('answers what another run settled while this one found no room', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const deploy = await request();
+    const full = deps(async () => {
+      await directBuildDeployService.completeDeploy(app.workspaceId, deploy.id);
+      throw new DirectBuildImageNoRoomError('shard_capacity');
+    });
+    expect(await service.releaseDeploy(at(deploy.id), full)).toMatchObject({ outcome: 'online' });
   });
 
   it('carries a later commit the same way, at the same address', async () => {

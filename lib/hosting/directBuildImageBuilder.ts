@@ -28,7 +28,11 @@ import {
   directBuildArtifactRef,
   directBuildImage,
 } from '@/lib/hosting/directBuildImage';
-import { DirectBuildImageFailedError, type DirectBuildImageStage } from '@/lib/hosting/errors';
+import {
+  DirectBuildImageFailedError,
+  DirectBuildImageNoRoomError,
+  type DirectBuildImageStage,
+} from '@/lib/hosting/errors';
 import {
   fleetRunnerRegion,
   getHostingDeployPort,
@@ -37,7 +41,7 @@ import {
 } from '@/lib/orchestrator';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
-import { fleetCeilingService } from '@/lib/services/fleetCeilingService';
+import { fleetCeilingService, type FleetSlotVerdict } from '@/lib/services/fleetCeilingService';
 import { classifyProvisionRefusal } from '@/lib/services/fleetShardAdmissionService';
 import { fleetShardOrchestratorService } from '@/lib/services/fleetShardOrchestratorService';
 import { fleetShardService } from '@/lib/services/fleetShardService';
@@ -58,7 +62,8 @@ import { withSystemContext } from '@/lib/workspaces/context';
 // WHERE IT RUNS is admission's answer (MOTIR-13510), read from its fleet slot: an
 // account of the CI runner's pool, the install fleet, or — with the CI runner's
 // switch on Fly — the process-wide fleet. An account that is full or down moves the
-// build to the next one.
+// build to the next one. When none has room, the refusal is a
+// `DirectBuildImageNoRoomError`, which the deploy's job waits out and asks again.
 //
 // ⚠️ TORN DOWN AND GIVEN BACK ON EVERY PATH. A container that could not be torn
 // down keeps its fleet slot until it ages out: it may still be running.
@@ -336,8 +341,14 @@ async function boot(
     } catch (err) {
       const reason = classifyProvisionRefusal(err);
       const name = err instanceof Error ? err.name : 'unknown error';
-      if (shardId === null || shardId === INSTALL_FLEET_SHARD_ID || reason === 'job_fault') {
+      if (reason === 'job_fault') {
         throw new DirectBuildImageFailedError('container', name, { cause: err });
+      }
+      if (shardId === null || shardId === INSTALL_FLEET_SHARD_ID) {
+        // A fleet nobody configured never gets room, so it is not worth waiting for.
+        throw err instanceof OrchestratorNotConfiguredError
+          ? new DirectBuildImageFailedError('container', name, { cause: err })
+          : new DirectBuildImageNoRoomError(reason, { cause: err });
       }
       tried.add(shardId);
       console.warn('[directBuildImageBuilder] an account refused the boot — moving the build', {
@@ -360,15 +371,7 @@ async function boot(
           deps.now(),
         ),
       );
-      if (shardId === null) {
-        throw new DirectBuildImageFailedError(
-          'container',
-          'no room on the fleet (shard_capacity)',
-          {
-            cause: err,
-          },
-        );
-      }
+      if (shardId === null) throw new DirectBuildImageNoRoomError('shard_capacity', { cause: err });
       ({ orchestrator, region } = await placeOn(shardId, deps));
     }
   }
@@ -460,6 +463,23 @@ async function tearDown(
   }
 }
 
+/** The deferrals that pass by themselves. Any other says the organisation may not
+ *  run this at all, which waiting does not change. */
+const PASSING_DEFERRALS: ReadonlySet<string> = new Set([
+  'shard_capacity',
+  'plan_cap',
+  'plan_unknown',
+  'gate_unavailable',
+  'fleet_ceiling',
+]);
+
+function refusedSlot(verdict: Exclude<FleetSlotVerdict, { outcome: 'reserved' }>) {
+  const why = verdict.outcome === 'deferred' ? verdict.reason : verdict.outcome;
+  return PASSING_DEFERRALS.has(why)
+    ? new DirectBuildImageNoRoomError(why)
+    : new DirectBuildImageFailedError('container', `no slot on the fleet (${why})`);
+}
+
 /** One container, inside one fleet slot. Answers how it ended, and where. */
 async function runContainer(
   plan: Plan,
@@ -479,10 +499,7 @@ async function runContainer(
     },
     deps.now(),
   );
-  if (verdict.outcome !== 'reserved') {
-    const why = verdict.outcome === 'deferred' ? verdict.reason : verdict.outcome;
-    throw new DirectBuildImageFailedError('container', `no room on the fleet (${why})`);
-  }
+  if (verdict.outcome !== 'reserved') throw refusedSlot(verdict);
   let gone = true;
   try {
     const shardId = verdict.installFleet ? INSTALL_FLEET_SHARD_ID : verdict.fleetShardId;

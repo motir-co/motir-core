@@ -3,7 +3,11 @@
 // digest. Every ending tears the container down and gives its slot back, and
 // nothing the container says is taken for a push the registry does not hold.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeOrchestrator, OrchestratorApiError } from '@motir/orchestrator';
+import {
+  fakeOrchestrator,
+  OrchestratorApiError,
+  OrchestratorNotConfiguredError,
+} from '@motir/orchestrator';
 import { db } from '@/lib/db';
 import {
   DIRECT_BUILD_EXIT,
@@ -14,8 +18,13 @@ import {
   buildAndPushImage,
   type DirectBuildImageDeps,
 } from '@/lib/hosting/directBuildImageBuilder';
-import { DirectBuildImageFailedError, type DirectBuildImageStage } from '@/lib/hosting/errors';
+import {
+  DirectBuildImageFailedError,
+  DirectBuildImageNoRoomError,
+  type DirectBuildImageStage,
+} from '@/lib/hosting/errors';
 import { getHostingDeployPort, resetHostingFakes } from '@/lib/orchestrator/hosting';
+import { fleetCeilingService } from '@/lib/services/fleetCeilingService';
 import {
   connectBuiltApp,
   makeBuiltApp,
@@ -336,8 +345,31 @@ describe('a boot that fails', () => {
     vi.stubEnv('MOTIR_FLEET_MAX_IN_FLIGHT', '0');
     const error = await failure(build());
     expect(error).toMatchObject({ stage: 'container' });
+    expect(error).toBeInstanceOf(DirectBuildImageNoRoomError);
     expect(error.detail).toContain('no room on the fleet');
     expect(fakeOrchestrator.specs).toEqual([]);
+  });
+});
+
+describe('a slot or a boot that waiting would not change', () => {
+  it('is a failed build when the organisation may not run it', async () => {
+    vi.spyOn(fleetCeilingService, 'reserve').mockResolvedValueOnce({
+      outcome: 'deferred',
+      reason: 'ai_plan_required',
+      detail: 'no plan',
+    });
+    const error = await failure(build());
+    expect(error).not.toBeInstanceOf(DirectBuildImageNoRoomError);
+    expect(error.detail).toBe('no slot on the fleet (ai_plan_required)');
+  });
+
+  it('is a failed build when the fleet is not configured, and no room when it is down', async () => {
+    const boot = vi.spyOn(fakeOrchestrator, 'provision');
+    boot.mockRejectedValueOnce(new OrchestratorNotConfiguredError('no fleet'));
+    expect(await failure(build())).not.toBeInstanceOf(DirectBuildImageNoRoomError);
+    boot.mockRejectedValueOnce(new OrchestratorApiError('fly', 503, 'down'));
+    expect(await failure(build())).toBeInstanceOf(DirectBuildImageNoRoomError);
+    expect(await inFlight()).toBe(0);
   });
 });
 

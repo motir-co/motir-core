@@ -100,7 +100,7 @@ export const HOSTED_AGENT_SHARD_CAPACITY_DETAIL =
 
 /** The words an app image build's `shard_capacity` deferral carries (MOTIR-13510). */
 export const IMAGE_BUILD_SHARD_CAPACITY_DETAIL =
-  "Motir's app-build capacity is full right now. This build can start when a runner finishes.";
+  "Motir's app-build capacity is full right now. This build starts when a runner finishes.";
 
 /** Each kind's `shard_capacity` words; a kind with none uses CI's. */
 const SHARD_CAPACITY_DETAIL_BY_KIND: Partial<Record<FleetWorkloadKind, string>> = {

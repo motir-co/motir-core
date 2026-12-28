@@ -638,7 +638,12 @@ ask about a fleet kind, an image build asks as `ci_runner` (`fleetPoolKindOf`,
 account, and the install fleet where that takes the CI runner.
 
 **One account ceiling holds both.** A CI account's in-flight count is its live CI runners plus the
-live image-build slots placed on it, for either kind's admission and on the Fleet status page.
+live image-build slots placed on it: for either kind's admission, on the Fleet status page, and in the
+headroom pass (A1.10) that pool growth and the 70% alert read.
+
+**A build that finds no room waits.** Its deploy stays going online and the `direct-deploy` job asks
+again every two minutes for about two hours (`DIRECT_DEPLOY_ROOM_MAX_ATTEMPTS`); only then does the
+deploy fail. A deploy that waited gives way to a newer one of the same app.
 
 Why the CI runner's pool:
 
