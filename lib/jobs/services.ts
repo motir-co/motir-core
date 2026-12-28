@@ -60,6 +60,7 @@ import { hostingTenantAccountService } from '@/lib/services/hostingTenantAccount
 import { tenantAccountHandoverService } from '@/lib/services/tenantAccountHandoverService';
 import { hostedApplicationExportService } from '@/lib/services/hostedApplicationExportService';
 import { directBuildBudgetSweepService } from '@/lib/services/directBuildBudgetSweepService';
+import { directRunCreditSweepService } from '@/lib/services/directRunCreditSweepService';
 import { directBuildExpirySweepService } from '@/lib/services/directBuildExpirySweepService';
 import { hostedApplicationHandoverService } from '@/lib/services/hostedApplicationHandoverService';
 import { hostedApplicationGraceNotifier } from '@/lib/services/hostedApplicationGraceNotifier';
@@ -188,6 +189,7 @@ export const jobServices = {
   hostedApplicationHandover: hostedApplicationHandoverService,
   directBuildExpirySweep: directBuildExpirySweepService,
   directBuildBudgetSweep: directBuildBudgetSweepService,
+  directRunCreditSweep: directRunCreditSweepService,
   // The grace-window notices and their reminders (MOTIR-12136).
   hostedApplicationGraceNotifier,
   // A live app's health and crashes (Story MOTIR-9799 · MOTIR-12106).

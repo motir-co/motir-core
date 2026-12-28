@@ -760,6 +760,15 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     file: 'lib/jobs/definitions/directBuildBudgetSweep.ts',
     shape: '{ outcome: "failed" | "lifted" | "unchanged" }',
   },
+  // MOTIR-13657 — the run-credit sweep of directly built apps.
+  'list-direct-runs-for-credit': {
+    file: 'lib/jobs/definitions/directRunCreditSweep.ts',
+    shape: 'Array<{ generationJobId: string; workspaceId: string }>',
+  },
+  '`direct-run-credit:${run.generationJobId}`': {
+    file: 'lib/jobs/definitions/directRunCreditSweep.ts',
+    shape: '{ outcome: "failed" | "recorded" | "unchanged" | "unread" }',
+  },
   // MOTIR-12134 — the grace-window exports' expiry sweep.
   'sweep-expired-hosting-exports': {
     file: 'lib/jobs/definitions/hostedApplicationExport.ts',

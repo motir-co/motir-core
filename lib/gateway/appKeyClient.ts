@@ -22,9 +22,11 @@ import { GATEWAY_RUN_KEY_TIMEOUT_MS, gatewayBaseUrl } from './runKeyClient';
 //   DELETE /api/motir/app-keys?projectRef=<ref>  → 200 {projectRef, revoked}
 //   POST   /api/motir/app-keys/:keyId/unlimited  → 200 {keyId, updated}
 //   GET    /api/motir/app-keys/:keyId/usage      → 200 {keyId, usedQuota, remainingQuota}
+//   GET    /api/motir/app-keys/:keyId/debit?from=&to=
+//                                                → 200 {keyId, from, to, debitedQuota}
 //
 // authorised by `Authorization: Bearer <MOTIR_APP_KEY_MINT_SECRET>` and refusing
-// with `{ error: { code, message } }`. `expiresAt` is UNIX SECONDS.
+// with `{ error: { code, message } }`. `expiresAt`, `from` and `to` are UNIX SECONDS.
 //
 // ⚠️ THE LIMITS ARE REQUIRED (MOTIR-8341), AND THE QUOTA HAS TWO FORMS
 // (MOTIR-13554). Every key carries a non-empty `models` allow-list, and either a
@@ -311,4 +313,89 @@ export async function readGatewayAppKeySpend(keyId: number): Promise<GatewayAppK
     remainingQuota: remainingQuota as number,
     unlimitedQuota: body?.['unlimitedQuota'] === true,
   };
+}
+
+/** The stretch of time one run took, as its own job records it. */
+export interface GatewayAppKeyRunBound {
+  /** When the run's job started; inclusive. */
+  from: Date;
+  /** When it ended; exclusive. `null` while the run is live: the moment of the call. */
+  to: Date | null;
+}
+
+export interface GatewayAppKeyRunDebit {
+  keyId: number;
+  /** What the gateway debited from the key over the bound, in gateway quota units. */
+  debitedQuota: number;
+}
+
+const isDate = (value: unknown): value is Date =>
+  value instanceof Date && !Number.isNaN(value.getTime());
+
+/** Why this read cannot be asked, or `null` when it can. `to` is the end already resolved. */
+function runDebitProblem(keyId: number, from: Date, to: Date, now: Date): string | null {
+  if (!Number.isSafeInteger(keyId) || keyId <= 0) {
+    return `keyId must be a positive safe integer, got ${String(keyId)}`;
+  }
+  if (!isDate(from)) return 'from must be a valid date';
+  if (!isDate(to)) return 'to must be a valid date or null';
+  if (from.getTime() < 0) return 'from must not be before the Unix epoch';
+  // The gateway accepts a future end. A figure for time that has not passed would read as
+  // a finished run's cost while the run still spends, so it is refused here.
+  if (to.getTime() > now.getTime()) return 'to must not be in the future';
+  if (to.getTime() <= from.getTime()) return 'to must be after from';
+  return null;
+}
+
+/** The debit of a 200, or `null` when it answers another key or window, or no figure. */
+function debitOf(
+  body: Record<string, unknown> | null,
+  sent: { keyId: number; from: number; to: number },
+): number | null {
+  const echoed =
+    body?.['keyId'] === sent.keyId && body['from'] === sent.from && body['to'] === sent.to;
+  const debited = body?.['debitedQuota'];
+  return echoed && Number.isSafeInteger(debited) && (debited as number) >= 0
+    ? (debited as number)
+    : null;
+}
+
+/**
+ * GET /api/motir/app-keys/:keyId/debit (MOTIR-13655): what the gateway debited from one app
+ * key while ONE run took place. {@link readGatewayAppKeySpend} is the key's lifetime total
+ * over every run and the live app, so it is never a run's figure and never a fallback here.
+ *
+ * The gateway stamps a debit with the whole second it was recorded in, so the bound is
+ * rounded INWARD to whole seconds: every second asked for lies inside the run, and the live
+ * app's calls from before it started or after it ended cannot enter the figure. A bound that
+ * holds no whole second is zero with no request. The live app's own calls DURING a change
+ * run are on the same key and are in the figure.
+ *
+ * It keeps nothing between calls and converts nothing. Throws the same four typed errors; a
+ * 200 for another key or window, or without a non-negative integer, is UNAVAILABLE.
+ */
+export async function readGatewayAppKeyRunDebit(
+  keyId: number,
+  bound: GatewayAppKeyRunBound,
+): Promise<GatewayAppKeyRunDebit> {
+  const now = new Date();
+  const end = bound.to === null ? now : bound.to;
+  const problem = runDebitProblem(keyId, bound.from, end, now);
+  if (problem !== null) throw new GatewayAppKeyInvalidInputError(problem);
+  const { url, secret } = appKeyTarget();
+  const from = Math.ceil(bound.from.getTime() / 1000);
+  const to = Math.floor(end.getTime() / 1000);
+  if (to <= from) return { keyId, debitedQuota: 0 };
+  const res = await gatewayFetch(
+    `${url}/api/motir/app-keys/${encodeURIComponent(String(keyId))}/debit?from=${from}&to=${to}`,
+    { method: 'GET', headers: { Authorization: `Bearer ${secret}` } },
+  );
+  if (!res.ok) throw await refusal(res);
+  const debitedQuota = debitOf(await jsonBody(res), { keyId, from, to });
+  if (debitedQuota === null) {
+    throw new GatewayAppKeyUnavailableError(
+      'the gateway answered no debit for this key and window',
+    );
+  }
+  return { keyId, debitedQuota };
 }

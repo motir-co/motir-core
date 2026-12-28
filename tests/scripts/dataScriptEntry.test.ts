@@ -25,6 +25,7 @@ import { main as backfillRunDiscrepancy } from '@/scripts/backfill-run-discrepan
 import { main as backfillAwsCosts } from '@/scripts/backfill-aws-costs';
 import { main as firstIndexPass } from '@/scripts/first-index-pass';
 import { main as reportOpenPullRequests } from '@/scripts/report-open-pull-requests';
+import { main as reportRunCredits } from '@/scripts/report-run-credits';
 import { main as convergeUnlanded } from '@/scripts/converge-ejected-cards';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
@@ -211,6 +212,7 @@ describe('the script registry', () => {
       'backfill-aws-costs',
       'first-index-pass',
       'report-open-pull-requests',
+      'report-run-credits',
       'retire-hosted-mirrors',
       'repair-context-refs',
     ]);
@@ -235,6 +237,7 @@ describe('the script registry', () => {
     expect(pkg.scripts['codegraph:report-open-pull-requests']).toBe(
       `${entry} report-open-pull-requests`,
     );
+    expect(pkg.scripts['credits:report-runs']).toBe(`${entry} report-run-credits`);
     expect(pkg.scripts['db:repair:context-refs']).toBe(`${entry} repair-context-refs`);
     expect(pkg.scripts['db:retire:hosted-mirrors']).toBe(`${entry} retire-hosted-mirrors`);
     expect(pkg.scripts['db:converge:ejected-cards']).toBe(`${entry} converge-unlanded-cards`);
@@ -277,6 +280,7 @@ describe('the data scripts, run through loadDataScript', () => {
     expect((await DATA_SCRIPTS['backfill-aws-costs']()).main).toBe(backfillAwsCosts);
     expect((await DATA_SCRIPTS['first-index-pass']()).main).toBe(firstIndexPass);
     expect((await DATA_SCRIPTS['report-open-pull-requests']()).main).toBe(reportOpenPullRequests);
+    expect((await DATA_SCRIPTS['report-run-credits']()).main).toBe(reportRunCredits);
     expect((await DATA_SCRIPTS['repair-context-refs']()).main).toBe(repairContextRefs);
   });
 
@@ -305,6 +309,7 @@ describe('the data scripts, run through loadDataScript', () => {
     'backfill-run-discrepancy',
     'backfill-aws-costs',
     'first-index-pass',
+    'report-run-credits',
     'repair-context-refs',
   ] as const)('%s refuses an unknown flag by throwing', async (name) => {
     const script = await loadDataScript(name);

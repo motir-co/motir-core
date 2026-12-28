@@ -6,7 +6,7 @@
 // the same gateway origin (`lib/test-hosted-run-mock.ts`: the run-keys paths;
 // `lib/test-selfserve-api-mock.ts`: the self-serve-keys paths); neither claims
 // `/api/motir/app-keys`, so a with-credit launch driven from a browser had no
-// intercept for its mint. This seam answers exactly five requests on the origin
+// intercept for its mint. This seam answers exactly six requests on the origin
 // `MOTIR_GATEWAY_URL` names, each matched on PATHNAME so it shadows nothing else:
 //
 //   - POST   /api/motir/app-keys                  → 201 the mint answer
@@ -15,12 +15,18 @@
 //   - POST   /api/motir/app-keys/:keyId/unlimited → 200 {keyId, updated} (MOTIR-13555)
 //   - GET    /api/motir/app-keys/:keyId/usage     → 200 {keyId, usedQuota, remainingQuota, unlimitedQuota}
 //     (Story MOTIR-13134 · MOTIR-13456)
+//   - GET    /api/motir/app-keys/:keyId/debit?from=&to= → 200 {keyId, from, to, debitedQuota}
+//     (Story MOTIR-8367 · MOTIR-13655)
 //
 // THE USAGE READ IS DRIVEN PER KEY from the control file's `usage` map: the figures the
 // spec gave that key, a `hold` that keeps the answer open until the spec clears it, and a
 // `refuse` that answers the gateway's own read failure. A key the map does not name
 // answers 404 `app_key_not_found` — this seam mints with no figures, so it has none to
 // invent. The usage read writes nothing to the ledger.
+//
+// THE RUN DEBIT READ IS DRIVEN PER KEY THE SAME WAY, from the control file's `debits` map:
+// the debit the spec gave that key, whatever window is asked for, echoed with that window.
+// It is a map of its own, so a run's figure and the key's lifetime figures never mix.
 //
 // STATE is one JSON control file (`MOTIR_APP_KEYS_CONTROL_PATH`), re-read on EVERY
 // request, written through `lib/test-fixture-file`: the spec's refuse-the-next-mint
@@ -40,7 +46,7 @@ import { MOTIR_APP_KEY_MINT_SECRET_ENV_VAR } from '@/lib/gateway/appKeyClient';
 import {
   appendFixtureFileSync,
   readFixtureFileSync,
-  writeFixtureFileSync,
+  replaceFixtureFileSync,
 } from '@/lib/test-fixture-file';
 import { headerOf } from '@/lib/test-selfserve-api-mock';
 import type { MockAgent } from 'undici';
@@ -67,6 +73,15 @@ export interface AppKeyUsageRow {
   refuse?: boolean;
 }
 
+/** What the gateway debited from one key over the run asked about, and how it is to answer. */
+export interface AppKeyRunDebitRow {
+  debitedQuota: number;
+  /** While true the answer is held open; cleared, it answers the figure then stored. */
+  hold?: boolean;
+  /** While true the read answers 500 `app_key_debit_not_read`. */
+  refuse?: boolean;
+}
+
 /** The control file: the spec's switches beside the seam's own ledger. */
 export interface AppKeysControl {
   /** While true every mint answers 409 `app_key_not_minted`. */
@@ -74,6 +89,8 @@ export interface AppKeysControl {
   minted?: AppKeyLedgerRow[];
   /** Usage by key id (JSON keys are strings). Written by the spec, only read here. */
   usage?: Record<string, AppKeyUsageRow>;
+  /** Run debits by key id. Written by the spec, only read here. */
+  debits?: Record<string, AppKeyRunDebitRow>;
 }
 
 export interface AppKeysJournalEntry {
@@ -120,7 +137,7 @@ export function readAppKeysControl(): AppKeysControl {
 
 function writeControl(control: AppKeysControl): void {
   const path = process.env['MOTIR_APP_KEYS_CONTROL_PATH'];
-  if (path) writeFixtureFileSync(path, JSON.stringify(control));
+  if (path) replaceFixtureFileSync(path, JSON.stringify(control));
 }
 
 function journal(method: string, path: string, body: unknown): void {
@@ -235,7 +252,8 @@ function revokeProjectAnswer(projectRef: string): MockReply {
 }
 
 const USAGE_SUFFIX = '/usage';
-/** How often a held usage answer re-reads the control file. */
+const DEBIT_SUFFIX = '/debit';
+/** How often a held answer re-reads the control file. */
 const HOLD_POLL_MS = 50;
 /** A held answer is released by itself after this long, so a spec that died holds nothing. */
 const HOLD_LIMIT_MS = 120_000;
@@ -247,26 +265,57 @@ const usageBody = (keyId: number, row: AppKeyUsageRow | undefined) => ({
   unlimitedQuota: row?.unlimitedQuota ?? false,
 });
 
-/** The figures once the spec clears the hold: the ones stored at that moment. */
-function heldUsageBody(keyId: number): Promise<object> {
+/** A held answer, once the spec clears the hold: built from the row stored at that moment. */
+function heldBody<Row extends { hold?: boolean }>(
+  read: () => Row | undefined,
+  body: (row: Row | undefined) => object,
+): Promise<object> {
   const deadline = Date.now() + HOLD_LIMIT_MS;
   return new Promise((resolve) => {
     const look = () => {
-      const row = readAppKeysControl().usage?.[String(keyId)];
+      const row = read();
       if (row?.hold && Date.now() < deadline) setTimeout(look, HOLD_POLL_MS);
-      else resolve(usageBody(keyId, row));
+      else resolve(body(row));
     };
     look();
   });
 }
 
 function usageAnswer(keyId: number): MockReply {
-  const row = readAppKeysControl().usage?.[String(keyId)];
+  const read = () => readAppKeysControl().usage?.[String(keyId)];
+  const body = (row: AppKeyUsageRow | undefined) => usageBody(keyId, row);
+  const row = read();
   if (!row) return gatewayError(404, 'app_key_not_found', 'no app key has that id');
   if (row.refuse) {
     return gatewayError(500, 'app_key_usage_not_read', 'the usage could not be read (E2E)');
   }
-  return json(200, row.hold ? () => heldUsageBody(keyId) : usageBody(keyId, row));
+  return json(200, row.hold ? () => heldBody(read, body) : body(row));
+}
+
+/** A bound as the route takes it: a non-negative integer of unix seconds, else null. */
+function boundOf(query: URLSearchParams, name: string): number | null {
+  const raw = query.get(name) ?? '';
+  return /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : null;
+}
+
+function debitAnswer(keyId: number, query: URLSearchParams): MockReply {
+  const [from, to] = [boundOf(query, 'from'), boundOf(query, 'to')];
+  if (from === null || to === null || to <= from) {
+    return gatewayError(400, 'invalid_app_key_request', 'from and to must be ordered unix seconds');
+  }
+  const read = () => readAppKeysControl().debits?.[String(keyId)];
+  const body = (row: AppKeyRunDebitRow | undefined) => ({
+    keyId,
+    from,
+    to,
+    debitedQuota: row?.debitedQuota ?? 0,
+  });
+  const row = read();
+  if (!row) return gatewayError(404, 'app_key_not_found', 'no app key has this keyId');
+  if (row.refuse) {
+    return gatewayError(500, 'app_key_debit_not_read', 'the debit could not be read (E2E)');
+  }
+  return json(200, row.hold ? () => heldBody(read, body) : body(row));
 }
 
 export function installAppKeysBoundaryMock(agent: MockAgent): void {
@@ -283,8 +332,12 @@ export function installAppKeysBoundaryMock(agent: MockAgent): void {
     const { pathname } = splitPath(p);
     return pathname.startsWith(`${KEYS_PATH}/`) && pathname.endsWith(USAGE_SUFFIX);
   };
+  const isDebit = (p: string) => {
+    const { pathname } = splitPath(p);
+    return pathname.startsWith(`${KEYS_PATH}/`) && pathname.endsWith(DEBIT_SUFFIX);
+  };
   const isOneKey = (p: string) =>
-    splitPath(p).pathname.startsWith(`${KEYS_PATH}/`) && !isLift(p) && !isUsage(p);
+    splitPath(p).pathname.startsWith(`${KEYS_PATH}/`) && !isLift(p) && !isUsage(p) && !isDebit(p);
   const gated = (
     method: 'GET' | 'POST' | 'DELETE',
     match: (p: string) => boolean,
@@ -292,7 +345,7 @@ export function installAppKeysBoundaryMock(agent: MockAgent): void {
   ) =>
     pool
       .intercept({ path: match, method })
-      // The agent accepts a body that is a function resolving later (a held usage answer);
+      // The agent accepts a body that is a function resolving later (a held answer);
       // its types name only the settled forms.
       .reply(((req: MockRequest): MockReply => {
         journal(method, req.path, parseBody(req.body));
@@ -328,5 +381,14 @@ export function installAppKeysBoundaryMock(agent: MockAgent): void {
       return gatewayError(400, 'invalid_app_key_request', 'keyId must be a positive integer');
     }
     return usageAnswer(id);
+  });
+  gated('GET', isDebit, (req, query) => {
+    const { pathname } = splitPath(req.path);
+    const raw = pathname.slice(KEYS_PATH.length + 1, pathname.length - DEBIT_SUFFIX.length);
+    const id = Number(decodeURIComponent(raw));
+    if (raw === '' || !Number.isSafeInteger(id) || id <= 0) {
+      return gatewayError(400, 'invalid_app_key_request', 'keyId must be a positive integer');
+    }
+    return debitAnswer(id, query);
   });
 }

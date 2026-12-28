@@ -32,6 +32,10 @@ import {
   DIRECT_BUILD_BUDGET_SWEEP_CRON,
   directBuildBudgetSweep,
 } from '@/lib/jobs/definitions/directBuildBudgetSweep';
+import {
+  DIRECT_RUN_CREDIT_SWEEP_CRON,
+  directRunCreditSweep,
+} from '@/lib/jobs/definitions/directRunCreditSweep';
 import { PROJECT_SETTINGS_NAV } from '@/lib/settings/projectSettingsNav';
 import { onboardingChoiceService } from '@/lib/services/onboardingChoiceService';
 import { projectsService } from '@/lib/services/projectsService';
@@ -90,6 +94,8 @@ test.beforeEach(async () => {
   // The budget sweep (MOTIR-13556) journals a lift for a plan-holding organisation's app; held
   // off, none lands inside a count of the shared app-keys journal.
   await holdScheduledJob(directBuildBudgetSweep.id, DIRECT_BUILD_BUDGET_SWEEP_CRON);
+  // The run-credit sweep (MOTIR-13657) journals a debit read for every run it finds open.
+  await holdScheduledJob(directRunCreditSweep.id, DIRECT_RUN_CREDIT_SWEEP_CRON);
 });
 // A launch that settled `failed` names why on its record; a red run prints it, because the
 // page shows only the stated failure and the server log carries no code for a typed one.

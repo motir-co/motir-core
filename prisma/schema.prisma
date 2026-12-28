@@ -2034,6 +2034,7 @@ model Workspace {
   buildRecords      BuildRecord[]
   directDeploys     DirectDeploy[]
   directChanges     DirectChange[]
+  directRunCredits  DirectRunCredit[]
   directChangeThreads DirectChangeThread[]
   directChangeTurns DirectChangeTurn[]
 }
@@ -18062,6 +18063,7 @@ model BuildRecord {
   repository    ProjectRepo?   @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
   generationJob GenerationJob? @relation(fields: [generationJobId], references: [id], onDelete: SetNull)
   directDeploys DirectDeploy[]
+  runCredits    DirectRunCredit[]
 
   @@index([workspaceId])
   @@index([projectId])
@@ -18168,6 +18170,63 @@ model DirectChange {
   @@index([projectRepositoryId])
   @@index([requestedByUserId])
   @@map("direct_change")
+}
+
+/// What one build-directly run cost (Story MOTIR-8367 · MOTIR-13654): one row per run of
+/// a directly built app, its first build or one change. The run IS its generation job, so
+/// `generation_job_id` is required and unique, and the database keeps it to one row.
+/// ⚠️ That column has NO foreign key on purpose, as `build_record.choice_id` has none: the
+/// job-id foreign keys elsewhere are ON DELETE SET NULL, which would clear the idempotency
+/// key, and the figure must outlive the job row. A request refused before any job started
+/// is not a run and has no row here.
+/// The use case and the segment are copied when the row is written, never derived on read:
+/// the builder's standing can change later. `gateway_key_ref` is the gateway's numeric key
+/// id; no column can hold a key value. Workspace tenant data under RLS:
+/// `direct_run_credit_active_workspace`, beside a read-only system arm,
+/// `direct_run_credit_system_read`, for the operator report that reads every workspace.
+model DirectRunCredit {
+  id              String                  @id @default(cuid())
+  workspaceId     String                  @map("workspace_id")
+  buildRecordId   String                  @map("build_record_id")
+  runKind         GenerationJobMode       @map("run_kind")
+  generationJobId String                  @unique @map("generation_job_id")
+  hostingUseCase  HostingUseCase          @map("hosting_use_case")
+  segment         DirectRunCreditSegment
+  /// Empty while the run is live.
+  outcome         DirectRunCreditOutcome?
+  gatewayKeyRef   Int?                    @map("gateway_key_ref")
+  /// Whole credits. It only rises while the run is live and is fixed once `is_final` is set.
+  creditsSpent    Int                     @default(0) @map("credits_spent")
+  isFinal         Boolean                 @default(false) @map("is_final")
+  createdAt       DateTime                @default(now()) @map("created_at")
+  updatedAt       DateTime                @updatedAt @map("updated_at")
+
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  buildRecord BuildRecord @relation(fields: [buildRecordId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([buildRecordId, createdAt])
+  @@map("direct_run_credit")
+}
+
+/// The builder's standing at the time of a run, the `BuildDirectlyStanding` vocabulary.
+/// `unknown` is a standing that could not be read.
+enum DirectRunCreditSegment {
+  free
+  paying
+  member
+  unknown
+
+  @@map("direct_run_credit_segment")
+}
+
+/// How a run ended. `queued` and `running` are job states, never outcomes.
+enum DirectRunCreditOutcome {
+  succeeded
+  failed
+  stopped_for_no_credit
+
+  @@map("direct_run_credit_outcome")
 }
 
 /// How a change request ended, one value per label the Change history shows: `live`

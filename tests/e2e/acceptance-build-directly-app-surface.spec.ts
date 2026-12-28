@@ -67,6 +67,10 @@ import {
   directBuildBudgetSweep,
 } from '@/lib/jobs/definitions/directBuildBudgetSweep';
 import {
+  DIRECT_RUN_CREDIT_SWEEP_CRON,
+  directRunCreditSweep,
+} from '@/lib/jobs/definitions/directRunCreditSweep';
+import {
   DIRECT_BUILD_EXPIRY_SWEEP_CRON,
   directBuildExpirySweep,
 } from '@/lib/jobs/definitions/directBuildExpirySweep';
@@ -257,10 +261,12 @@ test.beforeEach(async () => {
   resetBillingFixture();
   resetAppKeyUsage();
   resetAppKeysJournal();
-  // Neither sweep has anything to do here; held off, none writes to the app-keys journal
+  // None of these sweeps has anything to do here; held off, none writes to the app-keys journal
   // inside the walk's count of it.
   await holdScheduledJob(directBuildExpirySweep.id, DIRECT_BUILD_EXPIRY_SWEEP_CRON);
   await holdScheduledJob(directBuildBudgetSweep.id, DIRECT_BUILD_BUDGET_SWEEP_CRON);
+  // The run-credit sweep (MOTIR-13657) journals a debit read for every run it finds open.
+  await holdScheduledJob(directRunCreditSweep.id, DIRECT_RUN_CREDIT_SWEEP_CRON);
 });
 
 test.afterAll(async () => {

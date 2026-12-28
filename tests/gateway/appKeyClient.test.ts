@@ -3,6 +3,7 @@ import {
   appKeyLimitsProblem,
   liftGatewayAppKeyQuota,
   mintGatewayAppKey,
+  readGatewayAppKeyRunDebit,
   readGatewayAppKeySpend,
   revokeGatewayAppKey,
   revokeGatewayAppKeysForProject,
@@ -563,5 +564,140 @@ describe('readGatewayAppKeySpend', () => {
       }),
     );
     await expect(readGatewayAppKeySpend(42)).rejects.toBeInstanceOf(GatewayAppKeyUnavailableError);
+  });
+});
+
+// MOTIR-13655: what one app key was debited over a single run's window.
+describe('readGatewayAppKeyRunDebit', () => {
+  const FROM = 1_700_000_000;
+  const TO = FROM + 600;
+  const at = (seconds: number) => new Date(seconds * 1000);
+  const bound = { from: at(FROM), to: at(TO) };
+  const DEBIT = { keyId: 42, from: FROM, to: TO, debitedQuota: 300_000 };
+  const answering = (body: unknown, status = 200) => {
+    const fetchMock = vi.fn(async () => json(body, status));
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  };
+
+  it('GETs the debit path with the window in unix seconds and the bearer, and answers the figure alone', async () => {
+    const fetchMock = answering({ ...DEBIT, key: 'sk-x' });
+    await expect(readGatewayAppKeyRunDebit(42, bound)).resolves.toEqual({
+      keyId: 42,
+      debitedQuota: 300_000,
+    });
+    const [url, init] = lastCall(fetchMock);
+    expect(url).toBe(`${GATEWAY}/api/motir/app-keys/42/debit?from=${FROM}&to=${TO}`);
+    expect(init.method).toBe('GET');
+    expect(init.headers).toEqual({ Authorization: `Bearer ${SECRET}` });
+    expect(init.body).toBeUndefined();
+  });
+
+  it('rounds the window inward, so no second outside the run is asked for', async () => {
+    const fetchMock = answering({ ...DEBIT, from: FROM + 1, debitedQuota: 0 });
+    await readGatewayAppKeyRunDebit(42, {
+      from: new Date(FROM * 1000 + 1),
+      to: new Date(TO * 1000 + 999),
+    });
+    expect(lastCall(fetchMock)[0]).toContain(`?from=${FROM + 1}&to=${TO}`);
+  });
+
+  it('a window holding no whole second is zero, with no request', async () => {
+    const fetchMock = answering(DEBIT);
+    await expect(
+      readGatewayAppKeyRunDebit(42, {
+        from: new Date(FROM * 1000 + 100),
+        to: new Date(FROM * 1000 + 900),
+      }),
+    ).resolves.toEqual({ keyId: 42, debitedQuota: 0 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a live run is read up to the moment of each call, and asks again every time', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(at(FROM + 60));
+    const fetchMock = vi.fn(async (url: string) => {
+      const to = Number(new URL(url).searchParams.get('to'));
+      return json({ ...DEBIT, to, debitedQuota: to - FROM });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const live = { from: at(FROM), to: null };
+    await expect(readGatewayAppKeyRunDebit(42, live)).resolves.toMatchObject({ debitedQuota: 60 });
+    vi.setSystemTime(at(FROM + 90));
+    await expect(readGatewayAppKeyRunDebit(42, live)).resolves.toMatchObject({ debitedQuota: 90 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['a zero keyId', 0, bound],
+    ['a negative keyId', -1, bound],
+    ['a fractional keyId', 1.5, bound],
+    ['an unsafe keyId', Number.MAX_SAFE_INTEGER + 1, bound],
+    ['an invalid from', 42, { ...bound, from: new Date(NaN) }],
+    ['a from that is no date', 42, { ...bound, from: 'x' as unknown as Date }],
+    ['an invalid to', 42, { ...bound, to: new Date(NaN) }],
+    ['a missing to', 42, { from: bound.from } as unknown as typeof bound],
+    ['a from before the epoch', 42, { ...bound, from: new Date(-1) }],
+    ['an empty window', 42, { from: at(FROM), to: at(FROM) }],
+    ['a reversed window', 42, { from: at(TO), to: at(FROM) }],
+    ['an end in the future', 42, { from: at(FROM), to: new Date(Date.now() + 3_600_000) }],
+    ['a live run that starts later', 42, { from: new Date(Date.now() + 3_600_000), to: null }],
+  ])('%s is INVALID INPUT and sends nothing', async (_name, keyId, window) => {
+    const fetchMock = answering(DEBIT);
+    await expect(readGatewayAppKeyRunDebit(keyId, window)).rejects.toBeInstanceOf(
+      GatewayAppKeyInvalidInputError,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('with the address unset is a CONFIG error and sends nothing', async () => {
+    vi.stubEnv('MOTIR_GATEWAY_URL', '');
+    const fetchMock = answering(DEBIT);
+    await expect(readGatewayAppKeyRunDebit(42, bound)).rejects.toBeInstanceOf(
+      GatewayAppKeyConfigError,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [400, 'invalid_app_key_request'],
+    [401, 'app_key_unauthorized'],
+    [404, 'app_key_not_found'],
+    [503, 'app_keys_not_configured'],
+  ])('a %i with the gateway JSON refusal is REFUSED with its code', async (status, code) => {
+    answering({ error: { code, message: 'no' } }, status);
+    const err = await readGatewayAppKeyRunDebit(42, bound).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GatewayAppKeyRefusedError);
+    expect(err).toMatchObject({ status, code, message: 'no' });
+  });
+
+  it.each([
+    ['a 500', { error: { code: 'app_key_debit_not_read', message: 'db' } }, 500],
+    ['another key', { ...DEBIT, keyId: 43 }, 200],
+    ['another start', { ...DEBIT, from: FROM - 1 }, 200],
+    ['another end', { ...DEBIT, to: TO + 1 }, 200],
+    ['no figure', { keyId: 42, from: FROM, to: TO }, 200],
+    ['a string figure', { ...DEBIT, debitedQuota: '5' }, 200],
+    ['a fractional figure', { ...DEBIT, debitedQuota: 1.5 }, 200],
+    ['a negative figure', { ...DEBIT, debitedQuota: -1 }, 200],
+    ['the lifetime figures', { keyId: 42, usedQuota: 9, remainingQuota: 1 }, 200],
+    ['a body that is no object', null, 200],
+  ])('%s is UNAVAILABLE', async (_name, body, status) => {
+    answering(body, status);
+    await expect(readGatewayAppKeyRunDebit(42, bound)).rejects.toBeInstanceOf(
+      GatewayAppKeyUnavailableError,
+    );
+  });
+
+  it('a network failure is UNAVAILABLE', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('fetch failed');
+      }),
+    );
+    await expect(readGatewayAppKeyRunDebit(42, bound)).rejects.toBeInstanceOf(
+      GatewayAppKeyUnavailableError,
+    );
   });
 });
