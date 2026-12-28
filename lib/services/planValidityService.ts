@@ -19,6 +19,8 @@ import {
   buildProseVsGraphAdvisories,
   type ProseAdvisoryLocalRef,
 } from '@/lib/services/proseGraphAdvisoryService';
+import { buildDuplicateBugAdvisories } from '@/lib/services/duplicateBugAdvisoryService';
+import { workflowsService } from '@/lib/services/workflowsService';
 import {
   NOT_YET_FILED,
   containerCoverageFinding,
@@ -33,6 +35,7 @@ import type {
   CrossLevelEdgeDto,
   InvalidEdgeDto,
   WorkItemCoverageAdvisoryDto,
+  WorkItemDuplicateBugAdvisoryDto,
   WorkItemTitleCoverageAdvisoryDto,
   WorkItemProseAdvisoryDto,
   WorkItemProseShapeAdvisoryDto,
@@ -574,6 +577,45 @@ async function projectedTitleCoverageAdvisories(
 }
 
 /**
+ * The DUPLICATE-BUG advisories over the PROJECTED subtree (MOTIR-4468): the
+ * committed check, asked while a bug is still a proposal. A bug's text is the
+ * plan's where the plan sets it. The candidates are the project's COMMITTED open
+ * bugs, less the ones this plan removes; two bugs proposed by the same plan are not
+ * compared, because neither has a stored vector.
+ */
+async function projectedDuplicateBugAdvisories(
+  proj: Projection,
+  memberIds: ReadonlySet<string>,
+  ctx: ServiceContext,
+): Promise<WorkItemDuplicateBugAdvisoryDto[]> {
+  const bugs = [...memberIds]
+    .map((id) => proj.nodes.get(id)!)
+    .filter((node) => node.kind === 'bug' && !isDone(proj, node));
+  if (bugs.length === 0) return [];
+  const storedIds = bugs.map((node) => node.id).filter((id) => !id.startsWith(TEMP_REF_PREFIX));
+  const [titleRows, bodyRows] = await withWorkspaceServiceContext(ctx.workspaceId, async (tx) => [
+    await workItemRepository.findTitlesByIds(storedIds, ctx.workspaceId, tx),
+    await workItemRepository.findDescriptionsByIds(storedIds, ctx.workspaceId, tx),
+  ]);
+  const titles = new Map(titleRows.map((row) => [row.id, row.title] as const));
+  const bodies = new Map(bodyRows.map((row) => [row.id, row.descriptionMd] as const));
+  return buildDuplicateBugAdvisories(
+    bugs.flatMap((node) => {
+      const title = projectedTitle(proj, node.id) ?? titles.get(node.id);
+      if (title === undefined) return [];
+      const descriptionMd = proj.projectedDescription.has(node.id)
+        ? (proj.projectedDescription.get(node.id) ?? null)
+        : (bodies.get(node.id) ?? null);
+      return [{ id: node.id, identifier: node.identifier, title, descriptionMd }];
+    }),
+    proj.projectId,
+    await workflowsService.getTerminalStatusKeys(proj.projectId, ctx.workspaceId),
+    ctx,
+    [...proj.removedIds],
+  );
+}
+
+/**
  * Which projected edges does the PLAN own (MOTIR-7727)? The edge findings
  * below — `invalidEdges` and `crossLevelEdges` — judge the tree the plan would
  * leave, and that tree holds every edge anyone ever drew in the project. A plan
@@ -859,6 +901,7 @@ export const planValidityService = {
     const prose = await projectedProseAdvisories(proj, memberIds, ctx);
     const coverage = await projectedCoverageAdvisories(proj, memberIds, ctx);
     const titleCoverage = await projectedTitleCoverageAdvisories(proj, memberIds, ctx);
+    const duplicateBugs = await projectedDuplicateBugAdvisories(proj, memberIds, ctx);
     // Only the edge findings this PLAN owns (MOTIR-7727) — an old bad edge in
     // the subtree is the committed verdict's to report, not the plan's.
     const invalidEdges = projectedInvalidEdges(proj, memberIds, owns);
@@ -873,7 +916,7 @@ export const planValidityService = {
       ...(waits.length > 0 ? { waits } : {}),
       invalidEdges,
       crossLevelEdges,
-      advisories: [...prose, ...coverage, ...titleCoverage],
+      advisories: [...prose, ...coverage, ...titleCoverage, ...duplicateBugs],
       softBlocks: await projectedSoftBlocks(proj, root.id, ctx),
       sectionFindings: await projectedSectionFindings(proj, memberIds, ctx),
     };

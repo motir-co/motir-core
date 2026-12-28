@@ -9,6 +9,7 @@ import {
   isTitleCoverageAdvisory,
   isBlockerCountAdvisory,
   isPathReferenceAdvisory,
+  isDuplicateBugAdvisory,
   isOrderingAdvisory,
   isReferenceAdvisory,
   isRepoStraddleAdvisory,
@@ -124,6 +125,7 @@ export function advisoryBlockLines(
   const uncovered = advisories.filter(isCoverageAdvisory);
   const unnamedTitles = advisories.filter(isTitleCoverageAdvisory);
   const pathReferences = advisories.filter(isPathReferenceAdvisory);
+  const duplicateBugs = advisories.filter(isDuplicateBugAdvisory);
 
   const lines: string[] = [];
   for (const a of underAuthored) {
@@ -384,6 +386,22 @@ export function advisoryBlockLines(
         'stale reference. A card naming only the file it alone will create is never reported, ' +
         'and neither is a file whose top-level directory is absent from the repository too — ' +
         "that is another repository's file, not a forward reference.",
+    );
+  }
+  // The DUPLICATE-BUG family (MOTIR-4468) — one CI defect was filed twice in 22
+  // minutes, as MOTIR-4449 and MOTIR-4461, and no check on this surface named it.
+  if (duplicateBugs.length > 0) {
+    lines.push(
+      '',
+      `Advisory (${unaffected}): these bugs say nearly the same thing as another OPEN bug in ` +
+        'the project:',
+      ...duplicateBugs.map(
+        (a) =>
+          `  ${a.item} is close to ${a.referenced} (${a.referencedStatus}), similarity ` +
+          `${a.similarity} (${a.severity})`,
+      ),
+      'Read the named bug before you work on either. If they are one defect, move anything new ' +
+        'onto the older card and cancel the other. If they are not, ignore this.',
     );
   }
   return lines;
@@ -720,7 +738,12 @@ export function registerValidateWorkItem(
         'top-level directory does) while ANOTHER not-done work item also names that path, with no ' +
         'blocked_by between the two or their ancestors — with the `path`, the `criterionIndex`, ' +
         'the `repo`, and the other item as `referenced` / `referencedStatus`; the remedy is to ' +
-        'wire blocked_by from the citing card to the creating one. Advisories ' +
+        'wire blocked_by from the citing card to the creating one. A `duplicate-bug` advisory ' +
+        '(`kind: "duplicate-bug"`, `likely-duplicate-bug`) names a BUG whose title and ' +
+        'description mean nearly the same as another not-done bug in the project — compared by ' +
+        'meaning, not by shared words — with the other bug as `referenced` / `referencedStatus` ' +
+        'and the `similarity` that matched; the remedy is to read that bug and, when they are ' +
+        'one defect, keep the older card and cancel the other. Advisories ' +
         'never affect `valid` or `blockers` — a card with advisories is still valid and ready. ' +
         '`sectionFindings` is a second advisory channel of the same kind: each not-done subtree ' +
         'card whose BODY, parsed against the section registry for its kind and type, misses a ' +

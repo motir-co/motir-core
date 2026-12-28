@@ -89,6 +89,36 @@ export interface WorkItemEmbeddingRankRow {
   distance: number;
 }
 
+/** One item's stored vector, with what decides whether it is still current. */
+export interface StoredVectorRow {
+  workItemId: string;
+  model: string;
+  contentHash: string;
+  embedding: number[];
+}
+
+/** One open bug near a vector: its identity, status and cosine DISTANCE. */
+export interface OpenBugNeighbourRow {
+  workItemId: string;
+  identifier: string;
+  status: string;
+  distance: number;
+}
+
+export interface NearestOpenBugsInput {
+  projectId: string;
+  /** The model to compare IN, a hard filter for the reason {@link RankByEmbeddingInput} gives. */
+  model: string;
+  embedding: number[];
+  /** The project's done-category status keys; a bug in one of them is not open. */
+  terminalStatusKeys: readonly string[];
+  /** Items never returned: the asking card itself, and any the caller rules out. */
+  excludeIds: readonly string[];
+  /** Only rows at or under this cosine distance. */
+  maxDistance: number;
+  limit: number;
+}
+
 export interface RankByEmbeddingInput {
   projectId: string;
   /** The model to rank IN — a hard filter (ADR §6.1), never a label: rows
@@ -317,6 +347,62 @@ export const workItemEmbeddingRepository = {
         LIMIT ${input.limit}
       ) c
       ORDER BY c."distance" ASC, c."identifier" ASC`);
+  },
+
+  /**
+   * The stored VECTORS of several items, read back out (MOTIR-4468). The column
+   * is `Unsupported`, so it crosses as pgvector's text literal, which is JSON.
+   */
+  async findVectorsByWorkItemIds(
+    workItemIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<StoredVectorRow[]> {
+    if (workItemIds.length === 0) return [];
+    const rows = await tx.$queryRaw<(Omit<StoredVectorRow, 'embedding'> & { embedding: string })[]>(
+      Prisma.sql`
+        SELECT e."work_item_id" AS "workItemId", e."model", e."content_hash" AS "contentHash",
+               e."embedding"::text AS "embedding"
+        FROM "work_item_embedding" e
+        WHERE e."work_item_id" IN (${Prisma.join([...workItemIds])})
+          AND e."embedding" IS NOT NULL`,
+    );
+    return rows.map((r) => ({ ...r, embedding: JSON.parse(r.embedding) as number[] }));
+  },
+
+  /**
+   * The project's OPEN bugs nearest a vector, within `maxDistance` (MOTIR-4468),
+   * nearest first.
+   *
+   * ⚠️ EXACT, unlike {@link rankByEmbedding}. The open bugs are a small slice of
+   * the project, and an ordered HNSW scan collects its candidates before the kind
+   * and status filters run, so it would usually return none of them. The
+   * MATERIALIZED CTE applies the filters first, so the ordering is over that slice
+   * alone and the ANN index cannot be chosen.
+   */
+  async findNearestOpenBugs(
+    input: NearestOpenBugsInput,
+    tx: Prisma.TransactionClient,
+  ): Promise<OpenBugNeighbourRow[]> {
+    const query = vectorLiteral(input.embedding);
+    return tx.$queryRaw<OpenBugNeighbourRow[]>(Prisma.sql`
+      WITH open_bug AS MATERIALIZED (
+        SELECT w."id" AS "workItemId", w."identifier", w."status",
+               (e."embedding" <=> ${query}::vector) AS "distance"
+        FROM "work_item" w
+        JOIN "work_item_embedding" e ON e."work_item_id" = w."id"
+        WHERE w."projectId" = ${input.projectId}
+          AND w."kind" = 'bug'
+          AND w."archivedAt" IS NULL
+          AND NOT (w."status" = ANY(${[...input.terminalStatusKeys]}::text[]))
+          AND NOT (w."id" = ANY(${[...input.excludeIds]}::text[]))
+          AND e."model" = ${input.model}
+          AND e."embedding" IS NOT NULL
+      )
+      SELECT "workItemId", "identifier", "status", "distance"
+      FROM open_bug
+      WHERE "distance" <= ${input.maxDistance}
+      ORDER BY "distance" ASC, "identifier" ASC
+      LIMIT ${input.limit}`);
   },
 
   /**

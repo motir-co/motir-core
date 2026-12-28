@@ -2774,16 +2774,50 @@ export interface WorkItemPathReferenceAdvisoryDto {
 }
 
 /**
+ * A `bug` that says nearly the same thing as another OPEN bug in the project
+ * (MOTIR-4468). MOTIR-4449 and MOTIR-4461 are the case: one CI defect, filed twice
+ * in 22 minutes under titles that share too few words for a text search to pair.
+ * So the match is on MEANING, the cosine similarity of the two cards' embeddings.
+ *
+ * ⚠️ Rides `validate_work_item` ONLY, like the path-reference family.
+ *
+ * ⚠️ **Never a gate.** Two bugs can read alike and be different defects, so the
+ * remedy is to READ the named card, not to stop.
+ */
+export interface WorkItemDuplicateBugAdvisoryDto {
+  /** The union discriminant — see {@link WorkItemValidityAdvisoryDto}. */
+  kind: 'duplicate-bug';
+  /** The bug being validated. */
+  item: string;
+  severity: 'likely-duplicate-bug';
+  /** The OTHER open bug, one advisory per such bug, nearest first. */
+  referenced: string;
+  /** That bug's raw workflow status key. */
+  referencedStatus: string;
+  /** Cosine similarity of the two cards' title + description, to three decimals. */
+  similarity: number;
+}
+
+/**
  * ONE advisory on `validate_work_item`'s verdict: every prose family the dispatch
- * surfaces also carry, plus the two validate-only families — CONTAINER-COVERAGE
- * (MOTIR-5362) and PATH-REFERENCE (MOTIR-5424). Narrow positively —
- * {@link isCoverageAdvisory} / {@link isPathReferenceAdvisory} / {@link isProseAdvisory}.
+ * surfaces also carry, plus the validate-only families — CONTAINER-COVERAGE
+ * (MOTIR-5362), PATH-REFERENCE (MOTIR-5424) and DUPLICATE-BUG (MOTIR-4468). Narrow
+ * positively — {@link isCoverageAdvisory} / {@link isPathReferenceAdvisory} /
+ * {@link isDuplicateBugAdvisory} / {@link isProseAdvisory}.
  */
 export type WorkItemValidityAdvisoryDto =
   | WorkItemProseAdvisoryDto
   | WorkItemCoverageAdvisoryDto
   | WorkItemTitleCoverageAdvisoryDto
-  | WorkItemPathReferenceAdvisoryDto;
+  | WorkItemPathReferenceAdvisoryDto
+  | WorkItemDuplicateBugAdvisoryDto;
+
+/** Narrow an advisory to the DUPLICATE-BUG family (MOTIR-4468). */
+export function isDuplicateBugAdvisory(
+  a: WorkItemValidityAdvisoryDto,
+): a is WorkItemDuplicateBugAdvisoryDto {
+  return a.kind === 'duplicate-bug';
+}
 
 /** Narrow an advisory to the TITLE-COVERAGE family (MOTIR-8647). */
 export function isTitleCoverageAdvisory(

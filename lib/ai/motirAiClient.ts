@@ -881,13 +881,20 @@ export async function fetchOrgTiers(
  * without an embedding is simply "not yet a candidate" (ADR §6.3.5) rather than
  * an error, and that the job's retry budget will come back to it.
  */
-export async function embedTexts(input: string[]): Promise<RawEmbeddingBatchResponse> {
+export async function embedTexts(
+  input: string[],
+  timeoutMs?: number,
+): Promise<RawEmbeddingBatchResponse> {
   const { url, serviceToken } = config();
-  const res = await aiFetch(`${url}/v1/embeddings`, {
-    method: 'POST',
-    headers: authHeaders(serviceToken),
-    body: JSON.stringify({ input }),
-  });
+  const res = await aiFetch(
+    `${url}/v1/embeddings`,
+    {
+      method: 'POST',
+      headers: authHeaders(serviceToken),
+      body: JSON.stringify({ input }),
+    },
+    timeoutMs,
+  );
   if (!res.ok) throw errorFromProblem(await readProblem(res));
 
   // VALIDATED, not cast — the same reasoning as `offboardCodeGraph` above, for a
