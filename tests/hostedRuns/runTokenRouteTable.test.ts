@@ -97,9 +97,22 @@ describe('the run-token route table (MOTIR-6557)', () => {
     const keys = RUN_TOKEN_ROUTES.map((r) => `${r.method} ${r.path}`);
     expect(new Set(keys).size).toBe(keys.length);
     for (const r of RUN_TOKEN_ROUTES) {
-      expect(['own_run', 'run_cards', 'run_scope_claim', 'project', 'self']).toContain(r.binding);
+      expect([
+        'own_run',
+        'run_cards',
+        'run_cards_read',
+        'run_scope_claim',
+        'project',
+        'self',
+      ]).toContain(r.binding);
       if (r.path.includes('{id}')) expect(r.binding, r.path).toBe('own_run');
-      if (r.path.includes('{key}')) expect(r.binding, r.path).toBe('run_cards');
+      if (r.path.includes('{key}')) {
+        expect(['run_cards', 'run_cards_read'], r.path).toContain(r.binding);
+      }
+      // The wider binding is a READ's alone, and one route's (MOTIR-13643).
+      if (r.binding === 'run_cards_read') {
+        expect(`${r.method} ${r.path}`).toBe('GET /api/v1/work-items/{key}');
+      }
     }
   });
 });

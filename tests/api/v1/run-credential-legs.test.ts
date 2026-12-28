@@ -3,11 +3,19 @@ import { resetRateLimitStore } from '@/lib/api/v1/rateLimit';
 import { dispatchRunOpenedSchema } from '@/lib/api/v1/workLoop/schema';
 import { RUN_TOKEN_ROUTES } from '@/lib/hostedRuns/runTokenRoutes';
 import { runCredentialService } from '@/lib/services/runCredentialService';
+import { workItemRepairService } from '@/lib/services/workItemRepairService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { withWorkspaceContext } from '@/lib/workspaces/context';
 import { bearer, createV1ProjectCaller, type V1ProjectCaller } from '../../fixtures/apiV1Fixtures';
+import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
+import {
+  connectRepairRepo,
+  deliveredPr,
+  setStatus,
+  throwawayRepoName,
+} from '../../helpers/repairFixtures';
 
 // A hosted run's own credential reaches its RUN'S cards — every leg, and the
 // scope it was opened for — on every route the CLI's `motir run` calls, and no
@@ -202,9 +210,7 @@ describe('a hosted run credential reaches its run’s legs and scope, and nothin
   });
 
   it('every card-keyed route in the table is exercised here', () => {
-    const tableCardPaths = RUN_TOKEN_ROUTES.filter(
-      (r) => r.binding === 'run_cards' && r.path.includes('{key}'),
-    )
+    const tableCardPaths = RUN_TOKEN_ROUTES.filter((r) => r.path.includes('{key}'))
       .map((r) => `${r.method} ${r.path}`)
       .filter((p) => !REVIEW_RUN_ONLY.includes(p));
     expect(CARD_ROUTES.map((r) => `${r.method} ${r.path}`).sort()).toEqual(tableCardPaths.sort());
@@ -400,5 +406,148 @@ describe('a hosted run credential reaches its run’s legs and scope, and nothin
       expect(res.status).toBe(403);
       expect(await codeOf(res)).toBe('RUN_TOKEN_NOT_ALLOWED');
     });
+  });
+});
+
+// A REPAIR of a story reads the cards under it (MOTIR-13643). Its run has ONE leg, the
+// story, but the contracts its children deliver are written on the children, and the CLI
+// puts them in the repair prompt by reading each child with this credential.
+//
+// ⚠️ THE REFUSALS ARE THE POINT. The token holds `work_item:edit`, so every other card
+// route is driven on a child too: the read is the only door that opened.
+describe('a hosted repair’s credential reads the cards under the card it repairs (MOTIR-13643)', () => {
+  let caller: V1ProjectCaller;
+  let story: { id: string; key: string };
+  let child: { id: string; key: string };
+  let repair: Headers;
+
+  const mint = async (dispatchRunId: string): Promise<Headers> => {
+    const { token } = await runCredentialService.mintRunCredential({
+      dispatchRunId,
+      dispatcherUserId: caller.fixture.owner.id,
+      expiresAt: new Date(Date.now() + 60 * 60_000),
+    });
+    return bearer(token);
+  };
+  const read = (key: string, headers: Headers) =>
+    call(
+      () => import('@/app/api/v1/work-items/[key]/route'),
+      'GET',
+      `/work-items/${key}`,
+      { key },
+      headers,
+    );
+  const expectOutOfScope = async (res: Response) => {
+    expect(res.status).toBe(403);
+    expect(await codeOf(res)).toBe(OUT_OF_SCOPE);
+  };
+
+  beforeEach(async () => {
+    await truncateAuthTables();
+    resetRateLimitStore();
+    caller = await createV1ProjectCaller({ scopes: ['read', 'work_items:write'] });
+    const { fixture } = caller;
+    story = await seedItem(caller, 'story', 'the story under repair');
+    child = await seedItem(caller, 'task', 'a child it was built with', story.id);
+    await workItemsService.updateWorkItem(
+      child.id,
+      { descriptionMd: '## Deliverables\n\n- `GET /export` answers `{ url }`' },
+      fixture.ctx,
+    );
+    await setStatus(story.id, 'implemented');
+    await setStatus(child.id, 'implemented');
+    const repo = await connectRepairRepo(fixture, throwawayRepoName('web'));
+    await deliveredPr(fixture, story.id, repo, {
+      headRef: `subtask/${story.key}`,
+      checks: { Vitest: 'failure' },
+    });
+    // The run the person's press opens, by the claim itself — never a hand-made row.
+    const claim = await workItemRepairService.claimRepair(
+      fixture.projectId,
+      story.key,
+      fixture.ctx,
+      {
+        opening: {
+          origin: 'hosted',
+          agent: 'opencode',
+          model: 'anthropic/claude-test',
+          idempotencyKey: 'press-1',
+        },
+      },
+    );
+    expect(claim.outcome).toBe('claimed');
+    repair = await mint(claim.runId!);
+  });
+
+  it('reads the story, then every child it lists, with the promise the child wrote', async () => {
+    const own = await read(story.key, repair);
+    expect(own.status).toBe(200);
+    const { children } = (await own.json()) as { children: { key: string }[] };
+    expect(children.map((c) => c.key)).toEqual([child.key]);
+
+    const res = await read(child.key, repair);
+    expect(res.status, `${await codeOf(res)}`).toBe(200);
+    const { descriptionMd } = (await res.json()) as { descriptionMd: string };
+    expect(descriptionMd).toContain('`GET /export` answers `{ url }`');
+  });
+
+  it.each(CARD_ROUTES.filter((r) => r.suffix !== ''))(
+    'opens no other door on a child: $method $path is still refused',
+    async (route) => {
+      await expectOutOfScope(
+        await call(
+          route.loader,
+          route.method,
+          `/work-items/${child.key}${route.suffix}`,
+          { key: child.key },
+          repair,
+          route.body,
+        ),
+      );
+      const row = await adminDb.workItem.findUniqueOrThrow({ where: { id: child.id } });
+      expect(row).toMatchObject({ status: 'implemented', assigneeId: null, sessionBranch: null });
+    },
+  );
+
+  it('cannot edit a child through the same path it reads', async () => {
+    const res = await call(
+      () => import('@/app/api/v1/work-items/[key]/route'),
+      'PATCH',
+      `/work-items/${child.key}`,
+      { key: child.key },
+      repair,
+      { title: 'rewritten' },
+    );
+    expect(res.status).toBe(403);
+    expect(await codeOf(res)).toBe('RUN_TOKEN_NOT_ALLOWED');
+  });
+
+  it('reads no other card: another story, its child, a root card, or an archived child', async () => {
+    const other = await seedItem(caller, 'story', 'another story');
+    const cousin = await seedItem(caller, 'task', 'its child', other.id);
+    const root = await seedItem(caller, 'task', 'a card with no parent');
+    await adminDb.workItem.update({ where: { id: child.id }, data: { archivedAt: new Date() } });
+    for (const card of [other, cousin, root, child]) {
+      await expectOutOfScope(await read(card.key, repair));
+    }
+  });
+
+  it('a BUILD run over the same story still reads only its legs and scope', async () => {
+    const leg = await seedItem(caller, 'task', 'the one leg', story.id);
+    const build = await mint(
+      await openRun(caller, {
+        projectKey: caller.projectKey,
+        command: 'run_scope',
+        origin: 'hosted',
+        scopeKey: story.key,
+        cards: [{ key: leg.key, disposition: 'queued' }],
+      }),
+    );
+    expect((await read(leg.key, build)).status).toBe(200);
+    await expectOutOfScope(await read(child.key, build));
+  });
+
+  it('an ordinary token reads the child as before', async () => {
+    expect((await read(child.key, caller.headers)).status).toBe(200);
   });
 });

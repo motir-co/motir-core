@@ -7072,8 +7072,9 @@ export const workItemsService = {
       if (visitor.hiddenIds.has(item.id)) throw new WorkItemNotFoundError(identifier);
     } else {
       await projectAccessService.assertCanBrowse(item.projectId, ctx as ServiceContext);
-      // A run token reads only its run's cards (MOTIR-6557).
-      await runTokenScopeService.assertReachesWorkItems([item.id], ctx as ServiceContext);
+      // A run token reads only its run's cards (MOTIR-6557) — and, for a repair, the
+      // cards under the one it repairs (MOTIR-13643).
+      await runTokenScopeService.assertReadsWorkItem(item, ctx as ServiceContext);
     }
     const hidden = visitor ? visitor.hiddenIds : null;
 

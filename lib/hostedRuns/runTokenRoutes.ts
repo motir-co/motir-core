@@ -20,6 +20,10 @@
 //                      run's SCOPE (`runTokenScopeService`, reached through
 //                      `workItemsService.getWorkItemByIdentifier` and the few
 //                      reads that resolve a card another way).
+//   run_cards_read   — `run_cards`, and for a REPAIR (`command: fix`) also the live
+//                      direct children of the card it repairs, whose promises its
+//                      prompt carries (MOTIR-13643). Reads only: no write is bound so
+//                      (`runTokenScopeService.assertReadsWorkItem`).
 //   run_scope_claim  — a work-item scope (never a sprint) whose container and
 //                      every member are the run's cards (`scopeClaimService`).
 //   project          — a read of the run's own project; the token is bound to
@@ -28,7 +32,13 @@
 //
 // Pure data — a leaf module with no imports, safe for any layer and for tests.
 
-export type RunTokenBinding = 'own_run' | 'run_cards' | 'run_scope_claim' | 'project' | 'self';
+export type RunTokenBinding =
+  | 'own_run'
+  | 'run_cards'
+  | 'run_cards_read'
+  | 'run_scope_claim'
+  | 'project'
+  | 'self';
 
 export interface RunTokenRoute {
   /** The `/api/v1` operation, or `null` for a route that has none (yet). */
@@ -95,7 +105,7 @@ export const RUN_TOKEN_ROUTES: readonly RunTokenRoute[] = [
     operationId: 'getWorkItem',
     method: 'GET',
     path: '/api/v1/work-items/{key}',
-    binding: 'run_cards',
+    binding: 'run_cards_read',
     calledBy: 'cli',
   },
   {
