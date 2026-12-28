@@ -199,7 +199,12 @@ describe('from code to account', () => {
 
     const first = await readAccount(tokens.access_token);
     expect(first.status).toBe(200);
-    expect(first.body.person).toEqual({ id: user.id, name: user.name, email: user.email });
+    expect(first.body.person).toEqual({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      platformSuperadmin: false,
+    });
     expect(first.body.organizations).toEqual([
       expect.objectContaining({ id: organizationId, role: 'owner', canManageBilling: true }),
     ]);
