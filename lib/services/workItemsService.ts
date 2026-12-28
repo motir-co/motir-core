@@ -7021,15 +7021,20 @@ export const workItemsService = {
    * the target's ANCESTORS — blocks that reach the target only through the
    * readiness cascade (overridable with `--allow-soft-block`). NON-gating: they
    * never change `valid`, which stays "can this subtree finish".
+   *
+   * `duplicateBugs: false` leaves out the DUPLICATE-BUG advisories (MOTIR-4468),
+   * the one family that can call motir-ai. A caller that reads only the verdict,
+   * such as the scope claim, passes it so that it never waits on that service.
    */
   async validateWorkItem(
     projectId: string,
     identifier: string,
     ctx: ServiceContext,
     condition: ValidityCondition = DEFAULT_VALIDITY_CONDITION,
+    { duplicateBugs = true }: { duplicateBugs?: boolean } = {},
   ): Promise<WorkItemValidityDto> {
     const root = await workItemsService.getWorkItemByIdentifier(projectId, identifier, ctx);
-    return computeWorkItemValidity(root, ctx, condition);
+    return computeWorkItemValidity(root, ctx, condition, duplicateBugs);
   },
 
   /**
@@ -9640,6 +9645,7 @@ async function computeWorkItemValidity(
   root: WorkItemDto,
   ctx: ServiceContext,
   condition: ValidityCondition,
+  withDuplicateBugs: boolean,
 ): Promise<WorkItemValidityDto> {
   // The containing set S: the root + every non-archived descendant.
   const members = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
@@ -9750,17 +9756,19 @@ async function computeWorkItemValidity(
     ctx,
   );
   // The DUPLICATE-BUG family (MOTIR-4468), off the same scanned bodies.
-  const duplicateBugs = await computeSubtreeDuplicateBugAdvisories(
-    notDone.map((member, i) => ({
-      id: member.id,
-      identifier: member.identifier,
-      kind: member.kind,
-      descriptionMd: subjects[i]?.descriptionMd ?? null,
-    })),
-    root.projectId,
-    terminalForProject,
-    ctx,
-  );
+  const duplicateBugs = withDuplicateBugs
+    ? await computeSubtreeDuplicateBugAdvisories(
+        notDone.map((member, i) => ({
+          id: member.id,
+          identifier: member.identifier,
+          kind: member.kind,
+          descriptionMd: subjects[i]?.descriptionMd ?? null,
+        })),
+        root.projectId,
+        terminalForProject,
+        ctx,
+      )
+    : [];
   return {
     key: root.identifier,
     // Finishable AND every cross-parent edge onto an OPEN blocker covered

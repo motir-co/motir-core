@@ -315,7 +315,11 @@ async function resolveWorkItemScope(
   };
 
   // VALIDATE FIRST — before the shape read and long before any lock.
-  const validity = await workItemsService.validateWorkItem(projectId, identifier, ctx);
+  // Only `blockers` is read below, so the one advisory family that can call
+  // motir-ai is left out: a claim must not wait on it (MOTIR-4468).
+  const validity = await workItemsService.validateWorkItem(projectId, identifier, ctx, undefined, {
+    duplicateBugs: false,
+  });
   // FINISHABILITY ONLY — `blockers`, never `valid` (MOTIR-6370). `valid` also
   // turns false on an uncovered cross-parent edge (`invalidEdges`), and a scope
   // with one is still runnable: its pull request is where the missing parent

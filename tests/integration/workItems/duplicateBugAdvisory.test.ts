@@ -39,6 +39,7 @@ import {
 } from '@/lib/services/duplicateBugAdvisoryService';
 import { plansService } from '@/lib/services/plansService';
 import { planValidityService } from '@/lib/services/planValidityService';
+import { scopeClaimService } from '@/lib/services/scopeClaimService';
 import { workItemEmbeddingsService } from '@/lib/services/workItemEmbeddingsService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
@@ -294,6 +295,25 @@ describe('validate_work_item — the DUPLICATE-BUG advisory', () => {
     expect(found.map((a) => [a.item, a.referenced])).toEqual(
       twins.slice(0, MAX_DUPLICATE_BUGS_PER_ITEM).map((t) => [child.identifier, t.identifier]),
     );
+  });
+
+  it('starting a run on the STORY never asks for a vector: the scope claim reads only blockers', async () => {
+    const fx = await makeWorkItemFixture();
+    const story = await file(fx, 'A story', { kind: 'story' });
+    await file(fx, MOTIR_4449);
+    await file(fx, MOTIR_4461, { parentId: story.id, stored: false });
+    vi.mocked(embedTexts).mockClear();
+
+    const preview = await scopeClaimService.previewWorkItemScope(
+      fx.projectId,
+      story.identifier,
+      fx.ctx,
+    );
+    expect(preview.ok).toBe(true);
+    expect(embedTexts).not.toHaveBeenCalled();
+
+    expect(duplicates((await validate(fx, story.identifier)).advisories)).toHaveLength(1);
+    expect(embedTexts).toHaveBeenCalledTimes(1);
   });
 
   it('a bug with no vector is passed over, and the bug beside it is still reported', async () => {

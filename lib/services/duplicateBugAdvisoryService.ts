@@ -38,8 +38,7 @@ export const MAX_DUPLICATE_BUG_SUBJECTS = 50;
 
 /**
  * How long a validation waits for a vector it has to ask for. Much shorter than the
- * client's own deadline: this sits on an interactive read, and claiming a card runs
- * the same validation.
+ * client's own deadline: this sits on an interactive read.
  */
 const EMBED_TIMEOUT_MS = 10_000;
 
