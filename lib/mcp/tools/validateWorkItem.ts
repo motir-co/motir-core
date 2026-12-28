@@ -18,6 +18,7 @@ import {
   isSizingAdvisory,
   isUnderAuthoredAdvisory,
   isMislabelledLinkAdvisory,
+  isMissingSizeAdvisory,
   isPostMergeChildAdvisory,
   isSubsumptionAdvisory,
 } from '@/lib/dto/workItems';
@@ -118,6 +119,7 @@ export function advisoryBlockLines(
   const bodyAbove = advisories.filter(isBodyAboveFieldMoveAdvisory);
   const blockerCounts = advisories.filter(isBlockerCountAdvisory);
   const underAuthored = advisories.filter(isUnderAuthoredAdvisory);
+  const unsized = advisories.filter(isMissingSizeAdvisory);
   const mislabelled = advisories.filter(isMislabelledLinkAdvisory);
   const postMerge = advisories.filter(isPostMergeChildAdvisory);
   const uncovered = advisories.filter(isCoverageAdvisory);
@@ -229,6 +231,22 @@ export function advisoryBlockLines(
         'split" into the description is NOT the remedy: that is the exact shape this check ' +
         'exists to catch, four times over. A card with CHILDREN is sized by rollup and is never ' +
         'reported here, and neither is a human executor — its minutes are human work.',
+    );
+  }
+  // The MISSING-SIZE member (MOTIR-13666) — what the block above cannot see,
+  // because it compares only the numbers that are present.
+  if (unsized.length > 0) {
+    lines.push(
+      '',
+      `Advisory (${unaffected}): these cards carry no size, so the estimation gate cannot read them:`,
+      ...unsized.map(
+        (a) =>
+          `  ${a.item} has ${a.missing
+            .map((field) => (field === 'storyPoints' ? 'no story points' : 'no estimate'))
+            .join(' and ')} (${a.severity})`,
+      ),
+      'Set the missing story points and / or estimate, and SPLIT the card if the size turns out ' +
+        'to be over the gate.',
     );
   }
   // The SELF-BLOCKING-DESIGN member of the shape family (MOTIR-3178) — the
@@ -702,7 +720,10 @@ export function registerValidateWorkItem(
         '`claim`, `claimedCount`, and `blockerCount`), or `under-authored` when a CHILDLESS card ' +
         'has no enumerated acceptance criterion AND null `storyPoints`, `estimateMinutes`, `type` ' +
         'and `executor` (with `criteria`: `no-heading` or `no-criterion` — a pure null check, ' +
-        'never a gate, because a card is routinely saved mid-authoring), or ' +
+        'never a gate, because a card is routinely saved mid-authoring), or `missing-size` when a ' +
+        'CHILDLESS task, bug or subtask whose executor is not `human` has null `storyPoints`, ' +
+        '`estimateMinutes` or both (with `missing`, the absent fields by name; zero is a size, ' +
+        'and a card reported `under-authored` does not get it too), or ' +
         '`likely-mislabelled-link` when a `[label](motir:<id>)` link in the description OR the ' +
         'explanation opens a different card than the key its label names, or opens no card at ' +
         'all (with the `label`, the `targetId`, the `targetKey` it really opens, `null` for none, ' +

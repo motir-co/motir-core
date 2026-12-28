@@ -195,7 +195,14 @@ describe('validate_work_item — the DUPLICATE-BUG advisory', () => {
     const fx = await makeWorkItemFixture();
     await file(fx, MOTIR_4449);
     const second = await workItemsService.createWorkItem(
-      { projectId: fx.projectId, kind: 'bug', title: MOTIR_4461, type: 'code' },
+      {
+        projectId: fx.projectId,
+        kind: 'bug',
+        title: MOTIR_4461,
+        type: 'code',
+        storyPoints: 1,
+        estimateMinutes: 30,
+      },
       fx.ctx,
     );
 

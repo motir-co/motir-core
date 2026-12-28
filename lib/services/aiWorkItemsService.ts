@@ -306,6 +306,8 @@ export const aiWorkItemsService = {
             ...(input.explanationMd != null && input.explanationMd.trim() !== ''
               ? { explanationMd: input.explanationMd, explanationSource: 'ai_draft' as const }
               : {}),
+            storyPoints: input.storyPoints ?? null,
+            estimateMinutes: input.estimateMinutes ?? null,
             provenance: {
               planning: { source: 'native', harness: actor.harness, model: actor.model },
             },
@@ -369,6 +371,9 @@ export interface FilePlannerBugInput {
   descriptionMd?: string | null;
   /** The bug's explanation (MOTIR-7799), written at birth as an `ai_draft`; absent/blank → none. */
   explanationMd?: string | null;
+  /** The size of the FIX (MOTIR-5655); absent → the bug is filed without one. */
+  storyPoints?: number | null;
+  estimateMinutes?: number | null;
   /** Optional parent key (`MOTIR-<n>`), resolved INSIDE the token's project; omitted → the project's
    *  BUG DESTINATION, its folder or the project root (MOTIR-4937). */
   parentKey?: string | null;

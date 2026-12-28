@@ -18,6 +18,7 @@ import {
   isSubsumptionCheckExempt,
   overGateSizing,
   resolvePathRepo,
+  missingSize,
   underAuthored,
   isMislabelledLink,
   labelWorkItemKeys,
@@ -1742,6 +1743,41 @@ describe('underAuthored — a childless leaf carrying nothing, as a NULL CHECK (
   it('EXEMPTS A CONTAINER by construction — gate 20 is a leaf bar', () => {
     expect(underAuthored({ ...bare, hasChildren: true })).toBeNull();
     expect(underAuthored({ ...bare, hasChildren: true, descriptionMd: null })).toBeNull();
+  });
+});
+
+describe('missingSize — the half the estimation gate cannot read (MOTIR-13666)', () => {
+  const unsized = {
+    kind: 'bug',
+    hasChildren: false,
+    storyPoints: null,
+    estimateMinutes: null,
+    executor: 'coding_agent',
+  } as const;
+
+  it('names each absent column, story points first', () => {
+    expect(missingSize(unsized)).toEqual(['storyPoints', 'estimateMinutes']);
+    expect(missingSize({ ...unsized, storyPoints: 3 })).toEqual(['estimateMinutes']);
+    expect(missingSize({ ...unsized, estimateMinutes: 45 })).toEqual(['storyPoints']);
+    expect(missingSize({ ...unsized, storyPoints: 3, estimateMinutes: 45 })).toBeNull();
+  });
+
+  it('ZERO is a size', () => {
+    expect(missingSize({ ...unsized, storyPoints: 0, estimateMinutes: 0 })).toBeNull();
+  });
+
+  it('fires on every leaf kind, an unknown kind and a card with no executor yet', () => {
+    for (const kind of ['task', 'bug', 'subtask', undefined]) {
+      expect(missingSize({ ...unsized, kind })).toHaveLength(2);
+    }
+    expect(missingSize({ ...unsized, executor: null })).toHaveLength(2);
+  });
+
+  it('EXEMPTS an epic, a story, a card with children and a human card', () => {
+    expect(missingSize({ ...unsized, kind: 'epic' })).toBeNull();
+    expect(missingSize({ ...unsized, kind: 'story' })).toBeNull();
+    expect(missingSize({ ...unsized, hasChildren: true })).toBeNull();
+    expect(missingSize({ ...unsized, executor: 'human' })).toBeNull();
   });
 });
 

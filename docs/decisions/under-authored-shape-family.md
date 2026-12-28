@@ -93,6 +93,43 @@ evaluates a `done` card with this advisory (it is read for open work), so those
 cards are unaffected; the figure only says the false-positive surface is small
 and that what fires is a card with a real gap.
 
+## Amendment (MOTIR-13666): a missing size is its own advisory
+
+**Status:** accepted · 2026-12-28
+
+The measurement above leaves alone a card that has criteria and lacks only the
+numbers, and that still holds for `under-authored`. But nothing else reported
+such a card either: `overGateSizing` compares only the numbers that are present,
+so with none it has nothing to compare. MOTIR-5652 was filed with seven good
+criteria and no size, passed both checks, and became seven children when a run
+stopped on it.
+
+`validate_work_item` now returns a separate member, `severity: 'missing-size'`,
+from `missingSize()` in `lib/workItems/proseVsGraph.ts`, with `missing` naming the
+absent columns.
+
+|                  | `under-authored`                                         | `missing-size`                                          |
+| ---------------- | -------------------------------------------------------- | ------------------------------------------------------- |
+| what it says     | the card is empty: nobody has written it yet             | the card may be well written, but it was never sized    |
+| fires on         | criteria, points, estimate, type and executor ALL absent | points OR estimate absent, whatever else the card has   |
+| remedy           | author the card                                          | set the size, and split the card if it is over the gate |
+| where it appears | validation, the dispatch prompt and `claim_next_ready`   | validation only (`validate_work_item`, `validate_plan`) |
+
+- **Scope.** A childless task, bug or subtask. An epic, a story, a card with
+  children and an `executor: human` card are exempt, for the reasons in decision 1
+  and because the gate sizes agent runs. Zero is a size. A card with no executor
+  yet is not exempt.
+- **One finding per fact.** A card reported `under-authored` does not get
+  `missing-size` too. A card with one number missing and the other over the gate
+  gets `missing-size` and `likely-over-gate-sizing`, which are two facts.
+- **It does not reverse decision 1.** `underAuthored()` fires on exactly the cards
+  it fired on before.
+- **Severity.** An advisory, on the argument of decision 2: a card is often saved
+  half-written, so `valid` and readiness do not read it and no run stops for it.
+- **Not on the dispatch surfaces.** The author can act on it and a running agent
+  cannot, so it follows `likely-mislabelled-link` (MOTIR-9007). The dispatch
+  payload is unchanged, and `V1_CONTRACT_VERSION` does not move.
+
 ## Consequences
 
 - Every bare fixture in the tests now fires the advisory, so fixtures that assert

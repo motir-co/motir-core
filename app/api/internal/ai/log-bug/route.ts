@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { authenticateAndLimitJobRequest } from '@/lib/ai/jobAuth';
 import { mapJobRequestError } from '@/lib/ai/jobAuthResponse';
 import { aiWorkItemsService } from '@/lib/services/aiWorkItemsService';
+import { InvalidEstimateError } from '@/lib/estimation/errors';
 import { NoPlanForJobError, PlannerBugCapExceededError } from '@/lib/plans/errors';
 import { ProjectAccessDeniedError, ProjectNotFoundError } from '@/lib/projects/errors';
 import {
@@ -43,6 +44,9 @@ import {
 // gets its explanation"): the bug's explanation, written at birth by the same
 // create in the same transaction. Absent means none.
 //
+// `storyPoints` / `estimateMinutes` (optional, MOTIR-5655): the size of the FIX,
+// written at birth by the same create. Absent means the bug is filed unsized.
+//
 // Thin transport (the 4-layer rule): authenticate → validate the body → ONE
 // service call (`aiWorkItemsService.filePlannerBug`) → map typed errors. The
 // bound (kind / project / volume / record) is enforced IN the service, under the
@@ -81,7 +85,16 @@ export async function POST(req: Request): Promise<Response> {
     return fail('LOG_BUG_INVALID', 'request body must be valid JSON', 400);
   }
   const b = (body ?? {}) as Record<string, unknown>;
-  const { jobId, title, descriptionMd, explanationMd, parentKey, model } = b;
+  const {
+    jobId,
+    title,
+    descriptionMd,
+    explanationMd,
+    storyPoints,
+    estimateMinutes,
+    parentKey,
+    model,
+  } = b;
 
   if (typeof jobId !== 'string' || jobId.trim() === '') {
     return fail('LOG_BUG_INVALID', '`jobId` is required.', 400);
@@ -94,6 +107,15 @@ export async function POST(req: Request): Promise<Response> {
   }
   if (explanationMd != null && typeof explanationMd !== 'string') {
     return fail('LOG_BUG_INVALID', '`explanationMd` must be a string.', 400);
+  }
+  if (storyPoints != null && typeof storyPoints !== 'number') {
+    return fail('LOG_BUG_INVALID', '`storyPoints` must be a number.', 400);
+  }
+  if (
+    estimateMinutes != null &&
+    (!Number.isInteger(estimateMinutes) || (estimateMinutes as number) < 0)
+  ) {
+    return fail('LOG_BUG_INVALID', '`estimateMinutes` must be a whole number, zero or more.', 400);
   }
   if (parentKey != null && typeof parentKey !== 'string') {
     return fail('LOG_BUG_INVALID', '`parentKey` must be a string.', 400);
@@ -109,6 +131,8 @@ export async function POST(req: Request): Promise<Response> {
         title: title.trim(),
         descriptionMd: descriptionMd ?? null,
         explanationMd: explanationMd ?? null,
+        storyPoints: storyPoints ?? null,
+        estimateMinutes: (estimateMinutes as number | null | undefined) ?? null,
         parentKey: parentKey ?? null,
         model: model ?? null,
       },
@@ -117,6 +141,7 @@ export async function POST(req: Request): Promise<Response> {
     return NextResponse.json(filed, { status: 201 });
   } catch (err) {
     if (err instanceof NoPlanForJobError) return fail(err.code, err.message, 404);
+    if (err instanceof InvalidEstimateError) return fail('LOG_BUG_INVALID', err.message, 400);
     if (err instanceof WorkItemNotFoundError || err instanceof ProjectNotFoundError) {
       return fail(err.code, err.message, 404);
     }

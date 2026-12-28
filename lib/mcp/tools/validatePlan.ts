@@ -233,7 +233,8 @@ export function registerValidatePlan(server: McpServer, resolveContext: McpConte
         'own `type: design` card the rest is `blocked_by`), `likely-repo-straddle` and ' +
         '`likely-ordering-violation` (`criterionIndex`: cut or re-word there), ' +
         '`likely-over-gate-sizing`, `likely-post-merge-child-under-container`, ' +
-        '`under-authored`, `likely-blocker-count-mismatch`, `body-edit-above-field-move`, and ' +
+        '`under-authored`, `missing-size` (`missing`: `storyPoints`, `estimateMinutes` or both), ' +
+        '`likely-blocker-count-mismatch`, `body-edit-above-field-move`, and ' +
         '`likely-mislabelled-link` in a body the plan writes (a `[label](motir:<id>)` link ' +
         'whose label names a different key than the card the id opens, or whose id opens no ' +
         'card — `targetKey: null` — with the `field` it sits in). A plan read also reports the ' +
