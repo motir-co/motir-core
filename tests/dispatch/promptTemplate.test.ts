@@ -185,6 +185,11 @@ describe('deliverablesOf — what a card promises (MOTIR-13638)', () => {
     ]);
   });
 
+  it('does not take a # line in a code fence for the next heading', () => {
+    const md = '## Deliverables\n\n```sh\n# export it\n```\n- A file.\n\n## Approach\n\n- No.';
+    expect(deliverablesOf(md)).toEqual(['```sh', '# export it', '```', '- A file.']);
+  });
+
   it('is empty for a card with no section, an empty one, and a heading that only mentions it', () => {
     for (const md of [
       null,

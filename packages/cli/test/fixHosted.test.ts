@@ -106,6 +106,8 @@ interface Harness {
   interrupt: ((signal?: 'SIGINT' | 'SIGTERM') => void) | null;
   exits: number[];
 }
+const CARD_BODY = '## Deliverables\n\n- `GET /export` answers `text/csv`.';
+
 let h: Harness;
 
 /**
@@ -181,6 +183,15 @@ function setup(
       throw new Error('a hosted repair never claims');
     },
     getWorkItem: async (key: string) => {
+      // The promises are read before the review turn (MOTIR-13640); a poll comes after it.
+      const repair = over.repair === undefined ? decision(over.twoRepos) : over.repair;
+      const turnFirst =
+        repair?.repairClass === 'review' ||
+        repair?.pullRequests.some((pr) => pr.conflicted || pr.outOfDate);
+      if (turnFirst && h.agentRuns.length === 0) {
+        h.calls.push({ tool: 'read_card', args: key });
+        return { item: { descriptionMd: CARD_BODY }, children: [] };
+      }
       h.calls.push({ tool: 'get_work_item', args: key });
       const deliveries = verdicts.length > 1 ? verdicts.shift()! : (verdicts[0] ?? []);
       return { deliveries };
@@ -374,6 +385,7 @@ describe('hosted `motir fix` — adopts the fix run, never claims (MOTIR-6929)',
     // checks closed the repair `completed` with nothing pushed.
     expect(h.agentRuns).toHaveLength(1);
     expect(h.agentRuns[0]!.prompt).toContain('# Bring the branch up to date with its base');
+    expect(h.agentRuns[0]!.prompt).toContain('> - `GET /export` answers `text/csv`.');
     expect(h.agentRuns[0]!.prompt).toContain('**acme/app-a#3** is OUT OF DATE with `main`');
     expect(h.events.filter((e) => e.kind === 'agent_started').map((e) => e.data)).toEqual([
       { step: 'base_merge' },
