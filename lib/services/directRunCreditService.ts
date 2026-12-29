@@ -94,9 +94,11 @@ function codeOf(error: unknown): string {
   return error instanceof Error ? error.name : 'unknown';
 }
 
-/** How the run ended, by its job's own status; null while it is queued or running. */
+/** How the run ended, by its job's own status; null while it is queued, running or paused. */
 function outcomeOf(job: GenerationJob): DirectRunCreditOutcome | null {
-  return job.status === 'queued' || job.status === 'running' ? null : job.status;
+  return job.status === 'queued' || job.status === 'running' || job.status === 'paused'
+    ? null
+    : job.status;
 }
 
 /** The key the run spends from: the one its row was opened with, else the build's. */
