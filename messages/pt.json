@@ -18684,7 +18684,7 @@
         "cancel": "Cancelar",
         "submitting": "Descartando…",
         "error": "Não foi possível descartar a revisão. Nada mudou. Tente novamente.",
-        "stale": "Novos commits chegaram desde que você leu esta revisão, então nada foi descartado. Mostre a versão atual e leia de novo.",
+        "stale": "Os pull requests do item de trabalho mudaram desde que você leu esta revisão, então nada foi descartado. Mostre a versão atual e leia de novo.",
         "already": "Esta revisão já foi descartada. Mostre a versão atual para vê-la.",
         "notStanding": "Esta revisão não vale mais, então não há nada a descartar. Mostre a versão atual.",
         "reread": "Mostrar a versão atual",

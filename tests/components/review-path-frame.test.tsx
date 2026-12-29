@@ -22,6 +22,7 @@ import { ReviewLine } from '@/components/approvals/ReviewLine';
 import { ReaderRoutesProvider } from '@/lib/visitor/useReaderRoutes';
 import { ReviewToRunRow } from '@/components/approvals/ReviewToRunRow';
 import { shallowPush } from '@/lib/navigation/shallowUrl';
+import { locales } from '@/lib/i18n/locales';
 import { AuthorNote } from '@/components/approvals/AuthorNote';
 import { ApprovalRow } from '@/components/approvals/ApprovalRow';
 import type { ApprovalQueueRowDto } from '@/lib/dto/approvalGate';
@@ -471,7 +472,7 @@ describe('DismissReviewControl and its dialog', () => {
   });
 
   it.each([
-    ['stale', 'New commits arrived'],
+    ['stale', 'pull requests changed since you read this review, so nothing was dismissed'],
     ['already', 'already dismissed'],
     ['notStanding', 'no longer stands'],
   ] as const)(
@@ -489,6 +490,31 @@ describe('DismissReviewControl and its dialog', () => {
       expect(screen.getByTestId('dismiss-review')).toBeTruthy();
     },
   );
+
+  // The version also moves when a pull request is linked or unlinked with every head where it
+  // was, and the refusal code does not say which happened (MOTIR-13725).
+  it.each(locales)('stale in %s: blames no commit, offers the current version', async (locale) => {
+    const messages = (await import(`../../messages/${locale}.json`)).default as typeof zhMessages;
+    const copy = messages.approvalGate.reviewPath.dismiss;
+    render(
+      <DismissReviewControl
+        identifier="ACME-412"
+        subjectVersion="v3"
+        onDismissed={vi.fn()}
+        request={async () => ({ ok: false, refusal: 'stale' })}
+      />,
+      { locale, messages },
+    );
+    fireEvent.click(screen.getByRole('button', { name: copy.button }));
+    fireEvent.change(reason(), { target: { value: 'x' } });
+    await act(async () => {
+      fireEvent.submit(reason().closest('form')!);
+    });
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain(copy.stale);
+    expect(alert.textContent).not.toMatch(/commit|コミット|커밋|提交/i);
+    expect(within(alert).getByRole('button', { name: copy.reread })).toBeTruthy();
+  });
 
   it('Cancel closes the dialog without a request', () => {
     const request = vi.fn();

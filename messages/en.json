@@ -18681,7 +18681,7 @@
         "cancel": "Cancel",
         "submitting": "Dismissing…",
         "error": "The review could not be dismissed. Nothing changed. Try again.",
-        "stale": "New commits arrived since you read this review, so nothing was dismissed. Show the current version and read it again.",
+        "stale": "The work item's pull requests changed since you read this review, so nothing was dismissed. Show the current version and read it again.",
         "already": "This review was already dismissed. Show the current version to see it.",
         "notStanding": "This review no longer stands, so there is nothing to dismiss. Show the current version.",
         "reread": "Show the current version",

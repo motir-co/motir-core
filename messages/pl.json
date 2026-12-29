@@ -18684,7 +18684,7 @@
         "cancel": "Anuluj",
         "submitting": "Odrzucanie…",
         "error": "Nie udało się odrzucić przeglądu. Nic się nie zmieniło. Spróbuj ponownie.",
-        "stale": "Od przeczytania tego przeglądu pojawiły się nowe commity, więc niczego nie odrzucono. Pokaż bieżącą wersję i przeczytaj go ponownie.",
+        "stale": "Od przeczytania tego przeglądu pull requesty elementu roboczego się zmieniły, więc niczego nie odrzucono. Pokaż bieżącą wersję i przeczytaj go ponownie.",
         "already": "Ten przegląd został już odrzucony. Pokaż bieżącą wersję, aby go zobaczyć.",
         "notStanding": "Ten przegląd już nie obowiązuje, więc nie ma czego odrzucać. Pokaż bieżącą wersję.",
         "reread": "Pokaż bieżącą wersję",
