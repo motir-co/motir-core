@@ -17677,7 +17677,7 @@
       },
       "stale": {
         "subject": "È stata pubblicata una versione più recente mentre leggevi.",
-        "pullRequests": "Nuovi commit sono arrivati sulle pull request mentre leggevi.",
+        "pullRequests": "Le pull request sono cambiate mentre leggevi.",
         "criteria": "I criteri di accettazione sono stati modificati mentre leggevi.",
         "several": "Diverse cose sono cambiate mentre leggevi: {things}.",
         "next": "La tua decisione non è stata registrata. Guarda la versione attuale, poi decidi di nuovo.",

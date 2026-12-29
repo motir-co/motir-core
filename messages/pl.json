@@ -17677,7 +17677,7 @@
       },
       "stale": {
         "subject": "Podczas czytania opublikowano nowszą wersję.",
-        "pullRequests": "Podczas czytania do pull requestów trafiły nowe commity.",
+        "pullRequests": "Podczas czytania pull requesty się zmieniły.",
         "criteria": "Podczas czytania edytowano kryteria akceptacji.",
         "several": "Podczas czytania zmieniło się kilka rzeczy: {things}.",
         "next": "Twoja decyzja nie została zapisana. Zapoznaj się z bieżącą wersją, a potem zdecyduj ponownie.",

@@ -17677,7 +17677,7 @@
       },
       "stale": {
         "subject": "Während Sie gelesen haben, wurde eine neuere Version veröffentlicht.",
-        "pullRequests": "Während Sie gelesen haben, sind neue Commits in den Pull Requests eingegangen.",
+        "pullRequests": "Während Sie gelesen haben, haben sich die Pull Requests geändert.",
         "criteria": "Während Sie gelesen haben, wurden die Abnahmekriterien bearbeitet.",
         "several": "Während Sie gelesen haben, hat sich einiges geändert: {things}.",
         "next": "Ihre Entscheidung wurde nicht erfasst. Sehen Sie sich die aktuelle Version an und entscheiden Sie dann erneut.",
