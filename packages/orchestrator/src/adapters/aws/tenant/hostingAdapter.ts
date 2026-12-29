@@ -146,6 +146,9 @@ export interface AwsHostingDeps {
    *  (`tenantNetworkSweepService.beginUse`). Required: without it the idle sweep
    *  could delete a network a deploy has begun to use. */
   readonly beginNetworkUse: (organizationId: string) => Promise<void>;
+  /** The organisation's network stands, told after every ensure of it
+   *  (MOTIR-13742): what failed for want of a removed network can be run again. */
+  readonly networkReady: (organizationId: string) => Promise<void>;
   /** The organisation a repository row belongs to. */
   readonly organizationOf: (repositoryId: string) => Promise<string>;
   /** Whether the repository is a customer repository (D1), which is never hosted. */
@@ -425,6 +428,7 @@ export function createAwsHostingDeployPort(deps: AwsHostingDeps): AwsHostingDepl
       clients,
       runner: createStackRunner(clients.cloudformation, runnerOptions),
       beginNetworkUse: () => deps.beginNetworkUse(organizationId),
+      networkReady: () => deps.networkReady(organizationId),
     };
   }
 

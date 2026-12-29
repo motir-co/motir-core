@@ -66,6 +66,7 @@ export function createConfiguredAwsHostingPort(originSecretKey: string): AwsHost
     region: TENANT_ACCOUNT_REGION,
     ...tenantAccountLookups,
     beginNetworkUse: async (organizationId) => (await lookups()).beginNetworkUse(organizationId),
+    networkReady: async (organizationId) => (await lookups()).networkReady(organizationId),
     isCustomerRepository: async (repositoryId) =>
       (await lookups()).isCustomerRepository(repositoryId),
     githubIdsOf: async (repositoryId) => (await lookups()).githubIdsOf(repositoryId),

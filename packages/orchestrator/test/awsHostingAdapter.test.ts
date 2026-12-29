@@ -71,6 +71,7 @@ function harness(options: { ready?: boolean } = {}) {
   const clientsFor: Array<{ accountId: string; region: string }> = [];
   const accountAsks: string[] = [];
   const networkUses: string[] = [];
+  const networkReadies: unknown[] = [];
   const organizationAsks: string[] = [];
   const logs: AwsHostingLogLine[] = [];
   const deps: AwsHostingDeps = {
@@ -85,6 +86,12 @@ function harness(options: { ready?: boolean } = {}) {
     },
     beginNetworkUse: async (organizationId) => {
       networkUses.push(organizationId);
+    },
+    networkReady: async (organizationId) => {
+      networkReadies.push([
+        organizationId,
+        clients.cloudformation.stacks.get('motir-network')?.status,
+      ]);
     },
     organizationOf: async (repositoryId) => {
       organizationAsks.push(repositoryId);
@@ -114,6 +121,7 @@ function harness(options: { ready?: boolean } = {}) {
     clientsFor,
     accountAsks,
     networkUses,
+    networkReadies,
     organizationAsks,
     logs,
     advance,
@@ -539,6 +547,8 @@ describe('ensurePushNamespace (MOTIR-5775)', () => {
     // The push roles trust the network stack's OIDC provider (MOTIR-13738).
     expect(creates(h)).toEqual(['createStack:motir-network', 'createStack:motir-registry-cmrepo1']);
     expect(h.networkUses).toEqual([ORG]);
+    // Told once the network stands, not as it is asked for (MOTIR-13742).
+    expect(h.networkReadies).toEqual([[ORG, 'CREATE_COMPLETE']]);
     await expect(
       h.port.revokeDeployCredentials({ pushNamespace: made.pushNamespace }),
     ).resolves.toEqual({ revoked: 0 });
@@ -554,6 +564,7 @@ describe('ensurePushNamespace (MOTIR-5775)', () => {
     expect(made.pushNamespace).toBe('mh/cmrepo1/preview');
     expect(creates(h)).toEqual(['createStack:motir-registry-cmrepo1']);
     expect(h.networkUses).toEqual([]);
+    expect(h.networkReadies).toEqual([]);
   });
 
   it('refuses while the account is not ready, with no AWS call', async () => {
