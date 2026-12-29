@@ -273,6 +273,7 @@ const TO_RUN: ReviewToRunRowDTO = {
   raisedAt: '2026-11-05T11:00:00Z',
   command: 'motir review ACME-9',
   canReviewHosted: false,
+  reviewing: null,
 };
 
 // The row is laid out like a To fix row since MOTIR-12032 (`design/workbench/design-notes.md`

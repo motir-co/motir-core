@@ -327,6 +327,18 @@ describe('2 · every table in LIVE_SIGNAL_TABLES is heard end to end', () => {
     await adminDb.$executeRaw`INSERT INTO "github_repo" ("id","installation_id","workspace_id","organization_id","repo_id","owner","name","default_branch","updated_at") SELECT ${repo},${installation},ws."id",ws."organizationId",${rawId('repo')},'moooon','acme','main',now() FROM "workspace" ws WHERE ws."id" = ${w}`;
     await adminDb.$executeRaw`INSERT INTO "github_pull_request" ("id","repo_id","number","state","head_ref","base_ref","updated_at") VALUES (${pr},${repo},1,'open','subtask/merging','main',now())`;
 
+    // A review to run on the reader's Waiting on you, with one review running on it and one
+    // run opened without its card yet (MOTIR-13763).
+    const reviewed = await card('Awaiting its review');
+    const running = rawId('dr');
+    const cardless = rawId('dr');
+    await adminDb.$executeRaw`UPDATE "project" SET "review_agent_enabled" = true WHERE "id" = ${p}`;
+    await adminDb.$executeRaw`INSERT INTO "approval_gate" ("id","workspace_id","project_id","work_item_id","kind","subject_id","subject_version","updated_at") VALUES (${rawId('ag')},${w},${p},${reviewed.id},'agent_review',${reviewed.id},'moooon/acme#2@sha-a',now())`;
+    for (const id of [running, cardless]) {
+      await adminDb.$executeRaw`INSERT INTO "dispatch_run" ("id","workspace_id","project_id","command","updated_at") VALUES (${id},${w},${p},'review',now())`;
+    }
+    await adminDb.$executeRaw`INSERT INTO "dispatch_run_card" ("id","workspace_id","dispatch_run_id","work_item_id","position","updated_at") VALUES (${rawId('drc')},${w},${running},${reviewed.id},0,now())`;
+
     // One raw write per table, each with the frame it must produce.
     const writes: Record<
       LiveSignalTable,
@@ -409,6 +421,18 @@ describe('2 · every table in LIVE_SIGNAL_TABLES is heard end to end', () => {
       github_pull_request: {
         run: () =>
           adminDb.$executeRaw`UPDATE "github_pull_request" SET "base_ref" = 'release' WHERE "id" = ${pr}`,
+        frame: movedTab('approvals'),
+      },
+      // The *Reviewing* tag of a review to run (MOTIR-13763): the review ends, and a review
+      // run gains the card.
+      dispatch_run: {
+        run: () =>
+          adminDb.$executeRaw`UPDATE "dispatch_run" SET "status" = 'failed' WHERE "id" = ${running}`,
+        frame: movedTab('approvals'),
+      },
+      dispatch_run_card: {
+        run: () =>
+          adminDb.$executeRaw`INSERT INTO "dispatch_run_card" ("id","workspace_id","dispatch_run_id","work_item_id","position","updated_at") VALUES (${rawId('drc')},${w},${cardless},${reviewed.id},0,now())`,
         frame: movedTab('approvals'),
       },
       plan_narration_session: {

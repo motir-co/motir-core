@@ -18671,7 +18671,13 @@
         "tag": "Przegląd do uruchomienia",
         "reason": "<b>Czeka na przegląd.</b> O zatwierdzenie poprosimy, gdy przegląd się powiedzie.",
         "creditsNote": "Przejrzyj z agentem Motir jest opłacane z kredytów AI Twojej organizacji. motir review działa w Twoim własnym agencie.",
-        "open": "Otwórz {key}: {sentence}"
+        "open": "Otwórz {key}: {sentence}",
+        "reviewingHosted": "<b>Przegląd w agencie Motir.</b> O zatwierdzenie poprosimy, gdy przegląd się powiedzie.",
+        "reviewingOwn": "<b>Przegląd w {agent}.</b> O zatwierdzenie poprosimy, gdy przegląd się powiedzie.",
+        "reviewingOwnNoAgent": "<b>Przegląd w agencie.</b> O zatwierdzenie poprosimy, gdy przegląd się powiedzie.",
+        "reviewingMeta": "Uruchomiono <when></when> · <run>Zobacz uruchomienie</run>",
+        "reviewingRunName": "Zobacz uruchomienie przeglądu {key}",
+        "reviewingSentence": "Przegląd <title>{name}</title> jest w toku"
       },
       "dismiss": {
         "button": "Odrzuć przegląd",

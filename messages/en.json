@@ -18668,7 +18668,13 @@
         "tag": "Review to run",
         "reason": "<b>Waiting for a review.</b> Your approval is asked once it passes.",
         "creditsNote": "Review with Motir agent is paid from your organisation’s AI credits. motir review runs in your own agent.",
-        "open": "Open {key}: {sentence}"
+        "open": "Open {key}: {sentence}",
+        "reviewingHosted": "<b>Reviewing in Motir agent.</b> Your approval is asked once it passes.",
+        "reviewingOwn": "<b>Reviewing in {agent}.</b> Your approval is asked once it passes.",
+        "reviewingOwnNoAgent": "<b>Reviewing in an agent.</b> Your approval is asked once it passes.",
+        "reviewingMeta": "Started <when></when> · <run>See the run</run>",
+        "reviewingRunName": "See the review run of {key}",
+        "reviewingSentence": "A review of <title>{name}</title> is running"
       },
       "dismiss": {
         "button": "Dismiss the review",

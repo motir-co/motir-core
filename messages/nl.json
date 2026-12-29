@@ -18671,7 +18671,13 @@
         "tag": "Review uit te voeren",
         "reason": "<b>Wacht op een review.</b> Je goedkeuring wordt gevraagd zodra hij slaagt.",
         "creditsNote": "Review met Motir-agent wordt betaald uit de AI-tegoeden van je organisatie. motir review draait in je eigen agent.",
-        "open": "{key} openen: {sentence}"
+        "open": "{key} openen: {sentence}",
+        "reviewingHosted": "<b>Review in Motir-agent.</b> Je goedkeuring wordt gevraagd zodra hij slaagt.",
+        "reviewingOwn": "<b>Review in {agent}.</b> Je goedkeuring wordt gevraagd zodra hij slaagt.",
+        "reviewingOwnNoAgent": "<b>Review in een agent.</b> Je goedkeuring wordt gevraagd zodra hij slaagt.",
+        "reviewingMeta": "Gestart <when></when> · <run>De run bekijken</run>",
+        "reviewingRunName": "De reviewrun van {key} bekijken",
+        "reviewingSentence": "Een review van <title>{name}</title> is bezig"
       },
       "dismiss": {
         "button": "Review afwijzen",

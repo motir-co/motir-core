@@ -6,7 +6,7 @@ import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
 import { HostedModelsProvider } from '@/components/hosted/HostedModelsProvider';
 import { ReviewToRunRow } from '@/components/approvals/ReviewToRunRow';
-import type { ReviewToRunRowDTO } from '@/lib/dto/reviewState';
+import type { ReviewRunFactsDTO, ReviewToRunRowDTO } from '@/lib/dto/reviewState';
 
 // THE REVIEW-TO-RUN ROW'S HOSTED DOOR (MOTIR-12032; `design/workbench/design-notes.md`
 // § 45.2–§ 45.3, `approvals-row--review-to-run-as-fix.mock.html` R1–R3). Line 2's right group
@@ -58,6 +58,16 @@ const ROW: ReviewToRunRowDTO = {
   raisedAt: '2026-11-05T11:00:00Z',
   command: 'motir review ACME-9',
   canReviewHosted: true,
+  reviewing: null,
+};
+
+const RUNNING: ReviewRunFactsDTO = {
+  dispatchRunId: 'run_r1',
+  origin: 'hosted',
+  label: 'motir review · 2026-12-29 12:00 UTC',
+  startedAt: '2026-12-29T12:00:00Z',
+  agentName: null,
+  byViewer: true,
 };
 
 beforeEach(() => {
@@ -196,5 +206,91 @@ describe('ReviewToRunRow — Review with Motir agent', () => {
     expect(screen.getByTestId('review-to-run-credits-note').textContent).toBe(
       '用 Motir 智能体审查的费用从你组织的 AI 额度中扣除。motir review 在你自己的智能体中运行。',
     );
+  });
+});
+
+// THE ROW WHILE ITS REVIEW RUNS (MOTIR-13763; `design/workbench/design-notes.md` § 47,
+// `approvals-row--reviewing.mock.html`): it stays, reads *Reviewing*, says where the review
+// runs and links the run, and offers nothing that could start a second one.
+describe('ReviewToRunRow — while the review runs', () => {
+  const at = (iso: string) => vi.spyOn(Date, 'now').mockReturnValue(new Date(iso).getTime());
+  afterEach(() => vi.restoreAllMocks());
+  const row = () => screen.getByTestId('review-to-run-row-g-9');
+
+  it('wears the Reviewing tag and the sky disc in the place of the waiting ones', async () => {
+    await mountRow();
+    expect(row().textContent).toContain(toRun.tag);
+    expect(row().querySelector('span.rounded-full')!.className).toContain('--el-tint-yellow');
+    cleanup();
+
+    await mountRow({ reviewing: RUNNING });
+    expect(row().textContent).not.toContain(toRun.tag);
+    expect(row().textContent).toContain('Reviewing');
+    expect(row().querySelector('svg.animate-spin')?.getAttribute('aria-hidden')).toBe('true');
+    const disc = row().querySelector('span.rounded-full')!.className;
+    expect(disc).toContain('--el-tint-sky');
+    expect(disc).not.toContain('--el-tint-yellow');
+  });
+
+  it('draws no control that starts a review, even for a reader who may run one', async () => {
+    await mountRow({ reviewing: RUNNING, canReviewHosted: true });
+    expect(within(row()).queryAllByRole('button')).toEqual([]);
+    expect(screen.queryByTestId('review-with-motir-agent')).toBeNull();
+    expect(screen.queryByTestId('review-command-copy-ACME-9')).toBeNull();
+    expect(screen.queryByTestId('review-to-run-credits-note')).toBeNull();
+    expect(row().textContent).not.toContain('motir review');
+  });
+
+  it.each([
+    [{ origin: 'hosted', agentName: null }, 'Reviewing in Motir agent.'],
+    [{ origin: 'instance', agentName: 'Claude Code' }, 'Reviewing in Claude Code.'],
+    [{ origin: 'instance', agentName: null }, 'Reviewing in an agent.'],
+  ] as const)('says where the review runs: %o', async (run, sentence) => {
+    await mountRow({ reviewing: { ...RUNNING, ...run } });
+    expect(line().querySelector('b')?.textContent).toBe(sentence);
+    expect(line().textContent).toContain(`${sentence} Your approval is asked once it passes.`);
+  });
+
+  it.each([
+    ['2026-12-29T12:00:30Z', 'Started now · See the run'],
+    ['2026-12-29T12:04:00Z', 'Started 4 min. ago · See the run'],
+    ['2026-12-29T14:00:00Z', 'Started 2 hr. ago · See the run'],
+  ])('says when it started: at %s', async (now, text) => {
+    at(now);
+    await mountRow({ reviewing: RUNNING });
+    expect(line().textContent).toContain(text);
+    const time = line().querySelector('time')!;
+    expect(time.getAttribute('datetime')).toBe(RUNNING.startedAt);
+    expect(time.getAttribute('title')).toBeTruthy();
+  });
+
+  it('links the run as its own press target, and pressing the row opens the overlay', async () => {
+    await mountRow({ reviewing: RUNNING });
+    const run = screen.getByRole('link', { name: 'See the review run of ACME-9' });
+    expect(run.getAttribute('href')).toBe('/runs?run=run_r1');
+    expect(run.closest('.relative.z-10'), 'above the row link').toBeTruthy();
+
+    const door = screen.getByRole('link', {
+      name: 'Open ACME-9: A review of Export button is running',
+    });
+    expect(fireEvent.click(door), 'the navigation to the item is prevented').toBe(false);
+    expect(shallowPush).toHaveBeenCalledTimes(1);
+    const query = new URLSearchParams(String(shallowPush.mock.calls[0]![0]).split('?')[1]);
+    expect([...query.values()]).toEqual(expect.arrayContaining(['ACME-9', 'agent_review']));
+  });
+
+  it('renders in zh as the design notes give it', async () => {
+    at('2026-12-29T12:04:00Z');
+    await mountRow(
+      { reviewing: { ...RUNNING, agentName: 'Claude Code', origin: 'instance' } },
+      { zh: true },
+    );
+    expect(row().textContent).toContain('审查中');
+    expect(line().textContent).toContain('正在 Claude Code 中审查。审查通过后才会请求你的审批。');
+    expect(line().textContent).toContain('4分钟前开始 · 查看运行');
+    expect(screen.getByRole('link', { name: '查看 ACME-9 的审查运行' })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: '打开 ACME-9：对Export button的审查正在进行' }),
+    ).toBeTruthy();
   });
 });

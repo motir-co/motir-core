@@ -18671,7 +18671,13 @@
         "tag": "Revue à lancer",
         "reason": "<b>En attente d’une relecture.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
         "creditsNote": "Relire avec l’agent Motir est payé sur les crédits IA de votre organisation. motir review s’exécute dans votre propre agent.",
-        "open": "Ouvrir {key} : {sentence}"
+        "open": "Ouvrir {key} : {sentence}",
+        "reviewingHosted": "<b>Relecture dans l’agent Motir.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
+        "reviewingOwn": "<b>Relecture dans {agent}.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
+        "reviewingOwnNoAgent": "<b>Relecture dans un agent.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
+        "reviewingMeta": "Lancée <when></when> · <run>Voir l’exécution</run>",
+        "reviewingRunName": "Voir l’exécution de la relecture de {key}",
+        "reviewingSentence": "Une relecture de <title>{name}</title> est en cours"
       },
       "dismiss": {
         "button": "Écarter la revue",

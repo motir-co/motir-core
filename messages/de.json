@@ -18671,7 +18671,13 @@
         "tag": "Review auszuführen",
         "reason": "<b>Wartet auf eine Prüfung.</b> Ihre Genehmigung wird angefragt, sobald sie bestanden ist.",
         "creditsNote": "Mit Motir-Agent prüfen wird aus den KI-Guthaben Ihrer Organisation bezahlt. motir review läuft in Ihrem eigenen Agenten.",
-        "open": "{key} öffnen: {sentence}"
+        "open": "{key} öffnen: {sentence}",
+        "reviewingHosted": "<b>Prüfung im Motir-Agent.</b> Ihre Genehmigung wird angefragt, sobald sie bestanden ist.",
+        "reviewingOwn": "<b>Prüfung in {agent}.</b> Ihre Genehmigung wird angefragt, sobald sie bestanden ist.",
+        "reviewingOwnNoAgent": "<b>Prüfung in einem Agenten.</b> Ihre Genehmigung wird angefragt, sobald sie bestanden ist.",
+        "reviewingMeta": "Gestartet <when></when> · <run>Lauf ansehen</run>",
+        "reviewingRunName": "Prüflauf von {key} ansehen",
+        "reviewingSentence": "Eine Prüfung von <title>{name}</title> läuft"
       },
       "dismiss": {
         "button": "Review verwerfen",
