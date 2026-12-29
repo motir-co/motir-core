@@ -724,6 +724,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ failures: number; organizations: Array<{ organizationId: string; outcome: "already_ready" | "backing_off" | "failed" | "in_handover" | "not_requested" | "ready" | "refused" }>; quotaChecks: Array<{ organizationId: string; outcome: "at_target" | "decided_below_target" | "failed" | "raise_filed" | "raise_pending" }>; ran: boolean }',
   },
+  // MOTIR-13738 — the idle tenant network sweep.
+  'hosting-tenant-network-sweep': {
+    file: 'lib/jobs/definitions/hostingTenantNetworkSweep.ts',
+    shape:
+      '{ accounts: Array<{ organizationId: string; outcome: "busy" | "failed" | "idle" | "in_use" | "no_network" | "removal_requested" | "skipped" }>; failures: number; ran: boolean }',
+  },
   // MOTIR-12134 — an organisation admin's database export of a grace-window app.
   'take-export': {
     file: 'lib/jobs/definitions/hostedApplicationExport.ts',

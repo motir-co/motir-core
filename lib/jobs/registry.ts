@@ -57,6 +57,7 @@ import { awsCostFetch } from './definitions/awsCostFetch';
 import { hostAccountReconcile } from './definitions/hostAccountReconcile';
 import { hostAccountState } from './definitions/hostAccountState';
 import { hostingTenantAccountReconcile } from './definitions/hostingTenantAccountReconcile';
+import { hostingTenantNetworkSweep } from './definitions/hostingTenantNetworkSweep';
 import { hostingTenantHandoverAdvance } from './definitions/hostingTenantHandoverAdvance';
 import { productionHealthProbe } from './definitions/productionHealthProbe';
 import { hostedReleaseSweep } from './definitions/hostedReleaseSweep';
@@ -213,6 +214,8 @@ export const jobDefinitions = [
   awsCostFetch,
   hostAccountState,
   hostingTenantAccountReconcile,
+  // A tenant account's network goes after 7 idle days (MOTIR-13738).
+  hostingTenantNetworkSweep,
   hostingTenantHandoverAdvance,
   hostedRunAdmit,
   hostedRunSupervise,

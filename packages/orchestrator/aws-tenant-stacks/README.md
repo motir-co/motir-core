@@ -48,6 +48,10 @@ database's outputs as PARAMETERS (`PrivateSubnetIds`, `AppSecurityGroupId`,
 `AlbListenerArn`, …), never `Fn::ImportValue`, so a stack can be copied and
 applied without export names.
 
+Motir deletes the network stack of an account that has held no release and no
+database for 7 days, and creates it again on the next deploy or image push. The
+registry stacks and their images stay (MOTIR-13738).
+
 ## The OIDC subject the push roles expect
 
 The network stack declares the account's GitHub OIDC provider

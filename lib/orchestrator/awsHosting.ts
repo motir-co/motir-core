@@ -8,11 +8,13 @@ import {
   createTenantClients,
   createTenantHandover,
   createTenantMemberIam,
+  createTenantNetworkRemoval,
   type AwsHostingDeployPort,
   type AwsManagementApi,
   type OpenUpstreamResult,
   type ReleaseHandle,
   type TenantHandover,
+  type TenantNetworkRemoval,
   type AwsDatabaseUsageReader,
   type TenantClientsFactory,
 } from '@motir/orchestrator';
@@ -63,6 +65,7 @@ export function createConfiguredAwsHostingPort(originSecretKey: string): AwsHost
     clientsFor: tenantClientsFactory(),
     region: TENANT_ACCOUNT_REGION,
     ...tenantAccountLookups,
+    beginNetworkUse: async (organizationId) => (await lookups()).beginNetworkUse(organizationId),
     isCustomerRepository: async (repositoryId) =>
       (await lookups()).isCustomerRepository(repositoryId),
     githubIdsOf: async (repositoryId) => (await lookups()).githubIdsOf(repositoryId),
@@ -123,6 +126,15 @@ export function createConfiguredAwsHandover(originSecretKey: string): Configured
   }
   const port = createConfiguredAwsHostingPort(originSecretKey);
   return { handover, management, openUpstream: (handle) => port.openUpstream(handle) };
+}
+
+/** What the idle sweep reads and deletes a tenant account's network through
+ *  (MOTIR-13738), from this deployment's configuration. */
+export function createConfiguredTenantNetworkRemoval(): TenantNetworkRemoval {
+  return createTenantNetworkRemoval({
+    clientsFor: tenantClientsFactory(),
+    region: TENANT_ACCOUNT_REGION,
+  });
 }
 
 let fakeDatabaseUsage: AwsDatabaseUsageReader | null = null;

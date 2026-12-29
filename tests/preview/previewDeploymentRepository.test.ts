@@ -108,6 +108,8 @@ describe('the state machine', () => {
         'ready→failed',
         'ready→closed',
         'failed→building',
+        // A later run built the head an earlier one failed on (MOTIR-13738).
+        'failed→starting',
         'failed→closed',
         'closed→building',
       ].sort(),
