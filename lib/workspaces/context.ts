@@ -391,6 +391,33 @@ export async function withActingUser<T>(
 }
 
 /**
+ * Run `fn` with the system flag bound on a transaction that is already open, then put back
+ * what was. For a write that has to be ATOMIC with a tenant's own statement and lands on rows
+ * the tenant's binding cannot write: a workspace delete handing its GitHub connection to a
+ * sibling workspace (MOTIR-13760). `withSystemContext` opens its own transaction, so it could
+ * only do that before or after the delete.
+ *
+ * ⚠️ The flag is cross-tenant. `fn` holds the statements that need it, each narrowed by ids
+ * resolved from stored rows, never from request input. The restore may fail when a statement
+ * has already aborted the transaction, and the first failure stands ({@link withActingUser}).
+ */
+export async function withSystemReach<T>(
+  tx: Prisma.TransactionClient,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const [row] = await tx.$queryRaw<{ bound: string | null }[]>`
+    SELECT current_setting('app.system_admin', true) AS bound
+  `;
+  const before = row?.bound ?? '';
+  await tx.$executeRaw`SELECT app_bind_local('app.system_admin', 'true')`;
+  try {
+    return await fn();
+  } finally {
+    await tx.$executeRaw`SELECT app_bind_local('app.system_admin', ${before})`.catch(() => {});
+  }
+}
+
+/**
  * Opens a Prisma transaction binding ONLY the `app.workspace_id` GUC (no
  * `app.user_id`, no `app.system_admin`), then invokes `fn` with the transaction
  * client. This is the workspace-tier analogue of
