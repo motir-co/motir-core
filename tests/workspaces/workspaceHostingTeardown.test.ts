@@ -636,4 +636,42 @@ describe('the erasure sweeps', () => {
     expect(hostingFakeControls('fly').app(appRef)).toBeUndefined();
     expect(await workspaceExists(t.workspaceId)).toBe(false);
   });
+
+  it('the account sweep records a provider that keeps failing, and still finishes weeks later', async () => {
+    const { row } = await hostedRepo(t, 'fly');
+    const { appRef } = await production(t, row.id, 'fly');
+    const past = new Date(Date.now() - 86_400_000);
+    await adminDb.accountDeletionRequest.create({
+      data: { userId: t.owner.id, requestedAt: past, erasureDueAt: past },
+    });
+    const start = Date.now();
+    const day = (n: number) => new Date(start + n * 86_400_000);
+    const request = () => adminDb.accountDeletionRequest.findFirstOrThrow();
+
+    for (const n of [0, 6, 8, 30]) {
+      hostingFakeControls('fly').failNext('destroyApp', 'fly 503');
+      expect(await accountErasureSweepService.sweep(day(n))).toMatchObject({
+        scanned: 1,
+        failed: 1,
+      });
+      expect(await request()).toMatchObject({
+        status: 'completed',
+        lastError: expect.stringContaining(t.workspaceId),
+      });
+    }
+    expect(await workspaceExists(t.workspaceId)).toBe(true);
+    expect(await adminDb.workspaceMembership.count({ where: { userId: t.owner.id } })).toBe(1);
+
+    expect(await accountErasureSweepService.sweep(day(31))).toMatchObject({
+      resumed: 1,
+      workspacesDeleted: 1,
+      failed: 0,
+    });
+    expect(hostingFakeControls('fly').app(appRef)).toBeUndefined();
+    expect(await workspaceExists(t.workspaceId)).toBe(false);
+    expect(await adminDb.workspaceMembership.count({ where: { userId: t.owner.id } })).toBe(0);
+    expect(await request()).toMatchObject({ status: 'completed', lastError: null });
+    // Finished and past the crash window: nothing brings it back.
+    expect((await accountErasureSweepService.sweep(day(32))).scanned).toBe(0);
+  });
 });

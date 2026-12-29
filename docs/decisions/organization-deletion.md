@@ -269,7 +269,7 @@ The tombstone keeps exactly:
 three `CiContainer*` tables are the inputs a charge is computed from, or our own
 cost, and they cascade with their workspace in step 3. motir-ai's `UsageMonthly`
 is the same kind of row (a per-project token rollup) and cascades with its
-`AiProject` in step 3. They go, as they already do when account erasure deletes a sole-member
+`AiProject` in step 4. They go, as they already do when account erasure deletes a sole-member
 workspace. The charge they produced survives on `CiPeriodCharge` and in the
 credit ledger, and the customer's invoices live in Stripe.
 
