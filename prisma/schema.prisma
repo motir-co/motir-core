@@ -9106,8 +9106,9 @@ model GithubRepo {
   installation                GithubInstallation           @relation(fields: [installationId], references: [id], onDelete: Cascade)
   /// The owning tenant (MOTIR-1931) — modelled on BOTH sides, like every other FK
   /// in this schema (the CLAUDE.md migration rule). Cascade, but a deleted
-  /// workspace first HANDS its GitHub repos to another workspace of the
-  /// organisation (`workspaceGitHandoverService`, MOTIR-13760), so the cascade
+  /// workspace first HANDS its repos to another workspace of the organisation
+  /// (`workspaceGitHandoverService`, MOTIR-13760; GitLab's only where another
+  /// workspace uses them, MOTIR-13764), so the cascade
   /// takes only what no remaining workspace can hold.
   workspace                   Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   /// The owning ORGANISATION (MOTIR-4649, made required by MOTIR-4700) —

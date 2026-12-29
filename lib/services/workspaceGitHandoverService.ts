@@ -1,4 +1,4 @@
-import type { GithubInstallation, Prisma } from '@/generated/prisma/client';
+import type { GithubInstallation, GithubRepo, Prisma } from '@/generated/prisma/client';
 import { githubInstallationOrgLinkRepository } from '@/lib/repositories/githubInstallationOrgLinkRepository';
 import { githubInstallationRepository } from '@/lib/repositories/githubInstallationRepository';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
@@ -7,7 +7,8 @@ import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository'
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { withSystemReach } from '@/lib/workspaces/context';
 
-// THE GITHUB CONNECTION OUTLIVES THE WORKSPACE IT WAS MADE FROM (Bug MOTIR-13760).
+// THE GIT CONNECTIONS OUTLIVE THE WORKSPACE THEY WERE MADE FROM (Bugs MOTIR-13760 and
+// MOTIR-13764).
 //
 // A GitHub account and its repositories are connected once, to the ORGANISATION. Their rows
 // also record the workspace they were connected from, and those foreign keys cascade, so
@@ -15,7 +16,7 @@ import { withSystemReach } from '@/lib/workspaces/context';
 // take the pull request records with it. This service moves the rows to a workspace that
 // remains, inside the delete's own transaction: the two either both happen or neither does.
 //
-// WHERE EACH ROW GOES
+// WHERE EACH GITHUB ROW GOES
 //   · the connection and the organisation's link to it → the organisation's oldest
 //     remaining workspace;
 //   · a repository → the workspace whose project used it first, because a delivery on the
@@ -29,15 +30,31 @@ import { withSystemReach } from '@/lib/workspaces/context';
 // recreates them. An account ANOTHER organisation also uses is handed to that organisation
 // instead: its connection was never the leaving workspace's to end.
 //
-// GitLab is not here: a GitLab connection is made per workspace and holds that workspace's
-// tokens, so its rows cannot simply be moved (MOTIR-13764).
+// WHERE EACH GITLAB ROW GOES. A GitLab connection is one person's authorization, made for one
+// workspace, and the projects behind it are reachable only with its tokens. So it moves WHOLE
+// or not at all, and only where it is needed:
+//   · a project → the workspace whose project used it first, as above; one that nobody else
+//     uses leaves with its workspace, and Motir's webhook comes off it after the commit;
+//   · the connection, tokens included → a workspace that uses its projects, preferring one
+//     with no GitLab connection of its own. Two connections are never merged: the receiver's
+//     GitLab account may not reach the other's projects. When every workspace has its own,
+//     the receiver holds both, and `gitlabConnectionService` shows its own first;
+//   · a connection with no project left in use → nowhere.
+
+/** GitLab projects that left with the workspace, and the stored token that can still take
+ *  Motir's webhook off them once the connection's row is gone. */
+export interface ReleasedGitlabProjects {
+  installationId: string;
+  accessTokenEncrypted: string | null;
+  projectIds: string[];
+}
 
 interface Leaving {
   workspaceId: string;
   organizationId: string;
 }
 
-/** Hold everything the handover decides from: the connections first and then the
+/** Hold everything the handover decides from: the connections first (GitHub's, then GitLab's) and then the
  *  organisation, which is the order connecting a GitHub account takes them in, then the
  *  workspace, so nothing more can be connected from it. Two workspaces of one organisation
  *  deleted together take turns here, so neither hands its rows to the other. */
@@ -48,6 +65,13 @@ async function lockTenancy(leaving: Leaving, tx: Prisma.TransactionClient): Prom
     tx,
   );
   for (const { installationId } of reachable) {
+    await githubInstallationRepository.lockByInstallationId(installationId, tx);
+  }
+  const gitlab = await githubInstallationRepository.listGitlabForWorkspaceHandover(
+    leaving.workspaceId,
+    tx,
+  );
+  for (const { installationId } of gitlab) {
     await githubInstallationRepository.lockByInstallationId(installationId, tx);
   }
   await organizationRepository.lockByIdForUpdate(leaving.organizationId, tx);
@@ -164,27 +188,116 @@ async function handOverRepositories(
   }
 }
 
+/** Settle every GitLab project the delete reaches: move the ones a remaining workspace uses
+ *  to that workspace, remove the rest. A project whose row already names a remaining
+ *  workspace stays that workspace's, used or not. */
+async function settleGitlabProjects(
+  leaving: Leaving,
+  remaining: { id: string }[],
+  tx: Prisma.TransactionClient,
+): Promise<{ kept: { repo: GithubRepo; workspaceId: string }[]; released: GithubRepo[] }> {
+  const repos = await githubRepoRepository.lockGitlabForWorkspaceHandover(leaving.workspaceId, tx);
+  const users = await findFirstUsers(
+    repos.map((repo) => repo.id),
+    new Set(remaining.map((workspace) => workspace.id)),
+    tx,
+  );
+  const kept: { repo: GithubRepo; workspaceId: string }[] = [];
+  const released: GithubRepo[] = [];
+  for (const repo of repos) {
+    if (repo.workspaceId !== leaving.workspaceId) {
+      kept.push({ repo, workspaceId: repo.workspaceId });
+      continue;
+    }
+    const user = users.get(repo.id);
+    if (user === undefined) {
+      released.push(repo);
+      continue;
+    }
+    await githubRepoRepository.handToWorkspace([repo.id], leaving.organizationId, user, tx);
+    kept.push({ repo, workspaceId: user });
+  }
+  await githubRepoRepository.deleteByIds(
+    released.map((repo) => repo.id),
+    tx,
+  );
+  return { kept, released };
+}
+
+/** The workspace that takes a GitLab connection over: one using its projects and holding no
+ *  GitLab connection, else any that holds none, else the first user. */
+async function chooseGitlabHolder(
+  users: string[],
+  remaining: { id: string }[],
+  tx: Prisma.TransactionClient,
+): Promise<string> {
+  for (const candidate of [...users, ...remaining.map((workspace) => workspace.id)]) {
+    const own = await githubInstallationRepository.listGitlabByWorkspace(candidate, tx);
+    if (own.length === 0) return candidate;
+  }
+  return users[0]!;
+}
+
+async function handOverGitlab(
+  leaving: Leaving,
+  remaining: { id: string }[],
+  tx: Prisma.TransactionClient,
+): Promise<ReleasedGitlabProjects[]> {
+  const connections = await githubInstallationRepository.listGitlabForWorkspaceHandover(
+    leaving.workspaceId,
+    tx,
+  );
+  const { kept, released } = await settleGitlabProjects(leaving, remaining, tx);
+  for (const connection of connections) {
+    if (connection.workspaceId !== leaving.workspaceId) continue;
+    const users = kept
+      .filter(({ repo }) => repo.installationId === connection.id)
+      .map(({ workspaceId }) => workspaceId);
+    if (users.length === 0) continue; // it cascades with the workspace
+    await githubInstallationRepository.restampTenancy(
+      connection.id,
+      await chooseGitlabHolder(users, remaining, tx),
+      leaving.organizationId,
+      tx,
+    );
+  }
+  return connections.flatMap(({ id, installationId, accessTokenEncrypted }) => {
+    const projectIds = released
+      .filter((repo) => repo.installationId === id)
+      .map((repo) => repo.repoId);
+    return projectIds.length === 0 ? [] : [{ installationId, accessTokenEncrypted, projectIds }];
+  });
+}
+
 export const workspaceGitHandoverService = {
   /**
-   * Move the organisation's GitHub connection and repositories off a workspace that is about
+   * Move the organisation's Git connections and repositories off a workspace that is about
    * to be deleted. Call it inside the delete's transaction, right before the row goes, and
    * after the caller's authorisation: it decides nothing about who may delete.
+   *
+   * Returns the GitLab projects that leave with the workspace. Hand them to
+   * `gitlabConnectionService.removeReleasedWebhooks` once the delete has committed.
    */
-  async handOverInTx(workspaceId: string, tx: Prisma.TransactionClient): Promise<void> {
+  async handOverInTx(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<ReleasedGitlabProjects[]> {
     const organizationId = await workspaceRepository.findOrganizationId(workspaceId, tx);
-    if (organizationId === null) return;
+    if (organizationId === null) return [];
     const leaving = { workspaceId, organizationId };
     // The rows end up naming ANOTHER workspace, which the leaving workspace's own binding
     // may not write, and the links have no tenant write policy at all.
-    await withSystemReach(tx, async () => {
+    return withSystemReach(tx, async () => {
       await lockTenancy(leaving, tx);
       const workspaces = await workspaceRepository.listByOrganization(organizationId, tx);
       const remaining = workspaces.filter((workspace) => workspace.id !== workspaceId);
       const heirId = remaining[0]?.id ?? null;
+      const released = await handOverGitlab(leaving, remaining, tx);
       await handOverInstallations(leaving, heirId, tx);
-      if (heirId === null) return;
+      if (heirId === null) return released;
       await handOverLinks(leaving, heirId, tx);
       await handOverRepositories(leaving, remaining, heirId, tx);
+      return released;
     });
   },
 };

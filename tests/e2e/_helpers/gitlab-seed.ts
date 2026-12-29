@@ -69,11 +69,7 @@ export async function seedGitlabProject(
   } = E2E_GITLAB_PROJECT,
 ): Promise<void> {
   await withSystemContext(async (tx) => {
-    const conn = await githubInstallationRepository.findByWorkspaceAndProvider(
-      workspaceId,
-      'gitlab',
-      tx,
-    );
+    const [conn] = await githubInstallationRepository.listGitlabByWorkspace(workspaceId, tx);
     if (!conn) throw new Error(`no GitLab connection for workspace ${workspaceId}`);
     // The connection's own `organizationId` is nullable (a GitHub app install can
     // predate the tenancy move), so the owning organisation is read from the

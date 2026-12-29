@@ -1,0 +1,467 @@
+// Bug MOTIR-13764 — deleting the workspace a GitLab account was connected FROM must not
+// disconnect the GitLab projects the organisation's other workspaces use.
+//
+// A GitLab connection holds one person's tokens, so it moves whole, to a workspace that needs
+// it; a project nobody else uses leaves, and Motir's webhook comes off it once the delete has
+// committed. Real Postgres through the entries that ship; only the GitLab host is replaced, by
+// a stateful fake of its hooks and token endpoints.
+
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { db } from '@/lib/db';
+import { encryptToken } from '@/lib/gitlab/tokenCrypto';
+import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
+import { gitlabConnectionService } from '@/lib/services/gitlabConnectionService';
+import { gitlabWebhookService } from '@/lib/services/gitlabWebhookService';
+import { projectsService } from '@/lib/services/projectsService';
+import { usersService } from '@/lib/services/usersService';
+import { workspacesService } from '@/lib/services/workspacesService';
+import { adminDb } from '../helpers/adminDb';
+import { truncateAuthTables } from '../helpers/db';
+import { linkProjectRepo } from '../helpers/projectRepoLink';
+
+const BASE = 'https://motir.test';
+const HOOK_URL = `${BASE}/api/gitlab/webhook`;
+const HOUR = 3_600_000;
+
+interface Place {
+  workspaceId: string;
+  projectId: string;
+}
+interface Org {
+  ownerId: string;
+  organizationId: string;
+  a: Place;
+}
+
+let seq = 0;
+
+beforeEach(async () => {
+  await truncateAuthTables();
+  await adminDb.githubInstallation.deleteMany({});
+  await adminDb.codeGraphOffboarding.deleteMany({});
+  vi.stubEnv('GITLAB_APP_CLIENT_ID', 'client-id');
+  vi.stubEnv('GITLAB_APP_CLIENT_SECRET', 'client-secret');
+  vi.stubEnv('GITLAB_TOKEN_ENCRYPTION_KEY', 'a'.repeat(64));
+  vi.stubEnv('GITLAB_WEBHOOK_SECRET', 'webhook-secret');
+  vi.stubEnv('MOTIR_BASE_URL', BASE);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+afterAll(async () => {
+  await db.$disconnect();
+  await adminDb.$disconnect();
+});
+
+async function makeWorkspace(ownerId: string, organizationId?: string) {
+  const n = (seq += 1);
+  const { workspace } = await workspacesService.createWorkspace({
+    name: `W${n}`,
+    ownerUserId: ownerId,
+    ...(organizationId ? { organizationId } : {}),
+  });
+  const project = await projectsService.createProject({
+    workspaceId: workspace.id,
+    actorUserId: ownerId,
+    name: `P${n}`,
+    identifier: `GLP${n}`,
+  });
+  return { workspace, place: { workspaceId: workspace.id, projectId: project.id } };
+}
+
+async function makeOrg(): Promise<Org> {
+  const owner = await usersService.createUser({
+    email: `gitlab-${(seq += 1)}@example.com`,
+    password: 'hunter2hunter2',
+    name: 'Owner',
+  });
+  const { workspace, place } = await makeWorkspace(owner.id);
+  return { ownerId: owner.id, organizationId: workspace.organizationId, a: place };
+}
+
+const addWorkspace = async (org: Org): Promise<Place> =>
+  (await makeWorkspace(org.ownerId, org.organizationId)).place;
+
+/** `account`'s GitLab authorization, made from `workspaceId`; its access token is `account`. */
+const connect = (org: Org, workspaceId: string, account: string, expiresIn = HOUR) =>
+  adminDb.githubInstallation.create({
+    data: {
+      provider: 'gitlab',
+      installationId: `gitlab-ws-${workspaceId}`,
+      workspaceId,
+      organizationId: org.organizationId,
+      accountLogin: account,
+      accountType: 'User',
+      accessTokenEncrypted: encryptToken(account),
+      refreshTokenEncrypted: encryptToken(`${account}-refresh`),
+      tokenExpiresAt: new Date(Date.now() + expiresIn),
+    },
+  });
+
+const mirror = (connectionId: string, org: Org, workspaceId: string, repoId: string) =>
+  adminDb.githubRepo.create({
+    data: {
+      provider: 'gitlab',
+      installationId: connectionId,
+      workspaceId,
+      organizationId: org.organizationId,
+      repoId,
+      owner: 'acme',
+      name: `project-${repoId}`,
+      defaultBranch: 'main',
+    },
+  });
+
+const use = (place: Place, repo: { id: string; name: string }) =>
+  linkProjectRepo({ ...place, githubRepoId: repo.id, name: repo.name });
+
+const remove = (org: Org, place: Place) =>
+  workspacesService.removeWorkspaceAsOrgAdmin({
+    workspaceId: place.workspaceId,
+    actorUserId: org.ownerId,
+    organizationId: org.organizationId,
+  });
+
+const repoHome = async (id: string) =>
+  (await adminDb.githubRepo.findUnique({ where: { id } }))?.workspaceId ?? null;
+const connectionHome = async (id: string) =>
+  (await adminDb.githubInstallation.findUnique({ where: { id } }))?.workspaceId ?? null;
+const shown = (org: Org, place: Place) =>
+  gitlabConnectionService.getConnectionForWorkspace({
+    userId: org.ownerId,
+    workspaceId: place.workspaceId,
+  });
+
+/** A GitLab whose named projects each carry Motir's webhook. */
+function fakeGitlab(
+  projectIds: string[],
+  opts: { onHooks?: () => Response; refusesRefresh?: boolean } = {},
+) {
+  const hooks = new Map(projectIds.map((id, i) => [id, [{ id: i + 1, url: HOOK_URL }]]));
+  const tokens: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.includes('/oauth/token')) {
+        if (opts.refusesRefresh) {
+          return Response.json({ error: 'invalid_grant' }, { status: 400 });
+        }
+        return Response.json({
+          access_token: 'refreshed',
+          refresh_token: 'refreshed-refresh',
+          expires_in: 7200,
+        });
+      }
+      if (url.endsWith('/api/v4/user')) return Response.json({ id: 9, username: 'newcomer' });
+      if (url.includes('/api/v4/projects?')) {
+        return Response.json(
+          projectIds.map((id) => ({
+            id: Number(id),
+            path: `project-${id}`,
+            path_with_namespace: `acme/project-${id}`,
+            default_branch: 'main',
+          })),
+        );
+      }
+      const path = url.match(/\/projects\/([^/]+)\/hooks(?:\/(\d+))?$/);
+      if (!path) throw new Error(`unexpected GitLab call ${url}`);
+      if (opts.onHooks) return opts.onHooks();
+      tokens.push(new Headers(init?.headers).get('authorization')!.replace('Bearer ', ''));
+      const list = hooks.get(path[1]!)!;
+      if (init?.method === 'DELETE') {
+        hooks.set(
+          path[1]!,
+          list.filter((hook) => hook.id !== Number(path[2])),
+        );
+        return new Response(null, { status: 204 });
+      }
+      return Response.json(list);
+    }),
+  );
+  return {
+    tokens,
+    hooked: () => [...hooks].filter(([, list]) => list.length > 0).map(([id]) => id),
+  };
+}
+
+describe('deleting the workspace a GitLab account was connected from', () => {
+  it('leaves the project, its merge requests and the project link for the workspace using it', async () => {
+    const org = await makeOrg();
+    const b = await addWorkspace(org);
+    const connection = await connect(org, org.a.workspaceId, 'al');
+    const repo = await mirror(connection.id, org, org.a.workspaceId, '12');
+    const link = await linkToProject(b, repo);
+    const merge = await adminDb.githubPullRequest.create({
+      data: {
+        provider: 'gitlab',
+        repoId: repo.id,
+        number: 7,
+        title: 'Add search',
+        state: 'open',
+        headRef: 'search',
+        baseRef: 'main',
+      },
+    });
+    const gitlab = fakeGitlab(['12']);
+
+    await remove(org, org.a);
+
+    expect(await adminDb.workspace.count({ where: { id: org.a.workspaceId } })).toBe(0);
+    expect(await connectionHome(connection.id)).toBe(b.workspaceId);
+    expect(await repoHome(repo.id)).toBe(b.workspaceId);
+    expect(await adminDb.projectRepo.findUniqueOrThrow({ where: { id: link.id } })).toMatchObject({
+      githubRepoId: repo.id,
+      state: 'connected',
+    });
+    // The webhook is still there, and a delivery through it still updates the record.
+    expect(gitlab.hooked()).toEqual(['12']);
+    await gitlabWebhookService.handleEvent('Merge Request Hook', {
+      object_kind: 'merge_request',
+      project: { id: 12, path_with_namespace: 'acme/project-12' },
+      user: { username: 'al' },
+      object_attributes: {
+        iid: 7,
+        action: 'merge',
+        state: 'merged',
+        title: 'Add search',
+        source_branch: 'search',
+        target_branch: 'main',
+        url: 'https://gitlab.com/acme/project-12/-/merge_requests/7',
+      },
+    });
+    expect(
+      await adminDb.githubPullRequest.findUniqueOrThrow({ where: { id: merge.id } }),
+    ).toMatchObject({ merged: true });
+    // The stored tokens still serve it.
+    expect(await gitlabConnectionService.getAccessToken(connection.installationId)).toMatchObject({
+      token: 'al',
+    });
+  });
+
+  it('takes only the projects nobody else uses, and their webhooks', async () => {
+    const org = await makeOrg();
+    const b = await addWorkspace(org);
+    const connection = await connect(org, org.a.workspaceId, 'al');
+    const used = await mirror(connection.id, org, org.a.workspaceId, '12');
+    const unused = await mirror(connection.id, org, org.a.workspaceId, '34');
+    await linkToProject(b, used);
+    await linkToProject(org.a, unused);
+    const gitlab = fakeGitlab(['12', '34']);
+
+    await remove(org, org.a);
+
+    expect(await repoHome(used.id)).toBe(b.workspaceId);
+    expect(await repoHome(unused.id)).toBeNull();
+    expect(gitlab.hooked()).toEqual(['12']);
+  });
+
+  it('ends a connection no other workspace needs, with a token made current first', async () => {
+    const org = await makeOrg();
+    await addWorkspace(org);
+    const connection = await connect(org, org.a.workspaceId, 'al', -HOUR);
+    await mirror(connection.id, org, org.a.workspaceId, '12');
+    const gitlab = fakeGitlab(['12']);
+
+    await remove(org, org.a);
+
+    expect(await connectionHome(connection.id)).toBeNull();
+    expect(gitlab.hooked()).toEqual([]);
+    expect(new Set(gitlab.tokens)).toEqual(new Set(['refreshed']));
+  });
+
+  it('leaves the webhook of a project another connection also holds', async () => {
+    const org = await makeOrg();
+    const b = await addWorkspace(org);
+    const mine = await connect(org, org.a.workspaceId, 'al');
+    const theirs = await connect(org, b.workspaceId, 'bea');
+    await mirror(mine.id, org, org.a.workspaceId, '12');
+    const kept = await mirror(theirs.id, org, b.workspaceId, '12');
+    const gitlab = fakeGitlab(['12']);
+
+    await remove(org, org.a);
+
+    expect(await connectionHome(mine.id)).toBeNull();
+    expect(await repoHome(kept.id)).toBe(b.workspaceId);
+    expect(gitlab.hooked()).toEqual(['12']);
+  });
+});
+
+describe('a receiving workspace with a GitLab connection of its own', () => {
+  it('uses the project through a workspace that has none, which can manage it', async () => {
+    const org = await makeOrg();
+    const b = await addWorkspace(org);
+    const c = await addWorkspace(org);
+    const connection = await connect(org, org.a.workspaceId, 'al');
+    await connect(org, b.workspaceId, 'bea');
+    const repo = await mirror(connection.id, org, org.a.workspaceId, '12');
+    await linkToProject(b, repo);
+    const gitlab = fakeGitlab(['12']);
+
+    await remove(org, org.a);
+
+    expect(await connectionHome(connection.id)).toBe(c.workspaceId);
+    expect(await repoHome(repo.id)).toBe(b.workspaceId);
+    const ctx = { userId: org.ownerId, workspaceId: c.workspaceId };
+    // Connecting it again from there does not take it from the workspace using it.
+    await gitlabConnectionService.connectProject(ctx, '12');
+    expect(await repoHome(repo.id)).toBe(b.workspaceId);
+
+    await gitlabConnectionService.disconnectProject(ctx, '12');
+
+    expect(await repoHome(repo.id)).toBeNull();
+    expect(gitlab.hooked()).toEqual([]);
+    const queued = await adminDb.codeGraphOffboarding.findMany({
+      where: { reason: 'repo_disconnected' },
+    });
+    expect(queued.map((row) => row.coreWorkspaceId).sort()).toEqual(
+      [b.workspaceId, c.workspaceId].sort(),
+    );
+  });
+
+  it('holds both when every workspace has one, and shows its own first', async () => {
+    const org = await makeOrg();
+    const b = await addWorkspace(org);
+    const connection = await connect(org, org.a.workspaceId, 'al');
+    const own = await connect(org, b.workspaceId, 'bea');
+    const repo = await mirror(connection.id, org, org.a.workspaceId, '12');
+    await linkToProject(b, repo);
+    fakeGitlab(['12']);
+
+    await remove(org, org.a);
+
+    expect(await connectionHome(connection.id)).toBe(b.workspaceId);
+    expect(await connectionHome(own.id)).toBe(b.workspaceId);
+    expect(await repoHome(repo.id)).toBe(b.workspaceId);
+    expect((await shown(org, b))?.accountLogin).toBe('bea');
+
+    await gitlabConnectionService.disconnect({ userId: org.ownerId, workspaceId: b.workspaceId });
+    expect(await shown(org, b)).toMatchObject({ accountLogin: 'al', repos: [{ repoId: '12' }] });
+  });
+
+  it('authorizes again in place over a connection it took over', async () => {
+    const org = await makeOrg();
+    const b = await addWorkspace(org);
+    const connection = await connect(org, org.a.workspaceId, 'al');
+    const repo = await mirror(connection.id, org, org.a.workspaceId, '12');
+    await linkToProject(b, repo);
+    fakeGitlab(['12']);
+    await remove(org, org.a);
+
+    await gitlabConnectionService.completeOAuthCallback({
+      code: 'code',
+      userId: org.ownerId,
+      workspaceId: b.workspaceId,
+    });
+
+    const rows = await adminDb.githubInstallation.findMany({ where: { provider: 'gitlab' } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: connection.id, accountLogin: 'newcomer' });
+    expect(await repoHome(repo.id)).toBe(b.workspaceId);
+  });
+});
+
+describe('after a first handover', () => {
+  /** `al`'s connection held by `c`, its project 12 used by `b`. */
+  async function split() {
+    const org = await makeOrg();
+    const b = await addWorkspace(org);
+    const c = await addWorkspace(org);
+    const connection = await connect(org, c.workspaceId, 'al');
+    const repo = await mirror(connection.id, org, b.workspaceId, '12');
+    await linkToProject(b, repo);
+    return { org, b, c, connection, repo };
+  }
+
+  it('moves the connection on when the workspace holding it is deleted', async () => {
+    const { org, b, c, connection, repo } = await split();
+    const gitlab = fakeGitlab(['12']);
+
+    await remove(org, c);
+
+    expect(await connectionHome(connection.id)).toBe(b.workspaceId);
+    expect(await repoHome(repo.id)).toBe(b.workspaceId);
+    expect(gitlab.hooked()).toEqual(['12']);
+  });
+
+  it('keeps the connection where it is when the workspace using the project is deleted', async () => {
+    const { org, b, c, connection, repo } = await split();
+    const gitlab = fakeGitlab(['12']);
+
+    await remove(org, b);
+
+    expect(await connectionHome(connection.id)).toBe(c.workspaceId);
+    expect(await repoHome(repo.id)).toBeNull();
+    expect(gitlab.hooked()).toEqual([]);
+    expect(gitlab.tokens).toContain('al');
+  });
+
+  it('queues the code graph of every workspace when the connection is disconnected', async () => {
+    const { org, b, c, connection, repo } = await split();
+    const second = await mirror(connection.id, org, b.workspaceId, '34');
+    fakeGitlab(['12', '34']);
+
+    await gitlabConnectionService.disconnect({ userId: org.ownerId, workspaceId: c.workspaceId });
+
+    expect(await repoHome(repo.id)).toBeNull();
+    expect(await repoHome(second.id)).toBeNull();
+    const queued = await adminDb.codeGraphOffboarding.findMany({
+      where: { coreWorkspaceId: b.workspaceId },
+    });
+    expect(queued.map((row) => row.repoRef).sort()).toEqual(['acme/project-12', 'acme/project-34']);
+  });
+});
+
+describe('GitLab and the delete fail apart', () => {
+  it('deletes the workspace when GitLab refuses', async () => {
+    const org = await makeOrg();
+    const connection = await connect(org, org.a.workspaceId, 'al', -HOUR);
+    await mirror(connection.id, org, org.a.workspaceId, '12');
+    fakeGitlab(['12'], {
+      refusesRefresh: true,
+      onHooks: () => new Response('{}', { status: 401 }),
+    });
+
+    await remove(org, org.a);
+
+    expect(await adminDb.workspace.count({ where: { id: org.a.workspaceId } })).toBe(0);
+    expect(await connectionHome(connection.id)).toBeNull();
+  });
+
+  it.each([
+    ['is missing', null],
+    ['cannot be read', 'not-a-token'],
+  ])('deletes the workspace when the stored token %s', async (_case, accessTokenEncrypted) => {
+    const org = await makeOrg();
+    const connection = await connect(org, org.a.workspaceId, 'al');
+    await adminDb.githubInstallation.update({
+      where: { id: connection.id },
+      data: { accessTokenEncrypted },
+    });
+    await mirror(connection.id, org, org.a.workspaceId, '12');
+    const gitlab = fakeGitlab(['12']);
+
+    await remove(org, org.a);
+
+    expect(await connectionHome(connection.id)).toBeNull();
+    expect(gitlab.tokens).toEqual([]);
+  });
+
+  it('keeps the projects and their webhooks when the delete fails', async () => {
+    const org = await makeOrg();
+    await addWorkspace(org);
+    const connection = await connect(org, org.a.workspaceId, 'al');
+    const repo = await mirror(connection.id, org, org.a.workspaceId, '12');
+    const gitlab = fakeGitlab(['12']);
+    vi.spyOn(workspaceRepository, 'delete').mockRejectedValueOnce(new Error('the delete failed'));
+
+    await expect(remove(org, org.a)).rejects.toThrow('the delete failed');
+
+    expect(await connectionHome(connection.id)).toBe(org.a.workspaceId);
+    expect(await repoHome(repo.id)).toBe(org.a.workspaceId);
+    expect(gitlab.hooked()).toEqual(['12']);
+  });
+});

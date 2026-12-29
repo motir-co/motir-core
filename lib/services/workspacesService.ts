@@ -385,8 +385,8 @@ async function assertMayRemoveWorkspace(
  * the code-graph offboarding row (§14.3, enqueued post-commit from ids read
  * before the cascade), the public-hostname RESERVATION (ADR §8, written
  * INSIDE the delete's own transaction — Bug MOTIR-4366), and the
- * organisation's GITHUB CONNECTION (handed to another workspace inside that
- * same transaction — Bug MOTIR-13760).
+ * organisation's GIT CONNECTIONS (handed to another workspace inside that
+ * same transaction — Bugs MOTIR-13760 and MOTIR-13764).
  */
 async function deleteWorkspaceCascade(input: {
   workspaceId: string;
@@ -427,6 +427,12 @@ async function deleteWorkspaceCascade(input: {
     input.workspaceId,
   );
 
+  // The GitLab projects nobody else uses lose Motir's webhook AFTER the delete, when the
+  // connection's row and its refresh token are gone, so the token is made current now
+  // (Bug MOTIR-13764). Loaded here for the same reason as the hosting teardown.
+  const { gitlabConnectionService } = await import('@/lib/services/gitlabConnectionService');
+  await gitlabConnectionService.refreshTokensBeforeWorkspaceDelete(input.workspaceId);
+
   // ⚠️ HOLD THE PUBLIC HOSTNAMES IN THE SAME TRANSACTION AS THE DELETE
   // (Bug MOTIR-4366 · `docs/decisions/public-tenant-addresses.md` §8
   // Amendments 1 and 3).
@@ -459,7 +465,7 @@ async function deleteWorkspaceCascade(input: {
   // is the one thing a one-way hash still answers. `custom_domain` rows are
   // excluded — that name belongs to the customer, not to us
   // (`lib/publicAddresses/hostnameReservation.ts`).
-  await withWorkspaceContext(
+  const releasedGitlab = await withWorkspaceContext(
     { userId: input.actorUserId, workspaceId: input.workspaceId },
     async (tx) => {
       await input.guard(tx);
@@ -488,12 +494,17 @@ async function deleteWorkspaceCascade(input: {
         ];
       });
       await publicHostnameReservationRepository.reserveMany(held, now, tx);
-      // The GitHub connection is the ORGANISATION's; without this it cascades with the
-      // workspace it happened to be made from (Bug MOTIR-13760).
-      await workspaceGitHandoverService.handOverInTx(input.workspaceId, tx);
+      // The Git connections serve the ORGANISATION; without this they cascade with the
+      // workspace they happened to be made from (Bugs MOTIR-13760 and MOTIR-13764).
+      const released = await workspaceGitHandoverService.handOverInTx(input.workspaceId, tx);
       await workspaceRepository.delete(input.workspaceId, tx);
+      return released;
     },
   );
+
+  // POST-COMMIT, BEST-EFFORT: a delete that failed must not have silenced a project that is
+  // still connected, and a GitLab refusal must not fail a delete that is done.
+  await gitlabConnectionService.removeReleasedWebhooks(releasedGitlab);
 
   // POST-COMMIT, BEST-EFFORT — and IMMEDIATE, with no retention window (§14.3).
   // The other three arms leave a surface to undo into, so their window is a real

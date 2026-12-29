@@ -125,6 +125,22 @@ export const githubInstallationRepository = {
     });
   },
 
+  /** The GitLab connections a workspace delete can reach (MOTIR-13764): the ones the
+   *  workspace holds, and the ones another workspace holds behind a project whose row names
+   *  this one. Ordered by `installation_id`, for the same lock order. */
+  async listGitlabForWorkspaceHandover(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<GithubInstallation[]> {
+    return tx.githubInstallation.findMany({
+      where: {
+        provider: 'gitlab',
+        OR: [{ workspaceId }, { repos: { some: { workspaceId } } }],
+      },
+      orderBy: { installationId: 'asc' },
+    });
+  },
+
   /** Hand an installation to another organization — the offboarding's UNLINK of a
    *  shared installation (MOTIR-6397): the org being erased stops owning it, the
    *  org still using it takes it over, and nothing on GitHub changes. */
@@ -150,14 +166,17 @@ export const githubInstallationRepository = {
     await tx.githubInstallation.update({ where: { id }, data: { workspaceId, organizationId } });
   },
 
-  /** The workspace's connection for a specific provider (`github` | `gitlab`), or
-   *  null. The provider-aware read a GitLab caller uses. */
-  async findByWorkspaceAndProvider(
+  /** The GitLab connections a workspace holds, oldest first. Normally none or one; a
+   *  workspace that had its own when a deleted sibling's was handed to it holds both
+   *  (MOTIR-13764). */
+  async listGitlabByWorkspace(
     workspaceId: string,
-    provider: string,
     tx: Prisma.TransactionClient,
-  ): Promise<GithubInstallation | null> {
-    return tx.githubInstallation.findFirst({ where: { workspaceId, provider } });
+  ): Promise<GithubInstallation[]> {
+    return tx.githubInstallation.findMany({
+      where: { workspaceId, provider: 'gitlab' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
   },
 
   /** Look up by GitHub's numeric installation id (the webhook's key). The row's

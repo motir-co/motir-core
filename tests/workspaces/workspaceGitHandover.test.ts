@@ -383,6 +383,6 @@ describe('the handover is one step with the delete', () => {
       withWorkspaceContext({ userId: org.ownerId, workspaceId: 'no-such-workspace' }, (tx) =>
         workspaceGitHandoverService.handOverInTx('no-such-workspace', tx),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual([]);
   });
 });

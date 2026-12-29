@@ -1,7 +1,11 @@
-import type { Prisma } from '@/generated/prisma/client';
+import type { GithubInstallation, GithubRepo, Prisma } from '@/generated/prisma/client';
 import { assertWorkspaceOrgNotClosing } from '@/lib/organizations/closingGuard';
 import { assertOrgAdmin } from '@/lib/services/organizationAccessService';
-import { withSystemContext, withWorkspaceContext } from '@/lib/workspaces/context';
+import {
+  bindWorkspaceContext,
+  withSystemContext,
+  withWorkspaceContext,
+} from '@/lib/workspaces/context';
 import { githubInstallationRepository } from '@/lib/repositories/githubInstallationRepository';
 import { resolveOrganizationId } from '@/lib/github/resolveOrganizationId';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
@@ -21,7 +25,9 @@ import { GitlabConnectionNotFoundError, GitlabProjectNotFoundError } from '@/lib
 import { ensureProjectWebhook, removeProjectWebhook } from '@/lib/gitlab/projectWebhook';
 import type { GithubInstallationDTO } from '@/lib/dto/github';
 import type { GitlabSelectableProjectDTO } from '@/lib/dto/gitlab';
+import type { CodeGraphOffboardReason } from '@/lib/codeGraph/offboarding';
 import type { InstallationToken } from '@/lib/git/types';
+import type { ReleasedGitlabProjects } from '@/lib/services/workspaceGitHandoverService';
 
 // GitLab connection service (Story 7.23 · MOTIR-1474) — the GitLab half of the
 // GitProvider seam's connect + token layer. Owns the OAuth orchestration (build
@@ -47,6 +53,20 @@ const EXPIRY_SKEW_MS = 60_000;
  *  the same row rather than creating a duplicate). */
 function connectionId(workspaceId: string): string {
   return `gitlab-ws-${workspaceId}`;
+}
+
+/**
+ * The GitLab connection a workspace's screens and writes act on. Its OWN comes first; one
+ * handed over by a deleted sibling (MOTIR-13764) keeps the id it was minted with, and is
+ * what this answers when the workspace has none of its own. A workspace holding both reaches
+ * the second once its own is disconnected.
+ */
+async function findWorkspaceConnection(
+  workspaceId: string,
+  tx: Prisma.TransactionClient,
+): Promise<GithubInstallation | null> {
+  const held = await githubInstallationRepository.listGitlabByWorkspace(workspaceId, tx);
+  return held.find((row) => row.installationId === connectionId(workspaceId)) ?? held[0] ?? null;
 }
 
 /**
@@ -91,12 +111,51 @@ async function removeProjectWebhooksBestEffort(
     console.error('[gitlab] webhook removal skipped: no usable token', err);
     return;
   }
+  await removeProjectWebhooks(token, installationId, projectIds);
+}
+
+/** Take Motir's webhook off each project, except one that ANOTHER connection still holds: a
+ *  project carries a single Motir webhook, shared by every connection to it (MOTIR-13764).
+ *  Best-effort, one project at a time. */
+async function removeProjectWebhooks(
+  token: string,
+  installationId: string,
+  projectIds: string[],
+): Promise<void> {
+  const stillNeeded = new Set(
+    await withSystemContext((tx) =>
+      githubRepoRepository.listGitlabProjectIdsConnectedElsewhere(projectIds, installationId, tx),
+    ),
+  );
   for (const projectId of projectIds) {
+    if (stillNeeded.has(projectId)) continue;
     try {
       await removeProjectWebhook(token, projectId);
     } catch (err) {
       console.error(`[gitlab] webhook removal failed for project ${projectId}`, err);
     }
+  }
+}
+
+/** Queue the disconnected repositories' code graphs for removal, in the projects of the
+ *  workspace that held the connection and of the ones the rows named (MOTIR-13764). */
+async function enqueueOffboarding(
+  connectionWorkspaceId: string,
+  repos: GithubRepo[],
+  reason: CodeGraphOffboardReason,
+): Promise<void> {
+  const refs = new Map<string, string[]>([
+    [connectionWorkspaceId, repos.map((repo) => `${repo.owner}/${repo.name}`)],
+  ]);
+  for (const repo of repos) {
+    if (repo.workspaceId === connectionWorkspaceId) continue;
+    refs.set(repo.workspaceId, [
+      ...(refs.get(repo.workspaceId) ?? []),
+      `${repo.owner}/${repo.name}`,
+    ]);
+  }
+  for (const [workspaceId, repoRefs] of refs) {
+    await codeGraphOffboardingService.enqueueForRepos(workspaceId, repoRefs, reason);
   }
 }
 
@@ -170,7 +229,10 @@ export const gitlabConnectionService = {
       async (tx) =>
         githubInstallationRepository.upsertGitlabConnection(
           {
-            installationId: connectionId(args.workspaceId),
+            // A connection taken over from a deleted workspace is refreshed in place.
+            installationId:
+              (await findWorkspaceConnection(args.workspaceId, tx))?.installationId ??
+              connectionId(args.workspaceId),
             workspaceId: args.workspaceId,
             // The tier that OWNS the connection (Story MOTIR-4669 · MOTIR-4649),
             // resolved through the workspace. Never null here: a GitLab
@@ -241,6 +303,39 @@ export const gitlabConnectionService = {
   },
 
   /**
+   * Make current the tokens of every GitLab connection a workspace delete reaches
+   * (MOTIR-13764), so {@link removeReleasedWebhooks} has a usable one after the rows are
+   * gone. Best-effort: an authorization GitLab has revoked must not hold a workspace.
+   */
+  async refreshTokensBeforeWorkspaceDelete(workspaceId: string): Promise<void> {
+    const connections = await withSystemContext((tx) =>
+      githubInstallationRepository.listGitlabForWorkspaceHandover(workspaceId, tx),
+    );
+    for (const { installationId } of connections) {
+      try {
+        await gitlabConnectionService.getAccessToken(installationId);
+      } catch (err) {
+        console.error('[gitlab] token refresh before a workspace delete failed', err);
+      }
+    }
+  },
+
+  /**
+   * Take Motir's webhook off the GitLab projects a deleted workspace took with it
+   * (MOTIR-13764). Call it after the delete has committed. Never throws.
+   */
+  async removeReleasedWebhooks(released: ReleasedGitlabProjects[]): Promise<void> {
+    for (const { installationId, accessTokenEncrypted, projectIds } of released) {
+      if (accessTokenEncrypted === null) continue;
+      try {
+        await removeProjectWebhooks(decryptToken(accessTokenEncrypted), installationId, projectIds);
+      } catch (err) {
+        console.error('[gitlab] webhook removal after a workspace delete failed', err);
+      }
+    }
+  },
+
+  /**
    * The workspace's GitLab connection (token-free DTO) WITH its connected projects
    * (`github_repo` rows under the connection), or null when unconnected — the read
    * the settings surface (7.23.7 / MOTIR-1478) renders. Workspace context; the
@@ -254,11 +349,7 @@ export const gitlabConnectionService = {
     return withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId },
       async (tx) => {
-        const row = await githubInstallationRepository.findByWorkspaceAndProvider(
-          ctx.workspaceId,
-          'gitlab',
-          tx,
-        );
+        const row = await findWorkspaceConnection(ctx.workspaceId, tx);
         if (!row) return null;
         const repos = await githubRepoRepository.listByInstallation(row.id, tx);
         return toGithubInstallationDTO(row, repos);
@@ -285,11 +376,7 @@ export const gitlabConnectionService = {
       async (tx) => {
         // The list only feeds Connect, so it is gated like Connect (MOTIR-6320).
         await assertMayManageGitlab(ctx, tx);
-        const row = await githubInstallationRepository.findByWorkspaceAndProvider(
-          ctx.workspaceId,
-          'gitlab',
-          tx,
-        );
+        const row = await findWorkspaceConnection(ctx.workspaceId, tx);
         if (!row) throw new GitlabConnectionNotFoundError();
         const repos = await githubRepoRepository.listByInstallation(row.id, tx);
         return {
@@ -347,11 +434,7 @@ export const gitlabConnectionService = {
       async (tx) => {
         await assertMayManageGitlab(ctx, tx);
         await assertWorkspaceOrgNotClosing(ctx.workspaceId, tx);
-        return githubInstallationRepository.findByWorkspaceAndProvider(
-          ctx.workspaceId,
-          'gitlab',
-          tx,
-        );
+        return findWorkspaceConnection(ctx.workspaceId, tx);
       },
     );
     if (!conn) throw new GitlabConnectionNotFoundError();
@@ -367,7 +450,7 @@ export const gitlabConnectionService = {
 
     // Persist the selection, reporting whether this was a NEWLY-added repo (no row
     // before) so only a first connect — not a re-connect — triggers a full index.
-    const isNewlyConnected = await withWorkspaceContext(
+    const { isNewlyConnected, homeWorkspaceId } = await withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId },
       async (tx) => {
         const existing = await githubRepoRepository.findByInstallationAndRepoId(
@@ -375,16 +458,18 @@ export const gitlabConnectionService = {
           match.providerRepoId,
           tx,
         );
+        // The row's own tenancy (MOTIR-1931): the connection's workspace, except for a
+        // project handed over by a deleted workspace, whose row names the workspace that
+        // uses it (MOTIR-13764) and keeps doing so. The binding follows, because the
+        // `github_repo` write policy reads this column.
+        const home = existing?.workspaceId ?? ctx.workspaceId;
+        await bindWorkspaceContext(tx, home);
         await githubRepoRepository.upsert(
           {
             installationId: conn.id,
-            // The row's own tenancy (MOTIR-1931). A GitLab connection is never
-            // shared (`ci-minutes-allowance.md` §5.6), so this is always the
-            // connection's workspace — but the column is the gate the
-            // `github_repo` RLS policy now reads, so it must be stamped here too.
-            workspaceId: ctx.workspaceId,
+            workspaceId: home,
             // …and the tier that owns it (MOTIR-4649), resolved the same way.
-            organizationId: await resolveOrganizationId(ctx.workspaceId, tx),
+            organizationId: await resolveOrganizationId(home, tx),
             repoId: match.providerRepoId,
             owner: match.owner,
             name: match.name,
@@ -397,7 +482,7 @@ export const gitlabConnectionService = {
           },
           tx,
         );
-        return existing === null;
+        return { isNewlyConnected: existing === null, homeWorkspaceId: home };
       },
     );
 
@@ -426,9 +511,11 @@ export const gitlabConnectionService = {
     // case where a pending removal must be called off, and gating the cancel on
     // "newly connected" would leave that user's graph queued for deletion by an
     // action that plainly reversed the deletion's cause.
-    await codeGraphOffboardingService.cancelForRepos(ctx.workspaceId, [
-      `${match.owner}/${match.name}`,
-    ]);
+    for (const workspaceId of new Set([ctx.workspaceId, homeWorkspaceId])) {
+      await codeGraphOffboardingService.cancelForRepos(workspaceId, [
+        `${match.owner}/${match.name}`,
+      ]);
+    }
   },
 
   /**
@@ -449,15 +536,15 @@ export const gitlabConnectionService = {
       async (tx) => {
         await assertMayManageGitlab(ctx, tx);
         await assertWorkspaceOrgNotClosing(ctx.workspaceId, tx);
-        const conn = await githubInstallationRepository.findByWorkspaceAndProvider(
-          ctx.workspaceId,
-          'gitlab',
-          tx,
-        );
+        const conn = await findWorkspaceConnection(ctx.workspaceId, tx);
         if (!conn) return null;
         const repo = await githubRepoRepository.findByInstallationAndRepoId(conn.id, repoId, tx);
+        if (!repo) return null;
+        // From the workspace the ROW names, which is another one's for a project handed over
+        // by a deleted workspace (MOTIR-13764): the write policy reads that column.
+        await bindWorkspaceContext(tx, repo.workspaceId);
         await githubRepoRepository.deleteByInstallationAndRepoId(conn.id, repoId, tx);
-        return repo ? { repo, installationId: conn.installationId } : null;
+        return { repo, installationId: conn.installationId };
       },
     );
 
@@ -478,11 +565,7 @@ export const gitlabConnectionService = {
     // ONE ROW PER PROJECT: a graph is per (project × repo) on motir-ai's side, so
     // a repo disconnect fans out across the workspace's projects.
     if (disconnected) {
-      await codeGraphOffboardingService.enqueueForRepos(
-        ctx.workspaceId,
-        [`${disconnected.repo.owner}/${disconnected.repo.name}`],
-        'repo_disconnected',
-      );
+      await enqueueOffboarding(ctx.workspaceId, [disconnected.repo], 'repo_disconnected');
     }
   },
 
@@ -500,11 +583,7 @@ export const gitlabConnectionService = {
       async (tx) => {
         await assertMayManageGitlab(ctx, tx);
         await assertWorkspaceOrgNotClosing(ctx.workspaceId, tx);
-        const conn = await githubInstallationRepository.findByWorkspaceAndProvider(
-          ctx.workspaceId,
-          'gitlab',
-          tx,
-        );
+        const conn = await findWorkspaceConnection(ctx.workspaceId, tx);
         if (!conn) return null;
         const repos = await githubRepoRepository.listByInstallation(conn.id, tx);
         return { installationId: conn.installationId, projectIds: repos.map((r) => r.repoId) };
@@ -518,29 +597,21 @@ export const gitlabConnectionService = {
     // ordering trap as the workspace-delete arm (MOTIR-2166 · §14.3). The
     // `github_repo` rows cascade off the installation, so after this transaction
     // there is nothing left to name.
-    const disconnectedRefs = await withWorkspaceContext(
+    const disconnected = await withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId },
       async (tx) => {
         // Again, in the transaction that DELETES: the check above gated the
         // webhook removal, and a role change can land between the two.
         await assertMayManageGitlab(ctx, tx);
-        const conn = await githubInstallationRepository.findByWorkspaceAndProvider(
-          ctx.workspaceId,
-          'gitlab',
-          tx,
-        );
+        const conn = await findWorkspaceConnection(ctx.workspaceId, tx);
         if (!conn) return [];
         const repos = await githubRepoRepository.listByInstallation(conn.id, tx);
         await githubInstallationRepository.deleteByInstallationId(conn.installationId, tx);
-        return repos.map((repo) => `${repo.owner}/${repo.name}`);
+        return repos;
       },
     );
 
     // POST-COMMIT, BEST-EFFORT — every repo on the connection, windowed (§14.3).
-    await codeGraphOffboardingService.enqueueForRepos(
-      ctx.workspaceId,
-      disconnectedRefs,
-      'connection_disconnected',
-    );
+    await enqueueOffboarding(ctx.workspaceId, disconnected, 'connection_disconnected');
   },
 };

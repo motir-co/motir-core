@@ -998,6 +998,50 @@ export const githubRepoRepository = {
     });
   },
 
+  /** Every GitLab project a workspace delete can reach (MOTIR-13764): the ones whose row
+   *  names the workspace, and the ones behind a connection it holds. LOCKED until the
+   *  transaction ends, so a project another workspace is starting to use is either seen as
+   *  used or waits for the delete. */
+  async lockGitlabForWorkspaceHandover(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<GithubRepo[]> {
+    const where: Prisma.GithubRepoWhereInput = {
+      provider: 'gitlab',
+      OR: [{ workspaceId }, { installation: { is: { workspaceId } } }],
+    };
+    const ids = (await tx.githubRepo.findMany({ where, select: { id: true } })).map((r) => r.id);
+    if (ids.length === 0) return [];
+    await tx.$queryRaw`SELECT id FROM github_repo WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+    return tx.githubRepo.findMany({ where, orderBy: { id: 'asc' } });
+  },
+
+  /** Remove repositories by id. Returns the count. */
+  async deleteByIds(ids: readonly string[], tx: Prisma.TransactionClient): Promise<number> {
+    const result = await tx.githubRepo.deleteMany({ where: { id: { in: [...ids] } } });
+    return result.count;
+  },
+
+  /** Which of these GitLab project ids are connected through a connection OTHER than
+   *  `installationId` — the projects whose one Motir webhook something still needs
+   *  (MOTIR-13764). */
+  async listGitlabProjectIdsConnectedElsewhere(
+    repoIds: readonly string[],
+    installationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const rows = await tx.githubRepo.findMany({
+      where: {
+        provider: 'gitlab',
+        repoId: { in: [...repoIds] },
+        installation: { is: { installationId: { not: installationId } } },
+      },
+      select: { repoId: true },
+      distinct: ['repoId'],
+    });
+    return rows.map((row) => row.repoId);
+  },
+
   /** Move repositories to another workspace of the SAME organization (MOTIR-13760). The
    *  organization filter is part of the statement, so a wrong id can never move a
    *  repository between tenants. Returns the count. */

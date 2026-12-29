@@ -269,10 +269,9 @@ export const gitlabWebhookService = {
     // head (MOTIR-11884).
     await enqueueCodeGraphRefresh({
       installationId: repo.installation.installationId,
-      // The repo row's own tenancy (MOTIR-1931). A GitLab connection is never
-      // shared, so this equals the connection's workspace — but the nullable
-      // column on the installation is what forces the honest read, and the shared
-      // GitHub path needs exactly this shape.
+      // The repo row's own tenancy (MOTIR-1931), never the connection's: a project
+      // handed over by a deleted workspace names the workspace that uses it, which
+      // may not be the one holding the connection (MOTIR-13764).
       workspaceId: repo.workspaceId,
       repoOwner: repo.owner,
       repoName: repo.name,

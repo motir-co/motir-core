@@ -75,10 +75,11 @@ Two of the answers are not free choices, because we have already published them:
   `provider: 'gitlab'`). **So erasing the workspaces takes the Git rows and the
   per-workspace meters with it, before anything later in the sweep can read them.**
   `CiPeriodCharge` is the only org-keyed-only billing row.
-  **Since Bug MOTIR-13760 the GitHub rows no longer go with just any workspace:**
-  `deleteWorkspaceCascade` first hands them to a workspace of the organization
-  that remains (`workspaceGitHandoverService`), so they go with the **last** one.
-  GitLab connections still cascade (MOTIR-13764). The order in §6 is unchanged, because an
+  **Since Bugs MOTIR-13760 and MOTIR-13764 the Git rows no longer go with just any
+  workspace:** `deleteWorkspaceCascade` first hands them to a workspace of the
+  organization that remains (`workspaceGitHandoverService`). GitHub's go with the
+  **last** one. A GitLab project goes with its workspace when no other workspace
+  uses it, and Motir's webhook comes off it. The order in §6 is unchanged, because an
   erasure removes every workspace.
 - **motir-ai.** `AiOrganization` cascades `CreditLedger`, `CreditTransaction`,
   `StripeCustomer` and `StripeSubscription`. A `CreditTransaction` survives the
