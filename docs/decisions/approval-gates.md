@@ -6953,6 +6953,11 @@ either source, with the gate on or off:
 - **The decided review row is NOT edited** (`trg_approval_gate_decided_immutable`
   would refuse it anyway). The dismissal is **its own record**, naming the
   person, the time, the reason and the version it dismissed.
+- **A dismissal naming any other version is refused, and the refusal names the
+  CURRENT version and how the named one differs** (MOTIR-13723) — another head, a
+  pull request listed or left out — so it never claims a push, or that the
+  send-back ended, when only the listed set differs (12.13's rule for a late
+  verdict).
 - **What it does:** it **clears To fix** (the send-back no longer stands), and
   **raises the approve-and-merge gate at the same version** through the one
   reconcile path (`reconcileGatesFor`), so the card is back on To approve. The

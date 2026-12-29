@@ -533,7 +533,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     summary:
       'Dismiss the review agent’s standing send-back on a card, as its routed person and with a reason, so approve-and-merge is asked again. It never approves the merge.',
     // Pinned from the LIVE handshake, never hand-computed.
-    descriptionFingerprint: '74064168248a',
+    // Re-pinned for Bug MOTIR-13723, summary re-read and UNCHANGED: a stale refusal is now
+    // described as naming the card's current version, not as a push.
+    descriptionFingerprint: 'bf28b1272373',
   },
   unlink_pull_request: {
     summary:

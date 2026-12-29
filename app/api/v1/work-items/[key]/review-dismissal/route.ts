@@ -20,7 +20,7 @@ import { reviewDismissalService } from '@/lib/services/reviewDismissalService';
 //         person);
 //   404 — an unknown card;
 //   409 `NO_STANDING_REVIEW_SENDBACK`, `REVIEW_SENDBACK_ALREADY_DISMISSED`,
-//       `REVIEW_DISMISSAL_STALE` (a push moved the version);
+//       `REVIEW_DISMISSAL_STALE` (not the card's current version, which `error` names);
 //   422 `INVALID_BODY` (a malformed body), `REASON_REQUIRED`.
 export const POST = withV1Route<{ key: string }>({ permission: 'work_item:edit' }, async (ctx) => {
   const body = await parseV1Body(ctx.req, reviewDismissalBodySchema);

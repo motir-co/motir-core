@@ -928,6 +928,8 @@ describe('refusals that write nothing', () => {
       .catch((err: unknown) => err);
     expect(refused).toBeInstanceOf(ReviewDismissalStaleError);
     expect((refused as InstanceType<typeof ReviewDismissalStaleError>).currentVersion).toBeNull();
+    expect((refused as Error).message).toContain('delivers no pull request');
+    expect((refused as Error).message).not.toMatch(/push|ended|current version is/);
   });
 
   it('a send-back already dismissed', async () => {
@@ -984,6 +986,30 @@ describe('POST /api/v1/work-items/{key}/review-dismissal', () => {
     });
     expect(res.status).toBe(status);
     expect(((await res.json()) as Record<string, unknown>)['code']).toBe(code);
+    expect(await dismissalsOf(item.id)).toEqual([]);
+  });
+
+  it('a stale refusal names the current version, and blames no push when only the listed set differs', async () => {
+    const { s, item } = await sentBackGateOff('rest-stale', 98);
+    const pat = await patFor(s);
+    const refusalFor = async (subjectVersion: string) => {
+      const res = await post(pat.headers, item.identifier, { subjectVersion, reason: 'r' });
+      const body = (await res.json()) as Record<string, unknown>;
+      expect([res.status, body['code']]).toEqual([409, 'REVIEW_DISMISSAL_STALE']);
+      return String(body['error']);
+    };
+
+    // Every head unmoved, one pull request too many (Bug MOTIR-13723).
+    const listed = await refusalFor([versionOf(98), 'moooon/acme#7@sha-closed'].sort().join(','));
+    expect(listed).toContain('lists moooon/acme#7, which the current version does not');
+    expect(listed).toContain(`current version is ${versionOf(98)} `);
+    expect(listed).not.toMatch(/push|head|ended/);
+    // The send-back it was about still stands.
+    expect((await itemRow(item.id)).fixReason).toBe('changes_requested');
+
+    const moved = await refusalFor('moooon/acme#98@sha-old');
+    expect(moved).toContain('names a head that is not the current one for moooon/acme#98');
+    expect(moved).toContain(`current version is ${versionOf(98)} `);
     expect(await dismissalsOf(item.id)).toEqual([]);
   });
 });
@@ -1209,6 +1235,20 @@ describe('dismiss_review — the MCP tool', () => {
     expect(textOf(res)).toContain(`current version is ${versionOf(113, 'sha-b')}`);
     expect(await dismissalsOf(item.id)).toEqual([]);
     expect(await dismissedRevisionsOf(item.id)).toEqual([]);
+  });
+
+  it('a subjectVersion that only lists the wrong pull requests is STALE without blaming a push (MOTIR-13723)', async () => {
+    const { s, item } = await sentBackGateOff('mcp-listed', 118);
+    const res = await callAs(await tokenFor(s), {
+      key: item.identifier,
+      reason: 'Out of scope.',
+      subjectVersion: [versionOf(118), 'moooon/acme#7@sha-closed'].sort().join(','),
+    });
+    expect(refusalOf(res)).toBe('REVIEW_DISMISSAL_STALE');
+    expect(textOf(res)).toContain('lists moooon/acme#7, which the current version does not');
+    expect(textOf(res).split(versionOf(118))).toHaveLength(2);
+    expect(textOf(res)).not.toMatch(/push|head|ended/);
+    expect((await itemRow(item.id)).fixReason).toBe('changes_requested');
   });
 
   it('a card that delivers no pull request is STALE with nothing to dismiss', async () => {
