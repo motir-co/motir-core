@@ -12,6 +12,7 @@ import { BuildElapsedTime } from './BuildElapsedTime';
 import { BuildHeader } from './BuildHeader';
 import { BuildPageLayout } from './BuildPageLayout';
 import { ChangeConversation } from './ChangeConversation';
+import { CheckInCallout } from './CheckInCallout';
 import { buildPhaseOf, type BuildDeploy, type BuildPhase, type RunningApp } from './buildPhase';
 import { BuildPreview } from './BuildPreview';
 import { BuildStageList } from './BuildStageList';
@@ -114,6 +115,13 @@ export function BuildProgressView({
             reading={reading}
             launchFailureMessage={failureMessage}
             canCreateProject={canCreateProject}
+          />
+        ) : reading?.state === 'paused' ? (
+          <CheckInCallout
+            key={reading.jobId}
+            jobId={reading.jobId}
+            canDeploy={canDeploy}
+            withStatus
           />
         ) : undeployed ? (
           <BuildDeployNotice

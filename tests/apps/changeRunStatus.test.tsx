@@ -151,7 +151,7 @@ const progressUrl = (jobId: string) => `/api/generation-jobs/${jobId}/progress`;
 
 describe('changeRunPhaseOf', () => {
   it('reads nothing, and a status or a deploy state it does not know, as unreadable', () => {
-    const unknownStatus = changeReading(1, { status: 'paused' as never });
+    const unknownStatus = changeReading(1, { status: 'rolled_back' as never });
     const unknownDeploy = goingOnlineReading({
       deploy: { id: 'd', state: 'rolled_back' as never, failureReason: null },
     });
@@ -191,6 +191,7 @@ describe('changeRunPhaseOf', () => {
       'stopped_for_no_credit',
     ],
     ['stopped by a person', changeReading(2, { status: 'stopped', state: 'stopped' }), 'stopped'],
+    ['paused at 80%', changeReading(2, { status: 'paused', state: 'paused' }), 'paused'],
   ] as const)('places %s', (_name, reading, expected) => {
     const phase = changeRunPhaseOf(reading);
     expect(phase.state).toBe(expected);
@@ -213,6 +214,15 @@ describe('changeRunPhaseOf', () => {
       'waiting',
       'waiting',
     ]);
+  });
+
+  it('places a paused run at no stage, with the one it has not begun still waiting', () => {
+    const { rows, failingStage } = changeRunPhaseOf(
+      changeReading(2, { status: 'paused', state: 'paused' }),
+    );
+    expect(rows.map((row) => row.mark)).toEqual(['done', 'waiting', 'waiting', 'waiting']);
+    expect(rows.some((row) => row.current)).toBe(false);
+    expect(failingStage).toBeNull();
   });
 
   it('names the stage a run ended at, the first one for a run that reported none', () => {

@@ -13,6 +13,7 @@ import { directDeployFailureLabel } from '@/lib/hosting/directDeployFailure';
 import { ActionFailedAlert } from './ActionFailedAlert';
 import { BuildActivityList } from './BuildActivityList';
 import { MotirTurn } from './ChangeTurn';
+import { CheckInCallout } from './CheckInCallout';
 import type { ChangeRunPhase } from './changeRunPhase';
 import { StageRow } from './StageRow';
 import { StoppedFacts } from './StoppedFacts';
@@ -265,6 +266,7 @@ export function ChangeRunStatus({
 }: ChangeRunStatusProps) {
   const t = useTranslations('apps.change');
   const tp = useTranslations('apps.progress');
+  const tc = useTranslations('apps.checkIn');
   const lineId = useId();
   const run = useChangeRunStatus({ initial, startedJobId, onSettled });
   const { reading, phase } = run;
@@ -301,6 +303,8 @@ export function ChangeRunStatus({
         return t('run.stalled', { stage: stageName(at) });
       case 'live':
         return t('run.live');
+      case 'paused':
+        return tc('pausedStatus');
       default:
         return null;
     }
@@ -366,6 +370,9 @@ export function ChangeRunStatus({
         ) : null}
         {phase.state === 'stopped_for_no_credit' ? (
           <StoppedRun reading={reading} stage={stageName(phase.failingStage)} />
+        ) : null}
+        {phase.state === 'paused' ? (
+          <CheckInCallout key={reading.jobId} jobId={reading.jobId} canDeploy={canDeploy} />
         ) : null}
         {phase.state === 'stopped' ? <PersonStoppedRun reading={reading} phase={phase} /> : null}
       </div>
