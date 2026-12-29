@@ -12,7 +12,7 @@ import {
   type IndexTarget,
 } from '@/lib/services/codeGraphIndexService';
 import { withSystemContext } from '@/lib/workspaces/context';
-import { defineJob } from '../defineJob';
+import { defineJob, type JobContext } from '../defineJob';
 import { deferRun } from '../engine/defer';
 import {
   INDEX_HANDOFF_PLAN_UNKNOWN_RETRY_MS,
@@ -22,24 +22,28 @@ import {
 } from '../indexHandoffSteps';
 import type { JobServices } from '../services';
 import type { CodeGraphPrHeadIndexData } from '../types';
+import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGraphForward';
 
 // THE PULL-REQUEST HEAD INDEX (MOTIR-12257 · story MOTIR-12250) —
 // `system.code-graph-pr-head-index`.
 //
 // ONE same-repository pull request's head, handed to motir-ai for indexing on
 // `opened`, `reopened` and `synchronize` (`githubPrHeadIndexService`). motir-codegraph
-// writes it as a delta over the named previous commit, or as a first index when that
-// commit is not one it holds.
+// writes it as a delta over the named previous commit; a head no delta can be computed
+// for is a `refresh` of the branch, built whole under the branch's own ref.
 //
 //   step  resolve-target-v1   the default-branch run's target read (DB only); a
 //                             no-op verdict ends the run with it
+//   (unmemoized)              the row's stamped head; while there is none the run
+//                             waits for the default branch's first index
+//   step  pr-base-wait-started-v1   { startedAt } — only on a run that waits
 //   step  pr-gates-v2         the allowance and the paid AI plan (an `unknown`
 //                             answer defers from INSIDE the step)
 //   step  pr-head-v1          the pull request read LIVE from the host: still open,
 //                             still same-repository, its head ref and head sha
-//   step  pr-head-diff-v1     the row's stamped head, the host's two listings
-//                             between it and the head, and the push-or-first-index
-//                             decision over them
+//   step  pr-head-diff-v2     the host's two listings between the stamped head and
+//                             the live head, and the push-or-refresh decision over
+//                             them
 //   step  pr-handoff-v1       mint the URL at the head and hand off: ONE memo,
 //                             holding only `{ jobId, commitSha, handedAt }`
 //
@@ -52,6 +56,22 @@ import type { CodeGraphPrHeadIndexData } from '../types';
 // index state: no claim, no pause, no lift, no stamp. It ends when
 // motir-ai accepts the handoff; whether the head then publishes is the service's,
 // observable through its reads.
+//
+// ⚠️ A PULL REQUEST NEVER SENDS A `first_index` (MOTIR-13710). A first index builds a
+// repository's graph once, from its default branch, and is always keyed by that
+// branch; motir-codegraph refuses one for any other. So a comparison that cannot be
+// vouched for is a `refresh` of the branch, and a repository whose default branch has
+// never published is WAITED for: with no commit to be a delta over, the head has no
+// base yet, and the first index that is on its way will be one.
+//
+// ⚠️ THE WAIT COMES BEFORE THE LIVE READ, AND IS NOT MEMOIZED. It can last hours, and
+// `pr-head-v1` is a memo: waiting after it would hand off the head as it was when the
+// wait began, or a pull request closed since. So every pass re-reads the row, and only
+// a pass that finds a stamped head goes on to read the pull request. A pass that keeps
+// waiting asks the gates afresh, so a stopped organisation's run ends instead of
+// waiting. The waits and the deadline are the forward job's
+// (`codeGraphForwardWaitMs`): roughly doubling from 30 s to 30 min, for 24 hours; then
+// the run ends `default_branch_not_indexed`, and the pull request's next push asks again.
 //
 // ⚠️ THE HEAD IS READ LIVE, NEVER TAKEN FROM THE DELIVERY. A redelivered or
 // out-of-order `synchronize` hands off the host's CURRENT head, so an older delivery
@@ -82,7 +102,9 @@ export type PrHeadSkipReason =
   | IndexPauseReason
   | 'not_open'
   | 'gone'
-  | 'fork_head';
+  | 'fork_head'
+  /** The default branch published nothing in the whole wait (MOTIR-13710). */
+  | 'default_branch_not_indexed';
 
 /** What a finished run records. Never a URL or a token. */
 export type CodeGraphPrHeadIndexResult =
@@ -92,7 +114,7 @@ export type CodeGraphPrHeadIndexResult =
       repoRef: string;
       pullRequestNumber: number;
       commitSha: string;
-      kind: 'push' | 'first_index';
+      kind: PrHeadComparison['kind'];
     };
 
 /** The gates step's memo. */
@@ -103,10 +125,13 @@ export type LivePullRequestHead =
   | { open: true; headRef: string; headSha: string }
   | { open: false; reason: 'not_open' | 'gone' | 'fork_head' };
 
-/** The comparison step's memo: the push fields, or a first index and why. */
+/** The comparison step's memo: the push fields, or a refresh of the branch and why. */
 export type PrHeadComparison =
   | { kind: 'push'; previousCommitSha: string; changedPaths: string[] }
-  | { kind: 'first_index'; fallback: PushFallbackReason };
+  | { kind: 'refresh'; fallback: Exclude<PushFallbackReason, 'no_stamped_head'> };
+
+/** No default-branch commit is indexed yet, so there is nothing to hand off over. */
+export type PrHeadDeferral = { kind: 'defer'; fallback: 'no_stamped_head' };
 
 /** One listing as the comparison sees it: the host's answer, a throw, or not asked. */
 export type PrHeadListing = ChangedFilesResult | { threw: true } | null;
@@ -115,11 +140,13 @@ export type PrHeadListing = ChangedFilesResult | { threw: true } | null;
 const FULL_SHA = /^[0-9a-f]{40}$/;
 
 /** The listings are asked only when the pair can be compared at all. */
-const comparable = (stampedHead: string | null, head: string): stampedHead is string =>
-  stampedHead !== null && stampedHead !== head && FULL_SHA.test(stampedHead) && FULL_SHA.test(head);
+const comparable = (stampedHead: string, head: string): boolean =>
+  stampedHead !== head && FULL_SHA.test(stampedHead) && FULL_SHA.test(head);
 
 /** Why one listing cannot be vouched for, or null when it is a clean answer. */
-function listingFallback(listing: PrHeadListing): PushFallbackReason | null {
+function listingFallback(
+  listing: PrHeadListing,
+): Exclude<PushFallbackReason, 'no_stamped_head'> | null {
   if (!listing || 'threw' in listing) return 'comparison_threw';
   if (listing.outcome !== 'ok') return listing.outcome;
   if (listing.truncated) return 'truncated';
@@ -127,18 +154,32 @@ function listingFallback(listing: PrHeadListing): PushFallbackReason | null {
 }
 
 /**
- * THE PUSH-OR-FIRST-INDEX RULE for a pull request's head (MOTIR-12257), pure, so it
- * is tested as a table.
+ * THE PUSH-OR-REFRESH RULE for a pull request's head (MOTIR-12257, MOTIR-13710), pure,
+ * so it is tested as a table.
  *
  * `stampedHead` is the repository row's `indexedHeadSha` — the default branch's last
  * published commit, WHATEVER the pull request's base: the two-direction listing makes
  * a delta over any indexed commit correct, so a stacked pull request is a push over
  * it too. It is a `push` only when that head is a full sha different from the head
  * and BOTH listings are clean (`ok`, untruncated); the changed paths are every file's
- * path plus each rename's previous path, from both, de-duplicated. Anything else is a
- * `first_index`, which the service builds whole — the safe answer when the comparison
- * is unknown.
+ * path plus each rename's previous path, from both, de-duplicated. Any other
+ * comparison is a `refresh` of the branch, which the service builds whole — the safe
+ * answer when the comparison is unknown. No stamped head at all is a `defer`: the
+ * default branch's first index has not published, and a pull request never sends a
+ * first index of its own.
  */
+export function prHeadComparisonFor(
+  stampedHead: string,
+  head: string,
+  forward: PrHeadListing,
+  backward: PrHeadListing,
+): PrHeadComparison;
+export function prHeadComparisonFor(
+  stampedHead: string | null,
+  head: string,
+  forward: PrHeadListing,
+  backward: PrHeadListing,
+): PrHeadComparison | PrHeadDeferral;
 export function prHeadComparisonFor(
   stampedHead: string | null,
   head: string,
@@ -146,14 +187,14 @@ export function prHeadComparisonFor(
   forward: PrHeadListing,
   /** `listChangedFiles(head, stampedHead)`: what the base moved on since. */
   backward: PrHeadListing,
-): PrHeadComparison {
-  if (!stampedHead) return { kind: 'first_index', fallback: 'no_stamped_head' };
-  if (stampedHead === head) return { kind: 'first_index', fallback: 'head_unchanged' };
+): PrHeadComparison | PrHeadDeferral {
+  if (stampedHead === null) return { kind: 'defer', fallback: 'no_stamped_head' };
+  if (stampedHead === head) return { kind: 'refresh', fallback: 'head_unchanged' };
   if (!FULL_SHA.test(stampedHead) || !FULL_SHA.test(head)) {
-    return { kind: 'first_index', fallback: 'sha_not_hex' };
+    return { kind: 'refresh', fallback: 'sha_not_hex' };
   }
   const fallback = listingFallback(forward) ?? listingFallback(backward);
-  if (fallback) return { kind: 'first_index', fallback };
+  if (fallback) return { kind: 'refresh', fallback };
   const paths = new Set<string>();
   for (const listing of [forward, backward] as ChangedFilesResult[]) {
     if (listing.outcome !== 'ok') continue;
@@ -260,51 +301,78 @@ function idOf(value: unknown): string | null {
 }
 
 /**
- * The comparison step's body: the row's stamped head, the host's two listings
- * between it and the head, and the decision over them.
+ * The row's stamped head, or null when the run must end or wait (MOTIR-13710): while
+ * the default branch has published nothing, each pass asks the gates again and defers,
+ * until the deadline. Read outside any step, so a later pass sees a later stamp; a
+ * throw is the idempotent retry's.
+ */
+async function awaitStampedHead(
+  ctx: JobContext,
+  data: CodeGraphPrHeadIndexData,
+  target: ResolvedTarget,
+  services: JobServices,
+): Promise<{ stampedHead: string } | { stampedHead: null; reason: PrHeadSkipReason }> {
+  const stampedHead = (await readRow(data, target))?.indexedHeadSha ?? null;
+  if (stampedHead !== null) return { stampedHead };
+
+  const gates = await askGates(target, services);
+  if (!gates.proceed) return { stampedHead: null, reason: gates.reason };
+
+  const { startedAt } = await ctx.step.run('pr-base-wait-started-v1', async () => ({
+    startedAt: new Date().toISOString(),
+  }));
+  const elapsedMs = Date.now() - Date.parse(startedAt);
+  if (elapsedMs < CODE_GRAPH_FORWARD_DEADLINE_MS) {
+    return deferRun(
+      new Date(Date.now() + codeGraphForwardWaitMs(elapsedMs)),
+      "pull-request head index: the default branch's first index has not published yet",
+    );
+  }
+  console.warn(
+    `[code-graph-pr-head-index] ${target.repoRef}#${String(data.pullRequestNumber)}: the default branch was not indexed within ${String(CODE_GRAPH_FORWARD_DEADLINE_MS / 3_600_000)} hours; nothing handed off`,
+  );
+  return { stampedHead: null, reason: 'default_branch_not_indexed' };
+}
+
+/**
+ * The comparison step's body: the host's two listings between the stamped head and
+ * the live one, and the decision over them.
  *
- * ⚠️ IT NEVER THROWS. A row read or a listing that throws is a first index — always
- * a correct answer — and the step records it, so a retry does not ask the host again
- * for the same pair. The fallback is logged once, with the repository and the reason.
+ * ⚠️ IT NEVER THROWS. A listing that throws is a refresh — always a correct answer —
+ * and the step records it, so a retry does not ask the host again for the same pair.
+ * The fallback is logged once, with the repository and the reason.
  */
 async function compareHead(
   data: CodeGraphPrHeadIndexData,
   target: ResolvedTarget,
+  stampedHead: string,
   head: string,
 ): Promise<PrHeadComparison> {
-  let comparison: PrHeadComparison;
-  try {
-    const stampedHead = (await readRow(data, target))?.indexedHeadSha ?? null;
-    let forward: PrHeadListing = null;
-    let backward: PrHeadListing = null;
-    if (comparable(stampedHead, head)) {
-      const provider = getGitProvider(target.providerId);
-      // Each listing catches its own throw, so one failing never hides the other's
-      // answer from the rule — which then falls back on the failed one.
-      const list = async (base: string, tip: string): Promise<PrHeadListing> => {
-        try {
-          return await provider.listChangedFiles(
-            data.installationId,
-            data.repoOwner,
-            data.repoName,
-            base,
-            tip,
-          );
-        } catch {
-          return { threw: true };
-        }
-      };
-      forward = await list(stampedHead, head);
-      backward = await list(head, stampedHead);
+  // Each listing catches its own throw, so one failing never hides the other's
+  // answer from the rule — which then falls back on the failed one.
+  const list = async (base: string, tip: string): Promise<PrHeadListing> => {
+    try {
+      return await getGitProvider(target.providerId).listChangedFiles(
+        data.installationId,
+        data.repoOwner,
+        data.repoName,
+        base,
+        tip,
+      );
+    } catch {
+      return { threw: true };
     }
-    comparison = prHeadComparisonFor(stampedHead, head, forward, backward);
-  } catch {
-    // The row read itself failed: nothing to compare against that can be vouched for.
-    comparison = { kind: 'first_index', fallback: 'comparison_threw' };
+  };
+  let forward: PrHeadListing = null;
+  let backward: PrHeadListing = null;
+  if (comparable(stampedHead, head)) {
+    forward = await list(stampedHead, head);
+    backward = await list(head, stampedHead);
   }
-  if (comparison.kind === 'first_index') {
+  const comparison = prHeadComparisonFor(stampedHead, head, forward, backward);
+  if (comparison.kind === 'refresh') {
     console.warn(
-      `[code-graph-pr-head-index] ${target.repoRef}#${String(data.pullRequestNumber)}: handed off as a first index (${comparison.fallback})`,
+      `[code-graph-pr-head-index] ${target.repoRef}#${String(data.pullRequestNumber)}: handed off as a refresh (${comparison.fallback})`,
     );
   }
   return comparison;
@@ -340,7 +408,7 @@ async function handOff(
           previousCommitSha: comparison.previousCommitSha,
           changedPaths: comparison.changedPaths,
         }
-      : { kind: 'first_index' as const }),
+      : { kind: 'refresh' as const }),
     commitSha: live.headSha,
     ref: live.headRef,
     sourceUrl,
@@ -369,14 +437,18 @@ export const codeGraphPrHeadIndex = defineJob(
     );
     if (!target.indexed) return { handed: false, reason: target.reason };
 
+    const base = await awaitStampedHead(ctx, data, target, services);
+    if (base.stampedHead === null) return { handed: false, reason: base.reason };
+    const { stampedHead } = base;
+
     const gates = await ctx.step.run('pr-gates-v2', () => askGates(target, services));
     if (!gates.proceed) return { handed: false, reason: gates.reason };
 
     const live = await ctx.step.run('pr-head-v1', () => readLiveHead(data, target));
     if (!live.open) return { handed: false, reason: live.reason };
 
-    const comparison = await ctx.step.run('pr-head-diff-v1', () =>
-      compareHead(data, target, live.headSha),
+    const comparison = await ctx.step.run('pr-head-diff-v2', () =>
+      compareHead(data, target, stampedHead, live.headSha),
     );
 
     const handed = await ctx.step.run('pr-handoff-v1', () =>
