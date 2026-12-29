@@ -640,7 +640,15 @@ function workItemDetail(s: Scenario, key: string) {
       dependencies: {
         blockedBy:
           child === 'ACME-12'
-            ? [{ key: 'ACME-11', title: 'Card ACME-11', status: s.cards['ACME-11']!.status }]
+            ? [
+                {
+                  key: 'ACME-11',
+                  title: 'Card ACME-11',
+                  status: s.cards['ACME-11']!.status,
+                  type: 'code',
+                  executor: 'coding_agent',
+                },
+              ]
             : [],
         blocks: [],
       },

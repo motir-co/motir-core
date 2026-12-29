@@ -501,14 +501,15 @@ per-row dependency projection, so one client renderer covers both:
 
 ```jsonc
 "dependencies": {
-  "blockedBy": [{ "key": "ACME-3", "title": "Ship the schema", "status": "done" }],
-  "blocks": [{ "key": "ACME-9", "title": "Wire the UI", "status": "todo" }]
+  "blockedBy": [{ "key": "ACME-3", "title": "Ship the schema", "status": "done", "type": "code", "executor": "coding_agent" }],
+  "blocks": [{ "key": "ACME-9", "title": "Wire the UI", "status": "todo", "type": "code", "executor": "coding_agent" }]
 }
 ```
 
 - `blockedBy` — what gates this item; `blocks` — what this item gates.
-- Each entry is `{ key, title, status }`: `key` is the `<KEY>-<n>` identifier,
-  `status` the raw workflow status key.
+- Each entry is `{ key, title, status, type, executor }`: `key` is the `<KEY>-<n>`
+  identifier, `status` the raw workflow status key, `type` and `executor` the far
+  end's own (`null` when unset).
 - **Both arrays are ALWAYS present** — empty when the item has no edge in that
   direction, so a renderer never branches on presence.
 - Archived items on the far end are excluded (the MOTIR-1328 rule), and a
@@ -1202,7 +1203,7 @@ numeric key rides as `numericKey`:
 "children": [
   {
     "identifier": "ACME-8", "kind": "subtask", "title": "Ship the schema", "status": "todo",
-    "dependencies": { "blockedBy": [], "blocks": [{ "key": "ACME-9", "title": "Wire the UI", "status": "todo" }] }
+    "dependencies": { "blockedBy": [], "blocks": [{ "key": "ACME-9", "title": "Wire the UI", "status": "todo", "type": "code", "executor": "coding_agent" }] }
   }
 ]
 ```

@@ -1755,11 +1755,15 @@ export interface components {
                     key: string;
                     title: string;
                     status: string;
+                    type: ("code" | "design" | "test" | "content" | "copy" | "translate" | "research" | "review" | "verification" | "decision" | "choice" | "deploy" | "manual" | "legal" | "chore") | null;
+                    executor: ("coding_agent" | "human") | null;
                 }[];
                 blocks: {
                     key: string;
                     title: string;
                     status: string;
+                    type: ("code" | "design" | "test" | "content" | "copy" | "translate" | "research" | "review" | "verification" | "decision" | "choice" | "deploy" | "manual" | "legal" | "chore") | null;
+                    executor: ("coding_agent" | "human") | null;
                 }[];
             };
         };
@@ -1814,11 +1818,15 @@ export interface components {
                         key: string;
                         title: string;
                         status: string;
+                        type: ("code" | "design" | "test" | "content" | "copy" | "translate" | "research" | "review" | "verification" | "decision" | "choice" | "deploy" | "manual" | "legal" | "chore") | null;
+                        executor: ("coding_agent" | "human") | null;
                     }[];
                     blocks: {
                         key: string;
                         title: string;
                         status: string;
+                        type: ("code" | "design" | "test" | "content" | "copy" | "translate" | "research" | "review" | "verification" | "decision" | "choice" | "deploy" | "manual" | "legal" | "chore") | null;
+                        executor: ("coding_agent" | "human") | null;
                     }[];
                 };
             }[];
@@ -2308,11 +2316,15 @@ export interface components {
                     key: string;
                     title: string;
                     status: string;
+                    type: ("code" | "design" | "test" | "content" | "copy" | "translate" | "research" | "review" | "verification" | "decision" | "choice" | "deploy" | "manual" | "legal" | "chore") | null;
+                    executor: ("coding_agent" | "human") | null;
                 }[];
                 blocks: {
                     key: string;
                     title: string;
                     status: string;
+                    type: ("code" | "design" | "test" | "content" | "copy" | "translate" | "research" | "review" | "verification" | "decision" | "choice" | "deploy" | "manual" | "legal" | "chore") | null;
+                    executor: ("coding_agent" | "human") | null;
                 }[];
             };
         };
@@ -2344,11 +2356,15 @@ export interface components {
                     key: string;
                     title: string;
                     status: string;
+                    type: ("code" | "design" | "test" | "content" | "copy" | "translate" | "research" | "review" | "verification" | "decision" | "choice" | "deploy" | "manual" | "legal" | "chore") | null;
+                    executor: ("coding_agent" | "human") | null;
                 }[];
                 blocks: {
                     key: string;
                     title: string;
                     status: string;
+                    type: ("code" | "design" | "test" | "content" | "copy" | "translate" | "research" | "review" | "verification" | "decision" | "choice" | "deploy" | "manual" | "legal" | "chore") | null;
+                    executor: ("coding_agent" | "human") | null;
                 }[];
             };
             container: {
