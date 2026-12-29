@@ -96,9 +96,13 @@ export function erasedEmailFor(userId: string): string {
  * So the sweep's work set carries a second arm: `completed` requests finished
  * inside this window, for which it re-derives the workspace set and re-runs
  * only that step. Bounded rather than unbounded because the arm scans by
- * status: seven days is many nightly ticks, and a leftover older than that is
- * an incident for the schedule-health check, not a row for a nightly sweep to
- * keep re-reading for ever.
+ * status, and it is only for a crash, which leaves nothing on the row: seven
+ * days is many nightly ticks.
+ *
+ * A delete that FAILS is not bounded by this window (MOTIR-13739). It records
+ * `lastError` on the request, and the sweep retries every request that carries
+ * one until its workspaces are gone — a hosting provider can refuse, or an AWS
+ * account handover can wait on a person, for longer than any window.
  */
 export const ERASURE_RESUME_WINDOW_DAYS = 7;
 

@@ -34,6 +34,8 @@ const { organizationsService } = await import('@/lib/services/organizationsServi
 const { organizationDeletionService } = await import('@/lib/services/organizationDeletionService');
 const { organizationDeletionNotifier } =
   await import('@/lib/services/organizationDeletionNotifier');
+const { workspaceHostingTeardownService } =
+  await import('@/lib/services/workspaceHostingTeardownService');
 const { organizationGitOffboardingService } =
   await import('@/lib/services/organizationGitOffboardingService');
 const { organizationErasureSweepService } =
@@ -107,6 +109,9 @@ async function makeDue(requestId: string) {
  *  test can replace one step with a hang (a process that died there). */
 function liveDeps(over: Partial<Record<keyof Deps, ReturnType<typeof vi.fn>>> = {}) {
   return {
+    tearDownHosting: vi.fn((id: string) =>
+      workspaceHostingTeardownService.tearDownOrganization(id),
+    ),
     offboardGit: vi.fn((id: string) => organizationGitOffboardingService.offboardGit(id)),
     deleteWorkspace: vi.fn((input: Parameters<Deps['deleteWorkspace']>[0]) =>
       workspacesService.deleteWorkspaceForOrganizationErasure(input),
