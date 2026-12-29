@@ -24,6 +24,10 @@ import { withSystemReach } from '@/lib/workspaces/context';
 //   · a repository Motir hosts that no other workspace uses → nowhere. The shared
 //     installation is no organisation's connection, so it leaves with its workspace.
 //
+// A handed-over repository's INDEX does not move: its run and its queued job belong to the
+// leaving workspace and cascade with it. The handover records that the index is still owed,
+// and the catch-up sweep sends it again from the new workspace.
+//
 // THE LAST WORKSPACE has no sibling to hand to, and every row must name a workspace, so the
 // organisation's rows go with it. Nothing is left that could use them, and connecting again
 // recreates them. An account ANOTHER organisation also uses is handed to that organisation
@@ -159,7 +163,9 @@ async function handOverRepositories(
     const heir = users.get(repo.id) ?? (isSharedInstallation(repo.installation) ? null : heirId);
     if (heir !== null) byHeir.set(heir, [...(byHeir.get(heir) ?? []), repo.id]);
   }
+  const now = new Date();
   for (const [workspaceId, ids] of byHeir) {
+    await githubRepoRepository.keepIndexOwed(ids, leaving.workspaceId, now, tx);
     await githubRepoRepository.handToWorkspace(ids, leaving.organizationId, workspaceId, tx);
   }
 }
