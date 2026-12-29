@@ -1082,6 +1082,46 @@ export const projectRepoRepository = {
     return row !== null;
   },
 
+  /**
+   * Another workspace whose project uses the GitHub repository `repoId` (the host's
+   * own id, so a second mirror of the same repository counts), or null when only
+   * `workspaceId` does (MOTIR-13741). The oldest row wins, so a retry gives the same
+   * answer. `tx` is a `withSystemContext` transaction: a tenant's sees only its own.
+   */
+  async findOtherWorkspaceUsing(
+    repoId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string | null> {
+    const row = await tx.projectRepo.findFirst({
+      where: { workspaceId: { not: workspaceId }, githubRepo: { provider: 'github', repoId } },
+      select: { workspaceId: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return row?.workspaceId ?? null;
+  },
+
+  /** The mirrors among a workspace's rows whose repository was TRANSFERRED to its
+   *  owner by a takeover — no longer Motir's, whatever owner the mirror still says
+   *  (MOTIR-13741). */
+  async listTransferredMirrorIds(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const rows = await tx.projectRepo.findMany({
+      where: {
+        workspaceId,
+        githubRepoId: { not: null },
+        OR: [
+          { takeoverTransferredAt: { not: null } },
+          { takeoverState: { in: [...TRANSFERRED_TAKEOVER_STATES] } },
+        ],
+      },
+      select: { githubRepoId: true },
+    });
+    return rows.flatMap((row) => (row.githubRepoId ? [row.githubRepoId] : []));
+  },
+
   // ── The CI-Actions intent (MOTIR-1907) ────────────────────────────────────
 
   /**
