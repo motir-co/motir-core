@@ -526,11 +526,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
       '{ changedPaths: Array<string>; kind: "push"; previousCommitSha: string } | { fallback: "comparison_threw" | "head_unchanged" | "host_error" | "no_such_ref" | "not_connected" | "revoked" | "sha_not_hex" | "too_large" | "truncated"; kind: "refresh" }',
   },
   // NEVER the source URL: it is a bearer secret and a memo is stored.
-  // v2 (MOTIR-13712) can also say the code graph will not index the branch.
-  'pr-handoff-v2': {
+  // v2 (MOTIR-13712) can also say the code graph will not index the branch; v3
+  // (MOTIR-13766) that the branch moved since the live read.
+  'pr-handoff-v3': {
     file: 'lib/jobs/definitions/codeGraphPrHeadIndex.ts',
     shape:
-      '{ commitSha: string; handedAt: string; jobId: string } & { handed: true } | { handed: false; reason: "draft" | "fork_head" | "gone" | "no_open_pull_request" | "not_open" }',
+      '{ commitSha: string; handedAt: string; jobId: string } & { handed: true } | { handed: false; reason: "draft" | "fork_head" | "gone" | "head_moved" | "no_open_pull_request" | "not_open" }',
   },
   'index-handoff-v1': {
     file: 'lib/jobs/indexHandoffSteps.ts',
@@ -1258,6 +1259,13 @@ export const RETIRED_STEP_IDS: Record<string, RetiredStepId> = {
     supersededBy: 'pr-handoff-v2',
     reason:
       'MOTIR-13712 added `handed`, so the step can record that the code graph will not index the branch. A memo written before it has no such field and would read as not handed. Handing the same head off again is safe: it is the same commit, and motir-codegraph supersedes a queued duplicate of a ref.',
+  },
+  'pr-handoff-v2': {
+    shape:
+      '{ commitSha: string; handedAt: string; jobId: string } & { handed: true } | { handed: false; reason: "draft" | "fork_head" | "gone" | "no_open_pull_request" | "not_open" }',
+    supersededBy: 'pr-handoff-v3',
+    reason:
+      'MOTIR-13766 added the reason `head_moved`: a head that moved since the live read is not handed off. Re-executing the step is safe: it reads the pull request again first, so it hands off the same commit or nothing, and motir-codegraph supersedes a queued duplicate of a ref.',
   },
   'pr-head-diff-v1': {
     shape:
