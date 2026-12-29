@@ -2604,7 +2604,7 @@ describe('Fixing — a head the host confirmed decided answers its own verdict (
         ['Lint', 'success'],
         ['Vitest', 'pending'],
       ]),
-    ).toEqual({ created: 1, settled: 0, decided: false });
+    ).toEqual({ created: 1, settled: 0, identified: 0, decided: false });
     expect(await marker(pr.id)).toBeNull();
 
     expect(await recompute(fx, card.id)).toEqual({

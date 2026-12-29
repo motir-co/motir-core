@@ -58,12 +58,31 @@
 // it is the suite's own conclusion — and it still goes with its suite when that
 // suite is replaced by a real re-run. A GitLab pipeline row is deliberately NOT
 // one: GitLab has one pipeline per commit per project, so its shared `pipeline`
-// name IS the re-run evidence there. The residue widens by exactly one shape,
-// stated: a suite whose only recorded row is its roll-up (no check of its own
-// ever arrived) is no longer retired by a newer suite of the same App — it
-// cannot be told apart from a different workflow, and "keep its vote" is the
-// failure that can be seen, where "discard a workflow" was the one that could
-// not.
+// name IS the re-run evidence there. That left one shape unresolved: a suite whose
+// only recorded row is its roll-up shares no name with anything, so no newer suite
+// retires it. The next section settles that shape for a CANCELLED run.
+//
+// ── A RUN CANCELLED BEFORE ITS FIRST CHECK REPORTED NOTHING (MOTIR-13770) ───
+// `cancel-in-progress` can cancel a run before GitHub has created a single job. Its
+// suite then completes `cancelled` with NO check run, and its only row is the
+// roll-up. `cancelled` normalizes to `failure`, so motir-gateway#245 @ `f32221f0`
+// read "Checks failing" for good while GitHub showed every check green: the "PR
+// title" workflow ran twice, and suite 142307495230 was cancelled in favour of 142307500695.
+//
+// Nothing failed in such a run, and nothing passed either. So it is not a failure,
+// and it is not ignored:
+//
+//  - when a LATER suite at the commit is the SAME WORKFLOW, that run replaced it and
+//    it is retired (`replacedCancelledRuns`). The later run's own rows decide;
+//  - otherwise it HOLDS the verdict (`heldCancelledRuns`): the folds read it as
+//    undecided, never as failing and never as passing, and the feedback comment
+//    names it.
+//
+// "The same workflow" is the host's workflow id, which no webhook carries and which is
+// read from the host only at a commit that holds such a run (`readCommitWorkflowRuns`).
+// An unknown id is not evidence, so the run holds. Both halves apply ONLY to a roll-up
+// with no check row in its suite: a cancelled run that did report a check is judged by
+// the rules above and below, exactly as before.
 //
 // ── WHICH RUN IS "LATER" IS THE PROVIDER'S ORDER, NOT OUR DELIVERY ORDER ────
 // Deliberately NOT the row's `createdAt`. That timestamp records when a webhook
@@ -151,7 +170,39 @@ export interface SuiteScopedCheckRow {
    *  one workflow. Omitted = a check, which is what every pre-column row and
    *  every caller-built row is. */
   suiteAggregate?: boolean;
+  /** The roll-up's workflow run was CANCELLED (MOTIR-13770); `conclusion` is `failure`
+   *  beside it. Omitted = not known to be cancelled, which reads as a plain failure. */
+  suiteCancelled?: boolean;
+  /** The host's id for the workflow the row's run belongs to. Omitted / null = unknown. */
+  workflowId?: string | null;
 }
+
+/**
+ * The CANCELLED runs among one commit's rows that reported no check at all — their
+ * roll-up rows (MOTIR-13770). Any check row in the suite, whatever it says, means the
+ * run did report, and it is not one of these.
+ */
+export function cancelledRunsWithoutChecks<T extends SuiteScopedCheckRow>(rows: readonly T[]): T[] {
+  const cancelled = rows.filter(
+    (row) =>
+      row.suiteAggregate === true &&
+      row.suiteCancelled === true &&
+      row.conclusion === 'failure' &&
+      row.checkSuiteId !== '',
+  );
+  if (cancelled.length === 0) return cancelled;
+  const reported = new Set(
+    rows.filter((row) => row.suiteAggregate !== true).map((row) => row.checkSuiteId),
+  );
+  return cancelled.filter((row) => !reported.has(row.checkSuiteId));
+}
+
+/**
+ * The runs that HOLD a commit's verdict: cancelled before their first check, and not
+ * replaced by a later run of the same workflow. Pass the LIVE rows (`liveCheckRows`),
+ * which have the replaced ones taken out already.
+ */
+export const heldCancelledRuns = cancelledRunsWithoutChecks;
 
 /**
  * The rows at ONE commit that still get a vote — every row whose run has not
@@ -187,7 +238,7 @@ function liveSuites<T extends SuiteScopedCheckRow>(rows: T[]): T[] {
   if (names.size === 1) return rows;
 
   const ordered = [...names.keys()].sort(compareSuiteIds);
-  const superseded = new Set<string>();
+  const superseded = replacedCancelledRuns(rows, ordered);
   for (let i = 0; i < ordered.length; i++) {
     const id = ordered[i]!;
     const mine = names.get(id)!;
@@ -201,6 +252,35 @@ function liveSuites<T extends SuiteScopedCheckRow>(rows: T[]): T[] {
   if (superseded.size === 0) return rows;
 
   return rows.filter((row) => !superseded.has(row.checkSuiteId));
+}
+
+/**
+ * The suites of runs cancelled before their first check that a LATER run of the same
+ * workflow replaced (MOTIR-13770). `ordered` is every suite at the commit, oldest first.
+ * The later run need not have finished, or have gone green: it is the workflow's
+ * current run, so its own rows are the ones that decide.
+ */
+function replacedCancelledRuns(
+  rows: readonly SuiteScopedCheckRow[],
+  ordered: readonly string[],
+): Set<string> {
+  const replaced = new Set<string>();
+  const cancelled = cancelledRunsWithoutChecks(rows);
+  if (cancelled.length === 0) return replaced;
+
+  const newestOfWorkflow = new Map<string, number>();
+  for (const row of rows) {
+    if (row.workflowId == null) continue;
+    const at = ordered.indexOf(row.checkSuiteId);
+    if (at > (newestOfWorkflow.get(row.workflowId) ?? -1)) newestOfWorkflow.set(row.workflowId, at);
+  }
+  for (const row of cancelled) {
+    if (row.workflowId == null) continue;
+    if (newestOfWorkflow.get(row.workflowId)! > ordered.indexOf(row.checkSuiteId)) {
+      replaced.add(row.checkSuiteId);
+    }
+  }
+  return replaced;
 }
 
 /**

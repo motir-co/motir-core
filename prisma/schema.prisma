@@ -9744,6 +9744,18 @@ model GithubCheckRun {
   /// `liveCheckRows` leaves these rows out of its shared-name test. A GitLab
   /// pipeline row is NOT one — its `pipeline` name is the supersession key there.
   suiteAggregate Boolean   @default(false) @map("suite_aggregate")
+  /// TRUE on a roll-up whose workflow run was CANCELLED (MOTIR-13770). `conclusion`
+  /// stays "failure" for it, so a reader that does not know this column keeps the
+  /// strict answer. When the run also reported NO check of its own, nothing failed:
+  /// the run reported nothing, and it holds the verdict rather than failing it.
+  suiteCancelled Boolean   @default(false) @map("suite_cancelled")
+  /// WHICH WORKFLOW the row's run belongs to: the host's id and name for it, and the
+  /// run's own page (MOTIR-13770). A webhook names none of them, so they are filled in
+  /// from the host only at a commit that holds a run cancelled before its first check.
+  /// Null = not asked, or the host refused the read.
+  workflowId     String?   @map("workflow_id")
+  workflowName   String?   @map("workflow_name")
+  workflowRunUrl String?   @map("workflow_run_url")
   /// Normalized `CiConclusion`: "success" | "failure" | "pending" | "neutral".
   conclusion     String
   /// WHEN, by the provider's clock, the check reached `conclusion` (MOTIR-10456):
