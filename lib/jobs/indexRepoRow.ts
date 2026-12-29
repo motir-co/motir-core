@@ -1,5 +1,6 @@
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { jobRunRepository } from '@/lib/repositories/jobRunRepository';
+import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { withSystemContext } from '@/lib/workspaces/context';
 import type { JobContext } from './defineJob';
 
@@ -20,21 +21,23 @@ export type IndexFleetJobId = 'system.code-graph-index' | 'system.code-graph-ref
  * ⚠️ NEVER THROWS. It runs under `withSystemContext` for the reason every other
  * job-runtime read here does — no workspace is bound — and swallows its own
  * failure, because an index that ran is a fact and this is a note about it.
+ *
+ * ⚠️ A RUN WHOSE WORKSPACE IS GONE CLAIMS NOTHING (Bug MOTIR-13772). Its ledger and
+ * queue rows went with the workspace, so the claim would name a run nobody can find
+ * and the retry sweep would never select the repository again. The repository is
+ * locked first, which is what the workspace delete also does.
  */
 export async function claimIndexingRepo(
   ctx: JobContext,
   repoRef: string,
-  organizationId: string,
+  tenant: { organizationId: string; workspaceId: string },
   ledger: { functionId: IndexFleetJobId; eventId: string },
 ): Promise<string | null> {
   try {
     return await withSystemContext(async (tx) => {
-      const [owner, name] = repoRef.split('/');
-      if (!owner || !name) return null;
-      const repo = await tx.githubRepo.findFirst({
-        where: { owner, name, organizationId },
-        select: { defaultBranchHeadSha: true },
-      });
+      const { organizationId, workspaceId } = tenant;
+      const head = await githubRepoRepository.lockForIndexClaim(repoRef, organizationId, tx);
+      if ((await workspaceRepository.findOrganizationId(workspaceId, tx)) === null) return null;
       // ⚠️ THE CLAIM NAMES THE LEDGER ROW, NOT THE QUEUE ROW (Bug MOTIR-9454).
       // Every reader joins `indexing_run_id` to `job_run` ids — the running set
       // says `indexing`, the terminal set says `failed`. `ctx.runId` is the
@@ -55,7 +58,7 @@ export async function claimIndexingRepo(
         ledgerRunId ?? ctx.runId,
         tx,
       );
-      return repo?.defaultBranchHeadSha ?? null;
+      return head;
     });
   } catch (err) {
     console.error('[index-fleet] could not claim the indexing repo', repoRef, err);
