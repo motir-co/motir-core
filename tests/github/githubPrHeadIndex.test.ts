@@ -300,7 +300,8 @@ describe('a delivery POSTed to the webhook route hands the LIVE head off', () =>
     const w = await seeded(`prl-route-${action}`);
     await adminDb.githubRepo.updateMany({
       where: { owner: 'moooon', name: 'motir-core' },
-      data: { indexedHeadSha: null },
+      // The live head is already the stamped one: a refresh, with no listing asked.
+      data: { indexedHeadSha: HANDOFF_HEAD },
     });
 
     const captured = captureJobEvents();
@@ -333,7 +334,7 @@ describe('a delivery POSTed to the webhook route hands the LIVE head off', () =>
     expect(listing).not.toHaveBeenCalled();
     expect(handoffWorld.handoffs).toHaveLength(1);
     expect(handoffWorld.handoffs[0]).toMatchObject({
-      kind: 'first_index',
+      kind: 'refresh',
       isDefaultBranch: false,
       ref: 'feature-x',
       commitSha: HANDOFF_HEAD,

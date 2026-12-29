@@ -1,4 +1,10 @@
-import { Prisma, type WorkItemLink, type WorkItemLinkKind } from '@/generated/prisma/client';
+import {
+  Prisma,
+  type Executor,
+  type WorkItemLink,
+  type WorkItemLinkKind,
+  type WorkItemType,
+} from '@/generated/prisma/client';
 import { sqlStateOf } from '@/lib/prisma/sqlstate';
 import { dbRead } from '@/lib/db';
 import {
@@ -571,6 +577,8 @@ export const workItemLinkRepository = {
       blockerKey: string;
       blockerTitle: string;
       blockerStatus: string;
+      blockerType: WorkItemType | null;
+      blockerExecutor: Executor | null;
       blockerSprintId: string | null;
       blockerProjectId: string;
       /** The blocker's kind — the far end the `crossLevelEdges` verdict reads (MOTIR-6509). */
@@ -595,6 +603,8 @@ export const workItemLinkRepository = {
             identifier: true,
             title: true,
             status: true,
+            type: true,
+            executor: true,
             sprintId: true,
             projectId: true,
             kind: true,
@@ -611,6 +621,8 @@ export const workItemLinkRepository = {
       blockerKey: r.toItem.identifier,
       blockerTitle: r.toItem.title,
       blockerStatus: r.toItem.status,
+      blockerType: r.toItem.type,
+      blockerExecutor: r.toItem.executor,
       blockerSprintId: r.toItem.sprintId,
       blockerProjectId: r.toItem.projectId,
     }));
@@ -672,7 +684,7 @@ export const workItemLinkRepository = {
    * for a set of items, the `is_blocked_by` edges that point AT them — i.e. what
    * each item BLOCKS. Same shape, mirrored: keyed by `toId` (the item in the
    * page, the blocker end) and carrying the BLOCKED item's `id` / `identifier` /
-   * `title` / `status` / `sprintId` / `projectId`.
+   * `title` / `status` / `type` / `executor` / `sprintId` / `projectId`.
    *
    * Together the two reads are the whole per-row dependency projection the MCP
    * list tools attach (`list_ready` / `search_work_items`): TWO queries for a
@@ -696,6 +708,8 @@ export const workItemLinkRepository = {
       blockedKey: string;
       blockedTitle: string;
       blockedStatus: string;
+      blockedType: WorkItemType | null;
+      blockedExecutor: Executor | null;
       blockedSprintId: string | null;
       blockedProjectId: string;
     }>
@@ -716,6 +730,8 @@ export const workItemLinkRepository = {
             identifier: true,
             title: true,
             status: true,
+            type: true,
+            executor: true,
             sprintId: true,
             projectId: true,
           },
@@ -728,6 +744,8 @@ export const workItemLinkRepository = {
       blockedKey: r.fromItem.identifier,
       blockedTitle: r.fromItem.title,
       blockedStatus: r.fromItem.status,
+      blockedType: r.fromItem.type,
+      blockedExecutor: r.fromItem.executor,
       blockedSprintId: r.fromItem.sprintId,
       blockedProjectId: r.fromItem.projectId,
     }));

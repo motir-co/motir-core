@@ -293,6 +293,50 @@ describe('a hosted run credential reaches its run’s legs and scope, and nothin
     );
   });
 
+  // The other half of that hold (MOTIR-13711): the verdicts call a decision
+  // `not_a_design_card`, and the scope card's child rows say what it is.
+  it('reads a refused blocker’s type, executor and status off the scope card’s child rows', async () => {
+    const { ctx } = caller.fixture;
+    const decision = await seedItem(caller, 'task', 'a decision elsewhere', otherParent.id);
+    await workItemsService.updateWorkItem(
+      decision.id,
+      { type: 'decision', executor: 'coding_agent' },
+      ctx,
+    );
+    await setStatus(decision.id, 'cancelled');
+    await workItemsService.linkWorkItems(
+      { fromId: legA.id, toId: decision.id, kind: 'is_blocked_by' },
+      ctx,
+    );
+    const read = (key: string) =>
+      call(
+        () => import('@/app/api/v1/work-items/[key]/route'),
+        'GET',
+        `/work-items/${key}`,
+        { key },
+        run,
+      );
+
+    const refused = await read(decision.key);
+    expect(refused.status).toBe(403);
+    expect(await codeOf(refused)).toBe(OUT_OF_SCOPE);
+
+    const scope = await read(parent.key);
+    expect(scope.status).toBe(200);
+    const { children } = (await scope.json()) as {
+      children: { key: string; dependencies: { blockedBy: unknown[] } }[];
+    };
+    expect(children.find((c) => c.key === legA.key)?.dependencies.blockedBy).toEqual([
+      {
+        key: decision.key,
+        title: 'a decision elsewhere',
+        status: 'cancelled',
+        type: 'decision',
+        executor: 'coding_agent',
+      },
+    ]);
+  });
+
   it('reads the run’s SCOPE card (the parent it closes out) but no other container', async () => {
     const detail = () => import('@/app/api/v1/work-items/[key]/route');
     const own = await call(detail, 'GET', `/work-items/${parent.key}`, { key: parent.key }, run);

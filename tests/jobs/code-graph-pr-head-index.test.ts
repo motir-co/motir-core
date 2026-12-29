@@ -133,9 +133,9 @@ describe('prHeadComparisonFor — a push only when both listings can be vouched 
 
   const clean = ok([]);
   it.each([
-    ['no_stamped_head', null, HANDOFF_HEAD, clean, clean],
     ['head_unchanged', HANDOFF_HEAD, HANDOFF_HEAD, clean, clean],
     ['sha_not_hex', 'abc123', HANDOFF_HEAD, clean, clean],
+    ['sha_not_hex', '', HANDOFF_HEAD, clean, clean],
     ['sha_not_hex', HANDOFF_OLDER.toUpperCase(), HANDOFF_HEAD, clean, clean],
     ['sha_not_hex', HANDOFF_OLDER, 'feature-x', clean, clean],
     ['no_such_ref', HANDOFF_OLDER, HANDOFF_HEAD, failure('no_such_ref'), clean],
@@ -148,10 +148,21 @@ describe('prHeadComparisonFor — a push only when both listings can be vouched 
     ['comparison_threw', HANDOFF_OLDER, HANDOFF_HEAD, { threw: true as const }, clean],
     ['comparison_threw', HANDOFF_OLDER, HANDOFF_HEAD, clean, { threw: true as const }],
     ['comparison_threw', HANDOFF_OLDER, HANDOFF_HEAD, null, null],
-  ])('falls back to a first index: %s', (fallback, stamped, head, forward, backward) => {
+  ])('falls back to a refresh of the branch: %s', (fallback, stamped, head, forward, backward) => {
     expect(prHeadComparisonFor(stamped, head, forward, backward)).toEqual({
-      kind: 'first_index',
+      kind: 'refresh',
       fallback,
+    });
+  });
+
+  it.each([
+    ['clean listings', clean, clean],
+    ['no listing', null, null],
+    ['a failed listing', failure('revoked'), clean],
+  ])('defers with no stamped head, whatever the listings: %s', (_name, forward, backward) => {
+    expect(prHeadComparisonFor(null, HANDOFF_HEAD, forward, backward)).toEqual({
+      kind: 'defer',
+      fallback: 'no_stamped_head',
     });
   });
 });
@@ -283,7 +294,7 @@ describe('an open same-repository pull request hands off its live head', () => {
         'resolve-target-v1',
         'pr-gates-v2',
         'pr-head-v2',
-        'pr-head-diff-v1',
+        'pr-head-diff-v2',
         'pr-handoff-v1',
       ]),
     );
@@ -352,11 +363,11 @@ describe('an open same-repository pull request hands off its live head', () => {
   });
 });
 
-describe('a first index, still isDefaultBranch: false, logged once without the URL', () => {
-  const firstIndexOnly = (reason: string) => {
+describe('a refresh of the branch (MOTIR-13710: never a first index), still isDefaultBranch: false, logged once without the URL', () => {
+  const refreshOnly = (reason: string) => {
     expect(handoffWorld.handoffs).toHaveLength(1);
     expect(handoffWorld.handoffs[0]).toMatchObject({
-      kind: 'first_index',
+      kind: 'refresh',
       isDefaultBranch: false,
       ref: 'feature-x',
       commitSha: HANDOFF_HEAD,
@@ -369,14 +380,13 @@ describe('a first index, still isDefaultBranch: false, logged once without the U
   };
 
   it.each([
-    ['no_stamped_head', null],
     ['head_unchanged', HANDOFF_HEAD],
     ['sha_not_hex', 'deadbeef'],
   ])('%s: never asks the host for a listing', async (reason, stamped) => {
     const listing = vi.spyOn(githubProvider, 'listChangedFiles');
     const { run } = await runPrHead(`prh-${reason}`, { indexedHeadSha: stamped });
-    expect(run.result).toMatchObject({ handed: true, kind: 'first_index' });
-    firstIndexOnly(reason);
+    expect(run.result).toMatchObject({ handed: true, kind: 'refresh' });
+    refreshOnly(reason);
     expect(listing).not.toHaveBeenCalled();
     await expectNoSourceUrl(run);
   });
@@ -392,27 +402,20 @@ describe('a first index, still isDefaultBranch: false, logged once without the U
     });
     const { run } = await runPrHead(`prh-${reason}`);
     expect(run.error).toBeUndefined();
-    firstIndexOnly(reason);
+    refreshOnly(reason);
   });
 
-  it('a row read that throws is a first index too', async () => {
+  it('a row read that throws fails the pass for the retry, handing off nothing', async () => {
     const seeded = await seed('prh-row-threw');
-    const real = githubRepoRepository.findConnectedByOrganizationAndName.bind(githubRepoRepository);
-    let calls = 0;
-    vi.spyOn(githubRepoRepository, 'findConnectedByOrganizationAndName').mockImplementation(
-      async (...args) => {
-        calls += 1;
-        // The comparison's read is the only one: the gates read no row since
-        // MOTIR-12509 removed the size refusal.
-        if (calls === 1) throw new Error('db gone');
-        return real(...args);
-      },
+    vi.spyOn(githubRepoRepository, 'findConnectedByOrganizationAndName').mockRejectedValue(
+      new Error('db gone'),
     );
     const run = await new JobTestEngine({ function: codeGraphPrHeadIndex }).execute({
       events: [prHeadEvent(seeded)],
     });
-    expect(run.error).toBeUndefined();
-    firstIndexOnly('comparison_threw');
+    expect(run.error?.message).toContain('db gone');
+    expect(handoffWorld.handoffs).toEqual([]);
+    expect(handoffWorld.pullRequestReads).toEqual([]);
   });
 });
 
@@ -465,9 +468,9 @@ describe('hands off nothing', () => {
     // legacy pause the clearing migration has not reached yet hands off anyway.
     const { run, before } = await runPrHead('prh-legacy-size', {
       indexPausedReason: 'paused_index_repository_too_large',
-      indexedHeadSha: null,
+      indexedHeadSha: HANDOFF_HEAD,
     });
-    expect(run.result).toMatchObject({ handed: true, kind: 'first_index' });
+    expect(run.result).toMatchObject({ handed: true, kind: 'refresh' });
     expect(handoffWorld.handoffs).toHaveLength(1);
     expect(await rowState()).toEqual(before);
   });
@@ -482,33 +485,34 @@ describe('hands off nothing', () => {
   });
 });
 
-describe('the deferring arms re-ask inside their steps', () => {
-  function manualCtx(event: ReturnType<typeof prHeadEvent>) {
-    const memo = new Map<string, unknown>();
-    const ctx = {
-      event,
-      step: {
-        run: async (id: string, fn: () => unknown) => {
-          if (memo.has(id)) return memo.get(id);
-          const value = JSON.parse(JSON.stringify(await fn())) as unknown;
-          memo.set(id, value);
-          return value;
-        },
-        sleep: async () => undefined,
+/** Passes of ONE run over one memo store, a defer answered as `'deferred'`. */
+function manualCtx(event: ReturnType<typeof prHeadEvent>) {
+  const memo = new Map<string, unknown>();
+  const ctx = {
+    event,
+    step: {
+      run: async (id: string, fn: () => unknown) => {
+        if (memo.has(id)) return memo.get(id);
+        const value = JSON.parse(JSON.stringify(await fn())) as unknown;
+        memo.set(id, value);
+        return value;
       },
-      runId: 'run-pr-head-manual',
-      attempt: 0,
-    } as unknown as JobContext;
-    return async () => {
-      try {
-        return await codeGraphPrHeadIndex.handler(ctx, jobServices);
-      } catch (err) {
-        if (isJobRunDefer(err)) return 'deferred';
-        throw err;
-      }
-    };
-  }
+      sleep: async () => undefined,
+    },
+    runId: 'run-pr-head-manual',
+    attempt: 0,
+  } as unknown as JobContext;
+  return async () => {
+    try {
+      return await codeGraphPrHeadIndex.handler(ctx, jobServices);
+    } catch (err) {
+      if (isJobRunDefer(err)) return 'deferred' as const;
+      throw err;
+    }
+  };
+}
 
+describe('the deferring arms re-ask inside their steps', () => {
   it('a 429 defers, then the next pass hands off once with the same comparison', async () => {
     const listing = listings({
       [`${HANDOFF_OLDER}...${HANDOFF_HEAD}`]: ok([]),
@@ -538,5 +542,109 @@ describe('the deferring arms re-ask inside their steps', () => {
     plan.mockResolvedValue(true);
     expect(await pass()).toMatchObject({ handed: true });
     expect(plan).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a repository whose default branch is not indexed yet waits for it (MOTIR-13710)', () => {
+  const START = new Date('2026-12-29T00:00:00.000Z');
+  const HOUR = 60 * 60_000;
+  const CURRENT = 'abcd'.padEnd(40, '9');
+
+  /** Freezes `Date` only: Postgres and the engine keep their real timers. */
+  const at = (ms: number) => vi.setSystemTime(new Date(START.getTime() + ms));
+  const stamp = (sha: string | null) =>
+    adminDb.githubRepo.updateMany({
+      where: { owner: REPO.owner, name: REPO.name },
+      data: { indexedHeadSha: sha },
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: START });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function waiting(slug: string) {
+    const seeded = await seed(slug, { indexedHeadSha: null });
+    return manualCtx(prHeadEvent(seeded));
+  }
+
+  it('defers without reading the pull request, then pushes the head as it is once stamped', async () => {
+    const pass = await waiting('prh-wait');
+    expect(await pass()).toBe('deferred');
+    at(HOUR);
+    expect(await pass()).toBe('deferred');
+    expect(handoffWorld.pullRequestReads).toEqual([]);
+    expect(handoffWorld.handoffs).toEqual([]);
+
+    // The branch moved during the wait: the head handed off is the one it has now.
+    handoffWorld.pullRequest = livePullRequest({ headSha: CURRENT });
+    listings({
+      [`${HANDOFF_OLDER}...${CURRENT}`]: ok([{ path: 'a.ts' }]),
+      [`${CURRENT}...${HANDOFF_OLDER}`]: ok([]),
+    });
+    await stamp(HANDOFF_OLDER);
+    at(2 * HOUR);
+    expect(await pass()).toMatchObject({ handed: true, kind: 'push', commitSha: CURRENT });
+    expect(handoffWorld.handoffs).toHaveLength(1);
+    expect(handoffWorld.handoffs[0]).toMatchObject({
+      kind: 'push',
+      previousCommitSha: HANDOFF_OLDER,
+      isDefaultBranch: false,
+    });
+  });
+
+  it('waits longer each time, from 30 seconds to 30 minutes', async () => {
+    const seeded = await seed('prh-wait-backoff', { indexedHeadSha: null });
+    const memo = new Map<string, unknown>();
+    const ctx = {
+      event: prHeadEvent(seeded),
+      step: {
+        run: async (id: string, fn: () => unknown) => {
+          if (!memo.has(id)) memo.set(id, await fn());
+          return memo.get(id);
+        },
+      },
+    } as unknown as JobContext;
+    const waits: number[] = [];
+    for (const elapsed of [0, 5 * 60_000, 3 * HOUR]) {
+      at(elapsed);
+      try {
+        await codeGraphPrHeadIndex.handler(ctx, jobServices);
+      } catch (err) {
+        if (!isJobRunDefer(err)) throw err;
+        waits.push(err.resumeAt.getTime() - Date.now());
+      }
+    }
+    expect(waits).toEqual([30_000, 5 * 60_000, 30 * 60_000]);
+  });
+
+  it('a pull request closed during the wait hands off nothing', async () => {
+    const pass = await waiting('prh-wait-closed');
+    expect(await pass()).toBe('deferred');
+    handoffWorld.pullRequest = livePullRequest({ state: 'closed' });
+    await stamp(HANDOFF_OLDER);
+    expect(await pass()).toEqual({ handed: false, reason: 'not_open' });
+    expect(handoffWorld.handoffs).toEqual([]);
+  });
+
+  it('an allowance stop during the wait ends the run with its reason', async () => {
+    const pass = await waiting('prh-wait-stop');
+    expect(await pass()).toBe('deferred');
+    handoffWorld.allowanceOutcome = 'hard_stop_allowance_exhausted';
+    expect(await pass()).toEqual({ handed: false, reason: 'paused_index_allowance_exhausted' });
+  });
+
+  it('gives up after 24 hours, logged once, handing off nothing', async () => {
+    const pass = await waiting('prh-wait-deadline');
+    expect(await pass()).toBe('deferred');
+    at(24 * HOUR - 1);
+    expect(await pass()).toBe('deferred');
+    at(24 * HOUR);
+    expect(await pass()).toEqual({ handed: false, reason: 'default_branch_not_indexed' });
+    expect(consoleLines.filter((l) => l.includes('not indexed within 24 hours'))).toHaveLength(1);
+    expect(handoffWorld.handoffs).toEqual([]);
+    expect(handoffWorld.pullRequestReads).toEqual([]);
   });
 });

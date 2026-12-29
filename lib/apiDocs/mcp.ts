@@ -524,7 +524,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // Re-pinned for Bug MOTIR-12147, summary UNCHANGED: the description adds the
     // `REVIEW_NOT_YET_ASKED` refusal, which stores nothing and says nothing new about what
     // the tool does when it accepts a verdict.
-    descriptionFingerprint: 'bbc74dfdb50b',
+    // Re-pinned for Bug MOTIR-13713, summary UNCHANGED: a late refusal is now described as
+    // naming the card's current version, which is about a refusal, not what the tool does.
+    descriptionFingerprint: 'be882f7faa59',
   },
   dismiss_review: {
     // MOTIR-11092 (`approval-gates.md` §12.15) — the counterpart of `submit_review_verdict`.
@@ -590,7 +592,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // Re-pinned for MOTIR-11340, summary UNCHANGED: with `planId` a COMMITTED key now
     // answers the full read with `item` as the plan leaves it plus `planProposal` — the
     // same question ("one item in full"), over the plan's tree.
-    descriptionFingerprint: '94a660a6f0ec',
+    // Re-pinned for MOTIR-13711, summary UNCHANGED: each `dependencies` entry also
+    // carries the far end's `type` and `executor` — row fields, not a new question.
+    descriptionFingerprint: '56c7429d4bed',
   },
   get_design: {
     // Story MOTIR-5553 · MOTIR-5561.
@@ -621,7 +625,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
   list_ready: {
     summary:
       'One ready LANE of a project, paginated — leaves (default, never a bug, each naming its container), runnable containers, or bugs — in the order the Ready view shows.',
-    descriptionFingerprint: '4a08d5afd615',
+    // Re-pinned for MOTIR-13711, summary UNCHANGED: each `dependencies` entry also
+    // carries the far end's `type` and `executor` — row fields, not a new question.
+    descriptionFingerprint: '213e92f8b7a8',
   },
   next_ready: {
     summary:
@@ -641,7 +647,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // mark + note — row fields, not a new way to search; the summary names none.
     summary:
       "Search a project's items with the same filter grammar the advanced filter builder writes.",
-    descriptionFingerprint: '9ca981741d3b',
+    // Re-pinned for MOTIR-13711, summary UNCHANGED: each `dependencies` entry also
+    // carries the far end's `type` and `executor` — row fields, not a new question.
+    descriptionFingerprint: '86c016c05b27',
   },
   whoami: {
     summary:
