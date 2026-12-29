@@ -10,7 +10,9 @@ import { isGenerationStage } from '@/lib/hosting/generationStageEvents';
 import { toBuildRecordDTO } from '@/lib/mappers/buildRecordMappers';
 import { buildRecordRepository } from '@/lib/repositories/buildRecordRepository';
 import { directDeployRepository } from '@/lib/repositories/directDeployRepository';
+import { directRunCreditRepository } from '@/lib/repositories/directRunCreditRepository';
 import { generationJobRepository } from '@/lib/repositories/generationJobRepository';
+import { userRepository } from '@/lib/repositories/userRepository';
 import type { BuildRecordScope } from '@/lib/services/buildRecordService';
 import { directChangeService } from '@/lib/services/directChangeService';
 import {
@@ -92,8 +94,21 @@ function stagesReached(
   job: GenerationJob,
   events: GenerationStageEventDto[],
 ): GenerationStageEventDto[] {
-  const endedShort = job.status === 'failed' || job.status === 'stopped_for_no_credit';
+  const endedShort =
+    job.status === 'failed' || job.status === 'stopped_for_no_credit' || job.status === 'stopped';
   return endedShort ? events.filter((event) => event.stage !== 'finishing') : events;
+}
+
+/** What the run spent and who stopped it, by one rule for a first build and a change. */
+async function runFacts(
+  job: GenerationJob,
+  tx: Prisma.TransactionClient,
+): Promise<Pick<GenerationJobProgressDto, 'creditsSpent' | 'stoppedByName'>> {
+  const credit = await directRunCreditRepository.findByGenerationJobId(job.id, tx);
+  // A stop can be asked for and the job still end another way, so the state decides.
+  const stoppedBy = job.status === 'stopped' ? job.stopRequestedByUserId : null;
+  const [person] = stoppedBy ? await userRepository.findByIds([stoppedBy], tx) : [];
+  return { creditsSpent: credit?.creditsSpent ?? null, stoppedByName: person?.name ?? null };
 }
 
 /** The first build's reading of a job the caller's project owns. */
@@ -114,6 +129,7 @@ async function buildProgressReading(
     // This read is the first build's: a change stage is not one of its five rows.
     currentStage: lastEvent && isGenerationStage(lastEvent.stage) ? lastEvent.stage : null,
     state: deriveState(job, lastEvent, Date.now()),
+    ...(await runFacts(job, tx)),
     buildRecordId: record?.id ?? null,
   };
 }
@@ -140,7 +156,7 @@ async function appTakenDown(projectId: string, tx: Prisma.TransactionClient): Pr
 /**
  * The reading of a change-mode job the caller's project owns. The deploy record is the
  * one of the change's own commit, never the project's newest; the credits figure is the
- * one the job's own change record holds. Nothing is computed and no gateway is called.
+ * run's own credit record's. Nothing is computed and no gateway is called.
  */
 async function changeRunReading(
   job: GenerationJob,
@@ -154,11 +170,6 @@ async function changeRunReading(
     job.status === 'succeeded' && job.commitSha
       ? await directDeployRepository.findByCommit(job.projectRepositoryId, job.commitSha, tx)
       : null;
-  const change = await directChangeService.readChangeForJob(
-    job.id,
-    { workspaceId: scope.workspaceId },
-    tx,
-  );
   const canDeploy = await projectAccessService.canActorDeployApp(scope.workspaceId, scope, tx);
   const deployState = deploy?.state ?? null;
   // The record is read only where there is something failed to retry.
@@ -189,7 +200,7 @@ async function changeRunReading(
     deploy: deploy
       ? { id: deploy.id, state: deploy.state, failureReason: deploy.failureCode }
       : null,
-    creditsSpent: change?.creditsSpent ?? null,
+    ...(await runFacts(job, tx)),
     canRetryDeploy: canRetry && deployState === 'failed',
     canRetryChange: canRetry && job.status === 'failed',
   };

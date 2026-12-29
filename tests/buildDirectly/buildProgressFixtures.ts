@@ -46,6 +46,8 @@ export async function seedJob(
     /** A change-mode job when `change`; a first-build job when left out. */
     mode?: GenerationJobMode;
     commitSha?: string | null;
+    stopRequestedByUserId?: string | null;
+    stopRequestedAt?: Date | null;
   } = {},
 ): Promise<string> {
   const { repositoryId, ...data } = input;
@@ -76,6 +78,26 @@ export async function seedEvents(
       text: stageEventText(stage),
       ...(createdAt ? { createdAt } : {}),
     })),
+  });
+}
+
+/** The run's own credit record, live, as the job's boot opens it. */
+export async function seedRunCredit(
+  o: BuildOwner,
+  jobId: string,
+  creditsSpent: number,
+): Promise<void> {
+  await adminDb.directRunCredit.create({
+    data: {
+      workspaceId: o.workspaceId,
+      buildRecordId: await seedBuild(o),
+      runKind: 'change',
+      generationJobId: jobId,
+      hostingUseCase: 'mvp',
+      segment: 'free',
+      gatewayKeyRef: 1,
+      creditsSpent,
+    },
   });
 }
 
