@@ -1,5 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion } from '@/lib/approvalGates/deliverySetVersion';
 import { withoutAncestorDeliveries } from '@/lib/approvalGates/ownDeliveries';
 import { workItemDeliveryRepository } from '@/lib/repositories/workItemDeliveryRepository';
 
@@ -19,5 +19,5 @@ export async function ownDeliverySetVersion(
     await workItemDeliveryRepository.listByWorkItemWithChecks(item.id, tx),
     tx,
   );
-  return own.length === 0 ? null : deliverySetVersion(own.map((d) => deliveryMemberVersion(d)));
+  return own.length === 0 ? null : deliveriesVersion(own);
 }

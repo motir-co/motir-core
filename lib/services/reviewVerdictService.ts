@@ -9,7 +9,7 @@ import {
   ReviewVerdictRunTokenNotAllowedError,
   ReviewVerdictSecondError,
 } from '@/lib/agentReview/errors';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion } from '@/lib/approvalGates/deliverySetVersion';
 import { agentReviewStanding } from '@/lib/approvalGates/gateSet';
 import { withoutAncestorDeliveries } from '@/lib/approvalGates/ownDeliveries';
 import {
@@ -372,7 +372,7 @@ export const reviewVerdictService = {
           ctx.workspaceId,
           tx,
         );
-        const current = deliverySetVersion(deliveries.map((d) => deliveryMemberVersion(d)));
+        const current = deliveriesVersion(deliveries);
         if (current === null) throw new ReviewNothingToReviewError(item.identifier);
 
         const review = await approvalGateRepository.findLatestByWorkItem(

@@ -208,15 +208,13 @@ describe('resolveGateSet — MOTIR-5603: at most ONE merge gate, ever', () => {
 
   it('agrees with `deliverySetVersion`, which three other places already use', () => {
     const set = resolveGateSet(input({ members: GREEN_TWO }));
-    expect(set.awaited[0]?.subjectVersion).toBe(
-      deliverySetVersion(GREEN_TWO.map((m) => m.memberVersion)),
-    );
+    expect(set.awaited[0]?.subjectVersion).toBe(deliverySetVersion(GREEN_TWO));
   });
 });
 
 describe('resolveGateSet — MOTIR-5632: the same commits are never asked about twice', () => {
   it('stops asking once a decision answered THIS set', () => {
-    const version = deliverySetVersion(GREEN_ONE.map((m) => m.memberVersion));
+    const version = deliverySetVersion(GREEN_ONE);
     const set = resolveGateSet(
       input({ members: GREEN_ONE, latestMergeGate: decided(WORK_ITEM, version) }),
     );
@@ -224,7 +222,7 @@ describe('resolveGateSet — MOTIR-5632: the same commits are never asked about 
   });
 
   it('asks again once a push moved a head (MOTIR-5604)', () => {
-    const answered = deliverySetVersion(GREEN_ONE.map((m) => m.memberVersion));
+    const answered = deliverySetVersion(GREEN_ONE);
     const pushed = [member('moooon/motir-core#10@bbb2')];
     const set = resolveGateSet(
       input({ members: pushed, latestMergeGate: decided(WORK_ITEM, answered) }),
@@ -718,7 +716,7 @@ describe('resolveGateSet — the ACCEPTANCE question (MOTIR-5789; timing: MOTIR-
     });
 
     it('follows the settled rule, not the merge question’s: asked outside `in_review`, and over a stale merge refusal at the merged version', () => {
-      const version = deliverySetVersion(ALL_MERGED.map((m) => m.memberVersion));
+      const version = deliverySetVersion(ALL_MERGED);
       const set = resolveGateSet(
         input({
           currentReceipt: RECEIPT,
@@ -1026,7 +1024,7 @@ describe('resolveGateSet — MOTIR-6971: the merge question is asked ONLY at `in
       {
         kind: 'pull_request_approval',
         subjectId: WORK_ITEM,
-        subjectVersion: deliverySetVersion(['moooon/motir-core#10@aaa1', 'moooon/motir-ai#4@bbb2']),
+        subjectVersion: deliverySetVersion(GREEN_TWO),
       },
     ]);
   });
@@ -1114,7 +1112,7 @@ describe('resolveGateSet — a question a re-plan withdrew is not asked over the
     const same = resolveGateSet(
       input({
         members: GREEN_ONE,
-        latestMergeGate: replanned(WORK_ITEM, deliverySetVersion(['moooon/motir-core#10@aaa1'])),
+        latestMergeGate: replanned(WORK_ITEM, deliverySetVersion(GREEN_ONE)),
       }),
     );
     expect(same.awaited).toEqual([]);
@@ -1122,7 +1120,7 @@ describe('resolveGateSet — a question a re-plan withdrew is not asked over the
     const pushed = resolveGateSet(
       input({
         members: [member('moooon/motir-core#10@bbb9')],
-        latestMergeGate: replanned(WORK_ITEM, deliverySetVersion(['moooon/motir-core#10@aaa1'])),
+        latestMergeGate: replanned(WORK_ITEM, deliverySetVersion(GREEN_ONE)),
       }),
     );
     expect(pushed.awaited.map((g) => g.kind)).toEqual(['pull_request_approval']);
@@ -1168,7 +1166,7 @@ describe('resolveGateSet — MOTIR-13527: the set an abandoned member leaves beh
 
   it('the question names exactly what the press will merge — the abandoned member is in no version', () => {
     const [gate] = resolveGateSet(input({ members: [member(OPEN)] })).awaited;
-    expect(gate?.subjectVersion).toBe(deliverySetVersion([OPEN]));
+    expect(gate?.subjectVersion).toBe(deliverySetVersion([member(OPEN)]));
     expect(gate?.subjectVersion).not.toContain(REOPENED);
   });
 
@@ -1186,8 +1184,79 @@ describe('resolveGateSet — MOTIR-13527: the set an abandoned member leaves beh
       {
         kind: 'pull_request_approval',
         subjectId: WORK_ITEM,
-        subjectVersion: deliverySetVersion([OPEN, REOPENED]),
+        subjectVersion: deliverySetVersion([member(OPEN), member(REOPENED)]),
       },
     ]);
+  });
+});
+
+describe('resolveGateSet — a MERGED member with no known head (MOTIR-13697)', () => {
+  const OPEN = 'moooon/motir-ai#1426@e8af004';
+  const OTHER = 'moooon/motir-meta#980@e0269c8';
+  const mergedAt = (version: string | null): GateSetMember => ({
+    ...member(version, false),
+    merged: true,
+  });
+  const HEADLESS = mergedAt(null);
+
+  it('asks the merge question over the members that can be named, with the review agent off', () => {
+    const set = resolveGateSet(input({ members: [member(OPEN), HEADLESS, member(OTHER)] }));
+    expect(set.awaited).toEqual([
+      {
+        kind: 'pull_request_approval',
+        subjectId: WORK_ITEM,
+        subjectVersion: `${OPEN},${OTHER}`,
+      },
+    ]);
+  });
+
+  it('asks the review question over the same version with it on, and the merge question once it passed', () => {
+    const members = [member(OPEN), HEADLESS];
+    expect(resolveGateSet(input({ members, reviewAgentEnabled: true })).awaited).toEqual([
+      { kind: 'agent_review', subjectId: WORK_ITEM, subjectVersion: OPEN },
+    ]);
+    expect(
+      resolveGateSet(
+        input({
+          members,
+          reviewAgentEnabled: true,
+          latestAgentReviewGate: decided(WORK_ITEM, OPEN),
+        }),
+      ).awaited,
+    ).toEqual([{ kind: 'pull_request_approval', subjectId: WORK_ITEM, subjectVersion: OPEN }]);
+  });
+
+  it('an UNMERGED member with no known head still asks nothing, even beside a settled one', () => {
+    for (const candidate of [true, false]) {
+      const members = [member(OPEN), HEADLESS, member(null, candidate)];
+      expect(resolveGateSet(input({ members })).awaited).toEqual([]);
+      expect(deliverySetVersion(members)).toBeNull();
+    }
+  });
+
+  it('a set of merged members alone, with no head between them, asks nothing', () => {
+    expect(resolveGateSet(input({ members: [HEADLESS] })).awaited).toEqual([]);
+    expect(deliverySetVersion([HEADLESS])).toBeNull();
+  });
+
+  it('a merged member WITH a known head stays named: a member merging moves no version', () => {
+    const before = resolveGateSet(input({ members: [member(OPEN), member(OTHER)] }));
+    const after = resolveGateSet(input({ members: [member(OPEN), mergedAt(OTHER)] }));
+    expect(after.awaited).toEqual(before.awaited);
+    expect(after.awaited[0]?.subjectVersion).toBe(`${OPEN},${OTHER}`);
+  });
+
+  it('agrees with `deliverySetVersion` over every mix that asks a question', () => {
+    const mixes: GateSetMember[][] = [
+      [member(OPEN), HEADLESS],
+      [HEADLESS, member(OTHER), member(OPEN)],
+      [member(OPEN), mergedAt(OTHER)],
+      [member(OPEN), mergedAt(OTHER), HEADLESS],
+    ];
+    for (const members of mixes) {
+      const [gate] = resolveGateSet(input({ members })).awaited;
+      expect(gate?.subjectVersion).toBe(deliverySetVersion(members));
+      expect(gate?.subjectVersion).not.toBeNull();
+    }
   });
 });

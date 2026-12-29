@@ -10,7 +10,7 @@ import {
   REVIEW_DISMISSED_CHANGE_KIND,
   type ReviewDismissalSnapshot,
 } from '@/lib/agentReview/dismissalActivity';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion } from '@/lib/approvalGates/deliverySetVersion';
 import { listOwnDeliveriesWithChecks } from '@/lib/approvalGates/ownDeliveries';
 import { readStandingReviewRefusal } from '@/lib/approvalGates/reviewRefusal';
 import {
@@ -75,7 +75,7 @@ async function readDeliverySet(workItemId: string, tx: Prisma.TransactionClient)
   const deliveries = await listOwnDeliveriesWithChecks(workItemId, tx);
   return {
     deliveries,
-    version: deliverySetVersion(deliveries.map((d) => deliveryMemberVersion(d))),
+    version: deliveriesVersion(deliveries),
   };
 }
 

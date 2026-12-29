@@ -14,7 +14,7 @@ import {
   designHoldsMerge,
   primaryApprovalStandsForMerge,
 } from '@/lib/approvalGates/gateSet';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion } from '@/lib/approvalGates/deliverySetVersion';
 import { listOwnDeliveriesWithChecks } from '@/lib/approvalGates/ownDeliveries';
 import { asksTheDecisionQuestion } from '@/lib/approvalGates/decisionDocument';
 import { decisionHoldsMerge } from '@/lib/approvalGates/decisionApprovalHandler';
@@ -222,7 +222,7 @@ export async function agentReviewHoldsMerge(
     // gate set reads it, so the carry and the question agree.
     reviewVerdictRecordRepository.findLatestRecordedAnswer(item.id, tx),
   ]);
-  const version = deliverySetVersion(deliveries.map((delivery) => deliveryMemberVersion(delivery)));
+  const version = deliveriesVersion(deliveries);
   const dismissedVersion = latestDismissal?.subjectVersion ?? null;
   if (
     version !== null &&
