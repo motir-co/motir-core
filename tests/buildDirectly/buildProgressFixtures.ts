@@ -81,16 +81,18 @@ export async function seedEvents(
   });
 }
 
-/** The run's own credit record, live, as the job's boot opens it. */
+/** The run's own credit record at a figure, live, as the job's boot opens it. */
 export async function seedRunCredit(
-  o: BuildOwner,
+  o: Pick<BuildOwner, 'workspaceId' | 'projectId' | 'ownerId'>,
   jobId: string,
   creditsSpent: number,
 ): Promise<void> {
-  await adminDb.directRunCredit.create({
-    data: {
+  const build = await adminDb.buildRecord.findFirst({ where: { projectId: o.projectId } });
+  await adminDb.directRunCredit.upsert({
+    where: { generationJobId: jobId },
+    create: {
       workspaceId: o.workspaceId,
-      buildRecordId: await seedBuild(o),
+      buildRecordId: build?.id ?? (await seedBuild(o)),
       runKind: 'change',
       generationJobId: jobId,
       hostingUseCase: 'mvp',
@@ -98,11 +100,12 @@ export async function seedRunCredit(
       gatewayKeyRef: 1,
       creditsSpent,
     },
+    update: { creditsSpent },
   });
 }
 
 export async function seedBuild(
-  o: BuildOwner,
+  o: Pick<BuildOwner, 'workspaceId' | 'projectId' | 'ownerId'>,
   input: {
     generationJobId?: string | null;
     repositoryId?: string | null;

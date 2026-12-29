@@ -31,3 +31,28 @@ export class GenerationReportRejectedError extends Error {
     this.name = 'GenerationReportRejectedError';
   }
 }
+
+export const BUILD_CONTROL_ERROR_CODES = [
+  'not_permitted',
+  'job_not_found',
+  'job_not_running',
+  'job_not_paused',
+  'check_in_unavailable',
+] as const;
+export type BuildControlErrorCode = (typeof BUILD_CONTROL_ERROR_CODES)[number];
+
+/**
+ * A stop or a check-in answer the job did not take (MOTIR-13748); nothing was written.
+ * → 403 / 404 / 409 for the rest
+ */
+export class BuildControlError extends Error {
+  constructor(
+    readonly code: BuildControlErrorCode,
+    /** One plain-language line. */
+    readonly reason: string,
+    options?: ErrorOptions,
+  ) {
+    super(reason, options);
+    this.name = 'BuildControlError';
+  }
+}

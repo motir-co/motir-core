@@ -137,7 +137,7 @@ import {
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { createCustomRoleAs, setWorkspaceRoleFor } from '../helpers/workspaceRoleFixtures';
-import { seedBuildProject, type BuildOwner } from './buildProgressFixtures';
+import { seedBuildProject, seedRunCredit, type BuildOwner } from './buildProgressFixtures';
 import {
   addMember,
   APP_KEY,
@@ -670,7 +670,8 @@ describe('the change run reading', () => {
   const current = () => buildProgressService.readCurrentChangeRun(app.projectId, reader());
 
   it('reads each deploy state of the current change’s own commit apart', async () => {
-    const { jobId } = await succeededChange(SHA.online, 'Add a due date.', 9);
+    const { jobId } = await succeededChange(SHA.online, 'Add a due date.');
+    await seedRunCredit(app, jobId, 9);
     // Another commit's deploy says nothing about this change.
     await seedDeploy(SHA.failed, 'online');
     expect(await current()).toMatchObject({ jobId, state: 'running', deploy: null });
@@ -710,12 +711,12 @@ describe('the change run reading', () => {
 
   it('reads a failed change and its retry each by its own record', async () => {
     const failed = await seedChange(app, 'failed', 'Add a fee.');
-    await directChangeService.recordChangeCredits(failed.changeRecordId, 3, scope());
+    await seedRunCredit(app, failed.jobId, 3);
     const retried = await directChangeConversationService.retryFailedChange(
       await context(),
       failed.jobId,
     );
-    await directChangeService.recordChangeCredits(retried.changeId, 5, scope());
+    await seedRunCredit(app, retried.jobId, 5);
 
     expect(await changes()).toMatchObject([
       { id: failed.changeRecordId, changeText: 'Add a fee.', outcome: 'failed' },

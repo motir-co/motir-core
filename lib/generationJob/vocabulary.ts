@@ -4,16 +4,25 @@
 
 import type { HostingUseCase } from '@/lib/hosting/vocabulary';
 
-/** The three ways a job ends. A job is `queued` or `running` until exactly one write moves it here. */
+/** The four ways a job ends. Exactly one write moves a job here; a `paused` job has not ended. */
 export const GENERATION_JOB_TERMINAL_STATES = [
   'succeeded',
   'failed',
   'stopped_for_no_credit',
+  'stopped',
 ] as const;
 export type GenerationJobTerminalState = (typeof GENERATION_JOB_TERMINAL_STATES)[number];
 
 /** Every state a job can be in. */
-export type GenerationJobState = 'queued' | 'running' | GenerationJobTerminalState;
+export type GenerationJobState = 'queued' | 'running' | 'paused' | GenerationJobTerminalState;
+
+/**
+ * What the answer to a stage report tells the run to do before it begins that stage
+ * (MOTIR-13748): go on, end here for good, end here until a person answers, or begin
+ * nothing more and finish what exists.
+ */
+export const GENERATION_JOB_CONTROLS = ['continue', 'stop', 'pause', 'finish_up'] as const;
+export type GenerationJobControl = (typeof GENERATION_JOB_CONTROLS)[number];
 
 /** The use cases the generator serves. `planned_product` is built by planning, not generated. */
 export const SERVED_GENERATION_USE_CASES = [
@@ -61,6 +70,7 @@ export const CONTAINER_REPORTED_CHANGE_STAGES = [
 /** The job's reason codes, one per way it fails or stops. */
 export const GENERATION_JOB_REASONS = {
   stoppedForNoCredit: 'The idea could not be built: the credit for the model ran out.',
+  stopped: 'The build was stopped before it finished.',
   refusedPaths: (paths: readonly string[]): string =>
     `The generator tried to write outside the places the app allows: ${paths.join(', ')}.`,
   notBooted: (detail: string): string => `The build could not start: ${detail}`,
@@ -81,9 +91,16 @@ export const GENERATION_ENV = {
   // A change run only (MOTIR-13575): the confirmed change, and the app's stored manifest.
   changeText: 'MOTIR_GENERATION_CHANGE_TEXT',
   changeManifest: 'MOTIR_GENERATION_CHANGE_MANIFEST',
+  // A run booted after its check-in was answered (MOTIR-13748): the stage it paused at.
+  resumeStage: 'MOTIR_GENERATION_RESUME_STAGE',
 } as const;
 
 /** The fleet dispatch id of a generation job's container — one job, one container. */
 export function generationJobDispatchId(jobId: string): string {
   return `generation-job:${jobId}`;
+}
+
+/** The supervision a job's pause starts when it is answered: one per pause, however often it is asked for. */
+export function generationJobResumeKey(jobId: string, pausedAt: Date): string {
+  return `${generationJobDispatchId(jobId)}:resume:${pausedAt.getTime()}`;
 }

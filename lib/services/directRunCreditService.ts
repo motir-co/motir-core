@@ -75,6 +75,11 @@ async function buildOf(
   );
 }
 
+/** {@link buildOf} for a caller that holds only the job. */
+export async function buildOfJob(job: GenerationJob, tx: Tx): Promise<BuildRecord | null> {
+  return buildOf(job, await directChangeRepository.findByGenerationJobId(job.id, tx), tx);
+}
+
 async function resolveRun(input: RecordRunCreditInput): Promise<ResolvedRun | null> {
   return withWorkspaceServiceContext(input.workspaceId, async (tx) => {
     const job = await generationJobRepository.findById(input.generationJobId, tx);
