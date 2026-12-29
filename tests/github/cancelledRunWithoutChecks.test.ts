@@ -417,7 +417,9 @@ const deliverCheck = (suite: string, name: string, conclusion: string) =>
 async function deliverAll() {
   let last: unknown;
   for (const s of suites) {
-    for (const name of s.checks) last = await deliverCheck(s.id, name, s.conclusion!);
+    for (const name of s.checks) {
+      last = await deliverCheck(s.id, name, s.conclusion!);
+    }
     last = await deliverSuite(s.id, s.conclusion!);
   }
   return last;
