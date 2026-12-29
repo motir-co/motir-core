@@ -1,9 +1,9 @@
 /**
- * HOW a review verdict's version differs from the card's current one, in words an agent
- * acts on (Bug MOTIR-13713). A verdict is late on ANY difference, and most are not a push:
- * a submitted set may list a pull request the card's version leaves out (a closed one, one
+ * HOW the version a review verdict (Bug MOTIR-13713) or a dismissal (Bug MOTIR-13723) names
+ * differs from the card's current one, in words an agent acts on. Either is refused on ANY
+ * difference, and most are not a push: a submitted set may list a pull request the card's version leaves out (a closed one, one
  * delivered through its story, one merged with no recorded head) while every head is where
- * the reviewer read it. So the reason is READ from the two strings, never assumed.
+ * the caller read it. So the reason is READ from the two strings, never assumed.
  *
  * Pure and service-free: `lib/agentReview/errors.ts` builds a message from it.
  */

@@ -123,6 +123,9 @@ env:
   # instead of hanging until the job's timeout (MOTIR-13692; `ci.yml` says why).
   GIT_HTTP_LOW_SPEED_LIMIT: '1000' # bytes per second
   GIT_HTTP_LOW_SPEED_TIME: '60' # seconds under the limit before git aborts
+  # Longer than elsewhere: other repositories call this workflow, and a larger one
+  # may honestly need more than three minutes to fetch.
+  GIT_FETCH_TIMEOUT_SECONDS: '300' # wall-clock limit on one fetch, whatever stalls
 
 jobs:
   upload:
@@ -137,6 +140,39 @@ jobs:
     # rather than holding a runner for six hours.
     timeout-minutes: 60
     steps:
+      # Must run before the first checkout of every job (MOTIR-13719; `ci.yml` says why).
+      - &bound-git-fetch
+        name: Bound every git fetch by wall-clock time
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/bounded-git"
+          mkdir -p "$bin"
+          {
+            printf '#!/usr/bin/env bash\nreal_git=%q\nlimit=%q\n' "$(command -v git)" "$GIT_FETCH_TIMEOUT_SECONDS"
+            cat <<'WRAPPER'
+          subcommand() {
+            while [ $# -gt 0 ]; do
+              case "$1" in
+                -c | -C) shift; [ $# -eq 0 ] || shift ;;
+                -*) shift ;;
+                *) printf '%s' "$1"; return ;;
+              esac
+            done
+          }
+          case "$(subcommand "$@")" in
+            fetch | ls-remote) ;;
+            *) exec "$real_git" "$@" ;;
+          esac
+          status=0
+          timeout --kill-after=10 "$limit" "$real_git" "$@" || status=$?
+          if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+            echo "::warning::git gave up on a fetch that had not finished after ${limit}s" >&2
+          fi
+          exit "$status"
+          WRAPPER
+          } > "$bin/git"
+          chmod +x "$bin/git"
+          echo "$bin" >> "$GITHUB_PATH"
       - name: Check out the repository at the run's commit
         uses: actions/checkout@v6
         with:

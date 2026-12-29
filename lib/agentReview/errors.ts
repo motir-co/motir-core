@@ -322,18 +322,26 @@ export class ReviewSendBackNotStandingError extends Error {
 }
 
 /**
- * 409 — the dismissal names a version the card no longer has: a push moved it, so the
- * send-back it meant has already ended. Nothing was written.
+ * 409 — the dismissal names a version that is not the card's current one. Nothing was
+ * written.
+ *
+ * The MESSAGE carries the current version and how the named one differs from it (Bug
+ * MOTIR-13723), so every door that renders it — the MCP tool, v1's `error` — tells the
+ * caller the version to use. It claims neither a push nor an ended send-back: the service
+ * compared two versions, and a set that was merely listed differently leaves both as they were.
  */
 export class ReviewDismissalStaleError extends Error {
   readonly code = 'REVIEW_DISMISSAL_STALE';
   constructor(
     readonly subjectVersion: string,
-    /** The card's current version, or null when it delivers no pull request. */
+    /** The card's current version, or null when it has none: it delivers no pull request, or
+     *  one it delivers has no known head (`deliverySetVersion`). */
     readonly currentVersion: string | null,
   ) {
     super(
-      'This dismissal is about a version the card no longer has: a push moved it, and the send-back it meant has already ended.',
+      currentVersion === null
+        ? 'The card has no current version to dismiss a review at: it delivers no pull request, or the head of one it delivers is not known yet. Nothing was dismissed.'
+        : `This dismissal is not about the card’s current version: the version it names ${describeVersionDifference(subjectVersion, currentVersion)}. Nothing was dismissed. The card’s current version is ${currentVersion} — read the review at that version, then dismiss it naming that version exactly.`,
     );
     this.name = 'ReviewDismissalStaleError';
   }
