@@ -15,8 +15,10 @@ import { BuildActivityList } from './BuildActivityList';
 import { MotirTurn } from './ChangeTurn';
 import type { ChangeRunPhase } from './changeRunPhase';
 import { StageRow } from './StageRow';
+import { StoppedFacts } from './StoppedFacts';
 import { useChangeRunStatus } from './useChangeRunStatus';
 import { useDeployRetry } from './useDeployRetry';
+import { useStopBuild } from './useStopBuild';
 
 // THE CHANGE RUN STATUS (Story MOTIR-9816 · MOTIR-13585; design/build-directly § 17). Motir's
 // turn after a change is confirmed, and the thread's last entry while the app has a current
@@ -170,6 +172,31 @@ function StoppedRun({ reading, stage }: { reading: ChangeRunReadingDto; stage: s
   );
 }
 
+/** A person stopped the run. It carries no control: the app still runs, and the composer is
+ *  beside this turn. */
+function PersonStoppedRun({
+  reading,
+  phase,
+}: {
+  reading: ChangeRunReadingDto;
+  phase: ChangeRunPhase;
+}) {
+  const t = useTranslations('apps.change');
+  const ts = useTranslations('apps.stop');
+  const finished = phase.rows.filter((row) => row.mark === 'done').map((row) => row.stage);
+  return (
+    <div role="status" data-run-note="stopped_by_person" className={`${NOTE} bg-(--el-tint-peach)`}>
+      <p className="font-medium break-words">{ts('stoppedHeading')}</p>
+      <StoppedFacts
+        finished={finished.map((stage) => t(`stage.${stage}`))}
+        creditsSpent={reading.creditsSpent}
+        stoppedByName={reading.stoppedByName}
+      />
+      <p className="break-words">{t('run.previousVersion')}</p>
+    </div>
+  );
+}
+
 /** The four rows, and under the deploy row why a deploy that failed did. */
 function ChangeStageRows({
   phase,
@@ -241,6 +268,9 @@ export function ChangeRunStatus({
   const lineId = useId();
   const run = useChangeRunStatus({ initial, startedJobId, onSettled });
   const { reading, phase } = run;
+  // A written change reads running until it is online, but its job has ended and takes no stop.
+  const stoppable = reading !== null && reading.status !== 'succeeded' ? reading.state : null;
+  const stop = useStopBuild({ jobId: run.jobId, state: stoppable, canDeploy });
 
   if (run.jobId === null) return null;
   if (run.unreadable || (reading !== null && phase.state === 'unreadable')) {
@@ -277,7 +307,7 @@ export function ChangeRunStatus({
   })();
 
   return (
-    <MotirTurn kind="change_run">
+    <MotirTurn kind="change_run" wide>
       <div
         data-testid="change-run-status"
         data-state={phase.state}
@@ -285,14 +315,21 @@ export function ChangeRunStatus({
         className="flex w-full flex-col items-start gap-3"
       >
         {line ? (
-          <p id={lineId} className="font-medium break-words">
-            {line}
-          </p>
+          <div className="flex w-full flex-wrap items-start justify-between gap-2">
+            <p
+              id={lineId}
+              className="min-w-0 flex-1 basis-[10rem] leading-6 font-medium break-words"
+            >
+              {line}
+            </p>
+            {stop.control}
+          </div>
         ) : (
           <p id={lineId} className="sr-only">
             {t('title')}
           </p>
         )}
+        {stop.alert}
         <ChangeStageRows phase={phase} reading={reading} labelledBy={lineId} />
         <BuildActivityList reading={reading} />
         {phase.state === 'live' ? (
@@ -330,6 +367,7 @@ export function ChangeRunStatus({
         {phase.state === 'stopped_for_no_credit' ? (
           <StoppedRun reading={reading} stage={stageName(phase.failingStage)} />
         ) : null}
+        {phase.state === 'stopped' ? <PersonStoppedRun reading={reading} phase={phase} /> : null}
       </div>
     </MotirTurn>
   );

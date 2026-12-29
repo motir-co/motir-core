@@ -263,6 +263,7 @@ async function expectOnlyProgressWords(page: Page, copy: Copy, extra: string[] =
     ...[OWN_USE, MULTI].map((idea) => filled(deploy.idea, 'idea', idea)),
     ...[appPage.addressLabel, appPage.reload, appPage.openInNewTab],
     ...Object.values(progress).flatMap((v) => (typeof v === 'string' ? [v] : Object.values(v))),
+    copy.apps.stop.label,
     ...[activity.label, activity.now, ...Object.values(activity.stage)],
     ...Object.values(stopped),
     ...extra,

@@ -190,13 +190,29 @@ describe('changeRunPhaseOf', () => {
       changeReading(1, { status: 'stopped_for_no_credit', state: 'stopped_for_no_credit' }),
       'stopped_for_no_credit',
     ],
+    ['stopped by a person', changeReading(2, { status: 'stopped', state: 'stopped' }), 'stopped'],
   ] as const)('places %s', (_name, reading, expected) => {
     const phase = changeRunPhaseOf(reading);
     expect(phase.state).toBe(expected);
     expect(phase.rows.map((row) => row.stage)).toEqual(CHANGE_RUN_STAGES);
     expect(isSettledChangeRun(phase.state)).toBe(
-      ['live', 'failed', 'stopped_for_no_credit'].includes(expected),
+      ['live', 'failed', 'stopped_for_no_credit', 'stopped'].includes(expected),
     );
+  });
+
+  it('marks where a stopped run stopped, what it finished, and nothing after', () => {
+    const stoppedAt = (reached: number) =>
+      changeRunPhaseOf(changeReading(reached, { status: 'stopped', state: 'stopped' }));
+    const { rows, failingStage } = stoppedAt(2);
+    expect(rows.map((row) => row.mark)).toEqual(['done', 'stopped', 'waiting', 'waiting']);
+    expect(failingStage).toBe('change_screens');
+    // A run that reported nothing stopped at its first stage.
+    expect(stoppedAt(0).rows.map((row) => row.mark)).toEqual([
+      'stopped',
+      'waiting',
+      'waiting',
+      'waiting',
+    ]);
   });
 
   it('names the stage a run ended at, the first one for a run that reported none', () => {
@@ -349,7 +365,7 @@ describe('a live change', () => {
   });
 
   it('offers no put-it-online control in any state', () => {
-    for (const reading of [changeReading(0), goingOnlineReading(), liveReading()]) {
+    for (const reading of [goingOnlineReading(), liveReading()]) {
       const { unmount } = show(reading);
       expect(screen.queryByRole('button')).toBeNull();
       unmount();

@@ -17,6 +17,7 @@ import { BuildPreview } from './BuildPreview';
 import { BuildStageList } from './BuildStageList';
 import { BuildStoppedStates, stoppedStateOf } from './BuildStoppedStates';
 import { useGenerationProgress, useServerPoll } from './useGenerationProgress';
+import { useStopBuild } from './useStopBuild';
 
 // THE BUILD PAGE'S VIEW (Story MOTIR-8364 · MOTIR-13277; the preview and the deploy are
 // MOTIR-13489's, design/build-directly § 19). It shows ONE JOB and that build's
@@ -87,6 +88,7 @@ export function BuildProgressView({
   });
   const phase = buildPhaseOf({ reading, serverReading: initialReading, deploy, running });
   useServerPoll(phase === 'going_online');
+  const stop = useStopBuild({ jobId, state: reading?.state ?? null, canDeploy });
   if (unreadable || phase === 'unreadable') return <AppsReadError />;
 
   const stopped = stoppedStateOf(reading, outcome);
@@ -100,6 +102,8 @@ export function BuildProgressView({
           stage={reading?.currentStage ?? null}
           idea={idea}
           appHref={live && buildRecordId ? builtAppPageHref(buildRecordId) : null}
+          action={stop.control}
+          actionAlert={stop.alert}
           headingRef={headingRef}
         />
       }

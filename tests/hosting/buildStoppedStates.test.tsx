@@ -57,7 +57,8 @@ const view = (over: Partial<BuildProgressViewProps>) => (
     idea={null}
     deploy={null}
     running={null}
-    canDeploy
+    // Stop build, which a stalled build still offers, is stopBuild.test.tsx's.
+    canDeploy={false}
     canCreateProject
     {...over}
   />

@@ -146,6 +146,7 @@ describe('what the view shows', () => {
   it.each([
     ['failed', copy.marker.failed],
     ['stopped_for_no_credit', copy.marker.stopped],
+    ['stopped', copy.marker.stopped],
     ['stalled', copy.marker.inProgress],
   ] as const)('keeps the stages of a %s job and claims nothing beside them', (state, mark) => {
     show({ initialReading: buildReading(2, { state }) });
@@ -276,7 +277,7 @@ describe('the poll', () => {
     },
   );
 
-  it.each(['succeeded', 'failed', 'stopped_for_no_credit'] as const)(
+  it.each(['succeeded', 'failed', 'stopped_for_no_credit', 'stopped'] as const)(
     'stops when the job is %s',
     async (state) => {
       show();

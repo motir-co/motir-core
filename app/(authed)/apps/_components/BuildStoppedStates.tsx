@@ -1,6 +1,6 @@
 'use client';
 
-import { Clock, CreditCard, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { Clock, CreditCard, Pause, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -8,14 +8,21 @@ import { Pill } from '@/components/ui/Pill';
 import { CreateProjectNotAllowed } from '@/components/projects/CreateProjectNotAllowed';
 import type { BuildRecordDTO } from '@/lib/dto/buildRecord';
 import type { GenerationJobProgressDto } from '@/lib/dto/buildProgress';
+import { GENERATION_STAGES } from '@/lib/hosting/generationStageEvents';
 import { ActionFailedAlert } from './ActionFailedAlert';
+import { StoppedFacts } from './StoppedFacts';
 import { useWaysOn, type WayOn } from './useWaysOn';
 
 // THE STOPPED STATES of the build page (Story MOTIR-8364 · MOTIR-13278, design MOTIR-8369):
-// a failed job, a job stopped for no credit, a launch that never made a job, and a job that
-// has gone quiet. Which one it is was declared by the server; nothing here holds a timer.
+// a failed job, a job stopped for no credit, a launch that never made a job, a job that has
+// gone quiet, and a job a person stopped (MOTIR-13752). Which one it is was declared by the server; nothing here holds a timer.
 
-export type StoppedState = 'failed' | 'stopped_for_no_credit' | 'launch_failed' | 'stalled';
+export type StoppedState =
+  | 'failed'
+  | 'stopped_for_no_credit'
+  | 'launch_failed'
+  | 'stalled'
+  | 'stopped';
 
 /** The one stopped state the two readings declare, or null while the build is not stopped. */
 export function stoppedStateOf(
@@ -26,6 +33,7 @@ export function stoppedStateOf(
     case 'failed':
     case 'stopped_for_no_credit':
     case 'stalled':
+    case 'stopped':
       return reading.state;
     // A finished job is a finished build, whatever its record says.
     case 'succeeded':
@@ -36,38 +44,63 @@ export function stoppedStateOf(
 }
 
 interface Face {
-  heading: 'generationFailed' | 'noCredit' | 'launchFailed' | 'stalled';
+  heading:
+    | 'stopped.generationFailed'
+    | 'stopped.noCredit'
+    | 'stopped.launchFailed'
+    | 'stopped.stalled'
+    | 'stop.stoppedHeading';
   marker: 'failed' | 'stopped' | 'inProgress';
   tint: 'rose' | 'peach';
-  /** A stalled build may still report, so it is said politely; the others interrupt. */
+  /** A stalled build may still report, and a person asked for a stop, so both are said
+   *  politely; the others interrupt. */
   role: 'alert' | 'status';
   Icon: LucideIcon;
 }
 
 const FACES: Record<StoppedState, Face> = {
   failed: {
-    heading: 'generationFailed',
+    heading: 'stopped.generationFailed',
     marker: 'failed',
     tint: 'rose',
     role: 'alert',
     Icon: TriangleAlert,
   },
   launch_failed: {
-    heading: 'launchFailed',
+    heading: 'stopped.launchFailed',
     marker: 'failed',
     tint: 'rose',
     role: 'alert',
     Icon: TriangleAlert,
   },
   stopped_for_no_credit: {
-    heading: 'noCredit',
+    heading: 'stopped.noCredit',
     marker: 'stopped',
     tint: 'peach',
     role: 'alert',
     Icon: CreditCard,
   },
-  stalled: { heading: 'stalled', marker: 'inProgress', tint: 'peach', role: 'status', Icon: Clock },
+  stalled: {
+    heading: 'stopped.stalled',
+    marker: 'inProgress',
+    tint: 'peach',
+    role: 'status',
+    Icon: Clock,
+  },
+  stopped: {
+    heading: 'stop.stoppedHeading',
+    marker: 'stopped',
+    tint: 'peach',
+    role: 'status',
+    Icon: Pause,
+  },
 };
+
+/** The stages a stopped build finished: those it reached before the one it stopped at. */
+function finishedStages(reading: GenerationJobProgressDto) {
+  const reached = new Set(reading.events.map((event) => event.stage));
+  return GENERATION_STAGES.filter((stage) => reached.has(stage) && stage !== reading.currentStage);
+}
 
 /** What stopped, where, and why in words. A line with nothing recorded is left out. */
 function StoppedNotice({
@@ -79,6 +112,7 @@ function StoppedNotice({
   reading: GenerationJobProgressDto | null;
   reason: string | null;
 }) {
+  const ta = useTranslations('apps');
   const t = useTranslations('apps.stopped');
   const tp = useTranslations('apps.progress');
   const { heading, marker, tint, role, Icon } = FACES[state];
@@ -89,7 +123,7 @@ function StoppedNotice({
       <div className="flex items-start gap-3 text-(--el-text-strong)">
         <Icon aria-hidden className="mt-1 size-5 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-          <h1 className="font-serif text-2xl break-words">{t(heading)}</h1>
+          <h1 className="font-serif text-2xl break-words">{ta(heading)}</h1>
           <Pill tone="neutral">{tp(`marker.${marker}`)}</Pill>
           {stage && state === 'failed' ? (
             <p className="text-sm">{t('failingStage', { stage })}</p>
@@ -99,6 +133,15 @@ function StoppedNotice({
               <span className="block text-xs">{tp('current')}</span>
               {stage}
             </p>
+          ) : null}
+          {reading && state === 'stopped' ? (
+            <div className="flex flex-col gap-1 text-sm">
+              <StoppedFacts
+                finished={finishedStages(reading).map((done) => tp(`stage.${done}`))}
+                creditsSpent={reading.creditsSpent}
+                stoppedByName={reading.stoppedByName}
+              />
+            </div>
           ) : null}
           {words ? <p className="text-sm break-words">{t('reason', { reason: words })}</p> : null}
         </div>
@@ -150,7 +193,9 @@ export function BuildStoppedStates({
   canCreateProject: boolean;
 }) {
   const t = useTranslations('shell.project');
-  const reason = state === 'launch_failed' ? launchFailureMessage : (reading?.reason ?? null);
+  // A stop a person asked for has no reason to give: its own lines say what happened.
+  const recorded = state === 'stopped' ? null : (reading?.reason ?? null);
+  const reason = state === 'launch_failed' ? launchFailureMessage : recorded;
   return (
     <>
       <StoppedNotice state={state} reading={reading} reason={reason} />

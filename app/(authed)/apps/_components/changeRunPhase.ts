@@ -18,6 +18,7 @@ export type ChangeRunView =
   | 'live'
   | 'failed'
   | 'stopped_for_no_credit'
+  | 'stopped'
   | 'unreadable';
 
 export interface ChangeRunRow {
@@ -43,6 +44,7 @@ const MOVING: Partial<Record<ChangeRunView, StageMark>> = {
   stalled: 'inProgress',
   failed: 'failed',
   stopped_for_no_credit: 'stopped',
+  stopped: 'stopped',
 };
 
 /** The rendered state, before the rows. Null is a reading that cannot be placed. */
@@ -56,7 +58,8 @@ function viewOf(reading: ChangeRunReadingDto): ChangeRunView | null {
     case 'failed':
       return 'failed';
     case 'stopped_for_no_credit':
-      return 'stopped_for_no_credit';
+    case 'stopped':
+      return reading.status;
     case 'succeeded':
       // No deploy record yet: the change is on its way online.
       if (reading.deploy === null) return stalled ? 'stalled' : 'running';
@@ -82,7 +85,7 @@ export function changeRunPhaseOf(reading: ChangeRunReadingDto | null): ChangeRun
 
   const jobDone = reading.status === 'succeeded';
   const deployFailed = jobDone && state === 'failed';
-  const ended = state === 'failed' || state === 'stopped_for_no_credit';
+  const ended = state === 'failed' || state === 'stopped_for_no_credit' || state === 'stopped';
   // Once the job has succeeded the run is at the deploy, whatever stage it reported last.
   // A run that ended before it reported any stage ended at the first one.
   const reported: ChangeRunStage | null = jobDone ? CHANGE_RUN_DEPLOY_STAGE : reading.currentStage;
@@ -107,5 +110,10 @@ export function changeRunPhaseOf(reading: ChangeRunReadingDto | null): ChangeRun
 
 /** The run has ended: nothing it reports can change. `stalled` is not an end. */
 export function isSettledChangeRun(state: ChangeRunView): boolean {
-  return state === 'live' || state === 'failed' || state === 'stopped_for_no_credit';
+  return (
+    state === 'live' ||
+    state === 'failed' ||
+    state === 'stopped_for_no_credit' ||
+    state === 'stopped'
+  );
 }
