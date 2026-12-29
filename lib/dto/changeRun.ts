@@ -51,8 +51,10 @@ export interface ChangeRunReadingDto {
   failingStage: ChangeRunStage | null;
   /** Null until the change has a commit and that commit has a deploy record. */
   deploy: ChangeDeployReading | null;
-  /** The figure the job's own change record holds; null while it holds none. */
+  /** The run's own credit record's figure, live while it runs; null when it has no record. */
   creditsSpent: number | null;
+  /** The current name of who stopped a `stopped` job; null in every other state, and when no account resolves. */
+  stoppedByName: string | null;
   /** The deploy failed and the reader may retry it; false once the app has expired. */
   canRetryDeploy: boolean;
   /** The change job failed and the reader may ask for the change again; false once the app has expired. */

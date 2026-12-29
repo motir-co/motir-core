@@ -143,6 +143,10 @@ describe('the Change history', () => {
   it('maps every outcome the read can answer, and none for one it does not know', () => {
     expect(outcomeOf(build())?.key).toBe('buildLive');
     expect(outcomeOf(change({ outcome: 'live' }))?.key).toBe('changeLive');
+    // One label for both stops: at a person's request, and for no credit.
+    for (const outcome of ['stopped', 'stopped_for_no_credit'] as const) {
+      expect(outcomeOf(change({ outcome }))).toEqual({ key: 'stopped', severity: 'warning' });
+    }
     expect(outcomeOf(change({ outcome: null }))).toBeNull();
     expect(outcomeOf(change({ outcome: 'later' as never }))).toBeNull();
   });

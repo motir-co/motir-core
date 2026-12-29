@@ -4,9 +4,14 @@ import type {
   ProjectAppSurfaceCreditDto,
   ProjectAppSurfaceDto,
 } from '@/lib/dto/projectAppSurface';
+import {
+  capQuotaOf,
+  isNearCap,
+  PROJECT_APP_NEAR_BUDGET_FRACTION,
+} from '@/lib/appSurface/appBudget';
 import { creditsFromAppQuota } from '@/lib/appSurface/appCredits';
 import { ProjectAppSurfaceReadError } from '@/lib/appSurface/errors';
-import { readGatewayAppKeySpend, type GatewayAppKeySpend } from '@/lib/gateway/appKeyClient';
+import { readGatewayAppKeySpend } from '@/lib/gateway/appKeyClient';
 import { limitsFor } from '@/lib/hosting/buildDirectlyLimits';
 import { expiredAppKeptForHours } from '@/lib/hosting/expiredApp';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
@@ -36,14 +41,13 @@ import { withWorkspaceContext } from '@/lib/workspaces/context';
 // own record for the app's key. The percentage and the band are computed from the raw
 // quota, and only then are the two figures turned into whole credits.
 
-/** The share of its cap at which an app reads as near its limit (design notes §16.7). */
-export const PROJECT_APP_NEAR_BUDGET_FRACTION = 0.8;
+export { PROJECT_APP_NEAR_BUDGET_FRACTION };
 
 const NEAR_LIMIT_PERCENT = Math.round(PROJECT_APP_NEAR_BUDGET_FRACTION * 100);
 
 function bandOf(spentQuota: number, capQuota: number): ProjectAppSurfaceCreditBand {
   if (capQuota <= 0 || spentQuota >= capQuota) return 'reached';
-  return spentQuota / capQuota >= PROJECT_APP_NEAR_BUDGET_FRACTION ? 'near_limit' : 'normal';
+  return isNearCap(spentQuota, capQuota) ? 'near_limit' : 'normal';
 }
 
 /** The credit block's figures from the raw quota. A null cap is an app with no cap. */
@@ -67,19 +71,6 @@ function toCredit(spentQuota: number, capQuota: number | null): ProjectAppSurfac
     source: 'free_allowance',
     nearLimitPercent: NEAR_LIMIT_PERCENT,
   };
-}
-
-/**
- * The cap in quota units. An organisation with a plan gives the app none, and so does a key
- * the gateway holds with no ceiling, whatever the limits table answers now: that key spends
- * the organisation's credits, and its remainder is not a budget (the plan may have lapsed, or
- * could not be read, since the key was minted or lifted). Otherwise the cap is the budget the
- * app's own key has, because that is where the gateway stops it; before a key is minted it
- * is the limits table's number.
- */
-function capQuotaOf(tableBudget: number | null, spend: GatewayAppKeySpend | null): number | null {
-  if (tableBudget === null || spend?.unlimitedQuota) return null;
-  return spend ? spend.usedQuota + spend.remainingQuota : tableBudget;
 }
 
 /** The credit figures. A record with no key yet has spent nothing and sends no request. */
@@ -124,7 +115,7 @@ async function readName(
   });
 }
 
-/** True while the launch runs, and after it while the generation job has not ended. */
+/** True while the launch runs, and after it while the generation job has not ended, a paused one included. */
 async function readStarting(
   record: BuildRecordDTO,
   projectId: string,
@@ -135,7 +126,7 @@ async function readStarting(
   const job = await buildProgressService.readJobProgress(record.generationJobId, projectId, {
     workspaceId,
   });
-  return job?.status === 'queued' || job?.status === 'running';
+  return job?.status === 'queued' || job?.status === 'running' || job?.status === 'paused';
 }
 
 /** The record when the actor may browse the project and the project owns it. */

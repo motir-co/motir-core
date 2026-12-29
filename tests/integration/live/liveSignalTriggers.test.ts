@@ -259,10 +259,12 @@ describe('live-signal triggers', () => {
     async () => {
       const specs = rowSpecs(fx);
       // `github_pull_request` is heard on a change of `base_ref` alone (MOTIR-13014), so no
-      // plain INSERT / id-UPDATE / DELETE spec fits it: its own case below pins it.
+      // plain INSERT / id-UPDATE / DELETE spec fits it: its own case below pins it. So do the
+      // two run tables, heard for a REVIEW run's start and end alone (MOTIR-13763).
+      const narrow = ['github_pull_request', 'dispatch_run', 'dispatch_run_card'];
       expect(specs.map((s) => s.table).sort()).toEqual(
         Object.keys(LIVE_SIGNAL_TABLES)
-          .filter((table) => table !== 'github_pull_request')
+          .filter((table) => !narrow.includes(table))
           .sort(),
       );
 
@@ -418,6 +420,46 @@ describe('live-signal triggers', () => {
           sql(`UPDATE "github_pull_request" SET "title" = 'Renamed' WHERE "id" = 'gpr-ls-1'`),
         ),
       ).toEqual([]);
+    },
+    DB_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'tell the project when a REVIEW run starts, ends or is deleted, and nothing else a run writes (MOTIR-13763)',
+    async () => {
+      await emittedBy(rowSpecs(fx).find((spec) => spec.table === 'work_item')!.insert);
+      const told = [signal(fx.workspaceId, fx.projectId, null)];
+      const run = (id: string, command: string) =>
+        sql(
+          `INSERT INTO "dispatch_run" ("id","workspace_id","project_id","command","updated_at")
+           VALUES ($1,$2,$3,$4::"dispatch_command",now())`,
+          [id, fx.workspaceId, fx.projectId, command],
+        );
+      const leg = (id: string, runId: string) =>
+        sql(
+          `INSERT INTO "dispatch_run_card" ("id","workspace_id","dispatch_run_id","work_item_id","position","updated_at")
+           VALUES ($1,$2,$3,'wi-ls-1',0,now())`,
+          [id, fx.workspaceId, runId],
+        );
+      const update = (id: string, set: string) =>
+        sql(`UPDATE "dispatch_run" SET ${set} WHERE "id" = $1`, [id]);
+
+      expect(await emittedBy(run('dr-ls-1', 'review'))).toEqual(told);
+      expect(await emittedBy(leg('drc-ls-1', 'dr-ls-1'))).toEqual(told);
+      // A heartbeat, and a write that leaves the status as it was, are silent…
+      expect(await emittedBy(update('dr-ls-1', `"last_heartbeat_at" = now()`))).toEqual([]);
+      expect(await emittedBy(update('dr-ls-1', `"status" = 'running'`))).toEqual([]);
+      // …the end is not, and neither is the row going away.
+      expect(await emittedBy(update('dr-ls-1', `"status" = 'failed'`))).toEqual(told);
+      expect(await emittedBy(sql(`DELETE FROM "dispatch_run" WHERE "id" = 'dr-ls-1'`))).toEqual(
+        told,
+      );
+
+      // Every other run starts, ends and goes in silence.
+      expect(await emittedBy(run('dr-ls-2', 'run'))).toEqual([]);
+      expect(await emittedBy(leg('drc-ls-2', 'dr-ls-2'))).toEqual([]);
+      expect(await emittedBy(update('dr-ls-2', `"status" = 'failed'`))).toEqual([]);
+      expect(await emittedBy(sql(`DELETE FROM "dispatch_run" WHERE "id" = 'dr-ls-2'`))).toEqual([]);
     },
     DB_TEST_TIMEOUT_MS,
   );

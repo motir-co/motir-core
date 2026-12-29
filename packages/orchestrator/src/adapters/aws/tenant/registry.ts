@@ -101,11 +101,14 @@ function checkedRepositoryId(repositoryId: string): string {
   return repositoryId;
 }
 
+/** What every registry stack's name begins with. */
+export const REGISTRY_STACK_PREFIX = 'motir-registry-';
+
 /** Every name of a repository's registry. */
 export function registryNames(repositoryId: string): RegistryNames {
   const rid = checkedRepositoryId(repositoryId);
   return {
-    stackName: `motir-registry-${rid}`,
+    stackName: `${REGISTRY_STACK_PREFIX}${rid}`,
     repositories: { preview: `mh/${rid}/preview`, production: `mh/${rid}/production` },
     pushRoles: { preview: `mh-${rid}-preview-push`, production: `mh-${rid}-production-push` },
   };

@@ -259,6 +259,35 @@ describe('a repository another workspace uses', () => {
     expect(deleted()).toEqual(['only-mine', 'shared']);
   });
 
+  // `job_run` cascades with the workspace, so a claim left on the row would name a run
+  // that is gone and the catch-up sweep would never send the index again.
+  it('keeps the index it is still owed when it is handed over', async () => {
+    const other = await addWorkspace(t.owner, t.organizationId);
+    const shared = await mirror(t, 'shared');
+    await use(other, shared.id);
+    const run = await adminDb.jobRun.create({
+      data: {
+        workspaceId: t.workspaceId,
+        functionId: 'system.code-graph-index',
+        eventName: 'system.code-graph-index',
+        eventId: 'evt-shared',
+        lane: 'engine',
+        attempt: 1,
+        status: 'running',
+        startedAt: new Date(),
+      },
+    });
+    await adminDb.githubRepo.update({ where: { id: shared.id }, data: { indexingRunId: run.id } });
+
+    expect((await remove(t)).status).toBe(200);
+
+    expect(await adminDb.githubRepo.findUnique({ where: { id: shared.id } })).toMatchObject({
+      workspaceId: other.workspaceId,
+      indexingRunId: null,
+      indexRetryDispatchedAt: expect.any(Date),
+    });
+  });
+
   it('leaves another workspace’s own repositories alone', async () => {
     const other = await addWorkspace(t.owner, t.organizationId);
     const theirs = await mirror(other, 'theirs');

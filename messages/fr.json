@@ -6988,7 +6988,8 @@
       "errorDescription": "Une erreur s’est produite lors de la récupération des espaces de travail de cette organisation. Veuillez réessayer.",
       "removeTitle": "Supprimer {workspace} ?",
       "removeDesc": "Cette action supprime définitivement l’espace de travail et tout son contenu : {projects, plural, one {# projet} other {# projets}} avec leurs éléments de travail, Sprints et tableaux. {members, plural, one {Son # membre perd} other {Ses # membres perdent}} l’accès à cet espace ; ils restent dans {org}.",
-      "removeCodeIndex": "L’index de code que Motir a construit à partir des dépôts de cet espace de travail est supprimé immédiatement — la suppression d’un espace de travail n’offre aucun délai de récupération.",
+      "removeCodeIndex": "Les dépôts GitHub connectés à {org} et l’index de code que Motir a construit à partir de ceux-ci restent dans l’organisation, pour ses autres espaces de travail.",
+      "removeCodeIndexLastWorkspace": "La connexion GitHub de {org} est supprimée avec cet espace de travail : ses dépôts ne seront plus connectés à Motir.",
       "removeLastWorkspace": "Il s’agit du seul espace de travail de {org}. Après sa suppression, l’organisation n’aura plus d’espace de travail jusqu’à ce que quelqu’un en crée un.",
       "removeConfirmLabel": "Saisissez {workspace} pour confirmer",
       "removeConfirmButton": "Supprimer l’espace de travail",
@@ -18671,7 +18672,13 @@
         "tag": "Revue à lancer",
         "reason": "<b>En attente d’une relecture.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
         "creditsNote": "Relire avec l’agent Motir est payé sur les crédits IA de votre organisation. motir review s’exécute dans votre propre agent.",
-        "open": "Ouvrir {key} : {sentence}"
+        "open": "Ouvrir {key} : {sentence}",
+        "reviewingHosted": "<b>Relecture dans l’agent Motir.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
+        "reviewingOwn": "<b>Relecture dans {agent}.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
+        "reviewingOwnNoAgent": "<b>Relecture dans un agent.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
+        "reviewingMeta": "Lancée <when></when> · <run>Voir l’exécution</run>",
+        "reviewingRunName": "Voir l’exécution de la relecture de {key}",
+        "reviewingSentence": "Une relecture de <title>{name}</title> est en cours"
       },
       "dismiss": {
         "button": "Écarter la revue",
@@ -20262,6 +20269,44 @@
       },
       "listLabel": "Historique des modifications",
       "credits": "{count} crédits"
+    },
+    "activity": {
+      "label": "Activité de la construction",
+      "now": "Maintenant",
+      "stage": {
+        "reading_idea": "Lecture de votre idée.",
+        "designing_domain": "Définition de ce dont votre application a besoin : ses éléments, ses écrans et ses actions.",
+        "writing_schema": "Écriture de la structure qui stocke vos données.",
+        "writing_screens": "Écriture des écrans que vous utiliserez.",
+        "finishing": "Finalisation et enregistrement de votre application.",
+        "change_entities_schema": "Mise à jour de la structure qui stocke vos données.",
+        "change_screens": "Mise à jour des écrans que vous utiliserez.",
+        "change_domain_logic": "Mise à jour de ce que fait votre application : ses actions et celles assistées par l’IA."
+      }
+    },
+    "stop": {
+      "label": "Arrêter la construction",
+      "confirmTitle": "Arrêter cette construction ?",
+      "confirmBody": "La construction s’arrête à la fin de l’étape en cours. Les étapes déjà terminées et ce qu’elles ont coûté sont conservés.",
+      "confirmAction": "Arrêter la construction",
+      "cancel": "Annuler",
+      "actionFailed": "L’arrêt n’a pas abouti. La construction continue.",
+      "retry": "Réessayer",
+      "stoppedHeading": "Cette construction a été arrêtée",
+      "stoppedFinished": "Étapes terminées : {stages}.",
+      "stoppedFinishedNone": "Aucune étape n’était encore terminée.",
+      "stoppedCost": "Dépensé jusqu’ici : {credits} crédits.",
+      "stoppedCostUnknown": "Dépensé jusqu’ici : non enregistré.",
+      "stoppedBy": "Arrêtée par {name}."
+    },
+    "checkIn": {
+      "title": "La construction a atteint 80 % de son budget",
+      "body": "La construction se met en pause à la fin de l’étape en cours et ne dépense rien pendant l’attente. « Continuer » reprend là où elle s’est mise en pause ; « Terminer » saute les étapes restantes et achève ce qui existe.",
+      "keepBuilding": "Continuer",
+      "finishUp": "Terminer",
+      "pausedStatus": "En pause, en attente de votre réponse.",
+      "actionFailed": "Votre réponse n’a pas été transmise. La construction est toujours en pause.",
+      "retry": "Réessayer"
     }
   },
   "expiredApp": {

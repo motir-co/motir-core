@@ -248,6 +248,10 @@ export default defineConfig({
         'src/generation/generatorReporter.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/generatorCredential.ts': { branches: 90, functions: 90, lines: 90 },
         'src/generation/runGeneratorJob.ts': { branches: 90, functions: 90, lines: 90 },
+        // MOTIR-13749 — the one boundary both runtimes obey, and the saved work a
+        // resumed run trusts in place of the model calls already paid for.
+        'src/generation/stageGate.ts': { branches: 90, functions: 90, lines: 90 },
+        'src/generation/runSnapshot.ts': { branches: 90, functions: 90, lines: 90 },
         'src/commands/generate.ts': { branches: 90, functions: 90, lines: 90 },
 
         // Story MOTIR-9816 · MOTIR-13581 — a change to a directly built app, in the

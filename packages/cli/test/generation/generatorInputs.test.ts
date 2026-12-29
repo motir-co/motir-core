@@ -9,6 +9,7 @@ import {
   missingGeneratorInputs,
   readChangeInputs,
   readGeneratorInputs,
+  RESUME_STAGE_INPUT,
 } from '../../src/generation/generatorInputs.js';
 
 const full = (): Record<string, string> =>
@@ -123,5 +124,24 @@ describe('the change launch inputs', () => {
   it('leaves a first-build launch reading exactly as it did', () => {
     expect(missingGeneratorInputs(full())).toEqual([]);
     expect(missingGeneratorInputs(fullChange())).toEqual(['MOTIR_GENERATION_IDEA']);
+  });
+});
+
+describe('the resume stage', () => {
+  const change = (): Record<string, string> =>
+    Object.fromEntries(CHANGE_LAUNCH_INPUTS.map((name) => [name, `${name}-value`]));
+
+  it.each([
+    ['a first build', () => readGeneratorInputs({ ...full(), [RESUME_STAGE_INPUT]: ' s ' })],
+    ['a change', () => readChangeInputs({ ...change(), [RESUME_STAGE_INPUT]: ' s ' })],
+  ])('is read for %s when the job sets it', (_label, read) => {
+    expect(read().resumeStage).toBe('s');
+  });
+
+  it('is absent when unset or blank, and never a missing input', () => {
+    expect(readGeneratorInputs(full())).not.toHaveProperty('resumeStage');
+    expect(readChangeInputs({ ...change(), [RESUME_STAGE_INPUT]: ' ' })).not.toHaveProperty(
+      'resumeStage',
+    );
   });
 });

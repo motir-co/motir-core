@@ -6988,7 +6988,8 @@
       "errorDescription": "この組織のワークスペースの取得中に問題が発生しました。もう一度お試しください。",
       "removeTitle": "{workspace} を削除しますか？",
       "removeDesc": "ワークスペースとその中のすべて（{projects, plural, other {# 件のプロジェクト}}と、その作業項目、Sprint、ボード）が完全に削除されます。{members, plural, other {# 人のメンバー}}はこのワークスペースにアクセスできなくなりますが、{org} には引き続き所属します。",
-      "removeCodeIndex": "Motir がこのワークスペースのリポジトリから作成したコードインデックスは直ちに削除されます。ワークスペースの削除には復元期間がありません。",
+      "removeCodeIndex": "{org} に接続されている GitHub リポジトリと、Motir がそこから作成したコードインデックスは、ほかのワークスペースのために組織に残ります。",
+      "removeCodeIndexLastWorkspace": "{org} の GitHub 接続はこのワークスペースと一緒に削除されるため、組織のリポジトリは Motir に接続されていない状態になります。",
       "removeLastWorkspace": "これは {org} の唯一のワークスペースです。削除すると、誰かが新しく作成するまで組織にワークスペースがない状態になります。",
       "removeConfirmLabel": "確認のため {workspace} と入力してください",
       "removeConfirmButton": "ワークスペースを削除",
@@ -18668,7 +18669,13 @@
         "tag": "実行待ちのレビュー",
         "reason": "<b>レビュー待ち。</b>合格すると承認を求められます。",
         "creditsNote": "Motir エージェントでレビューは組織の AI クレジットから支払われます。motir review は自分のエージェントで実行されます。",
-        "open": "{key} を開く: {sentence}"
+        "open": "{key} を開く: {sentence}",
+        "reviewingHosted": "<b>Motir エージェントでレビュー中。</b>合格すると承認を求められます。",
+        "reviewingOwn": "<b>{agent} でレビュー中。</b>合格すると承認を求められます。",
+        "reviewingOwnNoAgent": "<b>エージェントでレビュー中。</b>合格すると承認を求められます。",
+        "reviewingMeta": "<when></when>に開始 · <run>実行を見る</run>",
+        "reviewingRunName": "{key} のレビューの実行を見る",
+        "reviewingSentence": "<title>{name}</title> のレビューを実行中"
       },
       "dismiss": {
         "button": "レビューを却下",
@@ -20259,6 +20266,44 @@
       },
       "listLabel": "変更履歴",
       "credits": "{count} クレジット"
+    },
+    "activity": {
+      "label": "構築のアクティビティ",
+      "now": "現在",
+      "stage": {
+        "reading_idea": "アイデアを読み取っています。",
+        "designing_domain": "アプリに必要なもの（扱うデータ、画面、操作）を整理しています。",
+        "writing_schema": "データを保存する構造を作成しています。",
+        "writing_screens": "使用する画面を作成しています。",
+        "finishing": "仕上げてアプリを保存しています。",
+        "change_entities_schema": "データを保存する構造を更新しています。",
+        "change_screens": "使用する画面を更新しています。",
+        "change_domain_logic": "アプリの動作（操作と AI を使うアクション）を更新しています。"
+      }
+    },
+    "stop": {
+      "label": "構築を停止",
+      "confirmTitle": "この構築を停止しますか？",
+      "confirmBody": "構築は現在の段階が終わった時点で停止します。完了した段階とそれにかかったクレジットの記録は保持されます。",
+      "confirmAction": "構築を停止",
+      "cancel": "キャンセル",
+      "actionFailed": "停止できませんでした。構築は続いています。",
+      "retry": "再試行",
+      "stoppedHeading": "この構築は停止されました",
+      "stoppedFinished": "完了した段階：{stages}。",
+      "stoppedFinishedNone": "完了した段階はまだありません。",
+      "stoppedCost": "これまでの使用量：{credits} クレジット。",
+      "stoppedCostUnknown": "これまでの使用量：記録なし。",
+      "stoppedBy": "{name} が停止しました。"
+    },
+    "checkIn": {
+      "title": "構築は予算の 80% に達しました",
+      "body": "構築は現在の段階が終わった時点で一時停止し、待機中はクレジットを消費しません。「構築を続ける」は一時停止したところから再開します。「仕上げる」は残りの段階を省き、今あるものを完成させます。",
+      "keepBuilding": "構築を続ける",
+      "finishUp": "仕上げる",
+      "pausedStatus": "一時停止中です。回答を待っています。",
+      "actionFailed": "回答を送信できませんでした。構築は一時停止したままです。",
+      "retry": "再試行"
     }
   },
   "expiredApp": {

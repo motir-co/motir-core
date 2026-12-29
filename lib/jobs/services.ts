@@ -57,6 +57,7 @@ import { hostAccountReconcileService } from '@/lib/services/hostAccountReconcile
 import { awsCostService } from '@/lib/services/awsCostService';
 import { hostAccountStateService } from '@/lib/services/hostAccountStateService';
 import { hostingTenantAccountService } from '@/lib/services/hostingTenantAccountService';
+import { tenantNetworkSweepService } from '@/lib/services/tenantNetworkSweepService';
 import { tenantAccountHandoverService } from '@/lib/services/tenantAccountHandoverService';
 import { hostedApplicationExportService } from '@/lib/services/hostedApplicationExportService';
 import { directBuildBudgetSweepService } from '@/lib/services/directBuildBudgetSweepService';
@@ -181,6 +182,8 @@ export const jobServices = {
   hostAccountState: hostAccountStateService,
   // The enterprise tenant account reconcile (Story MOTIR-9792 · MOTIR-9942).
   hostingTenantAccountReconcile: hostingTenantAccountService,
+  // The idle tenant network sweep (MOTIR-13738).
+  tenantNetworkSweep: tenantNetworkSweepService,
   // One turn of an AWS account's takeover handover (Story MOTIR-9800 · MOTIR-12131).
   tenantAccountHandover: tenantAccountHandoverService,
   // A grace-window application's database export and its expiry (MOTIR-12134).

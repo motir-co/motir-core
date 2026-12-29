@@ -38,6 +38,7 @@ import {
 import { organizationsService } from '@/lib/services/organizationsService';
 import { entitlementsService } from '@/lib/services/entitlementsService';
 import { codeGraphOffboardingService } from '@/lib/services/codeGraphOffboardingService';
+import { workspaceGitHandoverService } from '@/lib/services/workspaceGitHandoverService';
 import {
   insertOrganizationWithOwner,
   insertWorkspaceWithManager,
@@ -380,11 +381,13 @@ async function assertMayRemoveWorkspace(
  * nothing is running. The GitHub repositories Motir hosts for the workspace go
  * after them, by the same rules (MOTIR-13741).
  *
- * TWO things survive the cascade on purpose, and both are written HERE
+ * THREE things survive the cascade on purpose, and all are written HERE
  * because here is the only place that still sees what is about to be lost:
  * the code-graph offboarding row (§14.3, enqueued post-commit from ids read
- * before the cascade) and the public-hostname RESERVATION (ADR §8, written
- * INSIDE the delete's own transaction — Bug MOTIR-4366).
+ * before the cascade), the public-hostname RESERVATION (ADR §8, written
+ * INSIDE the delete's own transaction — Bug MOTIR-4366), and the
+ * organisation's GITHUB CONNECTION (handed to another workspace inside that
+ * same transaction — Bug MOTIR-13760).
  */
 async function deleteWorkspaceCascade(input: {
   workspaceId: string;
@@ -492,6 +495,9 @@ async function deleteWorkspaceCascade(input: {
         ];
       });
       await publicHostnameReservationRepository.reserveMany(held, now, tx);
+      // The GitHub connection is the ORGANISATION's; without this it cascades with the
+      // workspace it happened to be made from (Bug MOTIR-13760).
+      await workspaceGitHandoverService.handOverInTx(input.workspaceId, tx);
       await workspaceRepository.delete(input.workspaceId, tx);
     },
   );

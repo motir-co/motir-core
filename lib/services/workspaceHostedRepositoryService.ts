@@ -53,7 +53,10 @@ async function handToOtherUser(repo: GithubRepo): Promise<boolean> {
       tx,
     );
     if (heir === null) return false;
-    await githubRepoRepository.setWorkspaceId(repo.id, heir, tx);
+    // Its index run and queued job stay behind and go with the workspace, so the
+    // index it still owes is recorded first, as the connection handover does.
+    await githubRepoRepository.keepIndexOwed([repo.id], repo.workspaceId, new Date(), tx);
+    await githubRepoRepository.handToWorkspace([repo.id], repo.organizationId, heir, tx);
     return true;
   });
 }

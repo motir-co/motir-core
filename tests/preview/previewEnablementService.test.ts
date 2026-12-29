@@ -1,13 +1,18 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createAwsHostingDeployPort,
   createFakeHostingDeployPort,
+  createFakeTenantClients,
+  createTenantNetworkRemoval,
   type FakeDatabaseControls,
   type FakeHostingControls,
   type HostingDeployPort,
 } from '@motir/orchestrator';
+import { TENANT_NETWORK_IDLE_MS } from '@/lib/ciFleet/hostingTenantAccounts';
 import { db } from '@/lib/db';
 import { _resetInstallationTokenCache } from '@/lib/github/appAuth';
+import { repositoryActionsConfigClient } from '@/lib/github/repositoryActionsConfig';
 import { getDatabasePort, resetDatabaseFakes } from '@/lib/orchestrator/database';
 import {
   getHostingDeployPort,
@@ -19,6 +24,7 @@ import { PreviewDisableError } from '@/lib/preview/errors';
 import { SEED_SOURCE_PLATFORM_STARTER } from '@/lib/projectRepos/vocabulary';
 import { previewEnablementService } from '@/lib/services/previewEnablementService';
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
+import { tenantNetworkSweepService } from '@/lib/services/tenantNetworkSweepService';
 import { makeWorkItemFixture, type WorkItemFixture } from '../fixtures/workItemFixtures';
 import {
   createActionsVariableFake,
@@ -459,6 +465,75 @@ describe('sweep — the backfill', () => {
     ]);
     expect((await previewEnablementService.sweep({ now })).rows).toEqual([]);
   });
+});
+
+describe('an empty AWS account (MOTIR-13738)', () => {
+  it('loses its idle network while an enablement keeps failing every hour', async () => {
+    vi.stubEnv('MOTIR_FLEET_ORCHESTRATOR', '');
+    await adminDb.fleetGrowthPassLease.deleteMany({});
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    let clock = NOW.getTime();
+    const deps = {
+      now: () => new Date(clock),
+      sleep: async (ms: number) => void (clock += ms),
+    };
+    const accountId = '500000000001';
+    const clients = createFakeTenantClients({ accountId, region: 'us-east-1', now: deps.now });
+    clients.cloudformation.pollsToSettle = 0;
+    const fx = await makeWorkItemFixture();
+    const organizationId = fx.workspace.organizationId;
+    const port = createAwsHostingDeployPort({
+      ...deps,
+      clientsFor: () => clients,
+      region: 'us-east-1',
+      ensureTenantAccount: async () => ({ ready: true, accountId }),
+      beginNetworkUse: (org) => tenantNetworkSweepService.beginUse(org, deps),
+      organizationOf: async () => organizationId,
+      isCustomerRepository: async () => false,
+      githubIdsOf: async () => ({ githubRepositoryId: '1', githubOwnerId: '2' }),
+      forwarderPrincipalArn: 'arn:aws:iam::1:role/f',
+      originSecretKey: 'k',
+      pollMs: 1_000,
+    });
+    registerHostingAdapter('aws', () => port);
+    try {
+      await adminDb.hostingTenantAccount.create({
+        data: { organizationId, awsAccountId: accountId, state: 'ready', region: 'us-east-1' },
+      });
+      const rowId = await motirRow(fx, 'acme-tool', { target: 'aws' });
+      await port.ensureApp({ repositoryId: rowId, environment: { kind: 'production' } });
+      const refusal = vi
+        .spyOn(repositoryActionsConfigClient, 'ensureVariable')
+        .mockRejectedValue(new Error('403'));
+      const removal = createTenantNetworkRemoval({
+        ...deps,
+        clientsFor: () => clients,
+        region: 'us-east-1',
+      });
+
+      const outcomes: string[] = [];
+      const hours = TENANT_NETWORK_IDLE_MS / 3_600_000 + 3;
+      for (let hour = 0; hour < hours; hour += 1) {
+        expect((await previewEnablementService.sweep(deps)).rows).toMatchObject([
+          { repositoryId: rowId, outcome: 'failed' },
+        ]);
+        const pass = await tenantNetworkSweepService.runSweep({
+          ...deps,
+          aws: async () => removal,
+        });
+        outcomes.push(pass.accounts[0]!.outcome);
+        clock += 3_600_000;
+      }
+
+      expect(refusal).toHaveBeenCalledTimes(hours);
+      expect(outcomes.filter((o) => o === 'removal_requested')).toHaveLength(1);
+      expect(outcomes.at(-1)).toBe('no_network');
+      expect(clients.cloudformation.stacks.has('motir-network')).toBe(false);
+    } finally {
+      unregisterHostingAdapter('aws');
+    }
+  }, 60_000);
 });
 
 describe('failures that are not typed errors', () => {

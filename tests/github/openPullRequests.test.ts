@@ -76,12 +76,12 @@ async function drain<T>(gen: AsyncGenerator<T>): Promise<T[]> {
 const walk = () => drain(listOpenPullRequests(TOKEN, OWNER, NAME, REPO_ID, SITE));
 
 describe('classifyOpenPullRequest', () => {
-  it('reports a same-repository head as { number, headRef, updatedAt }', () => {
+  it('reports a same-repository head as { number, headRef, draft, updatedAt }', () => {
     expect(
       classifyOpenPullRequest(ghPull(7, { updatedAt: '2026-11-22T10:00:00Z' }), REPO_ID),
     ).toEqual({
       kind: 'report',
-      pr: { number: 7, headRef: 'feature-7', updatedAt: '2026-11-22T10:00:00Z' },
+      pr: { number: 7, headRef: 'feature-7', draft: false, updatedAt: '2026-11-22T10:00:00Z' },
     });
   });
 
@@ -146,7 +146,7 @@ describe('listOpenPullRequests', () => {
       [2, 4, 1, 2, 1, false],
     ]);
     expect(pages[1]!.reports).toEqual([
-      { number: 101, headRef: 'feature-101', updatedAt: '2026-11-21T10:00:00Z' },
+      { number: 101, headRef: 'feature-101', draft: false, updatedAt: '2026-11-21T10:00:00Z' },
     ]);
   });
 

@@ -30,7 +30,7 @@ export type GeneratorResult =
     };
 
 export type GeneratorReport =
-  | { kind: 'stage'; stage: GeneratorStage }
+  | { kind: 'stage'; stage: GeneratorStage; snapshot?: string }
   | { kind: 'refused_paths'; paths: string[] }
   | ({ kind: 'result' } & GeneratorResult);
 
@@ -41,8 +41,21 @@ export interface ReportAnswer {
   detail: string;
 }
 
+/** What the job can answer a stage report with: its `GENERATION_JOB_CONTROLS`, pinned by a test. */
+export const STAGE_CONTROLS = ['continue', 'stop', 'pause', 'finish_up'] as const;
+export type StageControl = (typeof STAGE_CONTROLS)[number];
+
+/** What the job answered a stage report with (MOTIR-13749). */
+export interface StageAnswer extends ReportAnswer {
+  /** What to do before the stage begins. An answer that cannot be read is `continue`. */
+  control: StageControl;
+  /** The saved work of the finished stages, handed back to a resumed run. */
+  snapshot: string | null;
+}
+
 export interface GeneratorReporter {
-  postStage(stage: GeneratorStage): Promise<ReportAnswer>;
+  /** Report a stage before it begins, with the finished stages' work when there is any. */
+  postStage(stage: GeneratorStage, snapshot?: string): Promise<StageAnswer>;
   postRefusedPaths(paths: readonly string[]): Promise<ReportAnswer>;
   postResult(result: GeneratorResult): Promise<ReportAnswer>;
 }
@@ -53,9 +66,23 @@ export interface GeneratorReporterOptions {
   fetch?: typeof fetch;
 }
 
+/** The control and saved work in a stage answer's body; anything unreadable is `continue`. */
+async function readStageAnswer(
+  response: Response,
+): Promise<Pick<StageAnswer, 'control' | 'snapshot'>> {
+  const body = ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const { control, snapshot } = body;
+  return {
+    control: STAGE_CONTROLS.find((known) => known === control) ?? 'continue',
+    snapshot: typeof snapshot === 'string' ? snapshot : null,
+  };
+}
+
 export function createGeneratorReporter(options: GeneratorReporterOptions): GeneratorReporter {
   const doFetch = options.fetch ?? fetch;
-  async function post(body: GeneratorReport): Promise<ReportAnswer> {
+  async function send(
+    body: GeneratorReport,
+  ): Promise<{ answer: ReportAnswer; response: Response | null }> {
     try {
       const response = await doFetch(options.reportUrl, {
         method: 'POST',
@@ -65,22 +92,39 @@ export function createGeneratorReporter(options: GeneratorReporterOptions): Gene
         },
         body: JSON.stringify(body),
       });
-      if (response.ok) return { ok: true, status: response.status, detail: '' };
+      if (response.ok) {
+        return { answer: { ok: true, status: response.status, detail: '' }, response };
+      }
       return {
-        ok: false,
-        status: response.status,
-        detail: `the job answered ${response.status} to the ${body.kind} report`,
+        answer: {
+          ok: false,
+          status: response.status,
+          detail: `the job answered ${response.status} to the ${body.kind} report`,
+        },
+        response: null,
       };
     } catch (error) {
       return {
-        ok: false,
-        status: null,
-        detail: `the ${body.kind} report could not be sent: ${(error as Error).message}`,
+        answer: {
+          ok: false,
+          status: null,
+          detail: `the ${body.kind} report could not be sent: ${(error as Error).message}`,
+        },
+        response: null,
       };
     }
   }
+  const post = async (body: GeneratorReport): Promise<ReportAnswer> => (await send(body)).answer;
   return {
-    postStage: (stage) => post({ kind: 'stage', stage }),
+    postStage: async (stage, snapshot) => {
+      const { answer, response } = await send({
+        kind: 'stage',
+        stage,
+        ...(snapshot === undefined ? {} : { snapshot }),
+      });
+      if (!response) return { ...answer, control: 'continue', snapshot: null };
+      return { ...answer, ...(await readStageAnswer(response)) };
+    },
     postRefusedPaths: (paths) => post({ kind: 'refused_paths', paths: [...paths] }),
     postResult: (result) => post({ kind: 'result', ...result }),
   };

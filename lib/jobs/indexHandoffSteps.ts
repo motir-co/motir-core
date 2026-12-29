@@ -52,8 +52,8 @@ import type { JobServices } from './services';
 //   step  index-push-diff-v1    a PUSH-caused refresh only (MOTIR-11884): the stamped
 //                               head, the host's changed paths between it and the
 //                               head, and the push-or-refresh decision over them
-//   step  index-handoff-v1      mint the URL at the head and hand off: ONE memo,
-//                               holding only `{ jobId, commitSha, handedAt }`
+//   step  index-handoff-v1      read the head AGAIN, mint the URL at it and hand off:
+//                               ONE memo, holding only `{ jobId, commitSha, handedAt }`
 //         ONE status read per pass, then settle or defer
 //   step  index-baseline-v1     the commit already indexed when the handoff was made,
 //                               read off the FIRST pass's status (MOTIR-13145)
@@ -70,13 +70,21 @@ import type { JobServices } from './services';
 // forever. Each pass therefore costs a few memo reads and ONE status read: N passes
 // are N reads.
 //
-// ⚠️ THE HEAD IS ITS OWN STEP, AHEAD OF THE HANDOFF (MOTIR-11884). The commit the
-// URL is minted at, the commit a push is compared against and the commit the run
-// waits for are ONE value, read once; every later pass — and a handoff re-tried
-// after a `429` — reads it back from the memo and never asks the host again. The
-// comparison sits between the two because it needs the head and must be memoized
-// apart from the handoff: a handoff deferred by the registration retry re-runs, and
-// the comparison must not be asked twice for the same pair.
+// ⚠️ THE HEAD IS ITS OWN STEP, AHEAD OF THE HANDOFF (MOTIR-11884). The comparison
+// sits between the two because it needs a head and must be memoized apart from the
+// handoff: a handoff deferred by the registration retry re-runs, and the comparison
+// must not be asked twice for the same pair.
+//
+// ⚠️ AND THE HANDOFF READS THE HEAD AGAIN (MOTIR-13769). A deferral or a retry makes
+// the head memo old, and a push made since has its own run, which does not wait for
+// this one: handing the memo's commit off after that run's moved the graph BACK to
+// the older commit. So every try hands off the head as it is THEN. When it moved, the
+// run takes the newer commit as its own: it is compared, minted, handed off, waited
+// for and stamped, all through the handoff memo's `commitSha`. The run does not end
+// there instead, because nothing else is certain to index that commit (the push's
+// enqueue is best effort) and a first index has steps of its own to finish. Handing
+// off a commit the push's run handed too is safe: the service keeps one waiting job
+// per ref, and a commit indexed twice is the same graph.
 //
 // ⚠️ THE SOURCE URL IS A BEARER SECRET TO THE CUSTOMER'S CODE. It is computed
 // inside the handoff step and dropped before the step returns, so it never enters a
@@ -566,8 +574,8 @@ function resumeMemo(resume: IndexResumeWatch): IndexHandoffMemo {
  *  this run handed none of its own. */
 export const RESUME_WATCH_JOB_ID = 'first-index-resume';
 
-/** Read the live head, pick the handoff kind and hand the head off: every run but a
- *  resume watch. */
+/** Read the live head, pick the handoff kind and hand off the head as it is at the
+ *  handoff (MOTIR-13769): every run but a resume watch. */
 async function handOffAtHead(
   ctx: JobContext,
   input: IndexRepoInput,
@@ -577,21 +585,27 @@ async function handOffAtHead(
 ): Promise<IndexHandoffMemo> {
   const head = await ctx.step.run('index-head-v1', () => readHead(input, target));
 
-  let kindFields: HandoffKindFields = {
-    kind: jobId === 'system.code-graph-index' ? 'first_index' : 'refresh',
-  };
-  if (jobId === 'system.code-graph-refresh' && options.refreshCause === 'push') {
-    const comparison = await ctx.step.run('index-push-diff-v1', () =>
-      comparePush(input, target, head.commitSha),
-    );
-    kindFields = comparison.kind === 'push' ? comparison : { kind: 'refresh' };
-  }
+  const kind = jobId === 'system.code-graph-index' ? 'first_index' : 'refresh';
+  const isPush = kind === 'refresh' && options.refreshCause === 'push';
+  const fieldsOf = (comparison: PushComparison | null): HandoffKindFields =>
+    comparison?.kind === 'push' ? comparison : { kind };
 
-  return ctx.step.run('index-handoff-v1', () => handOff(input, target, kindFields, head.commitSha));
+  const comparison = isPush
+    ? await ctx.step.run('index-push-diff-v1', () => comparePush(input, target, head.commitSha))
+    : null;
+
+  return ctx.step.run('index-handoff-v1', async () => {
+    // The memo's comparison ends at the memo's head, so a moved head needs its own.
+    // It is asked again if this try is deferred: rare, and never for the memo's pair.
+    const now = await readHead(input, target);
+    const moved = now.commitSha !== head.commitSha;
+    const current = moved && isPush ? await comparePush(input, target, now.commitSha) : comparison;
+    return handOff(input, target, fieldsOf(current), now.commitSha);
+  });
 }
 
-/** The head step's body: the live default-branch head. A failure throws, unrecorded,
- *  so the idempotent retry policy asks again. */
+/** The live default-branch head: the head step's body, and the handoff step's first
+ *  read. A failure throws, unrecorded, so the idempotent retry policy asks again. */
 async function readHead(
   input: IndexRepoInput,
   target: Extract<IndexTarget, { indexed: true }>,
@@ -657,7 +671,7 @@ async function comparePush(
 }
 
 /**
- * The handoff step's body: mint the source URL AT the head and hand off.
+ * The handoff itself: mint the source URL AT the head and hand off.
  *
  * The URL is the code-graph SOURCE DOOR (`lib/codeGraph/sourceDoor.ts`,
  * MOTIR-12694), not the host's short-lived archive link: the worker downloads
@@ -665,7 +679,7 @@ async function comparePush(
  *
  * ⚠️ THE URL LIVES ONLY IN THIS FUNCTION'S SCOPE, and the step records what it
  * returns — so it returns no URL. A `429 rate_limited` answer defers from inside the
- * step, unrecorded, so the next pass mints a fresh URL and hands off again.
+ * step, unrecorded, so the next pass reads the head again, mints a fresh URL and hands off.
  */
 async function handOff(
   input: IndexRepoInput,
@@ -695,6 +709,11 @@ async function handOff(
       new Date(Date.now() + INDEX_HANDOFF_REGISTRATION_RETRY_MS),
       'index handoff: the repository is being registered by another request',
     );
+  }
+  // The code graph refuses only a branch that is not the default one (MOTIR-13712), so
+  // this handoff never gets the answer; one that did would be a fault, not an end.
+  if (answer.outcome === 'no_open_pull_request') {
+    throw new Error('index handoff: the default branch was refused for want of a pull request');
   }
   return { jobId: answer.jobId, commitSha: head, handedAt: new Date().toISOString() };
 }

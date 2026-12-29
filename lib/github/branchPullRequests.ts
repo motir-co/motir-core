@@ -37,6 +37,8 @@ export const BRANCH_PULL_REQUESTS_PER_PAGE = 100;
 export interface BranchPullRequest {
   number: number;
   state: 'open' | 'closed' | 'merged';
+  /** Present, and true, exactly when it is open and a draft (MOTIR-13718). */
+  draft?: true;
   /** `updated_at`, kept as GitHub wrote it. */
   updatedAt: string;
   /** `merged_at` as GitHub wrote it; present exactly when `state` is `merged`. */
@@ -90,9 +92,12 @@ export function classifyBranchPullRequest(
   if (read.kind !== 'report') return read;
   if (read.pr.headRef !== branch) return { kind: 'malformed' };
   const row = raw as Record<string, unknown>;
-  const { number, updatedAt } = read.pr;
+  const { number, draft, updatedAt } = read.pr;
   if (row['state'] === 'open')
-    return { kind: 'pull_request', pr: { number, state: 'open', updatedAt } };
+    return {
+      kind: 'pull_request',
+      pr: { number, state: 'open', ...(draft ? { draft: true as const } : {}), updatedAt },
+    };
   const mergedAt = readMergedAt(row['merged_at']);
   if (row['state'] !== 'closed' || mergedAt === undefined) return { kind: 'malformed' };
   return {

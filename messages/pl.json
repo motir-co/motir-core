@@ -6988,7 +6988,8 @@
       "errorDescription": "Coś poszło nie tak podczas pobierania obszarów roboczych tej organizacji. Spróbuj ponownie.",
       "removeTitle": "Usunąć {workspace}?",
       "removeDesc": "Spowoduje to trwałe usunięcie obszaru roboczego i całej jego zawartości: {projects, plural, one {# projektu} few {# projektów} many {# projektów} other {# projektu}} wraz z elementami roboczymi, Sprintami i tablicami. {members, plural, one {# członek traci} few {# członków traci} many {# członków traci} other {# członka traci}} do niego dostęp; pozostają w organizacji {org}.",
-      "removeCodeIndex": "Indeks kodu, który Motir zbudował z repozytoriów tego obszaru roboczego, zostanie usunięty natychmiast — usunięcia obszaru roboczego nie można cofnąć.",
+      "removeCodeIndex": "Repozytoria GitHub połączone z organizacją {org} oraz indeks kodu, który Motir z nich zbudował, pozostają w organizacji dla jej innych obszarów roboczych.",
+      "removeCodeIndexLastWorkspace": "Połączenie organizacji {org} z GitHubem zostanie usunięte razem z tym obszarem roboczym, więc jej repozytoria nie będą już połączone z Motir.",
       "removeLastWorkspace": "To jedyny obszar roboczy organizacji {org}. Po jego usunięciu organizacja nie będzie miała obszaru roboczego, dopóki ktoś go nie utworzy.",
       "removeConfirmLabel": "Wpisz {workspace}, aby potwierdzić",
       "removeConfirmButton": "Usuń obszar roboczy",
@@ -18671,7 +18672,13 @@
         "tag": "Przegląd do uruchomienia",
         "reason": "<b>Czeka na przegląd.</b> O zatwierdzenie poprosimy, gdy przegląd się powiedzie.",
         "creditsNote": "Przejrzyj z agentem Motir jest opłacane z kredytów AI Twojej organizacji. motir review działa w Twoim własnym agencie.",
-        "open": "Otwórz {key}: {sentence}"
+        "open": "Otwórz {key}: {sentence}",
+        "reviewingHosted": "<b>Przegląd w agencie Motir.</b> O zatwierdzenie poprosimy, gdy przegląd się powiedzie.",
+        "reviewingOwn": "<b>Przegląd w {agent}.</b> O zatwierdzenie poprosimy, gdy przegląd się powiedzie.",
+        "reviewingOwnNoAgent": "<b>Przegląd w agencie.</b> O zatwierdzenie poprosimy, gdy przegląd się powiedzie.",
+        "reviewingMeta": "Uruchomiono <when></when> · <run>Zobacz uruchomienie</run>",
+        "reviewingRunName": "Zobacz uruchomienie przeglądu {key}",
+        "reviewingSentence": "Przegląd <title>{name}</title> jest w toku"
       },
       "dismiss": {
         "button": "Odrzuć przegląd",
@@ -20262,6 +20269,44 @@
       },
       "listLabel": "Historia zmian",
       "credits": "{count} kredytów"
+    },
+    "activity": {
+      "label": "Aktywność budowy",
+      "now": "Teraz",
+      "stage": {
+        "reading_idea": "Odczytywanie Twojego pomysłu.",
+        "designing_domain": "Ustalanie, czego potrzebuje Twoja aplikacja: jej elementów, ekranów i działań.",
+        "writing_schema": "Tworzenie struktury, w której będą przechowywane Twoje dane.",
+        "writing_screens": "Tworzenie ekranów, z których będziesz korzystać.",
+        "finishing": "Kończenie pracy i zapisywanie aplikacji.",
+        "change_entities_schema": "Aktualizowanie struktury, w której są przechowywane Twoje dane.",
+        "change_screens": "Aktualizowanie ekranów, z których będziesz korzystać.",
+        "change_domain_logic": "Aktualizowanie tego, co robi Twoja aplikacja: jej akcji i akcji wspieranych przez AI."
+      }
+    },
+    "stop": {
+      "label": "Zatrzymaj budowę",
+      "confirmTitle": "Zatrzymać tę budowę?",
+      "confirmBody": "Budowa zatrzyma się po zakończeniu bieżącego etapu. Ukończone etapy i ich koszt zostaną zachowane.",
+      "confirmAction": "Zatrzymaj budowę",
+      "cancel": "Anuluj",
+      "actionFailed": "Nie udało się zatrzymać. Budowa nadal trwa.",
+      "retry": "Spróbuj ponownie",
+      "stoppedHeading": "Ta budowa została zatrzymana",
+      "stoppedFinished": "Ukończone etapy: {stages}.",
+      "stoppedFinishedNone": "Żaden etap nie został jeszcze ukończony.",
+      "stoppedCost": "Dotychczas wykorzystane kredyty: {credits}.",
+      "stoppedCostUnknown": "Dotychczas wykorzystane kredyty: brak danych.",
+      "stoppedBy": "Zatrzymano przez: {name}."
+    },
+    "checkIn": {
+      "title": "Budowa wykorzystała 80% budżetu",
+      "body": "Budowa wstrzymuje się po zakończeniu bieżącego etapu i podczas oczekiwania niczego nie zużywa. „Buduj dalej” wznawia pracę od miejsca wstrzymania; „Dokończ” pomija pozostałe etapy i kończy to, co już istnieje.",
+      "keepBuilding": "Buduj dalej",
+      "finishUp": "Dokończ",
+      "pausedStatus": "Wstrzymano, oczekiwanie na Twoją odpowiedź.",
+      "actionFailed": "Nie udało się wysłać odpowiedzi. Budowa jest nadal wstrzymana.",
+      "retry": "Spróbuj ponownie"
     }
   },
   "expiredApp": {

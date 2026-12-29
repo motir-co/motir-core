@@ -52,6 +52,7 @@ import { assertOrgCapability } from '@/lib/services/organizationAccessService';
 import { productionRepositoryConfigService } from '@/lib/services/productionRepositoryConfigService';
 import { projectRepoTakeoverService } from '@/lib/services/projectRepoTakeoverService';
 import { takeoverReleaseExclusionService } from '@/lib/services/takeoverReleaseExclusionService';
+import { tenantNetworkSweepService } from '@/lib/services/tenantNetworkSweepService';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { withSystemContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
@@ -657,6 +658,10 @@ export const tenantAccountHandoverService = {
     const owner = validStart(input);
     const identity = await githubIdentityService.getIdentityForUser(actorUserId);
     if (!identity) throw new GithubIdentityRequiredError();
+    // The idle sweep never removes a leaving account's network (MOTIR-13738): its
+    // idle period starts over here, after any removal being asked for now, so
+    // none can be asked for between this and the state the sweep leaves alone.
+    await tenantNetworkSweepService.beginUse(organizationId);
     const tenantAccountId = await claimStart(organizationId, owner, actorUserId);
     await resolve(deps).enqueueAdvance(tenantAccountId);
     return freshDto(tenantAccountId);

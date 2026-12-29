@@ -63,6 +63,7 @@ const ALLOWED_KEYS: Record<string, readonly string[]> = {
     'ref',
     'pullRequestNumber',
     'state',
+    'draft',
     'mergedAt',
     'reportedAt',
   ],
@@ -190,6 +191,7 @@ function pullRequest(
     headRef?: string;
     headRepoId?: number | null;
     merged?: boolean;
+    draft?: boolean;
     updatedAt?: string;
     installationId?: string;
     repoId?: number;
@@ -208,7 +210,7 @@ function pullRequest(
       ...(merged ? { merged_at: MERGED_AT } : {}),
       updated_at: opts.updatedAt ?? UPDATED_AT,
       title: 'A change',
-      draft: false,
+      draft: opts.draft ?? false,
       head: {
         ref: opts.headRef ?? 'feature-x',
         sha: HEAD,
@@ -453,6 +455,16 @@ describe('a delivery on a held repository reaches motir-ai as exactly one reques
       'reopened',
       ['pull_request', pullRequest({ action: 'reopened', updatedAt: '2026-11-22T12:30:00Z' })],
       { state: 'open', reportedAt: '2026-11-22T12:30:00Z' },
+    ],
+    [
+      'converted_to_draft',
+      ['pull_request', pullRequest({ action: 'converted_to_draft', draft: true })],
+      { state: 'open', draft: true },
+    ],
+    [
+      'ready_for_review',
+      ['pull_request', pullRequest({ action: 'ready_for_review' })],
+      { state: 'open' },
     ],
     [
       'closed, not merged',

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import type { Prisma } from '@/generated/prisma/client';
 import { GenerationReportRejectedError } from '@/lib/generationJob/errors';
 import { generationJobService, type GenerationReport } from '@/lib/services/generationJobService';
 
@@ -10,6 +11,9 @@ import { generationJobService, type GenerationReport } from '@/lib/services/gene
 // `withV1Route` and its API-token sign-in, which a per-job token cannot pass. The
 // bearer here is the job's own report token, checked against its stored SHA-256
 // hash; the job id says which workspace to bind.
+//
+// A stage report is answered with a `control` (MOTIR-13748), and with the `snapshot` a
+// resumed run begins from; the service decides both and this route passes them through.
 //
 // ⚠️ A REPORT NEVER ENDS A JOB. It writes the report columns and the stage
 // events; the queue handler's settle is the one terminal write. A report for a job
@@ -39,7 +43,15 @@ function parseReport(body: unknown): GenerationReport {
   if (typeof body !== 'object' || body === null) return invalid();
   const record = body as Record<string, unknown>;
   if (record.kind === 'stage' && typeof record.stage === 'string') {
-    return { kind: 'stage', stage: record.stage };
+    // Opaque to the job, and stored as reported. An absent or null one is none.
+    const { snapshot } = record;
+    return {
+      kind: 'stage',
+      stage: record.stage,
+      ...(snapshot === undefined || snapshot === null
+        ? {}
+        : { snapshot: snapshot as Prisma.InputJsonValue }),
+    };
   }
   if (record.kind === 'refused_paths' && Array.isArray(record.paths)) {
     return { kind: 'refused_paths', paths: record.paths as string[] };
@@ -87,8 +99,11 @@ export async function POST(
     } catch {
       body = null;
     }
-    await generationJobService.acceptReport(job, parseReport(body));
-    return NextResponse.json({ accepted: true }, { headers: { 'Cache-Control': 'no-store' } });
+    const answer = await generationJobService.acceptReport(job, parseReport(body));
+    return NextResponse.json(
+      { accepted: true, ...answer },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch (err) {
     if (err instanceof GenerationReportRejectedError) {
       return NextResponse.json(

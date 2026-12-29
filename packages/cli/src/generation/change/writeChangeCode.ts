@@ -11,6 +11,14 @@
 // only, so a proposed path inside the migrations folder that already exists is refused
 // too, through the same refused-paths outcome. Neither refusal writes a byte. Anything
 // that fails after the first write restores the checkout to what it was.
+//
+// The two later stages are reported from between the writes, and each report is answered
+// with what to do there (MOTIR-13749). `end` restores the checkout and hands the boundary
+// back, which is not a failure. `finish_up` writes the rest of the change without reporting
+// another stage and lands all of it (MOTIR-13757): every file is rendered before the first
+// is written, so the rest costs no model call, and the schema without the pages and actions
+// written for it would not build. A resumed run hands in the writes it had rendered, so it
+// calls no model.
 
 import {
   existsSync,
@@ -25,6 +33,7 @@ import { dirname, join } from 'node:path';
 import type { ChangeStage } from '../../../../../lib/hosting/changeStageEvents';
 import type { GatewayModelCall } from '../gatewayModel.js';
 import type { LoadedGenerationRules } from '../loadGenerationRules.js';
+import type { StageDecision } from '../stageGate.js';
 import {
   commitToDefaultBranch,
   type CommitToDefaultBranch,
@@ -41,7 +50,7 @@ import {
 import { GenerationWriteError } from '../write/errors.js';
 import { hasBannedWord, stripBannedWords } from '../write/generateDomainCode.js';
 import type { ReconciledChange } from './changePlan.js';
-import { renderChangeWrites } from './changePlanFiles.js';
+import { renderChangeWrites, type RenderedChange } from './changePlanFiles.js';
 import { renderSchemaChange } from './changeSchema.js';
 import { generateChangeCode } from './generateChangeCode.js';
 
@@ -53,8 +62,16 @@ export interface WriteChangeCodeInput {
   /** What `loadGenerationRules` returned. */
   rules: Pick<LoadedGenerationRules, 'packs' | 'pathGuard'>;
   gateway: { baseUrl: string; token: string };
-  /** Told each stage just before the files it names are written. */
-  onStage?: (stage: Exclude<ChangeStage, 'change_entities_schema'>) => Promise<void>;
+  /**
+   * Told each stage just before the files it names are written, with everything the change
+   * rendered, and answers what to do there. No answer begins the stage.
+   */
+  onStage?: (
+    stage: Exclude<ChangeStage, 'change_entities_schema'>,
+    rendered: RenderedChange,
+  ) => Promise<StageDecision | void>;
+  /** The writes a paused run of this change had rendered: used in place of the model call. */
+  rendered?: RenderedChange;
   /** Tests only. */
   modelCall?: GatewayModelCall;
   commit?: CommitToDefaultBranch;
@@ -64,6 +81,8 @@ export interface WriteChangeCodeInput {
 export type WriteChangeCodeResult =
   | { outcome: 'written'; entities: WrittenEntry[]; screens: WrittenEntry[]; commitSha: string }
   | { outcome: 'refused'; refusedPaths: string[] }
+  /** The run was told to end at a stage: the checkout is as it was, and nothing failed. */
+  | { outcome: 'ended' }
   | { outcome: 'no_credit'; reason: string };
 
 const SCHEMA_DIRECTORY = 'prisma/schema';
@@ -206,7 +225,12 @@ function checkoutEditor(repositoryDir: string) {
   };
 }
 
-export async function writeChangeCode(input: WriteChangeCodeInput): Promise<WriteChangeCodeResult> {
+/** Ask for the change's code and render every write it makes, in memory. */
+async function renderChange(
+  input: WriteChangeCodeInput,
+): Promise<
+  { outcome: 'rendered'; rendered: RenderedChange } | { outcome: 'no_credit'; reason: string }
+> {
   const { repositoryDir, change, rules, gateway } = input;
   const current = readCurrentFiles(repositoryDir);
   // Before the model call: a schema change that cannot be made is refused with nothing
@@ -224,14 +248,25 @@ export async function writeChangeCode(input: WriteChangeCodeInput): Promise<Writ
     modelCall: input.modelCall,
   });
   if (generated.outcome === 'no_credit') return generated;
+  return {
+    outcome: 'rendered',
+    rendered: renderChangeWrites({
+      change,
+      generatedFiles: generated.code.files,
+      messages: generated.code.messages,
+      current,
+      schemaChange,
+    }),
+  };
+}
 
-  const rendered = renderChangeWrites({
-    change,
-    generatedFiles: generated.code.files,
-    messages: generated.code.messages,
-    current,
-    schemaChange,
-  });
+export async function writeChangeCode(input: WriteChangeCodeInput): Promise<WriteChangeCodeResult> {
+  const { repositoryDir, rules } = input;
+  const answer = input.rendered
+    ? { outcome: 'rendered' as const, rendered: input.rendered }
+    : await renderChange(input);
+  if (answer.outcome === 'no_credit') return answer;
+  const { rendered } = answer;
   const writes = [...rendered.schemaWrites, ...rendered.screenWrites, ...rendered.logicWrites];
   assertNoBannedWord(writes);
   const deletions = rendered.deletions.filter((path) => existsSync(join(repositoryDir, path)));
@@ -250,20 +285,29 @@ export async function writeChangeCode(input: WriteChangeCodeInput): Promise<Writ
   }
   if (refused.length > 0) return { outcome: 'refused', refusedPaths: refused };
 
+  const commit = input.commit ?? commitToDefaultBranch;
+  const message = changeCommitMessage(input.changeText);
   const editor = checkoutEditor(repositoryDir);
   try {
     editor.write(rendered.schemaWrites);
-    await input.onStage?.('change_screens');
-    editor.write(rendered.screenWrites);
-    await input.onStage?.('change_domain_logic');
-    editor.write(rendered.logicWrites);
+    // Told to finish up, the run begins no further stage: what is left is only file writes.
+    let finishing = false;
+    for (const [stage, stageWrites] of [
+      ['change_screens', rendered.screenWrites],
+      ['change_domain_logic', rendered.logicWrites],
+    ] as const) {
+      if (!finishing) {
+        const decision = await input.onStage?.(stage, rendered);
+        if (decision === 'end') {
+          editor.restore();
+          return { outcome: 'ended' };
+        }
+        finishing = decision === 'finish_up';
+      }
+      editor.write(stageWrites);
+    }
     editor.remove(deletions);
-    const commit = input.commit ?? commitToDefaultBranch;
-    const commitSha = commit({
-      repositoryDir,
-      paths,
-      message: changeCommitMessage(input.changeText),
-    });
+    const commitSha = commit({ repositoryDir, paths, message });
     return {
       outcome: 'written',
       entities: rendered.entities,

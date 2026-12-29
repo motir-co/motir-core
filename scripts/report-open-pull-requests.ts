@@ -67,7 +67,8 @@ export function printReport(report: OpenPullRequestReport, out: Out): void {
     out.log(
       `${TAG}   ${r.repoRef} (organization ${r.organizationId}): pages=${r.pages} ` +
         `truncated=${r.truncated} scanned=${r.scanned} ${verb}=${r.forwarded} ` +
-        `skippedForks=${r.skippedForks} skippedMalformed=${r.skippedMalformed} ` +
+        `skippedDrafts=${r.skippedDrafts} skippedForks=${r.skippedForks} ` +
+        `skippedMalformed=${r.skippedMalformed} ` +
         `error=${r.error ?? 'none'}`,
     );
   }
@@ -76,7 +77,8 @@ export function printReport(report: OpenPullRequestReport, out: Out): void {
   const t = report.totals;
   out.log(
     `${TAG} totals: repos=${t.repos} failed=${t.failed} truncated=${t.truncated} ` +
-      `scanned=${t.scanned} ${verb}=${t.forwarded} skippedForks=${t.skippedForks} ` +
+      `scanned=${t.scanned} ${verb}=${t.forwarded} skippedDrafts=${t.skippedDrafts} ` +
+      `skippedForks=${t.skippedForks} ` +
       `skippedMalformed=${t.skippedMalformed} skippedArchived=${report.skippedArchived.length} ` +
       `skippedNonGithub=${report.skippedNonGithub.length}`,
   );

@@ -11,7 +11,8 @@ import {
 // THE GITHUB → CODE-GRAPH FORWARD (MOTIR-12056 · story MOTIR-11870) — a second
 // listener on two webhook deliveries, beside the handling they already get.
 //
-//   pull_request  opened / reopened → state `open`
+//   pull_request  opened / reopened / ready_for_review / converted_to_draft
+//                                   → state `open`, with `draft` when it is one
 //                 closed            → `merged` (with `mergedAt`) or `closed`
 //                 head in the SAME repository only — a fork's branch is not one
 //                 motir-codegraph holds
@@ -19,6 +20,11 @@ import {
 //
 // Each enqueues AT MOST ONE `system.code-graph-forward` run, which owns every retry
 // (`lib/jobs/definitions/codeGraphForward.ts`).
+//
+// ⚠️ A DRAFT IS REPORTED OPEN WITH ITS FLAG (MOTIR-13718). motir-codegraph keeps a
+// branch only for an open pull request that is not a draft, so both changes of the
+// flag are reported: `converted_to_draft` lets the branch go, `ready_for_review`
+// keeps it. `draft` travels only when true.
 //
 // ⚠️ IT RUNS AFTER THE DELIVERY'S EXISTING HANDLING, from `handleEvent`, and cannot
 // change its result. `handlePullRequest` returns early on `dequeued`, `enqueued` and
@@ -39,6 +45,7 @@ export type CodeGraphForwardOutcome =
   | 'enqueued'
   | 'ignored_action'
   | 'fork_head'
+  | 'not_open'
   | 'ignored_ref'
   | 'unknown_installation'
   | 'unknown_repo'
@@ -59,12 +66,13 @@ type PullRequestReading =
 
 type PullRequestFields = Pick<
   Extract<CodeGraphForwardData, { kind: 'pull_request_state' }>,
-  'ref' | 'pullRequestNumber' | 'state' | 'mergedAt' | 'reportedAt'
+  'ref' | 'pullRequestNumber' | 'state' | 'draft' | 'mergedAt' | 'reportedAt'
 >;
 
 function readPullRequest(body: Record<string, unknown>): PullRequestReading {
   const action = body['action'];
-  if (action !== 'opened' && action !== 'reopened' && action !== 'closed') {
+  const draftChange = action === 'converted_to_draft' || action === 'ready_for_review';
+  if (action !== 'opened' && action !== 'reopened' && action !== 'closed' && !draftChange) {
     return { kind: 'skip', outcome: 'ignored_action' };
   }
   const pr = asRecord(body['pull_request']);
@@ -73,6 +81,8 @@ function readPullRequest(body: Record<string, unknown>): PullRequestReading {
   const headRepoId = readId(asRecord(head?.['repo'])?.['id']);
   // A deleted fork's `head.repo` is null; a fork's is another repository.
   if (!repositoryId || headRepoId !== repositoryId) return { kind: 'skip', outcome: 'fork_head' };
+  // The flag of a closed pull request can change too; its close is already reported.
+  if (draftChange && pr?.['state'] !== 'open') return { kind: 'skip', outcome: 'not_open' };
 
   const ref = head?.['ref'];
   const number = pr?.['number'];
@@ -86,6 +96,7 @@ function readPullRequest(body: Record<string, unknown>): PullRequestReading {
     state: action === 'closed' ? (pr?.['merged'] === true ? 'merged' : 'closed') : 'open',
     reportedAt,
   };
+  if (fields.state === 'open' && pr?.['draft'] === true) fields.draft = true;
   if (fields.state === 'merged') {
     // A merged report needs its merge time; a guessed `now` would read as a measurement.
     const mergedAt = readTime(pr?.['merged_at']);

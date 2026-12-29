@@ -6,16 +6,19 @@ import type { ChangeRunReadingDto } from '@/lib/dto/changeRun';
 import type { GenerationJobProgressDto } from '@/lib/dto/buildProgress';
 import { builtAppPageHref } from '@/lib/hosting/builtAppPage';
 import { AppsReadError } from './AppsReadError';
+import { BuildActivityList } from './BuildActivityList';
 import { BuildDeployNotice } from './BuildDeployNotice';
 import { BuildElapsedTime } from './BuildElapsedTime';
 import { BuildHeader } from './BuildHeader';
 import { BuildPageLayout } from './BuildPageLayout';
 import { ChangeConversation } from './ChangeConversation';
+import { CheckInCallout } from './CheckInCallout';
 import { buildPhaseOf, type BuildDeploy, type BuildPhase, type RunningApp } from './buildPhase';
 import { BuildPreview } from './BuildPreview';
 import { BuildStageList } from './BuildStageList';
 import { BuildStoppedStates, stoppedStateOf } from './BuildStoppedStates';
 import { useGenerationProgress, useServerPoll } from './useGenerationProgress';
+import { useStopBuild } from './useStopBuild';
 
 // THE BUILD PAGE'S VIEW (Story MOTIR-8364 · MOTIR-13277; the preview and the deploy are
 // MOTIR-13489's, design/build-directly § 19). It shows ONE JOB and that build's
@@ -86,6 +89,7 @@ export function BuildProgressView({
   });
   const phase = buildPhaseOf({ reading, serverReading: initialReading, deploy, running });
   useServerPoll(phase === 'going_online');
+  const stop = useStopBuild({ jobId, state: reading?.state ?? null, canDeploy });
   if (unreadable || phase === 'unreadable') return <AppsReadError />;
 
   const stopped = stoppedStateOf(reading, outcome);
@@ -99,6 +103,8 @@ export function BuildProgressView({
           stage={reading?.currentStage ?? null}
           idea={idea}
           appHref={live && buildRecordId ? builtAppPageHref(buildRecordId) : null}
+          action={stop.control}
+          actionAlert={stop.alert}
           headingRef={headingRef}
         />
       }
@@ -109,6 +115,13 @@ export function BuildProgressView({
             reading={reading}
             launchFailureMessage={failureMessage}
             canCreateProject={canCreateProject}
+          />
+        ) : reading?.state === 'paused' ? (
+          <CheckInCallout
+            key={reading.jobId}
+            jobId={reading.jobId}
+            canDeploy={canDeploy}
+            withStatus
           />
         ) : undeployed ? (
           <BuildDeployNotice
@@ -129,6 +142,7 @@ export function BuildProgressView({
             <BuildElapsedTime startedAt={reading.startedAt} endedAt={reading.endedAt} />
           ) : null}
           <BuildStageList reading={reading} phase={phase} address={live?.address ?? null} />
+          {reading ? <BuildActivityList reading={reading} /> : null}
           {/* Only an app whose first build succeeded can be changed. Before that there is
               nothing of the conversation: no composer, no disabled control, no empty place. */}
           {reading?.state === 'succeeded' ? (

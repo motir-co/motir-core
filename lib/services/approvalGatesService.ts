@@ -39,6 +39,7 @@ import {
   type ReviewToRunRowDTO,
 } from '@/lib/dto/reviewState';
 import { reviewCommand } from '@/lib/agentReview/reviewState';
+import { toReviewRunFacts } from '@/lib/agentReview/reviewRunFacts';
 import type { AppliedGateTransition, GateEffect } from '@/lib/approvalGates/registry';
 import { emitAppliedGateTransitions } from '@/lib/approvalGates/gateTransition';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
@@ -90,6 +91,7 @@ import {
 } from '@/lib/visitor/context';
 import { personName } from '@/lib/people/personLabel';
 import { isVisitorContext, openVisitorRead } from '@/lib/visitor/readScope';
+import { dispatchRunRepository } from '@/lib/repositories/dispatchRunRepository';
 import { planChangeSessionRepository } from '@/lib/repositories/planChangeSessionRepository';
 import { userRepository } from '@/lib/repositories/userRepository';
 import { designEvidenceService } from '@/lib/services/designEvidenceService';
@@ -1676,23 +1678,31 @@ export const approvalGatesService = {
         const held = await projectAccessService.getPermissions(projectId, ctx, tx);
         if (held.has('work_item:edit')) editable.add(projectId);
       }
-      return rows.flatMap((row) =>
-        row.workItem
-          ? [
-              {
-                kind: 'review_to_run' as const,
-                gateId: row.id,
-                workItemId: row.workItem.id,
-                identifier: row.workItem.identifier,
-                title: row.workItem.title,
-                subjectVersion: row.subjectVersion,
-                raisedAt: row.createdAt.toISOString(),
-                command: reviewCommand(row.workItem.identifier),
-                canReviewHosted: editable.has(row.projectId),
-              },
-            ]
-          : [],
+      // THE REVIEWS RUNNING NOW (MOTIR-13763): the row stays and reads *Reviewing*. ONE read
+      // for the list, and the start door's own test of *a review is in flight*.
+      const running = await dispatchRunRepository.findRunningReviewsByWorkItems(
+        rows.flatMap((row) => (row.workItem ? [row.workItem.id] : [])),
+        tx,
       );
+      return rows.flatMap((row) => {
+        /* v8 ignore next -- the set's own predicate is on the card, so every row has one. */
+        if (!row.workItem) return [];
+        const run = running.get(row.workItem.id);
+        return [
+          {
+            kind: 'review_to_run' as const,
+            gateId: row.id,
+            workItemId: row.workItem.id,
+            identifier: row.workItem.identifier,
+            title: row.workItem.title,
+            subjectVersion: row.subjectVersion,
+            raisedAt: row.createdAt.toISOString(),
+            command: reviewCommand(row.workItem.identifier),
+            canReviewHosted: editable.has(row.projectId),
+            reviewing: run ? toReviewRunFacts(run, ctx.userId) : null,
+          },
+        ];
+      });
     });
   },
 

@@ -19,6 +19,12 @@ export type GeneratorInputName = (typeof GENERATOR_INPUTS)[number];
 /** The launch mode is recognised from the env alone: the report URL is set and not blank. */
 export const GENERATOR_MARKER = 'MOTIR_GENERATION_REPORT_URL';
 
+/**
+ * Set only on a run booted to carry on from a pause (MOTIR-13749): the stage it paused at.
+ * Unset or blank is an ordinary run. The job names it `GENERATION_ENV.resumeStage`.
+ */
+export const RESUME_STAGE_INPUT = 'MOTIR_GENERATION_RESUME_STAGE';
+
 export interface GeneratorInputs {
   idea: string;
   useCase: string;
@@ -28,6 +34,8 @@ export interface GeneratorInputs {
   repoToken: string;
   gatewayBaseUrl: string;
   gatewayToken: string;
+  /** The stage a resumed run paused at; absent on an ordinary run. */
+  resumeStage?: string;
 }
 
 /**
@@ -69,9 +77,17 @@ export interface ChangeInputs {
   repoToken: string;
   gatewayBaseUrl: string;
   gatewayToken: string;
+  /** The stage a resumed run paused at; absent on an ordinary run. */
+  resumeStage?: string;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
+
+/** The resume input, when the job set one. */
+function resumeInput(env: Env): { resumeStage?: string } {
+  const resumeStage = env[RESUME_STAGE_INPUT]?.trim();
+  return resumeStage ? { resumeStage } : {};
+}
 
 export function isGeneratorLaunch(env: Env): boolean {
   return Boolean(env[GENERATOR_MARKER]?.trim());
@@ -98,6 +114,7 @@ export function readGeneratorInputs(env: Env): GeneratorInputs {
     repoToken: value('MOTIR_GENERATION_REPO_TOKEN'),
     gatewayBaseUrl: value('LLM_GATEWAY_BASE_URL'),
     gatewayToken: value('LLM_GATEWAY_TOKEN'),
+    ...resumeInput(env),
   };
 }
 
@@ -127,5 +144,6 @@ export function readChangeInputs(env: Env): ChangeInputs {
     repoToken: value('MOTIR_GENERATION_REPO_TOKEN'),
     gatewayBaseUrl: value('LLM_GATEWAY_BASE_URL'),
     gatewayToken: value('LLM_GATEWAY_TOKEN'),
+    ...resumeInput(env),
   };
 }

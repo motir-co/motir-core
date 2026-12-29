@@ -5,14 +5,20 @@ import { asRecord, logRef, nonEmpty, readId, resolveDeliveryScope } from './gith
 // listener on the `pull_request` delivery, after the delivery's own handling and the
 // code-graph forward (`githubCodeGraphForwardService`).
 //
-//   opened / reopened / synchronize, for an OPEN pull request whose head is in the
-//   SAME repository and is not the default branch → ONE
+//   opened / reopened / synchronize / ready_for_review, for an OPEN pull request
+//   that is NOT A DRAFT, whose head is in the SAME repository and is not the
+//   default branch → ONE
 //   `system.code-graph-pr-head-index` run, which reads the head live and hands it
 //   to motir-ai (`lib/jobs/definitions/codeGraphPrHeadIndex.ts`)
 //
 // Everything else is skipped with an outcome and no enqueue. A push to a branch with
 // no pull request never reaches here: `handlePush` answers it `ignored_ref`, and this
 // card adds nothing to the push path.
+//
+// ⚠️ A DRAFT IS NOT INDEXED (MOTIR-13718). A branch is indexed only as the default
+// branch or as an open, non-draft pull request's: a parent run pushes to its draft
+// once per child, and each push would cost an index of a head nobody reviews yet.
+// `ready_for_review` is what hands the head off, once.
 //
 // ⚠️ IT RUNS AFTER THE DELIVERY'S EXISTING HANDLING, from `handleEvent`, and cannot
 // change its result. Every path here is caught and logged: a webhook ack must never
@@ -27,16 +33,17 @@ export type PrHeadIndexOutcome =
   | 'ignored_action'
   | 'fork_head'
   | 'not_open'
+  | 'draft'
   | 'default_branch_head'
   | 'unknown_installation'
   | 'unknown_repo'
   | 'malformed'
   | 'failed';
 
-const INDEXED_ACTIONS = new Set(['opened', 'reopened', 'synchronize']);
+const INDEXED_ACTIONS = new Set(['opened', 'reopened', 'synchronize', 'ready_for_review']);
 
 export const githubPrHeadIndexService = {
-  /** A `pull_request` delivery: ONE head index for a same-repository open pull request, or nothing. */
+  /** A `pull_request` delivery: ONE head index for a same-repository open pull request that is not a draft, or nothing. */
   async onPullRequest(body: Record<string, unknown>): Promise<PrHeadIndexOutcome> {
     try {
       const action = body['action'];
@@ -48,6 +55,7 @@ export const githubPrHeadIndexService = {
       // A deleted fork's `head.repo` is null; a fork's is another repository.
       if (!repositoryId || headRepoId !== repositoryId) return 'fork_head';
       if (pr?.['state'] !== 'open') return 'not_open';
+      if (pr['draft'] === true) return 'draft';
 
       const headRef = head?.['ref'];
       const baseRef = asRecord(pr['base'])?.['ref'];
