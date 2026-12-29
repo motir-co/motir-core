@@ -13356,6 +13356,13 @@ model HostingTenantAccount {
   /// When the reconcile last brought a `ready` account's quota targets to target
   /// or a raise (MOTIR-12011); null until the first check, which is then due.
   quotasCheckedAt         DateTime?                   @map("quotas_checked_at")
+  /// Since when the hourly sweep has seen nothing using the account's network
+  /// (MOTIR-13738). Null while something uses it, and set back to null by every
+  /// use of the network, so the idle period always counts from the last one.
+  networkIdleSince        DateTime?                   @map("network_idle_since")
+  /// Until when the sweep is asking AWS to delete the network: a short lease a
+  /// deploy waits out before it ensures the network. Null when it is not.
+  networkRemovalUntil     DateTime?                   @map("network_removal_until")
   region                  String
   /// The takeover handover (Story MOTIR-9800 · MOTIR-12126): the email address
   /// the administrator names to own the account, and the GitHub owner that

@@ -4,6 +4,7 @@ import { isOrganizationSeedSource } from '@/lib/projectRepos/vocabulary';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import { hostingTenantAccountRepository } from '@/lib/repositories/hostingTenantAccountRepository';
 import { hostingTenantAccountService } from '@/lib/services/hostingTenantAccountService';
+import { tenantNetworkSweepService } from '@/lib/services/tenantNetworkSweepService';
 import { withSystemContext } from '@/lib/workspaces/context';
 
 // WHAT THE AWS HOSTING ADAPTER ASKS MOTIR (Story MOTIR-9794 · MOTIR-10010). The
@@ -71,6 +72,12 @@ export const awsHostingLookupService = {
       hostingTenantAccountRepository.findByOrganizationId(organizationId, tx),
     );
     return row?.state === 'handing_over' && row.awsAccountId ? row.awsAccountId : null;
+  },
+
+  /** The organisation's network is about to be used: its idle period starts
+   *  over, and a removal being asked for is waited out (MOTIR-13738). */
+  async beginNetworkUse(organizationId: string): Promise<void> {
+    await tenantNetworkSweepService.beginUse(organizationId);
   },
 
   /** The organisation's tenant account, asked for when there is none. */

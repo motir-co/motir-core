@@ -284,10 +284,16 @@ export interface HostingDeployPort {
   ensureApp(input: { repositoryId: string; environment: HostingEnvironment }): Promise<HostingApp>;
   /** Create (or find) ONE push namespace of a repository and nothing else — no
    *  release unit. What switching a repository's previews on needs before any
-   *  pull request exists (MOTIR-5775). Idempotent. */
+   *  pull request exists (MOTIR-5775). Idempotent.
+   *
+   *  A push into it is taken to follow, so whatever that push needs is ensured
+   *  too. `pushFollows: false` asks for the namespace alone: on AWS it leaves an
+   *  idle account's network as it is (MOTIR-13738), and the caller asks again
+   *  before a push. */
   ensurePushNamespace(input: {
     repositoryId: string;
     kind: PushNamespaceKind;
+    pushFollows?: boolean;
   }): Promise<PushNamespace>;
   /** A credential that may push to that one namespace and no other. */
   mintDeployCredential(input: { pushNamespace: string }): Promise<DeployCredential>;

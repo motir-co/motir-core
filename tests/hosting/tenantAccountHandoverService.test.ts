@@ -864,6 +864,7 @@ describe('no AWS call for an account in a handover state', () => {
         clientsFor,
         region: 'us-east-1',
         ensureTenantAccount: (org) => awsHostingLookupService.ensureTenantAccount(org),
+        beginNetworkUse: (org) => awsHostingLookupService.beginNetworkUse(org),
         organizationOf: async () => world.organizationId,
         isCustomerRepository: async () => false,
         githubIdsOf: async () => ({ githubRepositoryId: '1', githubOwnerId: '2' }),
