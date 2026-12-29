@@ -17677,7 +17677,7 @@
       },
       "stale": {
         "subject": "Se publicó una versión más reciente mientras leías.",
-        "pullRequests": "Llegaron commits nuevos a los pull requests mientras leías.",
+        "pullRequests": "Los pull requests cambiaron mientras leías.",
         "criteria": "Los Criterios de aceptación se editaron mientras leías.",
         "several": "Cambiaron varias cosas mientras leías: {things}.",
         "next": "Tu decisión no se registró. Mira la versión actual y vuelve a decidir.",
@@ -18684,7 +18684,7 @@
         "cancel": "Cancelar",
         "submitting": "Descartando…",
         "error": "No se pudo descartar la revisión. No cambió nada. Inténtalo de nuevo.",
-        "stale": "Llegaron commits nuevos desde que leíste esta revisión, así que no se descartó nada. Muestra la versión actual y vuelve a leerla.",
+        "stale": "Los pull requests del elemento de trabajo cambiaron desde que leíste esta revisión, así que no se descartó nada. Muestra la versión actual y vuelve a leerla.",
         "already": "Esta revisión ya se descartó. Muestra la versión actual para verla.",
         "notStanding": "Esta revisión ya no está vigente, así que no hay nada que descartar. Muestra la versión actual.",
         "reread": "Mostrar la versión actual",

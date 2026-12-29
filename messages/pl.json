@@ -17677,7 +17677,7 @@
       },
       "stale": {
         "subject": "Podczas czytania opublikowano nowszą wersję.",
-        "pullRequests": "Podczas czytania do pull requestów trafiły nowe commity.",
+        "pullRequests": "Podczas czytania pull requesty się zmieniły.",
         "criteria": "Podczas czytania edytowano kryteria akceptacji.",
         "several": "Podczas czytania zmieniło się kilka rzeczy: {things}.",
         "next": "Twoja decyzja nie została zapisana. Zapoznaj się z bieżącą wersją, a potem zdecyduj ponownie.",
@@ -18684,7 +18684,7 @@
         "cancel": "Anuluj",
         "submitting": "Odrzucanie…",
         "error": "Nie udało się odrzucić przeglądu. Nic się nie zmieniło. Spróbuj ponownie.",
-        "stale": "Od przeczytania tego przeglądu pojawiły się nowe commity, więc niczego nie odrzucono. Pokaż bieżącą wersję i przeczytaj go ponownie.",
+        "stale": "Od przeczytania tego przeglądu pull requesty elementu roboczego się zmieniły, więc niczego nie odrzucono. Pokaż bieżącą wersję i przeczytaj go ponownie.",
         "already": "Ten przegląd został już odrzucony. Pokaż bieżącą wersję, aby go zobaczyć.",
         "notStanding": "Ten przegląd już nie obowiązuje, więc nie ma czego odrzucać. Pokaż bieżącą wersję.",
         "reread": "Pokaż bieżącą wersję",

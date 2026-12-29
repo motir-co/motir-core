@@ -119,6 +119,7 @@ async function scheduleDue(org: Org) {
 /** The remote steps as counted fakes; the workspace delete and the notice are live. */
 function baseDeps() {
   return {
+    tearDownHosting: vi.fn(async (_id: string): Promise<unknown> => ({})),
     offboardGit: vi.fn(async (_id: string): Promise<unknown> => ({})),
     offboardAi: vi.fn(async (_id: string): Promise<unknown> => ({ erased: true })),
     offboardGateway: vi.fn(async (_id: string): Promise<unknown> => ({})),
@@ -212,7 +213,13 @@ describe('a due organization is erased to a tombstone holding only its billing r
     expect(deps.offboardAi.mock.invocationCallOrder[0]).toBeLessThan(
       deps.offboardGateway.mock.invocationCallOrder[0]!,
     );
-    // Git FIRST (§6.1): the repository list cascades with the workspaces.
+    // Hosting FIRST (§6.1): `git` deletes the hosted repositories previews run from.
+    expect(deps.tearDownHosting).toHaveBeenCalledTimes(1);
+    expect(deps.tearDownHosting).toHaveBeenCalledWith(org.organizationId);
+    expect(deps.tearDownHosting.mock.invocationCallOrder[0]).toBeLessThan(
+      deps.offboardGit.mock.invocationCallOrder[0]!,
+    );
+    // Then Git (§6.2): the repository list cascades with the workspaces.
     expect(deps.offboardGit.mock.invocationCallOrder[0]).toBeLessThan(
       deps.deleteWorkspace.mock.invocationCallOrder[0]!,
     );
@@ -335,6 +342,33 @@ describe('an interrupted run resumes from the step it reached', () => {
     expect(second.offboardAi).toHaveBeenCalledTimes(1);
     expect(await workspaceCount(org.organizationId)).toBe(0);
     expect((await requestRow(requestId)).status).toBe('erased');
+  });
+
+  it('a hosting failure stops the org before Git with lastError, and the next run completes it', async () => {
+    const requestId = await scheduleDue(org);
+    const failing = fakeDeps({
+      tearDownHosting: vi.fn(async () => {
+        throw new Error('fly 503');
+      }),
+    });
+    const first = await organizationErasureSweepService.runDue(new Date(), failing);
+
+    expect(first.failures).toEqual([
+      expect.objectContaining({ requestId, step: 'hosting', error: 'fly 503' }),
+    ]);
+    expect(failing.offboardGit).not.toHaveBeenCalled();
+    expect(await workspaceCount(org.organizationId)).toBe(2);
+    expect(await requestRow(requestId)).toMatchObject({
+      status: 'erasing',
+      erasureStep: null,
+      lastError: 'hosting: fly 503',
+    });
+
+    const retry = fakeDeps();
+    const second = await organizationErasureSweepService.runDue(new Date(), retry);
+    expect(second).toMatchObject({ resumed: 1, erased: 1, failed: 0 });
+    expect(retry.tearDownHosting).toHaveBeenCalledTimes(1);
+    expect(await requestRow(requestId)).toMatchObject({ status: 'erased', lastError: null });
   });
 
   it('a motir-ai failure stops the org at `workspaces` with lastError, and the next run completes it', async () => {

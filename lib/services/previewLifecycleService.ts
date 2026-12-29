@@ -697,6 +697,10 @@ export const previewLifecycleService = {
    * close and tear down every preview of the repository, then destroy its preview
    * image app (Fly) and its Neon preview project. `pushNamespace` is read by the
    * saga before `disable` clears it.
+   *
+   * A row whose mirror is gone (its repository was deleted) has no preview rows
+   * left, but its image app and preview project may still run: with a push
+   * namespace those two are still destroyed.
    */
   async teardownRepository(
     projectRepoId: string,
@@ -704,7 +708,10 @@ export const previewLifecycleService = {
   ): Promise<PreviewRepositoryTeardownResult> {
     const found = await withSystemContext(async (tx) => {
       const found = await projectRepoRepository.findPreviewLifecycleSubjectInTx(projectRepoId, tx);
-      if (!found?.githubRepo) return null;
+      if (!found) return null;
+      if (!found.githubRepo) {
+        return input.pushNamespace ? { subject: found, closed: 0, ids: [] } : null;
+      }
       const subject = found as Subject;
       const live = await previewDeploymentRepository.listOpenForRepo(subject.githubRepo.id, tx);
       const closed: PreviewDeployment[] = [];
