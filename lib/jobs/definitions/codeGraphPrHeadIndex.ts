@@ -28,9 +28,10 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 // `system.code-graph-pr-head-index`.
 //
 // ONE same-repository pull request's head, handed to motir-ai for indexing on
-// `opened`, `reopened` and `synchronize` (`githubPrHeadIndexService`). motir-codegraph
-// writes it as a delta over the named previous commit; a head no delta can be computed
-// for is a `refresh` of the branch, built whole under the branch's own ref.
+// `opened`, `reopened`, `synchronize` and `ready_for_review`, never for a draft
+// (`githubPrHeadIndexService`, MOTIR-13718). motir-codegraph writes it as a delta over
+// the named previous commit; a head no delta can be computed for is a `refresh` of the
+// branch, built whole under the branch's own ref.
 //
 //   step  resolve-target-v1   the default-branch run's target read (DB only); a
 //                             no-op verdict ends the run with it
@@ -40,8 +41,8 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 //   step  pr-gates-v2         the allowance and the paid AI plan (an `unknown`
 //                             answer defers from INSIDE the step)
 //   step  pr-head-v2          the pull request read LIVE from the host: still open,
-//                             still same-repository, its head ref and head sha, and
-//                             the state the handoff reports with them
+//                             not a draft, still same-repository, its head ref and
+//                             head sha, and the host's time of that state
 //   step  pr-head-diff-v2     the host's two listings between the stamped head and
 //                             the live head, and the push-or-refresh decision over
 //                             them
@@ -78,7 +79,8 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 // ⚠️ THE HEAD IS READ LIVE, NEVER TAKEN FROM THE DELIVERY. A redelivered or
 // out-of-order `synchronize` hands off the host's CURRENT head, so an older delivery
 // never sends an older commit as newer; a pull request closed before its run reads
-// it hands off nothing, so a late run cannot re-index a branch the close retired.
+// it hands off nothing, so a late run cannot re-index a branch the close retired. One
+// converted back to a draft is the same (MOTIR-13718).
 //
 // ⚠️ THE HANDOFF NAMES ITS PULL REQUEST (MOTIR-13712). motir-codegraph indexes a branch
 // that is not the default one only while it has an open pull request that is not a draft,
@@ -110,6 +112,7 @@ export type PrHeadSkipReason =
   | IndexSkipReason
   | IndexPauseReason
   | 'not_open'
+  | 'draft'
   | 'gone'
   | 'fork_head'
   | 'no_open_pull_request'
@@ -132,8 +135,8 @@ export type PrHeadGates = { proceed: true } | { proceed: false; reason: IndexPau
 
 /** The live read's memo. */
 export type LivePullRequestHead =
-  | { open: true; headRef: string; headSha: string; draft: boolean; reportedAt: string }
-  | { open: false; reason: 'not_open' | 'gone' | 'fork_head' };
+  | { open: true; headRef: string; headSha: string; reportedAt: string }
+  | { open: false; reason: 'not_open' | 'draft' | 'gone' | 'fork_head' };
 
 /** The handoff step's memo: the accepted job, or the code graph's settled refusal. */
 export type PrHeadHandoff =
@@ -269,7 +272,7 @@ async function askGates(target: ResolvedTarget, services: JobServices): Promise<
 /**
  * The live read's body: the pull request as the host has it NOW. A read the host
  * cannot answer throws, unrecorded, so the idempotent retry asks again; a pull
- * request the host says is gone, closed or now a fork ends the run.
+ * request the host says is gone, closed, a draft or now a fork ends the run.
  */
 async function readLiveHead(
   data: CodeGraphPrHeadIndexData,
@@ -286,6 +289,7 @@ async function readLiveHead(
   if (read.kind === 'gone') return { open: false, reason: 'gone' };
   const pr = read.pullRequest;
   if (pr['state'] !== 'open') return { open: false, reason: 'not_open' };
+  if (pr['draft'] === true) return { open: false, reason: 'draft' };
   const head = record(pr['head']);
   const headRepoId = idOf(record(head?.['repo'])?.['id']);
   const baseRepoId = idOf(record(record(pr['base'])?.['repo'])?.['id']);
@@ -308,7 +312,7 @@ async function readLiveHead(
       `pull-request head index: ${target.repoRef}#${String(data.pullRequestNumber)} has no readable update time`,
     );
   }
-  return { open: true, headRef, headSha, draft: pr['draft'] === true, reportedAt };
+  return { open: true, headRef, headSha, reportedAt };
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -414,7 +418,8 @@ async function handOff(
   const pullRequest: CodeGraphIndexPullRequest = {
     number: data.pullRequestNumber,
     state: 'open',
-    draft: live.draft,
+    // The live read ends the run on a draft.
+    draft: false,
     reportedAt: live.reportedAt,
   };
   const sourceUrl = await codeGraphHandoffSourceUrl({

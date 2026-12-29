@@ -387,6 +387,7 @@ export function livePullRequest(
   opts: {
     number?: number;
     state?: 'open' | 'closed';
+    draft?: boolean;
     headRef?: string;
     headSha?: string;
     repoId?: number | string;

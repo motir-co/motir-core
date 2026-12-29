@@ -339,11 +339,29 @@ describe('what each listed branch enqueues', () => {
     });
   });
 
+  it('a draft alone is forwarded with its flag, and never beside an open one that is ready (MOTIR-13718)', async () => {
+    await acme();
+    relay['acme/web'] = [{ branches: ['feature/a', 'feature/b'] }];
+    pulls['acme/web#feature/a'] = [pull(5, { draft: true })];
+    pulls['acme/web#feature/b'] = [
+      pull(6, { draft: true }, { ref: 'feature/b', repoId: 101 }),
+      pull(7, {}, { ref: 'feature/b', repoId: 101 }),
+    ];
+    const report = await reconcile();
+    expect(forwards()).toEqual([
+      expect.objectContaining({ pullRequestNumber: 5, state: 'open', draft: true }),
+      expect.objectContaining({ pullRequestNumber: 7, state: 'open' }),
+    ]);
+    expect(forwards()[1]).not.toHaveProperty('draft');
+    expect(report.repos[0]).toMatchObject({ forwarded: { open: 2 }, leftAlone: 0 });
+  });
+
   it('ended pull requests beside an unreadable row, or on a full page, are not forwarded', async () => {
     await acme();
     relay['acme/web'] = [{ branches: ['feature/a', 'busy'] }];
     pulls['acme/web#feature/a'] = [
       pull(5, { state: 'closed', merged_at: MERGED_AT }),
+      pull(9, { draft: true }),
       pull(8, { state: 'locked' }),
     ];
     pulls['acme/web#busy'] = Array.from({ length: 100 }, (_, i) =>
