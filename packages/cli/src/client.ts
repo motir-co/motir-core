@@ -57,11 +57,14 @@ export interface WhoamiResult {
 
 /** The far end of ONE per-row dependency edge (`WorkItemEdgeSummaryDto`), as the
  * MCP reads project it: `key` is the `<KEY>-<n>` identifier, `status` the raw
- * workflow status key. */
+ * workflow status key. `type` and `executor` tell an agent's decision from other
+ * work when the run may not read that card itself (MOTIR-13711). */
 export interface WorkItemEdgeSummary {
   key: string;
   title: string;
   status: string;
+  type?: string | null;
+  executor?: string | null;
 }
 
 /** Both directions of the `is_blocked_by` graph around one row

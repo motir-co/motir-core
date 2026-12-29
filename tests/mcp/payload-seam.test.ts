@@ -403,7 +403,7 @@ describe('get_work_item derives its CHILD rows from v1’s schema', () => {
 
   it('carries the edges it was given, under 1842’s key names', () => {
     const edges = {
-      blockedBy: [{ key: 'PROD-1', title: 'First', status: 'done' }],
+      blockedBy: [{ key: 'PROD-1', title: 'First', status: 'done', type: null, executor: null }],
       blocks: [],
     };
     const row = presentMcpWorkItemChild(child, edges, () => undefined);
@@ -601,7 +601,10 @@ describe('presentMcpWorkItemRow — the search row', () => {
       blockedBy: [],
       blocks: [],
     });
-    const edges = { blockedBy: [{ key: 'PROD-1', title: 'A', status: 'done' }], blocks: [] };
+    const edges = {
+      blockedBy: [{ key: 'PROD-1', title: 'A', status: 'done', type: null, executor: null }],
+      blocks: [],
+    };
     expect(presentMcpWorkItemRow(listItem, edges, 0).dependencies).toEqual(edges);
   });
 

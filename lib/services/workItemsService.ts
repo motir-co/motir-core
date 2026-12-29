@@ -8263,7 +8263,7 @@ export const workItemsService = {
   /**
    * The per-row DEPENDENCY-EDGE projection for a PAGE of work items (Subtask
    * 7.9.0f / MOTIR-1842) — for each requested id, `{ blockedBy, blocks }` as
-   * {@link WorkItemEdgeSummaryDto} lists (`{ key, title, status }`).
+   * {@link WorkItemEdgeSummaryDto} lists (`{ key, title, status, type, executor }`).
    *
    * TWO queries for the whole page, never one per row: the two batched link
    * reads, one per direction (`findBlockerEdgesForItems` /
@@ -8312,6 +8312,8 @@ export const workItemsService = {
         key: row.blockerKey,
         title: row.blockerTitle,
         status: row.blockerStatus,
+        type: row.blockerType,
+        executor: row.blockerExecutor,
       });
     }
     for (const row of blockedRows) {
@@ -8319,6 +8321,8 @@ export const workItemsService = {
         key: row.blockedKey,
         title: row.blockedTitle,
         status: row.blockedStatus,
+        type: row.blockedType,
+        executor: row.blockedExecutor,
       });
     }
     // Stable, key-ordered edges so two calls (and the two tools) render the same
