@@ -1,23 +1,38 @@
 // The in-container runtime of a generator job (MOTIR-13159): clone the copy, load
 // the rules, design the domain, write and commit it, and tell the job what
 // happened — three stage reports, then exactly ONE result (or a refused-paths
-// report). It stores nothing: the job's report route appends the stage events and
+// report). Each stage report is answered with what to do before that stage begins
+// (`stageGate.ts`, MOTIR-13749): a run told to stop or pause ends there with no
+// result, and one told to finish up posts what is already committed. It stores nothing: the job's report route appends the stage events and
 // its settle writes the manifest and the terminal state.
 
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DomainDesignError, type DomainDesignResult } from './domainDesignErrors.js';
 import { designDomain } from './domainDesign.js';
+import type { DomainPlan } from './domainPlan.js';
 import { GenerationRulesLoadError, GenerationRulesRefusalError } from './errors.js';
 import type { GeneratorInputs } from './generatorInputs.js';
 import type { GeneratorReporter, ReportAnswer } from './generatorReporter.js';
 import { loadGenerationRules, type LoadedGenerationRules } from './loadGenerationRules.js';
+import {
+  readFirstBuildSnapshot,
+  writeFirstBuildSnapshot,
+  type FirstBuildWork,
+  type FirstBuildWritten,
+} from './runSnapshot.js';
+import { createStageGate, openRun, type StageDecision } from './stageGate.js';
 import { runRepoClones } from '../repoClone.js';
+import { headCommit } from './write/commitToDefaultBranch.js';
 import { GenerationWriteError } from './write/errors.js';
 import { writeDomainCode, type WriteDomainCodeResult } from './write/writeDomainCode.js';
 
 export const EXIT_OK = 0;
 export const EXIT_FAILED = 1;
+
+/** A first build's stages, in the order it reaches them. */
+const STAGES = ['designing_domain', 'writing_schema', 'writing_screens'] as const;
+type Stage = (typeof STAGES)[number];
 
 export interface GeneratorDeps {
   inputs: GeneratorInputs;
@@ -29,6 +44,7 @@ export interface GeneratorDeps {
   loadRules?: typeof loadGenerationRules;
   design?: typeof designDomain;
   write?: typeof writeDomainCode;
+  head?: typeof headCommit;
   log?: (line: string) => void;
 }
 
@@ -87,11 +103,12 @@ function repositoryName(repository: string): string {
 
 export async function runGeneratorJob(deps: GeneratorDeps): Promise<number> {
   const { inputs, reporter } = deps;
-  const { loadRules, design, write, clone, log } = {
+  const { loadRules, design, write, clone, head, log } = {
     loadRules: loadGenerationRules,
     design: designDomain,
     write: writeDomainCode,
     clone: cloneRepository,
+    head: headCommit,
     log: (_line: string): void => undefined,
     ...definedOnly(deps),
   };
@@ -105,11 +122,19 @@ export async function runGeneratorJob(deps: GeneratorDeps): Promise<number> {
     }
     return ok ? EXIT_OK : EXIT_FAILED;
   };
-  /** A stage POST that is refused is logged, never fatal: progress is not correctness. */
-  const stage = async (name: Parameters<GeneratorReporter['postStage']>[0]): Promise<void> => {
-    const sent = await reporter.postStage(name);
-    if (!sent.ok) log(`stage report ${name} not accepted: ${sent.detail}`);
-  };
+  const succeed = (written: FirstBuildWritten): Promise<number> =>
+    finish(
+      reporter.postResult({
+        outcome: 'succeeded',
+        useCase: inputs.useCase,
+        commitSha: written.commitSha,
+        entities: written.entities,
+        screens: written.screens,
+        hasMultipleDestinations: written.hasMultipleDestinations,
+      }),
+      true,
+    );
+  const gate = createStageGate(reporter, log);
 
   try {
     const directory = join(deps.workspace, repositoryName(inputs.repository));
@@ -122,25 +147,62 @@ export async function runGeneratorJob(deps: GeneratorDeps): Promise<number> {
       instructions: inputs.idea,
     });
 
-    await stage('designing_domain');
-    const designed: DomainDesignResult = await design({
-      idea: inputs.idea,
-      hostingUseCase: rules.hostingUseCase,
-      packs: rules.packs,
-      gatewayBaseUrl: inputs.gatewayBaseUrl,
-      gatewayToken: inputs.gatewayToken,
+    const opened = await openRun<Stage, FirstBuildWork>({
+      gate,
+      stages: STAGES,
+      resumeStage: inputs.resumeStage,
+      readWork: (snapshot, stage) =>
+        readFirstBuildSnapshot(snapshot, stage as FirstBuildWork['stage']),
+      log,
     });
-    if (designed.outcome === 'no_credit') {
-      return await finish(
-        reporter.postResult({ outcome: 'no_credit', reason: designed.reason }),
-        false,
-      );
+    if (opened.kind === 'ended') return EXIT_OK;
+    const resumed = opened.kind === 'resumed' ? opened : null;
+    /** The stage a resumed run begins at was reported when it opened, so it is not again. */
+    const enter = async (stage: Stage, work?: FirstBuildWork): Promise<StageDecision> =>
+      resumed?.stage === stage
+        ? resumed.decision
+        : (await gate(stage, work && writeFirstBuildSnapshot(work))).decision;
+    /** Finish up before the write step: what exists is the starter copy as it was cloned. */
+    const asCloned = (): FirstBuildWritten => ({
+      commitSha: head(directory),
+      entities: [],
+      screens: [],
+      hasMultipleDestinations: false,
+    });
+
+    const saved = resumed?.work ?? null;
+    // Nothing is left to write at the last stage, so its answer changes nothing here.
+    if (saved?.stage === 'writing_screens') return await succeed(saved.written);
+
+    let plan: DomainPlan;
+    if (saved) {
+      plan = saved.plan;
+    } else {
+      const decision = await enter('designing_domain');
+      if (decision === 'end') return EXIT_OK;
+      if (decision === 'finish_up') return await succeed(asCloned());
+      const designed: DomainDesignResult = await design({
+        idea: inputs.idea,
+        hostingUseCase: rules.hostingUseCase,
+        packs: rules.packs,
+        gatewayBaseUrl: inputs.gatewayBaseUrl,
+        gatewayToken: inputs.gatewayToken,
+      });
+      if (designed.outcome === 'no_credit') {
+        return await finish(
+          reporter.postResult({ outcome: 'no_credit', reason: designed.reason }),
+          false,
+        );
+      }
+      plan = designed.plan;
     }
 
-    await stage('writing_schema');
+    const toWrite = await enter('writing_schema', { stage: 'writing_schema', plan });
+    if (toWrite === 'end') return EXIT_OK;
+    if (toWrite === 'finish_up') return await succeed(asCloned());
     const written: WriteDomainCodeResult = await write({
       repositoryDir: directory,
-      domainPlan: designed.plan,
+      domainPlan: plan,
       rules,
       gateway: { baseUrl: inputs.gatewayBaseUrl, token: inputs.gatewayToken },
     });
@@ -154,18 +216,14 @@ export async function runGeneratorJob(deps: GeneratorDeps): Promise<number> {
       return await finish(reporter.postRefusedPaths(written.refusedPaths), false);
     }
 
-    await stage('writing_screens');
-    return await finish(
-      reporter.postResult({
-        outcome: 'succeeded',
-        useCase: inputs.useCase,
-        commitSha: written.commitSha,
-        entities: written.entities,
-        screens: written.screens,
-        hasMultipleDestinations: designed.plan.hasMultipleDestinations,
-      }),
-      true,
-    );
+    const landed: FirstBuildWritten = {
+      commitSha: written.commitSha,
+      entities: written.entities,
+      screens: written.screens,
+      hasMultipleDestinations: plan.hasMultipleDestinations,
+    };
+    const last = await enter('writing_screens', { stage: 'writing_screens', written: landed });
+    return last === 'end' ? EXIT_OK : await succeed(landed);
   } catch (error) {
     return await finish(
       reporter.postResult({ outcome: 'failed', reason: failureReason(error) }),

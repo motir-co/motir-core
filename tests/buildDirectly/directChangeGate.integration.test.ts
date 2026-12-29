@@ -118,6 +118,7 @@ import {
   readChangeInputs,
 } from '../../packages/cli/src/generation/generatorInputs.js';
 import { parseChangePlan } from '../../packages/cli/src/generation/change/changePlan.js';
+import type { RenderedChange } from '../../packages/cli/src/generation/change/changePlanFiles.js';
 import { createGeneratorReporter } from '../../packages/cli/src/generation/generatorReporter.js';
 import { runChangeJob, type ChangeDeps } from '../../packages/cli/src/generation/runChangeJob.js';
 import {
@@ -797,10 +798,19 @@ describe('a confirmed change carried through', () => {
     });
     return { exitCode, posted };
   }
+  /** What the change rendered, which this gate's write step leaves empty. */
+  const RENDERED: RenderedChange = {
+    schemaWrites: [],
+    screenWrites: [],
+    logicWrites: [],
+    deletions: [],
+    entities: [],
+    screens: [],
+  };
   /** The write as it ships ends: the later two stages, then what the change left behind. */
   const written: NonNullable<ChangeDeps['write']> = async ({ change, onStage }) => {
-    await onStage?.('change_screens');
-    await onStage?.('change_domain_logic');
+    await onStage?.('change_screens', RENDERED);
+    await onStage?.('change_domain_logic', RENDERED);
     const ids = (entries: readonly { id: string }[]) => new Set(entries.map(({ id }) => id));
     const [entities, screens] = [ids(change.plan.entities), ids(change.plan.screens)];
     return {
@@ -887,8 +897,8 @@ describe('a confirmed change carried through', () => {
       await confirm(await writeSummary(app))
     ).json()) as DirectChangeStartedDto;
     const { exitCode, posted } = await container(async ({ onStage }) => {
-      await onStage?.('change_screens');
-      await onStage?.('change_domain_logic');
+      await onStage?.('change_screens', RENDERED);
+      await onStage?.('change_domain_logic', RENDERED);
       return { outcome: 'refused', refusedPaths: ['lib/db.ts'] } as never;
     });
     expect(exitCode).not.toBe(0);
