@@ -393,6 +393,16 @@ describe('a deploy after the removal, and during it', () => {
     expect((await row(t)).networkRemovalUntil).toBeNull();
   });
 
+  it('waits on the wall clock by default', async () => {
+    const t = await tenant();
+    await adminDb.hostingTenantAccount.update({
+      where: { id: t.id },
+      data: { networkRemovalUntil: new Date(Date.now() + 1_000) },
+    });
+    await tenantNetworkSweepService.beginUse(t.organizationId);
+    expect((await row(t)).networkRemovalUntil).toBeNull();
+  });
+
   it('writes nothing for an account with no idle period, and nothing for no account', async () => {
     const t = await tenant();
     const before = await row(t);
