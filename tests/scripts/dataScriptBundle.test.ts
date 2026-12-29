@@ -157,6 +157,34 @@ describe('the data-script bundle in a Fargate-shaped process', () => {
     assertNoSecret(run);
   }, 60_000);
 
+  it('exports a workspace-less dead letter as the application role, then deletes it (MOTIR-13759)', async () => {
+    const functionId = `system.bundle-disposal-${process.pid}`;
+    await adminDb.jobRunDlq.create({
+      data: {
+        functionId,
+        eventName: functionId,
+        eventData: {},
+        failure: { message: 'boom' },
+        attempts: 1,
+        lastFailedAt: new Date('2026-12-01T07:00:00.000Z'),
+      },
+    });
+
+    const name = `--function=${functionId}`;
+    const exported = await runBundle(bundle, ['dispose-dead-letters', name], fargateEnv());
+    expect(exported.stdout).toContain('"failure":{"message":"boom"}');
+    expect(lastLine(exported.stdout)).toBe('data-script exit 0');
+    expect(await adminDb.jobRunDlq.count({ where: { functionId } })).toBe(1);
+
+    const flags = ['--delete', '--through=2026-12-01T07:00:00.000Z', '--count=1'];
+    const run = await runBundle(bundle, ['dispose-dead-letters', name, ...flags], fargateEnv());
+    expect(run.stdout).toContain('deleted 1 of 1 exported dead letter(s)');
+    expect(lastLine(run.stdout)).toBe('data-script exit 0');
+    expect(await adminDb.jobRunDlq.count({ where: { functionId } })).toBe(0);
+    assertNoSecret(exported);
+    assertNoSecret(run);
+  }, 60_000);
+
   it('is verify-full: without the CA the certificate is refused, and the run answers 1', async () => {
     const run = await runBundle(
       bundle,
