@@ -499,6 +499,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ anchorProjectId: string; indexed: true; organizationId: string; providerId: "github" | "gitlab"; repoRef: string } | { indexed: false; reason: "installation_missing" | "no_commit_beyond_template" | "no_projects" | "provider_cannot_index" | "workspace_missing" }',
   },
+  // MOTIR-13710. When the wait for the default branch's first index began; its backoff
+  // and 24 h deadline are measured from it. The stamped head itself is never memoized.
+  'pr-base-wait-started-v1': {
+    file: 'lib/jobs/definitions/codeGraphPrHeadIndex.ts',
+    shape: '{ startedAt: string }',
+  },
   // The allowance and the paid plan, asked without a write.
   'pr-gates-v2': {
     file: 'lib/jobs/definitions/codeGraphPrHeadIndex.ts',
@@ -510,12 +516,13 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ headRef: string; headSha: string; open: true } | { open: false; reason: "fork_head" | "gone" | "not_open" }',
   },
-  // The push-or-first-index decision over the two listings; memoized so a retry
+  // The push-or-refresh decision over the two listings (MOTIR-13710: a pull request
+  // never sends a first index); memoized so a retry
   // does not ask the host again.
-  'pr-head-diff-v1': {
+  'pr-head-diff-v2': {
     file: 'lib/jobs/definitions/codeGraphPrHeadIndex.ts',
     shape:
-      '{ changedPaths: Array<string>; kind: "push"; previousCommitSha: string } | { fallback: "comparison_threw" | "head_unchanged" | "host_error" | "no_stamped_head" | "no_such_ref" | "not_connected" | "revoked" | "sha_not_hex" | "too_large" | "truncated"; kind: "first_index" }',
+      '{ changedPaths: Array<string>; kind: "push"; previousCommitSha: string } | { fallback: "comparison_threw" | "head_unchanged" | "host_error" | "no_such_ref" | "not_connected" | "revoked" | "sha_not_hex" | "too_large" | "truncated"; kind: "refresh" }',
   },
   // NEVER the source URL: it is a bearer secret and a memo is stored.
   'pr-handoff-v1': {
@@ -1229,6 +1236,13 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
  * table.
  */
 export const RETIRED_STEP_IDS: Record<string, RetiredStepId> = {
+  'pr-head-diff-v1': {
+    shape:
+      '{ changedPaths: Array<string>; kind: "push"; previousCommitSha: string } | { fallback: "comparison_threw" | "head_unchanged" | "host_error" | "no_stamped_head" | "no_such_ref" | "not_connected" | "revoked" | "sha_not_hex" | "too_large" | "truncated"; kind: "first_index" }',
+    supersededBy: 'pr-head-diff-v2',
+    reason:
+      "MOTIR-13710: a first index is only ever the default branch's, and motir-codegraph refuses any other, so the comparison's fallback is a `refresh`. A memo written before it would hand off the refused `first_index`. The step only reads (the host's two listings), so re-executing it under the new id on a resumed run is safe.",
+  },
   'pr-gates-v1': {
     shape:
       '{ proceed: false; reason: "refused_for_size" | `paused_index_${string}` } | { proceed: true }',
