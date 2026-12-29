@@ -169,7 +169,7 @@ export async function runSubmitReviewVerdict(
     return toolOk(summarize(dto), derived(reviewVerdictPayload, presentReviewVerdictResult(dto)));
   } catch (err) {
     // The door's own refusals — each a code and a message the agent acts on in one hop:
-    // review the current version, stop (already reviewed), review the named run target,
+    // review the current version (the late message names it), stop (already reviewed), review the named run target,
     // or fix the named field.
     // A second verdict names the way past a send-back the person disagrees with (MOTIR-11092):
     // the routed person dismisses it, which a re-review at the same version cannot do.
@@ -207,8 +207,8 @@ export function registerSubmitReviewVerdict(
         'gate ON it decides the awaiting agent review (`outcome: decided`); OFF it is stored ' +
         'as the review record (`outcome: recorded`). ⚠️ IT NEVER APPROVES THE MERGE: a person ' +
         'still does. A `changes_requested` puts the card in To fix and withdraws its ' +
-        'approve-and-merge question; no status moves. REFUSALS: `REVIEW_VERDICT_LATE` (the ' +
-        'card has a newer version — review that) and `REVIEW_VERDICT_SECOND` (already ' +
+        'approve-and-merge question; no status moves. REFUSALS: `REVIEW_VERDICT_LATE` (not ' +
+        'the card’s current version, which the refusal names — review that) and `REVIEW_VERDICT_SECOND` (already ' +
         'reviewed — stop; to overrule a standing send-back at that version, its routed person ' +
         'calls `dismiss_review`) are each RECORDED and decide nothing; ' +
         '`REVIEW_NOT_YET_ASKED` (the gate is ON and no review is waiting at this version yet ' +

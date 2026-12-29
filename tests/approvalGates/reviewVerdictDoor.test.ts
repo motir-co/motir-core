@@ -581,6 +581,8 @@ describe('gate ON — the verdict decides the awaiting review', () => {
       .catch((err: unknown) => err);
     expect(refused).toBeInstanceOf(ReviewVerdictLateError);
     expect((refused as InstanceType<typeof ReviewVerdictLateError>).currentVersion).toBeNull();
+    expect((refused as Error).message).toContain('or its review was withdrawn');
+    expect((refused as Error).message).not.toContain('push');
     expect((await recordsOf(item.id)).map((r) => [r.outcome, r.gateId])).toEqual([
       ['late', review.id],
     ]);
@@ -1416,7 +1418,9 @@ describe('POST /api/v1/work-items/{key}/review-verdict', () => {
       model: 'gpt-x',
     });
     expect(res.status).toBe(409);
-    expect(((await res.json()) as Record<string, unknown>)['code']).toBe('REVIEW_VERDICT_LATE');
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body['code']).toBe('REVIEW_VERDICT_LATE');
+    expect(body['error']).toContain(`current version is ${versionOf(94)} `);
   });
 
   it('a HOSTED review run’s token is not accepted here (only an own-agent review’s, MOTIR-11953)', async () => {
@@ -1525,6 +1529,19 @@ describe('the MCP tool submit_review_verdict', () => {
     );
     expect(late.isError).toBe(true);
     expect(textOf(late)).toMatch(/^REVIEW_VERDICT_LATE: /);
+    expect(textOf(late)).toContain('names a head that is not the current one');
+    expect(textOf(late)).toContain(`current version is ${versionOf(99)} `);
+
+    // Every head unmoved, one pull request too many (Bug MOTIR-13713): the refusal says
+    // that, names the version to use, and blames no push.
+    const listed = await runSubmitReviewVerdict(
+      { ...base, subjectVersion: [versionOf(99), 'moooon/acme#7@sha-closed'].sort().join(',') },
+      s.ctx,
+    );
+    expect(textOf(listed)).toMatch(/^REVIEW_VERDICT_LATE: /);
+    expect(textOf(listed)).toContain('lists moooon/acme#7, which the current version does not');
+    expect(textOf(listed)).toContain(`current version is ${versionOf(99)} `);
+    expect(textOf(listed)).not.toMatch(/push|head/);
 
     await runSubmitReviewVerdict({ ...base, subjectVersion: versionOf(99) }, s.ctx);
     const second = await runSubmitReviewVerdict({ ...base, subjectVersion: versionOf(99) }, s.ctx);

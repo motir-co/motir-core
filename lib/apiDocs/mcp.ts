@@ -524,7 +524,9 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // Re-pinned for Bug MOTIR-12147, summary UNCHANGED: the description adds the
     // `REVIEW_NOT_YET_ASKED` refusal, which stores nothing and says nothing new about what
     // the tool does when it accepts a verdict.
-    descriptionFingerprint: 'bbc74dfdb50b',
+    // Re-pinned for Bug MOTIR-13713, summary UNCHANGED: a late refusal is now described as
+    // naming the card's current version, which is about a refusal, not what the tool does.
+    descriptionFingerprint: 'be882f7faa59',
   },
   dismiss_review: {
     // MOTIR-11092 (`approval-gates.md` §12.15) — the counterpart of `submit_review_verdict`.
