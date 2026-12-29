@@ -279,7 +279,7 @@ describe('an open same-repository pull request hands off its live head', () => {
         number: 7,
         state: 'open',
         draft: false,
-        reportedAt: '2026-12-01T09:00:00Z',
+        reportedAt: '2026-11-22T10:30:00Z',
       },
     });
     expect(handoffWorld.handoffs[0]!['sourceUrl']).toEqual(sourceDoorFor(HANDOFF_HEAD));

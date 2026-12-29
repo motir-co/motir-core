@@ -400,7 +400,7 @@ export function livePullRequest(
     number: opts.number ?? 7,
     state: opts.state ?? 'open',
     draft: opts.draft ?? false,
-    updated_at: opts.updatedAt === undefined ? '2026-12-01T09:00:00Z' : opts.updatedAt,
+    updated_at: opts.updatedAt === undefined ? '2026-11-22T10:30:00Z' : opts.updatedAt,
     head: {
       ref: opts.headRef ?? 'feature-x',
       sha: opts.headSha ?? HANDOFF_HEAD,
