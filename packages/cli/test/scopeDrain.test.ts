@@ -19,6 +19,7 @@ import {
 } from '../src/agentProfiles.js';
 import { agentModeAgent, resumeFixAgent } from '../src/commands/dispatch.js';
 import { resolveFakeClaim } from './helpers/fakeClaim.js';
+import { PermissionError } from '../src/errors.js';
 import type { CommandResult, CommandRunner } from '../src/git.js';
 import type { AgentRunResult } from '../src/agentRun.js';
 import type {
@@ -1542,6 +1543,118 @@ describe('readHeldGates', () => {
 
     expect([...held]).toEqual([['PROD-2', 'design']]);
     expect(fake.stderr).toContain("Could not read design PROD-2's verdict");
+  });
+});
+
+// MOTIR-13700 — a hosted run's credential reads only the run's own cards, so the
+// server refuses every blocker outside them. Its own card's design verdicts, which
+// it may read, still say which of those blockers is a design nobody approved.
+describe('a blocker the run credential may NOT read', () => {
+  const refusal = () => new PermissionError('project:browse', 'getWorkItem');
+  type Verdict = { designCardKey: string; verdict: string; reason?: string };
+
+  /** A client refused every card in `refused`, answering `designs` for any member. */
+  const hosted =
+    (refused: readonly string[], designs: () => Verdict[]) =>
+    (c: MotirClient): MotirClient =>
+      ({
+        ...c,
+        getWorkItem: async (key: string) => {
+          if (refused.includes(key)) throw refusal();
+          return c.getWorkItem(key);
+        },
+        listWorkItemDesigns: async (key: string) => {
+          fake.reads.push(`designs:${key}`);
+          return { designs: designs() };
+        },
+      }) as unknown as MotirClient;
+
+  it('HOLDS what waits on a Done design whose result was withdrawn, and starts no agent on it', async () => {
+    const events: DispatchRunEventInput[] = [];
+
+    const summary = await drive(
+      [member('PROD-3'), member('PROD-4')],
+      { 'PROD-3': ['PROD-9'] },
+      {
+        events,
+        client: hosted(['PROD-9'], () => [
+          { designCardKey: 'PROD-9', verdict: 'not_approved', reason: 'withdrawn' },
+        ]),
+      },
+    );
+
+    expect(fake.dispatched).toEqual(['PROD-4']);
+    expect(summary.skipped).toEqual([
+      { key: 'PROD-3', title: 'Item PROD-3', reason: 'blocked_in_scope', blockedBy: ['PROD-9'] },
+    ]);
+    expect(events.find((e) => e.kind === 'card_skipped')).toMatchObject({
+      workItemKey: 'PROD-3',
+      skipReason: 'blocked_in_scope',
+      data: { blockedBy: ['PROD-9'], heldBy: [{ key: 'PROD-9', kind: 'design' }] },
+    });
+    expect(summary.stopReason).toBe('gated');
+    expect(fake.stderr).toContain('PROD-3: held — waiting on design PROD-9 to be approved.');
+    expect(fake.stderr).not.toContain('Could not');
+  });
+
+  it('releases it in the same run once the design is approved', async () => {
+    let approved = false;
+
+    await drive(
+      [member('PROD-3'), member('PROD-4')],
+      { 'PROD-3': ['PROD-9'] },
+      {
+        client: hosted(['PROD-9'], () => [
+          approved
+            ? { designCardKey: 'PROD-9', verdict: 'approved' }
+            : { designCardKey: 'PROD-9', verdict: 'not_approved', reason: 'no_result' },
+        ]),
+        agentResults: () => {
+          approved = true;
+          return { exitCode: 0, signal: null };
+        },
+      },
+    );
+
+    expect(fake.dispatched).toEqual(['PROD-4', 'PROD-3']);
+  });
+
+  it('holds nothing and prints nothing for finished blockers with nothing to approve, in ONE verdict read', async () => {
+    await drive(
+      [member('PROD-3')],
+      { 'PROD-3': ['PROD-7', 'PROD-8', 'PROD-9'] },
+      {
+        client: hosted(['PROD-7', 'PROD-8', 'PROD-9'], () => [
+          { designCardKey: 'PROD-7', verdict: 'approved' },
+          { designCardKey: 'PROD-8', verdict: 'not_approved', reason: 'not_a_design_card' },
+        ]),
+      },
+    );
+
+    expect(fake.dispatched).toEqual(['PROD-3']);
+    expect(fake.stderr).not.toContain('Could not');
+    expect(fake.reads.filter((r) => r.startsWith('designs:'))).toEqual(['designs:PROD-3']);
+  });
+
+  it.each([
+    ['an Error', new Error('verdicts down')],
+    ['any other thrown value', 'verdicts down'],
+  ])('names a verdict read that fails with %s, and does not hold', async (_, thrown) => {
+    const client = {
+      getWorkItem: async () => {
+        throw refusal();
+      },
+      listWorkItemDesigns: async () => {
+        throw thrown;
+      },
+    } as unknown as MotirClient;
+
+    const held = await readHeldGates(client, [member('PROD-3')], { 'PROD-3': ['PROD-9'] });
+
+    expect(held.size).toBe(0);
+    expect(fake.stderr).toContain(
+      'Could not read whether PROD-9, outside this run, is an unapproved design: verdicts down',
+    );
   });
 });
 

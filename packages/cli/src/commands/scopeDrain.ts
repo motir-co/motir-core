@@ -1,4 +1,5 @@
 import { info } from '../output.js';
+import { PermissionError } from '../errors.js';
 import { GitError, type CommandRunner } from '../git.js';
 import {
   DECISION_RELEASED_STATUS_KEYS,
@@ -720,6 +721,12 @@ interface HeldBy {
  * network error is not evidence that a card is a gate. A design VERDICT read
  * that fails DOES hold — the card is known to be a design, and only its
  * approval is unknown.
+ *
+ * ⚠️ A REFUSED `get_work_item` IS NOT A FAILED ONE (MOTIR-13700). A hosted run's
+ * credential reads only the run's own cards, so for every blocker outside them
+ * the server answers 403, every time. The design hold does not need that read:
+ * the run may read the design verdicts of its own card, which answer for each of
+ * that card's blockers, so a refusal is settled from those (`refusedDesignGate`).
  */
 export async function readHeldGates(
   client: MotirClient,
@@ -736,11 +743,22 @@ export async function readHeldGates(
   }
 
   const held = new Map<string, GateKind>();
+  /** Each dependent's verdicts, read once however many refused blockers it has. */
+  const verdicts = new Map<string, ReturnType<MotirClient['listWorkItemDesigns']>>();
+  const verdictsOf = (dependent: string) => {
+    const read = verdicts.get(dependent) ?? client.listWorkItemDesigns(dependent);
+    verdicts.set(dependent, read);
+    return read;
+  };
   for (const [key, dependent] of outside) {
     let item: Awaited<ReturnType<MotirClient['getWorkItem']>>['item'];
     try {
       ({ item } = await client.getWorkItem(key));
     } catch (err) {
+      if (err instanceof PermissionError) {
+        if (await refusedDesignGate(key, () => verdictsOf(dependent))) held.set(key, 'design');
+        continue;
+      }
       info(
         `Could not read ${key} to check whether it is an unapproved decision or design: ` +
           `${err instanceof Error ? err.message : String(err)}`,
@@ -764,6 +782,32 @@ export async function readHeldGates(
     }
   }
   return held;
+}
+
+/**
+ * Is a blocker this run may not read a DESIGN nobody has approved? Answered from
+ * the verdicts of the member that waits on it, which name every blocker of that
+ * member: any reason but `not_a_design_card` is a design without an approval.
+ *
+ * A blocker that is no design is finished work the claim already cleared, so it
+ * holds nothing and says nothing. A verdict read that fails is named and does not
+ * hold: nothing has said the card is a design.
+ */
+async function refusedDesignGate(
+  key: string,
+  readVerdicts: () => ReturnType<MotirClient['listWorkItemDesigns']>,
+): Promise<boolean> {
+  try {
+    const { designs } = await readVerdicts();
+    const own = designs.find((d) => d.designCardKey === key);
+    return own?.verdict === 'not_approved' && own.reason !== 'not_a_design_card';
+  } catch (err) {
+    info(
+      `Could not read whether ${key}, outside this run, is an unapproved design: ` +
+        `${err instanceof Error ? err.message : String(err)}`,
+    );
+    return false;
+  }
 }
 
 /**

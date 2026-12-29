@@ -53,11 +53,13 @@ export function isSafeSourcePath(sourcePath: string): boolean {
   return !segments.includes('..') && !segments.includes('');
 }
 
-/** The shape this module needs of an approved-designs response. */
+/** The shape the CLI needs of an approved-designs response. */
 export interface DesignsResponse {
   designs: Array<{
     verdict: string;
     designCardKey: string;
+    /** Why it is `not_approved` — `not_a_design_card` for a blocker that is no design. */
+    reason?: string;
     design?: {
       assets: Array<{ sourcePath: string; state: string; url?: string }>;
     };

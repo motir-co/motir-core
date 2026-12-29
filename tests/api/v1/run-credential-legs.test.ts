@@ -243,6 +243,56 @@ describe('a hosted run credential reaches its run’s legs and scope, and nothin
     });
   });
 
+  // The CLI holds a leg that waits on an unapproved design by these two answers
+  // (MOTIR-13700): the blocker's own card is refused, the leg's verdicts name it.
+  it('reads a leg’s design verdicts for a blocker it may not read, and tells a design from other work', async () => {
+    const { ctx } = caller.fixture;
+    const design = await seedItem(caller, 'task', 'a design in another story', otherParent.id);
+    await workItemsService.updateWorkItem(design.id, { type: 'design' }, ctx);
+    await setStatus(design.id, 'done');
+    for (const blocker of [design, outside]) {
+      await workItemsService.linkWorkItems(
+        { fromId: legA.id, toId: blocker.id, kind: 'is_blocked_by' },
+        ctx,
+      );
+    }
+
+    const card = await call(
+      () => import('@/app/api/v1/work-items/[key]/route'),
+      'GET',
+      `/work-items/${design.key}`,
+      { key: design.key },
+      run,
+    );
+    expect(card.status).toBe(403);
+    expect(await codeOf(card)).toBe(OUT_OF_SCOPE);
+
+    const verdicts = await call(
+      () => import('@/app/api/v1/work-items/[key]/designs/route'),
+      'GET',
+      `/work-items/${legA.key}/designs`,
+      { key: legA.key },
+      run,
+    );
+    expect(verdicts.status).toBe(200);
+    const { designs } = (await verdicts.json()) as { designs: Record<string, unknown>[] };
+    expect(designs).toHaveLength(2);
+    expect(designs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          designCardKey: design.key,
+          verdict: 'not_approved',
+          reason: 'no_result',
+        }),
+        expect.objectContaining({
+          designCardKey: outside.key,
+          verdict: 'not_approved',
+          reason: 'not_a_design_card',
+        }),
+      ]),
+    );
+  });
+
   it('reads the run’s SCOPE card (the parent it closes out) but no other container', async () => {
     const detail = () => import('@/app/api/v1/work-items/[key]/route');
     const own = await call(detail, 'GET', `/work-items/${parent.key}`, { key: parent.key }, run);
