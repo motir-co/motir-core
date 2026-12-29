@@ -807,6 +807,12 @@ describe('a confirmed change carried through', () => {
     entities: [],
     screens: [],
   };
+  /** Each later stage carries the finished stages' work; the first has none. */
+  const STAGE_REPORTS = CHANGE_STAGES.map((stage, index) => ({
+    kind: 'stage',
+    stage,
+    ...(index > 0 ? { snapshot: expect.any(String) } : {}),
+  }));
   /** The write as it ships ends: the later two stages, then what the change left behind. */
   const written: NonNullable<ChangeDeps['write']> = async ({ change, onStage }) => {
     await onStage?.('change_screens', RENDERED);
@@ -838,7 +844,7 @@ describe('a confirmed change carried through', () => {
     const { exitCode, posted } = await container(written);
     expect(exitCode).toBe(0);
     expect(posted).toEqual([
-      ...CHANGE_STAGES.map((stage) => ({ kind: 'stage', stage })),
+      ...STAGE_REPORTS,
       {
         kind: 'result',
         outcome: 'succeeded',
@@ -902,10 +908,7 @@ describe('a confirmed change carried through', () => {
       return { outcome: 'refused', refusedPaths: ['lib/db.ts'] } as never;
     });
     expect(exitCode).not.toBe(0);
-    expect(posted).toEqual([
-      ...CHANGE_STAGES.map((stage) => ({ kind: 'stage', stage })),
-      { kind: 'refused_paths', paths: ['lib/db.ts'] },
-    ]);
+    expect(posted).toEqual([...STAGE_REPORTS, { kind: 'refused_paths', paths: ['lib/db.ts'] }]);
     await settle();
     expect(await changeRow(changeId)).toMatchObject({ outcome: 'failed', commitSha: null });
     expect(await adminDb.directDeploy.count()).toBe(0);
