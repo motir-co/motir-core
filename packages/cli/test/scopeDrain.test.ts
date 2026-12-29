@@ -1658,6 +1658,128 @@ describe('a blocker the run credential may NOT read', () => {
   });
 });
 
+// MOTIR-13711 — the design verdicts call a decision `not_a_design_card`, so a
+// refused DECISION is told apart by the type, executor and status the scope's own
+// child rows carry for it.
+describe('a refused blocker that is an agent decision', () => {
+  type Row = { type: string | null; executor: string | null; status: string };
+  const CONTAINER = { key: 'PROD-1', title: 'The story' };
+
+  /** A client refused PROD-9, whose row under the scope card answers `row()`. */
+  const hosted =
+    (row: () => Partial<Row>) =>
+    (c: MotirClient): MotirClient =>
+      ({
+        ...c,
+        getWorkItem: async (key: string) => {
+          if (key === 'PROD-9') throw new PermissionError('project:browse', 'getWorkItem');
+          if (key !== CONTAINER.key) return c.getWorkItem(key);
+          fake.reads.push(`scope:${key}`);
+          const blocker = { key: 'PROD-9', title: 'x', status: 'cancelled', ...row() };
+          return {
+            children: [
+              { identifier: 'PROD-3', dependencies: { blockedBy: [blocker], blocks: [] } },
+              { identifier: 'PROD-4', dependencies: { blockedBy: [], blocks: [] } },
+            ],
+          };
+        },
+        listWorkItemDesigns: async () => ({
+          designs: [
+            { designCardKey: 'PROD-9', verdict: 'not_approved', reason: 'not_a_design_card' },
+          ],
+        }),
+      }) as unknown as MotirClient;
+  const run = (row: () => Partial<Row>, over: Parameters<typeof drive>[2] = {}) =>
+    drive(
+      [member('PROD-3'), member('PROD-4')],
+      { 'PROD-3': ['PROD-9'] },
+      { container: CONTAINER, client: hosted(row), ...over },
+    );
+
+  it('HOLDS what waits on a cancelled one, and starts no agent on it', async () => {
+    const events: DispatchRunEventInput[] = [];
+
+    const summary = await run(() => ({ type: 'decision', executor: 'coding_agent' }), { events });
+
+    expect(fake.dispatched).toEqual(['PROD-4']);
+    expect(events.find((e) => e.kind === 'card_skipped')).toMatchObject({
+      workItemKey: 'PROD-3',
+      skipReason: 'blocked_in_scope',
+      data: { blockedBy: ['PROD-9'], heldBy: [{ key: 'PROD-9', kind: 'decision' }] },
+    });
+    expect(summary.stopReason).toBe('gated');
+    expect(fake.stderr).toContain('PROD-3: held — waiting on decision PROD-9 to be approved.');
+    expect(fake.stderr).toContain('PROD-3: still held — decision PROD-9 not approved');
+    expect(fake.stderr).not.toContain('Could not');
+  });
+
+  it('releases it in the same run once the decision is approved', async () => {
+    let status = 'cancelled';
+
+    await run(() => ({ type: 'decision', executor: 'coding_agent', status }), {
+      agentResults: () => {
+        status = 'approved';
+        return { exitCode: 0, signal: null };
+      },
+    });
+
+    expect(fake.dispatched).toEqual(['PROD-4', 'PROD-3']);
+  });
+
+  it.each([
+    ['an approved decision', { type: 'decision', executor: 'coding_agent', status: 'done' }],
+    ['a HUMAN decision', { type: 'decision', executor: 'human' }],
+    ['other cancelled work', { type: 'code', executor: 'coding_agent' }],
+    ['a row from a server that sends no type', {}],
+  ])('does not hold on %s', async (_, row) => {
+    await run(() => row);
+
+    expect(fake.dispatched).toEqual(['PROD-3', 'PROD-4']);
+    expect(fake.stderr).not.toContain('Could not');
+  });
+
+  it('reads the scope ONCE at the start however many blockers are refused', async () => {
+    const reads: string[] = [];
+    const client = {
+      getWorkItem: async (key: string) => {
+        reads.push(key);
+        if (key !== 'PROD-1') throw new PermissionError('project:browse', 'getWorkItem');
+        return { children: [] };
+      },
+      listWorkItemDesigns: async () => ({ designs: [] }),
+    } as unknown as MotirClient;
+
+    const edges = { 'PROD-3': ['PROD-8', 'PROD-9'] };
+    const held = await readHeldGates(client, [member('PROD-3')], edges, 'PROD-1');
+
+    expect(held.size).toBe(0);
+    expect(reads.filter((key) => key === 'PROD-1')).toHaveLength(1);
+  });
+
+  it.each([
+    ['an Error', new Error('scope down')],
+    ['any other thrown value', 'scope down'],
+  ])('names a scope read that fails with %s, and still holds a design', async (_, thrown) => {
+    const client = {
+      getWorkItem: async (key: string) => {
+        if (key === 'PROD-1') throw thrown;
+        throw new PermissionError('project:browse', 'getWorkItem');
+      },
+      listWorkItemDesigns: async () => ({
+        designs: [{ designCardKey: 'PROD-9', verdict: 'not_approved', reason: 'withdrawn' }],
+      }),
+    } as unknown as MotirClient;
+
+    const edges = { 'PROD-3': ['PROD-9'] };
+    const held = await readHeldGates(client, [member('PROD-3')], edges, 'PROD-1');
+
+    expect([...held]).toEqual([['PROD-9', 'design']]);
+    expect(fake.stderr).toContain(
+      'Could not read whether PROD-9, outside this run, is an unapproved decision: scope down',
+    );
+  });
+});
+
 describe('readGateReleased', () => {
   it('reads a design through its DEPENDENT, and only its own verdict counts', async () => {
     const asked: string[] = [];
@@ -1691,6 +1813,27 @@ describe('readGateReleased', () => {
     } as unknown as MotirClient;
 
     expect(await readGateReleased(client, 'PROD-2', 'decision', 'PROD-3')).toBe(released);
+  });
+
+  it.each([
+    ['any failure but a refusal', new Error('down'), 'PROD-1'],
+    ['a refusal with no scope card to ask', new PermissionError('x', 'getWorkItem'), undefined],
+    [
+      'a refusal of a card its scope does not name',
+      new PermissionError('x', 'getWorkItem'),
+      'PROD-1',
+    ],
+  ])('a decision read throws on %s, so it stays held', async (_, thrown, scopeKey) => {
+    const client = {
+      getWorkItem: async (key: string) => {
+        if (key === 'PROD-1') return { children: [] };
+        throw thrown;
+      },
+    } as unknown as MotirClient;
+
+    await expect(readGateReleased(client, 'PROD-2', 'decision', 'PROD-3', scopeKey)).rejects.toBe(
+      thrown,
+    );
   });
 });
 

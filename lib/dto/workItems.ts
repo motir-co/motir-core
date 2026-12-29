@@ -505,6 +505,11 @@ export interface WorkItemEdgeSummaryDto {
   title: string;
   /** The far end's raw workflow status key (e.g. `todo`, `in_progress`, `done`). */
   status: string;
+  /** The far end's work type, or `null` when it carries none. With `executor`, it
+   *  tells an agent's decision from other work without a read of that card. */
+  type: WorkItemTypeDto | null;
+  /** Who works the far end, or `null` when it is unset. */
+  executor: ExecutorDto | null;
 }
 
 /**

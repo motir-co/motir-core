@@ -234,11 +234,51 @@ describe('workItemsService.getDependencyEdgesForItems — the page projection', 
       fx.ctx,
     );
     expect(edges[middle.id]).toEqual({
-      blockedBy: [{ key: blocker.identifier, title: 'Ship the schema', status: 'todo' }],
-      blocks: [{ key: dependent.identifier, title: 'Wire the UI', status: 'todo' }],
+      blockedBy: [
+        {
+          key: blocker.identifier,
+          title: 'Ship the schema',
+          status: 'todo',
+          type: null,
+          executor: null,
+        },
+      ],
+      blocks: [
+        {
+          key: dependent.identifier,
+          title: 'Wire the UI',
+          status: 'todo',
+          type: null,
+          executor: null,
+        },
+      ],
     });
     expect(edges[blocker.id]!.blockedBy).toEqual([]);
     expect(edges[dependent.id]!.blocks).toEqual([]);
+  });
+
+  it('names each far end’s own type and executor, in both directions', async () => {
+    const fx = await makeWorkItemFixture();
+    const blocker = await mk(fx, 'Choose the store');
+    const dependent = await mk(fx, 'Build on it');
+    await workItemsService.updateWorkItem(
+      blocker.id,
+      { type: 'decision', executor: 'human' },
+      fx.ctx,
+    );
+    await workItemsService.updateWorkItem(
+      dependent.id,
+      { type: 'code', executor: 'coding_agent' },
+      fx.ctx,
+    );
+    await block(fx, dependent.id, blocker.id);
+
+    const edges = await workItemsService.getDependencyEdgesForItems(
+      [blocker.id, dependent.id],
+      fx.ctx,
+    );
+    expect(edges[dependent.id]!.blockedBy).toMatchObject([{ type: 'decision', executor: 'human' }]);
+    expect(edges[blocker.id]!.blocks).toMatchObject([{ type: 'code', executor: 'coding_agent' }]);
   });
 
   it('is TOTAL — an edge-free item carries empty arrays, never a missing key', async () => {
@@ -276,8 +316,24 @@ describe('workItemsService.getDependencyEdgesForItems — the page projection', 
     expect(queries).toBe(2);
     expect(Object.keys(result)).toHaveLength(24);
     expect(result[items[12]!.id]).toEqual({
-      blockedBy: [{ key: items[11]!.identifier, title: 'Item 11', status: 'todo' }],
-      blocks: [{ key: items[13]!.identifier, title: 'Item 13', status: 'todo' }],
+      blockedBy: [
+        {
+          key: items[11]!.identifier,
+          title: 'Item 11',
+          status: 'todo',
+          type: null,
+          executor: null,
+        },
+      ],
+      blocks: [
+        {
+          key: items[13]!.identifier,
+          title: 'Item 13',
+          status: 'todo',
+          type: null,
+          executor: null,
+        },
+      ],
     });
   });
 
@@ -294,7 +350,13 @@ describe('workItemsService.getDependencyEdgesForItems — the page projection', 
 
     const edges = await workItemsService.getDependencyEdgesForItems([here.id], fx.ctx);
     expect(edges[here.id]!.blockedBy).toEqual([
-      { key: there.identifier, title: 'Platform primitive', status: 'todo' },
+      {
+        key: there.identifier,
+        title: 'Platform primitive',
+        status: 'todo',
+        type: null,
+        executor: null,
+      },
     ]);
     // The far end really is in the OTHER project — the edge crossed a project
     // boundary, which `link_work_items` allows inside one workspace.
@@ -351,7 +413,15 @@ describe('the `dependencies` block on the MCP list reads', () => {
     expect(items).toHaveLength(1);
     expect(items[0]!.dependencies).toEqual({
       blockedBy: [],
-      blocks: [{ key: dependent.identifier, title: 'Wire the UI', status: 'todo' }],
+      blocks: [
+        {
+          key: dependent.identifier,
+          title: 'Wire the UI',
+          status: 'todo',
+          type: null,
+          executor: null,
+        },
+      ],
     });
     expect(textOf(res)).toContain(`blocks ${dependent.identifier}`);
   });
@@ -366,7 +436,15 @@ describe('the `dependencies` block on the MCP list reads', () => {
     const items = rows(await runListReady({ projectKey: 'PROD' }, fx.ctx));
     const row = items.find((r) => r.id === item.id)!;
     expect(row.dependencies).toEqual({
-      blockedBy: [{ key: blocker.identifier, title: 'Ship the schema', status: 'done' }],
+      blockedBy: [
+        {
+          key: blocker.identifier,
+          title: 'Ship the schema',
+          status: 'done',
+          type: null,
+          executor: null,
+        },
+      ],
       blocks: [],
     });
   });
@@ -398,8 +476,24 @@ describe('the `dependencies` block on the MCP list reads', () => {
     )!;
     expect(searchRow.dependencies).toEqual(readyRow.dependencies);
     expect(searchRow.dependencies).toEqual({
-      blockedBy: [{ key: blocker.identifier, title: 'Ship the schema', status: 'done' }],
-      blocks: [{ key: dependent.identifier, title: 'Wire the UI', status: 'todo' }],
+      blockedBy: [
+        {
+          key: blocker.identifier,
+          title: 'Ship the schema',
+          status: 'done',
+          type: null,
+          executor: null,
+        },
+      ],
+      blocks: [
+        {
+          key: dependent.identifier,
+          title: 'Wire the UI',
+          status: 'todo',
+          type: null,
+          executor: null,
+        },
+      ],
     });
   });
 
@@ -432,7 +526,15 @@ describe('the `dependencies` block on the MCP list reads', () => {
     })) as CallToolResult;
     const row = rows(res).find((r) => r.id === dependent.id)!;
     expect(row.dependencies).toEqual({
-      blockedBy: [{ key: blocker.identifier, title: 'Ship the schema', status: 'todo' }],
+      blockedBy: [
+        {
+          key: blocker.identifier,
+          title: 'Ship the schema',
+          status: 'todo',
+          type: null,
+          executor: null,
+        },
+      ],
       blocks: [],
     });
     await client.close();
@@ -441,7 +543,12 @@ describe('the `dependencies` block on the MCP list reads', () => {
 
 describe('attachEdges', () => {
   it('is TOTAL — a row the reader had no entry for still gets two empty arrays', () => {
-    const edges = { a: { blockedBy: [{ key: 'PROD-1', title: 'x', status: 'todo' }], blocks: [] } };
+    const edges = {
+      a: {
+        blockedBy: [{ key: 'PROD-1', title: 'x', status: 'todo', type: null, executor: null }],
+        blocks: [],
+      },
+    };
     expect(attachEdges([{ id: 'a' }, { id: 'b' }], edges)).toEqual([
       { id: 'a', dependencies: edges.a },
       { id: 'b', dependencies: { blockedBy: [], blocks: [] } },
@@ -474,12 +581,28 @@ describe('the `dependencies` block on get_work_item’s CHILDREN (MOTIR-1848)', 
     const rows = children(await runGetWorkItem({ key: story.identifier }, fx.ctx));
     expect(rows.map((c) => c.identifier)).toEqual([first.identifier, second.identifier]);
     expect(rows.find((c) => c.id === second.id)!.dependencies).toEqual({
-      blockedBy: [{ key: first.identifier, title: 'Ship the schema', status: 'todo' }],
+      blockedBy: [
+        {
+          key: first.identifier,
+          title: 'Ship the schema',
+          status: 'todo',
+          type: null,
+          executor: null,
+        },
+      ],
       blocks: [],
     });
     expect(rows.find((c) => c.id === first.id)!.dependencies).toEqual({
       blockedBy: [],
-      blocks: [{ key: second.identifier, title: 'Wire the service', status: 'todo' }],
+      blocks: [
+        {
+          key: second.identifier,
+          title: 'Wire the service',
+          status: 'todo',
+          type: null,
+          executor: null,
+        },
+      ],
     });
   });
 
@@ -531,7 +654,13 @@ describe('the `dependencies` block on get_work_item’s CHILDREN (MOTIR-1848)', 
 
     const rows = children(await runGetWorkItem({ key: story.identifier }, fx.ctx));
     expect(rows.find((c) => c.id === dependent.id)!.dependencies.blockedBy).toEqual([
-      { key: blocker.identifier, title: 'Ship the schema', status: 'done' },
+      {
+        key: blocker.identifier,
+        title: 'Ship the schema',
+        status: 'done',
+        type: null,
+        executor: null,
+      },
     ]);
   });
 
@@ -568,7 +697,15 @@ describe('the `dependencies` block on get_work_item’s CHILDREN (MOTIR-1848)', 
       arguments: { key: story.identifier },
     })) as CallToolResult;
     expect(children(res).find((c) => c.id === dependent.id)!.dependencies).toEqual({
-      blockedBy: [{ key: blocker.identifier, title: 'Ship the schema', status: 'todo' }],
+      blockedBy: [
+        {
+          key: blocker.identifier,
+          title: 'Ship the schema',
+          status: 'todo',
+          type: null,
+          executor: null,
+        },
+      ],
       blocks: [],
     });
     await client.close();
@@ -643,7 +780,7 @@ describe('edgeMarker', () => {
   });
 
   it('renders each direction that has edges', () => {
-    const e = { key: 'PROD-3', title: 'x', status: 'todo' };
+    const e = { key: 'PROD-3', title: 'x', status: 'todo', type: null, executor: null };
     expect(edgeMarker({ blockedBy: [e], blocks: [] })).toBe(' · blocked by PROD-3');
     expect(edgeMarker({ blockedBy: [], blocks: [e] })).toBe(' · blocks PROD-3');
     expect(edgeMarker({ blockedBy: [e], blocks: [{ ...e, key: 'PROD-9' }] })).toBe(

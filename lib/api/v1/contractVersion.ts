@@ -1398,5 +1398,17 @@
  *
  *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.97.0` after `1.96.0` above. If
  *   a sibling has taken it since, RENUMBER this entry — it names the FIELD.
+ *
+ * - `1.98.0` — Bug MOTIR-13711 adds `type` and `executor` to each entry of a row's
+ *   `dependencies.blockedBy` / `.blocks` (the ready row, the work-item collection row and the
+ *   detail's children). A hosted run's credential may not read a card outside the run, so
+ *   nothing told its CLI that such a blocker is an agent's decision, and it built on a
+ *   cancelled one.
+ *
+ *   Additive: two new fields on an existing object (§8's allowed list). A client older than
+ *   this version ignores them; the `motir` CLI built with this change requires them.
+ *
+ *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.98.0` after `1.97.0` above. If
+ *   a sibling has taken it since, RENUMBER this entry — it names the FIELDS.
  */
-export const V1_CONTRACT_VERSION = '1.97.0';
+export const V1_CONTRACT_VERSION = '1.98.0';

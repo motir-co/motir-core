@@ -267,6 +267,10 @@ export const dependencyEdgeSchema = z.object({
   title: z.string(),
   /** The far end's raw workflow status key. */
   status: z.string(),
+  /** The far end's work type and who works it. A hosted run may not read a card
+   *  outside the run, and these two are how it knows an agent's decision there. */
+  type: typeSchema.nullable(),
+  executor: executorSchema.nullable(),
 });
 
 /**
@@ -711,11 +715,15 @@ export function presentDependencyEdges(
       key: edge.key,
       title: edge.title,
       status: edge.status,
+      type: edge.type,
+      executor: edge.executor,
     })),
     blocks: (edges?.blocks ?? []).map((edge) => ({
       key: edge.key,
       title: edge.title,
       status: edge.status,
+      type: edge.type,
+      executor: edge.executor,
     })),
   };
 }

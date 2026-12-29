@@ -301,7 +301,9 @@ describe('motir show', () => {
       {
         ...v1Ref('PROD-9', { title: 'The dependent', status: 'blocked' }),
         dependencies: {
-          blockedBy: [{ key: 'PROD-8', title: 'The blocker', status: 'todo' }],
+          blockedBy: [
+            { key: 'PROD-8', title: 'The blocker', status: 'todo', type: null, executor: null },
+          ],
           blocks: [],
         },
       },
@@ -309,7 +311,9 @@ describe('motir show', () => {
         ...v1Ref('PROD-8', { title: 'The blocker' }),
         dependencies: {
           blockedBy: [],
-          blocks: [{ key: 'PROD-9', title: 'The dependent', status: 'todo' }],
+          blocks: [
+            { key: 'PROD-9', title: 'The dependent', status: 'todo', type: null, executor: null },
+          ],
         },
       },
     ],
@@ -375,7 +379,7 @@ describe('motir show', () => {
     ]);
     // Untruncated — the `+n` budget is a terminal-width concern, not a payload one.
     expect(payload.children[1]?.dependencies.blockedBy).toEqual([
-      { key: 'PROD-8', title: 'The blocker', status: 'todo' },
+      { key: 'PROD-8', title: 'The blocker', status: 'todo', type: null, executor: null },
     ]);
   });
 
@@ -649,11 +653,15 @@ describe('motir ready / sprint — the edge columns and their --json fidelity', 
 
   /** Five `blocks` edges — two past the display budget — plus one already done. */
   const fanOut = {
-    blockedBy: [{ key: 'PROD-2', title: 'A done blocker', status: 'done' }],
+    blockedBy: [
+      { key: 'PROD-2', title: 'A done blocker', status: 'done', type: null, executor: null },
+    ],
     blocks: [1, 2, 3, 4, 5].map((n) => ({
       key: `PROD-1${n}`,
       title: `Dependent ${n}`,
       status: 'todo',
+      type: null,
+      executor: null,
     })),
   };
 

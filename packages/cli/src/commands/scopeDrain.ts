@@ -32,7 +32,7 @@ import {
 import { orderClaimedSet, unsatisfiedBlockers, type ScopeEdges } from '../scopedRun.js';
 import { nullDispatchRunReporter, type DispatchRunReporter } from '../dispatchRunReporter.js';
 import type { runAgent } from '../agentRun.js';
-import type { DispatchItem, MotirClient } from '../client.js';
+import type { DispatchItem, MotirClient, WorkItemDetail, WorkItemEdgeSummary } from '../client.js';
 import type { ProjectSession } from '../session.js';
 import { bindInterruptSignals, closeRunAndExit, type InterruptSignal } from '../interrupt.js';
 
@@ -139,6 +139,8 @@ export async function drainScope(input: ScopeDrainInput): Promise<AutoSummary> {
     input;
   const { client } = session;
   const reporter = input.reporter ?? nullDispatchRunReporter;
+  /** The card whose child rows describe a blocker the run may not read. */
+  const scopeKey = input.container?.key;
 
   const byKey = new Map(members.map((m) => [m.key, m]));
   const inScope = new Set(byKey.keys());
@@ -167,7 +169,7 @@ export async function drainScope(input: ScopeDrainInput): Promise<AutoSummary> {
    * cards still held — and a released card is built in the SAME run rather
    * than left for somebody to notice and re-run the scope.
    */
-  const heldGates = await readHeldGates(client, members, edges);
+  const heldGates = await readHeldGates(client, members, edges, scopeKey);
   /** The standing `blocked_in_scope` skip of each card, while it stands. */
   const blockedSkips = new Map<string, BlockedSkip>();
   /**
@@ -476,7 +478,7 @@ export async function drainScope(input: ScopeDrainInput): Promise<AutoSummary> {
       for (const [gate, dependent] of waitingOn) {
         const kind = heldGates.get(gate) as GateKind;
         try {
-          if (await readGateReleased(client, gate, kind, dependent)) released.push(gate);
+          if (await readGateReleased(client, gate, kind, dependent, scopeKey)) released.push(gate);
         } catch (err) {
           info(
             `Could not re-read ${kind} ${gate}'s gate; it stays held: ` +
@@ -724,14 +726,17 @@ interface HeldBy {
  *
  * ⚠️ A REFUSED `get_work_item` IS NOT A FAILED ONE (MOTIR-13700). A hosted run's
  * credential reads only the run's own cards, so for every blocker outside them
- * the server answers 403, every time. The design hold does not need that read:
- * the run may read the design verdicts of its own card, which answer for each of
- * that card's blockers, so a refusal is settled from those (`refusedDesignGate`).
+ * the server answers 403, every time. Neither hold needs that read. The scope's
+ * child rows, which the run may read, carry each blocker's type, executor and
+ * status, and that is all a DECISION's hold asks (`blockerRow`,
+ * MOTIR-13711). The design verdicts of the run's own card answer for each of that
+ * card's blockers, so a DESIGN is settled from those (`refusedDesignGate`).
  */
 export async function readHeldGates(
   client: MotirClient,
   members: readonly DispatchItem[],
   edges: ScopeEdges,
+  scopeKey?: string,
 ): Promise<Map<string, GateKind>> {
   const memberKeys = new Set(members.map((m) => m.key));
   /** Each non-member blocker, with the first member that waits on it. */
@@ -750,13 +755,20 @@ export async function readHeldGates(
     verdicts.set(dependent, read);
     return read;
   };
+  /** The scope's child rows, read once and only when a blocker is refused. */
+  let scopeDetail: ReturnType<MotirClient['getWorkItem']> | undefined;
+  const readScope = (key: string) => (scopeDetail ??= client.getWorkItem(key));
   for (const [key, dependent] of outside) {
     let item: Awaited<ReturnType<MotirClient['getWorkItem']>>['item'];
     try {
       ({ item } = await client.getWorkItem(key));
     } catch (err) {
       if (err instanceof PermissionError) {
-        if (await refusedDesignGate(key, () => verdictsOf(dependent))) held.set(key, 'design');
+        const kind = await refusedGateKind(key, dependent, {
+          scope: scopeKey === undefined ? undefined : () => readScope(scopeKey),
+          verdicts: () => verdictsOf(dependent),
+        });
+        if (kind) held.set(key, kind);
         continue;
       }
       info(
@@ -766,7 +778,7 @@ export async function readHeldGates(
       continue;
     }
     if (isAgentDecisionItem(item)) {
-      if (!DECISION_RELEASED_STATUS_KEYS.has(item.status.toLowerCase())) held.set(key, 'decision');
+      if (!isDecisionReleased(item)) held.set(key, 'decision');
       continue;
     }
     // Any design, whoever drew it: a human's design is gated by the same press.
@@ -782,6 +794,50 @@ export async function readHeldGates(
     }
   }
   return held;
+}
+
+/** Has this decision's gate been answered yes? Its status IS the answer. */
+function isDecisionReleased(item: { status: string }): boolean {
+  return DECISION_RELEASED_STATUS_KEYS.has(item.status.toLowerCase());
+}
+
+/**
+ * Which gate, if any, a blocker this run may not read holds its dependent on.
+ *
+ * A scope read that fails is named and does not hold, as every other unreadable
+ * blocker: nothing has said the card is a decision. It may still be a design.
+ */
+async function refusedGateKind(
+  key: string,
+  dependent: string,
+  read: {
+    scope: (() => ReturnType<MotirClient['getWorkItem']>) | undefined;
+    verdicts: () => ReturnType<MotirClient['listWorkItemDesigns']>;
+  },
+): Promise<GateKind | null> {
+  if (read.scope) {
+    try {
+      const row = blockerRow(await read.scope(), dependent, key);
+      if (row && isAgentDecisionItem(row)) return isDecisionReleased(row) ? null : 'decision';
+    } catch (err) {
+      info(
+        `Could not read whether ${key}, outside this run, is an unapproved decision: ` +
+          `${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+  return (await refusedDesignGate(key, read.verdicts)) ? 'design' : null;
+}
+
+/** The row the scope's children carry for one blocker of one of them. */
+function blockerRow(
+  scope: WorkItemDetail,
+  dependent: string,
+  blocker: string,
+): WorkItemEdgeSummary | undefined {
+  return scope.children
+    .find((child) => child.identifier === dependent)
+    ?.dependencies?.blockedBy.find((edge) => edge.key === blocker);
 }
 
 /**
@@ -811,10 +867,11 @@ async function refusedDesignGate(
 }
 
 /**
- * Has a PERSON answered this gate yes? ONE read, and it throws on a failed one.
+ * Has a PERSON answered this gate yes? It throws when that cannot be read.
  *
  * - A DECISION is released at `approved` (the press) or `done` (the merge after
- *   it) — its status IS the answer.
+ *   it) — its status IS the answer. One the run may not read is answered by the
+ *   status on the scope's child rows, read afresh.
  * - A DESIGN is released by its VERDICT, never its status: `approved` means the
  *   card is `done` AND holds a published result that was not withdrawn, which a
  *   status alone cannot say. The verdict door answers per DEPENDENT — one
@@ -827,10 +884,17 @@ export async function readGateReleased(
   gate: string,
   kind: GateKind,
   dependent: string,
+  scopeKey?: string,
 ): Promise<boolean> {
   if (kind === 'decision') {
-    const { item } = await client.getWorkItem(gate);
-    return DECISION_RELEASED_STATUS_KEYS.has(item.status.toLowerCase());
+    try {
+      return isDecisionReleased((await client.getWorkItem(gate)).item);
+    } catch (err) {
+      if (!(err instanceof PermissionError) || scopeKey === undefined) throw err;
+      const row = blockerRow(await client.getWorkItem(scopeKey), dependent, gate);
+      if (!row) throw err;
+      return isDecisionReleased(row);
+    }
   }
   const { designs } = await client.listWorkItemDesigns(dependent);
   return designs.some((d) => d.designCardKey === gate && d.verdict === 'approved');

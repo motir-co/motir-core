@@ -94,8 +94,20 @@ async function mcpPayload(
 }
 
 interface EdgeBlock {
-  blockedBy: { key: string; title: string; status: string }[];
-  blocks: { key: string; title: string; status: string }[];
+  blockedBy: {
+    key: string;
+    title: string;
+    status: string;
+    type: string | null;
+    executor: string | null;
+  }[];
+  blocks: {
+    key: string;
+    title: string;
+    status: string;
+    type: string | null;
+    executor: string | null;
+  }[];
 }
 
 describe('presentDependencyEdges — the shared mapper', () => {
@@ -109,11 +121,22 @@ describe('presentDependencyEdges — the shared mapper', () => {
 
   it('shapes each edge FIELD BY FIELD — an extra DTO property does not reach the wire', () => {
     const mapped = presentDependencyEdges({
-      blockedBy: [{ key: 'PROD-1', title: 'T', status: 'todo', internalSecret: 'do-not-ship' }],
+      blockedBy: [
+        {
+          key: 'PROD-1',
+          title: 'T',
+          status: 'todo',
+          type: null,
+          executor: null,
+          internalSecret: 'do-not-ship',
+        },
+      ],
       blocks: [],
     } as unknown as Parameters<typeof presentDependencyEdges>[0]);
 
-    expect(mapped.blockedBy).toEqual([{ key: 'PROD-1', title: 'T', status: 'todo' }]);
+    expect(mapped.blockedBy).toEqual([
+      { key: 'PROD-1', title: 'T', status: 'todo', type: null, executor: null },
+    ]);
     expect(JSON.stringify(mapped)).not.toContain('do-not-ship');
   });
 });
@@ -138,12 +161,16 @@ describe('projection 1 — per-CHILD dependency edges on the detail read', () =>
 
     const byKey = new Map(detail.children.map((child) => [child.key, child]));
     expect(byKey.get(second.identifier)?.dependencies).toEqual({
-      blockedBy: [{ key: first.identifier, title: 'first', status: 'todo' }],
+      blockedBy: [
+        { key: first.identifier, title: 'first', status: 'todo', type: null, executor: null },
+      ],
       blocks: [],
     });
     expect(byKey.get(first.identifier)?.dependencies).toEqual({
       blockedBy: [],
-      blocks: [{ key: second.identifier, title: 'second', status: 'todo' }],
+      blocks: [
+        { key: second.identifier, title: 'second', status: 'todo', type: null, executor: null },
+      ],
     });
     // TOTAL: an edge-free child gets two EMPTY arrays, never a missing key — a
     // typed client never branches on presence.
@@ -218,7 +245,9 @@ describe('projection 2 — per-ROW dependency edges on the work-item collection'
 
     const byKey = new Map(items.map((row) => [row.key, row.dependencies]));
     expect(byKey.get(second.identifier)).toEqual({
-      blockedBy: [{ key: first.identifier, title: 'do me first', status: 'todo' }],
+      blockedBy: [
+        { key: first.identifier, title: 'do me first', status: 'todo', type: null, executor: null },
+      ],
       blocks: [],
     });
 

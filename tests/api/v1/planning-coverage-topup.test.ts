@@ -290,7 +290,13 @@ describe('top-up — the ready endpoint’s rare arms', () => {
     };
     const row = body.items.find((i) => i.key === gated.identifier);
     expect(row?.dependencies.blockedBy).toEqual([
-      { key: blocker.identifier, title: 'shipped already', status: 'done' },
+      {
+        key: blocker.identifier,
+        title: 'shipped already',
+        status: 'done',
+        type: null,
+        executor: null,
+      },
     ]);
   });
 
