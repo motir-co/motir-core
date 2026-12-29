@@ -4001,7 +4001,7 @@ A plan whose session failed leaves Planning (MOTIR-7914). Its held row's chip re
 
 ### 37.4 Absent, on purpose
 
-An MCP-authored plan and a `guide` session appear in neither tab. A person-ended session reads Closed / Declined exactly as MOTIR-7633 / MOTIR-7634 drew it.
+A `guide` session appears in neither tab. (**Corrected by § 43:** this line used to name an MCP-authored plan too. An MCP-authored plan whose session failed does appear in To resume, without Resume.) A person-ended session reads Closed / Declined exactly as MOTIR-7633 / MOTIR-7634 drew it.
 
 ### 37.5 Token map
 
@@ -4024,7 +4024,7 @@ Mock: `workbench--to-resume--situation-2.mock.html` (a DELTA; edits no existing 
 - **Form (C) — ended `failed` before this story (panel 4).** The waiting plan's name and state, _The conversation ended {when}_, **Open** (no Resume) and one gloss line: _Your next message carries the plan into a new conversation._ **Tone: calm** — a neutral _Conversation ended_ chip, never Closed's warning peach, because the plan is waiting, not lost. It opens onto the carry design's state 2.
 - **The mixed list (panel 5).** (A) a failed walk, (B), (C) and a gated run: open failed sessions first (newest failure first), then ended-with-waiting-plan sessions (newest end first), then gated runs; one total (`listToResume`).
 - **An entry leaves (panel 6),** held per § 26 / § 35: after the next turn in (B) _Revised in the same conversation_; after the carry in (C); after the plan is decided from the overlay; after _Plan it again_ on a stale (B). Each held row dims its lead and says why it is going.
-- **Absent:** an `idle`- or `restarted`-ended session never takes form (C) (`restarted` is the carry story's situation 1, in Waiting on you); a decided plan, an MCP-authored plan and a `guide` session take no form.
+- **Absent:** an `idle`- or `restarted`-ended session never takes form (C) (`restarted` is the carry story's situation 1, in Waiting on you); a decided plan and a `guide` session take no form. (**Corrected by § 43:** an MCP-authored plan's failed session takes the failed-walk form.)
 - **Strings (en / zh):** `workbench.planningSession.form.b.badChange|stateWaiting|stateStale|nextReply|nextAgain`, `.form.c.ended|gloss|chip`, `.form.walk.alsoWaiting`, `.left.turn|carry|decided|again` — as drawn in panels 1–9. The stale and carry strings are the carry design's and are cited, not re-worded.
 - **GIVES / TAKES:** GIVES MOTIR-7940 (the (B) and (C) entries and strings; 45 min still fits — it composes § 37's frame), MOTIR-7939 (fields: form, waiting plan, failure, ended-when). TAKES nothing from MOTIR-7907: forms (A) and (A+) reuse its panel 5 unchanged.
 
@@ -4194,7 +4194,282 @@ No tab and no workflow status is added, and no shipped card's criteria are contr
 
 The element spec, tokens and copy keys are in **`design/github/design-notes.md` § 32.4, § 32.5 and § 32.9**; this section only indexes the surface.
 
-## 42 · A CARD ON TO FIX IS NOT ALSO WAITING ON YOU — a gate whose Approve merges leaves the queue while the card's pull requests cannot merge — MOTIR-11823
+## 42 · FINDINGS AND CHECKLIST IN PLACE — the review opens over the Workbench, and the stored checklist rows are drawn (`approvals-row--findings-in-place.mock.html`, 2026-11-05, MOTIR-10459)
+
+**Design system (step 1).** Read `package.json` (`"@motir/design-system": "workspace:*"`) and `app/globals.css` (`@import '@motir/design-system/theme.css'`): both hold, so this project is **on Motir Design**, version 0.19.0 (`packages/design-system/package.json`). Axes from `app/layout.tsx`: `warm-editorial` · `motir` · `motir`. The package exports `@motir/design-system/mock`, so the mock is rendered with `renderMock` (`boardWidth: 'full'`). The shipped parts in it are the REAL components rendered with the real `en` and `zh` catalogues — `ApprovalRow` (with `ReviewLine` and `ReviewedBadge` inside it), `ReviewLine` at the frame size, `AgentVerdictActivityRow` and `MarkdownView` — beside the package's `Pill`, `Button`, `Spinner` and `SectionLabel`. The open dialog is the package `Modal`'s content markup at size `xl`, drawn static because a portal does not render on a board. `ApprovalsList`'s table shell and the approval overlay's exit row are copied class for class. The prose styles `MarkdownView` wears (`components/ui/markdown-editor.css`, `.motir-prose` and its tables) are inlined so the findings render as they ship.
+
+**AMENDS § 41 and `design/github/design-notes.md` § 32.3, § 32.4 and § 32.9 without editing any mock.** The base is `design/workbench/approvals-row--review-path.mock.html` (A1, the review line and its _Findings and checklist_ link) and, for the Activity entry, `design/work-items/decision-waiting--review-path.mock.html` M12. The delta mock **`design/workbench/approvals-row--findings-in-place.mock.html`** holds only what changes, English (F0–F12) then Chinese (the same panels, marked _(zh)_):
+
+| Panel   | State                                                                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **F0**  | The door: the shipped row and review line on Waiting on you (the To approve tab), with _Findings and checklist_ focused        |
+| **F1**  | Open over the list: a pass whose record carries checklist rows (met, not met, can’t tell, each with its evidence) and findings |
+| **F2**  | The hosted review: its checklist is a table inside its findings, and it has no stored rows                                     |
+| **F3**  | Findings with no checklist; checklist rows with no findings                                                                    |
+| **F4**  | A pass with no record, only a gate: its note is the findings, and there are no rows                                            |
+| **F5**  | The earlier review, opened from _Last reviewed at an earlier commit_, marked as not the current commits                        |
+| **F6**  | Long findings: the whole text scrolls inside the view, and the head and footer stay put                                        |
+| **F7**  | Loading; could not load, with _Try again_                                                                                      |
+| **F8**  | From the Reviewed badge’s card on a row: the card’s link opens the same view                                                   |
+| **F9**  | From the review line inside the approval overlay: the view opens over the overlay, which stays open                            |
+| **F10** | The card page’s Activity: the agent-verdict entry draws the stored checklist rows                                              |
+| **F11** | A 390px list with the view open                                                                                                |
+| **F12** | Keyboard: focus on open, the tab order, and close                                                                              |
+
+**Access path.** No new door. The view is opened by the three links that already ship with the words _Findings and checklist_ or _Last reviewed at an earlier commit_: the review line on an approve-and-merge row (§ 41 A1), the Reviewed badge's hover/focus card on that row (§ 32.3), and the review line in the approve-and-merge gate frame inside the approval overlay opened from the Workbench (§ 32.4, G1). **Out of scope:** the board and `/items` badges keep going to the card page, the item page's own Development frame keeps its anchor link, and the card-page landing those links use is MOTIR-10458's.
+
+### 42.1 THE VIEW — `ReviewFindingsDialog` (product-local)
+
+The package **`Modal`, size `xl`** (`max-w-[58rem]`, `w-[90vw]`, `max-h-[90vh]`). It is the shape the Workbench already uses for reading a card without leaving the list (the quick view is the same Modal size), and Radix's dialog gives the focus trap, Escape, the scrim press and focus return. It is not a new route and not the approval overlay: the review is evidence, so nothing in it decides.
+
+- **Head** (the Modal's title block, then one meta block):
+  - the title _Findings and checklist_ (the Modal title, serif) and the subtitle _{title} · {key}_ (`--el-text-subtitle`);
+  - the verdict: `Pill severity="success"` with the shipped `ReviewedGlyph` and _Passed_, or `Pill severity="warning"` with _Asked for changes_ (an earlier review can be a send-back; a current one on Waiting on you is always a pass);
+  - for an earlier review, a `Pill tone="neutral"` with `History` and _Earlier commits_;
+  - who reviewed: _Motir's hosted agent_, or _{name}'s own agent · {harness} · {model}_, then `·` and the relative time (`<time>` with the absolute time as its title, as the badge card does);
+  - _At these commits_ and one `owner/repo#n @ sha7` per pull request in mono, `--el-text-identifier`.
+
+  All meta is `text-xs` `--el-text-secondary`.
+
+- **Body** — `Modal.Body`, the one scroll region. It is `role="region"`, labelled _The review_, and focusable (`tabIndex=0`), so the keyboard scrolls it. Sections are spaced `gap-5`, in this order:
+  1. the **earlier-review note** (42.4), when the review is an earlier one;
+  2. the **checklist** (42.2), only when the record stores rows. It comes first because it is bounded and scannable;
+  3. the **findings**: a `SectionLabel` _Findings_ (`role="heading"`, `aria-level=3`) and the whole findings through the shipped `MarkdownView`, never an excerpt. A hosted review's table renders as the prose table (F2). With no findings text the section says _The review wrote no findings._ (F3 right).
+- **Footer** — `Modal.Footer`: _Open the card_ (`--el-link`, `ArrowUpRight`) at the start goes to the card page, and _Close_ (`Button variant="secondary" size="sm"`) at the end. The Modal's corner × ships as it is.
+- **Long findings** (F6): the body scrolls and the head and footer do not. Nothing is truncated or clamped.
+- **Loading** (F7 left): the head shows only the title and subtitle. The body shows a `Spinner size="sm"` and _Loading the review…_ in a `role="status"`, with `aria-busy` on the body.
+- **Could not load** (F7 right): one `role="alert"` line on `--el-danger-surface`, with `--el-text-strong` ink and a `TriangleAlert` glyph in `--el-danger-on-surface`. Its text is **_The review could not be loaded._** _Nothing changed. Try again._ Under it sits a `Button variant="secondary" size="sm"` _Try again_, which re-reads in place. This is the shipped pattern of the Dismiss dialog's error (§ 32.6). The package's `ErrorState` is not used, because its description ink is `--el-text-muted` on a card.
+- **What it reads.** It reads the answering pass that the link's `recordRef` names, or `lastReviewedRef` for the earlier link:
+  - a **record**: verdict, harness, model, submitter, time, `subjectVersion`, `findingsMd` and `checklist`;
+  - a **gate** (F4, no record): the verdict comes from the gate state; the reviewer comes from `decidedUnderAuthority` and the run; the time is `decidedAt`; the commits are the gate's `subjectVersion`; the findings are the gate's `noteMd`. There is no checklist section.
+
+  The read is fetched when the view opens, never with the list. How it is served is MOTIR-10460's.
+
+- **Narrow** (F11): the same Modal at `w-[90vw]`. The head meta wraps, and the checklist row stacks (42.2).
+
+### 42.2 THE CHECKLIST ROW — `ReviewChecklist` / `ReviewChecklistRow` (product-local)
+
+The stored `checklist` rows of a verdict record (`ReviewChecklistRowDto`: `key`, `criterion`, `status` ∈ `met` · `not_met` · `cannot_tell`, `evidence`), drawn in the order stored. The same part is used in the view and in the Activity entry (42.5).
+
+- **Heading line**: a `SectionLabel` _Checklist_ (`role="heading"`, `aria-level=3`), then a `text-xs` `--el-text-secondary` count, for example _4 criteria · 2 met · 1 not met · 1 can’t tell_. A zero count is left out (_1 criterion · 1 not met_).
+- **The list**: `<ul>`, one `<li>` per row, `data-checklist-status`. Rows are divided by `--el-border-soft` hairlines, with `py-(--spacing-control-y-8)` row padding.
+- **The row**: a grid `6.75rem | minmax(0,1fr)`.
+  - **Status pill** (the first column). The words carry the status, and the fill and glyph shape differ too, so it is never colour alone:
+    - **met**: `Pill severity="success"` · `Check` · _Met_
+    - **not met**: `Pill severity="warning"` · `X` · _Not met_. Warning, not danger, as the gate's _changes requested_ pill is.
+    - **can’t tell**: `Pill tone="neutral"` · `CircleHelp` · _Can’t tell_
+  - **Criterion**: `text-sm` (`text-[13px]` when compact) `--el-text`.
+  - **Key**: when the rows span more than one card, the row's `key` comes before the criterion in mono `text-xs` `--el-text-identifier`. A single-card checklist omits it.
+  - **Evidence**: on the next line, `text-xs` `leading-relaxed` `--el-text-secondary`, `overflow-wrap:anywhere`. Code spans render as inline chips (`--el-code-bg` / `--el-code-text`, `--radius-control`). Evidence is not passed through the block prose renderer, which would force `text-sm` `--el-text`. A row with no evidence (allowed on not met and can’t tell) says _No evidence given._
+- **Below `sm`** the grid becomes one column, with the pill above the criterion (F11).
+
+### 42.3 OPEN AND CLOSE
+
+- **Opening.** Each of the three links keeps its real `href` to the card page and gains `aria-haspopup="dialog"`.
+  - A plain primary click opens the view in place. This is `usePeekRowClick`'s contract, the same one the row's own door and the overlay's title door use.
+  - A modified, middle or secondary click keeps its native meaning: the card opens in a new tab.
+  - The view is **not written to the address**. It is a reading aid over a list the reader is working through: Back keeps meaning _leave this page_, and the card page is the shareable address. _Open the card_ is in the footer for that.
+- **Place kept.** Nothing navigates and nothing re-renders the list. Its scroll, its rows, any row held after a decision (§ 22) and any open overlay stay as they were.
+- **From the badge card** (F8). The card's link opens the view, and the card closes as focus leaves it.
+- **From the overlay** (F9). The view stacks over the approval overlay. Escape, Close, × and the scrim press close **only the view**. A second Escape closes the overlay, as it ships.
+- **Closing.** Escape, _Close_, the corner ×, or a press on the scrim. Focus returns to the link that opened it.
+
+### 42.4 THE EARLIER REVIEW
+
+When the view is opened from _Last reviewed at an earlier commit_ (F5), it is marked three times, so it cannot be read as the current review:
+
+- the neutral _Earlier commits_ pill in the head;
+- the earlier commits themselves under _At these commits_;
+- a `role="note"` at the top of the body: `--el-tint-yellow` with `--el-text-strong` ink, `History` glyph, `--radius-control`, `--spacing-control-x/y`. Its text is **_An earlier review._** _It reviewed commits that are no longer the ones waiting for your approval. The work changed after it._
+
+The note is a tint with strong ink, the AA recipe for coloured chips, not a warning: nothing is wrong, it is just not current.
+
+### 42.5 THE ACTIVITY ENTRY — the checklist rows on the card page (amends § 32.9 / M12)
+
+The shipped `AgentVerdictActivityRow` keeps its grid, disc, sentence, time and _{name} was notified._ line. It changes in one way: **when the record stores checklist rows, its toggle reads _Findings and checklist_** (`approvalGate.reviewPath.line.findings`). Opening it shows the findings, as shipped, and then a compact `ReviewChecklist` under them.
+
+- A record with rows and no findings text still gets the toggle, and opens to the rows alone (F10, second entry).
+- A record with no rows, such as the hosted review, is unchanged: _Findings_ only (F10, third entry).
+- The `#agent-verdict-<id>` landing still opens it.
+- A late or second verdict still draws no toggle (§ 32.9).
+
+### 42.6 COPY — new keys, `en` and `zh`
+
+Under `approvalGate.reviewPath.view`. The other nine locales take the same keys when MOTIR-10460 builds them. Reused, not new: `approvalGate.reviewPath.line.findings` (the entry's toggle).
+
+| key                     | `en`                                                                                                                              | `zh`                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `view.title`            | Findings and checklist                                                                                                            | 发现和检查清单                                                                          |
+| `view.subtitle`         | {title} · {key}                                                                                                                   | {title} · {key}                                                                         |
+| `view.verdictPassed`    | Passed                                                                                                                            | 已通过                                                                                  |
+| `view.verdictSentBack`  | Asked for changes                                                                                                                 | 要求修改                                                                                |
+| `view.byHosted`         | Motir's hosted agent                                                                                                              | Motir 托管智能体                                                                        |
+| `view.byOwn`            | {name}'s own agent                                                                                                                | {name} 自己的智能体                                                                     |
+| `view.byOwnHarness`     | {name}'s own agent · {harness} · {model}                                                                                          | {name} 自己的智能体 · {harness} · {model}                                               |
+| `view.commits`          | At these commits                                                                                                                  | 审查的提交                                                                              |
+| `view.earlierTag`       | Earlier commits                                                                                                                   | 较早的提交                                                                              |
+| `view.earlierNote`      | `<b>An earlier review.</b>` It reviewed commits that are no longer the ones waiting for your approval. The work changed after it. | `<b>这是较早的一次审查。</b>`它审查的提交已不是现在等待你审批的提交。此后工作有了变更。 |
+| `view.bodyLabel`        | The review                                                                                                                        | 审查内容                                                                                |
+| `view.checklistHeading` | Checklist                                                                                                                         | 检查清单                                                                                |
+| `view.checklistTotal`   | {total, plural, one {# criterion} other {# criteria}}                                                                             | {total, plural, other {# 条标准}}                                                       |
+| `view.countMet`         | {n} met                                                                                                                           | {n} 条满足                                                                              |
+| `view.countNotMet`      | {n} not met                                                                                                                       | {n} 条未满足                                                                            |
+| `view.countCannotTell`  | {n} can’t tell                                                                                                                    | {n} 条无法判断                                                                          |
+| `view.statusMet`        | Met                                                                                                                               | 满足                                                                                    |
+| `view.statusNotMet`     | Not met                                                                                                                           | 未满足                                                                                  |
+| `view.statusCannotTell` | Can’t tell                                                                                                                        | 无法判断                                                                                |
+| `view.noEvidence`       | No evidence given.                                                                                                                | 未给出依据。                                                                            |
+| `view.findingsHeading`  | Findings                                                                                                                          | 发现                                                                                    |
+| `view.noFindings`       | The review wrote no findings.                                                                                                     | 此审查没有写下发现。                                                                    |
+| `view.loading`          | Loading the review…                                                                                                               | 正在加载审查…                                                                           |
+| `view.errorTitle`       | The review could not be loaded.                                                                                                   | 无法加载审查。                                                                          |
+| `view.errorBody`        | Nothing changed. Try again.                                                                                                       | 没有任何更改。请重试。                                                                  |
+| `view.retry`            | Try again                                                                                                                         | 重试                                                                                    |
+| `view.openCard`         | Open the card                                                                                                                     | 打开卡片                                                                                |
+| `view.close`            | Close                                                                                                                             | 关闭                                                                                    |
+
+`zh` follows the shipped catalogue's term 智能体 for _agent_. The design-notes § 32.10 table still says 代理; the catalogue is what ships.
+
+### 42.7 FOCUS ORDER
+
+1. **On open**, focus moves to the body region (_The review_), so the arrow keys, Page Up/Down and Space scroll it at once.
+2. **Tab**: body region → each link inside the findings (`MarkdownView` links and card chips) → _Open the card_ → _Close_ → the corner ×, then back to the body region.
+3. Focus is trapped while the view is open.
+4. Loading and error take the same order. The error's _Try again_ comes right after the body region.
+5. **On close**, focus returns to the opening link. A link whose row has gone in the meantime (a live update removed it) hands focus to the list's next row door, as § 26's held-row rule does.
+
+### 42.8 Token map — no new token
+
+| Element                     | Colour                                                                                           | Shape                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| view panel                  | `--el-page-bg` · `--el-border` · `--el-overlay-scrim`                                            | `--radius-modal` · `--shadow-modal` · `--spacing-card-padding` · `--spacing-md` |
+| head meta, counts, evidence | `--el-text-secondary` · `--el-text-identifier` (commits, keys) · `--el-text-subtitle` (subtitle) | —                                                                               |
+| verdict / status pills      | `Pill severity="success"` · `severity="warning"` · `tone="neutral"`                              | `--radius-badge` · `--spacing-chip-x/y`                                         |
+| checklist rows              | `--el-text` · `--el-border-soft` · `--el-code-bg` / `--el-code-text`                             | `py-(--spacing-control-y-8)` · `--radius-control`                               |
+| earlier note                | `--el-tint-yellow` · `--el-text-strong`                                                          | `--radius-control` · `--spacing-control-x/y`                                    |
+| error line                  | `--el-danger-surface` · `--el-text-strong` · `--el-danger-on-surface` (glyph)                    | `--radius-control` · `--spacing-control-x/y`                                    |
+| links                       | `--el-link` · `--focus-ring-color`                                                               | —                                                                               |
+
+No `--el-text-muted` or `--el-text-faint` carries text, no `--el-danger-text` sits off a danger fill, and nothing this section adds uses a raw hex value or a raw shape utility. The board captions are `--el-text-secondary`.
+
+### 42.9 What this asset does NOT decide
+
+- **The read.** How the view fetches a record or a gate by its reference, and the record's access rule, are MOTIR-10460's. The view draws what that read returns.
+- **The card-page links** (MOTIR-10458), the To fix row and banner, and the board and `/items` badges, which keep going to the card page.
+
+## 43 · TO FIX · FINDINGS AND CHECKLIST — an agent send-back opens its review in place from the To fix row and the item page's To fix banner (`workbench--to-fix--findings-in-place.mock.html`, 2026-11-13, MOTIR-11236)
+
+**Design system (step 1).** Read `package.json` (`"@motir/design-system": "workspace:*"`) and `app/globals.css` (`@import '@motir/design-system/theme.css'`): both hold, so this project is **on Motir Design**, version 0.19.0 (`packages/design-system/package.json`). Axes from `app/layout.tsx`: `warm-editorial` · `motir` · `motir`. The package exports `@motir/design-system/mock`, so the mock is rendered with `renderMock` (`boardWidth: 'full'`). Every part in it is the REAL shipped component rendered with the real `en` and `zh` catalogues, at motir-core `main` @ `c53f434e`: `WorkbenchList` on the To fix tab (its rows, `WorkbenchFixLine`, `FixingTag`, the `Cleared` pill, `CommandChip`), `ToFixBanner` (with `CopyableCodeBlock` and the hosted-repair line), `ContentSectionCard` and `MarkdownView` for the item page's Description, and the shipped `ReviewFindingsDialog` (§ 42) for the open view. The fix line and the banner are the shipped files with the one link this section adds; nothing else in them changes. The open view is rendered live and drawn in place over the page it opened on, because a portal does not render on a board (§ 42 draws it the same way). The `MarkdownView` prose styles (`components/ui/markdown-editor.css`, `.motir-prose` and its tables) are inlined so the findings render as they ship. **No part is missing from the package, and no new component is proposed:** the link is a `next/link` `Link` in an existing class string (below).
+
+**AMENDS, and edits no mock and no card:**
+
+- **§ 32** (MOTIR-6817), its To fix row and its banner for the agent send-back — `workbench--to-fix--review-agent.mock.html` Panels 2 and 4, and the banner's base in `design/work-items/` (§ _The TO FIX tag and banner_, MOTIR-6608, published as `to-fix--tag-and-banner.mock.html`; the To fix row's own base is § 30, MOTIR-6599, `workbench--to-fix.mock.html`).
+- **§ 42** (MOTIR-10459), the in-place view — `approvals-row--findings-in-place.mock.html`, whose access path put _the To fix row and banner_ out of scope and kept the item page's links going to the card (§ 42, _Access path_, and § 42.9).
+
+The delta mock **`design/workbench/workbench--to-fix--findings-in-place.mock.html`** holds only what changes, English then Chinese (marked _(zh)_):
+
+| Panel  | State                                                                                                                                                                        |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **W1** | The door: the To fix rows for an agent send-back with a note and one with no note, the link after the sentence and the command on the right (light)                          |
+| **W2** | The same rows, dark                                                                                                                                                          |
+| **W3** | A 640px list: the sentence truncates, the link stays whole and sits above the row's stretched link                                                                           |
+| **W4** | The view open in place over the To fix tab, for the review that sent ACME-12 back                                                                                            |
+| **W5** | Closed: the list unmoved, focus on the link that opened it                                                                                                                   |
+| **W6** | Fixing, a hosted repair running, and a HELD (_Cleared_) row: the link stays on all three                                                                                     |
+| **W7** | No link: a person's Request changes, an acceptance Re-run, CI failed, the merge queue, a conflict, out of date, a dead run, and an agent send-back stored without its review |
+| **I1** | The item page: the To fix banner for an agent send-back, the link beside the link down to the Development frame                                                              |
+| **I2** | The banner, dark; and the banner with no note                                                                                                                                |
+| **I3** | The view open in place over the item page                                                                                                                                    |
+| **I4** | Closed: the page where it was, focus on the banner's link                                                                                                                    |
+| **I5** | The banner Fixing, and the banner while a hosted repair runs: the link stays                                                                                                 |
+| **I6** | No link on the banner: a person's Request changes, an acceptance Re-run, CI failed, and a stored detail with no review                                                       |
+
+zh repeats every panel that shows the link (W1, W3–W6, I1–I5).
+
+**Access path.** Unchanged: the Workbench's **To fix** tab (§ 30) and the To fix banner at the top of the item page's main column (`ArchivedBanner` › the banner › `PendingPlanNotice` › Description). The new door is the link itself, drawn in W1 and I1.
+
+### 43.1 THE LINK — what it is and where it sits
+
+- **Copy.** The existing key `approvalGate.reviewPath.line.findings`: _Findings and checklist_ / _发现和检查清单_. **No new string.**
+- **When it shows.** Only when the card's To fix reason is `changes_requested` **and** `fixDetail.gate` is `agent_review` **and** the row knows the review that sent it back (its `ReviewFindingsRefDto`, the same `{ kind, id }` the review line's link carries). Every other case draws no link (43.4).
+- **On the Workbench row** (W1). In line 2, the fix line, right after the reason sentence and **outside** its `min-w-0 truncate` span, before the entry clause (_· N more work items …_) and the affected clause (_· 1 of 2_). It is the review line's findings link, class for class: `relative z-10 text-(--el-link) underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none`, plus `shrink-0 whitespace-nowrap` so it never wraps or truncates. It sits after the sentence in the line's own `gap-1.5`, with no separator, as it sits after the reviewed sentence on the review line. Size `text-xs`, the line's own.
+- **On the banner** (I1). The banner's last line becomes a link row, `flex flex-wrap items-center gap-x-4 gap-y-1`: _Findings and checklist_ first, then the shipped link down to the Development frame (_See its pull requests ↓_), which stays exactly as it ships. On a carried card the row holds the link and the shipped link to the head (_Open ACME-n →_).
+  - **Its form is the banner's own link form, not `--el-link`:** `inline-flex w-fit items-center gap-1 font-sans text-[13px] font-medium text-(--el-text-strong) underline decoration-(--el-border-strong) underline-offset-2 hover:decoration-(--el-text-strong)` and the banner's focus ring. **Why:** `--el-link` on `--el-danger-surface` measures **4.01–4.40:1 in seven light palettes** (amethyst 4.01, spectrum 4.02, sienna 4.06, evergreen 4.12, candy 4.16, citrine 4.35, amber 4.40; resolved with `tests/theme/paletteCascade`), under AA. The banner's own two links already take `--el-text-strong` for that reason, and the new link sits beside one of them. On the Workbench row the review line's form is AA (≥ 4.54:1 on `--el-surface`, the row's hover fill, in every palette).
+  - It carries no trailing glyph: it opens a dialog in place, which `aria-haspopup="dialog"` says, where the arrows beside it say _jump down_ and _go to another card_.
+- **The address.** The link's `href` is the review's address on the card, `findingsHrefOf(cardHref, ref)`: `/items/KEY#agent-verdict-<id>` for a record, `/items/KEY#development` for a gate. That is what a modified click opens.
+
+### 43.2 OPEN AND CLOSE — § 42.3's contract, on two more surfaces
+
+- **Opening.** A plain primary click opens the shipped view (`ReviewFindingsDialog`, § 42.1, unchanged) in place, for the review that sent the card back. A modified (⌘/Ctrl/Shift/Alt), middle or secondary click follows the link's `href`, in a new tab: the same contract as the review line's findings link (`useInPlaceFindings`). The link carries `aria-haspopup="dialog"` while the in-place view is switched on.
+- **Not the card.** On the row, the link is `relative z-10`, above the row's stretched link (`absolute inset-0 z-0`), so pressing it opens the view and never the card (W3). The repairs keep the same layer they ship on.
+- **Over the Workbench** (W4). Nothing navigates: the To fix list keeps its scroll, its rows and any held row (§ 26).
+- **Over the item page** (I3). The view opens over the item page, which does not scroll or navigate. **This switches the in-place view on over the item page** for this link (§ 42 mounted it on the Workbench only). The item page's other findings links — the Development frame's review band and its gate frame — keep going to the card as § 42 left them: this section adds a place the view opens from, it does not move the others.
+- **Closing.** Escape, _Close_, the corner × or the scrim close the view. Focus returns to the link that opened it (W5, I4), and the page is where it was. On the Workbench, if the row left the list meanwhile, focus goes to the next row's door (§ 42.7).
+
+### 43.3 THE STATES THE LINK KEEPS — decided
+
+| state                                               | link  | why                                                                                                                                                                                                                     |
+| --------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Fixing** (row and banner, § 40; W6, I5)           | stays | the push being checked is the answer to these findings, so they are what a reader compares it with. The sentence still names the send-back (_Before this push: …_ on the banner), and the link belongs to that sentence |
+| **Hosted repair running** (§ 32; W6, I5)            | stays | reading is not repairing: the view decides nothing, and the open repair run that is the lock (§8.6) is not touched. The person watching the hosted run is the one most likely to want the findings it is working from   |
+| **HELD, _Cleared_** (§ 30 Panel 3; W6)              | stays | a held row is a receipt that keeps its sentence, and the link is part of the sentence. Taking it away under the reader's pointer is the layout shift § 26 holds rows to avoid, and the review it opens still exists     |
+| **A carried card's banner** (§ _ONE ENTRY PER RUN_) | stays | its sentence names its own send-back; the link sits beside the link to the head. A carried card on the Workbench is a member line under its head, which draws no fix line, so no link there                             |
+
+### 43.4 NO LINK — drawn so no one invents one (W7, I6)
+
+- **A person's Request changes** on the approve-to-merge gate (`gate: pull_request_approval`): there is no agent review to open, and the note on the row is the whole reason.
+- **An acceptance Re-run** (`gate: acceptance_result`).
+- **Every other reason**: `ci_failed`, `queue_failed`, `conflicted`, `out_of_date`, `run_died`.
+- **An agent send-back stored before the row carried its review.** The sentence alone, exactly as it ships today. Nothing is guessed: no link to the Development frame stands in for it (the banner's own link already goes there).
+
+### 43.5 DECISIONS — what this changes in § 32 and § 42, and why
+
+| amends                                          | was                                                                                                                  | now                                                                                                             | why                                                                                                                                                                                                          |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **§ 32**, the To fix row for an agent send-back | the findings' first line, with the findings in full one link away in the Development frame                           | the first line, then _Findings and checklist_, which opens the findings and the checklist in place              | the send-back is the moment the person most needs the findings, and the To fix row is where they are told about it. A first line cut to the row's width is a summary; the checklist is not on the row at all |
+| **§ 32**, the banner for an agent send-back     | _the findings in full are in the Development frame's review band one link below, so the banner does not repeat them_ | the banner still does not repeat them: it opens them in place, beside the link below                            | the Development frame is a long scroll away on a card with pull requests, and it shows the findings without the checklist rows                                                                               |
+| **§ 42**, access path and § 42.9                | the To fix row and banner were out of scope; the item page's links kept going to the card                            | the To fix row and the To fix banner open the view in place; the item page's other findings links are unchanged | § 42 drew the view for the reader approving a pass. A send-back is the same record read for the opposite reason, and the view already draws _Asked for changes_ (§ 42.1)                                     |
+| **§ 42**, where the view is switched on         | the Workbench page only                                                                                              | the Workbench page and, for this link, the item page                                                            | the banner is on the item page; a link that left the page there would contradict the row that opens it in place                                                                                              |
+
+Neither MOTIR-6817 nor MOTIR-10459 is edited: this section is their amendment on the record, and their mocks stay as records of their moment.
+
+### 43.6 Token map — no new token
+
+| Element               | Colour                                                                       | Shape                               |
+| --------------------- | ---------------------------------------------------------------------------- | ----------------------------------- |
+| row link              | `--el-link` · `--focus-ring-color`                                           | — (inline text)                     |
+| banner link           | `--el-text-strong` · `--el-border-strong` (underline) · `--focus-ring-color` | `--radius-control` (its focus ring) |
+| the banner's link row | inherits the banner (`--el-danger-surface`, or `--el-surface-soft` Fixing)   | layout gap only                     |
+| the open view         | § 42.8, unchanged                                                            | § 42.8, unchanged                   |
+
+No `--el-text-muted` or `--el-text-faint` carries text, no `--el-danger-text` sits off a danger fill, and nothing this section adds uses a raw hex value or a raw shape utility. The board captions are `--el-text-secondary`. W5 and I4 draw the focus ring at rest (`ring-2 ring-(--focus-ring-color)`, `--radius-control`), a board-only stand-in for `:focus-visible`.
+
+### 43.7 Focus order
+
+- **Row:** the row's door (its stretched link) → the title link → **Findings and checklist** → the repairs (the hosted door, the command's copy button). The link comes after the sentence it belongs to and before the repair.
+- **Banner:** the hosted door and the command's Copy (as shipped) → **Findings and checklist** → the link down to the Development frame.
+- **In the view:** § 42.7, unchanged.
+
+### 43.8 What this asset does NOT decide
+
+- **Where the review's reference comes from.** The shipped `FixDetailDto` carries `gate` and `notePreview` and no review reference. Whether the reference rides on the fix detail or is read another way is MOTIR-11234's; the board draws it on the detail only to show _link present when the row knows its review_ and _no link when it does not_.
+- **The view's content** (§ 42), the To approve row's review line, the Reviewed badge and the gate frame's links, and the board and `/items` To fix badges, which keep going to the card page.
+- **Any code.** MOTIR-11234 builds the link on both surfaces, the reference it needs, and switching the in-place view on over the item page.
+
+### GIVES / TAKES
+
+| key         | GIVES / TAKES                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
+| MOTIR-11234 | **TAKES** this design: the row and banner link, the review reference it needs, and the in-place view over the item page |
+| MOTIR-6817  | **AMENDED** (§ 32's row and banner for the agent send-back). Done, not re-opened; its mock stays as a record            |
+| MOTIR-10459 | **AMENDED** (§ 42's access path and § 42.9). Done, not re-opened; its mock stays as a record                            |
+| MOTIR-11236 | this card                                                                                                               |
+
+Fixture items use `ACME-n` keys, so they link to nothing.
+
+## 44 · A CARD ON TO FIX IS NOT ALSO WAITING ON YOU — a gate whose Approve merges leaves the queue while the card's pull requests cannot merge — MOTIR-11823
+
+_Numbered § 42 in the copy on `main`, which lacks the published § 42 (MOTIR-10459) and § 43 (MOTIR-11236); renumbered here so the published sections keep the numbers the code cites. Text unchanged._
 
 **Amends § 28 (To approve — what is listed) and § 34 (To fix — one entry per run)**, and
 `docs/decisions/approval-gates.md` §2 (its 2026-11-19 amendment). **No panel changes, so there is no
@@ -4226,3 +4501,632 @@ entry it already draws, and only WHICH tab lists the card moves.
   gate it refuses) leave the queue as it was. A gate that merges nothing — a choice, a plan, manual
   work, a planning session, or a primary on a card with no pull request — is listed whatever the card's
   fix reason.
+
+## 45 · WAITING ON YOU · A REVIEW TO RUN LAID OUT LIKE A TO FIX ROW — the work item on line 1, why it waits and what starts it on line 2, and the `motir review` command out of the DETAILS column (`approvals-row--review-to-run-as-fix.mock.html`, 2026-11-22, MOTIR-12031)
+
+**Design system (step 1).** Read `package.json` (`"@motir/design-system": "workspace:*"`) and `app/globals.css` (`@import '@motir/design-system/theme.css'`): both hold, so this project is **on Motir Design**, version 0.24.1 (`packages/design-system/package.json`). Axes from `app/layout.tsx` (the applied `data-style` / `data-palette` / `data-type`): `warm-editorial` · `motir` · `motir`. The package exports `@motir/design-system/mock`, so the mock is rendered with `renderMock` (`boardWidth: 'full'`). Every part in it is the REAL shipped component rendered with the real `en` and `zh` catalogues (plus the two keys in § 45.5), at motir-core `main` @ `98930472`: the Workbench strip (`WorkbenchTabStrip`, the access path), `ApprovalsList` with its header and an ordinary `ApprovalRow` (approve-and-merge), `WorkbenchList` on the To fix tab with its `WorkbenchFixLine`, `FixHostedButtonRow` and `CommandChip` (the row this one is laid out like), and, for the redesigned row, the shipped parts it is composed from — `Pill`, `Button`, `HostedModelPicker`, `ReviewCommand` (the shared `CommandChip`), the `Bot` disc and the `ScanSearch` glyph — on `APPROVALS_GRID_TEMPLATE` and the To fix row's two-line container. The real `ApprovalsList` draws the redesigned row in place of the shipped one. The 390px panels resolve the `md:` utilities the way a phone viewport does (they are off), because a board is one viewport wide. **No part is missing from the package, and no new component is proposed:** the row stays the product-local `ReviewToRunRow`, re-laid.
+
+**AMENDS, and edits no mock:**
+
+- **`design/github/design-notes.md` § 32.5, § 33.3 and § 34** (MOTIR-10328, MOTIR-11942, Bugs MOTIR-11982 · MOTIR-11983 · MOTIR-11984): the review-to-run row's layout and its second line. Its base mock is **`design/workbench/approvals-row--review-path.mock.html` panel A2** (and A4 at 390px), indexed by **§ 41** of this file.
+- It borrows, unchanged, the To fix row's anatomy from **§ 30** (Panel 2, `workbench--to-fix.mock.html`) and the door order from **§ 31** and **§ 32** (`workbench--to-fix--run-died.mock.html`, `workbench--to-fix--review-agent.mock.html`): the hosted door leads, the command keeps the right edge.
+
+The delta mock **`design/workbench/approvals-row--review-to-run-as-fix.mock.html`** holds only what changes:
+
+| Panel  | State                                                                                                                                                                                                                                   |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **R1** | Desktop, EN: the strip with _Waiting on you_ active; an ordinary approval row; a review to run for a reader who may run the card hosted (door + command); one for a reader who may not (command only); and the shipped To fix row below |
+| **R2** | The same, ZH                                                                                                                                                                                                                            |
+| **R3** | 390px, EN and ZH: the same three rows and the To fix row                                                                                                                                                                                |
+
+**Access path.** Unchanged: the Workbench's first tab, **Waiting on you** (§ 33, renamed from To approve), whose count already includes the reviews to run routed to the reader (§ 34, ADR `approval-gates.md` §12.19). The rows sit after the approvals, as they ship. R1 draws the strip above the list.
+
+### 45.1 LINE 1 — the work item, on the approvals grid
+
+Line 1 keeps `APPROVALS_GRID_TEMPLATE` (`minmax(12rem,1fr) 220px 112px 132px`) and the To fix row's `md:h-11` line height, so it lines up with the approval rows above it and with the header.
+
+| Track   | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SUBJECT | The **To fix title cell's grammar**: glyph, key, title. The glyph is the **`Bot` on the 18px yellow disc** (`rounded-full bg-(--el-tint-yellow) text-(--el-text-strong)`), kept from A2: it is what tells a review to run from an approval row, whose glyph is its kind's. Then the key (`font-mono text-xs text-(--el-text-secondary)`) and the title (`text-sm text-(--el-text)`, `min-w-0 flex-1 truncate`, `group-hover:underline`), in the To fix order (key before title). The sentence _Start a review of {title}_ leaves the visible row: line 2 now says what is waiting. It stays as the row link's accessible name (`toRun.open`). |
+| DETAILS | **Empty.** The cell is kept (`hidden md:flex`, no content) so WAITED and the tag stay under their headers; nothing moves into it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| WAITED  | Unchanged: the relative time, `text-xs text-(--el-text-secondary)`, the full instant on `title`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| DECIDE  | Unchanged: `Pill tone="awaiting"` _Review to run_ (`toRun.tag`), right-aligned. With the glyph, it is the second mark that the row is not an approval.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+The row's outer box is the To fix row's: `flex flex-col gap-1 px-4 py-2.5`, and at `md` `pt-0 pr-4 pb-2.5 pl-4` (the approval rows' `pr-4`, not To fix's `pr-7`, because this list has no pager gutter). Hover `--el-surface`, focus ring `--focus-ring-color`, border `--el-border`: as shipped.
+
+### 45.2 LINE 2 — why it waits, and what starts the review
+
+`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pl-6 text-xs`, the To fix line's own class, spanning every column.
+
+- **Left, WHY.** The `ScanSearch` glyph (`h-3.5 w-3.5 text-(--el-icon-muted)`, `aria-hidden`), the shape the _Waiting for a review_ marker wears (`github` § 33.2), then the sentence in `--el-text`, `min-w-0 truncate` as the To fix reason truncates: **_Waiting for a review._** in `font-semibold`, then _Your approval is asked once it passes._ (`toRun.reason`, new). Its head reuses the marker's words (`marker.waiting`); the full `marker.waitingStart` is not used, because its _start it from the item, or run motir review {key}_ would repeat the command drawn beside it.
+- **Right, WHAT STARTS IT.** `relative z-10 ml-auto flex flex-wrap items-center justify-end gap-2`, above the row's stretched link so a press here never opens the overlay:
+  1. **_Review with Motir agent_** — `github` § 33.4's door 1 exactly: the shipped `HostedModelPicker`, then `Button variant="primary" size="sm"` with the `Bot` glyph (`approvalGate.agentReview.doors.motirAgent`). Shown only to a reader who may run the card hosted (§ 45.6, TAKES).
+  2. **`motir review {key}`** — the shipped `ReviewCommand` at its **default** density (the To fix chip's size; the `compact` density existed for the 220px DETAILS track, which it has left), with its always-visible copy button (`command.copy`, `command.toastTitle`, `command.toastBody`). Always shown. It keeps the right edge.
+- **Under them, the credits note** — only when door 1 is shown: `basis-full justify-end`, `Sparkles` + `text-xs text-(--el-text-secondary)` (`toRun.creditsNote`, new). `github` § 33.4 put the AI-credits note under the Motir-agent door wherever it is drawn; this is that rule on the row, in a shorter sentence that names only what the row offers.
+- **What the row does NOT offer: _Review in my agent_.** Its picker is a popover of agents, which a list row does not host; the To fix row offers no _Fix in my agent_ either. The overlay the row opens has it (`github` § 33.4, door 2).
+- **`ml-auto`** keeps the doors right-aligned when they wrap below the reason (a long title in zh, or 390px), where the To fix line lets them start the new line. It is the one class this row adds to the To fix line's grammar.
+
+### 45.3 THE STATES
+
+| Reader / gate                                                                        | Line 2 right                                                                                                                       |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| May run the card hosted, hosted lane on (R1 row 2)                                   | door 1 + command + credits note                                                                                                    |
+| May not run it hosted, or the hosted lane is off (`ORG_FEATURE_DISABLED`) (R1 row 3) | command only                                                                                                                       |
+| Door 1 pressed: the review starts                                                    | the row leaves the tab and the count drops (§ 34)                                                                                  |
+| Door 1 refused (no capacity, out of credits, stale)                                  | the refusal in the full-width slot under line 2, as To fix's `FixHostedAnswer` sits (the review doors' `HostedRefusalNotice` copy) |
+| Models unavailable / none                                                            | the shipped `ModelsUnavailable` / `ModelsEmpty` in the same slot                                                                   |
+
+The row exists only while the gate is awaiting with no review in flight (§ 33.3, § 34), so there is no _reviewing_ or _could not run_ face on it.
+
+### 45.4 BEHAVIOUR THAT DOES NOT CHANGE
+
+- **Pressing the row opens the `agent_review` approval overlay in place** (Bug MOTIR-11983, `github` § 34), never the item page; a modifier or non-primary click opens the item in a new tab; the link keeps `aria-haspopup="dialog"`. The stretched link now spans both lines, as the To fix row's does.
+- **Pressing the chip copies without opening the row**, and so does every control in line 2's right group (`relative z-10`).
+- The row stays after the approvals and out of their `total`; the badge counts it (§ 34).
+
+### 45.5 THE COPY — `en` and `zh`
+
+New keys under `approvalGate.reviewPath.toRun`:
+
+| key           | en                                                                                                          | zh                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `reason`      | `<b>Waiting for a review.</b> Your approval is asked once it passes.`                                       | `<b>等待审查。</b>审查通过后才会请求你的审批。`                                            |
+| `creditsNote` | `Review with Motir agent is paid from your organisation’s AI credits. motir review runs in your own agent.` | `用 Motir 智能体审查的费用从你组织的 AI 额度中扣除。motir review 在你自己的智能体中运行。` |
+
+Retired from the row: `toRun.details` (the second line it drew is replaced by `reason`). `toRun.sentence` stays, used by `toRun.open` only. Every other locale gets the two new keys (the catalogue's parity guard) and drops `details` in the same change.
+
+Reused unchanged: `toRun.tag`, `toRun.open`, `toRun.sentence`, `approvalGate.agentReview.doors.motirAgent`, `approvalGate.reviewPath.command.{copy,copied,toastTitle,toastBody}`, `runs.hosted.door.starting`, the model picker's own keys, `workbench.approvals.columns.*` and `workbench.tabs.toApprove`.
+
+### 45.6 TOKENS — no new token
+
+`--el-tint-yellow` + `--el-text-strong` (the disc) · `--el-text` (title, reason) · `--el-text-secondary` (key, waited, credits note) · `--el-icon-muted` (reason glyph) · `--el-border` (row rule) · `--el-surface` (hover) · `--focus-ring-color` · `Pill tone="awaiting"` · the `Button` primary variant's tokens · `CommandChip`'s own · `--radius-btn`, `--radius-badge`, `--radius-control` through the shipped parts. Every ink in line 2 is `--el-text` or `--el-text-secondary`, AA on the page and on the `--el-surface` hover fill (`tests/design-ink-contrast.test.ts` and `tests/design-state-ink-contrast.test.ts` pass with the mock in the tree).
+
+### 45.7 DECISIONS THIS ASSET MAKES
+
+1. **The DETAILS cell stays and is empty**, rather than letting line 1's title span it: the header names four columns for every row in the list, and a row whose WAITED and tag sat elsewhere would read as misaligned.
+2. **The visible sentence becomes the title alone** (the To fix line 1), with _Waiting for a review_ moving to line 2 — the PO's _line 1 is the work item, line 2 says why it is stuck_.
+3. **The row offers _Review with Motir agent_ but not _Review in my agent_** (§ 45.2), following the To fix row's door set.
+4. **The credits note rides under the door**, per `github` § 33.4.
+5. **The chip takes its default density** now that it is out of the 220px track.
+
+### 45.8 GIVES / TAKES
+
+| key                      | GIVES / TAKES                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MOTIR-12031              | **GIVES** this design: § 45.1–45.6 and `approvals-row--review-to-run-as-fix.mock.html`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| MOTIR-12032              | **TAKES** it: re-lay `components/approvals/ReviewToRunRow.tsx` to § 45.1–45.2; add `canReviewHosted: boolean` to `ReviewToRunRowDTO` (true when the reader may edit work items in the card's project, the predicate `homeService` uses for To fix's `canFixHosted`) and mount a `HostedModelsProvider` around the Waiting on you list when any row carries it; drive door 1 with the review doors' `useReviewWithMotirAgent` and its refusal notices; add `toRun.reason` and `toRun.creditsNote` in every locale and retire `toRun.details`; keep the overlay press and the chip's stop-propagation; update the suites that pin the old row (`tests/e2e/regression-review-to-run-chip.spec.ts`, `tests/components/review-path-frame.test.tsx`) |
+| MOTIR-10328, MOTIR-11942 | **AMENDED** (`github` § 32.5 / § 33.3 and A2). Done, not re-opened; their mocks stay as records                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+
+**Out of scope:** every other approval row, the To fix row itself, the overlay's content, and any code.
+
+Fixture items use `ACME-n` keys, so they link to nothing.
+
+## 46 · THE APPROVE LANDS — a short motion on the frame when your Approve succeeds, the pull requests' Merging and each one's merge, and the row's settle when you come back to the list (`approval-overlay--approve-lands.mock.html`, 2026-12-02, MOTIR-12502)
+
+**Design system (step 1).** Read `package.json` (`"@motir/design-system": "workspace:*"`) and `app/globals.css` (`@import '@motir/design-system/theme.css'`): both hold, so this project is **on Motir Design**, version 0.24.1 (`packages/design-system/package.json`). Axes from `app/layout.tsx` (the applied `data-style` / `data-palette` / `data-type`): `warm-editorial` · `motir` · `motir`. The package exports `@motir/design-system/mock`, so the mock is rendered with `renderMock` (`boardWidth: 'full'`). Every part in it is the REAL shipped component with the real `en` catalogue, at motir-core `main` @ `b298115c`: the overlay's `ExitRow` above the universal frame `ApprovalGateControl` in its `fill` layout (the composition `ApprovalOverlay` mounts in its full-size `Modal`), and `ApprovalsList` → `ApprovalRow` for the Waiting on you rows, settled through the real `lib/approvals/decidedGates.ts` store. The frame's pending and refused phases are its own state, so the generator seeded them; nothing else was changed. The design result's PORT is a quiet stand-in for the published mock it renders. The motion is the proposed CSS itself (§ 46.7), passed to `renderMock` as page CSS: the stills are those keyframes frozen at a moment, and the live cells loop them. The approve-and-merge frame is the same `ApprovalGateControl` with its real port, `DevelopmentSectionBody` under `MergeOutcomeProvider`, so every Merging, Merged and Queued to merge pill is the shipped `MergeOutcomeSlot` / `PullRequestRow` markup. **No part is missing from the package and no component is proposed:** the motion is a handful of data attributes and five keyframes on the shipped frame, rows and pills.
+
+**AMENDS, and edits no mock:**
+
+- **§ 22** (the approval OVERLAY, `approval-overlay.mock.html`): the moment the frame turns from the pending phase to state `E` inside the overlay. § 22 draws `E` at rest; this section adds what happens on the way there.
+- **§ 20** and **§ 28** (the To-approve ROW, `approvals-row.mock.html`; renamed Waiting on you by **§ 33**): the row's settle when the overlay announces the decision. § 20 draws the settled row at rest; this adds the settle.
+- The frame's states `A`, `E`, `G`, `H` and the pending phase are the universal frame's (`design/work-items/design-notes.md` § The UNIVERSAL APPROVAL FRAME), unchanged.
+
+The delta mock **`design/workbench/approval-overlay--approve-lands.mock.html`** holds only what changes:
+
+| Panel  | State                                                                                                                                                    |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A1** | Before: the overlay frame at `A` (Awaiting you), and the confirm band Approve opens (unchanged, for orientation)                                         |
+| **A2** | Pending: _Recording_ on the info tint, every verb disabled. No motion                                                                                    |
+| **A3** | During: the landing frozen at 0 ms, 110 ms and 400 ms, and a live cell that plays it every 3 s                                                           |
+| **A4** | After: `E` at rest, exactly as shipped                                                                                                                   |
+| **P1** | Approve and merge: before, then _Merging_ on every row while the press is in flight, the sheen frozen mid-sweep and live                                 |
+| **P2** | The merge lands: #412 merged and #88 queued, frozen at 110 ms and 400 ms and live; at rest; and both merged at once, live                                |
+| **P3** | The queue merges #88 while the overlay is still open: that row alone plays the merged landing                                                            |
+| **R1** | The Waiting on you row: before, the settle at 110 ms and 400 ms after the overlay closed, live, and settled at rest                                      |
+| **K1** | The quiet variant (manual work _Done_; a choice's _Chosen_ is the same): no pop, no ring, frozen at 110 ms and live                                      |
+| **M1** | Reduced motion: the frame and the row at first paint, `E` / settled, with the held success outline; _Merging_ still; the merged row outlined             |
+| **N1** | Never animates: changes requested, withdrawn `G`, refusal `H` (decided by someone else first; the send failed), and a row decided elsewhere seen on load |
+
+**Access path.** Unchanged: the Workbench's first tab, **Waiting on you**, whose row opens the overlay (§ 22, § 28 DECISION 6). The frame and the row are the two places an Approve is pressed and seen, and both are drawn.
+
+### 46.1 THE FRAME — what moves when the Approve succeeds
+
+The trigger is ONE transition: the frame's own press answered success, so its caller re-renders it with the decided gate and the frame goes from the **pending phase** to **state `E`** while it is mounted. That render carries `data-approval-landed` on the frame root, for one landing. Two elements move, and nothing else:
+
+| Element                              | Motion                                                                                                                                                                                | Duration · easing                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **Band 1's state pill** (_Approved_) | `approval-pill-land`: scale 1 → 1.08 (at 45%) → 1, while a success ring (`box-shadow`, `color-mix(in srgb, var(--el-success) 45%, transparent)`) opens from 0 to 6 px and fades to 0% | `--transition-slow` (250 ms default) · `--canvas-ease-enter` `cubic-bezier(0.2, 0, 0, 1)`   |
+| **Band 3's decided record strip**    | `approval-band-arrive`: from `opacity: 0; translate: 0 -4px` to rest — the hand-over from the verb row to the record                                                                  | `--transition-duration` (150 ms) · `--canvas-ease-enter`                                    |
+| the same strip, after it arrives     | `approval-band-wash`: a `--el-success-surface` background drained to the strip's own                                                                                                  | `calc(var(--transition-slow) * 2.4)` (600 ms) · `ease-out`, delayed `--transition-duration` |
+
+The whole landing ends at **750 ms** in the default style; the durations are the style tokens, so a snappier or slower `[data-style]` lands at its own pace, as the canvas does (`app/globals.css`, _the durations are the design system's own tokens_). The easing is the shipped `--canvas-ease-enter` (decelerate: something arriving or settling). The port, band 1's text, the exit row and the verbs' position never move: the reader is looking at the subject they just approved, and moving it would be the one thing worse than no feedback. Nothing stays highlighted: at rest the frame is shipped `E`, byte for byte (A4).
+
+**The status pill in the exit row** (In Review → Done, from the press's `statusWritten`) changes in place with no motion of its own: two pops in one moment read as noise.
+
+**Screen readers.** The landing adds nothing to announce: the pill's text already changes to _Approved_ and the record strip arrives in the DOM, as shipped. No live region is added, and the motion is `aria-hidden` by nature (CSS only).
+
+### 46.2 THE ROW — the settle when you come back to the list
+
+The row under the overlay settles through `useDecidedGateState` the moment the overlay announces the decision, while the overlay covers it. Played then, nobody would see it. So the row **holds its settle and plays it once, when the overlay closes**:
+
+| Element                                     | Motion                                                                           | Duration · easing                                          |
+| ------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **The whole row** (`data-approval-settled`) | `approval-band-wash`: `--el-success-surface` drained to the row's own background | `calc(var(--transition-slow) * 2.4)` (600 ms) · `ease-out` |
+| **The Decide cell's state pill**            | `approval-pill-land`, the frame's own                                            | `--transition-slow` · `--canvas-ease-enter`                |
+
+The same wash token and the same pop as the frame, so the two read as ONE moment seen twice: in the frame when you press, on the row when you return. The row does not move, resize or reorder: its settled ink and pill are § 20's, at rest (R1, last cell). If the overlay closes onto a row the list no longer shows (paged away, filtered out), nothing plays.
+
+### 46.3 PER KIND — the same motion, or the quiet one
+
+| Kind and verb                                                 | Landing                                                                                                                                       |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plan_approval` · Approve                                     | **Full**                                                                                                                                      |
+| `design_result` · Approve                                     | **Full**                                                                                                                                      |
+| `pull_request_approval` · Approve (approve-and-merge)         | **Full** for the frame when the press answers, plus _Merging_ while it is in flight and each pull request's own landing as it merges (§ 46.4) |
+| `decision_approval` · Approve                                 | **Full**                                                                                                                                      |
+| `decision_confirmation` · Confirm (_Confirmed_)               | **Full**                                                                                                                                      |
+| `acceptance_result` · Approve                                 | **Full**                                                                                                                                      |
+| `decision_choice` · an option chosen (_Chosen_)               | **Quiet**: the record arrives and washes; the pill does not pop and has no ring                                                               |
+| `manual_work` · Mark done (_Done_)                            | **Quiet**, as a choice                                                                                                                        |
+| any kind · Request changes, Overturn, Decline                 | **None**                                                                                                                                      |
+| any kind · withdrawn (`G`), refused (`H`), or system-approved | **None**                                                                                                                                      |
+
+**Why the quiet variant.** A choice picks one option of several, and Mark done reports your own work finished: neither is a verdict on somebody else's work, so the celebration the pop adds would overstate them. They still get the hand-over, which is feedback, not praise. Their rows settle with the wash alone (`data-approval-settled="quiet"` keeps the pill still).
+
+### 46.4 PULL REQUESTS — _Merging_ moves, and each pull request lands as it merges
+
+Approve and merge is the one Approve whose press is long and whose result is more than the gate: the press merges each linked pull request now or adds it to its repository's merge queue, and only then writes the approval. The frame's landing (§ 46.1) is the approval; the merge gets its own motion, on the rows in the port, which `DevelopmentGateFrame` already drives through `MergeOutcomeProvider` (`outcomeFor`: `merging` while the press is in flight, then `merged`, `enqueued` → _Queued to merge_, or a refusal).
+
+| Moment                                                      | Element                                                      | Motion                                                                                                                                                                                                | Duration · easing                                                                                     |
+| ----------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Merging** — the press is in flight (P1)                   | each row's _Merging_ pill (`data-merge-pending`)             | `approval-merging-sheen`: a soft band of `--el-info` at 28% sweeps across the pill, left to right, on a loop. It is progress, so it is the only looping motion here, and it carries no success colour | `calc(var(--transition-slow) * 5)` (1.25 s) per sweep · `linear`, `infinite`, until the press answers |
+| **Merged** — this row's pull request merged (P2)            | the row's leading glyph (`data-merge-glyph`)                 | `approval-merge-glyph`: the new merge glyph turns in from a quarter turn and scales from 0.6 while it fades in                                                                                        | `--transition-slow` · `--canvas-ease-enter`                                                           |
+|                                                             | the row's state pill, Open → _Merged_ (`data-approval-pill`) | `approval-pill-land`, the frame's own pop and success ring                                                                                                                                            | `--transition-slow` · `--canvas-ease-enter`                                                           |
+|                                                             | the whole row (`data-merge-landed="merged"`)                 | `approval-band-wash`, the frame's own                                                                                                                                                                 | `calc(var(--transition-slow) * 2.4)` · `ease-out`                                                     |
+| **Queued** — added to its merge queue (P2)                  | the _Queued to merge_ pill (`data-merge-queued`)             | `approval-band-arrive` only: no pop, no ring, no wash. Nothing has merged yet, so nothing celebrates                                                                                                  | `--transition-duration` · `--canvas-ease-enter`                                                       |
+| **The queue merges it** while the same overlay is open (P3) | that row                                                     | the Merged landing above, on that row alone. The frame does not land again                                                                                                                            | as Merged                                                                                             |
+
+**Order.** The rows land top to bottom, `--merge-stagger` = 80 ms × the row's index, so two pull requests merged by one press read as two merges rather than one flash. The frame's own landing starts with the first row. The longest landing (two rows) ends at 830 ms.
+
+**A refused row** (conflict, failing check, out of date, a queue that rejects it) gets no motion: the press's refusal is drawn in place as shipped, and the sheen simply stops.
+
+### 46.5 WHAT NEVER ANIMATES
+
+The landing plays **only on this tab's own successful Approve** (or _Confirm_ / _Chosen_ / _Done_), and the rule is enforced by where the trigger comes from, not by the state:
+
+1. **Pending** (A2): the shipped _Recording_ phase. The server has not answered; nothing lands, and the landing has no spinner of its own; the one in-flight motion is the approve-and-merge rows' _Merging_ sheen, § 46.4 (a verb with `pendingLabel` keeps the shipped `Button loading`).
+2. **A refusal, `H`** (N1): the press returns a `GateRefusal` — already decided by someone else, superseded, stale subject, or a send that threw (`UNEXPECTED`). The frame draws the refusal in place, as shipped. **An `APPROVAL_GATE_ALREADY_DECIDED` whose winner also approved still does not land**: it was not your Approve.
+3. **Request changes, Overturn, Decline** (N1): decisions, but not ones to celebrate; they reach their record with no motion.
+4. **Withdrawn, `G`**: written by the product, never a person.
+5. **A gate decided elsewhere** — by another member, on GitHub, by a system approval, in another tab — and seen **on load**, through **the live list** (§ 26's held and arrival paths) or on the item page: it paints its settled state still (N1, last cell). The decided-gate store keeps the decision for the life of the tab, so a remount (closing and reopening the overlay, a navigation back) must not replay it either.
+6. **A merge seen rather than made here**: a pull request already merged or queued when the overlay opens, merged on GitHub, or merged by its queue after the overlay was closed, paints its pill still. Only the rows of this tab's own Approve and merge, while that overlay stays open, land (P3).
+
+### 46.6 REDUCED MOTION
+
+Under `prefers-reduced-motion: reduce` nothing scales, slides or fades. The frame paints `E` in one frame and the **record strip carries a 2 px `--el-success` outline** (`outline-offset: -2px`), **held 1200 ms and then removed with no fade**; the row does the same when the overlay closes (M1). It is the canvas's held deepen outline (`design/ai-planning/design-notes.md` § 23.5): a STATE, not a motion, so it is the one rule outside the `no-preference` gate, as the canvas's is. The quiet variant takes the same outline. On approve and merge, _Merging_ is a still pill (no sheen, M1), and each row that merges carries the same held outline for 1200 ms; a queued row gets none. The preference is read live (`lib/hooks/usePrefersReducedMotion.ts`), and the keyframes are gated in CSS (`@media (prefers-reduced-motion: no-preference)`), so a mid-landing preference change cannot strand a half-played state.
+
+### 46.7 THE CSS — what `app/globals.css` gains
+
+The mock carries this block verbatim (its _PROPOSED_ section); the mock-only freeze and loop rules beside it are not part of it.
+
+```css
+@keyframes approval-pill-land {
+  0% {
+    scale: 1;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--el-success) 45%, transparent);
+  }
+  45% {
+    scale: 1.08;
+  }
+  100% {
+    scale: 1;
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--el-success) 0%, transparent);
+  }
+}
+@keyframes approval-band-arrive {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+@keyframes approval-band-wash {
+  from {
+    background-color: var(--el-success-surface);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-approval-landed='full'] [data-approval-pill],
+  [data-approval-settled='full'] [data-approval-pill] {
+    animation: approval-pill-land var(--transition-slow) var(--canvas-ease-enter) both;
+  }
+  [data-approval-landed] [data-approval-record] {
+    animation:
+      approval-band-arrive var(--transition-duration) var(--canvas-ease-enter) both,
+      approval-band-wash calc(var(--transition-slow) * 2.4) ease-out var(--transition-duration) both;
+  }
+  [data-approval-settled] {
+    animation: approval-band-wash calc(var(--transition-slow) * 2.4) ease-out both;
+  }
+}
+[data-approval-held] [data-approval-record],
+[data-approval-held][data-approval-settled] {
+  outline: 2px solid var(--el-success);
+  outline-offset: -2px;
+}
+
+/* The approve-and-merge rows (§ 46.4) */
+@keyframes approval-merging-sheen {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes approval-merge-glyph {
+  from {
+    rotate: -90deg;
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-merge-pending] {
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--el-info) 28%, transparent) 50%,
+      transparent 70%
+    );
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: approval-merging-sheen calc(var(--transition-slow) * 5) linear infinite;
+  }
+  [data-merge-landed='merged'] {
+    animation: approval-band-wash calc(var(--transition-slow) * 2.4) ease-out
+      var(--merge-stagger, 0ms) both;
+  }
+  [data-merge-landed='merged'] [data-approval-pill] {
+    animation: approval-pill-land var(--transition-slow) var(--canvas-ease-enter)
+      var(--merge-stagger, 0ms) both;
+  }
+  [data-merge-landed='merged'] [data-merge-glyph] {
+    animation: approval-merge-glyph var(--transition-slow) var(--canvas-ease-enter)
+      var(--merge-stagger, 0ms) both;
+  }
+  [data-merge-landed='queued'] [data-merge-queued] {
+    animation: approval-band-arrive var(--transition-duration) var(--canvas-ease-enter)
+      var(--merge-stagger, 0ms) both;
+  }
+}
+[data-approval-held][data-merge-landed='merged'] {
+  outline: 2px solid var(--el-success);
+  outline-offset: -2px;
+}
+```
+
+The pill uses the independent `scale` property, so it composes with any `transform` a style puts on a pill; the strip uses `translate`, for the same reason.
+
+### 46.8 TOKENS — no new token
+
+`--el-info` (the _Merging_ sheen, at 28% through `color-mix` over the pill's `--el-tint-sky`; the pill's `--el-text-strong` label stays above AA under it) · `--el-success` (the ring, at 45% → 0% through `color-mix`, and the reduced-motion outline: a 3:1 graphic) · `--el-success-surface` (the wash; it resolves to `--color-tint-mint`, under which the record's `--el-text` / `--el-text-secondary` inks and the _Approved_ pill's `severity="success"` already clear AA, as § 22's settled tints do) · `--transition-slow`, `--transition-duration` (durations, per style) · `--canvas-ease-enter` (the shipped decelerate, `app/globals.css`). No colour is invented and no shape token changes: the pill keeps `--radius-badge` and its chip padding, the strip its own.
+
+### 46.9 DECISIONS THIS ASSET MAKES
+
+1. **Feedback, not a flourish.** Two elements move for at most 750 ms, both on the band the decision changes. No confetti, no full-frame flash, no toast: the overlay is a review surface and the port stays still.
+2. **The trigger is the frame's own success, carried as an attribute for one render**, not inferred from the gate's state: a state is equally `approved` when it was decided elsewhere, which must not animate (§ 46.5).
+3. **The row plays on the overlay's close, not on the announcement**, because the announcement happens under the overlay.
+4. **Style tokens for durations, the shipped constant for easing**, matching the canvas motion's rule.
+5. **A quieter variant for choices and manual work**, rather than one motion for every kind or none for them.
+6. **Reduced motion keeps a cue** (the held outline) rather than nothing: the reader who asked for less motion still learns the decision landed.
+7. **Merging moves, and each merge lands on its own row.** The press can take seconds, so a still _Merging_ reads as stuck; a sheen (progress) rather than a spinner keeps the shipped pill and its words. The merge outcome lands where it is shown, per row and in order, because one press can merge one pull request and queue another, and only a merge is celebrated.
+
+### 46.10 GIVES / TAKES
+
+| key         | GIVES / TAKES                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MOTIR-12502 | **GIVES** this design: § 46.1–46.8 and `approval-overlay--approve-lands.mock.html`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| MOTIR-12503 | **TAKES** it: add § 46.7's block to `app/globals.css`; in `ApprovalGateControl.run`, when the press resolves with no refusal on a verb whose decision is `approve` / `confirm` / `choose` (or a `perform` verb that approves), mark the next decided render with `data-approval-landed` (`full`, or `quiet` for `decision_choice` and `manual_work`) and tag the state pill and the decided `RecordStrip` with `data-approval-pill` / `data-approval-record`; clear the attribute after the landing (`animationend`, or 1200 ms under reduced motion, which also removes `data-approval-held`). Carry the origin through `lib/approvals/decidedGates.ts` (an `ownPress` flag on the announcement, so `useDecidedGateState`'s readers can tell this tab's Approve from a decision seen elsewhere), and have `ApprovalRow` play `data-approval-settled` ONCE when the overlay closes over a gate it announced, never on mount from a store entry. For approve and merge, in `DevelopmentGateFrame` / `MergeOutcomeSlot`: tag the _Merging_ pill with `data-merge-pending` while `outcomeFor` answers `merging`; when an outcome arrives during this frame's own press (and, for a queued row, when its pull request later turns merged while the same overlay stays mounted) tag that `li` with `data-merge-landed` (`merged` or `queued`) and `--merge-stagger: <index × 80ms>`, its state pill with `data-approval-pill` and its leading glyph with `data-merge-glyph`, or the _Queued to merge_ pill with `data-merge-queued`; never on a row that was merged or queued when the frame mounted. Tests: the landing attribute appears only on a successful approve, never on request changes, a refusal, a withdrawal, a system approval or a remount |
+
+**Out of scope:** the overlay's layout, every state at rest, the item page's Approval section and the planning rail (they decide through the same frame and inherit the landing when they mount it, but drawing them is not this card's), and any code.
+
+Fixture items use `ACME-n` keys, so they link to nothing.
+
+## 46 · TO FIX · DISMISS THE REVIEW — a row a review agent sent back offers the dismissal beside its repairs, with Review on or off — MOTIR-12998
+
+_Kept under its published number: this is a second § 46 (MOTIR-12998), written beside the § 46 above (MOTIR-12502). Cite it by its card key. Text unchanged._
+
+**AMENDS** § 30 (the To fix row), § 32 (the review agent's send-back row), § 34 (entries that stand for
+several work items), § 40 (Fixing) and § 43 (the findings link) **without editing them**. The asset is the
+delta mock [`workbench--to-fix--dismiss-review.mock.html`](./workbench--to-fix--dismiss-review.mock.html),
+English then Chinese, rendered from the real `WorkbenchList`, `WorkbenchFixLine`, `WorkbenchTabStrip` and
+`ApprovalsList`. Behaviour: `docs/decisions/approval-gates.md` **§12.15**. The Development section's side
+of the same decision is `design/github/design-notes.md` § 36. The dialog is the shipped
+`DismissReviewDialog`, reused with its layout and copy unchanged; it is drawn by hand in W5 only because a
+`Modal` portals after mount and renders nothing in a static render.
+
+> **Numbering.** `main`'s copy of this file stops at § 42 (MOTIR-11823); the published copies carry § 43
+> to § 45 (MOTIR-11236, MOTIR-10459, MOTIR-12031) that `main` lacks. This section takes the next free
+> number, 46, and cites § 43 by its published meaning (the findings link).
+
+### Who sees the control, and on which rows
+
+- **Who.** The person §12.15 names: the routed person (the assignee, the reporter when there is no
+  assignee, or `approval:decide_any`) at the `work_item:edit` floor. The server decides it per row, as it
+  decides `canFixHosted`; the row only reads a boolean (`canDismissReview`, taken from the read).
+- **Which rows.** Only a row a **review agent** sent back at the **current commits**: `fixReason` is
+  `changes_requested`, `fixDetail.gate` is `agent_review` (`isReviewSentBack`), no repair is open, the
+  row is not Fixing and not held.
+- **Review on or off.** Both. With Review on, the send-back is the `agent_review` gate in state
+  `changes_requested`; with Review off it is a review record. The row cannot tell them apart and does not
+  try: §12.15 allows either gate state and either source.
+- **Absent (W4).** A person's Request changes, red CI, a conflict, an out-of-date branch, a merge-queue
+  failure, a dead run, a repair already running (hosted or local), a Fixing row and a held (Cleared) row.
+  A reader who may not dismiss (W3) gets the row exactly as shipped: no control and no disabled button.
+- **Never beside Continue without the review.** That action is for an `agent_review` gate still awaiting
+  a verdict (§12.3); this one is for a decided send-back. A row never offers both.
+
+### The row (W1, W2)
+
+Line 2 is unchanged on the left: glyph, _Sent back by the review agent — “{note}”_, _Findings and
+checklist_. The repairs slot gains one control at its **left** end: **Dismiss the review**, `Button`
+`secondary` `sm` with the `Undo2` glyph as `leftIcon`, the label the shipped
+`approvalGate.reviewPath.dismiss.button`. Left to right the slot reads: Dismiss the review, the hosted door
+(model picker and the primary _Fix on the hosted agent_), the `motir fix <KEY>` command. The one filled
+button stays the hosted repair and the command keeps the right edge, so the repairs read as the way
+forward and the dismissal as the other way out. With no hosted door (W2) the slot is Dismiss the review
+and the command. No explanatory line is added on the row (the Development section's control has one; a
+row has no room, and the sentence already says who sent it back).
+
+### Several work items in one entry (W7)
+
+A review belongs to one work item, so the dismissal applies to the **head** item only: the one whose key
+the row shows and whose key is in the control's accessible name. The members keep their own rows in the
+member list, with no control. When the head leaves To fix the entry re-forms with the next member as its
+head, and that member's own send-back can then be dismissed. The _· {count} more work items on the same
+pull request_ clause is unchanged.
+
+### After a press
+
+| state                                                                                        | what the surface shows                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| open                                                                                         | the shipped dialog over the dimmed list; the row stays visible behind the scrim (W5)                                                                                                                                                                                                                                                                                                                    |
+| empty · filled · submitting                                                                  | the shipped states (reason required, spinner and _Dismissing…_)                                                                                                                                                                                                                                                                                                                                         |
+| success                                                                                      | the dialog closes and a toast reads _Review dismissed_ with _{key} left To fix. Your approval is asked at the same commits._ The list re-reads. The row follows the **shipped held-row rule**: it stays in place with the neutral _Cleared_ chip, its glyph dropped and its text quiet, until the next page change (W6)                                                                                 |
+| counts                                                                                       | the strip's To fix count drops by one and Waiting on you rises by one                                                                                                                                                                                                                                                                                                                                   |
+| Waiting on you                                                                               | the item is listed as the approve-and-merge row with its review line _Review dismissed by {name} — “{reason}”_ (§ 41's line). When it was approved on GitHub, the existing _Approved on GitHub by {logins}_ line shows beside it (W6, second row). A dismissal never approves or merges: a person still presses Approve and merge. What a GitHub approval does in Motir is MOTIR-13001, not this design |
+| failed (`error`)                                                                             | the dialog stays, the reason is kept, a `role="alert"` line reads _The review could not be dismissed. Nothing changed. Try again._                                                                                                                                                                                                                                                                      |
+| commits moved (`stale`) · already dismissed (`already`) · no longer standing (`notStanding`) | the dialog stays with the reason kept and its own sentence, plus _Show the current version_, which closes the dialog and re-reads the list; the row then shows whatever the server now says (a new send-back, the Cleared chip, or nothing)                                                                                                                                                             |
+
+Nothing is approved or merged by a dismissal.
+
+### Keyboard, accessible name, focus
+
+- **Tab order on the row:** the stretched row link, _Findings and checklist_, **Dismiss the review**, the
+  model picker, the hosted button, the command's copy button.
+- **Accessible name:** `Dismiss the review of {key}` (`workbench.toFix.dismissAria`), because every row
+  says the same visible words and the key tells a screen reader which one. The visible label is the shipped one.
+- **Focus.** Cancel, Escape and a refusal's close return focus to that row's Dismiss the review. After a
+  success the row is held in place, so focus returns to its Cleared chip's row link; when the list is
+  re-read without the row, to the next row's link, else the tab panel's heading. The toast is a live
+  region, so the result is announced either way.
+- **390px (W8).** The repairs wrap under the reason as the row already wraps: Dismiss the review, then the
+  door, the command last. Targets stay 32px tall with 8px between them.
+
+### Primitives composed
+
+`WorkbenchTabStrip`, `WorkbenchList` row, `WorkbenchFixLine` (the new control is its only change),
+`SentBackFindingsLink`, `FixHostedButtonRow`, `CommandChip`, `ApprovalsList` with a row carrying `review`,
+and the shipped dismissal dialog's own `Textarea`, `Button` and alert. Colour and shape come from the same
+`--el-*` and shape tokens as those; this delta adds no token. `--el-text-muted` and `--el-text-faint` are
+not used.
+
+### Copy — `en` + `zh`
+
+| key                                  | en                                                             | zh                                                     |
+| ------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------ |
+| `workbench.toFix.dismissAria`        | Dismiss the review of {key}                                    | 驳回 {key} 的审查                                      |
+| `workbench.toFix.dismiss.toastTitle` | Review dismissed                                               | 审查已驳回                                             |
+| `workbench.toFix.dismiss.toastBody`  | {key} left To fix. Your approval is asked at the same commits. | {key} 已离开“待修复”。你将在相同的提交上收到审批请求。 |
+
+**Reused, unchanged, by key:** `approvalGate.reviewPath.dismiss.button`, `.title`, `.body`, `.reasonLabel`,
+`.reasonHint`, `.reasonPlaceholder`, `.confirm`, `.cancel`, `.submitting`, `.error`, `.stale`, `.already`,
+`.notStanding`, `.reread`; `approvalGate.reviewPath.line.dismissed`; `workbench.live.cleared`;
+`workbench.toFix.reason.sentBackByAgent`; `workbench.toFix.hostedButton`.
+
+### Gives and takes
+
+- **Takes** a per-row `canDismissReview` boolean from `homeService.listToFix`.
+- **Takes** the shipped `DismissReviewControl`'s icon fix: its `Undo2` is a child of the `Button`, which
+  stacks the glyph above the label in the static render (the Button's `leftIcon` slot is the
+  inline form `FixHostedControl` uses). The row and the Development control should both use `leftIcon`.
+- **Not decided here:** what a dismissal does (§12.15), the dialog, _Continue without the review_.
+
+Fixture items use `ACME-n` keys, so they link to nothing.
+
+## 43 · DISCARD A FAILED PLANNING SESSION — To resume and the planning overlay — MOTIR-13021
+
+_Kept under its published number: this is a second § 43 (MOTIR-13021), written beside the § 43 above (MOTIR-11236). Cite it by its card key. Text unchanged._
+
+Mock: `workbench--to-resume--discard.mock.html` (a DELTA on §§ 37–38 and on the overlay's failure notice, `design/ai-chat/design-notes.md` § _The overlay waits with you_; edits no existing mock). Built by MOTIR-13020. Every panel is the shipped component's markup with only the parts below added.
+
+### 43.1 What is added
+
+- **Discard on the failed-walk entry** (panels 1–4): the third action after Resume and Open, `Button` ghost, small. **Resume stays the only primary.** The two entries whose plan already waits for a decision (§ 38 forms B and C) get no Discard: their Decline is behind Open.
+- **Discard in the overlay's failure notice** (panels 14, 15): after Resume, ghost; outlined (`secondary`) when there is no Resume, because it is then the only action. The hold sentence names both ways on.
+- **Who sees it:** exactly who may resume (§ 37.2a) — the starter or a project manager. Anyone else sees neither button (panel 16). A manager reaches another member's session from the Plans page, through the same overlay.
+- **While a resume is starting, Discard is disabled**, as Open's neighbours are.
+
+### 43.2 The entry and the notice that cannot be resumed (panels 1, 2, 15)
+
+A session with no failed Motir job has nothing to resume, so **Resume is not drawn** instead of being drawn and always refused. The pill is the neutral **Stopped**, not _Waiting to resume_, and one sentence takes Resume's place:
+
+- written by an agent outside Motir (session origin `mcp`): `noResume.agent`;
+- any other session Motir cannot resume: `noResume.other`.
+
+A plan with no proposals reads **nothing written yet**, not _0 of 0 written_. In the notice the sentence replaces _The plan so far is kept…_.
+
+**This corrects § 37.4 and § 38's _Absent_ bullet:** an MCP-authored plan whose session failed IS in To resume.
+
+### 43.3 The confirmation (panels 5–11)
+
+One `Modal`, `role="alertdialog"`, `size="md"`, the same from both places. Focus lands on **Keep it**; the confirm is `danger`, since it cannot be undone. The body is built from what is true of this plan:
+
+| Line                | Shown when                               |
+| ------------------- | ---------------------------------------- |
+| `body` (with count) | the plan has proposals                   |
+| `bodyEmpty`         | there is no plan, or it has no proposals |
+| `ends`              | no other plan waits in the session       |
+| `backlog`           | another plan waits — replaces `ends`     |
+| `holds`             | the plan or its session holds work items |
+| `kept`              | another plan waits; names it             |
+
+- **Discarding** (8): the confirm spins, both buttons are disabled, and nothing dismisses the dialog.
+- **Failed** (9): the dialog stays with `error`; the confirm reads _Try again_.
+- **Refused** (10, 11): the session was resumed or ended meanwhile. The same dialog changes to _Plan not discarded_ with the reason and Close; closing re-reads the surface behind it.
+
+### 43.4 After a discard (panels 12, 13, 17)
+
+- **The entry leaves at once**, the tab's count drops, and a success toast says so. A list already open elsewhere holds the row with `left.discarded` (the § 26 / § 35 held row) and only Open.
+- **In the overlay** the notice goes, the same toast shows, and the thread ends with the shipped end marker. Its chip reads **Discarded** (neutral), not _Declined_: nobody reviewed this plan. The plan row already records the difference (`decisionReason: 'discarded'`).
+- **When another plan waits, the session does NOT end.** The failure is cleared, the entry leaves To resume, and the other plan waits for its decision where a waiting plan shows today. Ending the session would drop that plan from To resume, because only sessions ended `failed` surface one, and would give back the work items it holds. The shipped decline ends the session whenever the plan is its latest, so this needs its own handling.
+- **When there is no plan at all**, the session itself is ended; there is no plan to decline.
+
+### 43.5 Narrow (panel 18)
+
+At 22rem the shipped entry row overlaps itself. The name cell takes the whole first line and wraps (`basis-full flex-wrap`, back to one line from `md`), and the actions take the next line. The notice's hold sentence wraps under its buttons, as it does today.
+
+### 43.6 Tokens
+
+No new token. Dialog glyph tile `--el-tint-rose` with `--el-danger`; the _held items_ line `--el-surface-soft` with `--el-icon-muted`; the _kept_ line `--el-tint-mint`, `--el-text-strong`, `--el-success`; the error glyph `--el-danger` beside `--el-text`. Row text is `--el-text` / `--el-text-secondary`.
+
+### 43.7 Strings
+
+Under `workbench.planningSession`, unless the key is written in full.
+
+| Key                                              | en                                                                                                                                             | zh                                                                                           |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `stoppedPill`                                    | Stopped                                                                                                                                        | 已停止                                                                                       |
+| `nothingWritten`                                 | nothing written yet                                                                                                                            | 尚未写出内容                                                                                 |
+| `noResume.agent`                                 | An agent outside Motir was writing this plan, so Motir can't resume it. Continue it from that agent, or discard it.                            | 这个计划由 Motir 之外的智能体撰写，因此 Motir 无法继续它。请在该智能体中继续，或放弃此计划。 |
+| `noResume.other`                                 | Motir can't resume this plan. Discard it, then plan the work again.                                                                            | Motir 无法继续这个计划。请放弃它，然后重新规划这项工作。                                     |
+| `left.discarded`                                 | Discarded — this entry is gone.                                                                                                                | 已放弃——此条目将消失。                                                                       |
+| `discard.cta`                                    | Discard                                                                                                                                        | 放弃                                                                                         |
+| `discard.aria`                                   | Discard the failed planning session — {sentence}                                                                                               | 放弃失败的规划会话——{sentence}                                                               |
+| `discard.title`                                  | Discard this plan?                                                                                                                             | 放弃此计划？                                                                                 |
+| `discard.body`                                   | This plan was never finished. If you discard it, {n, plural, one {the # item it proposed is} other {the # items it proposed are}} not created. | 这个计划没有写完。如果放弃，它提出的 {n, plural, other {#}} 个工作项不会被创建。             |
+| `discard.bodyEmpty`                              | This plan stopped before anything was written.                                                                                                 | 这个计划还没写出任何内容就停止了。                                                           |
+| `discard.ends`                                   | The planning session ends, and nothing in your backlog is deleted. This can't be undone.                                                       | 规划会话将结束，你的待办列表中不会删除任何内容。此操作无法撤销。                             |
+| `discard.backlog`                                | Nothing in your backlog is deleted. This can't be undone.                                                                                      | 你的待办列表中不会删除任何内容。此操作无法撤销。                                             |
+| `discard.holds`                                  | Work items held only for this plan go back to the status they had before.                                                                      | 仅为此计划占用的工作项会恢复到之前的状态。                                                   |
+| `discard.kept`                                   | The other plan in this session, “{title}”, is kept. You can still open and decide it.                                                          | 此会话中的另一个计划「{title}」会保留。你仍可以打开它并作出决定。                            |
+| `discard.keep`                                   | Keep it                                                                                                                                        | 保留                                                                                         |
+| `discard.confirm`                                | Discard plan                                                                                                                                   | 放弃计划                                                                                     |
+| `discard.retry`                                  | Try again                                                                                                                                      | 重试                                                                                         |
+| `discard.error`                                  | The plan could not be discarded. Nothing has changed.                                                                                          | 未能放弃此计划。没有任何改变。                                                               |
+| `discard.notDiscardedTitle`                      | Plan not discarded                                                                                                                             | 计划未被放弃                                                                                 |
+| `discard.refused.resumed`                        | This plan is being written again, so it was not discarded. Open it to follow it, or stop it there.                                             | 这个计划正在重新撰写，因此没有被放弃。打开它可以查看进度或将其停止。                         |
+| `discard.refused.ended`                          | This planning session has already ended. There is nothing left to discard.                                                                     | 此规划会话已经结束，没有可放弃的内容了。                                                     |
+| `discard.done`                                   | Plan discarded                                                                                                                                 | 计划已放弃                                                                                   |
+| `discard.doneDetail`                             | Nothing in your backlog was deleted.                                                                                                           | 你的待办列表中没有删除任何内容。                                                             |
+| `planningWorkspace.session.end.discarded`        | Discarded                                                                                                                                      | 已放弃                                                                                       |
+| `planningWorkspace.waiting.holdReason (changed)` | Resume or discard the failed attempt first. Sending is paused while it waits.                                                                  | 请先继续或放弃这次失败的尝试。在它等待期间，发送已暂停。                                     |
+| `planningWorkspace.waiting.holdReasonNoResume`   | Sending is paused until the plan continues or is discarded.                                                                                    | 在计划继续或被放弃之前，发送已暂停。                                                         |
+
+The other locales follow through the normal translation flow.
+
+## 47 · WAITING ON YOU · REVIEWING — a review-to-run row while its review is running (`approvals-row--reviewing.mock.html`, 2026-12-29, MOTIR-13762)
+
+**Design system (step 1).** Read `package.json` (`"@motir/design-system": "workspace:*"`) and `app/globals.css` (`@import '@motir/design-system/theme.css'`): both hold, so this project is **on Motir Design**, version 0.25.0 (`packages/design-system/package.json`). Axes from `app/layout.tsx`: `warm-editorial` · `motir` · `motir`. The mock is rendered with `renderMock` from `@motir/design-system/mock` (`boardWidth: 'full'`), at motir-core `main` @ `8f714561`, from the REAL shipped components and the real `en` and `zh` catalogues plus the six keys in § 47.6: the Workbench strip, `ApprovalsList` with its header, an ordinary `ApprovalRow`, and `ReviewToRunRow` in its waiting state. The Reviewing state is composed from shipped parts (`Pill`, `Loader2`, the `Bot` disc, `ScanSearch`). **No part is missing from the package and no new component is proposed.**
+
+**AMENDS, and edits no mock:**
+
+- **§ 45** and its mock `approvals-row--review-to-run-as-fix.mock.html`. Two statements in § 45.3 no longer hold: _Door 1 pressed: the row leaves the tab and the count drops_, and _there is no reviewing face on it_. Everything else in § 45 stays as it is.
+- **`design/github/design-notes.md` § 34** and **`docs/decisions/approval-gates.md` §12.19**, where a review to run is listed only while no review is in flight. The row is now listed while the review is waiting to be started **or is running**. MOTIR-13763 amends the decision record.
+
+| Panel  | State                                                                                                                                                      |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **V1** | Desktop, EN: the row before the review starts, while it runs, and after it ended with no verdict, each under the strip and beside an ordinary approval row |
+| **V2** | The same, ZH                                                                                                                                               |
+| **V3** | A review running in the reader's own agent, EN and ZH: a named agent, and one that did not give its name and has just started                              |
+| **V4** | 390px, EN: the three states                                                                                                                                |
+| **V5** | 390px, ZH: the three states                                                                                                                                |
+
+**Access path.** Unchanged: the Workbench's first tab, **Waiting on you**. The row keeps its place in the list and the tab's count does not change when a review starts (3 before, 3 while it runs, 3 after no verdict).
+
+### 47.1 THE TAG
+
+`Pill severity="info"` (`--el-tint-sky` with `--el-text-strong`) holding `Loader2` (12px, `aria-hidden`, `animate-spin motion-reduce:animate-none`) and the word **Reviewing** / **审查中**. It takes the DECIDE cell from _Review to run_: the row wears one tag at a time. The word tells the two states apart; the colour and the glyph only support it. `Loader2` is the glyph the overlay's reviewing band already wears, and sky is the tone _Fixing_ wears on To fix, for the same meaning: Motir or an agent is at work and nothing is asked of you.
+
+### 47.2 LINE 1
+
+- **The disc** keeps its `Bot` glyph and turns from `--el-tint-yellow` to `--el-tint-sky`, because yellow means waiting on the reader.
+- **Key, title, empty DETAILS** stay as § 45.1 draws them.
+- **WAITED** stays the time since the review was raised. The list's order does not change when a review starts.
+
+### 47.3 LINE 2 — what is running, since when, and its run
+
+Same container as § 45.2.
+
+- **Left.** The `ScanSearch` glyph stays (`h-3.5 w-3.5 text-(--el-icon-muted)`). The sentence says where the review runs: **_Reviewing in Motir agent._** _Your approval is asked once it passes._ For the reader's own agent it names the agent the run recorded (**_Reviewing in Claude Code._**), or says **_Reviewing in an agent._** when the run recorded none. It is `min-w-0 truncate` in `--el-text`, as the waiting sentence is.
+- **Right, in the place of the start controls.** `relative z-10 ml-auto`, `text-xs text-(--el-text-secondary)`: _Started 4 min. ago · **See the run**_. The time counts in minutes, then hours, then days, and carries the full instant on `title`; under a minute it reads _now_. **See the run** opens that review's run at `/runs?run=<id>`: `font-semibold text-(--el-link) underline hover:text-(--el-link-pressed)`, the link the overlay's reviewing band draws; its accessible name is `reviewingRunName`. It is one press target of its own and never opens the overlay.
+
+### 47.4 THE START CONTROLS ARE GONE
+
+While the review runs the row draws no model picker, no _Review with Motir agent_, no `motir review` command, no credits note and no refusal slot. The started time and the run link are all that stand there. The row has no Stop control, and it does not say who started the review: the overlay says so.
+
+### 47.5 HOW IT STARTS AND ENDS
+
+| What happens                                                             | The row                                                                                                                                         | The count                      |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| _Review with Motir agent_ pressed, not answered yet                      | as shipped: the button's pending state                                                                                                          | unchanged                      |
+| A review run starts, in Motir agent or in an agent that recorded its run | Reviewing, in the same place                                                                                                                    | unchanged                      |
+| The review passes                                                        | leaves; the card's ordinary approval row is asked                                                                                               | unchanged: that row counts one |
+| The review sends the work back                                           | leaves; the card goes to To fix                                                                                                                 | drops by one                   |
+| The review ends with no verdict (failed, stopped, cancelled, timed out)  | reads _Review to run_ again, with every start control the reader had. No extra text: the overlay already says why the last review could not run | unchanged                      |
+| The start is refused                                                     | stays _Review to run_ with the refusal under line 2, as § 45.3                                                                                  | unchanged                      |
+
+- **Pressing the row** opens the same `agent_review` overlay in place in both states. Its content does not change.
+- **The row's accessible name** changes with the state: `toRun.open` takes `reviewingSentence` in place of `sentence`.
+- **`motir review` typed in a terminal, before any run is recorded,** changes nothing: the row stays _Review to run_ until Motir knows of a running review.
+- **At 390px** the order is title, waited and tag, sentence, then the started time and run link right-aligned on their own line. The sentence truncates as the waiting one does.
+- **Reduced motion** stops the spinner; the word carries the state.
+
+### 47.6 THE COPY — `en` and `zh`
+
+New keys under `approvalGate.reviewPath.toRun`:
+
+| key                   | en                                                                        | zh                                                             |
+| --------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `reviewingHosted`     | `<b>Reviewing in Motir agent.</b> Your approval is asked once it passes.` | `<b>正在 Motir 智能体中审查。</b>审查通过后才会请求你的审批。` |
+| `reviewingOwn`        | `<b>Reviewing in {agent}.</b> Your approval is asked once it passes.`     | `<b>正在 {agent} 中审查。</b>审查通过后才会请求你的审批。`     |
+| `reviewingOwnNoAgent` | `<b>Reviewing in an agent.</b> Your approval is asked once it passes.`    | `<b>正在某个智能体中审查。</b>审查通过后才会请求你的审批。`    |
+| `reviewingMeta`       | `Started <when></when> · <run>See the run</run>`                          | `<when></when>开始 · <run>查看运行</run>`                      |
+| `reviewingRunName`    | `See the review run of {key}`                                             | `查看 {key} 的审查运行`                                        |
+| `reviewingSentence`   | `A review of <title>{name}</title> is running`                            | `对<title>{name}</title>的审查正在进行`                        |
+
+**No shipped copy changes.** Reused: the tag's word is `approvalGate.agentReview.state.reviewing` (_Reviewing_ / 审查中); `toRun.tag`, `toRun.reason`, `toRun.creditsNote`, `toRun.open` and `toRun.sentence` as they are. The other nine locales get the six new keys in the change that builds this.
+
+### 47.7 TOKENS — no new token
+
+`--el-tint-sky` + `--el-text-strong` (tag and disc) · `--el-text` (title, sentence) · `--el-text-secondary` (key, waited, started time) · `--el-icon-muted` (line 2 glyph) · `--el-link`, `--el-link-pressed` (run link) · `--el-border` (row rule) · `--el-surface` (hover) · `--focus-ring-color`. Shape comes through the shipped parts: `--radius-badge` and the chip spacing on the `Pill`.
+
+### 47.8 DECISIONS THIS ASSET MAKES
+
+1. **Sky and a spinner for the tag.** Not `Hammer` (it means repair), not `Bot` (the disc has it), not `ScanSearch` (it is the waiting marker).
+2. **The disc changes colour with the tag**, so a row that asks nothing of the reader does not keep the yellow that means it does.
+3. **WAITED does not restart**, so the row keeps its place. The review's own start time is on line 2.
+4. **The run link reads _See the run_**, not the run's own label, which contains the start time already shown beside it.
+5. **No verdict puts the row back exactly as it was**, with no note about the failed attempt. The overlay carries that.
+
+### 47.9 GIVES / TAKES
+
+| key         | GIVES / TAKES                                                                                                                                                                                                                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| MOTIR-13762 | **GIVES** this design: § 47.1–47.7 and `approvals-row--reviewing.mock.html`                                                                                                                                                                                                                                                                                        |
+| MOTIR-13763 | **TAKES** it. The row's data must carry the running review's run id, where it runs, when it started and the agent's name (the facts `ReviewRunFactsDTO` in `lib/dto/reviewState.ts` already holds), or none when no review runs. The Workbench must refresh when a review starts and when it ends, although neither changes the count. The run link follows § 47.3 |
+| MOTIR-12031 | **AMENDED** (§ 45.3). Its mock stays as a record                                                                                                                                                                                                                                                                                                                   |
+
+**Out of scope:** every other approval row, the To fix row, the overlay's content, the board, list and item page markers, and any code.
+
+Fixture items use `ACME-n` keys, so they link to nothing.
