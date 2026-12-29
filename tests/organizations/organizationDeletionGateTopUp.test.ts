@@ -375,6 +375,7 @@ describe('the route’s own arms', () => {
 
 describe('the sweep’s and the purge’s defensive arms', () => {
   const quietDeps = () => ({
+    tearDownHosting: vi.fn(async () => ({})),
     offboardGit: vi.fn(async () => ({})),
     deleteWorkspace: vi.fn(
       (input: Parameters<typeof workspacesService.deleteWorkspaceForOrganizationErasure>[0]) =>

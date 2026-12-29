@@ -68,6 +68,7 @@ async function makeTombstone(erasedAt: Date) {
     },
   });
   const summary = await organizationErasureSweepService.runDue(new Date(), {
+    tearDownHosting: async () => ({}),
     offboardGit: async () => ({}),
     offboardAi: async () => ({ erased: true }),
     offboardGateway: async () => ({}),

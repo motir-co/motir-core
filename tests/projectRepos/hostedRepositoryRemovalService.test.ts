@@ -362,7 +362,9 @@ describe('remove — the delete sequence (§19.6)', () => {
     await hostedRepositoryRemovalService.remove(row.id, fx.ctx);
 
     // previews: credential withdrawn, then torn down — the takeover's two calls.
-    expect(previewEnablementService.disable).toHaveBeenCalledWith(row.id);
+    expect(previewEnablementService.disable).toHaveBeenCalledWith(row.id, {
+      keepPushNamespace: true,
+    });
     expect(previewLifecycleService.teardownRepository).toHaveBeenCalledWith(row.id, {
       pushNamespace: null,
     });

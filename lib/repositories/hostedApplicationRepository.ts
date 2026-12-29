@@ -429,6 +429,29 @@ export const hostedApplicationRepository = {
     return row ? toTeardown(row) : null;
   },
 
+  /** The same teardown read for every application of a workspace, oldest first —
+   *  what deleting the workspace must tear down (MOTIR-13739). */
+  async listTeardownsByWorkspace(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<HostedApplicationTeardown[]> {
+    const rows = await tx.hostedApplication.findMany({
+      where: { workspaceId },
+      select: TEARDOWN_SELECT,
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map(toTeardown);
+  },
+
+  /** Lock every application of a workspace until `tx` ends, in id order, so no
+   *  release or enablement can write one while its workspace is deleted. */
+  async lockByWorkspace(workspaceId: string, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.$queryRaw`
+      SELECT "id" FROM "hosted_application"
+      WHERE "workspace_id" = ${workspaceId} ORDER BY "id" FOR UPDATE
+    `;
+  },
+
   /**
    * Forget the application's production database once the provider has deleted
    * it (MOTIR-12135): the database project id and the encrypted URL, so a

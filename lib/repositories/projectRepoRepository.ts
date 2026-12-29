@@ -13,6 +13,7 @@ import {
 import { dbRead } from '@/lib/db';
 import type { ProjectRepoWithRealized } from '@/lib/mappers/projectRepoMappers';
 import { HANDOVER_APPLICATION_STATES } from '@/lib/hosting/vocabulary';
+import { LIVE_PREVIEW_STATES } from '@/lib/preview/states';
 import { TRANSFERRED_TAKEOVER_STATES } from '@/lib/projectRepos/takeover';
 import {
   ESTABLISHED_PROJECT_REPO_STATES,
@@ -1674,6 +1675,42 @@ export const projectRepoRepository = {
    *  what the takeover saga holds. */
   async findPreviewLifecycleSubjectInTx(id: string, tx: Prisma.TransactionClient) {
     return tx.projectRepo.findUnique({ where: { id }, select: PREVIEW_LIFECYCLE_SUBJECT_SELECT });
+  },
+
+  /**
+   * The workspace's rows with something of a preview left at a provider: a push
+   * namespace or an enablement on record, a live preview, or a closed one whose
+   * teardown did not finish (MOTIR-13739). What a workspace delete tears down
+   * first, and what must read empty before the workspace's row goes. Only previews
+   * of THIS workspace count: a repository linked by two workspaces has them once.
+   */
+  async listHoldingPreviewsByWorkspace(workspaceId: string, tx: Prisma.TransactionClient) {
+    return tx.projectRepo.findMany({
+      where: {
+        workspaceId,
+        hostingTarget: { not: null },
+        OR: [
+          { previewPushNamespace: { not: null } },
+          { previewEnabledAt: { not: null } },
+          {
+            githubRepo: {
+              previewDeployments: {
+                some: {
+                  workspaceId,
+                  OR: [
+                    { state: { in: [...LIVE_PREVIEW_STATES] } },
+                    { flyAppName: { not: null } },
+                    { neonBranchId: { not: null } },
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      },
+      select: PREVIEW_LIFECYCLE_SUBJECT_SELECT,
+      orderBy: { createdAt: 'asc' },
+    });
   },
 
   /**
