@@ -6915,6 +6915,10 @@ is §12.18.
   second, so the history shows every verdict at every version. The answer to
   the caller names the reason (`late` or `second`). §12.5's rule for the hosted
   route is unchanged; this is the same rule for the user-token door.
+- **A LATE answer names the card's CURRENT version and how the submitted one
+  differs** (MOTIR-13713) — another head, a pull request listed or left out — so
+  it never blames a push when only the listed set differs. It names no version
+  when the set moved under the decide itself, because none was read there.
 
 #### 12.14 A SEND-BACK, gate ON or OFF — To fix, never an approval row — DECIDED BY THE REQUESTER (Yue, 2026-11-04, D8)
 

@@ -7,6 +7,8 @@
 // it is the shared `DISPATCH_RUN_TOKEN_OUT_OF_SCOPE`, raised by `runTokenScopeService`
 // exactly as for every other run-token route.
 
+import { describeVersionDifference } from './versionDifference';
+
 /**
  * 403 — the caller is not a REVIEW run's own credential. Both review routes answer only
  * the token of a `command: review` run (`hosted-agent-run.md` §3's pointer): a person's
@@ -231,17 +233,24 @@ export class ReviewNotYetAskedError extends Error {
 /**
  * 409 — a LATE verdict (§12.13): it names a version that is not the card's current
  * delivery-set version. It was STORED as `late` and decided nothing.
+ *
+ * The MESSAGE carries the current version and how the submitted one differs from it (Bug
+ * MOTIR-13713), so every door that renders it — the MCP tool, v1's `error`, the CLI — tells
+ * the agent the version to use, and none blames a push for a set that was merely listed
+ * differently.
  */
 export class ReviewVerdictLateError extends Error {
   readonly code = 'REVIEW_VERDICT_LATE';
   constructor(
     readonly subjectVersion: string,
-    /** The card's current version, when the door read it; null when the set moved under
-     *  the decide itself. */
+    /** The card's current version, when the door read it; null when the set moved, or the
+     *  review was withdrawn, under the decide itself. */
     readonly currentVersion: string | null,
   ) {
     super(
-      'This verdict is about a version the card no longer has: a push moved it. It was recorded as late and decided nothing. Review the current version.',
+      currentVersion === null
+        ? 'The card’s pull requests changed, or its review was withdrawn, while this verdict was being decided. It was recorded as late and decided nothing. Read the card again and review its current version.'
+        : `This verdict is not about the card’s current version: the version it names ${describeVersionDifference(subjectVersion, currentVersion)}. It was recorded as late and decided nothing. The card’s current version is ${currentVersion} — review that version and submit the verdict naming it exactly.`,
     );
     this.name = 'ReviewVerdictLateError';
   }
