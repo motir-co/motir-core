@@ -115,7 +115,7 @@ const mirror = (connectionId: string, org: Org, workspaceId: string, repoId: str
     },
   });
 
-const use = (place: Place, repo: { id: string; name: string }) =>
+const linkToProject = (place: Place, repo: { id: string; name: string }) =>
   linkProjectRepo({ ...place, githubRepoId: repo.id, name: repo.name });
 
 const remove = (org: Org, place: Place) =>
