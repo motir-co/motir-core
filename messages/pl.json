@@ -20269,6 +20269,44 @@
       },
       "listLabel": "Historia zmian",
       "credits": "{count} kredytów"
+    },
+    "activity": {
+      "label": "Aktywność budowy",
+      "now": "Teraz",
+      "stage": {
+        "reading_idea": "Odczytywanie Twojego pomysłu.",
+        "designing_domain": "Ustalanie, czego potrzebuje Twoja aplikacja: jej elementów, ekranów i działań.",
+        "writing_schema": "Tworzenie struktury, w której będą przechowywane Twoje dane.",
+        "writing_screens": "Tworzenie ekranów, z których będziesz korzystać.",
+        "finishing": "Kończenie pracy i zapisywanie aplikacji.",
+        "change_entities_schema": "Aktualizowanie struktury, w której są przechowywane Twoje dane.",
+        "change_screens": "Aktualizowanie ekranów, z których będziesz korzystać.",
+        "change_domain_logic": "Aktualizowanie tego, co robi Twoja aplikacja: jej akcji i akcji wspieranych przez AI."
+      }
+    },
+    "stop": {
+      "label": "Zatrzymaj budowę",
+      "confirmTitle": "Zatrzymać tę budowę?",
+      "confirmBody": "Budowa zatrzyma się po zakończeniu bieżącego etapu. Ukończone etapy i ich koszt zostaną zachowane.",
+      "confirmAction": "Zatrzymaj budowę",
+      "cancel": "Anuluj",
+      "actionFailed": "Nie udało się zatrzymać. Budowa nadal trwa.",
+      "retry": "Spróbuj ponownie",
+      "stoppedHeading": "Ta budowa została zatrzymana",
+      "stoppedFinished": "Ukończone etapy: {stages}.",
+      "stoppedFinishedNone": "Żaden etap nie został jeszcze ukończony.",
+      "stoppedCost": "Dotychczas wykorzystane kredyty: {credits}.",
+      "stoppedCostUnknown": "Dotychczas wykorzystane kredyty: brak danych.",
+      "stoppedBy": "Zatrzymano przez: {name}."
+    },
+    "checkIn": {
+      "title": "Budowa wykorzystała 80% budżetu",
+      "body": "Budowa wstrzymuje się po zakończeniu bieżącego etapu i podczas oczekiwania niczego nie zużywa. „Buduj dalej” wznawia pracę od miejsca wstrzymania; „Dokończ” pomija pozostałe etapy i kończy to, co już istnieje.",
+      "keepBuilding": "Buduj dalej",
+      "finishUp": "Dokończ",
+      "pausedStatus": "Wstrzymano, oczekiwanie na Twoją odpowiedź.",
+      "actionFailed": "Nie udało się wysłać odpowiedzi. Budowa jest nadal wstrzymana.",
+      "retry": "Spróbuj ponownie"
     }
   },
   "expiredApp": {

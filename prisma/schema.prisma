@@ -488,16 +488,17 @@ model User {
   hostingTenantHandoversStarted    HostingTenantAccount[]              @relation("HostingTenantHandoverStartedBy")
 
   /// Agent review verdicts this user submitted (MOTIR-10333).
-  reviewVerdictRecords ReviewVerdictRecord[]
-  reviewDismissals     ReviewDismissal[]
+  reviewVerdictRecords  ReviewVerdictRecord[]
+  reviewDismissals      ReviewDismissal[]
+  onboardingChoices     OnboardingChoice[]
+  buildRecords          BuildRecord[]
+  directDeploys         DirectDeploy[]
+  directChanges         DirectChange[]
+  stoppedGenerationJobs GenerationJob[]       @relation("GenerationJobStopRequester")
+  directChangeTurns     DirectChangeTurn[]
 
   @@index([lastActiveProjectId])
   @@map("user")
-  onboardingChoices OnboardingChoice[]
-  buildRecords      BuildRecord[]
-  directDeploys     DirectDeploy[]
-  directChanges     DirectChange[]
-  directChangeTurns DirectChangeTurn[]
 }
 
 /// Degrees of platform-staff access (ADR: `docs/decisions/platform-staff-auth.md`,
@@ -2027,16 +2028,16 @@ model Workspace {
   reviewVerdictRecords ReviewVerdictRecord[]
   reviewDismissals     ReviewDismissal[]
   reviewBotPosts       ReviewBotPost[]
+  onboardingChoices    OnboardingChoice[]
+  buildRecords         BuildRecord[]
+  directDeploys        DirectDeploy[]
+  directChanges        DirectChange[]
+  directRunCredits     DirectRunCredit[]
+  directChangeThreads  DirectChangeThread[]
+  directChangeTurns    DirectChangeTurn[]
 
   @@index([organizationId])
   @@map("workspace")
-  onboardingChoices OnboardingChoice[]
-  buildRecords      BuildRecord[]
-  directDeploys     DirectDeploy[]
-  directChanges     DirectChange[]
-  directRunCredits  DirectRunCredit[]
-  directChangeThreads DirectChangeThread[]
-  directChangeTurns DirectChangeTurn[]
 }
 
 /// A Project groups work items inside a workspace (Story 1.3). The
@@ -2600,6 +2601,8 @@ model Project {
   reviewVerdictRecords ReviewVerdictRecord[]
   reviewDismissals     ReviewDismissal[]
   reviewBotPosts       ReviewBotPost[]
+  onboardingChoices    OnboardingChoice[]
+  buildRecords         BuildRecord[]
 
   @@unique([workspaceId, slug])
   @@unique([workspaceId, identifier])
@@ -2618,8 +2621,6 @@ model Project {
   // by that migration — Prisma doesn't model extensions here).
   @@index([name(ops: raw("gin_trgm_ops")), publicOverviewMd(ops: raw("gin_trgm_ops"))], type: Gin, map: "project_name_public_overview_md_idx")
   @@map("project")
-  onboardingChoices OnboardingChoice[]
-  buildRecords      BuildRecord[]
 }
 
 /// Join table — a user belongs to one-or-more workspaces. Cascades on both
@@ -11545,18 +11546,6 @@ model ProjectRepo {
   environmentConfigChanges EnvironmentConfigChange[]
   hostedApplication        HostedApplication?
   generationManifest       GenerationManifest?
-
-  /// The first uniqueness guarantee: at most one row per `(project, name)`, so two
-  /// rows can never race for one repo name. Enforced in the DATABASE — the service
-  /// additionally rejects a CASE-VARIANT collision (git-host names are
-  /// case-insensitive), for which this exact-match index is the backstop.
-  @@unique([projectId, name])
-  /// The uniqueness that REPLACES `githubRepoId @unique` (MOTIR-4648): one
-  /// repository appears at most once in ONE project's set. It keeps a real
-  /// database-level guard rather than moving the check into application code — the
-  /// same 409 the product already returns, asked at the grain the product now has.
-  /// Many NULLs are allowed, as before: an unrealized row claims nothing.
-  @@unique([projectId, githubRepoId])
   /// Serves every read of this table, not just an explicit `where workspaceId`:
   /// RLS policy `project_repository_active_workspace` predicates all of them on
   /// `workspace_id = current_setting('app.workspace_id')`.
@@ -11573,11 +11562,22 @@ model ProjectRepo {
   /// `project_repository_ci_actions_pending_idx` (`workspace_id, state`) and
   /// `project_repository_takeover_in_flight_idx` (`workspace_id,
   /// takeover_state`) both do.
-  buildRecords BuildRecord[]
-  directDeploys DirectDeploy[]
-  directChanges DirectChange[]
-  directChangeThread DirectChangeThread?
+  buildRecords             BuildRecord[]
+  directDeploys            DirectDeploy[]
+  directChanges            DirectChange[]
+  directChangeThread       DirectChangeThread?
 
+  /// The first uniqueness guarantee: at most one row per `(project, name)`, so two
+  /// rows can never race for one repo name. Enforced in the DATABASE — the service
+  /// additionally rejects a CASE-VARIANT collision (git-host names are
+  /// case-insensitive), for which this exact-match index is the backstop.
+  @@unique([projectId, name])
+  /// The uniqueness that REPLACES `githubRepoId @unique` (MOTIR-4648): one
+  /// repository appears at most once in ONE project's set. It keeps a real
+  /// database-level guard rather than moving the check into application code — the
+  /// same 409 the product already returns, asked at the grain the product now has.
+  /// Many NULLs are allowed, as before: an unrealized row claims nothing.
+  @@unique([projectId, githubRepoId])
   @@index([workspaceId])
   @@index([projectId])
   @@map("project_repository")
@@ -13166,28 +13166,28 @@ enum FleetQuotaRequestStatus {
 /// `fleet_quota_request_one_open` in the migration): AWS itself refuses a second
 /// pending request for the same quota. Holds no credential.
 model FleetQuotaRequest {
-  id           String                  @id @default(cuid())
-  shardId      String                  @map("shard_id")
+  id            String                  @id @default(cuid())
+  shardId       String                  @map("shard_id")
   /// The account's kind, copied at creation so a kind's requests list without a
   /// join (held to the four by a CHECK).
-  fleetKind    String                  @map("fleet_kind")
+  fleetKind     String                  @map("fleet_kind")
   /// The Service Quotas code — `L-1216C47A` (Running On-Demand Standard vCPUs) or
   /// `L-34B43A08` (All Standard Spot Instance Requests, MOTIR-12896).
-  quotaCode    String                  @map("quota_code")
-  desiredValue Int                     @map("desired_value")
+  quotaCode     String                  @map("quota_code")
+  desiredValue  Int                     @map("desired_value")
   /// The id AWS answered `RequestServiceQuotaIncrease` with.
-  awsRequestId String                  @map("aws_request_id")
-  status       FleetQuotaRequestStatus @default(pending)
+  awsRequestId  String                  @map("aws_request_id")
+  status        FleetQuotaRequestStatus @default(pending)
   /// What AWS granted, once it says (null until then).
-  grantedValue Int?                    @map("granted_value")
+  grantedValue  Int?                    @map("granted_value")
   /// The account's granted quota of this code when the raise was filed (MOTIR-12967):
   /// the "old value" of the raise, and what a close with no increase is measured
   /// against. Null on a raise filed before it was stored.
-  requestedFrom Int?                   @map("requested_from")
+  requestedFrom Int?                    @map("requested_from")
   /// The account's applied quota of this code, read live when the raise closed
   /// (MOTIR-12967). At or below `requestedFrom` means AWS closed it with no
   /// increase. Null while open, and on a raise closed before it was stored.
-  appliedValue  Int?                   @map("applied_value")
+  appliedValue  Int?                    @map("applied_value")
 
   createdAt  DateTime  @default(now()) @map("created_at")
   /// When Service Quotas was last read for this request.
@@ -13711,19 +13711,19 @@ enum HostedApplicationNoticeKind {
 /// RLS: `github_branch_approval_rule_active_workspace` (FOR ALL); system code writes
 /// it under `withWorkspaceServiceContext`, taking the id from the repository row.
 model GithubBranchApprovalRule {
-  id            String                        @id @default(cuid())
-  workspaceId   String                        @map("workspace_id")
-  repoId        String                        @map("repo_id")
+  id            String                    @id @default(cuid())
+  workspaceId   String                    @map("workspace_id")
+  repoId        String                    @map("repo_id")
   /// The branch name as the pull request's `base_ref` spells it.
   branch        String
   state         GithubBranchApprovalState
   /// The required number when `state` is `required`; null for `none` and `unreadable`.
-  requiredCount Int?                          @map("required_count")
+  requiredCount Int?                      @map("required_count")
   /// When a read last ANSWERED (conclusively or by a definite refusal).
-  readAt        DateTime                      @map("read_at")
+  readAt        DateTime                  @map("read_at")
   /// When Motir last TRIED, answered or not — what staleness is measured from, so a
   /// host that keeps failing is not asked on every page read.
-  attemptedAt   DateTime                      @map("attempted_at")
+  attemptedAt   DateTime                  @map("attempted_at")
 
   workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   repo      GithubRepo @relation(fields: [repoId], references: [id], onDelete: Cascade)
@@ -17910,43 +17910,56 @@ model GenerationManifest {
 /// RLS: `generation_job_active_workspace` (FOR ALL); every write runs under
 /// `withWorkspaceServiceContext` with the workspace id read from the row.
 model GenerationJob {
-  id                        String                     @id @default(cuid())
-  workspaceId               String                     @map("workspace_id")
-  projectId                 String                     @map("project_id")
-  projectRepositoryId       String                     @map("project_repository_id")
-  hostingUseCase            HostingUseCase             @map("hosting_use_case")
+  id                        String                      @id @default(cuid())
+  workspaceId               String                      @map("workspace_id")
+  projectId                 String                      @map("project_id")
+  projectRepositoryId       String                      @map("project_repository_id")
+  hostingUseCase            HostingUseCase              @map("hosting_use_case")
   /// A first build or a change to an app that is already built (MOTIR-13574).
   /// Every job written before the column existed is a first build.
-  mode                      GenerationJobMode          @default(first_build)
-  status                    GenerationJobStatus        @default(queued)
+  mode                      GenerationJobMode           @default(first_build)
+  status                    GenerationJobStatus         @default(queued)
   /// One plain-language line: why it failed or stopped.
   reason                    String?
-  refusedPaths              String[]                   @default([]) @map("refused_paths")
+  refusedPaths              String[]                    @default([]) @map("refused_paths")
   /// Reported by the container and stored when the result report is accepted.
   entities                  Json?
   screens                   Json?
-  commitSha                 String?                    @map("commit_sha")
-  hasMultipleDestinations   Boolean?                   @map("has_multiple_destinations")
+  commitSha                 String?                     @map("commit_sha")
+  hasMultipleDestinations   Boolean?                    @map("has_multiple_destinations")
   /// The container reported the gateway's exhausted-budget refusal.
-  noCredit                  Boolean                    @default(false) @map("no_credit")
+  noCredit                  Boolean                     @default(false) @map("no_credit")
   /// The default-branch head read BEFORE the container booted, and what the
   /// repository was found to be at the end (`unchanged` when the head matches,
   /// `moved` with its head sha, `unverified` when it could not be read).
-  baseCommitSha             String?                    @map("base_commit_sha")
-  repositoryState           GenerationRepositoryState? @map("repository_state")
-  repositoryHeadSha         String?                    @map("repository_head_sha")
-  reportTokenHash           String                     @map("report_token_hash")
-  writeCredentialCiphertext String?                    @map("write_credential_ciphertext")
-  startedAt                 DateTime?                  @map("started_at")
-  endedAt                   DateTime?                  @map("ended_at")
-  createdAt                 DateTime                   @default(now()) @map("created_at")
+  baseCommitSha             String?                     @map("base_commit_sha")
+  repositoryState           GenerationRepositoryState?  @map("repository_state")
+  repositoryHeadSha         String?                     @map("repository_head_sha")
+  reportTokenHash           String                      @map("report_token_hash")
+  writeCredentialCiphertext String?                     @map("write_credential_ciphertext")
+  /// The person who asked to stop the job, and when (Story MOTIR-13273 · MOTIR-13746). Both
+  /// null for a job nobody asked to stop; the name is read from the user, never copied here.
+  stopRequestedByUserId     String?                     @map("stop_requested_by_user_id")
+  stopRequestedAt           DateTime?                   @map("stop_requested_at")
+  /// When the run paused at a stage boundary for the budget check-in, and the answer that
+  /// settled it. The answer is null while the pause waits, and for a job that never paused.
+  pausedAt                  DateTime?                   @map("paused_at")
+  checkInAnswer             GenerationJobCheckInAnswer? @map("check_in_answer")
+  /// What the finished stages produced and the next stage reads. A run booted after a pause
+  /// is given it back, so no finished stage is repeated.
+  resumeSnapshot            Json?                       @map("resume_snapshot")
+  startedAt                 DateTime?                   @map("started_at")
+  endedAt                   DateTime?                   @map("ended_at")
+  createdAt                 DateTime                    @default(now()) @map("created_at")
 
-  workspace    Workspace     @relation("GenerationJobWorkspace", fields: [workspaceId], references: [id], onDelete: Cascade)
-  buildRecords BuildRecord[]
-  directChange DirectChange?
+  stopRequestedBy User?         @relation("GenerationJobStopRequester", fields: [stopRequestedByUserId], references: [id], onDelete: SetNull)
+  workspace       Workspace     @relation("GenerationJobWorkspace", fields: [workspaceId], references: [id], onDelete: Cascade)
+  buildRecords    BuildRecord[]
+  directChange    DirectChange?
 
   @@index([workspaceId])
   @@index([projectRepositoryId])
+  @@index([stopRequestedByUserId])
   @@map("generation_job")
 }
 
@@ -17960,14 +17973,27 @@ enum GenerationJobMode {
   @@map("generation_job_mode")
 }
 
+/// `stopped` is a person's stop: an end, and neither a failure nor a success. It stands
+/// beside `stopped_for_no_credit`, which is the gateway's exhausted budget. `paused` is not
+/// an end: the job waits at the budget check-in for an answer.
 enum GenerationJobStatus {
   queued
   running
   succeeded
   failed
   stopped_for_no_credit
+  stopped
+  paused
 
   @@map("generation_job_status")
+}
+
+/// The two answers a budget check-in can be given (Story MOTIR-13273 · MOTIR-13746).
+enum GenerationJobCheckInAnswer {
+  keep_building
+  finish_up
+
+  @@map("generation_job_check_in_answer")
 }
 
 enum GenerationRepositoryState {
@@ -18071,11 +18097,11 @@ model BuildRecord {
   /// The builder's standing could not be read at launch, so the free limits were applied.
   standingUnreadable Boolean            @default(false) @map("standing_unreadable")
 
-  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project       Project?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  repository    ProjectRepo?   @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
-  generationJob GenerationJob? @relation(fields: [generationJobId], references: [id], onDelete: SetNull)
+  workspace     Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project       Project?          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  repository    ProjectRepo?      @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  generationJob GenerationJob?    @relation(fields: [generationJobId], references: [id], onDelete: SetNull)
   directDeploys DirectDeploy[]
   runCredits    DirectRunCredit[]
 
@@ -18234,22 +18260,25 @@ enum DirectRunCreditSegment {
   @@map("direct_run_credit_segment")
 }
 
-/// How a run ended. `queued` and `running` are job states, never outcomes.
+/// How a run ended. `queued`, `running` and `paused` are job states, never outcomes.
 enum DirectRunCreditOutcome {
   succeeded
   failed
   stopped_for_no_credit
+  stopped
 
   @@map("direct_run_credit_outcome")
 }
 
 /// How a change request ended, one value per label the Change history shows: `live`
-/// (its job succeeded with a commit), `failed`, `refused` and `stopped_for_no_credit`.
+/// (its job succeeded with a commit), `failed`, `refused`, `stopped_for_no_credit` and
+/// `stopped` (a person stopped it).
 enum DirectChangeOutcome {
   live
   failed
   refused
   stopped_for_no_credit
+  stopped
 
   @@map("direct_change_outcome")
 }

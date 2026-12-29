@@ -1,4 +1,4 @@
-// Acceptance E2E: a person changes an app that was built directly by talking to Motir, and
+// Regression E2E: a person changes an app that was built directly by talking to Motir, and
 // reads every build and change of it on its own page (Story MOTIR-9816 · Subtask MOTIR-13589).
 //
 // THE RECORDED WALK (the one test that declares the story): the conversation in its empty
@@ -24,7 +24,7 @@
 // response armed before the action that makes it, or a rendered role.
 import type { Page } from '@playwright/test';
 import { createTranslator } from 'next-intl';
-import { test, expect } from './_helpers/acceptance-video';
+import { test, expect } from './_helpers/promoted-regression';
 import { adminDb, db, resetDatabase } from './_helpers/db-reset';
 import { SHELL_PASSWORD, signIn, signUpToOnboarding } from './_helpers/shell-session';
 import { setReaderLanguage } from './_helpers/reader-language';
@@ -386,7 +386,8 @@ type Mark = keyof Copy['apps']['progress']['marker'];
 
 /** The four stages in order: those before `at` done, `at` marked, the rest waiting. */
 async function expectRunRows(page: Page, copy: Copy, at: ChangeRunStage | null, mark: Mark) {
-  const rows = runStatus(page, copy).getByRole('listitem');
+  // The rows carry their stage; the activity list under them draws items of its own.
+  const rows = runStatus(page, copy).locator('li[data-stage]');
   await expect(rows).toHaveCount(CHANGE_RUN_STAGES.length);
   const reached = at === null ? -1 : CHANGE_RUN_STAGES.indexOf(at);
   for (const [i, stage] of CHANGE_RUN_STAGES.entries()) {
@@ -715,7 +716,7 @@ async function walk(page: Page, locale: Locale, { chapter, beat }: Pace) {
     ).toBe(1);
     await expectRun(page, copy, 'live', change.run.live);
     await expectRunRows(page, copy, 'deploy', 'done');
-    await expect(runStatus(page, copy)).toContainText(change.run.liveBodyNoCredits);
+    await expect(runStatus(page, copy)).toContainText(words('change.run.liveBody', { credits: 0 }));
     await expect(runStatus(page, copy).getByRole('button')).toHaveCount(0);
     await expect(
       runStatus(page, copy).getByRole('link', { name: progress.openApp }),
@@ -904,7 +905,7 @@ for (const locale of LOCALES) {
       await expectRun(page, copy, 'stopped_for_no_credit', stopped.noCredit);
       const stage = change.stage.change_entities_schema;
       await expect(runStatus(page, copy)).toContainText(
-        words('change.run.stoppedBodyNoCredits', { stage }),
+        words('change.run.stoppedBody', { stage, credits: 0 }),
       );
       await expectRunRows(page, copy, 'change_entities_schema', 'stopped');
       await expect(runStatus(page, copy).getByRole('link')).toHaveText([change.run.topUp]);

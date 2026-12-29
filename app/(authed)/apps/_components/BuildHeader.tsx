@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -45,6 +45,8 @@ export function BuildHeader({
   stage,
   idea,
   appHref,
+  action = null,
+  actionAlert = null,
   headingRef,
 }: {
   phase: HeadedPhase | null;
@@ -53,6 +55,10 @@ export function BuildHeader({
   idea: string | null;
   /** The running app's page; null while no version of it runs. */
   appHref: string | null;
+  /** What a person can do to the running build, at the trailing edge. */
+  action?: ReactNode;
+  /** Said under it when that did not go through. */
+  actionAlert?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
   const t = useTranslations('apps.deploy');
@@ -61,7 +67,7 @@ export function BuildHeader({
   return (
     <>
       <p className="text-xs text-(--el-text-secondary)">{t('trail')}</p>
-      {phase || appHref ? (
+      {phase || appHref || action ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {phase ? (
             <div role="status" className="min-w-0">
@@ -74,8 +80,9 @@ export function BuildHeader({
               </h1>
             </div>
           ) : null}
-          <span className="flex items-center gap-2">
+          <span className={`flex items-center gap-2 ${phase ? '' : 'ml-auto'}`}>
             {phase ? <PhasePill phase={phase} /> : null}
+            {action}
             {appHref ? (
               <Link href={appHref} className={buttonVariants({ size: 'sm' })}>
                 {tp('openApp')}
@@ -85,6 +92,7 @@ export function BuildHeader({
           </span>
         </div>
       ) : null}
+      {actionAlert}
       {idea ? (
         <p className="text-sm break-words text-(--el-text-secondary)">{t('idea', { idea })}</p>
       ) : null}

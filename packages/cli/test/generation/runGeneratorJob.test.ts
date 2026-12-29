@@ -53,7 +53,7 @@ function harness(
     postStage: vi.fn(async (stage) => {
       calls.push(`stage:${stage}`);
       posted.push({ kind: 'stage', stage });
-      return answer(answers.stage ?? true);
+      return { ...answer(answers.stage ?? true), control: 'continue' as const, snapshot: null };
     }),
     postRefusedPaths: vi.fn(async (paths) => {
       calls.push('refused');

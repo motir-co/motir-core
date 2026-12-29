@@ -18,6 +18,9 @@ export type ChangeRunView =
   | 'live'
   | 'failed'
   | 'stopped_for_no_credit'
+  | 'stopped'
+  /** Waiting on the 80% check-in. Not an end: a person's answer moves it on. */
+  | 'paused'
   | 'unreadable';
 
 export interface ChangeRunRow {
@@ -43,6 +46,7 @@ const MOVING: Partial<Record<ChangeRunView, StageMark>> = {
   stalled: 'inProgress',
   failed: 'failed',
   stopped_for_no_credit: 'stopped',
+  stopped: 'stopped',
 };
 
 /** The rendered state, before the rows. Null is a reading that cannot be placed. */
@@ -56,7 +60,9 @@ function viewOf(reading: ChangeRunReadingDto): ChangeRunView | null {
     case 'failed':
       return 'failed';
     case 'stopped_for_no_credit':
-      return 'stopped_for_no_credit';
+    case 'stopped':
+    case 'paused':
+      return reading.status;
     case 'succeeded':
       // No deploy record yet: the change is on its way online.
       if (reading.deploy === null) return stalled ? 'stalled' : 'running';
@@ -82,11 +88,13 @@ export function changeRunPhaseOf(reading: ChangeRunReadingDto | null): ChangeRun
 
   const jobDone = reading.status === 'succeeded';
   const deployFailed = jobDone && state === 'failed';
-  const ended = state === 'failed' || state === 'stopped_for_no_credit';
+  const ended = state === 'failed' || state === 'stopped_for_no_credit' || state === 'stopped';
   // Once the job has succeeded the run is at the deploy, whatever stage it reported last.
   // A run that ended before it reported any stage ended at the first one.
   const reported: ChangeRunStage | null = jobDone ? CHANGE_RUN_DEPLOY_STAGE : reading.currentStage;
-  const at = reported ?? (ended ? CHANGE_STAGES[0] : null);
+  // A paused run has not begun the stage it reported last, so it is at none.
+  const paused = state === 'paused';
+  const at = paused ? null : (reported ?? (ended ? CHANGE_STAGES[0] : null));
   const reached = new Set<ChangeRunStage>(reading.events.map((event) => event.stage));
 
   const rows = CHANGE_RUN_STAGES.map((stage): ChangeRunRow => {
@@ -99,7 +107,8 @@ export function changeRunPhaseOf(reading: ChangeRunReadingDto | null): ChangeRun
     // A job that succeeded finished every stage, one it never reported included.
     if (jobDone) return { stage, mark: 'done', current: false };
     if (current) return { stage, mark: MOVING[state] ?? 'waiting', current };
-    return { stage, mark: reached.has(stage) ? 'done' : 'waiting', current: false };
+    const done = reached.has(stage) && !(paused && stage === reported);
+    return { stage, mark: done ? 'done' : 'waiting', current: false };
   });
 
   return { state, rows, failingStage: ended ? at : null };
@@ -107,5 +116,10 @@ export function changeRunPhaseOf(reading: ChangeRunReadingDto | null): ChangeRun
 
 /** The run has ended: nothing it reports can change. `stalled` is not an end. */
 export function isSettledChangeRun(state: ChangeRunView): boolean {
-  return state === 'live' || state === 'failed' || state === 'stopped_for_no_credit';
+  return (
+    state === 'live' ||
+    state === 'failed' ||
+    state === 'stopped_for_no_credit' ||
+    state === 'stopped'
+  );
 }

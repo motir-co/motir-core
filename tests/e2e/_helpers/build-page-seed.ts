@@ -40,7 +40,7 @@ export async function seedBuildPage(
   slug: string,
   input: {
     stages: readonly GenerationStage[];
-    job?: { status: 'running' | 'succeeded' | 'failed'; reason?: string };
+    job?: { status: 'running' | 'paused' | 'succeeded' | 'failed' | 'stopped'; reason?: string };
   },
 ): Promise<BuildPageSeed> {
   const seed = await seedBuildDirectly(slug);
@@ -48,6 +48,7 @@ export async function seedBuildPage(
     where: { email: seed.adminEmail },
   });
   const job = input.job ?? { status: 'running' as const };
+  const now = new Date();
   const launch = await writeLaunch(
     {
       workspaceId: seed.workspaceId,
@@ -57,7 +58,15 @@ export async function seedBuildPage(
     },
     {
       stages: input.stages,
-      job: { ...job, endedAt: job.status === 'running' ? null : new Date() },
+      job: {
+        ...job,
+        endedAt: job.status === 'running' || job.status === 'paused' ? null : now,
+        ...(job.status === 'paused' ? { pausedAt: now } : {}),
+        // The person signed in is the one who stopped it.
+        ...(job.status === 'stopped'
+          ? { stopRequestedAt: now, stopRequestedByUserId: userId }
+          : {}),
+      },
     },
   );
   await adminDb.projectRepo.update({

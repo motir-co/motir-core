@@ -18,13 +18,22 @@ export function PersonTurn({ children }: { children: ReactNode }) {
   );
 }
 
-/** One of Motir's turns. `kind` names what it is for a test and for nothing else. */
-export function MotirTurn({ kind, children }: { kind: string; children: ReactNode }) {
+/** One of Motir's turns. `kind` names what it is for a test and for nothing else. A `wide`
+ *  turn takes the thread's width, so what it holds stays put while its words change. */
+export function MotirTurn({
+  kind,
+  wide = false,
+  children,
+}: {
+  kind: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div
       data-turn="assistant"
       data-kind={kind}
-      className={`${SHELL} flex flex-col items-start gap-2 self-start bg-(--el-card)`}
+      className={`${SHELL} ${wide ? 'w-full' : ''} flex flex-col items-start gap-2 self-start bg-(--el-card)`}
     >
       {children}
     </div>

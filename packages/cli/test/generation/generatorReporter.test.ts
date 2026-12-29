@@ -25,6 +25,8 @@ describe('the generator reporter', () => {
       ok: true,
       status: 200,
       detail: '',
+      control: 'continue',
+      snapshot: null,
     });
     const [url, init] = fetchStub.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(URL);
@@ -70,6 +72,8 @@ describe('the generator reporter', () => {
       ok: false,
       status: 409,
       detail: 'the job answered 409 to the stage report',
+      control: 'continue',
+      snapshot: null,
     });
   });
 
@@ -101,5 +105,39 @@ describe('the generator reporter', () => {
     const { fetchStub, reporter } = setup(new Response('{}', { status: 200 }));
     expect((await reporter.postStage('change_entities_schema')).ok).toBe(true);
     expect(bodyOf(fetchStub)).toEqual({ kind: 'stage', stage: 'change_entities_schema' });
+  });
+
+  it('posts the finished stages’ work with a stage, whole, whatever its size', async () => {
+    const { fetchStub, reporter } = setup(new Response('{}', { status: 200 }));
+    const snapshot = 'x'.repeat(3_000_000);
+    await reporter.postStage('writing_schema', snapshot);
+    expect(bodyOf(fetchStub)).toEqual({ kind: 'stage', stage: 'writing_schema', snapshot });
+  });
+
+  it.each(['continue', 'stop', 'pause', 'finish_up'])(
+    'reads the control %s and the saved work from the answer',
+    async (control) => {
+      const { reporter } = setup(Response.json({ accepted: true, control, snapshot: 'saved' }));
+      expect(await reporter.postStage('writing_schema')).toMatchObject({
+        ok: true,
+        control,
+        snapshot: 'saved',
+      });
+    },
+  );
+
+  it.each([
+    ['no control', Response.json({ accepted: true })],
+    ['a control it does not know', Response.json({ control: 'halt', snapshot: 4 })],
+    ['a body that is not JSON', new Response('ok')],
+    ['an empty JSON body', Response.json(null)],
+    ['a refusal that names one', Response.json({ control: 'stop' }, { status: 409 })],
+    ['a job that cannot be reached', new Error('connect refused')],
+  ])('reads %s as continue', async (_label, answer) => {
+    const { reporter } = setup(answer);
+    expect(await reporter.postStage('writing_schema')).toMatchObject({
+      control: 'continue',
+      snapshot: null,
+    });
   });
 });

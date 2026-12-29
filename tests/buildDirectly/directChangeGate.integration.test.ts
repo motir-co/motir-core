@@ -118,6 +118,7 @@ import {
   readChangeInputs,
 } from '../../packages/cli/src/generation/generatorInputs.js';
 import { parseChangePlan } from '../../packages/cli/src/generation/change/changePlan.js';
+import type { RenderedChange } from '../../packages/cli/src/generation/change/changePlanFiles.js';
 import { createGeneratorReporter } from '../../packages/cli/src/generation/generatorReporter.js';
 import { runChangeJob, type ChangeDeps } from '../../packages/cli/src/generation/runChangeJob.js';
 import {
@@ -137,7 +138,7 @@ import {
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { createCustomRoleAs, setWorkspaceRoleFor } from '../helpers/workspaceRoleFixtures';
-import { seedBuildProject, type BuildOwner } from './buildProgressFixtures';
+import { seedBuildProject, seedRunCredit, type BuildOwner } from './buildProgressFixtures';
 import {
   addMember,
   APP_KEY,
@@ -670,7 +671,8 @@ describe('the change run reading', () => {
   const current = () => buildProgressService.readCurrentChangeRun(app.projectId, reader());
 
   it('reads each deploy state of the current change’s own commit apart', async () => {
-    const { jobId } = await succeededChange(SHA.online, 'Add a due date.', 9);
+    const { jobId } = await succeededChange(SHA.online, 'Add a due date.');
+    await seedRunCredit(app, jobId, 9);
     // Another commit's deploy says nothing about this change.
     await seedDeploy(SHA.failed, 'online');
     expect(await current()).toMatchObject({ jobId, state: 'running', deploy: null });
@@ -710,12 +712,12 @@ describe('the change run reading', () => {
 
   it('reads a failed change and its retry each by its own record', async () => {
     const failed = await seedChange(app, 'failed', 'Add a fee.');
-    await directChangeService.recordChangeCredits(failed.changeRecordId, 3, scope());
+    await seedRunCredit(app, failed.jobId, 3);
     const retried = await directChangeConversationService.retryFailedChange(
       await context(),
       failed.jobId,
     );
-    await directChangeService.recordChangeCredits(retried.changeId, 5, scope());
+    await seedRunCredit(app, retried.jobId, 5);
 
     expect(await changes()).toMatchObject([
       { id: failed.changeRecordId, changeText: 'Add a fee.', outcome: 'failed' },
@@ -796,10 +798,25 @@ describe('a confirmed change carried through', () => {
     });
     return { exitCode, posted };
   }
+  /** What the change rendered, which this gate's write step leaves empty. */
+  const RENDERED: RenderedChange = {
+    schemaWrites: [],
+    screenWrites: [],
+    logicWrites: [],
+    deletions: [],
+    entities: [],
+    screens: [],
+  };
+  /** Each later stage carries the finished stages' work; the first has none. */
+  const STAGE_REPORTS = CHANGE_STAGES.map((stage, index) => ({
+    kind: 'stage',
+    stage,
+    ...(index > 0 ? { snapshot: expect.any(String) } : {}),
+  }));
   /** The write as it ships ends: the later two stages, then what the change left behind. */
   const written: NonNullable<ChangeDeps['write']> = async ({ change, onStage }) => {
-    await onStage?.('change_screens');
-    await onStage?.('change_domain_logic');
+    await onStage?.('change_screens', RENDERED);
+    await onStage?.('change_domain_logic', RENDERED);
     const ids = (entries: readonly { id: string }[]) => new Set(entries.map(({ id }) => id));
     const [entities, screens] = [ids(change.plan.entities), ids(change.plan.screens)];
     return {
@@ -827,7 +844,7 @@ describe('a confirmed change carried through', () => {
     const { exitCode, posted } = await container(written);
     expect(exitCode).toBe(0);
     expect(posted).toEqual([
-      ...CHANGE_STAGES.map((stage) => ({ kind: 'stage', stage })),
+      ...STAGE_REPORTS,
       {
         kind: 'result',
         outcome: 'succeeded',
@@ -886,15 +903,12 @@ describe('a confirmed change carried through', () => {
       await confirm(await writeSummary(app))
     ).json()) as DirectChangeStartedDto;
     const { exitCode, posted } = await container(async ({ onStage }) => {
-      await onStage?.('change_screens');
-      await onStage?.('change_domain_logic');
+      await onStage?.('change_screens', RENDERED);
+      await onStage?.('change_domain_logic', RENDERED);
       return { outcome: 'refused', refusedPaths: ['lib/db.ts'] } as never;
     });
     expect(exitCode).not.toBe(0);
-    expect(posted).toEqual([
-      ...CHANGE_STAGES.map((stage) => ({ kind: 'stage', stage })),
-      { kind: 'refused_paths', paths: ['lib/db.ts'] },
-    ]);
+    expect(posted).toEqual([...STAGE_REPORTS, { kind: 'refused_paths', paths: ['lib/db.ts'] }]);
     await settle();
     expect(await changeRow(changeId)).toMatchObject({ outcome: 'failed', commitSha: null });
     expect(await adminDb.directDeploy.count()).toBe(0);

@@ -653,6 +653,12 @@ export const fleetCeilingService = {
     });
   },
 
+  /** Who holds the `(workload, ref)` slot now; null when nobody does. */
+  async holderOf(workload: FleetWorkloadKind, ref: string): Promise<string | null> {
+    const slot = await withSystemContext((tx) => slots.findByRef(workload, ref, tx));
+    return slot?.ownerRef ?? null;
+  },
+
   /**
    * Give a slot back — call this when the container ends, however it ended.
    *
