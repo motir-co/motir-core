@@ -57,6 +57,7 @@ import { resetHostingFakes } from '@/lib/orchestrator/hosting';
 import { directChangeService } from '@/lib/services/directChangeService';
 import { listRunCreditsForBuild } from '@/lib/services/directRunCreditReadService';
 import { directRunCreditReportService } from '@/lib/services/directRunCreditReportService';
+import { generationJobRepository } from '@/lib/repositories/generationJobRepository';
 import { directRunCreditService } from '@/lib/services/directRunCreditService';
 import { generationJobService } from '@/lib/services/generationJobService';
 import { _resetOrgPlanCache } from '@/lib/services/orgPlanReader';
@@ -302,6 +303,19 @@ describe('a first build', () => {
       });
     },
   );
+
+  it('that did not succeed holds its figure before anything can read that it ended', async () => {
+    // A page stops reading at the terminal state, so a later figure would never reach it.
+    const app = await makeApp('AAA');
+    const markTerminal = generationJobRepository.markTerminal;
+    const atTheEnd: number[] = [];
+    vi.spyOn(generationJobRepository, 'markTerminal').mockImplementation(async (id, ...rest) => {
+      atTheEnd.push((await runOf(id)).creditsSpent);
+      return markTerminal(id, ...rest);
+    });
+    await firstBuild(app, 0, 500_000, 'failed');
+    expect(atTheEnd).toEqual([360]);
+  });
 
   it('sums the debit before it is turned into credits, so small requests are not each rounded', async () => {
     const app = await makeApp('AAA');

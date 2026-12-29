@@ -810,6 +810,11 @@ export const generationJobService = {
       }
     }
 
+    // A page stops reading at the terminal state and says there what the run cost, so the
+    // figure is brought up to date before that state can be read. The reading that follows
+    // the write fixes it. A succeeded run is still read while it goes online.
+    if (status !== 'succeeded') await recordRunCredit(job);
+
     const terminal = { status, reason, repositoryState, repositoryHeadSha, endedAt: new Date() };
     if (job.mode === 'change') {
       // A change's stream carries only its container's stages, so nothing is appended.
