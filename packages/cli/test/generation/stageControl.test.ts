@@ -395,59 +395,67 @@ describe('a change run', () => {
     ]);
   });
 
-  it('answered finish_up at the screens commits the schema alone and names the screens that stand', async () => {
-    app = await builtApp();
-    const before = app.remoteHead();
-    const target = job({ change_screens: 'finish_up' });
-    expect((await change(target)).code).toBe(EXIT_OK);
-    expect(target.stages()).toEqual(['change_entities_schema', 'change_screens']);
-    expect(commitsSince(before)).toBe('1');
-    expect(committed()).toEqual([MIGRATION, SCHEMA].sort());
-    clean();
-    expect(target.results()).toEqual([
-      expect.objectContaining({
-        commitSha: app.remoteHead(),
-        entities: [
-          ...builtManifest.entities,
-          { id: 'entity-person', name: 'Person', filePath: SCHEMA },
-        ],
-        screens: builtManifest.screens,
-      }),
-    ]);
-  });
+  const WHOLE_CHANGE = [
+    LOANS_PAGE,
+    PEOPLE_PAGE,
+    'features/people/actions.ts',
+    'messages/en.json',
+    'messages/zh.json',
+    MIGRATION,
+    SCHEMA,
+  ].sort();
 
-  it('answered finish_up at the logic commits the screens too, and names the new one', async () => {
-    app = await builtApp();
-    const target = job({ change_domain_logic: 'finish_up' });
-    expect((await change(target)).code).toBe(EXIT_OK);
-    expect(committed()).toEqual([LOANS_PAGE, PEOPLE_PAGE, MIGRATION, SCHEMA].sort());
-    expect(target.results()).toEqual([
-      expect.objectContaining({
-        screens: [
-          ...builtManifest.screens,
-          { id: 'screen-people', name: 'People', filePath: PEOPLE_PAGE },
-        ],
-      }),
-    ]);
-  });
+  it.each([
+    ['change_screens', ['change_entities_schema', 'change_screens']],
+    ['change_domain_logic', ['change_entities_schema', 'change_screens', 'change_domain_logic']],
+  ])(
+    'answered finish_up at %s lands the whole rendered change in one commit',
+    async (stage, stages) => {
+      app = await builtApp();
+      const before = app.remoteHead();
+      const target = job({ [stage]: 'finish_up' });
+      const { code, modelCall } = await change(target);
+      expect(code).toBe(EXIT_OK);
+      // The one call that wrote the code, made before the person was asked.
+      expect(modelCall).toHaveBeenCalledOnce();
+      expect(target.stages()).toEqual(stages);
+      expect(commitsSince(before)).toBe('1');
+      expect(app.remoteHead()).not.toBe(before);
+      expect(committed()).toEqual(WHOLE_CHANGE);
+      clean();
+      expect(target.results()).toEqual([
+        expect.objectContaining({
+          outcome: 'succeeded',
+          commitSha: app.remoteHead(),
+          entities: [
+            ...builtManifest.entities,
+            { id: 'entity-person', name: 'Person', filePath: SCHEMA },
+          ],
+          screens: [
+            ...builtManifest.screens,
+            { id: 'screen-people', name: 'People', filePath: PEOPLE_PAGE },
+          ],
+        }),
+      ]);
+    },
+  );
 
-  it('keeps a screen the change had not removed yet, and commits nothing when nothing changed', async () => {
-    app = await builtApp();
-    const before = app.remoteHead();
-    const target = job({ change_domain_logic: 'finish_up' });
-    const { code } = await change(target, {
-      edit: (reply) => void reply.screens.shift(),
-      code: { files: [], messages: { en: {}, zh: {} } },
-    });
-    expect(code).toBe(EXIT_OK);
-    expect(app.remoteHead()).toBe(before);
-    expect(existsSync(join(app.dir, EQUIPMENT_PAGE))).toBe(true);
-    const [result] = target.results() as { commitSha: string; screens: { filePath: string }[] }[];
-    expect(result!.commitSha).toBe(before);
-    expect(result!.screens.map((screen) => screen.filePath).sort()).toEqual(
-      [EQUIPMENT_PAGE, LOANS_PAGE].sort(),
-    );
-  });
+  it.each(['change_screens', 'change_domain_logic'])(
+    'answered finish_up at %s removes the screens the change removed',
+    async (stage) => {
+      app = await builtApp();
+      const target = job({ [stage]: 'finish_up' });
+      const { code } = await change(target, {
+        edit: (reply) => void reply.screens.shift(),
+        code: { files: [], messages: { en: {}, zh: {} } },
+      });
+      expect(code).toBe(EXIT_OK);
+      expect(existsSync(join(app.dir, EQUIPMENT_PAGE))).toBe(false);
+      expect(committed()).toEqual([EQUIPMENT_PAGE]);
+      const [result] = target.results() as { screens: { filePath: string }[] }[];
+      expect(result!.screens.map((screen) => screen.filePath)).toEqual([LOANS_PAGE]);
+    },
+  );
 
   it.each(['change_screens', 'change_domain_logic'])(
     'resumed at %s lands the whole change once with no model call',
@@ -466,32 +474,30 @@ describe('a change run', () => {
       );
       expect(target.saved(stage)).toBeUndefined();
       expect(commitsSince(before)).toBe('1');
-      expect(committed()).toEqual(
-        [
-          LOANS_PAGE,
-          PEOPLE_PAGE,
-          'features/people/actions.ts',
-          'messages/en.json',
-          'messages/zh.json',
-          MIGRATION,
-          SCHEMA,
-        ].sort(),
-      );
+      expect(committed()).toEqual(WHOLE_CHANGE);
       expect(target.results()).toEqual([
         expect.objectContaining({ outcome: 'succeeded', commitSha: app.remoteHead() }),
       ]);
     },
   );
 
-  it('resumed at the logic to finish up commits the finished stages from the saved work', async () => {
-    app = await builtApp();
-    const paused = job({ change_domain_logic: 'pause' });
-    await change(paused);
-    const target = job({ change_domain_logic: 'finish_up' }, paused.saved('change_domain_logic'));
-    const { modelCall } = await change(target, { resumeStage: 'change_domain_logic' });
-    expect(modelCall).not.toHaveBeenCalled();
-    expect(committed()).toEqual([LOANS_PAGE, PEOPLE_PAGE, MIGRATION, SCHEMA].sort());
-  });
+  it.each(['change_screens', 'change_domain_logic'])(
+    'resumed at %s to finish up lands the whole change from the saved work, with no model call',
+    async (stage) => {
+      app = await builtApp();
+      const before = app.remoteHead();
+      const paused = job({ [stage]: 'pause' });
+      await change(paused);
+      const target = job({ [stage]: 'finish_up' }, paused.saved(stage));
+      const { code, design, modelCall } = await change(target, { resumeStage: stage });
+      expect(code).toBe(EXIT_OK);
+      expect(design).not.toHaveBeenCalled();
+      expect(modelCall).not.toHaveBeenCalled();
+      expect(target.stages()).toEqual([stage]);
+      expect(commitsSince(before)).toBe('1');
+      expect(committed()).toEqual(WHOLE_CHANGE);
+    },
+  );
 
   it('resumed at its first stage begins there, reported once, and ends when told to stop', async () => {
     app = await builtApp();

@@ -14,8 +14,11 @@
 //
 // The two later stages are reported from between the writes, and each report is answered
 // with what to do there (MOTIR-13749). `end` restores the checkout and hands the boundary
-// back, which is not a failure; `finish_up` commits what the finished stages wrote and
-// nothing more. A resumed run hands in the writes it had rendered, so it calls no model.
+// back, which is not a failure. `finish_up` writes the rest of the change without reporting
+// another stage and lands all of it (MOTIR-13757): every file is rendered before the first
+// is written, so the rest costs no model call, and the schema without the pages and actions
+// written for it would not build. A resumed run hands in the writes it had rendered, so it
+// calls no model.
 
 import {
   existsSync,
@@ -33,7 +36,6 @@ import type { LoadedGenerationRules } from '../loadGenerationRules.js';
 import type { StageDecision } from '../stageGate.js';
 import {
   commitToDefaultBranch,
-  headCommit,
   type CommitToDefaultBranch,
 } from '../write/commitToDefaultBranch.js';
 import {
@@ -210,12 +212,6 @@ function checkoutEditor(repositoryDir: string) {
     remove(paths: readonly string[]): void {
       for (const path of paths) rmSync(remember(path), { force: true });
     },
-    /** The touched paths whose content is no longer what the checkout held. */
-    changed(): string[] {
-      return [...originals].flatMap(([path, original]) =>
-        readFileSync(join(repositoryDir, path), 'utf8') === original ? [] : [path],
-      );
-    },
     restore(): void {
       for (const [path, original] of originals) {
         const full = join(repositoryDir, path);
@@ -264,24 +260,8 @@ async function renderChange(
   };
 }
 
-/**
- * The screens the repository holds when a change is finished early: the ones it leaves whose
- * page is there, and the ones it was going to remove whose page still is.
- */
-function standingScreens(
-  repositoryDir: string,
-  change: ReconciledChange,
-  rendered: RenderedChange,
-  notRemoved: readonly string[],
-): WrittenEntry[] {
-  return [
-    ...rendered.screens.filter((screen) => existsSync(join(repositoryDir, screen.filePath))),
-    ...change.removedScreens.filter((screen) => notRemoved.includes(screen.filePath)),
-  ];
-}
-
 export async function writeChangeCode(input: WriteChangeCodeInput): Promise<WriteChangeCodeResult> {
-  const { repositoryDir, change, rules } = input;
+  const { repositoryDir, rules } = input;
   const answer = input.rendered
     ? { outcome: 'rendered' as const, rendered: input.rendered }
     : await renderChange(input);
@@ -310,27 +290,19 @@ export async function writeChangeCode(input: WriteChangeCodeInput): Promise<Writ
   const editor = checkoutEditor(repositoryDir);
   try {
     editor.write(rendered.schemaWrites);
+    // Told to finish up, the run begins no further stage: what is left is only file writes.
+    let finishing = false;
     for (const [stage, stageWrites] of [
       ['change_screens', rendered.screenWrites],
       ['change_domain_logic', rendered.logicWrites],
     ] as const) {
-      const decision = await input.onStage?.(stage, rendered);
-      if (decision === 'end') {
-        editor.restore();
-        return { outcome: 'ended' };
-      }
-      if (decision === 'finish_up') {
-        const changed = editor.changed();
-        return {
-          outcome: 'written',
-          entities: rendered.entities,
-          screens: standingScreens(repositoryDir, change, rendered, deletions),
-          // A change whose finished stages altered no file has nothing to commit.
-          commitSha:
-            changed.length > 0
-              ? commit({ repositoryDir, paths: changed, message })
-              : headCommit(repositoryDir),
-        };
+      if (!finishing) {
+        const decision = await input.onStage?.(stage, rendered);
+        if (decision === 'end') {
+          editor.restore();
+          return { outcome: 'ended' };
+        }
+        finishing = decision === 'finish_up';
       }
       editor.write(stageWrites);
     }
