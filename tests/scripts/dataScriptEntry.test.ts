@@ -20,6 +20,7 @@ import { main as backfillBoards } from '@/scripts/backfill-default-boards';
 import { main as backfillCiState } from '@/scripts/backfill-work-item-ci-state';
 import { main as backfillFixReason } from '@/scripts/backfill-fix-reason';
 import { main as backfillAuthorFinished } from '@/scripts/backfill-plan-author-finished';
+import { main as disposeDeadLetters } from '@/scripts/dispose-dead-letters';
 import { main as repairContextRefs } from '@/scripts/repair-context-refs';
 import { main as backfillRunDiscrepancy } from '@/scripts/backfill-run-discrepancy-records';
 import { main as backfillAwsCosts } from '@/scripts/backfill-aws-costs';
@@ -201,7 +202,7 @@ describe('runDataScriptEntry', () => {
 });
 
 describe('the script registry', () => {
-  it('names exactly the eleven production data scripts', () => {
+  it('names exactly the production data scripts', () => {
     expect(Object.keys(DATA_SCRIPTS)).toEqual([
       'backfill-boards',
       'backfill-ci-state',
@@ -215,6 +216,7 @@ describe('the script registry', () => {
       'report-run-credits',
       'retire-hosted-mirrors',
       'repair-context-refs',
+      'dispose-dead-letters',
     ]);
     expect(isDataScriptName('backfill-boards')).toBe(true);
     expect(isDataScriptName(undefined)).toBe(false);
@@ -239,6 +241,7 @@ describe('the script registry', () => {
     );
     expect(pkg.scripts['credits:report-runs']).toBe(`${entry} report-run-credits`);
     expect(pkg.scripts['db:repair:context-refs']).toBe(`${entry} repair-context-refs`);
+    expect(pkg.scripts['db:dispose:dead-letters']).toBe(`${entry} dispose-dead-letters`);
     expect(pkg.scripts['db:retire:hosted-mirrors']).toBe(`${entry} retire-hosted-mirrors`);
     expect(pkg.scripts['db:converge:ejected-cards']).toBe(`${entry} converge-unlanded-cards`);
     expect(pkg.scripts['build:data-script']).toBe('node scripts/build-data-script.mjs');
@@ -282,6 +285,7 @@ describe('the data scripts, run through loadDataScript', () => {
     expect((await DATA_SCRIPTS['report-open-pull-requests']()).main).toBe(reportOpenPullRequests);
     expect((await DATA_SCRIPTS['report-run-credits']()).main).toBe(reportRunCredits);
     expect((await DATA_SCRIPTS['repair-context-refs']()).main).toBe(repairContextRefs);
+    expect((await DATA_SCRIPTS['dispose-dead-letters']()).main).toBe(disposeDeadLetters);
   });
 
   it.each([
@@ -311,6 +315,7 @@ describe('the data scripts, run through loadDataScript', () => {
     'first-index-pass',
     'report-run-credits',
     'repair-context-refs',
+    'dispose-dead-letters',
   ] as const)('%s refuses an unknown flag by throwing', async (name) => {
     const script = await loadDataScript(name);
     await expect(script.main(['--apply'])).rejects.toThrow('unknown argument: --apply');

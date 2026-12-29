@@ -1,5 +1,6 @@
 import type { TenantCloudFormation, TenantStack } from './clients';
 import {
+  AwsTenantApiError,
   StackDeleteFailedError,
   StackFailedError,
   StackNameRefusedError,
@@ -13,7 +14,8 @@ import {
 // here, and the runner LOOKS BEFORE IT ACTS, so a repeated call, or one replayed
 // after being cut off at any step, ends in the same single stack:
 //
-//   no stack                      → create, wait
+//   no stack                      → create, wait (one another run created
+//                                   first is waited for, then looked at)
 //   in progress                   → wait for it, then look again (resume)
 //   ROLLBACK_COMPLETE /
 //   ROLLBACK_FAILED               → a failed create: delete, re-create — once.
@@ -61,7 +63,8 @@ const FAILED_CREATE = new Set(['ROLLBACK_COMPLETE', 'ROLLBACK_FAILED']);
 /** A stack whose delete failed: deleting it again is the only way out, and the
  *  delete was already wanted, so the runner finishes it before it creates. */
 const DELETE_FAILED = 'DELETE_FAILED';
-const inProgress = (status: string) =>
+/** Is CloudFormation still working on a stack in this status? */
+export const isStackInProgress = (status: string) =>
   status.endsWith('_IN_PROGRESS') && status !== 'REVIEW_IN_PROGRESS';
 
 export interface ApplyStackInput {
@@ -134,7 +137,7 @@ export function createStackRunner(
     for (;;) {
       const stack = await cfn.describeStack(stackName);
       if (!stack || stack.status === 'DELETE_COMPLETE') return null;
-      if (!inProgress(stack.status)) return stack;
+      if (!isStackInProgress(stack.status)) return stack;
       if (now() >= deadline) throw new StackWaitTimeoutError(stackName, stack.status);
       await sleep(pollMs);
     }
@@ -163,7 +166,16 @@ export function createStackRunner(
     for (;;) {
       const stack = await settle(name);
       if (!stack) {
-        await cfn.createStack(write);
+        try {
+          await cfn.createStack(write);
+        } catch (err) {
+          // Another run created it between the look and the create — two deploys
+          // that waited for the same delete (MOTIR-13738). Look again: its stack
+          // is waited for like any other.
+          if (err instanceof AwsTenantApiError && err.awsCode === 'AlreadyExistsException')
+            continue;
+          throw err;
+        }
         const created = await settle(name);
         if (created?.status === 'CREATE_COMPLETE') {
           return { outcome: 'created', outputs: created.outputs };
