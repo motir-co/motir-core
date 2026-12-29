@@ -14597,10 +14597,12 @@ enum OrganizationDeletionStatus {
   @@map("organization_deletion_status")
 }
 
-/// The erasure steps, in the ORDER DECISION §6 fixes — Git FIRST, because
-/// `github_repo` / `github_installation` cascade on `workspace_id` and would be
-/// gone before a later Git step could walk them.
+/// The erasure steps, in the ORDER DECISION §6 fixes — `hosting` first, while the
+/// hosted repositories its previews run from still exist; then Git before the
+/// workspaces, because `github_repo` / `github_installation` cascade on
+/// `workspace_id` and would be gone before a later Git step could walk them.
 enum OrganizationErasureStep {
+  hosting
   git
   workspaces
   ai
