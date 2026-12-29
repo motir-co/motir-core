@@ -306,10 +306,12 @@ export async function runIndexHandoffSteps(
 
   // The ledger-row claim (MOTIR-9454), best effort and idempotent per pass. Its
   // stored-head answer is not used: the head the run waits for is read live below.
-  await claimIndexingRepo(ctx, target.repoRef, target.organizationId, {
-    functionId: jobId,
-    eventId: ctx.event.id ?? ctx.runId,
-  });
+  await claimIndexingRepo(
+    ctx,
+    target.repoRef,
+    { organizationId: target.organizationId, workspaceId: input.workspaceId },
+    { functionId: jobId, eventId: ctx.event.id ?? ctx.runId },
+  );
 
   // ⚠️ A RESUME IS NOT HANDED OFF AGAIN (MOTIR-12758). A fresh `first_index` handoff
   // at the head would start the index over from its download, which is the work the
