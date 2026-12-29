@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { APIRequestContext } from '@playwright/test';
-import { GENERATION_ENV } from '@/lib/generationJob/vocabulary';
+import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { GENERATION_ENV, type GenerationJobControl } from '@/lib/generationJob/vocabulary';
 import { readFakeContainers, type FakeContainerRecord } from './hosted-run-boundary';
 
 // THE SPEC'S SIDE OF A FIRST-BUILD GENERATION JOB'S CONTAINER (Story MOTIR-8363 · MOTIR-13213).
@@ -12,17 +12,17 @@ import { readFakeContainers, type FakeContainerRecord } from './hosted-run-bound
 // marks the container exited in the same file so the worker's poll settles the job — the one
 // terminal write. Nothing here changes product code or reaches a real fleet.
 
-/** The container the job's boot recorded, found by the report address it carries. */
+/** The container the job runs in now, found by the report address it carries. A build that
+ *  went on after its check-in was booted again, so the newest of them is the one. */
 export function fakeContainerForJob(
   jobId: string,
 ): { handleId: string; record: FakeContainerRecord } | undefined {
   const suffix = `/api/generation-jobs/${jobId}/report`;
-  for (const [handleId, record] of Object.entries(readFakeContainers())) {
-    if (record.spec.env?.[GENERATION_ENV.reportUrl]?.endsWith(suffix)) {
-      return { handleId, record };
-    }
-  }
-  return undefined;
+  return Object.entries(readFakeContainers())
+    .filter(([, record]) => record.spec.env?.[GENERATION_ENV.reportUrl]?.endsWith(suffix))
+    .map(([handleId, record]) => ({ handleId, record }))
+    .sort((a, b) => Date.parse(a.record.createdAt) - Date.parse(b.record.createdAt))
+    .at(-1);
 }
 
 /** The three secrets the container was booted with, as its recorded environment carries them. */
@@ -39,18 +39,34 @@ export function containerSecretsForJob(jobId: string): {
   return { reportToken, gatewayToken };
 }
 
+const sendReport = (
+  request: APIRequestContext,
+  jobId: string,
+  report: Record<string, unknown>,
+): Promise<APIResponse> =>
+  request.post(`/api/generation-jobs/${jobId}/report`, {
+    headers: { authorization: `Bearer ${containerSecretsForJob(jobId).reportToken}` },
+    data: report,
+  });
+
 /** Post one report as the container would, through the shipped route; answers its status. */
 export async function postJobReport(
   request: APIRequestContext,
   jobId: string,
   report: Record<string, unknown>,
 ): Promise<number> {
-  const { reportToken } = containerSecretsForJob(jobId);
-  const response = await request.post(`/api/generation-jobs/${jobId}/report`, {
-    headers: { authorization: `Bearer ${reportToken}` },
-    data: report,
-  });
-  return response.status();
+  return (await sendReport(request, jobId, report)).status();
+}
+
+/** Report that `stage` begins; answers what the server told the container to do about it. */
+export async function postStageReport(
+  request: APIRequestContext,
+  jobId: string,
+  stage: string,
+): Promise<GenerationJobControl> {
+  const response = await sendReport(request, jobId, { kind: 'stage', stage });
+  expect(response.status()).toBe(200);
+  return ((await response.json()) as { control: GenerationJobControl }).control;
 }
 
 export interface SucceededResult {

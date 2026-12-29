@@ -589,8 +589,9 @@ Story MOTIR-9816 changed what two done stories' receipts show on the build page.
 
 ## MOTIR-13273 — 2026-12-29
 
-Story MOTIR-13273 puts what a run is writing now on the build page. The activity list (MOTIR-13751) stands under the stage rows of a first build and of a change alike, and a change's turn now states the credits its run recorded (MOTIR-13747). The receipt stays the record of MOTIR-9816 as it was accepted; its spec moves to the regression lane.
+Story MOTIR-13273 puts what a run is writing now on the build page. The activity list (MOTIR-13751) stands under the stage rows of a first build and of a change alike, and a change's turn now states the credits its run recorded (MOTIR-13747). The receipt stays the record of MOTIR-9816 as it was accepted; its spec moves to the regression lane. MOTIR-13273's own receipt is a new spec.
 
-| Spec                                     | Story      | Disposition                                                                                                                                                                |
-| ---------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `acceptance-change-conversation.spec.ts` | MOTIR-9816 | **MOVED** → `regression-change-conversation.spec.ts`. Every assertion kept; the four rows are read as the stage rows, and the ended turns read the run's recorded credits. |
+| Spec                                         | Story       | Disposition                                                                                                                                                                |
+| -------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `acceptance-change-conversation.spec.ts`     | MOTIR-9816  | **MOVED** → `regression-change-conversation.spec.ts`. Every assertion kept; the four rows are read as the stage rows, and the ended turns read the run's recorded credits. |
+| `acceptance-build-stop-and-check-in.spec.ts` | MOTIR-13273 | **NEW.** The activity list, Stop build and the 80% check-in on a first build and on a change, in en and zh, with Finish up and the read-only person.                       |

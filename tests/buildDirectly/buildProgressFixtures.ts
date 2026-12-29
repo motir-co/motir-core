@@ -48,6 +48,7 @@ export async function seedJob(
     commitSha?: string | null;
     stopRequestedByUserId?: string | null;
     stopRequestedAt?: Date | null;
+    pausedAt?: Date | null;
   } = {},
 ): Promise<string> {
   const { repositoryId, ...data } = input;
