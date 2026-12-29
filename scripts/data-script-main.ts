@@ -58,8 +58,9 @@ export interface DataScript {
 
 /**
  * The scripts the entry runs, by the name an operator types. Each changes production
- * rows, except `report-run-credits`, which only reads them; adding one here
- * is what ships it in the image. A loader, so nothing evaluates the database
+ * rows, except `report-run-credits`, which only reads them, and
+ * `dispose-dead-letters`, which only reads them unless it is given `--delete`;
+ * adding one here is what ships it in the image. A loader, so nothing evaluates the database
  * client before the URL is composed.
  */
 export const DATA_SCRIPTS = {
@@ -75,6 +76,7 @@ export const DATA_SCRIPTS = {
   'report-run-credits': () => import('./report-run-credits'),
   'retire-hosted-mirrors': () => import('./retire-hosted-mirrors'),
   'repair-context-refs': () => import('./repair-context-refs'),
+  'dispose-dead-letters': () => import('./dispose-dead-letters'),
 } satisfies Record<string, () => Promise<DataScript>>;
 
 export type DataScriptName = keyof typeof DATA_SCRIPTS;
