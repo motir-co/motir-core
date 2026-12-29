@@ -427,12 +427,14 @@ function RemoveWorkspaceModal({
                   org: orgName,
                 })}
               </p>
-              {/* IMMEDIATE, and the copy must say so (MOTIR-2171 · §14.3): a
-              workspace removal is a hard cascade with no surface left to undo
-              into, so the sentence the workspace-tier delete carried moves with
-              it. */}
+              {/* A repository and its code index belong to the ORGANIZATION
+                  (MOTIR-4657), so they outlive the workspace while another one
+                  remains to hold them (MOTIR-13760). The last one takes the GitHub
+                  connection with it. */}
               <p className="text-(--el-text-muted) mt-1 font-sans text-sm">
-                {t('workspaces.removeCodeIndex')}
+                {isLastWorkspace
+                  ? t('workspaces.removeCodeIndexLastWorkspace', { org: orgName })
+                  : t('workspaces.removeCodeIndex', { org: orgName })}
               </p>
               {/* The code Motir hosts for this workspace goes with it (MOTIR-13741), so
                   the dialog says so, and how to keep it (MOTIR-13767). */}

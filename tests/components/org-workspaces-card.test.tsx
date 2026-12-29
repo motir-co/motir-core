@@ -170,8 +170,15 @@ describe('Remove (1g)', () => {
       target: { value: 'Motir' },
     });
     expect((confirm as HTMLButtonElement).disabled).toBe(false);
-    // Not the org's last workspace → no yellow note.
+    // Not the org's last workspace → no yellow note, and the repositories and
+    // their code index stay with the organization.
     expect(screen.queryByTestId('remove-last-workspace-note')).toBeNull();
+    expect(
+      screen.getByText(
+        'The GitHub repositories connected to Acme, and the code index Motir built from them, stay with the organization for its other workspaces.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/GitHub connection is removed/)).toBeNull();
   });
 
   it('removes through DELETE, drops the row, refetches its page and refreshes the server counts', async () => {
@@ -220,6 +227,13 @@ describe('Remove (1g)', () => {
     expect(screen.getByTestId('remove-last-workspace-note').textContent).toContain(
       'This is Acme’s only workspace',
     );
+    // Nothing is left to hold the GitHub connection, so the dialog says it goes.
+    expect(
+      screen.getByText(
+        'Acme’s GitHub connection is removed with this workspace, so its repositories are no longer connected to Motir.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/stay with the organization/)).toBeNull();
     fireEvent.change(screen.getByLabelText('Type Solo to confirm'), { target: { value: 'Solo' } });
     expect(
       (screen.getByRole('button', { name: 'Remove workspace' }) as HTMLButtonElement).disabled,
