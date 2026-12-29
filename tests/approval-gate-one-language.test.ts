@@ -424,6 +424,9 @@ describe('ONE DOOR — a gate DECISION has exactly one writer (MOTIR-4796)', () 
         // (MOTIR-10332's switch to `own` is gone): only a start and a hosted run write it.
         'lib/services/agentReviewStartService.ts',
         'lib/services/hostedRunService.ts',
+        // MOTIR-13771: a review started by the `motir review` skill clears the reason, as a
+        // press of *Review again* does. It opens a run and answers no gate.
+        'lib/services/skillReviewRunService.ts',
       ],
     },
   ] as const;
