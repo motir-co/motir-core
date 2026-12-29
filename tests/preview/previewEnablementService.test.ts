@@ -8,6 +8,7 @@ import {
 } from '@motir/orchestrator';
 import { db } from '@/lib/db';
 import { _resetInstallationTokenCache } from '@/lib/github/appAuth';
+import { previewEnablementRequested } from '@/lib/jobs/definitions/previewEnablementSweep';
 import { getDatabasePort, resetDatabaseFakes } from '@/lib/orchestrator/database';
 import {
   getHostingDeployPort,
@@ -26,6 +27,7 @@ import {
 } from '../helpers/actionsVariableFake';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
+import { captureJobEvents, JobTestEngine } from '../helpers/jobs';
 import {
   createRepositoryActionsConfigFake,
   type RepositoryActionsConfigFake,
@@ -461,6 +463,39 @@ describe('sweep — the backfill', () => {
   });
 });
 
+describe('establishment on AWS (MOTIR-13738)', () => {
+  it('leaves the switch to its own job, which waits for the account’s network', async () => {
+    const fake = createFakeHostingDeployPort({ target: 'aws' });
+    const ensure = vi.spyOn(fake, 'ensurePushNamespace');
+    vi.stubEnv('MOTIR_FLEET_ORCHESTRATOR', '');
+    registerHostingAdapter('aws', () => fake);
+    const jobs = captureJobEvents();
+    try {
+      const fx = await makeWorkItemFixture();
+      const rowId = await motirRow(fx, 'acme-tool', { target: 'aws' });
+      expect(await previewEnablementService.enableQuietly(rowId)).toBeNull();
+      expect(ensure).not.toHaveBeenCalled();
+      const events = jobs.events.filter((e) => e.name === 'preview/enablement.requested');
+      expect(events.map((e) => e.data)).toEqual([
+        {
+          workspaceId: fx.workspaceId,
+          repositoryId: rowId,
+          idempotencyKey: `preview-enablement:${rowId}`,
+        },
+      ]);
+      const outcome = await new JobTestEngine({
+        function: previewEnablementRequested,
+        events: [events[0]!],
+      }).execute();
+      expect(outcome.result).toEqual({ repositoryId: rowId, outcome: 'enabled' });
+      expect((await record(rowId)).previewEnabledAt).not.toBeNull();
+    } finally {
+      jobs.restore();
+      unregisterHostingAdapter('aws');
+    }
+  });
+});
+
 describe('failures that are not typed errors', () => {
   it('reports a thrown non-error as UNKNOWN and an untyped error by its name, and disable names the step', async () => {
     vi.stubEnv('MOTIR_FLEET_ORCHESTRATOR', '');
@@ -486,7 +521,6 @@ describe('failures that are not typed errors', () => {
       expect((await previewEnablementService.sweep()).rows).toEqual([
         { repositoryId: first, outcome: 'failed', errorCode: 'TypeError' },
       ]);
-      expect(await previewEnablementService.enableQuietly(first)).toBeNull();
 
       await adminDb.projectRepo.update({
         where: { id: first },

@@ -721,6 +721,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ failures: number; organizations: Array<{ organizationId: string; outcome: "already_ready" | "backing_off" | "failed" | "in_handover" | "not_requested" | "ready" | "refused" }>; quotaChecks: Array<{ organizationId: string; outcome: "at_target" | "decided_below_target" | "failed" | "raise_filed" | "raise_pending" }>; ran: boolean }',
   },
+  // MOTIR-13738 — the idle tenant network sweep.
+  'hosting-tenant-network-sweep': {
+    file: 'lib/jobs/definitions/hostingTenantNetworkSweep.ts',
+    shape:
+      '{ accounts: Array<{ organizationId: string; outcome: "busy" | "failed" | "idle" | "in_use" | "no_network" | "removal_requested" | "skipped" }>; failures: number; ran: boolean }',
+  },
   // MOTIR-12134 — an organisation admin's database export of a grace-window app.
   'take-export': {
     file: 'lib/jobs/definitions/hostedApplicationExport.ts',
@@ -808,6 +814,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     file: 'lib/jobs/definitions/fleetAttribution.ts',
     shape:
       '{ accounts: number; apps: number; failures: number; killed: Array<{ action: "destroyed" | "stopped"; app: string; machineId: string; reason: "foreign_org" | "no_record" | "org_stopped" | "record_ended"; workload: "agent_instance" | "ci_runner" | "direct_build_image" | "hosted_agent" | null }>; listed: number; matched: number; orphanedVolumesDestroyed: number; outcome: "reconciled"; spared: number; unavailableApps: Array<string>; undated: number } | { detail: string; outcome: "inventory_unavailable" } | { outcome: "disabled" }',
+  },
+  // MOTIR-13738 — one AWS repository's previews, switched on by its own job.
+  'preview-enablement': {
+    file: 'lib/jobs/definitions/previewEnablementSweep.ts',
+    shape:
+      '{ outcome: "already_enabled" | "enabled" | "ineligible" | "not_found" | "renewed"; reason?: "no_hosting_target" | "not_a_web_starter" | "not_motir_created" | "not_realized" | "takeover_started" | undefined; repositoryId: string }',
   },
   'preview-enablement-sweep': {
     file: 'lib/jobs/definitions/previewEnablementSweep.ts',

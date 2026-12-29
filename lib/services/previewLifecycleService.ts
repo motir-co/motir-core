@@ -518,12 +518,26 @@ export const previewLifecycleService = {
     if (!read?.subject) return { status: 'skipped' };
     const { row, subject } = read;
     if (effect === 'announce') {
-      if (row.state !== 'building' || row.githubDeploymentId) return { status: 'skipped' };
-      await postStatus(row, subject, ['building'], {
-        state: 'in_progress',
-        description: 'Building the preview image',
-      });
-      return { status: 'announced' };
+      if (row.state !== 'building') return { status: 'skipped' };
+      const announce = !row.githubDeploymentId;
+      if (announce) {
+        await postStatus(row, subject, ['building'], {
+          state: 'in_progress',
+          description: 'Building the preview image',
+        });
+      }
+      // The workflow is about to push this head's image as a role that trusts the
+      // GitHub OIDC provider in the account's network stack, which an idle
+      // account has given up (MOTIR-13738). Nothing else asks for the network
+      // until an image has been pushed, so it is brought back here. Run again by a
+      // retry of this effect too, when the first try failed after announcing.
+      if (isEnabled(subject) && subject.hostingTarget === 'aws') {
+        await getHostingDeployPort('aws').ensurePushNamespace({
+          repositoryId: subject.id,
+          kind: 'preview',
+        });
+      }
+      return { status: announce ? 'announced' : 'skipped' };
     }
     if (row.state !== 'failed') return { status: 'skipped' };
     await postStatus(row, subject, ['failed'], {

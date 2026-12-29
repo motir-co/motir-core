@@ -214,7 +214,9 @@ export async function dropPreviewDatabase(
 }
 
 /** Delete the application's database stack; nothing to do when it is gone. The
- *  network stack is never deleted here. */
+ *  network stack is not deleted here, even with the account's last database:
+ *  the idle sweep removes it once nothing in the account has used it for the
+ *  idle period (`../networkRemoval.ts`, MOTIR-13738). */
 export async function destroyApplicationDatabase(
   account: TenantAccountContext,
   input: { readonly repositoryId: string },

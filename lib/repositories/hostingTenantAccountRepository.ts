@@ -11,6 +11,11 @@ import {
 // consecutive refusals and the OU. Never a `fleet_shard` row. Platform-only — the
 // caller holds a `withSystemContext` transaction.
 
+/** No removal of the account's network is being asked for at `now`. */
+const noNetworkRemovalAt = (now: Date) => ({
+  OR: [{ networkRemovalUntil: null }, { networkRemovalUntil: { lte: now } }],
+});
+
 export const hostingTenantAccountRepository = {
   async findById(id: string, tx: Prisma.TransactionClient): Promise<HostingTenantAccount | null> {
     return tx.hostingTenantAccount.findUnique({ where: { id } });
@@ -43,6 +48,7 @@ export const hostingTenantAccountRepository = {
       RETURNING "id", "organization_id" AS "organizationId", "aws_account_id" AS "awsAccountId",
         "state", "refused_count" AS "refusedCount", "last_refused_at" AS "lastRefusedAt",
         "ou_id" AS "ouId", "quotas_checked_at" AS "quotasCheckedAt", "region",
+        "network_idle_since" AS "networkIdleSince", "network_removal_until" AS "networkRemovalUntil",
         "handover_owner_email" AS "handoverOwnerEmail", "handover_github_owner" AS "handoverGithubOwner",
         "handover_started_by_user_id" AS "handoverStartedByUserId",
         "created_at" AS "createdAt", "updated_at" AS "updatedAt"`;
@@ -91,6 +97,72 @@ export const hostingTenantAccountRepository = {
         OR: [{ quotasCheckedAt: null }, { quotasCheckedAt: { lt: dueBefore } }],
       },
       orderBy: [{ quotasCheckedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }],
+    });
+  },
+
+  /** The organisation's network is about to be used (MOTIR-13738): its idle
+   *  period starts over. Refused — false — while a removal of it is being asked
+   *  for at `now`; the caller waits that out and asks again. One conditional
+   *  statement, as {@link claimNetworkRemovalInTx} is, so of a use and a removal
+   *  at once exactly one goes first. */
+  async beginNetworkUseInTx(
+    organizationId: string,
+    now: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.hostingTenantAccount.updateMany({
+      where: { organizationId, ...noNetworkRemovalAt(now) },
+      data: { networkIdleSince: null, networkRemovalUntil: null },
+    });
+    return count === 1;
+  },
+
+  /** The sweep saw nothing using a `ready` account's network at `at`: its idle
+   *  period starts, unless it already runs. */
+  async startNetworkIdleInTx(id: string, at: Date, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.hostingTenantAccount.updateMany({
+      where: { id, state: 'ready', networkIdleSince: null },
+      data: { networkIdleSince: at },
+    });
+  },
+
+  /** The sweep saw the account's network in use: no idle period runs. */
+  async endNetworkIdleInTx(id: string, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.hostingTenantAccount.updateMany({
+      where: { id, networkIdleSince: { not: null } },
+      data: { networkIdleSince: null },
+    });
+  },
+
+  /** Take the right to ask AWS to delete the account's network until `until`:
+   *  only a `ready` account, idle since `idleBefore` or earlier, whose removal
+   *  nobody else is asking for. True when taken. */
+  async claimNetworkRemovalInTx(
+    id: string,
+    claim: { now: Date; idleBefore: Date; until: Date },
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.hostingTenantAccount.updateMany({
+      where: {
+        id,
+        state: 'ready',
+        networkIdleSince: { lte: claim.idleBefore },
+        ...noNetworkRemovalAt(claim.now),
+      },
+      data: { networkRemovalUntil: claim.until },
+    });
+    return count === 1;
+  },
+
+  /** The delete has begun: give the claim taken until `until` back. */
+  async releaseNetworkRemovalInTx(
+    id: string,
+    until: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.hostingTenantAccount.updateMany({
+      where: { id, networkRemovalUntil: until },
+      data: { networkRemovalUntil: null },
     });
   },
 

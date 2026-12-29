@@ -70,6 +70,7 @@ function harness(options: { ready?: boolean } = {}) {
   const state = { ready: options.ready ?? true };
   const clientsFor: Array<{ accountId: string; region: string }> = [];
   const accountAsks: string[] = [];
+  const networkUses: string[] = [];
   const organizationAsks: string[] = [];
   const logs: AwsHostingLogLine[] = [];
   const deps: AwsHostingDeps = {
@@ -81,6 +82,9 @@ function harness(options: { ready?: boolean } = {}) {
     ensureTenantAccount: async (organizationId) => {
       accountAsks.push(organizationId);
       return state.ready ? { ready: true, accountId: ACCOUNT } : { ready: false, accountId: null };
+    },
+    beginNetworkUse: async (organizationId) => {
+      networkUses.push(organizationId);
     },
     organizationOf: async (repositoryId) => {
       organizationAsks.push(repositoryId);
@@ -102,7 +106,18 @@ function harness(options: { ready?: boolean } = {}) {
   const advance = (seconds: number) => {
     clock.t += seconds * 1000;
   };
-  return { port, deps, clients, state, clientsFor, accountAsks, organizationAsks, logs, advance };
+  return {
+    port,
+    deps,
+    clients,
+    state,
+    clientsFor,
+    accountAsks,
+    networkUses,
+    organizationAsks,
+    logs,
+    advance,
+  };
 }
 type Harness = ReturnType<typeof harness>;
 
@@ -514,14 +529,16 @@ describe('ensureApp and the push credential', () => {
 });
 
 describe('ensurePushNamespace (MOTIR-5775)', () => {
-  it('applies the registry alone and answers its repository URI; revoking is a no-op', async () => {
+  it('applies the network then the registry and answers its repository URI; revoking is a no-op', async () => {
     const h = harness();
     const made = await h.port.ensurePushNamespace({ repositoryId: RID, kind: 'preview' });
     expect(made).toEqual({
       pushNamespace: 'mh/cmrepo1/preview',
       imageRepository: expect.stringMatching(/\.dkr\.ecr\..+\/mh\/cmrepo1\/preview$/),
     });
-    expect(creates(h)).toEqual(['createStack:motir-registry-cmrepo1']);
+    // The push roles trust the network stack's OIDC provider (MOTIR-13738).
+    expect(creates(h)).toEqual(['createStack:motir-network', 'createStack:motir-registry-cmrepo1']);
+    expect(h.networkUses).toEqual([ORG]);
     await expect(
       h.port.revokeDeployCredentials({ pushNamespace: made.pushNamespace }),
     ).resolves.toEqual({ revoked: 0 });

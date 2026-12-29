@@ -33,6 +33,7 @@ import type {
   PreviewEffectRequestedData,
   PreviewStartRequestedData,
 } from '@/lib/services/previewLifecycleService';
+import type { PreviewEnablementRequestedData } from '@/lib/services/previewEnablementService';
 import type { MergeReleaseRequestedData } from '@/lib/services/productionMergeReleaseService';
 import type { DirectDeployRequestedData } from '@/lib/services/directBuildDeployTriggerService';
 import type { ReleaseStatusRequestedData } from '@/lib/services/releaseDeploymentStatusService';
@@ -831,6 +832,9 @@ export interface JobEventDataMap {
   'preview/effect.requested': PreviewEffectRequestedData;
   /** A preview image landed: start the head's release (MOTIR-5776). */
   'preview/start.requested': PreviewStartRequestedData;
+  /** Switch previews on for one AWS-hosted repository, whose push namespace may
+   *  wait minutes for its account's network to be built (MOTIR-13738). */
+  'preview/enablement.requested': PreviewEnablementRequestedData;
   /** The index CATCH-UP sweep (MOTIR-5290) — re-asks the internal index allowance
    *  for repositories paused by a hard stop, and refreshes only where the head
    *  moved. Cross-tenant by design. */
@@ -944,6 +948,10 @@ export interface JobEventDataMap {
    *  enterprise tenant AWS account not yet ready is created or found, then
    *  bootstrapped. Cross-tenant by design: it walks every requested account. */
   'system.hosting-tenant-account-reconcile': SystemScheduledData;
+  /** The idle tenant network sweep (MOTIR-13738) — the shared network of every
+   *  enterprise tenant AWS account that has held no app for 7 days is deleted.
+   *  Cross-tenant by design: it walks every ready account. */
+  'system.hosting-tenant-network-sweep': SystemScheduledData;
   /** The production health prober (Story MOTIR-9799 · MOTIR-12106) — every
    *  Motir-hosted production app's state and crash events. Cross-tenant by
    *  design: it walks every application, writing under each row's workspace. */
@@ -1300,7 +1308,11 @@ export type JobEventData<N extends JobEventName> = JobEventDataMap[N];
  * `email.send` + the `work-item/*` events.
  */
 export type { DesignAutoRerunRequestedData };
-export type { PreviewEffectRequestedData, PreviewStartRequestedData };
+export type {
+  PreviewEffectRequestedData,
+  PreviewEnablementRequestedData,
+  PreviewStartRequestedData,
+};
 export type { GateResumeRequestedData };
 export type { PlanOfferRequirementPageRequestedData };
 

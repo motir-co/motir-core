@@ -57,6 +57,7 @@ import { awsCostFetch } from './definitions/awsCostFetch';
 import { hostAccountReconcile } from './definitions/hostAccountReconcile';
 import { hostAccountState } from './definitions/hostAccountState';
 import { hostingTenantAccountReconcile } from './definitions/hostingTenantAccountReconcile';
+import { hostingTenantNetworkSweep } from './definitions/hostingTenantNetworkSweep';
 import { hostingTenantHandoverAdvance } from './definitions/hostingTenantHandoverAdvance';
 import { productionHealthProbe } from './definitions/productionHealthProbe';
 import { hostedReleaseSweep } from './definitions/hostedReleaseSweep';
@@ -81,7 +82,10 @@ import { supervisionSweep } from './definitions/supervisionSweep';
 import { abandonedPlanSweep } from './definitions/abandonedPlanSweep';
 import { scipUploadCredentialMaintenance } from './definitions/scipUploadCredentialMaintenance';
 import { codeGraphDriftSweep } from './definitions/codeGraphDriftSweep';
-import { previewEnablementSweep } from './definitions/previewEnablementSweep';
+import {
+  previewEnablementRequested,
+  previewEnablementSweep,
+} from './definitions/previewEnablementSweep';
 import { previewEffect, previewReaper, previewStart } from './definitions/previewLifecycle';
 import { previewUsageAccrual } from './definitions/previewUsageAccrual';
 import { codeGraphIndexCatchUp } from './definitions/codeGraphIndexCatchUp';
@@ -213,6 +217,8 @@ export const jobDefinitions = [
   awsCostFetch,
   hostAccountState,
   hostingTenantAccountReconcile,
+  // A tenant account's network goes after 7 idle days (MOTIR-13738).
+  hostingTenantNetworkSweep,
   hostingTenantHandoverAdvance,
   hostedRunAdmit,
   hostedRunSupervise,
@@ -235,6 +241,7 @@ export const jobDefinitions = [
   scipUploadCredentialMaintenance,
   // The preview enablement sweep (Story MOTIR-5766 · MOTIR-5775).
   previewEnablementSweep,
+  previewEnablementRequested,
   // The preview lifecycle (Story MOTIR-5766 · MOTIR-5776).
   previewEffect,
   previewStart,

@@ -1,4 +1,5 @@
 import { defineJob } from '../defineJob';
+import type { PreviewEnablementRequestedData } from '../types';
 
 /**
  * THE PREVIEW ENABLEMENT SWEEP (Story MOTIR-5766 · MOTIR-5775).
@@ -29,5 +30,26 @@ export const previewEnablementSweep = defineJob(
   },
   (ctx, services) => {
     return ctx.step.run('preview-enablement-sweep', () => services.previewEnablement.sweep());
+  },
+);
+
+/**
+ * Previews on for ONE repository, asked for at its establishment (MOTIR-13738).
+ * An AWS repository's push namespace needs its account's network, and building
+ * that — the account's first, or one removed while the account was idle — takes
+ * minutes the establishing request cannot hold. The sweep above is still the
+ * retry for a run that fails for good.
+ */
+export const previewEnablementRequested = defineJob(
+  {
+    id: 'preview/enablement.requested',
+    retryPolicy: 'idempotent',
+    idempotency: 'event.data.idempotencyKey',
+  },
+  (ctx, services) => {
+    const { repositoryId } = ctx.event.data as PreviewEnablementRequestedData;
+    return ctx.step.run('preview-enablement', () =>
+      services.previewEnablement.enable(repositoryId),
+    );
   },
 );

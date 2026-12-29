@@ -27,6 +27,7 @@ export {
 } from './sdk';
 export * from './registry';
 export * from './network';
+export * from './networkRemoval';
 export * from './database';
 export * from './releaseTemplate';
 export * from './function';

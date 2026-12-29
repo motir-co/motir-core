@@ -866,6 +866,26 @@ describe('edges a delivery or a job can reach', () => {
     expect(await preview()).toMatchObject({ neonBranchId: null, neonProjectId: null });
   });
 
+  it('an AWS preview asks for its push namespace as the head is announced, and again on a retry', async () => {
+    const fx = await makeWorkItemFixture();
+    const { rowId } = await enabledRow(fx, { target: 'aws' });
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    const { id } = await preview();
+    const ensure = vi
+      .spyOn(getHostingDeployPort('aws'), 'ensurePushNamespace')
+      .mockRejectedValueOnce(new Error('the network is not up yet'));
+
+    // MOTIR-13738: an idle account's network was removed, and with it what the
+    // workflow's push role trusts.
+    await expect(previewLifecycleService.runEffect(id, 'announce')).rejects.toThrow('not up yet');
+    expect((await preview()).githubDeploymentId).not.toBeNull();
+    expect(await previewLifecycleService.runEffect(id, 'announce')).toEqual({ status: 'skipped' });
+    expect(ensure.mock.calls).toEqual([
+      [{ repositoryId: rowId, kind: 'preview' }],
+      [{ repositoryId: rowId, kind: 'preview' }],
+    ]);
+  });
+
   it('names a non-Error refusal in the failure reason', async () => {
     const fx = await makeWorkItemFixture();
     await enabledRow(fx);
