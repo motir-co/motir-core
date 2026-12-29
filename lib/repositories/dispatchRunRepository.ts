@@ -1,3 +1,4 @@
+import { reviewAgentNameOf } from '@/lib/agentReview/reviewAgentName';
 import type {
   DispatchCommand,
   DispatchRun,
@@ -96,7 +97,8 @@ export interface RunningDispatchRunInAgent {
   createdById: string | null;
 }
 
-/** A running review run — hosted (no agent) or in a person's own agent. */
+/** A running review run — hosted or opened by the skill (no agent instance), or in one of a
+ *  person's My agents. */
 export type RunningReviewRun = Omit<RunningDispatchRunInAgent, 'agentInstanceId'> & {
   agentInstanceId: string | null;
 };
@@ -911,6 +913,7 @@ export const dispatchRunRepository = {
         origin: true,
         startedAt: true,
         createdById: true,
+        agent: true,
         agentInstance: { select: { name: true } },
         cards: { where: ofItems, select: { workItemId: true } },
       },
@@ -923,7 +926,7 @@ export const dispatchRunRepository = {
           origin: run.origin,
           startedAt: run.startedAt,
           createdById: run.createdById,
-          agentName: run.agentInstance?.name ?? null,
+          agentName: reviewAgentNameOf(run),
         });
       }
     }
@@ -947,7 +950,8 @@ export const dispatchRunRepository = {
    * review run an `agent_review` gate's band links (MOTIR-6825): every review run of a
    * gate is opened under `agent-review:<gateId>:…`, so its newest run is this read. Its
    * status, origin, starter and agent say whether a review is in flight, and in whose agent
-   * (Story MOTIR-11941 · MOTIR-11948).
+   * (Story MOTIR-11941 · MOTIR-11948). `agent` is the harness a review run opened by the
+   * `motir review` skill names (MOTIR-13771).
    */
   async findLatestByIdempotencyKeyPrefix(
     workspaceId: string,
@@ -960,6 +964,7 @@ export const dispatchRunRepository = {
     status: DispatchRun['status'];
     origin: DispatchRun['origin'];
     createdById: string | null;
+    agent: string | null;
     agentInstance: { name: string } | null;
   } | null> {
     return tx.dispatchRun.findFirst({
@@ -972,8 +977,32 @@ export const dispatchRunRepository = {
         status: true,
         origin: true,
         createdById: true,
+        agent: true,
         agentInstance: { select: { name: true } },
       },
+    });
+  },
+
+  /**
+   * The REVIEW RUN of one item that its caller reports themselves (MOTIR-13771) — the run
+   * `start_review_run` opened and the caller's own verdict ends. Their hosted and own-agent
+   * reviews are not it: those close themselves. At most one, because one review of an item
+   * runs at a time (`lib/agentReview/reviewOpenGuard.ts`).
+   */
+  async findRunningAgentReportedReview(
+    createdById: string,
+    workItemId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ id: string } | null> {
+    return tx.dispatchRun.findFirst({
+      where: {
+        createdById,
+        command: 'review',
+        reportedBy: 'agent',
+        status: 'running',
+        cards: { some: { workItemId } },
+      },
+      select: { id: true },
     });
   },
 
@@ -1288,6 +1317,12 @@ export const dispatchRunRepository = {
    * `staleBefore` (or unset) — the READ in front of {@link touchHeartbeatsByIds}.
    * `reportedBy` narrows to one reporter, or `null` reads both.
    *
+   * ⚠️ NEVER A REVIEW RUN (MOTIR-13771, `agent-reported-runs.md` AMENDMENT 1). The
+   * heartbeat is the PERSON's, and nothing in an MCP call says which of their sessions
+   * made it: a review whose session died would be kept alive by every other session they
+   * have open, and its card would read *Reviewing* for as long as they keep working. A
+   * review run is beaten only by a `report_action` that names it.
+   *
    * It exists so the every-call heartbeat costs a READ on the ordinary call: most
    * calls come from a caller with no stale run, and those must issue no write at all
    * (a read-only tool is measured issuing zero writes,
@@ -1304,6 +1339,7 @@ export const dispatchRunRepository = {
         createdById,
         status: 'running',
         origin: 'local',
+        command: { not: 'review' },
         ...(reportedBy !== null ? { reportedBy } : {}),
         OR: [{ lastHeartbeatAt: null }, { lastHeartbeatAt: { lt: staleBefore } }],
       },

@@ -177,7 +177,7 @@ export const TOOL_ANNOTATIONS: Record<McpToolName, McpToolAnnotations> = {
     idempotentHint: false,
     openWorldHint: false,
   },
-  // W: workItemRun.ts → dispatchRunService.closeAgentRun — closes the run for good and overwrites the cards' implementation provenance; an already-closed run writes nothing
+  // W: workItemRun.ts → dispatchRunService.closeAgentRun — closes the run for good and overwrites the cards' implementation provenance (a review run's close stamps none); an already-closed run writes nothing
   close_work_item_run: {
     readOnlyHint: false,
     destructiveHint: true,
@@ -533,7 +533,14 @@ export const TOOL_ANNOTATIONS: Record<McpToolName, McpToolAnnotations> = {
   },
   // R: findWorkItemsForPullRequest.ts → githubPullRequestService.findWorkItemsForPullRequest (delivery rows read in one workspace-bound transaction)
   find_work_items_for_pull_request: { readOnlyHint: true, openWorldHint: false },
-  // W: submitReviewVerdict.ts → reviewVerdictService.submit — appends a review verdict record, decides the awaiting agent_review gate, withdraws an approve-and-merge gate and cancels a hosted run on a send-back; a repeat is recorded as second
+  // W: reviewRun.ts → skillReviewRunService.start — opens a review run and its `run_opened` event and clears the gate's could-not-run reason; the same requestKey again answers `mine` and writes nothing. Additive: nothing on the card moves
+  start_review_run: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  // W: submitReviewVerdict.ts → reviewVerdictService.submit — appends a review verdict record, decides the awaiting agent_review gate, withdraws an approve-and-merge gate and cancels a hosted run on a send-back; ends the caller's own review run; a repeat is recorded as second
   submit_review_verdict: {
     readOnlyHint: false,
     destructiveHint: true,

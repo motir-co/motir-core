@@ -227,6 +227,8 @@ export function mcpToolArgs(t: McpToolTargets): Record<McpToolName, Record<strin
     // card as not-found, so no run opens, reports or closes.
     start_work_item_run: { key: t.item1, harness: 'Rogue Agent' },
     report_action: { key: t.item1, action: 'rogue step' },
+    // MOTIR-13771 — the review run, item-keyed the same way.
+    start_review_run: { key: t.item1, harness: 'Rogue Agent', requestKey: 'rogue' },
     close_work_item_run: { key: t.item1, runId: 'run_whatever', outcome: 'completed' },
     // MOTIR-3361 — aimed at tenant A's PROJECT: a non-member must read the
     // key as not-found rather than write a standing planner instruction

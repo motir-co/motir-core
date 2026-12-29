@@ -579,10 +579,18 @@ export class AgentRunNotYoursError extends Error {
  */
 export class AgentRunNoOpenRunError extends Error {
   readonly code = 'AGENT_RUN_NO_OPEN_RUN';
-  constructor(readonly workItemKey: string) {
+  constructor(
+    readonly workItemKey: string,
+    /** The run the call NAMED (MOTIR-13771), when it named one: it is over, or not theirs. */
+    readonly runId?: string,
+  ) {
     super(
-      `You have no open run on ${workItemKey}. Call \`start_work_item_run\` with this key ` +
-        'once you hold its claim, then report your steps; nothing was written.',
+      runId === undefined
+        ? `You have no open run on ${workItemKey}. Call \`start_work_item_run\` with this key ` +
+            'once you hold its claim, then report your steps; nothing was written.'
+        : `Run ${runId} is not an open run of yours on ${workItemKey}: it has ended, or it was ` +
+            'never yours. A review still working starts again with `start_review_run`; nothing ' +
+            'was written.',
     );
     this.name = 'AgentRunNoOpenRunError';
   }
@@ -595,19 +603,24 @@ export class AgentRunNoOpenRunError extends Error {
  *   `card_settled` may be reported; every other kind is the server's or the runner's.
  * - `cli_run` — the run is a CLI or hosted one, whose runner writes those four
  *   itself, so the agent reports `action` only there.
+ * - `review_run` — the run is a review (MOTIR-13771): it checks nothing out for a card,
+ *   links no pull request and settles no card, so it too takes `action` only.
  */
 export class AgentRunEventKindNotAllowedError extends Error {
   readonly code = 'AGENT_RUN_EVENT_KIND_NOT_ALLOWED';
   constructor(
     readonly kind: string,
-    readonly why: 'kind' | 'cli_run',
+    readonly why: 'kind' | 'cli_run' | 'review_run',
   ) {
     super(
       why === 'kind'
         ? `An agent may not report a \`${kind}\` event. It may send only checkout_ready, ` +
             'delivery_linked, leg_verdict and card_settled; nothing was written.'
-        : `This run is reported by its runner, which writes \`${kind}\` itself. Report your ` +
-            'step with `action` only; nothing was written.',
+        : why === 'cli_run'
+          ? `This run is reported by its runner, which writes \`${kind}\` itself. Report your ` +
+            'step with `action` only; nothing was written.'
+          : `This is a review run, which has no \`${kind}\` to report. Report your step with ` +
+            '`action` only; nothing was written.',
     );
     this.name = 'AgentRunEventKindNotAllowedError';
   }
@@ -616,14 +629,20 @@ export class AgentRunEventKindNotAllowedError extends Error {
 /**
  * A `report_action` or `close_work_item_run` that is malformed: an `action` that is
  * empty or longer than {@link AGENT_ACTION_MAX_CHARS}, an `action` or `events`
- * without the card's `key`, or a close with `abandoned`, which only the reap writes.
+ * without the card's `key`, a close with `abandoned`, which only the reap writes, or a
+ * REVIEW run closed with an outcome only a build has (MOTIR-13771).
  */
 export const AGENT_ACTION_MAX_CHARS = 500;
 
 export class AgentRunReportInvalidError extends Error {
   readonly code = 'AGENT_RUN_REPORT_INVALID';
   constructor(
-    readonly reason: 'action_empty' | 'action_too_long' | 'key_required' | 'abandoned',
+    readonly reason:
+      | 'action_empty'
+      | 'action_too_long'
+      | 'key_required'
+      | 'abandoned'
+      | 'review_outcome',
     detail?: number,
   ) {
     super(
@@ -635,8 +654,11 @@ export class AgentRunReportInvalidError extends Error {
           : reason === 'key_required'
             ? '`key` is required with `action` or `events`: the run is found from the card. ' +
               'Call with no arguments for a heartbeat only; nothing was written.'
-            : '`abandoned` is written only by the reap. Close with the outcome that happened; ' +
-              'nothing was written.',
+            : reason === 'abandoned'
+              ? '`abandoned` is written only by the reap. Close with the outcome that happened; ' +
+                'nothing was written.'
+              : 'A review run ends `completed`, `halted` or `interrupted`; the other outcomes ' +
+                'belong to a run that builds. Nothing was written.',
     );
     this.name = 'AgentRunReportInvalidError';
   }

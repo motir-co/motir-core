@@ -1,3 +1,4 @@
+import { reviewAgentNameOf } from '@/lib/agentReview/reviewAgentName';
 import { reviewRunKeyPrefix } from '@/lib/agentReview/reviewRunKey';
 import type { AgentReviewViewDto } from '@/lib/dto/agentReview';
 import { dispatchRunLabel } from '@/lib/howToTest/author';
@@ -35,14 +36,28 @@ export const agentReviewViewService = {
     );
     const gate = read.gate;
     if (!gate) return null;
-    const { row, run } = await withWorkspaceContext(ctx, async (tx) => ({
-      row: await approvalGateRepository.findById(gate.id, tx),
-      run: await dispatchRunRepository.findLatestByIdempotencyKeyPrefix(
+    const { row, run } = await withWorkspaceContext(ctx, async (tx) => {
+      const ofGate = await dispatchRunRepository.findLatestByIdempotencyKeyPrefix(
         ctx.workspaceId,
         reviewRunKeyPrefix(gate.id),
         tx,
-      ),
-    }));
+      );
+      // A review the `motir review` skill opened BEFORE the gate was raised is keyed under the
+      // item (MOTIR-13771). It is the one running, and no door starts another beside it, so the
+      // band shows it as the Workbench row does.
+      const running =
+        gate.state === 'awaiting' && ofGate?.status !== 'running'
+          ? (await dispatchRunRepository.findRunningReviewsByWorkItems([workItemId], tx)).get(
+              workItemId,
+            )
+          : undefined;
+      return {
+        row: await approvalGateRepository.findById(gate.id, tx),
+        run: running
+          ? { ...running, id: running.dispatchRunId, status: 'running' as const }
+          : ofGate && { ...ofGate, agentName: reviewAgentNameOf(ofGate) },
+      };
+    });
     const findingsRefs = gate.noteMd ? await resolveMarkdownWorkItemRefs(gate.noteMd, ctx) : {};
     return {
       gate,
@@ -55,11 +70,11 @@ export const agentReviewViewService = {
       run: run
         ? {
             id: run.id,
-            label: dispatchRunLabel(run.command, run.startedAt),
+            label: dispatchRunLabel('review', run.startedAt),
             startedAt: run.startedAt.toISOString(),
             status: run.status,
             origin: run.origin,
-            agentName: run.agentInstance?.name ?? null,
+            agentName: run.agentName,
             byViewer: run.createdById !== null && run.createdById === ctx.userId,
           }
         : null,

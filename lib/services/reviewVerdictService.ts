@@ -44,6 +44,7 @@ import { approvalGatesService } from '@/lib/services/approvalGatesService';
 import { recomputeWorkItemFixReason } from '@/lib/services/fixReasonService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { reviewBotPostService } from '@/lib/services/reviewBotPostService';
+import { dispatchRunService } from '@/lib/services/dispatchRunService';
 import { resolveRunTargetFor } from '@/lib/services/runTarget';
 import { workItemsService } from '@/lib/services/workItemsService';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
@@ -76,6 +77,10 @@ import { withWorkspaceContext } from '@/lib/workspaces/context';
 //      gate is withdrawn under `agent_changes_requested`, and `resolveGateSet` does not
 //      raise it again at this version while the send-back stands. The card's To fix
 //      answer is recomputed in the same transaction.
+//   6. THE SUBMITTER'S OWN REVIEW RUN ENDS with a verdict that answered (MOTIR-13771): the
+//      run `start_review_run` opened is closed `completed` in the transaction that stores
+//      the verdict, so it is over whatever the session that sent it does next. A verdict
+//      with no such run is stored as it always was.
 //
 // ── Why the gate-on decide is NOT in this service's transaction ──────────────────────
 // `decide()` opens its own (it is the one door every gate decision passes through, with
@@ -354,6 +359,24 @@ export const reviewVerdictService = {
       model: input.model,
     });
     const scope = { userId: ctx.userId, workspaceId: ctx.workspaceId };
+    /** End the submitter's own skill review with its verdict (6) — last in its transaction. */
+    const endOwnReviewRun = (
+      outcome: 'decided' | 'recorded',
+      gateId: string | null,
+      tx: Prisma.TransactionClient,
+    ) =>
+      dispatchRunService.completeAgentReviewWithin(
+        item.id,
+        {
+          verdict,
+          subjectVersion: input.subjectVersion,
+          outcome,
+          gateId,
+          summaryMd: input.summaryMd ?? null,
+        },
+        ctx,
+        tx,
+      );
     /** Store the verdict as `second` and refuse it — its own transaction. */
     const refuseSecond = async (gateId: string | null): Promise<never> => {
       await withWorkspaceContext(scope, (tx) =>
@@ -403,6 +426,7 @@ export const reviewVerdictService = {
         reviewBotPostService.requestPostAfterCommit(ctx.workspaceId, recorded.id);
         const withdrew = verdict === 'changes_requested' ? await applySendBack(item.id, tx) : [];
         await recomputeWorkItemFixReason(item.id, tx);
+        await endOwnReviewRun('recorded', null, tx);
         return { recorded, withdrew };
       });
     } catch (err) {
@@ -472,6 +496,7 @@ export const reviewVerdictService = {
         );
         const withdrew = verdict === 'changes_requested' ? await applySendBack(item.id, tx) : [];
         if (withdrew.length > 0) await recomputeWorkItemFixReason(item.id, tx);
+        await endOwnReviewRun('decided', gateId, tx);
         return { record, withdrew };
       });
     } catch (err) {

@@ -88,7 +88,7 @@ a recorded preference.
   accepts it as input.
 - **Every pre-existing writer writes `cli`:** the v1 ingest, the hosted start, the
   instance start, and the repair and continue claims. Existing rows are `cli`.
-- **Only `start_work_item_run` writes `agent`.**
+- **Only `start_work_item_run` writes `agent`** — and, since AMENDMENT 1, `start_review_run`.
 
 ### 2 · Open: `start_work_item_run { key, harness, model? }`
 
@@ -248,3 +248,46 @@ Q3 holds in full:
   including which harnesses get a hook, the MCP server name each hook targets, and how a
   runbook install that copies skills without the plugin gets one.
 - **Any change to the CLI's v1 ingest, or to who may read a run.**
+
+---
+
+## AMENDMENT 1 (2026-12-29, MOTIR-13771) — an agent may report its own REVIEW
+
+**What was missing.** A review Motir starts (hosted, or in one of a person's My agents) is a
+`review` run on the card, and every surface that says _Reviewing_ reads that run. A review a
+person runs with the `motir review` skill left no run until its verdict, so the card asked for
+a review that was already under way. §2 could not open it: a run is opened over a claim, and a
+reviewer claims nothing.
+
+**A second door, `start_review_run { key, harness, model?, requestKey }`.** Not a flag on
+`start_work_item_run`, whose ground (the claim) and whose end (the implementer) are both wrong
+for a review. It opens `command: review`, `origin: local`, `reportedBy: agent`, with one leg on
+the card.
+
+- **It asserts what the verdict asserts:** `work_item:edit`, and that the card is a run target
+  with something to review. Nothing on the card is written.
+- **One review of a card at a time, across every door** (`approval-gates.md` §12.18, §12.19).
+  Another review running is the result `already_running`. **`requestKey` tells one session
+  from another**, because an MCP call carries no session of its own: the same key again answers
+  `mine`, and a second session of the same person is told a review is running.
+
+**§3 · Report.** `report_action` takes an optional `runId`, the only way to a review run. Found
+from the card alone, a step of a build and a step of a review by the same person would land on
+whichever was newer. A review run takes `action` only.
+
+**§4 · Close.** `close_work_item_run` closes it, as `completed`, `halted` or `interrupted`.
+**A review run stamps no provenance**: its card is past Implemented by definition, so the stamp
+would name the reviewer as the implementer. A verdict that answers (`decided`, `recorded`) closes
+the submitter's run itself, so an agent that stops right after its verdict leaves nothing open.
+
+**§5 · Liveness. The every-call heartbeat passes a review run by.** It is the PERSON's: any Motir
+call by any of their sessions beats every agent-reported run they have open. For a build that
+errs on the kind side. For a review it would keep a dead one _Reviewing_, and its start buttons
+hidden, for as long as the person kept working elsewhere. So a review run is beaten only by a
+`report_action` that names it, and the skill reports before every step and at least every 20
+minutes. The 60-minute window and the end at the last heartbeat are §5's.
+
+**Not taken:** opening the run through `start_work_item_run` with the claim check off (one tool
+with two meanings of `completed`); and a shorter window for reviews (a review may read code or
+run a test for a long stretch, and a window that ends a working review is worse than an hour of
+a stale row).

@@ -7116,7 +7116,25 @@ out of every count as _"not an approval"_:
     because a start or an end writes no gate and leaves the count alone. `dispatch_run` and
     `dispatch_run_card` therefore carry live-signal triggers, silent for every run that is not
     a review and for every write that does not change its status.
-  - **A `motir review` typed in a terminal records no run**, so its row keeps _Review to run_.
+  - ~~**A `motir review` typed in a terminal records no run**, so its row keeps _Review to
+    run_.~~ **AMENDED 2026-12-29 (MOTIR-13771): a review run with the `motir review` skill
+    records its run too**, so its row reads _Reviewing_, naming the agent it runs in.
+    - **The door is `start_review_run`** (`agent-reported-runs.md` AMENDMENT 1). It opens a
+      `review` run, `origin: local`, `reportedBy: agent`, on the run target. **It takes the
+      verdict's authority**, `work_item:edit`, and not the routed set: whoever may submit the
+      verdict may say its review has begun. It takes no claim and writes no status, assignee
+      or implementer. A review may start before it is asked, as it always could.
+    - **One review of a card at a time covers it** (§12.18). It opens under the item's review
+      lock with both start buttons, so none of the three starts beside another. A review
+      already running is an answer that says where it runs, and the skill stops there.
+    - **It ends with its verdict**: a `decided` or `recorded` verdict closes the submitter's
+      own skill review in the transaction that stores it. A superseded gate cancels it as it
+      cancels any review run (§12.5).
+    - **It ends without one** when the skill closes it, or after 60 minutes with no report of
+      its own. Neither writes §12.6's could-not-run reason, which is for a review Motir ran:
+      the gate is as it was, and the row offers its start controls again.
+    - **The verdict door is unchanged.** It asks for no run, so an older skill, or one whose
+      run could not be recorded, still submits, and its row keeps _Review to run_ meanwhile.
 - **It is still not an approval.** `awaitingRoutedToWhere` keeps `kind: { not: 'agent_review' }`:
   the approvals list, its `total` and the decision-waiting marker are unchanged, and the row
   stays its own kind (§12.1).

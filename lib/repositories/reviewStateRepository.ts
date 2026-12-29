@@ -1,3 +1,4 @@
+import { reviewAgentNameOf } from '@/lib/agentReview/reviewAgentName';
 import type { ApprovalGate, Prisma } from '@/generated/prisma/client';
 import {
   gateIdOfReviewRunKey,
@@ -50,8 +51,8 @@ export interface ItemReviewRunRow {
   dispatchRunId: string;
   /** {@link REVIEW_NO_VERDICT_REASON} on `could_not_run`; null while in flight. */
   reason: string | null;
-  /** The run itself — who opened it, when, and in whose agent (`instance`) or Motir's
-   *  (`hosted`) — so the review part can say what is reviewing (MOTIR-11948). */
+  /** The run itself — who opened it, when, and in whose agent (`instance`, or `local` for
+   *  the `motir review` skill, MOTIR-13771) or Motir's (`hosted`) — so the review part can say what is reviewing (MOTIR-11948). */
   origin: 'hosted' | 'instance' | 'local';
   startedAt: Date;
   createdById: string | null;
@@ -250,6 +251,7 @@ export const reviewStateRepository = {
         origin: true,
         startedAt: true,
         createdById: true,
+        agent: true,
         agentInstance: { select: { name: true } },
       },
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
@@ -277,7 +279,7 @@ export const reviewStateRepository = {
         origin: run.origin,
         startedAt: run.startedAt,
         createdById: run.createdById,
-        agentName: run.agentInstance?.name ?? null,
+        agentName: reviewAgentNameOf(run),
       };
       if (run.status === 'running') {
         out.set(workItemId, { state: 'in_flight', reason: null, ...facts });

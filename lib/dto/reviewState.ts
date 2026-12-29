@@ -156,8 +156,9 @@ export interface ReviewStateDTO {
 
 /**
  * A review run as the review part names it (Story MOTIR-11941 · MOTIR-11948; design § 33.4):
- * Motir's (`hosted`) or one of a person's own agents (`instance`, with its name), who
- * started it and when, and the run's own label for its link.
+ * Motir's (`hosted`), one of a person's My agents (`instance`, with its name) or the agent
+ * they ran the `motir review` skill in (`local`, with its harness — MOTIR-13771), who started
+ * it and when, and the run's own label for its link.
  */
 export interface ReviewRunFactsDTO {
   dispatchRunId: string;
@@ -165,7 +166,8 @@ export interface ReviewRunFactsDTO {
   label: string;
   /** ISO-8601. */
   startedAt: string;
-  /** The agent's name for an `instance` run; null otherwise, or once the agent is gone. */
+  /** The agent's name for `instance`, the harness for `local`; null for Motir's agent, or once
+   *  the agent is gone. */
   agentName: string | null;
   /** The reader started it. */
   byViewer: boolean;

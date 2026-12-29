@@ -513,6 +513,13 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // Pinned from the LIVE handshake, never hand-computed.
     descriptionFingerprint: '8c0749c2848a',
   },
+  start_review_run: {
+    // MOTIR-13771 (`agent-reported-runs.md` AMENDMENT 1).
+    summary:
+      'Say your own review of a card has begun, naming your harness and model, so the card shows it is being reviewed. It claims nothing and moves no status.',
+    // Pinned from the LIVE handshake, never hand-computed.
+    descriptionFingerprint: '3cf24d0ceaf4',
+  },
   submit_review_verdict: {
     // MOTIR-10333 (Story MOTIR-10327; `approval-gates.md` §12.11).
     summary:
@@ -1371,12 +1378,12 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
   report_action: {
     summary:
       'Say the step you are about to take on a card, record a milestone, or send a heartbeat for your open runs.',
-    descriptionFingerprint: '8ca2af76044a',
+    descriptionFingerprint: 'cf3f73039274',
   },
   close_work_item_run: {
     summary:
       'End your run of a card with how it went; a delivered close records you as the implementer.',
-    descriptionFingerprint: 'f9b55d5e5987',
+    descriptionFingerprint: 'e3210b9f848f',
   },
   add_comment: {
     // Re-pinned for MOTIR-10233 with the summary REWRITTEN: the tool gained

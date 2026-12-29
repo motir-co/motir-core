@@ -283,6 +283,12 @@ export const EXEMPT_TOOLS = {
     'to report into and the cards it covers. The run READ stays unreachable from MCP ' +
     '(`MCP_UNREACHABLE_RESOURCES.DispatchRun`), so this narrow shape must not grow into it ' +
     '(MOTIR-7451).',
+  start_review_run:
+    'Returns a REVIEW-RUN RECEIPT — `{ outcome, key, runId, subjectVersion, gateId }`, or ' +
+    '`already_running` with `running: { runId, origin, agentName, startedByName, byCaller, ' +
+    'startedAt }`, the review under way that kept this one from opening. v1 has no operation ' +
+    'that opens a review: a hosted one is started from the app and reported by its own CLI ' +
+    '(MOTIR-13771).',
   report_action:
     'Returns an APPEND RECEIPT — `{ outcome, runId, accepted, refused: [{ kind, reason }] }`, ' +
     'plus `seq` and the run’s reporter when it wrote, or `touched` for the no-argument ' +
