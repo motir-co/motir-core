@@ -14,7 +14,7 @@ import type { CodeGraphForwardData } from '../types';
 // `system.code-graph-forward`.
 //
 // ONE thing GitHub reported about a connected repository's branch — a pull request
-// opened, reopened or closed, or the branch deleted — relayed to motir-ai, which
+// opened, reopened, closed, made a draft or marked ready, or the branch deleted — relayed to motir-ai, which
 // turns it into motir-codegraph's pull-request-state or retire call through its
 // mapping. The run keeps sending it until motir-ai gives a SETTLED answer.
 //
@@ -22,7 +22,9 @@ import type { CodeGraphForwardData } from '../types';
 //     ↓
 //   on a RE-SEND of a `state: open` report only, the pull request read LIVE
 //   (MOTIR-12321), NOT memoized:
-//     still open                                 → sent as it is
+//     still open, its draft flag unchanged       → sent as it is
+//     still open, its draft flag changed         → sent with the flag it has now,
+//                                                 at the host's `updated_at`
 //     closed or merged since                     → THAT is sent instead, with the
 //                                                 host's `updated_at` (and `merged_at`)
 //     gone (404 / 410) · repository disconnected → succeeded, nothing sent
@@ -31,7 +33,7 @@ import type { CodeGraphForwardData } from '../types';
 //   ONE call, NOT memoized, picked by `kind`:
 //     settled  (recorded · stale · unknown_ref · default_branch · retired ·
 //               already_done)                   → succeeded, no retry — EXCEPT:
-//     unknown_ref on a `state: open` report     → `deferRun` on the same waits and
+//     unknown_ref on an open, NON-DRAFT report  → `deferRun` on the same waits and
 //                                                 the same 24 h deadline; past it,
 //                                                 succeeded with `unknown_ref`
 //     refused  (any 4xx but 401 and 429)         → succeeded, a warning, no retry
@@ -61,7 +63,9 @@ import type { CodeGraphForwardData } from '../types';
 // branch that never publishes (refused, oversized, paused) settles `unknown_ref` at
 // the deadline, with a warning. A closed or merged report stays settled on
 // `unknown_ref`: its branch is retired or was never held, and there is nothing to
-// protect.
+// protect. An open DRAFT's report settles on it too (MOTIR-13718): a draft's head is
+// not indexed, so the wait would run to the deadline for nothing, and
+// `ready_for_review` sends a report of its own.
 //
 // ⚠️ A HELD OPEN REPORT ASKS THE HOST AGAIN BEFORE EVERY RE-SEND (MOTIR-12321). The
 // wait above can outlive the pull request. Closed or merged before its head
@@ -122,12 +126,16 @@ export function codeGraphForwardWaitMs(elapsedMs: number): number {
   );
 }
 
+/** What a held open report was sent as instead, when the host said otherwise by then. */
+type ReportedAs = 'closed' | 'merged' | 'draft' | 'ready';
+
 /**
  * What a finished run records: the kind and the answer, never more — plus, when a
- * held open report found its pull request ended and reported THAT, the state it sent.
+ * held open report found its pull request ended, or its draft flag changed, and
+ * reported THAT, what it sent.
  */
 export type CodeGraphForwardResult =
-  | { kind: CodeGraphForwardData['kind']; outcome: string; reportedAs?: 'closed' | 'merged' }
+  | { kind: CodeGraphForwardData['kind']; outcome: string; reportedAs?: ReportedAs }
   | { kind: CodeGraphForwardData['kind']; outcome: 'refused'; status: number; code: string };
 
 /** The ONE call a pass makes, by kind. The body is built from named fields only. */
@@ -145,6 +153,7 @@ function send(data: CodeGraphForwardData): Promise<CodeGraphForwardAnswer<string
     ref: data.ref,
     pullRequestNumber: data.pullRequestNumber,
     state: data.state,
+    ...(data.draft === true ? { draft: true } : {}),
     ...(data.mergedAt !== undefined ? { mergedAt: data.mergedAt } : {}),
     reportedAt: data.reportedAt,
   });
@@ -165,7 +174,7 @@ export const codeGraphForward = defineJob(
     });
 
     let data = event;
-    let reportedAs: 'closed' | 'merged' | undefined;
+    let reportedAs: ReportedAs | undefined;
     let answer: CodeGraphForwardAnswer<string>;
     try {
       if (!firstPass && event.kind === 'pull_request_state' && event.state === 'open') {
@@ -183,6 +192,18 @@ export const codeGraphForward = defineJob(
             pullRequestNumber: event.pullRequestNumber,
             state: live.state,
             ...(live.mergedAt !== undefined ? { mergedAt: live.mergedAt } : {}),
+            reportedAt: live.reportedAt,
+          };
+        } else if (live.draft !== (event.draft === true)) {
+          reportedAs = live.draft ? 'draft' : 'ready';
+          data = {
+            kind: 'pull_request_state',
+            coreOrganizationId: event.coreOrganizationId,
+            repoRef: event.repoRef,
+            ref: event.ref,
+            pullRequestNumber: event.pullRequestNumber,
+            state: 'open',
+            ...(live.draft ? { draft: true as const } : {}),
             reportedAt: live.reportedAt,
           };
         }
@@ -203,13 +224,14 @@ export const codeGraphForward = defineJob(
           : 'code-graph forward: motir-ai or motir-codegraph unavailable',
       );
     }
-    const ended = reportedAs !== undefined ? { reportedAs } : {};
+    const sentAs = reportedAs !== undefined ? { reportedAs } : {};
 
     if (
       answer.kind === 'settled' &&
       answer.outcome === 'unknown_ref' &&
       data.kind === 'pull_request_state' &&
-      data.state === 'open'
+      data.state === 'open' &&
+      data.draft !== true
     ) {
       const elapsedMs = Date.now() - Date.parse(startedAt);
       if (elapsedMs < CODE_GRAPH_FORWARD_DEADLINE_MS) {
@@ -221,7 +243,7 @@ export const codeGraphForward = defineJob(
       console.warn(
         `[code-graph-forward] ${data.repoRef} ${data.ref} was never indexed within ${String(CODE_GRAPH_FORWARD_DEADLINE_MS / 3_600_000)} hours; pull request #${String(data.pullRequestNumber)} stays unrecorded as open`,
       );
-      return { kind: data.kind, outcome: answer.outcome };
+      return { kind: data.kind, outcome: answer.outcome, ...sentAs };
     }
 
     if (answer.kind === 'refused') {
@@ -230,6 +252,6 @@ export const codeGraphForward = defineJob(
       );
       return { kind: data.kind, outcome: 'refused', status: answer.status, code: answer.code };
     }
-    return { kind: data.kind, outcome: answer.outcome, ...ended };
+    return { kind: data.kind, outcome: answer.outcome, ...sentAs };
   },
 );

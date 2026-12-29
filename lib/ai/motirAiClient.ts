@@ -2638,6 +2638,8 @@ export interface CodeGraphPullRequestStateInput extends CodeGraphForwardScope {
   ref: string;
   pullRequestNumber: number;
   state: CodeGraphPullRequestState;
+  /** Whether the open pull request is a draft; sent only when true (MOTIR-13718). */
+  draft?: boolean;
   mergedAt?: string;
   /** When GitHub reported it: the service keeps the newest report per pull request. */
   reportedAt: string;
@@ -2713,6 +2715,7 @@ export function forwardPullRequestState(
       ref: input.ref,
       pullRequestNumber: input.pullRequestNumber,
       state: input.state,
+      ...(input.state === 'open' && input.draft === true ? { draft: true } : {}),
       ...(input.state === 'merged' && input.mergedAt !== undefined
         ? { mergedAt: input.mergedAt }
         : {}),

@@ -379,6 +379,7 @@ export function livePullRequest(
   opts: {
     number?: number;
     state?: 'open' | 'closed';
+    draft?: boolean;
     headRef?: string;
     headSha?: string;
     repoId?: number | string;
@@ -389,6 +390,8 @@ export function livePullRequest(
   return {
     number: opts.number ?? 7,
     state: opts.state ?? 'open',
+    draft: opts.draft ?? false,
+    updated_at: '2026-11-22T10:30:00Z',
     head: {
       ref: opts.headRef ?? 'feature-x',
       sha: opts.headSha ?? HANDOFF_HEAD,

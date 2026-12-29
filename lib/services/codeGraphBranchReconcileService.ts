@@ -32,7 +32,7 @@ import { withSystemContext } from '@/lib/workspaces/context';
 // enqueues the existing forward:
 //
 //   - same-repository pull requests on the head → one `pull_request_state` forward
-//     per pull request, with its own state and the host's times;
+//     per pull request, with its own state, its draft flag and the host's times;
 //   - none, and the branch is gone (404)        → one `retire`;
 //   - none, and the branch is live              → nothing (the 30-day window is its);
 //   - a pull request headed in a fork           → never forwarded.
@@ -363,15 +363,16 @@ async function resolveBranch(pass: RepoPass, ref: string): Promise<boolean> {
   // The code graph retires a branch the moment an ended report is recorded while
   // no open one is, and forwards are delivered in no fixed order. So a head with
   // an open pull request sends its open reports ONLY: an ended report beside one
-  // could land first and retire a branch whose pull request is open.
-  const open = list.pullRequests.filter((pr) => pr.state === 'open');
+  // could land first and retire a branch whose pull request is open. A draft counts
+  // with the ended ones (MOTIR-13718), as the code graph counts it.
+  const open = list.pullRequests.filter((pr) => pr.state === 'open' && pr.draft !== true);
   if (open.length > 0) {
     for (const pr of open) pass.decided.push(stateForward(pass, ref, pr));
     return true;
   }
   // A row of this repository that could not be read, or a page that was full, means
   // the head may hold a pull request this pass did not see, and it may be open:
-  // nothing is retired on that, by an ended report or by a retire.
+  // nothing is retired on that, by an ended or a draft's report or by a retire.
   const complete = list.malformed === 0 && !list.truncated;
   if (complete && list.pullRequests.length > 0) {
     for (const pr of list.pullRequests) pass.decided.push(stateForward(pass, ref, pr));
@@ -404,6 +405,7 @@ function stateForward(pass: RepoPass, ref: string, pr: BranchPullRequest): CodeG
     ref,
     pullRequestNumber: pr.number,
     state: pr.state,
+    ...(pr.draft === true ? { draft: true as const } : {}),
     ...(pr.mergedAt === undefined ? {} : { mergedAt: pr.mergedAt }),
     reportedAt: pr.updatedAt,
   };

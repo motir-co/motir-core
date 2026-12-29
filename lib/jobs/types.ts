@@ -481,6 +481,8 @@ export type CodeGraphForwardData =
       ref: string;
       pullRequestNumber: number;
       state: 'open' | 'closed' | 'merged';
+      /** Present, and true, exactly when the open pull request is a draft (MOTIR-13718). */
+      draft?: true;
       /** Exactly when `state` is `merged`. */
       mergedAt?: string;
       /** When GitHub reported it; the service keeps the newest per pull request. */

@@ -115,9 +115,11 @@ let liveRead: MockInstance<typeof codeGraphForwardLiveStateService.read>;
 
 beforeEach(async () => {
   await truncateJobRuns();
-  liveRead = vi
-    .spyOn(codeGraphForwardLiveStateService, 'read')
-    .mockResolvedValue({ kind: 'open' } satisfies CodeGraphForwardLiveState);
+  liveRead = vi.spyOn(codeGraphForwardLiveStateService, 'read').mockResolvedValue({
+    kind: 'open',
+    draft: false,
+    reportedAt: '2026-11-22T10:00:00Z',
+  } satisfies CodeGraphForwardLiveState);
   vi.stubEnv('MOTIR_AI_URL', 'https://ai.example.test');
   vi.stubEnv('MOTIR_AI_SERVICE_TOKEN', 'svc-token');
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -653,6 +655,47 @@ describe('a held open report reads its pull request live before it is re-sent', 
       expect(liveRead).toHaveBeenCalledWith(OPEN);
     },
   );
+
+  // MOTIR-13718: a draft's head is not indexed, so its report has nothing to wait for.
+  it('a draft report answered unknown_ref settles on its first pass', async () => {
+    const requests = stubMotirAi(settled('unknown_ref'));
+    expect(await passDriver({ ...OPEN, draft: true }).pass()).toEqual({
+      kind: 'done',
+      result: { kind: 'pull_request_state', outcome: 'unknown_ref' },
+    });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.body).toMatchObject({ state: 'open', draft: true });
+  });
+
+  it('converted to a draft while held: the draft is reported, and settles unknown_ref', async () => {
+    const codegraph = fakeCodeGraph();
+    const openRun = passDriver(OPEN);
+    expect((await openRun.pass()).kind).toBe('deferred');
+    liveRead.mockResolvedValue({ kind: 'open', draft: true, reportedAt: '2026-11-22T11:00:00Z' });
+    expect(await openRun.pass()).toEqual({
+      kind: 'done',
+      result: { kind: 'pull_request_state', outcome: 'unknown_ref', reportedAs: 'draft' },
+    });
+    expect(codegraph.requests.at(-1)).toMatchObject({
+      state: 'open',
+      draft: true,
+      reportedAt: '2026-11-22T11:00:00Z',
+    });
+  });
+
+  it('a draft report re-sent after an outage, marked ready since, is reported ready and waits for the index', async () => {
+    const requests = stubMotirAi('transport', settled('unknown_ref'), settled('recorded'));
+    const run = passDriver({ ...OPEN, draft: true });
+    expect((await run.pass()).kind).toBe('deferred');
+    liveRead.mockResolvedValue({ kind: 'open', draft: false, reportedAt: '2026-11-22T11:00:00Z' });
+    expect((await run.pass()).kind).toBe('deferred');
+    expect(requests[1]!.body).toMatchObject({ state: 'open', reportedAt: '2026-11-22T11:00:00Z' });
+    expect(requests[1]!.body).not.toHaveProperty('draft');
+    expect(await run.pass()).toEqual({
+      kind: 'done',
+      result: { kind: 'pull_request_state', outcome: 'recorded', reportedAs: 'ready' },
+    });
+  });
 
   it('through the real engine: deferred passes read live, and an open pull request is recorded open once its head publishes', async () => {
     const codegraph = fakeCodeGraph();

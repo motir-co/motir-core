@@ -27,7 +27,8 @@ import type { CodeGraphPrHeadIndexData } from '../types';
 // `system.code-graph-pr-head-index`.
 //
 // ONE same-repository pull request's head, handed to motir-ai for indexing on
-// `opened`, `reopened` and `synchronize` (`githubPrHeadIndexService`). motir-codegraph
+// `opened`, `reopened`, `synchronize` and `ready_for_review`, never for a draft
+// (`githubPrHeadIndexService`, MOTIR-13718). motir-codegraph
 // writes it as a delta over the named previous commit, or as a first index when that
 // commit is not one it holds.
 //
@@ -36,6 +37,7 @@ import type { CodeGraphPrHeadIndexData } from '../types';
 //   step  pr-gates-v2         the allowance and the paid AI plan (an `unknown`
 //                             answer defers from INSIDE the step)
 //   step  pr-head-v1          the pull request read LIVE from the host: still open,
+//                             not a draft,
 //                             still same-repository, its head ref and head sha
 //   step  pr-head-diff-v1     the row's stamped head, the host's two listings
 //                             between it and the head, and the push-or-first-index
@@ -56,7 +58,8 @@ import type { CodeGraphPrHeadIndexData } from '../types';
 // ⚠️ THE HEAD IS READ LIVE, NEVER TAKEN FROM THE DELIVERY. A redelivered or
 // out-of-order `synchronize` hands off the host's CURRENT head, so an older delivery
 // never sends an older commit as newer; a pull request closed before its run reads
-// it hands off nothing, so a late run cannot re-index a branch the close retired.
+// it hands off nothing, so a late run cannot re-index a branch the close retired. One
+// converted back to a draft is the same (MOTIR-13718).
 //
 // ⚠️ THE CHANGED PATHS ARE TWO LISTINGS. GitHub's `listChangedFiles` is the
 // three-dot `compare/{base}...{head}` — what `head` changed since it left `base`.
@@ -81,6 +84,7 @@ export type PrHeadSkipReason =
   | IndexSkipReason
   | IndexPauseReason
   | 'not_open'
+  | 'draft'
   | 'gone'
   | 'fork_head';
 
@@ -101,7 +105,7 @@ export type PrHeadGates = { proceed: true } | { proceed: false; reason: IndexPau
 /** The live read's memo. */
 export type LivePullRequestHead =
   | { open: true; headRef: string; headSha: string }
-  | { open: false; reason: 'not_open' | 'gone' | 'fork_head' };
+  | { open: false; reason: 'not_open' | 'draft' | 'gone' | 'fork_head' };
 
 /** The comparison step's memo: the push fields, or a first index and why. */
 export type PrHeadComparison =
@@ -213,7 +217,7 @@ async function askGates(target: ResolvedTarget, services: JobServices): Promise<
 /**
  * The live read's body: the pull request as the host has it NOW. A read the host
  * cannot answer throws, unrecorded, so the idempotent retry asks again; a pull
- * request the host says is gone, closed or now a fork ends the run.
+ * request the host says is gone, closed, a draft or now a fork ends the run.
  */
 async function readLiveHead(
   data: CodeGraphPrHeadIndexData,
@@ -230,6 +234,7 @@ async function readLiveHead(
   if (read.kind === 'gone') return { open: false, reason: 'gone' };
   const pr = read.pullRequest;
   if (pr['state'] !== 'open') return { open: false, reason: 'not_open' };
+  if (pr['draft'] === true) return { open: false, reason: 'draft' };
   const head = record(pr['head']);
   const headRepoId = idOf(record(head?.['repo'])?.['id']);
   const baseRepoId = idOf(record(record(pr['base'])?.['repo'])?.['id']);

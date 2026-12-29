@@ -424,6 +424,7 @@ describe('hands off nothing', () => {
 
   it.each([
     ['not_open', livePullRequest({ state: 'closed' })],
+    ['draft', livePullRequest({ draft: true })],
     ['fork_head', livePullRequest({ headRepoId: 999 })],
     ['fork_head', livePullRequest({ headRepoId: null })],
     ['gone', { status: 404 }],
