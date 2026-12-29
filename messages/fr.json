@@ -18684,7 +18684,7 @@
         "cancel": "Annuler",
         "submitting": "Écart en cours…",
         "error": "La revue n’a pas pu être écartée. Rien n’a changé. Réessayez.",
-        "stale": "De nouveaux commits sont arrivés depuis que vous avez lu cette revue, donc rien n’a été écarté. Affichez la version actuelle et relisez-la.",
+        "stale": "Les pull requests de l’élément de travail ont changé depuis que vous avez lu cette revue, donc rien n’a été écarté. Affichez la version actuelle et relisez-la.",
         "already": "Cette revue a déjà été écartée. Affichez la version actuelle pour la voir.",
         "notStanding": "Cette revue ne tient plus, il n’y a donc rien à écarter. Affichez la version actuelle.",
         "reread": "Afficher la version actuelle",

@@ -14293,7 +14293,7 @@
   "approvalGate.reviewPath.dismiss.cancel": "Cancel",
   "approvalGate.reviewPath.dismiss.submitting": "Dismissing…",
   "approvalGate.reviewPath.dismiss.error": "The review could not be dismissed. Nothing changed. Try again.",
-  "approvalGate.reviewPath.dismiss.stale": "New commits arrived since you read this review, so nothing was dismissed. Show the current version and read it again.",
+  "approvalGate.reviewPath.dismiss.stale": "The work item's pull requests changed since you read this review, so nothing was dismissed. Show the current version and read it again.",
   "approvalGate.reviewPath.dismiss.already": "This review was already dismissed. Show the current version to see it.",
   "approvalGate.reviewPath.dismiss.notStanding": "This review no longer stands, so there is nothing to dismiss. Show the current version.",
   "approvalGate.reviewPath.dismiss.reread": "Show the current version",

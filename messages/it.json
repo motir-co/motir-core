@@ -18684,7 +18684,7 @@
         "cancel": "Annulla",
         "submitting": "Respingimento in corso…",
         "error": "Impossibile respingere la revisione. Non è cambiato nulla. Riprova.",
-        "stale": "Sono arrivati nuovi commit da quando hai letto questa revisione, quindi non è stato respinto nulla. Mostra la versione attuale e rileggila.",
+        "stale": "Le pull request dell'elemento di lavoro sono cambiate da quando hai letto questa revisione, quindi non è stato respinto nulla. Mostra la versione attuale e rileggila.",
         "already": "Questa revisione è già stata respinta. Mostra la versione attuale per vederla.",
         "notStanding": "Questa revisione non è più valida, quindi non c'è niente da respingere. Mostra la versione attuale.",
         "reread": "Mostra la versione attuale",

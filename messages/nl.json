@@ -18684,7 +18684,7 @@
         "cancel": "Annuleren",
         "submitting": "Bezig met afwijzen…",
         "error": "De review kon niet worden afgewezen. Er is niets gewijzigd. Probeer het opnieuw.",
-        "stale": "Er zijn nieuwe commits binnengekomen sinds je deze review las, dus er is niets afgewezen. Toon de huidige versie en lees hem opnieuw.",
+        "stale": "De pull requests van het werkitem zijn gewijzigd sinds je deze review las, dus er is niets afgewezen. Toon de huidige versie en lees hem opnieuw.",
         "already": "Deze review is al afgewezen. Toon de huidige versie om hem te zien.",
         "notStanding": "Deze review geldt niet meer, dus er valt niets af te wijzen. Toon de huidige versie.",
         "reread": "Huidige versie tonen",
