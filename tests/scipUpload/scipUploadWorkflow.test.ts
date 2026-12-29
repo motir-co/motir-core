@@ -50,7 +50,8 @@ const workflow = parse(source) as {
 const call = workflow.on['workflow_call']!;
 const job = workflow.jobs['upload']!;
 const steps = job.steps;
-const runStep = steps.find((s) => s.run !== undefined)!;
+// The first `run` step only bounds git fetches (MOTIR-13719); the script's is the last.
+const runStep = steps.filter((s) => s.run !== undefined).at(-1)!;
 
 describe('the reusable SCIP upload workflow', () => {
   it('is triggered only by workflow_call', () => {

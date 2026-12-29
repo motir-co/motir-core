@@ -518,6 +518,7 @@ describe('the lane is wired to the script and adds no check to a pull request', 
     const uses = [...code.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]);
     expect(uses).toEqual(['actions/checkout@v6', 'actions/setup-node@v6']);
     const runs = [...code.matchAll(/^\s*run:\s*(.+)$/gm)].map((m) => m[1]);
-    expect(runs).toEqual(['node scripts/notify-acceptance-nightly.mjs']);
+    // The `|` block bounds git fetches before the checkout (MOTIR-13719).
+    expect(runs).toEqual(['|', 'node scripts/notify-acceptance-nightly.mjs']);
   });
 });

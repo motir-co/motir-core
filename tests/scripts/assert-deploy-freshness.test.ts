@@ -239,7 +239,9 @@ describe('the scheduled lane is wired to the script it claims to run', () => {
     // workflow's own body under those flags with a real failing `node` command:
     // a textual `set +e` assertion alone would not prove that `$report`, the
     // summary, and `exit "$code"` are all reached.
-    const runBody = workflow.match(/        run: \|\n((?:          .*\n?)+)/)?.[1];
+    const runBody = workflow.match(
+      /- name: Compare the deployed commit against main\n[\s\S]*?        run: \|\n((?:          .*\n?)+)/,
+    )?.[1];
     expect(runBody).toBeDefined();
     const script = runBody!.replace(/^          /gm, '');
     const dir = mkdtempSync(join(tmpdir(), 'motir-deploy-freshness-'));
