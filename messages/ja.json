@@ -20259,6 +20259,44 @@
       },
       "listLabel": "変更履歴",
       "credits": "{count} クレジット"
+    },
+    "activity": {
+      "label": "構築のアクティビティ",
+      "now": "現在",
+      "stage": {
+        "reading_idea": "アイデアを読み取っています。",
+        "designing_domain": "アプリに必要なもの（扱うデータ、画面、操作）を整理しています。",
+        "writing_schema": "データを保存する構造を作成しています。",
+        "writing_screens": "使用する画面を作成しています。",
+        "finishing": "仕上げてアプリを保存しています。",
+        "change_entities_schema": "データを保存する構造を更新しています。",
+        "change_screens": "使用する画面を更新しています。",
+        "change_domain_logic": "アプリの動作（操作と AI を使うアクション）を更新しています。"
+      }
+    },
+    "stop": {
+      "label": "構築を停止",
+      "confirmTitle": "この構築を停止しますか？",
+      "confirmBody": "構築は現在の段階が終わった時点で停止します。完了した段階とそれにかかったクレジットの記録は保持されます。",
+      "confirmAction": "構築を停止",
+      "cancel": "キャンセル",
+      "actionFailed": "停止できませんでした。構築は続いています。",
+      "retry": "再試行",
+      "stoppedHeading": "この構築は停止されました",
+      "stoppedFinished": "完了した段階：{stages}。",
+      "stoppedFinishedNone": "完了した段階はまだありません。",
+      "stoppedCost": "これまでの使用量：{credits} クレジット。",
+      "stoppedCostUnknown": "これまでの使用量：記録なし。",
+      "stoppedBy": "{name} が停止しました。"
+    },
+    "checkIn": {
+      "title": "構築は予算の 80% に達しました",
+      "body": "構築は現在の段階が終わった時点で一時停止し、待機中はクレジットを消費しません。「構築を続ける」は一時停止したところから再開します。「仕上げる」は残りの段階を省き、今あるものを完成させます。",
+      "keepBuilding": "構築を続ける",
+      "finishUp": "仕上げる",
+      "pausedStatus": "一時停止中です。回答を待っています。",
+      "actionFailed": "回答を送信できませんでした。構築は一時停止したままです。",
+      "retry": "再試行"
     }
   },
   "expiredApp": {

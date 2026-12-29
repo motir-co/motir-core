@@ -20262,6 +20262,44 @@
       },
       "listLabel": "Histórico de alterações",
       "credits": "{count} créditos"
+    },
+    "activity": {
+      "label": "Atividade da construção",
+      "now": "Agora",
+      "stage": {
+        "reading_idea": "Lendo sua ideia.",
+        "designing_domain": "Definindo o que seu aplicativo precisa: seus itens, telas e ações.",
+        "writing_schema": "Escrevendo a estrutura que armazena seus dados.",
+        "writing_screens": "Escrevendo as telas que você vai usar.",
+        "finishing": "Finalizando e salvando seu aplicativo.",
+        "change_entities_schema": "Atualizando a estrutura que armazena seus dados.",
+        "change_screens": "Atualizando as telas que você vai usar.",
+        "change_domain_logic": "Atualizando o que seu aplicativo faz: suas ações e as ações com IA."
+      }
+    },
+    "stop": {
+      "label": "Parar construção",
+      "confirmTitle": "Parar esta construção?",
+      "confirmBody": "A construção para no final da etapa em que está. As etapas já concluídas e o que elas custaram são mantidos.",
+      "confirmAction": "Parar construção",
+      "cancel": "Cancelar",
+      "actionFailed": "Não foi possível parar. A construção continua em andamento.",
+      "retry": "Tentar novamente",
+      "stoppedHeading": "Esta construção foi parada",
+      "stoppedFinished": "Etapas concluídas: {stages}.",
+      "stoppedFinishedNone": "Nenhuma etapa havia sido concluída ainda.",
+      "stoppedCost": "Gasto até agora: {credits} créditos.",
+      "stoppedCostUnknown": "Gasto até agora: não registrado.",
+      "stoppedBy": "Parada por {name}."
+    },
+    "checkIn": {
+      "title": "A construção chegou a 80% do orçamento",
+      "body": "A construção pausa no final da etapa em que está e não gasta nada enquanto espera. “Continuar construindo” retoma de onde pausou; “Finalizar” pula as etapas restantes e conclui o que já existe.",
+      "keepBuilding": "Continuar construindo",
+      "finishUp": "Finalizar",
+      "pausedStatus": "Em pausa, aguardando sua resposta.",
+      "actionFailed": "Sua resposta não foi enviada. A construção continua em pausa.",
+      "retry": "Tentar novamente"
     }
   },
   "expiredApp": {

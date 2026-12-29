@@ -20262,6 +20262,44 @@
       },
       "listLabel": "Änderungsverlauf",
       "credits": "{count} Credits"
+    },
+    "activity": {
+      "label": "Aktivität beim Bau",
+      "now": "Jetzt",
+      "stage": {
+        "reading_idea": "Ihre Idee wird gelesen.",
+        "designing_domain": "Es wird ermittelt, was Ihre App braucht: Inhalte, Ansichten und Aktionen.",
+        "writing_schema": "Die Struktur, die Ihre Daten speichert, wird geschrieben.",
+        "writing_screens": "Die Ansichten, die Sie verwenden werden, werden geschrieben.",
+        "finishing": "Ihre App wird fertiggestellt und gespeichert.",
+        "change_entities_schema": "Die Struktur, die Ihre Daten speichert, wird aktualisiert.",
+        "change_screens": "Die Ansichten, die Sie verwenden werden, werden aktualisiert.",
+        "change_domain_logic": "Was Ihre App tut, wird aktualisiert: ihre Aktionen und die KI-gestützten Aktionen."
+      }
+    },
+    "stop": {
+      "label": "Bau anhalten",
+      "confirmTitle": "Diesen Bau anhalten?",
+      "confirmBody": "Der Bau hält am Ende der aktuellen Phase an. Die bereits abgeschlossenen Phasen und ihre Kosten bleiben erhalten.",
+      "confirmAction": "Bau anhalten",
+      "cancel": "Abbrechen",
+      "actionFailed": "Das Anhalten hat nicht geklappt. Der Bau läuft weiter.",
+      "retry": "Erneut versuchen",
+      "stoppedHeading": "Dieser Bau wurde angehalten",
+      "stoppedFinished": "Abgeschlossene Phasen: {stages}.",
+      "stoppedFinishedNone": "Noch keine Phase war abgeschlossen.",
+      "stoppedCost": "Bisher verbraucht: {credits} Guthaben.",
+      "stoppedCostUnknown": "Bisher verbraucht: nicht erfasst.",
+      "stoppedBy": "Angehalten von {name}."
+    },
+    "checkIn": {
+      "title": "Der Bau hat 80 % seines Budgets erreicht",
+      "body": "Der Bau pausiert am Ende der aktuellen Phase und verbraucht nichts, während er wartet. „Weiterbauen“ macht dort weiter, wo er pausiert hat; „Abschließen“ überspringt die übrigen Phasen und stellt fertig, was vorhanden ist.",
+      "keepBuilding": "Weiterbauen",
+      "finishUp": "Abschließen",
+      "pausedStatus": "Pausiert, Ihre Antwort steht noch aus.",
+      "actionFailed": "Ihre Antwort wurde nicht übermittelt. Der Bau ist weiterhin pausiert.",
+      "retry": "Erneut versuchen"
     }
   },
   "expiredApp": {

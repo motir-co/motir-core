@@ -20256,6 +20256,44 @@
       },
       "listLabel": "변경 기록",
       "credits": "{count} 크레딧"
+    },
+    "activity": {
+      "label": "구축 활동",
+      "now": "지금",
+      "stage": {
+        "reading_idea": "아이디어를 읽고 있습니다.",
+        "designing_domain": "앱에 필요한 데이터, 화면, 동작을 정리하고 있습니다.",
+        "writing_schema": "데이터를 저장할 구조를 작성하고 있습니다.",
+        "writing_screens": "사용할 화면을 작성하고 있습니다.",
+        "finishing": "마무리하고 앱을 저장하고 있습니다.",
+        "change_entities_schema": "데이터를 저장하는 구조를 업데이트하고 있습니다.",
+        "change_screens": "사용할 화면을 업데이트하고 있습니다.",
+        "change_domain_logic": "앱이 하는 일, 즉 동작과 AI 기반 작업을 업데이트하고 있습니다."
+      }
+    },
+    "stop": {
+      "label": "구축 중지",
+      "confirmTitle": "이 구축을 중지하시겠습니까?",
+      "confirmBody": "구축은 현재 단계가 끝나면 중지됩니다. 이미 완료된 단계와 사용한 크레딧 기록은 유지됩니다.",
+      "confirmAction": "구축 중지",
+      "cancel": "취소",
+      "actionFailed": "중지 요청이 처리되지 않았습니다. 구축은 계속 진행 중입니다.",
+      "retry": "다시 시도",
+      "stoppedHeading": "이 구축은 중지되었습니다",
+      "stoppedFinished": "완료된 단계: {stages}.",
+      "stoppedFinishedNone": "아직 완료된 단계가 없습니다.",
+      "stoppedCost": "지금까지 사용: {credits} 크레딧.",
+      "stoppedCostUnknown": "지금까지 사용: 기록되지 않음.",
+      "stoppedBy": "{name} 님이 중지했습니다."
+    },
+    "checkIn": {
+      "title": "구축이 예산의 80%에 도달했습니다",
+      "body": "구축은 현재 단계가 끝나면 일시 중지되며 기다리는 동안 크레딧을 사용하지 않습니다. ‘계속 구축’은 일시 중지된 지점부터 이어서 진행하고, ‘마무리’는 남은 단계를 건너뛰고 지금까지 만든 것을 완성합니다.",
+      "keepBuilding": "계속 구축",
+      "finishUp": "마무리",
+      "pausedStatus": "일시 중지됨. 답변을 기다리고 있습니다.",
+      "actionFailed": "답변이 전달되지 않았습니다. 구축은 여전히 일시 중지되어 있습니다.",
+      "retry": "다시 시도"
     }
   },
   "expiredApp": {

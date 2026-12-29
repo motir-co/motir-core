@@ -20262,6 +20262,44 @@
       },
       "listLabel": "Historique des modifications",
       "credits": "{count} crédits"
+    },
+    "activity": {
+      "label": "Activité de la construction",
+      "now": "Maintenant",
+      "stage": {
+        "reading_idea": "Lecture de votre idée.",
+        "designing_domain": "Définition de ce dont votre application a besoin : ses éléments, ses écrans et ses actions.",
+        "writing_schema": "Écriture de la structure qui stocke vos données.",
+        "writing_screens": "Écriture des écrans que vous utiliserez.",
+        "finishing": "Finalisation et enregistrement de votre application.",
+        "change_entities_schema": "Mise à jour de la structure qui stocke vos données.",
+        "change_screens": "Mise à jour des écrans que vous utiliserez.",
+        "change_domain_logic": "Mise à jour de ce que fait votre application : ses actions et celles assistées par l’IA."
+      }
+    },
+    "stop": {
+      "label": "Arrêter la construction",
+      "confirmTitle": "Arrêter cette construction ?",
+      "confirmBody": "La construction s’arrête à la fin de l’étape en cours. Les étapes déjà terminées et ce qu’elles ont coûté sont conservés.",
+      "confirmAction": "Arrêter la construction",
+      "cancel": "Annuler",
+      "actionFailed": "L’arrêt n’a pas abouti. La construction continue.",
+      "retry": "Réessayer",
+      "stoppedHeading": "Cette construction a été arrêtée",
+      "stoppedFinished": "Étapes terminées : {stages}.",
+      "stoppedFinishedNone": "Aucune étape n’était encore terminée.",
+      "stoppedCost": "Dépensé jusqu’ici : {credits} crédits.",
+      "stoppedCostUnknown": "Dépensé jusqu’ici : non enregistré.",
+      "stoppedBy": "Arrêtée par {name}."
+    },
+    "checkIn": {
+      "title": "La construction a atteint 80 % de son budget",
+      "body": "La construction se met en pause à la fin de l’étape en cours et ne dépense rien pendant l’attente. « Continuer » reprend là où elle s’est mise en pause ; « Terminer » saute les étapes restantes et achève ce qui existe.",
+      "keepBuilding": "Continuer",
+      "finishUp": "Terminer",
+      "pausedStatus": "En pause, en attente de votre réponse.",
+      "actionFailed": "Votre réponse n’a pas été transmise. La construction est toujours en pause.",
+      "retry": "Réessayer"
     }
   },
   "expiredApp": {
