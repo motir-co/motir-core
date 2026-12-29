@@ -5532,6 +5532,7 @@
   "orgAdmin.workspaces.removeDesc": "This permanently deletes the workspace and everything in it: {projects, plural, one {# project} other {# projects}} with their work items, sprints and boards. Its {members, plural, one {# member loses} other {# members lose}} access to it; they stay in {org}.",
   "orgAdmin.workspaces.removeCodeIndex": "The code index Motir built from this workspace’s repositories is removed immediately — removing a workspace has no recovery window.",
   "orgAdmin.workspaces.removeLastWorkspace": "This is {org}’s only workspace. After removing it, the organization has no workspace until someone creates one.",
+  "orgAdmin.workspaces.removeHostedRepos": "<b>{count, plural, one {# repository Motir hosts} other {# repositories Motir hosts}}</b> {count, plural, one {is} other {are}} deleted. Take one over first to keep its code.",
   "orgAdmin.workspaces.removeConfirmLabel": "Type {workspace} to confirm",
   "orgAdmin.workspaces.removeConfirmButton": "Remove workspace",
   "orgAdmin.workspaces.removed": "{workspace} removed",

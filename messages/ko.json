@@ -6990,6 +6990,7 @@
       "removeDesc": "워크스페이스와 그 안의 모든 것이 영구적으로 삭제됩니다: {projects, plural, other {프로젝트 #개}}와 해당 작업 항목, Sprint, 보드. {members, plural, other {멤버 #명}}이 이 워크스페이스에 대한 액세스 권한을 잃지만 {org}에는 계속 남습니다.",
       "removeCodeIndex": "Motir가 이 워크스페이스의 저장소로 만든 코드 인덱스는 즉시 제거됩니다 — 워크스페이스 제거에는 복구 기간이 없습니다.",
       "removeLastWorkspace": "이 워크스페이스는 {org}의 유일한 워크스페이스입니다. 제거하면 누군가 새로 만들 때까지 조직에 워크스페이스가 없습니다.",
+      "removeHostedRepos": "<b>{count, plural, other {Motir가 호스팅하는 저장소 #개}}</b>가 삭제됩니다. 코드를 보관하려면 먼저 저장소를 인수하세요.",
       "removeConfirmLabel": "확인하려면 {workspace}을(를) 입력하세요",
       "removeConfirmButton": "워크스페이스 제거",
       "removed": "{workspace}을(를) 제거했습니다",

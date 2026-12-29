@@ -320,6 +320,61 @@ describe('a delete that cannot finish keeps the workspace', () => {
   });
 });
 
+describe('the count the remove dialog states', () => {
+  /** What the org Workspaces list says of each workspace, as its owner reads it. */
+  async function counts(tenant: Tenant = t): Promise<Record<string, number>> {
+    const page = await workspacesService.listOrganizationWorkspaces({
+      organizationId: tenant.organizationId,
+      actorUserId: tenant.owner.id,
+    });
+    return Object.fromEntries(page.workspaces.map((w) => [w.id, w.hostedRepoCount]));
+  }
+
+  it('is the number the delete then removes, whatever else the workspace holds', async () => {
+    const other = await addWorkspace(t.owner, t.organizationId);
+    const linked = await mirror(t, 'linked');
+    await use(t, linked.id);
+    await mirror(t, 'shard', SHARD_ORG);
+    await mirror(t, 'retired', MOTIR_ORG, { retiredAt: new Date() });
+    // None of these three goes: connected, taken over, used by another workspace.
+    await mirror(t, 'product', 'acme');
+    const moved = await mirror(t, 'moved');
+    await use(t, moved.id, { takeoverState: 'done' });
+    const shared = await mirror(t, 'shared');
+    await use(t, shared.id);
+    await use(other, shared.id);
+
+    expect(await counts()).toEqual({ [t.workspaceId]: 3, [other.workspaceId]: 0 });
+
+    expect((await remove(t)).status).toBe(200);
+    expect(deleted().sort()).toEqual(['linked', 'retired', 'shard']);
+    // The shared one is the other workspace's to delete now.
+    expect(await counts(other)).toEqual({ [other.workspaceId]: 1 });
+  });
+
+  it('counts two mirrors of one repository once', async () => {
+    const first = await mirror(t, 'twice');
+    const second = await adminDb.githubInstallation.create({
+      data: {
+        installationId: '998877',
+        workspaceId: null,
+        accountLogin: SHARD_ORG,
+        accountType: 'Organization',
+      },
+    });
+    await mirror(t, 'twice', MOTIR_ORG, { installationId: second.id, repoId: first.repoId });
+    expect(await counts()).toEqual({ [t.workspaceId]: 1 });
+  });
+
+  it('is zero with nothing hosted, and on a deployment that hosts nothing', async () => {
+    await mirror(t, 'product', 'acme');
+    expect(await counts()).toEqual({ [t.workspaceId]: 0 });
+    await mirror(t, 'looks-hosted');
+    owned.logins = [];
+    expect(await counts()).toEqual({ [t.workspaceId]: 0 });
+  });
+});
+
 it('the account sweep deletes them with a workspace only that person is in, and retries', async () => {
   await mirror(t, 'shop');
   const past = new Date(Date.now() - 86_400_000);

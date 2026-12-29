@@ -98,6 +98,34 @@ export const workspaceHostedRepositoryService = {
     return owners;
   },
 
+  /**
+   * How many repositories {@link deleteForWorkspace} would delete for each of these
+   * workspaces, for the remove dialog to say before anybody presses it (MOTIR-13767).
+   * It judges by the same rules, so the number is the one that goes. A workspace with
+   * none has no entry. The caller has authorised reading every one of them.
+   */
+  async countDeletable(workspaceIds: readonly string[]): Promise<Map<string, number>> {
+    const owners = await motirOwnedOrgLogins();
+    if (owners.length === 0 || workspaceIds.length === 0) return new Map();
+    return withSystemContext(async (tx) => {
+      const hosted: GithubRepo[] = [];
+      for (const id of workspaceIds) hosted.push(...(await listHosted(id, owners, tx)));
+      if (hosted.length === 0) return new Map();
+      const uses = await projectRepoRepository.listWorkspacesUsing(
+        hosted.map((repo) => repo.repoId),
+        tx,
+      );
+      // By the host's own id: two mirrors of one repository are one deletion.
+      const deletable = new Map<string, Set<string>>();
+      for (const { repoId, workspaceId } of hosted) {
+        const kept = uses.some((use) => use.repoId === repoId && use.workspaceId !== workspaceId);
+        if (kept) continue;
+        deletable.set(workspaceId, (deletable.get(workspaceId) ?? new Set()).add(repoId));
+      }
+      return new Map([...deletable].map(([id, repoIds]) => [id, repoIds.size]));
+    });
+  },
+
   /** The last look, inside the transaction that deletes the workspace: a repository
    *  created after {@link deleteForWorkspace} read keeps the workspace. */
   async assertNoneLeft(

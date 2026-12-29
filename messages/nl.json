@@ -6990,6 +6990,7 @@
       "removeDesc": "Hiermee worden de werkruimte en alles erin definitief verwijderd: {projects, plural, one {# project} other {# projecten}} met hun werkitems, Sprints en borden. {members, plural, one {# lid verliest} other {# leden verliezen}} de toegang ertoe; ze blijven in {org}.",
       "removeCodeIndex": "De code-index die Motir uit de repository's van deze werkruimte heeft opgebouwd, wordt direct verwijderd — voor het verwijderen van een werkruimte is er geen herstelperiode.",
       "removeLastWorkspace": "Dit is de enige werkruimte van {org}. Na het verwijderen heeft de organisatie geen werkruimte meer tot iemand er een aanmaakt.",
+      "removeHostedRepos": "<b>{count, plural, one {# repository die Motir host} other {# repository's die Motir host}}</b> {count, plural, one {wordt} other {worden}} verwijderd. Neem er eerst een over om de code te behouden.",
       "removeConfirmLabel": "Typ {workspace} om te bevestigen",
       "removeConfirmButton": "Werkruimte verwijderen",
       "removed": "{workspace} verwijderd",

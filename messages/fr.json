@@ -6990,6 +6990,7 @@
       "removeDesc": "Cette action supprime définitivement l’espace de travail et tout son contenu : {projects, plural, one {# projet} other {# projets}} avec leurs éléments de travail, Sprints et tableaux. {members, plural, one {Son # membre perd} other {Ses # membres perdent}} l’accès à cet espace ; ils restent dans {org}.",
       "removeCodeIndex": "L’index de code que Motir a construit à partir des dépôts de cet espace de travail est supprimé immédiatement — la suppression d’un espace de travail n’offre aucun délai de récupération.",
       "removeLastWorkspace": "Il s’agit du seul espace de travail de {org}. Après sa suppression, l’organisation n’aura plus d’espace de travail jusqu’à ce que quelqu’un en crée un.",
+      "removeHostedRepos": "<b>{count, plural, one {# dépôt hébergé par Motir} other {# dépôts hébergés par Motir}}</b> {count, plural, one {est supprimé} other {sont supprimés}}. Reprenez-en un avant pour conserver son code.",
       "removeConfirmLabel": "Saisissez {workspace} pour confirmer",
       "removeConfirmButton": "Supprimer l’espace de travail",
       "removed": "{workspace} a été supprimé",

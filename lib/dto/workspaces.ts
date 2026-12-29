@@ -81,7 +81,7 @@ export interface WorkspaceSummaryDTO {
 
 /**
  * One row of the org Workspaces section (MOTIR-6309): a workspace in the
- * organization with the two counts the section shows. `projectCount` includes
+ * organization with the counts the section shows. `projectCount` includes
  * archived projects — it is the count removal REACHES (the same number the
  * remove confirmation states), not the count a picker would offer.
  */
@@ -91,6 +91,12 @@ export interface OrgWorkspaceRowDTO {
   slug: string;
   memberCount: number;
   projectCount: number;
+  /**
+   * The GitHub repositories Motir hosts that removing this workspace DELETES, by
+   * the delete's own rules: one the customer connected, one its owner took over
+   * and one another workspace's project uses are not in it (MOTIR-13767).
+   */
+  hostedRepoCount: number;
   createdAt: string;
   /**
    * Whether the viewer is on this workspace's roster. An org Owner / Admin

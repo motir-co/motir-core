@@ -6990,6 +6990,7 @@
       "removeDesc": "Spowoduje to trwałe usunięcie obszaru roboczego i całej jego zawartości: {projects, plural, one {# projektu} few {# projektów} many {# projektów} other {# projektu}} wraz z elementami roboczymi, Sprintami i tablicami. {members, plural, one {# członek traci} few {# członków traci} many {# członków traci} other {# członka traci}} do niego dostęp; pozostają w organizacji {org}.",
       "removeCodeIndex": "Indeks kodu, który Motir zbudował z repozytoriów tego obszaru roboczego, zostanie usunięty natychmiast — usunięcia obszaru roboczego nie można cofnąć.",
       "removeLastWorkspace": "To jedyny obszar roboczy organizacji {org}. Po jego usunięciu organizacja nie będzie miała obszaru roboczego, dopóki ktoś go nie utworzy.",
+      "removeHostedRepos": "<b>{count, plural, one {# repozytorium hostowane przez Motir} few {# repozytoria hostowane przez Motir} many {# repozytoriów hostowanych przez Motir} other {# repozytorium hostowanego przez Motir}}</b> {count, plural, one {zostanie usunięte} few {zostaną usunięte} many {zostanie usuniętych} other {zostanie usunięte}}. Najpierw przejmij repozytorium, aby zachować jego kod.",
       "removeConfirmLabel": "Wpisz {workspace}, aby potwierdzić",
       "removeConfirmButton": "Usuń obszar roboczy",
       "removed": "Usunięto {workspace}",

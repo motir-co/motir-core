@@ -6990,6 +6990,7 @@
       "removeDesc": "Dadurch werden der Arbeitsbereich und alles darin dauerhaft gelöscht: {projects, plural, one {# Projekt} other {# Projekte}} mit ihren Arbeitselementen, Sprints und Boards. {members, plural, one {# Mitglied verliert} other {# Mitglieder verlieren}} den Zugriff darauf; sie bleiben in {org}.",
       "removeCodeIndex": "Der Codeindex, den Motir aus den Repositorys dieses Arbeitsbereichs erstellt hat, wird sofort entfernt – das Entfernen eines Arbeitsbereichs hat keine Wiederherstellungsfrist.",
       "removeLastWorkspace": "Dies ist der einzige Arbeitsbereich von {org}. Nach dem Entfernen hat die Organisation keinen Arbeitsbereich, bis jemand einen erstellt.",
+      "removeHostedRepos": "<b>{count, plural, one {# von Motir gehostetes Repository} other {# von Motir gehostete Repositorys}}</b> {count, plural, one {wird} other {werden}} gelöscht. Übernehmen Sie eines vorher, um seinen Code zu behalten.",
       "removeConfirmLabel": "Geben Sie zur Bestätigung {workspace} ein",
       "removeConfirmButton": "Arbeitsbereich entfernen",
       "removed": "{workspace} entfernt",

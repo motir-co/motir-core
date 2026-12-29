@@ -6990,6 +6990,7 @@
       "removeDesc": "This permanently deletes the workspace and everything in it: {projects, plural, one {# project} other {# projects}} with their work items, sprints and boards. Its {members, plural, one {# member loses} other {# members lose}} access to it; they stay in {org}.",
       "removeCodeIndex": "The code index Motir built from this workspace’s repositories is removed immediately — removing a workspace has no recovery window.",
       "removeLastWorkspace": "This is {org}’s only workspace. After removing it, the organization has no workspace until someone creates one.",
+      "removeHostedRepos": "<b>{count, plural, one {# repository Motir hosts} other {# repositories Motir hosts}}</b> {count, plural, one {is} other {are}} deleted. Take one over first to keep its code.",
       "removeConfirmLabel": "Type {workspace} to confirm",
       "removeConfirmButton": "Remove workspace",
       "removed": "{workspace} removed",

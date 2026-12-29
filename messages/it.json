@@ -6990,6 +6990,7 @@
       "removeDesc": "L’area di lavoro e tutto ciò che contiene verranno eliminati definitivamente: {projects, plural, one {# progetto} other {# progetti}} con i relativi elementi di lavoro, sprint e bacheche. {members, plural, one {# membro perde} other {# membri perdono}} l’accesso, ma {members, plural, one {resta} other {restano}} in {org}.",
       "removeCodeIndex": "L’indice del codice che Motir ha creato dai repository di questa area di lavoro viene rimosso subito: la rimozione di un’area di lavoro non prevede un periodo di recupero.",
       "removeLastWorkspace": "Questa è l’unica area di lavoro di {org}. Dopo averla rimossa, l’organizzazione resterà senza aree di lavoro finché qualcuno non ne crea una.",
+      "removeHostedRepos": "<b>{count, plural, one {# repository ospitato da Motir} other {# repository ospitati da Motir}}</b> {count, plural, one {viene eliminato} other {vengono eliminati}}. Prendine prima il controllo per conservarne il codice.",
       "removeConfirmLabel": "Digita {workspace} per confermare",
       "removeConfirmButton": "Rimuovi area di lavoro",
       "removed": "{workspace} rimossa",
