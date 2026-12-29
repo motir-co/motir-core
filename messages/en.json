@@ -17674,7 +17674,7 @@
       },
       "stale": {
         "subject": "A newer version was published while you were reading.",
-        "pullRequests": "New commits reached the pull requests while you were reading.",
+        "pullRequests": "The pull requests changed while you were reading.",
         "criteria": "The acceptance criteria were edited while you were reading.",
         "several": "Several things changed while you were reading: {things}.",
         "next": "Your decision was not recorded. Look at the current version, then decide again.",
