@@ -15,6 +15,7 @@ import {
   seedEvents,
   seedJob,
   seedRepository,
+  seedRunCredit,
   type BuildOwner,
 } from './buildProgressFixtures';
 
@@ -132,6 +133,8 @@ describe('readJobProgress', () => {
       ],
       currentStage: 'designing_domain',
       state: 'running',
+      creditsSpent: null,
+      stoppedByName: null,
       buildRecordId,
     });
     expect(await read()).toEqual(first);
@@ -179,7 +182,7 @@ describe('readJobProgress', () => {
     }
   });
 
-  it.each(['succeeded', 'failed', 'stopped_for_no_credit'] as const)(
+  it.each(['succeeded', 'failed', 'stopped_for_no_credit', 'stopped', 'paused'] as const)(
     'reads a %s job as itself however old it is',
     async (status) => {
       atNow();
@@ -207,6 +210,7 @@ describe('readJobProgress', () => {
   it.each([
     ['failed', ['reading_idea', 'writing_schema'], 'writing_schema'],
     ['stopped_for_no_credit', ['reading_idea', 'writing_schema'], 'writing_schema'],
+    ['stopped', ['reading_idea', 'writing_schema'], 'writing_schema'],
     ['succeeded', ['reading_idea', 'writing_schema', 'finishing'], 'finishing'],
   ] as const)(
     "reads a %s job's stages without the one its settle appends unless it finished",
@@ -226,6 +230,38 @@ describe('readJobProgress', () => {
       expect(progress?.currentStage).toBe(currentStage);
     },
   );
+
+  it("carries the run's own credits figure: none without a record, zero before any spend", async () => {
+    const jobId = await seedJob(mine, { status: 'running', startedAt: new Date() });
+    const read = () => buildProgressService.readJobProgress(jobId, mine.projectId, scopeOf(mine));
+    expect((await read())!.creditsSpent).toBeNull();
+    await seedRunCredit(mine, jobId, 0);
+    expect((await read())!.creditsSpent).toBe(0);
+    await adminDb.directRunCredit.updateMany({ data: { creditsSpent: 240 } });
+    expect((await read())!.creditsSpent).toBe(240);
+    expect(await adminDb.directRunCredit.findFirst()).toMatchObject({ creditsSpent: 240 });
+  });
+
+  it('names who stopped a stopped job by their current name, and nobody in any other state', async () => {
+    const stop = { stopRequestedByUserId: mine.ownerId, stopRequestedAt: new Date() };
+    const nameOf = async (jobId: string) =>
+      (await buildProgressService.readJobProgress(jobId, mine.projectId, scopeOf(mine)))!
+        .stoppedByName;
+    const stopped = await seedJob(mine, { status: 'stopped', endedAt: new Date(), ...stop });
+    await adminDb.user.update({ where: { id: mine.ownerId }, data: { name: 'Dana Renamed' } });
+    expect(await nameOf(stopped)).toBe('Dana Renamed');
+    for (const status of [
+      'queued',
+      'running',
+      'paused',
+      'succeeded',
+      'failed',
+      'stopped_for_no_credit',
+    ] as const) {
+      expect(await nameOf(await seedJob(mine, { status, ...stop }))).toBeNull();
+    }
+    expect(await nameOf(await seedJob(mine, { status: 'stopped' }))).toBeNull();
+  });
 
   // Where the last sign of life comes from: the creation, the start, or the newest event.
   const signs = {

@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DomainDesignError } from '../../../src/generation/domainDesignErrors.js';
+import type { RenderedChange } from '../../../src/generation/change/changePlanFiles.js';
+import type { WriteChangeCodeInput } from '../../../src/generation/change/writeChangeCode.js';
 import type { ChangeInputs } from '../../../src/generation/generatorInputs.js';
 import type { GeneratorReporter } from '../../../src/generation/generatorReporter.js';
 import { runChangeJob, type ChangeDeps } from '../../../src/generation/runChangeJob.js';
@@ -35,6 +37,15 @@ const parsed = parseChangePlan(
 const entities = [{ id: 'entity-loan', name: 'Loan', filePath: 'prisma/schema/domain.prisma' }];
 const screens = [{ id: 'screen-loans', name: 'Loans', filePath: 'app/loans/page.tsx' }];
 
+const rendered: RenderedChange = {
+  schemaWrites: [],
+  screenWrites: [],
+  logicWrites: [],
+  deletions: [],
+  entities,
+  screens,
+};
+
 const workspaces: string[] = [];
 afterEach(() => {
   while (workspaces.length) rmSync(workspaces.pop()!, { recursive: true, force: true });
@@ -50,7 +61,7 @@ function harness(
   const reporter: GeneratorReporter = {
     postStage: vi.fn(async (stage) => {
       calls.push(`stage:${stage}`);
-      return answer(answers.stage ?? true);
+      return { ...answer(answers.stage ?? true), control: 'continue' as const, snapshot: null };
     }),
     postRefusedPaths: vi.fn(async (paths) => {
       calls.push('refused');
@@ -83,9 +94,9 @@ function harness(
       calls.push('design');
       return { outcome: 'designed', parsed } as never;
     }),
-    write: vi.fn(async (input: { onStage?: (stage: never) => Promise<void> }) => {
-      await input.onStage?.('change_screens' as never);
-      await input.onStage?.('change_domain_logic' as never);
+    write: vi.fn(async (input: WriteChangeCodeInput) => {
+      await input.onStage?.('change_screens', rendered);
+      await input.onStage?.('change_domain_logic', rendered);
       calls.push('write');
       return { outcome: 'written', entities, screens, commitSha: 'abc123' } as never;
     }),

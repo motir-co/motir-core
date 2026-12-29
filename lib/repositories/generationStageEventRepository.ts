@@ -41,6 +41,18 @@ export const generationStageEventRepository = {
     return row._max.sequenceNumber;
   },
 
+  /** The job's newest event, or its newest stored no later than `until`; null when it has none. */
+  async findLast(
+    generationJobId: string,
+    until: Date | null,
+    tx: Prisma.TransactionClient,
+  ): Promise<GenerationStageEvent | null> {
+    return tx.generationStageEvent.findFirst({
+      where: { generationJobId, ...(until ? { createdAt: { lte: until } } : {}) },
+      orderBy: { sequenceNumber: 'desc' },
+    });
+  },
+
   /** The job's events after `sinceSequence` (EXCLUSIVE; 0 reads from the first), in sequence order. */
   async listSince(
     generationJobId: string,

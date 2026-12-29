@@ -120,7 +120,7 @@ export async function seedBuildDirectly(slug: string): Promise<BuildDirectlySeed
  * added to `projectId`, which is also the project they land in. Returns their email.
  */
 export async function addViewer(
-  seed: BuildDirectlySeed,
+  seed: Pick<BuildDirectlySeed, 'workspaceId'>,
   projectId: string,
   slug: string,
 ): Promise<string> {

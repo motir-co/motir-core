@@ -12,6 +12,8 @@ const CURRENT_MARK: Record<BuildProgressState, StageMark> = {
   succeeded: 'done',
   failed: 'failed',
   stopped_for_no_credit: 'stopped',
+  stopped: 'stopped',
+  paused: 'inProgress',
 };
 
 function markOf(stage: GenerationStage, reading: GenerationJobProgressDto | null): StageMark {

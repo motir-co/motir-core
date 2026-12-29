@@ -32,6 +32,7 @@ export function outcomeOf(entry: ChangeHistoryEntryDTO): Outcome | null {
     case 'refused':
       return { key: 'refused', severity: 'info' };
     case 'stopped_for_no_credit':
+    case 'stopped':
       return { key: 'stopped', severity: 'warning' };
     default:
       return null;

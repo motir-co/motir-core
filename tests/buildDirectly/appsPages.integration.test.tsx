@@ -140,7 +140,7 @@ const appPage = async (buildId: string, locale?: Locale) =>
 
 /** `[stage, mark, is current]` for each row, in the order drawn. */
 function rows(markup: string): [string, string, boolean][] {
-  return [...markup.matchAll(/<li [^>]*>/g)].map(([tag]) => [
+  return [...markup.matchAll(/<li [^>]*data-stage="[^>]*>/g)].map(([tag]) => [
     /data-stage="([^"]*)"/.exec(tag)![1]!,
     /data-mark="([^"]*)"/.exec(tag)![1]!,
     tag.includes('aria-current="step"'),

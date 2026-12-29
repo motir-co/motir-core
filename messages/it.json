@@ -20269,6 +20269,44 @@
       },
       "listLabel": "Cronologia delle modifiche",
       "credits": "{count} crediti"
+    },
+    "activity": {
+      "label": "Attività della realizzazione",
+      "now": "Ora",
+      "stage": {
+        "reading_idea": "Lettura della tua idea.",
+        "designing_domain": "Definizione di ciò che serve alla tua app: elementi, schermate e azioni.",
+        "writing_schema": "Scrittura della struttura che conserva i tuoi dati.",
+        "writing_screens": "Scrittura delle schermate che userai.",
+        "finishing": "Completamento e salvataggio della tua app.",
+        "change_entities_schema": "Aggiornamento della struttura che conserva i tuoi dati.",
+        "change_screens": "Aggiornamento delle schermate che userai.",
+        "change_domain_logic": "Aggiornamento di ciò che fa la tua app: le sue azioni e quelle basate sull’IA."
+      }
+    },
+    "stop": {
+      "label": "Interrompi la realizzazione",
+      "confirmTitle": "Interrompere questa realizzazione?",
+      "confirmBody": "La realizzazione si ferma alla fine della fase in corso. Le fasi già completate e il loro costo vengono conservati.",
+      "confirmAction": "Interrompi la realizzazione",
+      "cancel": "Annulla",
+      "actionFailed": "L’interruzione non è riuscita. La realizzazione è ancora in corso.",
+      "retry": "Riprova",
+      "stoppedHeading": "Questa realizzazione è stata interrotta",
+      "stoppedFinished": "Fasi completate: {stages}.",
+      "stoppedFinishedNone": "Nessuna fase era ancora stata completata.",
+      "stoppedCost": "Spesi finora: {credits} crediti.",
+      "stoppedCostUnknown": "Spesi finora: non registrati.",
+      "stoppedBy": "Interrotta da {name}."
+    },
+    "checkIn": {
+      "title": "La realizzazione ha raggiunto l’80% del budget",
+      "body": "La realizzazione va in pausa alla fine della fase in corso e non spende nulla mentre attende. «Continua» riprende da dove si era fermata; «Concludi» salta le fasi rimanenti e completa ciò che esiste.",
+      "keepBuilding": "Continua",
+      "finishUp": "Concludi",
+      "pausedStatus": "In pausa, in attesa della tua risposta.",
+      "actionFailed": "La tua risposta non è stata inviata. La realizzazione è ancora in pausa.",
+      "retry": "Riprova"
     }
   },
   "expiredApp": {

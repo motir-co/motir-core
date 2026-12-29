@@ -220,9 +220,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ createdAt: string; sequenceNumber: number; stage: "change_domain_logic" | "change_entities_schema" | "change_screens" | "designing_domain" | "finishing" | "reading_idea" | "writing_schema" | "writing_screens"; text: string }',
   },
+  // MOTIR-13748 widened the settle's answer with `stopped`. The id is kept: a memo written
+  // before the change holds one of the older answers, all still in the union, and nothing
+  // reads the answer. A settle that ran again would find the job already ended.
   '`generation-job:${data.generationJobId}:settle`': {
     file: 'lib/services/generationJobService.ts',
-    shape: '"failed" | "stopped_for_no_credit" | "succeeded" | null',
+    shape: '"failed" | "stopped" | "stopped_for_no_credit" | "succeeded" | null',
   },
   // Bug MOTIR-12356 WIDENED the outcome by `out_of_date` (a `behind` reading is settled like
   // a conflict) and KEPT the id: a memo written before it carries one of the older outcomes,

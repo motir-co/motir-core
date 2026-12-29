@@ -13,7 +13,7 @@ import { useServerRetry } from './useServerRetry';
 //
 // ⚠️ ITS STOP IS NOT THE JOB'S END. A change job that ended succeeded is still on its way
 // online, and reads live only once the deploy of its commit is online. So the poll stops on
-// live, failed or stopped for no credit, and on nothing earlier.
+// live, failed, stopped for no credit or stopped by a person, and on nothing earlier.
 
 /** The run has ended, or cannot be placed: neither is read again by the clock. */
 function hasEnded(reading: ChangeRunReadingDto): boolean {

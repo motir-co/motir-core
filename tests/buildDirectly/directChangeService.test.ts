@@ -507,7 +507,9 @@ describe('readCurrentChange', () => {
       jobStatus: 'running',
       deploy: null,
     });
-    expect(await directChangeService.readChangeForJob(newer.jobId, scopeOf(app))).toMatchObject({
+    expect(
+      await directChangeService.readChangeByGenerationJobId(newer.jobId, scopeOf(app)),
+    ).toMatchObject({
       id: newer.changeRecordId,
       outcome: null,
       commitSha: null,

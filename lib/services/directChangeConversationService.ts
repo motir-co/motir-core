@@ -14,7 +14,12 @@
 // job submit, the job read, the credit read, the repository-file read — ever sits
 // inside one.
 
-import type { DirectChangeThread, DirectChangeTurn, Prisma } from '@/generated/prisma/client';
+import type {
+  DirectChangeThread,
+  DirectChangeTurn,
+  GenerationJobStatus,
+  Prisma,
+} from '@/generated/prisma/client';
 import {
   APP_CHANGE_TURN_MAX,
   parseAppChangeTurn,
@@ -111,14 +116,17 @@ async function readThreadRows(
   });
 }
 
-/** The change being written for the app now: its newest change, while its job is queued or running. */
+/** A paused change waits on its check-in and still holds the app. */
+const IN_FLIGHT: readonly GenerationJobStatus[] = ['queued', 'running', 'paused'];
+
+/** The change in flight for the app: its newest change, while its job is queued, running or paused. */
 async function readRunningChange(ctx: ProjectContext): Promise<DirectChangeRunningDto | null> {
   const current = await directChangeService.readCurrentChange(ctx.projectId, scopeOf(ctx));
   const jobId = current?.change.generationJobId ?? null;
   if (!current || jobId === null) return null;
   const progress = await buildProgressService.readJobProgress(jobId, ctx.projectId, scopeOf(ctx));
   // A stalled job is still `running`: the stall is a reading, never a stored status.
-  if (!progress || (progress.status !== 'queued' && progress.status !== 'running')) return null;
+  if (!progress || !IN_FLIGHT.includes(progress.status)) return null;
   return {
     changeId: current.change.id,
     jobId,

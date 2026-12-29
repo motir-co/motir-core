@@ -20260,6 +20260,44 @@
       },
       "listLabel": "修改历史",
       "credits": "{count} 额度"
+    },
+    "activity": {
+      "label": "构建动态",
+      "now": "现在",
+      "stage": {
+        "reading_idea": "正在读取你的想法。",
+        "designing_domain": "正在梳理你的应用需要什么：它的内容、页面和操作。",
+        "writing_schema": "正在编写保存数据的结构。",
+        "writing_screens": "正在编写你将使用的页面。",
+        "finishing": "正在收尾并保存你的应用。",
+        "change_entities_schema": "正在更新保存数据的结构。",
+        "change_screens": "正在更新你将使用的页面。",
+        "change_domain_logic": "正在更新应用的业务逻辑和 AI 操作。"
+      }
+    },
+    "stop": {
+      "label": "停止构建",
+      "confirmTitle": "要停止这次构建吗？",
+      "confirmBody": "构建会在当前阶段结束后停止。已完成的阶段及其消耗会保留。",
+      "confirmAction": "停止构建",
+      "cancel": "取消",
+      "actionFailed": "停止请求没有生效。构建仍在继续。",
+      "retry": "重试",
+      "stoppedHeading": "此构建已停止",
+      "stoppedFinished": "已完成的阶段：{stages}。",
+      "stoppedFinishedNone": "还没有完成的阶段。",
+      "stoppedCost": "目前已消耗 {credits} 额度。",
+      "stoppedCostUnknown": "目前已消耗：未记录。",
+      "stoppedBy": "由 {name} 停止。"
+    },
+    "checkIn": {
+      "title": "构建已用掉 80% 的预算",
+      "body": "构建会在当前阶段结束后暂停，等待期间不会消耗额度。继续构建会从暂停处接着写；收尾会跳过剩余阶段，把现有的内容完成。",
+      "keepBuilding": "继续构建",
+      "finishUp": "收尾",
+      "pausedStatus": "已暂停，等待你的选择。",
+      "actionFailed": "选择没有提交成功。构建仍在暂停中。",
+      "retry": "重试"
     }
   },
   "expiredApp": {

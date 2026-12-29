@@ -136,7 +136,11 @@ const show = (
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const turn = () => screen.getByTestId('change-run-status');
 const state = () => turn().dataset.state;
-const rows = () => within(turn()).getAllByRole('listitem');
+/** The stage rows alone: the activity list below them draws items of its own. */
+const rows = () =>
+  within(turn())
+    .getAllByRole('listitem')
+    .filter((row) => row.dataset.stage !== undefined);
 const marks = () => rows().map((row) => within(row).getByRole('img').getAttribute('aria-label'));
 const currentRows = () =>
   rows()
@@ -147,7 +151,7 @@ const progressUrl = (jobId: string) => `/api/generation-jobs/${jobId}/progress`;
 
 describe('changeRunPhaseOf', () => {
   it('reads nothing, and a status or a deploy state it does not know, as unreadable', () => {
-    const unknownStatus = changeReading(1, { status: 'paused' as never });
+    const unknownStatus = changeReading(1, { status: 'rolled_back' as never });
     const unknownDeploy = goingOnlineReading({
       deploy: { id: 'd', state: 'rolled_back' as never, failureReason: null },
     });
@@ -186,13 +190,39 @@ describe('changeRunPhaseOf', () => {
       changeReading(1, { status: 'stopped_for_no_credit', state: 'stopped_for_no_credit' }),
       'stopped_for_no_credit',
     ],
+    ['stopped by a person', changeReading(2, { status: 'stopped', state: 'stopped' }), 'stopped'],
+    ['paused at 80%', changeReading(2, { status: 'paused', state: 'paused' }), 'paused'],
   ] as const)('places %s', (_name, reading, expected) => {
     const phase = changeRunPhaseOf(reading);
     expect(phase.state).toBe(expected);
     expect(phase.rows.map((row) => row.stage)).toEqual(CHANGE_RUN_STAGES);
     expect(isSettledChangeRun(phase.state)).toBe(
-      ['live', 'failed', 'stopped_for_no_credit'].includes(expected),
+      ['live', 'failed', 'stopped_for_no_credit', 'stopped'].includes(expected),
     );
+  });
+
+  it('marks where a stopped run stopped, what it finished, and nothing after', () => {
+    const stoppedAt = (reached: number) =>
+      changeRunPhaseOf(changeReading(reached, { status: 'stopped', state: 'stopped' }));
+    const { rows, failingStage } = stoppedAt(2);
+    expect(rows.map((row) => row.mark)).toEqual(['done', 'stopped', 'waiting', 'waiting']);
+    expect(failingStage).toBe('change_screens');
+    // A run that reported nothing stopped at its first stage.
+    expect(stoppedAt(0).rows.map((row) => row.mark)).toEqual([
+      'stopped',
+      'waiting',
+      'waiting',
+      'waiting',
+    ]);
+  });
+
+  it('places a paused run at no stage, with the one it has not begun still waiting', () => {
+    const { rows, failingStage } = changeRunPhaseOf(
+      changeReading(2, { status: 'paused', state: 'paused' }),
+    );
+    expect(rows.map((row) => row.mark)).toEqual(['done', 'waiting', 'waiting', 'waiting']);
+    expect(rows.some((row) => row.current)).toBe(false);
+    expect(failingStage).toBeNull();
   });
 
   it('names the stage a run ended at, the first one for a run that reported none', () => {
@@ -239,7 +269,7 @@ describe('the four rows', () => {
     expect(within(rows()[1]!).getByText(en.apps.progress.current)).toBeTruthy();
     expect(within(turn()).getByText(copy.run.running)).toBeTruthy();
     // The list is named by the state line, so the marks are read with what the run is doing.
-    const list = within(turn()).getByRole('list');
+    const list = rows()[0]!.closest('ol')!;
     expect(document.getElementById(list.getAttribute('aria-labelledby')!)!.textContent).toBe(
       copy.run.running,
     );
@@ -345,7 +375,7 @@ describe('a live change', () => {
   });
 
   it('offers no put-it-online control in any state', () => {
-    for (const reading of [changeReading(0), goingOnlineReading(), liveReading()]) {
+    for (const reading of [goingOnlineReading(), liveReading()]) {
       const { unmount } = show(reading);
       expect(screen.queryByRole('button')).toBeNull();
       unmount();

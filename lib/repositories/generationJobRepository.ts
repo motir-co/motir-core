@@ -1,5 +1,6 @@
 import type {
   GenerationJob,
+  GenerationJobCheckInAnswer,
   GenerationJobMode,
   GenerationJobStatus,
   GenerationRepositoryState,
@@ -33,10 +34,15 @@ export interface GenerationJobReport {
   noCredit?: boolean;
   /** The container's own plain-language reason for a run that failed. */
   reason?: string;
+  /** What the finished stages produced, stored as reported. */
+  resumeSnapshot?: Prisma.InputJsonValue;
 }
 
 export interface GenerationJobTerminal {
-  status: Extract<GenerationJobStatus, 'succeeded' | 'failed' | 'stopped_for_no_credit'>;
+  status: Extract<
+    GenerationJobStatus,
+    'succeeded' | 'failed' | 'stopped_for_no_credit' | 'stopped'
+  >;
   reason: string | null;
   repositoryState: GenerationRepositoryState;
   repositoryHeadSha: string | null;
@@ -63,13 +69,17 @@ export const generationJobRepository = {
     });
   },
 
-  /** The repository's `change` job that is queued or running, or null when none is. */
+  /** The repository's `change` job that is queued, running or paused, or null when none is. */
   async findRunningChangeByRepository(
     projectRepositoryId: string,
     tx: Prisma.TransactionClient,
   ): Promise<GenerationJob | null> {
     return tx.generationJob.findFirst({
-      where: { projectRepositoryId, mode: 'change', status: { in: ['queued', 'running'] } },
+      where: {
+        projectRepositoryId,
+        mode: 'change',
+        status: { in: ['queued', 'running', 'paused'] },
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
   },
@@ -117,6 +127,49 @@ export const generationJobRepository = {
       data: { status: 'running', startedAt },
     });
     return moved.count === 1;
+  },
+
+  /** Record who asked to stop a job that has not ended, and when. The first request stands. Returns whether this one was recorded. */
+  async requestStop(
+    id: string,
+    request: { userId: string; at: Date },
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const recorded = await tx.generationJob.updateMany({
+      where: { id, status: { in: ['queued', 'running'] }, stopRequestedAt: null },
+      data: { stopRequestedByUserId: request.userId, stopRequestedAt: request.at },
+    });
+    return recorded.count === 1;
+  },
+
+  /** `running` → `paused`, for a job nobody asked to stop and whose check-in was never answered. Returns whether it moved. */
+  async markPaused(id: string, pausedAt: Date, tx: Prisma.TransactionClient): Promise<boolean> {
+    const moved = await tx.generationJob.updateMany({
+      where: { id, status: 'running', stopRequestedAt: null, checkInAnswer: null },
+      data: { status: 'paused', pausedAt },
+    });
+    return moved.count === 1;
+  },
+
+  /** `paused` → `running` with the answer and the resumed run's report token, its start left alone. Returns whether it moved. */
+  async resume(
+    id: string,
+    resumed: { checkInAnswer: GenerationJobCheckInAnswer; reportTokenHash: string },
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const moved = await tx.generationJob.updateMany({
+      where: { id, status: 'paused' },
+      data: { status: 'running', ...resumed },
+    });
+    return moved.count === 1;
+  },
+
+  /** Undo {@link resume} for a resumed run nothing supervises, so the pause can be answered again. */
+  async undoResume(id: string, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.generationJob.updateMany({
+      where: { id, status: 'running', pausedAt: { not: null } },
+      data: { status: 'paused', checkInAnswer: null },
+    });
   },
 
   /** Record what the container reported. Guarded on `running`: a report never reaches a job that has ended. Returns whether it applied. */

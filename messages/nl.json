@@ -20269,6 +20269,44 @@
       },
       "listLabel": "Wijzigingsgeschiedenis",
       "credits": "{count} credits"
+    },
+    "activity": {
+      "label": "Bouwactiviteit",
+      "now": "Nu",
+      "stage": {
+        "reading_idea": "Je idee wordt gelezen.",
+        "designing_domain": "Er wordt bepaald wat je app nodig heeft: onderdelen, schermen en acties.",
+        "writing_schema": "De structuur die je gegevens opslaat, wordt geschreven.",
+        "writing_screens": "De schermen die je gaat gebruiken, worden geschreven.",
+        "finishing": "Je app wordt afgerond en opgeslagen.",
+        "change_entities_schema": "De structuur die je gegevens opslaat, wordt bijgewerkt.",
+        "change_screens": "De schermen die je gaat gebruiken, worden bijgewerkt.",
+        "change_domain_logic": "Wat je app doet, wordt bijgewerkt: de acties en de AI-ondersteunde acties."
+      }
+    },
+    "stop": {
+      "label": "Bouwen stoppen",
+      "confirmTitle": "Dit bouwproces stoppen?",
+      "confirmBody": "Het bouwen stopt aan het einde van de huidige fase. De fasen die al klaar zijn en wat ze hebben gekost, blijven bewaard.",
+      "confirmAction": "Bouwen stoppen",
+      "cancel": "Annuleren",
+      "actionFailed": "Het stoppen is niet gelukt. Het bouwen gaat nog door.",
+      "retry": "Opnieuw proberen",
+      "stoppedHeading": "Dit bouwproces is gestopt",
+      "stoppedFinished": "Afgeronde fasen: {stages}.",
+      "stoppedFinishedNone": "Er was nog geen fase afgerond.",
+      "stoppedCost": "Tot nu toe gebruikt: {credits} tegoed.",
+      "stoppedCostUnknown": "Tot nu toe gebruikt: niet vastgelegd.",
+      "stoppedBy": "Gestopt door {name}."
+    },
+    "checkIn": {
+      "title": "Het bouwen zit op 80% van het budget",
+      "body": "Het bouwen pauzeert aan het einde van de huidige fase en gebruikt niets terwijl het wacht. ‘Doorgaan met bouwen’ gaat verder waar het is gepauzeerd; ‘Afronden’ slaat de resterende fasen over en maakt af wat er al is.",
+      "keepBuilding": "Doorgaan met bouwen",
+      "finishUp": "Afronden",
+      "pausedStatus": "Gepauzeerd, wacht op je antwoord.",
+      "actionFailed": "Je antwoord is niet verstuurd. Het bouwen is nog gepauzeerd.",
+      "retry": "Opnieuw proberen"
     }
   },
   "expiredApp": {

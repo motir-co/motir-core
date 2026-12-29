@@ -90,6 +90,7 @@ describe('the table', () => {
       'succeeded',
       'failed',
       'stopped_for_no_credit',
+      'stopped',
     ]);
   });
 

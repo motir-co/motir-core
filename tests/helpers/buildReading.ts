@@ -24,6 +24,8 @@ export function buildReading(
     })),
     currentStage: stages.at(-1) ?? null,
     state: 'running',
+    creditsSpent: null,
+    stoppedByName: null,
     buildRecordId: 'build-1',
     ...over,
   };

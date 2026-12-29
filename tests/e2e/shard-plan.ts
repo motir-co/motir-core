@@ -556,6 +556,8 @@ export const SPEC_COST_SECONDS: Readonly<Record<string, number>> = {
   'bug-destination.spec.ts': 30.0,
   // Measured on PR #4612's first green main-lane run (MOTIR-13281).
   'build-directly-apps-narrow.spec.ts': 11.6,
+  // Measured locally on a production build (MOTIR-13755); re-measure on a CI run.
+  'build-directly-control-narrow.spec.ts': 19.8,
   // Estimated, not measured (MOTIR-13426): four tests, one of which walks every room of a regular
   // project's settings; re-measure on a CI run.
   'build-directly-conversion.spec.ts': 60.0,

@@ -153,6 +153,7 @@ describe('each section names a real table, model and column set', () => {
       oauth_client: ['clientSecret'],
       oauth_access_token: ['token'],
       oauth_refresh_token: ['token'],
+      generation_job: ['reportTokenHash', 'writeCredentialCiphertext'],
     };
     for (const [table, columns] of Object.entries(MUST_REDACT)) {
       const section = PERSONAL_DATA_SECTIONS.find((s) => s.table === table);
