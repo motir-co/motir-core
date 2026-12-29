@@ -62,6 +62,21 @@ async function makeWorkspace(): Promise<string> {
   return workspace.id;
 }
 
+/**
+ * A BARRIER for `parties` callers: each call resolves only once all of them have
+ * arrived, however far apart they started.
+ */
+function barrier(parties: number): () => Promise<void> {
+  let arrived = 0;
+  let release!: () => void;
+  const all = new Promise<void>((resolve) => (release = resolve));
+  return () => {
+    arrived += 1;
+    if (arrived === parties) release();
+    return all;
+  };
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // §2 — THE INTEGRATION SEAM
 // ═══════════════════════════════════════════════════════════════════════════
@@ -215,14 +230,24 @@ describe('§3a two workers never execute one job_queue row', () => {
       },
     });
 
+    // ⚠️ THE BARRIER IS WHAT MAKES THIS A RACE (MOTIR-13758). A racer parked here
+    // has read and not yet written, so both are certain to have read the pending
+    // row. A sleep only makes that likely: on a loaded CI runner the second
+    // transaction can open after the first has committed, and then it correctly
+    // reads nothing.
+    const bothHaveRead = barrier(2);
+    // The first racer waits with its transaction open, so a slow second start must
+    // not run into Prisma's defaults (2 s for a connection, 5 s for the whole).
+    const raceBudget = { maxWait: 10_000, timeout: 10_000 };
+
     /** The naive claim: read what is due, then write a claim based on it. */
     async function unsafeClaim(workerId: string): Promise<string[]> {
       return withSystemContext(async (tx) => {
         const due = await tx.$queryRawUnsafe<{ id: string }[]>(
           `SELECT "id" FROM "job_queue" WHERE "state" = 'pending' AND "run_at" <= (now() AT TIME ZONE 'UTC')`,
         );
-        // The window every read-derived write has, made visible.
-        await new Promise((r) => setTimeout(r, 20));
+        // The window every read-derived write has, held open until both are in it.
+        await bothHaveRead();
         for (const d of due) {
           await tx.$executeRawUnsafe(
             `UPDATE "job_queue" SET "state" = 'running', "claimed_by" = $1 WHERE "id" = $2`,
@@ -231,10 +256,16 @@ describe('§3a two workers never execute one job_queue row', () => {
           );
         }
         return due.map((d) => d.id);
-      });
+      }, raceBudget);
     }
 
-    const [x, y] = await Promise.all([unsafeClaim('naive-a'), unsafeClaim('naive-b')]);
+    // Every run starts the second racer late, as a loaded runner sometimes does:
+    // without the barrier, the first has committed long before this one reads.
+    const lateClaim = async () => {
+      await new Promise((r) => setTimeout(r, 200));
+      return unsafeClaim('naive-b');
+    };
+    const [x, y] = await Promise.all([unsafeClaim('naive-a'), lateClaim()]);
 
     // BOTH saw it. That is the defect, and it is why the real claim is
     // `FOR UPDATE SKIP LOCKED` with the state write in the same statement.
