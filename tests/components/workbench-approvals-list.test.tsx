@@ -639,6 +639,7 @@ describe('the Approvals list — the reviews to run and the hosted door', () => 
     raisedAt: new Date(Date.now() - 3_600_000).toISOString(),
     command: 'motir review ACME-30',
     canReviewHosted,
+    reviewing: null,
   });
   const fetchMock = vi.fn(
     async (_input: RequestInfo | URL, _init?: RequestInit) =>
@@ -678,6 +679,49 @@ describe('the Approvals list — the reviews to run and the hosted door', () => 
     expect(urls.filter((u) => u.startsWith('/api/hosted-runs/models/resolved'))).toEqual([
       '/api/hosted-runs/models/resolved?cards=ACME-30',
     ]);
+  });
+
+  // MOTIR-13763: the re-read after a start brings the SAME row back as *Reviewing*, in place,
+  // and the one after a review with no verdict brings its controls back.
+  it('keeps the row in place through a review, and draws the start controls again after it', async () => {
+    const list = (row: ReviewToRunRowDTO) => (
+      <ApprovalsList
+        rows={[]}
+        reviewsToRun={[row]}
+        label="To approve"
+        ceiling={null}
+        empty={EMPTY}
+      />
+    );
+    const { rerender } = renderWithIntl(list(toRun(true)));
+    await act(async () => {});
+    const row = screen.getByTestId('review-to-run-row-g-run');
+    expect(row.textContent).toContain('Review to run');
+
+    rerender(
+      list({
+        ...toRun(true),
+        reviewing: {
+          dispatchRunId: 'run-1',
+          origin: 'hosted',
+          label: 'motir review',
+          startedAt: new Date().toISOString(),
+          agentName: null,
+          byViewer: true,
+        },
+      }),
+    );
+    await act(async () => {});
+    expect(screen.getByTestId('review-to-run-row-g-run'), 'the same row').toBe(row);
+    expect(row.textContent).toContain('Reviewing in Motir agent.');
+    expect(row.textContent).not.toContain('Review to run');
+    expect(screen.queryByTestId('review-with-motir-agent')).toBeNull();
+
+    rerender(list(toRun(true)));
+    await act(async () => {});
+    expect(screen.getByTestId('review-to-run-row-g-run')).toBe(row);
+    expect(row.textContent).toContain('Review to run');
+    expect(screen.getByTestId('review-with-motir-agent')).toBeTruthy();
   });
 
   it('no row offering the door asks for no models and draws the command only', async () => {

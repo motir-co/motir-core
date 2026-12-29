@@ -101,6 +101,15 @@ export type RunningReviewRun = Omit<RunningDispatchRunInAgent, 'agentInstanceId'
   agentInstanceId: string | null;
 };
 
+/** A running review run as a review-to-run row names it (MOTIR-13763). */
+export interface RunningReviewOfWorkItem {
+  dispatchRunId: string;
+  origin: DispatchRunOrigin;
+  startedAt: Date;
+  createdById: string | null;
+  agentName: string | null;
+}
+
 const RUNNING_IN_AGENT_SELECT = {
   id: true,
   agentInstanceId: true,
@@ -880,6 +889,45 @@ export const dispatchRunRepository = {
       orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
       select: RUNNING_IN_AGENT_SELECT,
     });
+  },
+
+  /**
+   * {@link findRunningReviewByWorkItem} for a LIST of items, in ONE query, with the agent's
+   * name (MOTIR-13763) — what the *Reviewing* rows on Waiting on you draw. The oldest
+   * running review of each item, as the single read picks it; an item with none is absent.
+   */
+  async findRunningReviewsByWorkItems(
+    workItemIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<Map<string, RunningReviewOfWorkItem>> {
+    const out = new Map<string, RunningReviewOfWorkItem>();
+    if (workItemIds.length === 0) return out;
+    const ofItems = { workItemId: { in: [...workItemIds] } };
+    const runs = await tx.dispatchRun.findMany({
+      where: { command: 'review', status: 'running', cards: { some: ofItems } },
+      orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        origin: true,
+        startedAt: true,
+        createdById: true,
+        agentInstance: { select: { name: true } },
+        cards: { where: ofItems, select: { workItemId: true } },
+      },
+    });
+    for (const run of runs) {
+      for (const { workItemId } of run.cards) {
+        if (workItemId === null || out.has(workItemId)) continue;
+        out.set(workItemId, {
+          dispatchRunId: run.id,
+          origin: run.origin,
+          startedAt: run.startedAt,
+          createdById: run.createdById,
+          agentName: run.agentInstance?.name ?? null,
+        });
+      }
+    }
+    return out;
   },
 
   async listRunningByIdempotencyKeyPrefix(

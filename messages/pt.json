@@ -18672,7 +18672,13 @@
         "tag": "Revisão a executar",
         "reason": "<b>Aguardando uma revisão.</b> Sua aprovação é solicitada quando ela passar.",
         "creditsNote": "Revisar com o agente Motir é pago com os créditos de IA da sua organização. motir review é executado no seu próprio agente.",
-        "open": "Abrir {key}: {sentence}"
+        "open": "Abrir {key}: {sentence}",
+        "reviewingHosted": "<b>Revisando no agente Motir.</b> Sua aprovação é solicitada quando ela passar.",
+        "reviewingOwn": "<b>Revisando em {agent}.</b> Sua aprovação é solicitada quando ela passar.",
+        "reviewingOwnNoAgent": "<b>Revisando em um agente.</b> Sua aprovação é solicitada quando ela passar.",
+        "reviewingMeta": "Iniciada <when></when> · <run>Ver a execução</run>",
+        "reviewingRunName": "Ver a execução da revisão de {key}",
+        "reviewingSentence": "Uma revisão de <title>{name}</title> está em andamento"
       },
       "dismiss": {
         "button": "Descartar a revisão",

@@ -20,7 +20,7 @@ import {
   type ItemReviewRunDTO,
   type ReviewStateDTO,
 } from '@/lib/dto/reviewState';
-import { dispatchRunLabel } from '@/lib/howToTest/author';
+import { toReviewRunFacts } from '@/lib/agentReview/reviewRunFacts';
 import { githubPullRequestReviewRepository } from '@/lib/repositories/githubPullRequestReviewRepository';
 import type { RequiredApprovalsDto } from '@/lib/dto/github';
 import { projectRepository } from '@/lib/repositories/projectRepository';
@@ -244,12 +244,7 @@ export async function readReviewStates(
       {
         state: row.state,
         reason: row.reason,
-        dispatchRunId: row.dispatchRunId,
-        origin: row.origin,
-        label: dispatchRunLabel('review', row.startedAt),
-        startedAt: row.startedAt.toISOString(),
-        agentName: row.agentName,
-        byViewer: row.createdById !== null && row.createdById === ctx.userId,
+        ...toReviewRunFacts(row, ctx.userId),
       },
     ]),
   );
