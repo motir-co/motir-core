@@ -143,6 +143,8 @@ export function ApprovalsList({
 
   // *REVIEW WITH MOTIR AGENT* on a review to run (MOTIR-12032; design notes § 45.2) reads
   // the page's ONE model list — and the page asks for none when no row offers the door.
+  // A row whose review is RUNNING still counts here (MOTIR-13763): its door comes back if the
+  // run ends with no verdict, and unmounting the provider would remount every row under it.
   const hosted = content.reviewsToRun.some((row) => row.canReviewHosted);
 
   const list = (

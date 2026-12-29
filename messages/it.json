@@ -18672,7 +18672,13 @@
         "tag": "Revisione da eseguire",
         "reason": "<b>In attesa di una revisione.</b> La tua approvazione viene richiesta quando la revisione è superata.",
         "creditsNote": "Revisiona con l’agente Motir è pagato con i crediti IA della tua organizzazione. motir review viene eseguito nel tuo agente.",
-        "open": "Apri {key}: {sentence}"
+        "open": "Apri {key}: {sentence}",
+        "reviewingHosted": "<b>Revisione nell’agente Motir.</b> La tua approvazione viene richiesta quando la revisione è superata.",
+        "reviewingOwn": "<b>Revisione in {agent}.</b> La tua approvazione viene richiesta quando la revisione è superata.",
+        "reviewingOwnNoAgent": "<b>Revisione in un agente.</b> La tua approvazione viene richiesta quando la revisione è superata.",
+        "reviewingMeta": "Avviata <when></when> · <run>Vedi l’esecuzione</run>",
+        "reviewingRunName": "Vedi l’esecuzione della revisione di {key}",
+        "reviewingSentence": "Una revisione di <title>{name}</title> è in corso"
       },
       "dismiss": {
         "button": "Respingi la revisione",

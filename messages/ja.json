@@ -18669,7 +18669,13 @@
         "tag": "実行待ちのレビュー",
         "reason": "<b>レビュー待ち。</b>合格すると承認を求められます。",
         "creditsNote": "Motir エージェントでレビューは組織の AI クレジットから支払われます。motir review は自分のエージェントで実行されます。",
-        "open": "{key} を開く: {sentence}"
+        "open": "{key} を開く: {sentence}",
+        "reviewingHosted": "<b>Motir エージェントでレビュー中。</b>合格すると承認を求められます。",
+        "reviewingOwn": "<b>{agent} でレビュー中。</b>合格すると承認を求められます。",
+        "reviewingOwnNoAgent": "<b>エージェントでレビュー中。</b>合格すると承認を求められます。",
+        "reviewingMeta": "<when></when>に開始 · <run>実行を見る</run>",
+        "reviewingRunName": "{key} のレビューの実行を見る",
+        "reviewingSentence": "<title>{name}</title> のレビューを実行中"
       },
       "dismiss": {
         "button": "レビューを却下",

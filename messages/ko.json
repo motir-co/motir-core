@@ -18666,7 +18666,13 @@
         "tag": "실행할 리뷰",
         "reason": "<b>리뷰 대기 중.</b> 리뷰가 통과하면 승인을 요청합니다.",
         "creditsNote": "Motir 에이전트로 리뷰는 조직의 AI 크레딧으로 결제됩니다. motir review는 내 에이전트에서 실행됩니다.",
-        "open": "{key} 열기: {sentence}"
+        "open": "{key} 열기: {sentence}",
+        "reviewingHosted": "<b>Motir 에이전트에서 리뷰 중.</b> 리뷰가 통과하면 승인을 요청합니다.",
+        "reviewingOwn": "<b>{agent}에서 리뷰 중.</b> 리뷰가 통과하면 승인을 요청합니다.",
+        "reviewingOwnNoAgent": "<b>에이전트에서 리뷰 중.</b> 리뷰가 통과하면 승인을 요청합니다.",
+        "reviewingMeta": "<when></when>에 시작 · <run>실행 보기</run>",
+        "reviewingRunName": "{key} 리뷰 실행 보기",
+        "reviewingSentence": "<title>{name}</title> 리뷰 진행 중"
       },
       "dismiss": {
         "button": "리뷰 기각",

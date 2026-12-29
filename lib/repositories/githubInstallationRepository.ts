@@ -108,6 +108,23 @@ export const githubInstallationRepository = {
     });
   },
 
+  /** The GitHub connections a workspace delete can reach (MOTIR-13760): the ones made from
+   *  the workspace, and the ones its organization owns or is linked to. Ordered by
+   *  `installation_id`, so every caller that locks them takes the locks in one order. */
+  async listGithubForWorkspaceHandover(
+    workspaceId: string,
+    organizationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<GithubInstallation[]> {
+    return tx.githubInstallation.findMany({
+      where: {
+        provider: 'github',
+        OR: [{ workspaceId }, { organizationId }, { orgLinks: { some: { organizationId } } }],
+      },
+      orderBy: { installationId: 'asc' },
+    });
+  },
+
   /** Hand an installation to another organization — the offboarding's UNLINK of a
    *  shared installation (MOTIR-6397): the org being erased stops owning it, the
    *  org still using it takes it over, and nothing on GitHub changes. */
