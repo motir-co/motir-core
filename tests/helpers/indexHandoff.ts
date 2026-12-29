@@ -392,7 +392,6 @@ export function livePullRequest(
     headSha?: string;
     repoId?: number | string;
     headRepoId?: number | string | null;
-    draft?: boolean;
     updatedAt?: string | null;
   } = {},
 ): Record<string, unknown> {

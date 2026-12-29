@@ -412,6 +412,16 @@ describe('the run settles on the HANDED commit', () => {
     expect(rows.some((r) => r.status === 'succeeded')).toBe(false);
   });
 
+  it('a default branch refused for want of a pull request is a fault, never an end (MOTIR-13712)', async () => {
+    handoffWorld.handoff = 'no_open_pull_request';
+    const run = await runJob(codeGraphIndex, 'handoff-default-refused');
+
+    expect(run.error).toBeDefined();
+    expect(run.error!.message).toContain('the default branch was refused');
+    const rows = await ledgerRows('system.code-graph-index');
+    expect(rows.some((r) => r.status === 'succeeded')).toBe(false);
+  });
+
   it('a failure of an OLDER commit is history, not this run’s outcome', () => {
     expect(settledOutcome(failedAt(HANDOFF_OLDER, 'fetch_failed', 'old') as never, HANDED)).toEqual(
       { kind: 'pending' },
