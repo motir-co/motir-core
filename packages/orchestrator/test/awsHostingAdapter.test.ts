@@ -544,6 +544,18 @@ describe('ensurePushNamespace (MOTIR-5775)', () => {
     ).resolves.toEqual({ revoked: 0 });
   });
 
+  it('with no push to follow, applies the registry alone and leaves the network as it is', async () => {
+    const h = harness();
+    const made = await h.port.ensurePushNamespace({
+      repositoryId: RID,
+      kind: 'preview',
+      pushFollows: false,
+    });
+    expect(made.pushNamespace).toBe('mh/cmrepo1/preview');
+    expect(creates(h)).toEqual(['createStack:motir-registry-cmrepo1']);
+    expect(h.networkUses).toEqual([]);
+  });
+
   it('refuses while the account is not ready, with no AWS call', async () => {
     const h = harness({ ready: false });
     await expect(

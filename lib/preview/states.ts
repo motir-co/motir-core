@@ -10,6 +10,7 @@ import type { PreviewDeploymentState } from '@/generated/prisma/client';
 //      │  ▲          │          │
 //      ▼  └──────────┴──────────┘   a new head commit rebuilds from any live state
 //   failed  ─────▶ building
+//   failed  ─────▶ starting   (the same head's image, built by a later run)
 //   any live state ──▶ closed ──▶ building   (a reopened pull request)
 
 export const PREVIEW_STATES = ['building', 'starting', 'ready', 'failed', 'closed'] as const;
@@ -17,7 +18,7 @@ export const PREVIEW_STATES = ['building', 'starting', 'ready', 'failed', 'close
 /** Every state a move INTO `to` may start from. */
 const SOURCES: Readonly<Record<PreviewDeploymentState, readonly PreviewDeploymentState[]>> = {
   building: ['building', 'starting', 'ready', 'failed', 'closed'],
-  starting: ['building'],
+  starting: ['building', 'failed'],
   ready: ['starting'],
   failed: ['building', 'starting', 'ready'],
   closed: ['building', 'starting', 'ready', 'failed'],

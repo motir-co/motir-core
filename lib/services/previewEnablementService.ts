@@ -6,7 +6,6 @@ import {
   repositoryActionsConfigClient,
   type RepositoryCoordinates,
 } from '@/lib/github/repositoryActionsConfig';
-import { sendEvent } from '@/lib/jobs/sendEvent';
 import {
   NEON_PREVIEW_TARGETS,
   PREVIEW_BUILD_ON,
@@ -105,13 +104,6 @@ export interface PreviewSweepResult {
 }
 
 export type PreviewDisableOutcome = 'disabled' | 'nothing_to_disable' | 'not_found';
-
-/** One AWS repository's enablement, run by its own job (MOTIR-13738). */
-export interface PreviewEnablementRequestedData {
-  workspaceId: string;
-  repositoryId: string;
-  idempotencyKey: string;
-}
 
 export interface PreviewEnablementOptions {
   /** The clock renewal is judged by. */
@@ -220,7 +212,14 @@ export const previewEnablementService = {
     }
 
     const port = getHostingDeployPort(target);
-    const namespace = await port.ensurePushNamespace({ repositoryId, kind: 'preview' });
+    // No push follows: the first is asked for when a pull request is announced.
+    // Saying so keeps an hourly retry of an enablement that cannot finish from
+    // holding an empty AWS account's network (MOTIR-13738).
+    const namespace = await port.ensurePushNamespace({
+      repositoryId,
+      kind: 'preview',
+      pushFollows: false,
+    });
     if (subject.previewPushNamespace !== namespace.pushNamespace) {
       await writeRecord(subject, {
         previewPushNamespace: namespace.pushNamespace,
@@ -261,25 +260,12 @@ export const previewEnablementService = {
    * a repository whose previews could not be switched on is still a working
    * repository, and the next sweep retries. Logs the failure's code and message
    * (no credential reaches either) and answers null.
-   *
-   * An AWS repository is switched on by its own job instead, and answered null:
-   * its push namespace needs the account's network, which may have to be built
-   * first (MOTIR-13738) — minutes the establishing request cannot hold.
    */
   async enableQuietly(
     repositoryId: string,
     options: PreviewEnablementOptions = {},
   ): Promise<PreviewEnableResult | null> {
     try {
-      const subject = await readSubject(repositoryId);
-      if (subject?.hostingTarget === 'aws' && previewIneligibility(subject) === null) {
-        await sendEvent('preview/enablement.requested', {
-          workspaceId: subject.workspaceId,
-          repositoryId,
-          idempotencyKey: `preview-enablement:${repositoryId}`,
-        });
-        return null;
-      }
       return await this.enable(repositoryId, options);
     } catch (err) {
       console.warn(

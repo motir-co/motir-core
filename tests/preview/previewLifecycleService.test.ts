@@ -399,6 +399,42 @@ describe('failure', () => {
     expect(deployments[0]!.statuses[1]!.description).toBe(failed.failureReason!.slice(0, 140));
   });
 
+  it('a later run that builds a failed head starts it', async () => {
+    const fx = await makeWorkItemFixture();
+    await enabledRow(fx);
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'));
+    await drain();
+    const mark = jobs.events.length;
+
+    // A second failure of the head it already failed on says nothing new.
+    expect(await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'))).toEqual({
+      outcome: 'stale',
+    });
+    expect(await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'success'))).toMatchObject({
+      outcome: 'starting',
+    });
+    expect(await preview()).toMatchObject({ state: 'starting', failureReason: null });
+    await drain(mark);
+    expect((await preview()).state).toBe('ready');
+    expect(deployments.at(-1)!.statuses.at(-1)!.state).toBe('success');
+  });
+
+  it('a head started again after a failed start is a start of its own', async () => {
+    const fx = await makeWorkItemFixture();
+    await enabledRow(fx);
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'success'));
+    await previewLifecycleService.settleStart((await preview()).id, SHA1, 'unhealthy');
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'success'));
+
+    const keys = jobs.events
+      .filter((e) => e.name === 'preview/start.requested')
+      .map((e) => (e.data as { idempotencyKey: string }).idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
+
   it('a release that fails its health check is failed, and left in place', async () => {
     const fx = await makeWorkItemFixture();
     const { rowId } = await enabledRow(fx);
@@ -880,10 +916,12 @@ describe('edges a delivery or a job can reach', () => {
     await expect(previewLifecycleService.runEffect(id, 'announce')).rejects.toThrow('not up yet');
     expect((await preview()).githubDeploymentId).not.toBeNull();
     expect(await previewLifecycleService.runEffect(id, 'announce')).toEqual({ status: 'skipped' });
-    expect(ensure.mock.calls).toEqual([
-      [{ repositoryId: rowId, kind: 'preview' }],
-      [{ repositoryId: rowId, kind: 'preview' }],
-    ]);
+    // The workflow failed meanwhile: running it again still needs the network.
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'));
+    expect(await previewLifecycleService.runEffect(id, 'announce')).toEqual({ status: 'skipped' });
+    expect(ensure.mock.calls).toEqual(
+      Array.from({ length: 3 }, () => [{ repositoryId: rowId, kind: 'preview' }]),
+    );
   });
 
   it('names a non-Error refusal in the failure reason', async () => {

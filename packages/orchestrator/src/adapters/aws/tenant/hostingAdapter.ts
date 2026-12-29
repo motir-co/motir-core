@@ -482,7 +482,7 @@ export function createAwsHostingDeployPort(deps: AwsHostingDeps): AwsHostingDepl
       return { appRef, pushNamespace };
     },
 
-    async ensurePushNamespace({ repositoryId, kind }) {
+    async ensurePushNamespace({ repositoryId, kind, pushFollows = true }) {
       await refuseCustomer(repositoryId);
       const pushNamespace = registryPushNamespace(repositoryId, kind);
       const account = await accountOf(repositoryId);
@@ -493,9 +493,11 @@ export function createAwsHostingDeployPort(deps: AwsHostingDeps): AwsHostingDepl
       if (!ids) throw new GithubRepositoryIdsMissingError(repositoryId);
       // The push roles trust the GitHub OIDC provider in the network stack, so a
       // push into an account whose idle network was removed needs it back first
-      // (MOTIR-13738).
-      await ensureTenantNetwork(account);
-      log('network ensured', pushNamespace);
+      // (MOTIR-13738). The roles themselves are made without it.
+      if (pushFollows) {
+        await ensureTenantNetwork(account);
+        log('network ensured', pushNamespace);
+      }
       const { outputs } = await ensureRegistry({
         runner: account.runner,
         organizationId: account.organizationId,

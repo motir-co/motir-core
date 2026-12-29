@@ -82,10 +82,7 @@ import { supervisionSweep } from './definitions/supervisionSweep';
 import { abandonedPlanSweep } from './definitions/abandonedPlanSweep';
 import { scipUploadCredentialMaintenance } from './definitions/scipUploadCredentialMaintenance';
 import { codeGraphDriftSweep } from './definitions/codeGraphDriftSweep';
-import {
-  previewEnablementRequested,
-  previewEnablementSweep,
-} from './definitions/previewEnablementSweep';
+import { previewEnablementSweep } from './definitions/previewEnablementSweep';
 import { previewEffect, previewReaper, previewStart } from './definitions/previewLifecycle';
 import { previewUsageAccrual } from './definitions/previewUsageAccrual';
 import { codeGraphIndexCatchUp } from './definitions/codeGraphIndexCatchUp';
@@ -241,7 +238,6 @@ export const jobDefinitions = [
   scipUploadCredentialMaintenance,
   // The preview enablement sweep (Story MOTIR-5766 · MOTIR-5775).
   previewEnablementSweep,
-  previewEnablementRequested,
   // The preview lifecycle (Story MOTIR-5766 · MOTIR-5776).
   previewEffect,
   previewStart,

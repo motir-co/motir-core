@@ -815,12 +815,6 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ accounts: number; apps: number; failures: number; killed: Array<{ action: "destroyed" | "stopped"; app: string; machineId: string; reason: "foreign_org" | "no_record" | "org_stopped" | "record_ended"; workload: "agent_instance" | "ci_runner" | "direct_build_image" | "hosted_agent" | null }>; listed: number; matched: number; orphanedVolumesDestroyed: number; outcome: "reconciled"; spared: number; unavailableApps: Array<string>; undated: number } | { detail: string; outcome: "inventory_unavailable" } | { outcome: "disabled" }',
   },
-  // MOTIR-13738 — one AWS repository's previews, switched on by its own job.
-  'preview-enablement': {
-    file: 'lib/jobs/definitions/previewEnablementSweep.ts',
-    shape:
-      '{ outcome: "already_enabled" | "enabled" | "ineligible" | "not_found" | "renewed"; reason?: "no_hosting_target" | "not_a_web_starter" | "not_motir_created" | "not_realized" | "takeover_started" | undefined; repositoryId: string }',
-  },
   'preview-enablement-sweep': {
     file: 'lib/jobs/definitions/previewEnablementSweep.ts',
     shape:
