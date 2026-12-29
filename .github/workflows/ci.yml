@@ -233,6 +233,16 @@ env:
   # out carries its own pair. `tests/ci-checkout-stall-abort.test.ts` holds that.
   GIT_HTTP_LOW_SPEED_LIMIT: '1000' # bytes per second
   GIT_HTTP_LOW_SPEED_TIME: '60' # seconds under the limit before git aborts
+  # That pair does not end every stall (MOTIR-13719). With both set, one fetch sat
+  # silent for 20 minutes until its job was cancelled, and another took 34 minutes
+  # and then succeeded. So the first step of every job that checks out puts a `git`
+  # in front of the real one, which ends a `fetch` or `ls-remote` that is still
+  # running after this many seconds, whatever phase it is in. checkout sees a failed
+  # fetch and retries it. The slowest healthy checkout measured took 98 s, and three
+  # attempts with checkout's waits fit a 10-minute job. The step is repeated through
+  # a YAML anchor because a local action needs a checkout before it can be used, and
+  # an anchor does not cross files. The same test holds this too.
+  GIT_FETCH_TIMEOUT_SECONDS: '180' # wall-clock limit on one fetch, whatever stalls
 
 # ── Job time ceilings (MOTIR-3569, widened to every workflow by MOTIR-3768) ────
 #
@@ -365,6 +375,39 @@ jobs:
       pkg_design_system: ${{ steps.classify.outputs.pkg_design_system }}
       pkg_pages: ${{ steps.classify.outputs.pkg_pages }}
     steps:
+      # See the `env` block above. Must run before the first checkout of every job.
+      - &bound-git-fetch
+        name: Bound every git fetch by wall-clock time
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/bounded-git"
+          mkdir -p "$bin"
+          {
+            printf '#!/usr/bin/env bash\nreal_git=%q\nlimit=%q\n' "$(command -v git)" "$GIT_FETCH_TIMEOUT_SECONDS"
+            cat <<'WRAPPER'
+          subcommand() {
+            while [ $# -gt 0 ]; do
+              case "$1" in
+                -c | -C) shift; [ $# -eq 0 ] || shift ;;
+                -*) shift ;;
+                *) printf '%s' "$1"; return ;;
+              esac
+            done
+          }
+          case "$(subcommand "$@")" in
+            fetch | ls-remote) ;;
+            *) exec "$real_git" "$@" ;;
+          esac
+          status=0
+          timeout --kill-after=10 "$limit" "$real_git" "$@" || status=$?
+          if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+            echo "::warning::git gave up on a fetch that had not finished after ${limit}s" >&2
+          fi
+          exit "$status"
+          WRAPPER
+          } > "$bin/git"
+          chmod +x "$bin/git"
+          echo "$bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@v6
         with:
           # The three-dot diff below needs the merge base, which a shallow
@@ -599,6 +642,7 @@ jobs:
     # variable half, so this one is sized on a multiple rather than the floor.
     timeout-minutes: 15
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
@@ -643,6 +687,7 @@ jobs:
     # Observed 1.4–2.0 min → 10 (~5x, the short-job floor).
     timeout-minutes: 10
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
@@ -673,6 +718,7 @@ jobs:
     # 15 minutes, ask whether the work grew or the runner wedged.
     timeout-minutes: 15
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
@@ -832,6 +878,7 @@ jobs:
     # otherwise a regression to the RSC boundary would ship silently. No DB /
     # services needed — the suite is pure (no server, no Postgres).
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
@@ -869,6 +916,7 @@ jobs:
     # real /api/mcp route lives at `tests/cli/` and rides the Vitest job below,
     # where Postgres is; the sandbox's docker build/smoke matrix is 7.9.7c's.
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - uses: ./.github/actions/pnpm
       # No node_modules cache here on purpose: the shared cache key covers only
@@ -912,6 +960,7 @@ jobs:
     # `tests/packages/importDirection.test.ts` and is why this lane needs none of
     # that setup.
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - uses: ./.github/actions/pnpm
       # No node_modules cache here, for the reason the `cli` job gives: the
@@ -947,6 +996,7 @@ jobs:
     #
     # Pure unit tests: no Postgres, no Next app, no `prisma generate`.
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - uses: ./.github/actions/pnpm
       # No node_modules cache, for the reason the `cli` job gives: a filtered
@@ -1028,6 +1078,7 @@ jobs:
       # (it is the SERVER side of that door, still open to external CI).
       contents: read
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
@@ -1091,6 +1142,7 @@ jobs:
     permissions:
       contents: read
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
@@ -1138,6 +1190,7 @@ jobs:
       GOOGLE_CLIENT_ID: ci-build-only-placeholder
       GOOGLE_CLIENT_SECRET: ci-build-only-placeholder
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -1424,6 +1477,7 @@ jobs:
       # Skip the husky install postinstall — CI has no .git/hooks to wire.
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -1590,6 +1644,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-coverage-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
@@ -1809,6 +1864,7 @@ jobs:
       # Skip the husky install postinstall — CI has no .git/hooks to wire.
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2010,6 +2066,7 @@ jobs:
       # Skip the husky install postinstall — CI has no .git/hooks to wire.
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2296,6 +2353,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2350,6 +2408,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2399,6 +2458,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2448,6 +2508,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2496,6 +2557,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2546,6 +2608,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2594,6 +2657,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2641,6 +2705,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2687,6 +2752,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2732,6 +2798,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2778,6 +2845,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2825,6 +2893,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2872,6 +2941,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2920,6 +2990,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -2967,6 +3038,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3015,6 +3087,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3061,6 +3134,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3107,6 +3181,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3153,6 +3228,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3199,6 +3275,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3245,6 +3322,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3298,6 +3376,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3351,6 +3430,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3406,6 +3486,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3454,6 +3535,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3504,6 +3586,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3558,6 +3641,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3609,6 +3693,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
@@ -3653,6 +3738,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: ci-test-placeholder
       HUSKY: '0'
     steps:
+      - *bound-git-fetch
       - uses: actions/checkout@v6
       - name: Start Postgres
         uses: ./.github/actions/postgres
