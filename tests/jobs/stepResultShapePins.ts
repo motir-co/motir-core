@@ -475,8 +475,9 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
   },
   'index-head-v1': {
     file: 'lib/jobs/indexHandoffSteps.ts',
-    // MOTIR-11884. The live head, read once per run: the URL, the comparison and the
-    // settle all use it.
+    // MOTIR-11884. The live head the comparison is made against. The commit handed off,
+    // waited for and stamped is `index-handoff-v1`'s, which reads the head again
+    // (MOTIR-13769).
     shape: '{ commitSha: string }',
   },
   'index-push-diff-v1': {

@@ -117,8 +117,13 @@ async function runJob(def: EngineJobDefinition, slug: string) {
  * A run driven ONE PASS AT A TIME over one memo, so a case can count what each pass
  * did and move the clock between passes. The memo is the engine's `job_step`.
  */
-async function passDriver(def: EngineJobDefinition, slug: string) {
-  const seeded = await seedIndexWorkspace(slug, 1);
+async function passDriver(
+  def: EngineJobDefinition,
+  slug: string,
+  /** Another run of a repository that is already seeded, with a memo of its own. */
+  existing?: Awaited<ReturnType<typeof seedIndexWorkspace>>,
+) {
+  const seeded = existing ?? (await seedIndexWorkspace(slug, 1));
   const eventFor = def.id === 'system.code-graph-index' ? indexEventFor : refreshEventFor;
   const memo = new Map<string, unknown>();
   const ctx = {
@@ -178,7 +183,8 @@ describe('system.code-graph-index hands a first_index off and settles on the pub
       projectsIndexed: 1,
       indexedBy: 'motir-codegraph',
     });
-    expect(handoffWorld.headReads).toEqual(['main']);
+    // Once for the run, and once more at the handoff (MOTIR-13769).
+    expect(handoffWorld.headReads).toEqual(['main', 'main']);
     // ⚠️ THE URL IS MINTED AT THE COMMIT, NEVER AT THE BRANCH NAME.
     expect(handoffWorld.tarballRefs).toEqual([HANDOFF_HEAD]);
     expect(handoffWorld.handoffs).toEqual([
@@ -957,7 +963,8 @@ describe('a deferred pass never hands off twice', () => {
 
     expect(handoffWorld.handoffs).toHaveLength(1);
     expect(handoffWorld.statusReads).toHaveLength(3);
-    expect(handoffWorld.headReads).toHaveLength(1);
+    // Both before the handoff's memo: a pass that only waits reads no head.
+    expect(handoffWorld.headReads).toHaveLength(2);
     expect(driver.memo.get('index-handoff-v1')).toEqual({
       jobId: handoffWorld.jobIds[0],
       commitSha: HANDOFF_HEAD,
@@ -987,6 +994,54 @@ describe('a deferred pass never hands off twice', () => {
     expect(run.error?.message).toContain('could not read the head');
     expect(handoffWorld.handoffs).toEqual([]);
     expect(handoffWorld.tarballRefs).toEqual([]);
+  });
+});
+
+// ── the head moved before the handoff (MOTIR-13769) ───────────────────────────
+
+describe('a run whose head moved before its handoff never hands the older commit off', () => {
+  const NEWER = 'abcd'.padEnd(40, '9');
+  const commits = () => handoffWorld.handoffs.map((h) => h['commitSha']);
+
+  it('a deferred refresh hands off the newer head after the push’s own run did, and settles on it', async () => {
+    handoffWorld.handoff = 'rate_limited';
+    const first = await passDriver(codeGraphRefresh, 'handoff-moved');
+    expect(await first.pass()).toEqual({ kind: 'deferred' });
+
+    // The push that moved the branch has its own run, which hands off first.
+    handoffWorld.handoff = 'accepted';
+    handoffWorld.head = NEWER;
+    handoffWorld.statuses = [runningAt(NEWER)];
+    const second = await passDriver(codeGraphRefresh, 'handoff-moved-push', first);
+    expect(await second.pass()).toEqual({ kind: 'deferred' });
+
+    expect(await first.pass()).toEqual({ kind: 'deferred' });
+    // The refused try, then only the newer commit.
+    expect(commits()).toEqual([HANDOFF_HEAD, NEWER, NEWER]);
+    expect(handoffWorld.handoffs[2]!['sourceUrl']).toEqual(sourceDoorFor(NEWER));
+
+    handoffWorld.statuses = [publishedAt(NEWER)];
+    for (const run of [second, first]) {
+      expect(await run.pass()).toMatchObject({ kind: 'done', result: { indexed: true } });
+    }
+    expect(await repoRow()).toMatchObject({ indexedHeadSha: NEWER, indexingRunId: null });
+    expect(handoffWorld.handoffs).toHaveLength(3);
+  });
+
+  it('a first index retried after a failed handoff indexes the newer head as a first index', async () => {
+    handoffWorld.handoff = 'refused';
+    const run = await passDriver(codeGraphIndex, 'handoff-moved-first');
+    expect((await run.pass()).kind).toBe('threw');
+
+    handoffWorld.handoff = 'accepted';
+    handoffWorld.head = NEWER;
+    handoffWorld.statuses = [publishedAt(NEWER)];
+    expect(await run.pass()).toMatchObject({ kind: 'done', result: { indexed: true } });
+
+    expect(commits()).toEqual([HANDOFF_HEAD, NEWER]);
+    expect(handoffWorld.handoffs[1]!['kind']).toBe('first_index');
+    expect(run.memo.has('derive-first-audit')).toBe(true);
+    expect(await repoRow()).toMatchObject({ indexedHeadSha: NEWER, indexingRunId: null });
   });
 });
 
