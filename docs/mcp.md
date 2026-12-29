@@ -2613,13 +2613,13 @@ door's own presenter: `key`, `dismissalId`, `subjectVersion`, `dismissed`
 `dismissedBy` (`{ id, name }`), `dismissedAt`, and `approvalGateId` — the
 approve-and-merge gate asked again, or `null` when none was raised.
 
-| Refusal                             | Means — nothing was written                                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `REVIEW_DISMISSAL_FORBIDDEN`        | You are not the person the card's approvals are routed to.                                                    |
-| `REASON_REQUIRED`                   | The reason is empty once trimmed, or longer than 2000 characters.                                             |
-| `REVIEW_DISMISSAL_STALE`            | The version you named is not the card's current one — a push moved it. The message names the current version. |
-| `NO_STANDING_REVIEW_SENDBACK`       | No review agent send-back stands at the card's current version (it was approved, or nothing was reviewed).    |
-| `REVIEW_SENDBACK_ALREADY_DISMISSED` | The send-back at this version was already dismissed.                                                          |
+| Refusal                             | Means — nothing was written                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `REVIEW_DISMISSAL_FORBIDDEN`        | You are not the person the card's approvals are routed to.                                                          |
+| `REASON_REQUIRED`                   | The reason is empty once trimmed, or longer than 2000 characters.                                                   |
+| `REVIEW_DISMISSAL_STALE`            | The version you named is not the card's current one. The message says how it differs and names the current version. |
+| `NO_STANDING_REVIEW_SENDBACK`       | No review agent send-back stands at the card's current version (it was approved, or nothing was reviewed).          |
+| `REVIEW_SENDBACK_ALREADY_DISMISSED` | The send-back at this version was already dismissed.                                                                |
 
 Requires the work-item edit permission (`work_item:edit`), the key its REST twin
 asserts, and the `work_items:write` scope.
