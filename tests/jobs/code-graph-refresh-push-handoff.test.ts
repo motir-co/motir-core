@@ -319,6 +319,34 @@ describe('the comparison runs in its own memoized step', () => {
     expect(handoffWorld.handoffs).toHaveLength(2);
     expect(handoffWorld.handoffs.every((h) => h['kind'] === 'push')).toBe(true);
   });
+
+  it('a head that moved before the handoff is compared itself (MOTIR-13769)', async () => {
+    const NEWER = 'abcd'.padEnd(40, '9');
+    const listing = vi
+      .spyOn(githubProvider, 'listChangedFiles')
+      .mockImplementationOnce(async () => {
+        handoffWorld.head = NEWER;
+        return ok([{ path: 'a.ts' }]);
+      })
+      .mockResolvedValue(ok([{ path: 'a.ts' }, { path: 'b.ts' }]));
+    handoffWorld.statuses = [publishedAt(NEWER)];
+
+    const run = await runPush('push-moved', HANDOFF_OLDER);
+
+    expect(run.result).toMatchObject({ indexed: true });
+    expect(listing.mock.calls.map((c) => c.slice(3))).toEqual([
+      [HANDOFF_OLDER, HANDOFF_HEAD],
+      [HANDOFF_OLDER, NEWER],
+    ]);
+    expect(handoffWorld.handoffs).toHaveLength(1);
+    expect(handoffWorld.handoffs[0]).toMatchObject({
+      kind: 'push',
+      commitSha: NEWER,
+      previousCommitSha: HANDOFF_OLDER,
+      changedPaths: ['a.ts', 'b.ts'],
+    });
+    expect(await stampedHead()).toBe(NEWER);
+  });
 });
 
 // ── superseded or overtaken ──────────────────────────────────────────────────
