@@ -377,7 +377,8 @@ async function assertMayRemoveWorkspace(
  * the guard has let the actor through and outside any transaction. Every row that
  * names an app or a database cascades here, so a provider failure stops the delete
  * with the workspace kept, and the delete's own transaction looks once more that
- * nothing is running.
+ * nothing is running. The GitHub repositories Motir hosts for the workspace go
+ * after them, by the same rules (MOTIR-13741).
  *
  * TWO things survive the cascade on purpose, and both are written HERE
  * because here is the only place that still sees what is about to be lost:
@@ -423,6 +424,11 @@ async function deleteWorkspaceCascade(input: {
   const accountState = await workspaceHostingTeardownService.tenantAccountStateOf(
     input.workspaceId,
   );
+  // THEN its Motir-hosted repositories (MOTIR-13741): after the hosting, because
+  // withdrawing a preview credential needs the repository to still be there.
+  const { workspaceHostedRepositoryService } =
+    await import('@/lib/services/workspaceHostedRepositoryService');
+  const hostOwners = await workspaceHostedRepositoryService.deleteForWorkspace(input.workspaceId);
 
   // ⚠️ HOLD THE PUBLIC HOSTNAMES IN THE SAME TRANSACTION AS THE DELETE
   // (Bug MOTIR-4366 · `docs/decisions/public-tenant-addresses.md` §8
@@ -465,6 +471,7 @@ async function deleteWorkspaceCascade(input: {
         accountState,
         tx,
       );
+      await workspaceHostedRepositoryService.assertNoneLeft(input.workspaceId, hostOwners, tx);
       const addresses = await publicAddressRepository.listForWorkspaceInTx(input.workspaceId, tx);
       // ONE clock for the whole delete, so every hold it writes is measured
       // from the same instant.
