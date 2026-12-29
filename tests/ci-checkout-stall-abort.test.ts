@@ -344,6 +344,13 @@ describe('the bounding step, run', () => {
     sockets = [];
     env = {
       ...process.env,
+      // In CI this suite's own job has already run the step, so `git` is a wrapper
+      // there. Take it off: the step under test must find the real one, as a fresh
+      // runner's does. A wrapper around a wrapper leaves git running when it gives up.
+      PATH: (process.env['PATH'] ?? '')
+        .split(path.delimiter)
+        .filter((entry) => path.basename(entry) !== 'bounded-git')
+        .join(path.delimiter),
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
       GIT_SSL_NO_VERIFY: '1',
