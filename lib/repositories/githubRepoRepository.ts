@@ -982,6 +982,38 @@ export const githubRepoRepository = {
     });
   },
 
+  /** Every GitHub repository connected from a workspace WITH its installation, RETIRED ones
+   *  included — what the workspace's delete would cascade (MOTIR-13760).
+   *  {@link listWithInstallation} leaves retired rows out, and a retired row still carries
+   *  its pull request history. Needs the system reach: the shared provisioning installation
+   *  is visible to no tenant. */
+  async listGithubForWorkspaceHandover(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<(GithubRepo & { installation: GithubInstallation })[]> {
+    return tx.githubRepo.findMany({
+      where: { workspaceId, provider: 'github' },
+      include: { installation: true },
+      orderBy: { id: 'asc' },
+    });
+  },
+
+  /** Move repositories to another workspace of the SAME organization (MOTIR-13760). The
+   *  organization filter is part of the statement, so a wrong id can never move a
+   *  repository between tenants. Returns the count. */
+  async handToWorkspace(
+    ids: readonly string[],
+    organizationId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    const result = await tx.githubRepo.updateMany({
+      where: { id: { in: [...ids] }, organizationId },
+      data: { workspaceId },
+    });
+    return result.count;
+  },
+
   /** One selected repo by its `(installation_id, repo_id)` pair — the webhook's
    *  lookup from a normalized change request's `providerRepoId` (GitHub's numeric
    *  repo id) to the internal `GithubRepo.id` the PR row FKs against. Null when
