@@ -532,6 +532,40 @@ describe('closed', () => {
     });
     expect(await preview()).toMatchObject({ state: 'building', closedAt: null });
   });
+
+  it('a pull request reopened at the same head is announced again', async () => {
+    const fx = await makeWorkItemFixture();
+    await enabledRow(fx);
+    // The real queue: its (job, idempotency key) index is what drops a repeat.
+    jobs.restore();
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    await previewLifecycleService.onPullRequest(pr('closed', 7, SHA1));
+    await adminDb.jobQueueRun.updateMany({ data: { state: 'succeeded' } });
+    await previewLifecycleService.onPullRequest(pr('reopened', 7, SHA1));
+
+    const queued = await adminDb.jobQueueRun.findMany({
+      where: { jobId: 'preview/effect.requested', state: 'pending' },
+    });
+    expect(queued.map((r) => r.idempotencyKey)).toEqual([expect.stringContaining(':announce:')]);
+  });
+
+  it('a build that fails again after a reopen at the same head is reported again', async () => {
+    const fx = await makeWorkItemFixture();
+    await enabledRow(fx);
+    // The real queue, for the reason above.
+    jobs.restore();
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'));
+    await previewLifecycleService.onPullRequest(pr('closed', 7, SHA1));
+    await previewLifecycleService.onPullRequest(pr('reopened', 7, SHA1));
+    await adminDb.jobQueueRun.updateMany({ data: { state: 'succeeded' } });
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'));
+
+    const queued = await adminDb.jobQueueRun.findMany({
+      where: { jobId: 'preview/effect.requested', state: 'pending' },
+    });
+    expect(queued.map((r) => r.idempotencyKey)).toEqual([expect.stringContaining(':failure:')]);
+  });
 });
 
 describe('out of order', () => {

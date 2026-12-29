@@ -436,7 +436,9 @@ export const previewLifecycleService = {
         workspaceId: row.workspaceId,
         previewId: row.id,
         effect: 'announce',
-        idempotencyKey: `preview:${row.id}:announce:${row.headSha}`,
+        // The move's own time: a pull request reopened at the same head is
+        // announced again, and an idle account's network comes back with it.
+        idempotencyKey: `preview:${row.id}:announce:${row.headSha}:${row.updatedAt.toISOString()}`,
       });
     } else if (committed.outcome === 'closed') {
       await enqueue({
@@ -512,7 +514,8 @@ export const previewLifecycleService = {
         workspaceId: row.workspaceId,
         previewId: row.id,
         effect: 'report_failure',
-        idempotencyKey: `preview:${row.id}:failure:${row.headSha}`,
+        // The move's own time here too: a reopened head has a new deployment.
+        idempotencyKey: `preview:${row.id}:failure:${row.headSha}:${row.updatedAt.toISOString()}`,
       });
     }
     return { outcome: committed.outcome, previewId: row.id };
