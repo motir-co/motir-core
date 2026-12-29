@@ -1,7 +1,7 @@
 import type { GithubInstallation, GithubRepo } from '@/generated/prisma/client';
 import { getGitProvider } from '@/lib/git';
 import { repoRefOf } from '@/lib/github/indexEnqueue';
-import { listOpenPullRequests } from '@/lib/github/openPullRequests';
+import { listOpenPullRequests, type OpenPullRequest } from '@/lib/github/openPullRequests';
 import { enqueueCodeGraphForward } from '@/lib/jobs/codeGraphForward';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { withSystemContext } from '@/lib/workspaces/context';
@@ -15,7 +15,10 @@ import { withSystemContext } from '@/lib/workspaces/context';
 // service could sweep its branch first. This report closes that gap once: for each
 // connected GitHub repository it lists the open pull requests through the
 // repository's own installation token and enqueues ONE `pull_request_state` forward
-// (`state: 'open'`) per same-repository head.
+// (`state: 'open'`, with `draft` on a draft) per same-repository pull request. The
+// code graph lets a branch go at a draft's report while it knows of no other open
+// pull request on it (MOTIR-13718), so a draft is reported after the whole walk, and
+// not at all when its head has an open pull request that is not a draft.
 //
 // It is built step for step on `historicalPullRequestBackfillService`: one
 // cross-tenant read under `withSystemContext` (`github_repo`'s RLS answers a silent
@@ -52,6 +55,8 @@ export interface OpenPullRequestRepoReport {
   scanned: number;
   /** Forwards enqueued (on a dry run, that WOULD be enqueued). */
   forwarded: number;
+  /** Drafts not reported: their head has an open non-draft one, or the walk was cut short. */
+  skippedDrafts: number;
   /** Heads in another repository, or in a deleted fork. */
   skippedForks: number;
   /** Same-repository rows missing a number, a head ref or a parseable `updated_at`. */
@@ -75,6 +80,7 @@ export interface OpenPullRequestReport {
     truncated: number;
     scanned: number;
     forwarded: number;
+    skippedDrafts: number;
     skippedForks: number;
     skippedMalformed: number;
   };
@@ -120,6 +126,7 @@ export const openPullRequestReportService = {
         truncated: reports.filter((r) => r.truncated).length,
         scanned: sum((r) => r.scanned),
         forwarded: sum((r) => r.forwarded),
+        skippedDrafts: sum((r) => r.skippedDrafts),
         skippedForks: sum((r) => r.skippedForks),
         skippedMalformed: sum((r) => r.skippedMalformed),
       },
@@ -139,6 +146,7 @@ async function reportRepo(
     truncated: false,
     scanned: 0,
     forwarded: 0,
+    skippedDrafts: 0,
     skippedForks: 0,
     skippedMalformed: 0,
   };
@@ -157,6 +165,24 @@ async function reportRepo(
     return report;
   }
 
+  const forward = async (pr: OpenPullRequest): Promise<void> => {
+    report.forwarded += 1;
+    if (dryRun) return;
+    // Never throws into the walk: the door logs and swallows its own failures.
+    await enqueueCodeGraphForward({
+      kind: 'pull_request_state',
+      coreOrganizationId: repo.organizationId,
+      repoRef,
+      ref: pr.headRef,
+      pullRequestNumber: pr.number,
+      state: 'open',
+      ...(pr.draft ? { draft: true as const } : {}),
+      reportedAt: pr.updatedAt,
+    });
+  };
+
+  const readyHeads = new Set<string>();
+  const drafts: OpenPullRequest[] = [];
   try {
     for await (const page of listOpenPullRequests(token, repo.owner, repo.name, repo.repoId, {
       caller: 'openPullRequestReport',
@@ -168,23 +194,23 @@ async function reportRepo(
       report.skippedMalformed += page.malformed;
       if (page.truncated) report.truncated = true;
       for (const pr of page.reports) {
-        report.forwarded += 1;
-        if (dryRun) continue;
-        // Never throws into this loop: the door logs and swallows its own failures.
-        await enqueueCodeGraphForward({
-          kind: 'pull_request_state',
-          coreOrganizationId: repo.organizationId,
-          repoRef,
-          ref: pr.headRef,
-          pullRequestNumber: pr.number,
-          state: 'open',
-          reportedAt: pr.updatedAt,
-        });
+        if (pr.draft) {
+          drafts.push(pr);
+          continue;
+        }
+        readyHeads.add(pr.headRef);
+        await forward(pr);
       }
     }
   } catch (err) {
     // The typed read error already names the repository and the status.
     report.error = errorDetail(err);
+  }
+  // A walk that did not end may have missed the head's other pull request.
+  const complete = report.error === undefined && !report.truncated;
+  for (const pr of drafts) {
+    if (complete && !readyHeads.has(pr.headRef)) await forward(pr);
+    else report.skippedDrafts += 1;
   }
   return report;
 }

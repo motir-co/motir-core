@@ -73,8 +73,9 @@ export const handoffWorld: {
   allowanceOutcome: string;
   /** The head `/commits/<ref>` answers; `HANDOFF_HEAD` unless a case moves it. */
   head: string;
-  /** What the handoff answers: accepted, the registration retry, or a refusal. */
-  handoff: 'accepted' | 'rate_limited' | 'refused';
+  /** What the handoff answers: accepted, the registration retry, a refusal, or the
+   *  settled refusal of a branch with no open pull request (MOTIR-13712). */
+  handoff: 'accepted' | 'rate_limited' | 'refused' | 'no_open_pull_request';
   /** Answered in order; the last entry repeats. */
   statuses: StatusAnswer[];
   handoffs: Record<string, unknown>[];
@@ -284,6 +285,13 @@ export function stubIndexHandoff(): void {
           if (handoffWorld.handoff === 'rate_limited') {
             return json(429, { code: 'rate_limited', status: 429, title: 'retry shortly' });
           }
+          if (handoffWorld.handoff === 'no_open_pull_request') {
+            return json(409, {
+              code: 'codegraph_no_open_pull_request',
+              status: 409,
+              title: 'No open pull request',
+            });
+          }
           if (handoffWorld.handoff === 'refused') {
             return json(500, {
               code: 'ai_job_failed',
@@ -379,16 +387,20 @@ export function livePullRequest(
   opts: {
     number?: number;
     state?: 'open' | 'closed';
+    draft?: boolean;
     headRef?: string;
     headSha?: string;
     repoId?: number | string;
     headRepoId?: number | string | null;
+    updatedAt?: string | null;
   } = {},
 ): Record<string, unknown> {
   const repoId = opts.repoId ?? 1;
   return {
     number: opts.number ?? 7,
     state: opts.state ?? 'open',
+    draft: opts.draft ?? false,
+    updated_at: opts.updatedAt === undefined ? '2026-11-22T10:30:00Z' : opts.updatedAt,
     head: {
       ref: opts.headRef ?? 'feature-x',
       sha: opts.headSha ?? HANDOFF_HEAD,

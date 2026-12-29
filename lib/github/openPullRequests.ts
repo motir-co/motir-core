@@ -35,6 +35,8 @@ export const MAX_OPEN_PULL_REQUEST_PAGES = 100;
 export interface OpenPullRequest {
   number: number;
   headRef: string;
+  /** Whether it is a draft (MOTIR-13718). */
+  draft: boolean;
   /** `updated_at`, kept as GitHub wrote it. */
   updatedAt: string;
 }
@@ -113,7 +115,7 @@ export function classifyOpenPullRequest(
   ) {
     return { kind: 'malformed' };
   }
-  return { kind: 'report', pr: { number, headRef, updatedAt } };
+  return { kind: 'report', pr: { number, headRef, draft: pr?.['draft'] === true, updatedAt } };
 }
 
 async function fetchPage(

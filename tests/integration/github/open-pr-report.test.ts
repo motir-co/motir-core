@@ -89,10 +89,16 @@ async function connect(
   }
 }
 
-function pull(number: number, headRepoId: number | null, headRef = `feature-${number}`) {
+function pull(
+  number: number,
+  headRepoId: number | null,
+  headRef = `feature-${number}`,
+  draft = false,
+) {
   return {
     number,
     state: 'open',
+    draft,
     updated_at: UPDATED,
     head: { ref: headRef, repo: headRepoId === null ? null : { id: headRepoId } },
     base: { ref: 'main' },
@@ -181,6 +187,7 @@ describe('reportOpenPullRequests', () => {
       truncated: false,
       scanned: 4,
       forwarded: 2,
+      skippedDrafts: 0,
       skippedForks: 2,
       skippedMalformed: 0,
     });
@@ -191,9 +198,40 @@ describe('reportOpenPullRequests', () => {
       truncated: 0,
       scanned: 6,
       forwarded: 3,
+      skippedDrafts: 0,
       skippedForks: 2,
       skippedMalformed: 1,
     });
+  });
+
+  it('reports a draft last with its flag, and not at all beside a ready one or after a cut-short walk (MOTIR-13718)', async () => {
+    const a = await workspace();
+    await connect(a.workspaceId, 'inst-a', [{ repoId: '101', owner: 'acme', name: 'web' }]);
+    listings['acme/web'] = [
+      pull(1, 101, 'only-draft', true),
+      pull(2, 101, 'both', true),
+      pull(3, 101, 'both'),
+    ];
+    const report = await openPullRequestReportService.reportOpenPullRequests({ dryRun: false });
+    expect(forwards()).toEqual([
+      expect.objectContaining({ ref: 'both', pullRequestNumber: 3 }),
+      expect.objectContaining({ ref: 'only-draft', pullRequestNumber: 1, draft: true }),
+    ]);
+    expect(forwards()[0]).not.toHaveProperty('draft');
+    expect(report.totals).toMatchObject({ forwarded: 2, skippedDrafts: 1 });
+
+    // The second page cannot be read: the draft's head may have a ready pull request on it.
+    enqueue.mockClear();
+    const full = Array.from({ length: 100 }, (_, i) => pull(i + 1, 101, `b-${i}`, i === 0));
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith('&page=1')
+        ? new Response(JSON.stringify(full), { status: 200 })
+        : new Response('{"message":"Not Found"}', { status: 404 }),
+    );
+    const cut = await openPullRequestReportService.reportOpenPullRequests({ dryRun: false });
+    expect(cut.repos[0]?.error).toBeDefined();
+    expect(cut.totals).toMatchObject({ forwarded: 99, skippedDrafts: 1 });
+    expect(forwards().some((f) => 'draft' in f)).toBe(false);
   });
 
   it('skips an archived row and a non-GitHub row, and lists both', async () => {
@@ -308,14 +346,14 @@ describe('pnpm codegraph:report-open-pull-requests', () => {
     expect(lines).toEqual(
       expect.arrayContaining([
         expect.stringMatching(
-          /^\[report-open-pull-requests\] {3}acme\/web \(organization \S+\): pages=1 truncated=false scanned=4 forwarded=2 skippedForks=2 skippedMalformed=0 error=none$/,
+          /^\[report-open-pull-requests\] {3}acme\/web \(organization \S+\): pages=1 truncated=false scanned=4 forwarded=2 skippedDrafts=0 skippedForks=2 skippedMalformed=0 error=none$/,
         ),
         expect.stringMatching(
           /gamma\/missing .*forwarded=0 .*error=Could not read gamma\/missing open pull requests \(404\)/,
         ),
         '[report-open-pull-requests]   skipped gamma/old: archived',
         '[report-open-pull-requests]   skipped gamma/lab: not GitHub',
-        '[report-open-pull-requests] totals: repos=3 failed=1 truncated=0 scanned=6 forwarded=3 skippedForks=2 skippedMalformed=1 skippedArchived=1 skippedNonGithub=1',
+        '[report-open-pull-requests] totals: repos=3 failed=1 truncated=0 scanned=6 forwarded=3 skippedDrafts=0 skippedForks=2 skippedMalformed=1 skippedArchived=1 skippedNonGithub=1',
       ]),
     );
   });
@@ -329,7 +367,7 @@ describe('pnpm codegraph:report-open-pull-requests', () => {
       '[report-open-pull-requests] DRY RUN — deciding only, nothing will be enqueued.',
       `[report-open-pull-requests] scope: acme/web in workspace ${a.workspaceId}.`,
       expect.stringMatching(/acme\/web .* would forward=2 /),
-      '[report-open-pull-requests] totals: repos=1 failed=0 truncated=0 scanned=4 would forward=2 skippedForks=2 skippedMalformed=0 skippedArchived=0 skippedNonGithub=0',
+      '[report-open-pull-requests] totals: repos=1 failed=0 truncated=0 scanned=4 would forward=2 skippedDrafts=0 skippedForks=2 skippedMalformed=0 skippedArchived=0 skippedNonGithub=0',
     ]);
   });
 

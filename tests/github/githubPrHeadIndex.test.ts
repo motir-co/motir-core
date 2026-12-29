@@ -53,6 +53,7 @@ function prPayload(
   w: World,
   opts: {
     action?: string;
+    draft?: boolean;
     state?: string;
     number?: number | null;
     headRef?: string | null;
@@ -68,7 +69,7 @@ function prPayload(
     merged: false,
     updated_at: '2026-11-26T10:00:00Z',
     title: 'A change',
-    draft: false,
+    draft: opts.draft ?? false,
     head: {
       ...(opts.headRef === null ? {} : { ref: opts.headRef ?? 'feature-x' }),
       sha: DELIVERED_SHA,
@@ -147,8 +148,8 @@ async function handle(eventType: string, body: Record<string, unknown>) {
   };
 }
 
-describe('opened, reopened and synchronize enqueue ONE pull-request head index', () => {
-  it.each(['opened', 'reopened', 'synchronize'])(
+describe('opened, reopened, synchronize and ready_for_review enqueue ONE pull-request head index', () => {
+  it.each(['opened', 'reopened', 'synchronize', 'ready_for_review'])(
     '%s → exactly one run, no sha carried, and the same answer as with the listener off',
     async (action) => {
       const w = await seeded(`prl-${action}`);
@@ -181,13 +182,22 @@ describe('enqueues nothing', () => {
     ['a fork head', { headRepoId: 999_999 }, 'fork_head'],
     ['a deleted fork (head.repo null)', { headRepoId: null }, 'fork_head'],
     ['a closed pull request', { action: 'synchronize', state: 'closed' }, 'not_open'],
+    // MOTIR-13718: a draft's head is indexed once it is marked ready, never before.
+    ['a draft opened', { action: 'opened', draft: true }, 'draft'],
+    ['a draft reopened', { action: 'reopened', draft: true }, 'draft'],
+    ['a push to a draft', { action: 'synchronize', draft: true }, 'draft'],
+    [
+      'a closed pull request marked ready',
+      { action: 'ready_for_review', state: 'closed' },
+      'not_open',
+    ],
     ['the default branch as head', { headRef: 'main' }, 'default_branch_head'],
     ['no head ref', { headRef: null }, 'malformed'],
     ['no base ref', { baseRef: null }, 'malformed'],
     ['no number', { number: null }, 'malformed'],
     ['an unknown installation', { installationId: 'inst-nope' }, 'unknown_installation'],
     ['a repository with no row', { repoId: 424_242, headRepoId: 424_242 }, 'unknown_repo'],
-    ...(['closed', 'edited', 'labeled', 'ready_for_review'] as const).map(
+    ...(['closed', 'edited', 'labeled', 'converted_to_draft'] as const).map(
       (action): [string, Parameters<typeof prPayload>[1], string] => [
         `action ${action}`,
         { action },
@@ -286,7 +296,7 @@ async function post(body: Record<string, unknown>, deliveryId: string): Promise<
 }
 
 describe('a delivery POSTed to the webhook route hands the LIVE head off', () => {
-  it.each(['opened', 'reopened', 'synchronize'])('%s', async (action) => {
+  it.each(['opened', 'reopened', 'synchronize', 'ready_for_review'])('%s', async (action) => {
     const w = await seeded(`prl-route-${action}`);
     await adminDb.githubRepo.updateMany({
       where: { owner: 'moooon', name: 'motir-core' },

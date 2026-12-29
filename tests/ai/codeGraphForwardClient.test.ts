@@ -84,6 +84,21 @@ describe('forwardPullRequestState sends exactly the named fields', () => {
     expect(body).toEqual(OPEN);
   });
 
+  it('carries draft only when an open report says true (MOTIR-13718)', async () => {
+    const fetchMock = stubFetch(() => jsonResponse({ outcome: 'recorded' }));
+    await forwardPullRequestState({ ...OPEN, draft: true });
+    expect(sent(fetchMock).body).toEqual({ ...OPEN, draft: true });
+  });
+
+  it.each([
+    ['false', { ...OPEN, draft: false }, OPEN],
+    ['closed', { ...OPEN, state: 'closed' as const, draft: true }, { ...OPEN, state: 'closed' }],
+  ])('a %s report sends no draft', async (_label, input, body) => {
+    const fetchMock = stubFetch(() => jsonResponse({ outcome: 'recorded' }));
+    await forwardPullRequestState(input);
+    expect(sent(fetchMock).body).toEqual(body);
+  });
+
   it('a merged report also carries mergedAt', async () => {
     const fetchMock = stubFetch(() => jsonResponse({ outcome: 'recorded' }));
     const merged = { ...OPEN, state: 'merged' as const, mergedAt: '2026-11-22T11:00:00Z' };
