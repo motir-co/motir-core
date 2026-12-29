@@ -36,7 +36,7 @@ import type { CodeGraphPrHeadIndexData } from '../types';
 //                             no-op verdict ends the run with it
 //   step  pr-gates-v2         the allowance and the paid AI plan (an `unknown`
 //                             answer defers from INSIDE the step)
-//   step  pr-head-v1          the pull request read LIVE from the host: still open,
+//   step  pr-head-v2          the pull request read LIVE from the host: still open,
 //                             not a draft,
 //                             still same-repository, its head ref and head sha
 //   step  pr-head-diff-v1     the row's stamped head, the host's two listings
@@ -377,7 +377,7 @@ export const codeGraphPrHeadIndex = defineJob(
     const gates = await ctx.step.run('pr-gates-v2', () => askGates(target, services));
     if (!gates.proceed) return { handed: false, reason: gates.reason };
 
-    const live = await ctx.step.run('pr-head-v1', () => readLiveHead(data, target));
+    const live = await ctx.step.run('pr-head-v2', () => readLiveHead(data, target));
     if (!live.open) return { handed: false, reason: live.reason };
 
     const comparison = await ctx.step.run('pr-head-diff-v1', () =>

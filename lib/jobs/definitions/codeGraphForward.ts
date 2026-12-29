@@ -74,7 +74,7 @@ import type { CodeGraphForwardData } from '../types';
 // would be RECORDED — an open row for a closed pull request, its branch never retired
 // on report. So every pass after the first reads the pull request live
 // (`codeGraphForwardLiveStateService`, the read `codeGraphPrHeadIndex.ts` step
-// `pr-head-v1` makes) and sends what the host says NOW: an ended pull request is
+// `pr-head-v2` makes) and sends what the host says NOW: an ended pull request is
 // reported closed or merged, which the service records and retires on once the head
 // is held. The FIRST pass sends without the read: the report left its delivery
 // seconds ago, and every re-send pays for the read instead. The read is outside any

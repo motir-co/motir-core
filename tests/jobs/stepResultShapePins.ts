@@ -505,10 +505,10 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape: '{ proceed: false; reason: `paused_index_${string}` } | { proceed: true }',
   },
   // The pull request read LIVE: the handed commit is this head, never the delivery's.
-  'pr-head-v1': {
+  'pr-head-v2': {
     file: 'lib/jobs/definitions/codeGraphPrHeadIndex.ts',
     shape:
-      '{ headRef: string; headSha: string; open: true } | { open: false; reason: "fork_head" | "gone" | "not_open" }',
+      '{ headRef: string; headSha: string; open: true } | { open: false; reason: "draft" | "fork_head" | "gone" | "not_open" }',
   },
   // The push-or-first-index decision over the two listings; memoized so a retry
   // does not ask the host again.
@@ -1229,6 +1229,13 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
  * table.
  */
 export const RETIRED_STEP_IDS: Record<string, RetiredStepId> = {
+  'pr-head-v1': {
+    shape:
+      '{ headRef: string; headSha: string; open: true } | { open: false; reason: "fork_head" | "gone" | "not_open" }',
+    supersededBy: 'pr-head-v2',
+    reason:
+      'MOTIR-13718 skips a draft: the live read answers `draft` as a reason of its own. The step is one read of the pull request, so re-executing it under the new id on a resumed run is safe, and it applies the draft rule to a run that was already in hand.',
+  },
   'pr-gates-v1': {
     shape:
       '{ proceed: false; reason: "refused_for_size" | `paused_index_${string}` } | { proceed: true }',
