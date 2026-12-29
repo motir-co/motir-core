@@ -105,7 +105,9 @@ describe('each stopped state', () => {
     expect(container.querySelector('[class*="animate-"]')).toBeNull();
     // The stages stay, in the rail that follows it.
     const notice = container.querySelector('[data-stopped]')!;
-    const follows = screen.getByRole('list').compareDocumentPosition(notice);
+    const follows = screen
+      .getByRole('list', { name: en.apps.progress.stagesLabel })
+      .compareDocumentPosition(notice);
     expect(follows & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 

@@ -6,6 +6,7 @@ import type { ChangeRunReadingDto } from '@/lib/dto/changeRun';
 import type { GenerationJobProgressDto } from '@/lib/dto/buildProgress';
 import { builtAppPageHref } from '@/lib/hosting/builtAppPage';
 import { AppsReadError } from './AppsReadError';
+import { BuildActivityList } from './BuildActivityList';
 import { BuildDeployNotice } from './BuildDeployNotice';
 import { BuildElapsedTime } from './BuildElapsedTime';
 import { BuildHeader } from './BuildHeader';
@@ -129,6 +130,7 @@ export function BuildProgressView({
             <BuildElapsedTime startedAt={reading.startedAt} endedAt={reading.endedAt} />
           ) : null}
           <BuildStageList reading={reading} phase={phase} address={live?.address ?? null} />
+          {reading ? <BuildActivityList reading={reading} /> : null}
           {/* Only an app whose first build succeeded can be changed. Before that there is
               nothing of the conversation: no composer, no disabled control, no empty place. */}
           {reading?.state === 'succeeded' ? (

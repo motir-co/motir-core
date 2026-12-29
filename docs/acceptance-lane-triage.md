@@ -586,3 +586,11 @@ Story MOTIR-9816 changed what two done stories' receipts show on the build page.
 | `acceptance-build-directly-build.spec.ts` | MOTIR-8364  | **MOVED** → `regression-build-directly-build.spec.ts`. Every assertion kept; the finished build's list of allowed words also holds the empty change conversation's.                                                                             |
 | `acceptance-direct-deploy.spec.ts`        | MOTIR-13272 | **MOVED** → `regression-direct-deploy.spec.ts`. A finished change is written with its record and job, and its going online, live, failed, who-can and retry states are asserted on the change's turn, beside a heading that still reads online. |
 | `acceptance-change-conversation.spec.ts`  | MOTIR-9816  | **NEW.** The change conversation from the first question to a live change and its history, in en and zh, with the refusals, stalls, failures and read-only states.                                                                              |
+
+## MOTIR-13273 — 2026-12-29
+
+Story MOTIR-13273 puts what a run is writing now on the build page. The activity list (MOTIR-13751) stands under the stage rows of a first build and of a change alike, and a change's turn now states the credits its run recorded (MOTIR-13747). The receipt stays the record of MOTIR-9816 as it was accepted; its spec moves to the regression lane.
+
+| Spec                                     | Story      | Disposition                                                                                                                                                                |
+| ---------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `acceptance-change-conversation.spec.ts` | MOTIR-9816 | **MOVED** → `regression-change-conversation.spec.ts`. Every assertion kept; the four rows are read as the stage rows, and the ended turns read the run's recorded credits. |

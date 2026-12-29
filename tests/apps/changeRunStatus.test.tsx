@@ -136,7 +136,11 @@ const show = (
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const turn = () => screen.getByTestId('change-run-status');
 const state = () => turn().dataset.state;
-const rows = () => within(turn()).getAllByRole('listitem');
+/** The stage rows alone: the activity list below them draws items of its own. */
+const rows = () =>
+  within(turn())
+    .getAllByRole('listitem')
+    .filter((row) => row.dataset.stage !== undefined);
 const marks = () => rows().map((row) => within(row).getByRole('img').getAttribute('aria-label'));
 const currentRows = () =>
   rows()
@@ -239,7 +243,7 @@ describe('the four rows', () => {
     expect(within(rows()[1]!).getByText(en.apps.progress.current)).toBeTruthy();
     expect(within(turn()).getByText(copy.run.running)).toBeTruthy();
     // The list is named by the state line, so the marks are read with what the run is doing.
-    const list = within(turn()).getByRole('list');
+    const list = rows()[0]!.closest('ol')!;
     expect(document.getElementById(list.getAttribute('aria-labelledby')!)!.textContent).toBe(
       copy.run.running,
     );

@@ -92,7 +92,8 @@ const show = (over: Partial<BuildProgressViewProps> = {}, intl = {}) =>
   renderWithIntl(<BuildProgressView {...props(over)} />, intl);
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const headline = () => screen.getByRole('heading', { level: 1 }).textContent;
-const rows = () => within(screen.getByRole('list')).getAllByRole('listitem');
+/** The stage rows alone: the activity list below them draws items of its own. */
+const rows = () => screen.getAllByRole('listitem').filter((row) => row.dataset.stage !== undefined);
 const marks = () => rows().map((row) => within(row).getByRole('img').getAttribute('aria-label'));
 
 describe('what the view shows', () => {

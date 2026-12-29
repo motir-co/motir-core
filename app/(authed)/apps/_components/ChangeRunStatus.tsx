@@ -11,6 +11,7 @@ import { builtAppPageHref } from '@/lib/hosting/builtAppPage';
 import { CHANGE_STAGES } from '@/lib/hosting/changeStageEvents';
 import { directDeployFailureLabel } from '@/lib/hosting/directDeployFailure';
 import { ActionFailedAlert } from './ActionFailedAlert';
+import { BuildActivityList } from './BuildActivityList';
 import { MotirTurn } from './ChangeTurn';
 import type { ChangeRunPhase } from './changeRunPhase';
 import { StageRow } from './StageRow';
@@ -293,6 +294,7 @@ export function ChangeRunStatus({
           </p>
         )}
         <ChangeStageRows phase={phase} reading={reading} labelledBy={lineId} />
+        <BuildActivityList reading={reading} />
         {phase.state === 'live' ? (
           <>
             <p className="break-words text-(--el-text-secondary)">
