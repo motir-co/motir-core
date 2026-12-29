@@ -40,7 +40,7 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 //   step  pr-base-wait-started-v1   { startedAt } — only on a run that waits
 //   step  pr-gates-v2         the allowance and the paid AI plan (an `unknown`
 //                             answer defers from INSIDE the step)
-//   step  pr-head-v2          the pull request read LIVE from the host: still open,
+//   step  pr-head-v3          the pull request read LIVE from the host: still open,
 //                             not a draft, still same-repository, its head ref and
 //                             head sha, and the host's time of that state
 //   step  pr-head-diff-v2     the host's two listings between the stamped head and
@@ -68,7 +68,7 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 // base yet, and the first index that is on its way will be one.
 //
 // ⚠️ THE WAIT COMES BEFORE THE LIVE READ, AND IS NOT MEMOIZED. It can last hours, and
-// `pr-head-v2` is a memo: waiting after it would hand off the head as it was when the
+// `pr-head-v3` is a memo: waiting after it would hand off the head as it was when the
 // wait began, or a pull request closed since. So every pass re-reads the row, and only
 // a pass that finds a stamped head goes on to read the pull request. A pass that keeps
 // waiting asks the gates afresh, so a stopped organisation's run ends instead of
@@ -485,7 +485,7 @@ export const codeGraphPrHeadIndex = defineJob(
     const gates = await ctx.step.run('pr-gates-v2', () => askGates(target, services));
     if (!gates.proceed) return { handed: false, reason: gates.reason };
 
-    const live = await ctx.step.run('pr-head-v2', () => readLiveHead(data, target));
+    const live = await ctx.step.run('pr-head-v3', () => readLiveHead(data, target));
     if (!live.open) return { handed: false, reason: live.reason };
 
     const comparison = await ctx.step.run('pr-head-diff-v2', () =>

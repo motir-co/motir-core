@@ -511,8 +511,8 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape: '{ proceed: false; reason: `paused_index_${string}` } | { proceed: true }',
   },
   // The pull request read LIVE: the handed commit is this head, never the delivery's.
-  // v2 (MOTIR-13712) adds GitHub's update time, which the handoff reports.
-  'pr-head-v2': {
+  // v3 (MOTIR-13712) adds GitHub's update time, which the handoff reports.
+  'pr-head-v3': {
     file: 'lib/jobs/definitions/codeGraphPrHeadIndex.ts',
     shape:
       '{ headRef: string; headSha: string; open: true; reportedAt: string } | { open: false; reason: "draft" | "fork_head" | "gone" | "not_open" }',
@@ -1243,6 +1243,13 @@ export const RETIRED_STEP_IDS: Record<string, RetiredStepId> = {
     shape:
       '{ headRef: string; headSha: string; open: true } | { open: false; reason: "fork_head" | "gone" | "not_open" }',
     supersededBy: 'pr-head-v2',
+    reason:
+      'MOTIR-13718 skips a draft: the live read answers `draft` as a reason of its own. The step is one read of the pull request, so re-executing it under the new id on a resumed run is safe, and it applies the draft rule to a run that was already in hand.',
+  },
+  'pr-head-v2': {
+    shape:
+      '{ headRef: string; headSha: string; open: true } | { open: false; reason: "draft" | "fork_head" | "gone" | "not_open" }',
+    supersededBy: 'pr-head-v3',
     reason:
       'MOTIR-13712 added `reportedAt`, which the handoff reports to motir-codegraph. A memo written before it has none, so a run resumed across the deploy would send a pull request with no time, which is refused. The step is one read of the host, so re-executing it is safe.',
   },

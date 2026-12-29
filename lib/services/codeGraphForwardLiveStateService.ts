@@ -15,7 +15,7 @@ import { withSystemContext } from '@/lib/workspaces/context';
 // then publishes, the still-waiting open report is re-sent and RECORDED, and
 // motir-codegraph holds an open row for a closed pull request. The delivery that
 // enqueued the report is no longer the truth, so a re-send reads the pull request
-// live — exactly as `codeGraphPrHeadIndex.ts` step `pr-head-v2` reads its head —
+// live — exactly as `codeGraphPrHeadIndex.ts` step `pr-head-v3` reads its head —
 // and reports what the host says instead of what it said then.
 //
 // It is built on the one-time open-pull-request report's reads

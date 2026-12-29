@@ -300,7 +300,7 @@ describe('an open same-repository pull request hands off its live head', () => {
       expect.arrayContaining([
         'resolve-target-v1',
         'pr-gates-v2',
-        'pr-head-v2',
+        'pr-head-v3',
         'pr-head-diff-v2',
         'pr-handoff-v2',
       ]),
