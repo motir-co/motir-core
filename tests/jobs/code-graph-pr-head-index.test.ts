@@ -263,7 +263,8 @@ describe('an open same-repository pull request hands off its live head', () => {
 
     expect(run.error).toBeUndefined();
     expect(listing).toHaveBeenCalledTimes(2);
-    expect(handoffWorld.pullRequestReads).toEqual([7]);
+    // Once for the head, once more just before the handoff (MOTIR-13712).
+    expect(handoffWorld.pullRequestReads).toEqual([7, 7]);
     expect(handoffWorld.tarballRefs).toEqual([HANDOFF_HEAD]);
     expect(handoffWorld.handoffs).toHaveLength(1);
     expect(handoffWorld.handoffs[0]).toMatchObject({
@@ -471,6 +472,41 @@ describe('hands off nothing', () => {
     },
   );
 
+  /** The world after the head was read and before the handoff: the comparison sits between. */
+  function changedDuringComparison(after: typeof handoffWorld.pullRequest) {
+    vi.spyOn(githubProvider, 'listChangedFiles').mockImplementation(async () => {
+      handoffWorld.pullRequest = after;
+      return ok([]);
+    });
+  }
+
+  it.each([
+    ['closed', 'not_open', () => livePullRequest({ state: 'closed' })],
+    ['a draft', 'draft', () => livePullRequest({ draft: true })],
+    ['gone', 'gone', () => ({ status: 404 })],
+  ] as const)(
+    'a pull request that is %s by the time of the handoff ends the run, handing nothing',
+    async (_name, reason, after) => {
+      changedDuringComparison(after());
+      const { run, before } = await runPrHead(`prh-late-${reason}`);
+      expect(run.error).toBeUndefined();
+      expect(run.result).toEqual({ handed: false, reason });
+      expect(handoffWorld.pullRequestReads).toEqual([7, 7]);
+      expect(await rowState()).toEqual(before);
+      nothingHanded();
+    },
+  );
+
+  it('the handoff carries the time of the read just before it', async () => {
+    changedDuringComparison(livePullRequest({ updatedAt: '2026-11-22T11:45:00Z' }));
+    const { run } = await runPrHead('prh-late-time');
+    expect(run.error).toBeUndefined();
+    expect(handoffWorld.handoffs[0]).toMatchObject({
+      commitSha: HANDOFF_HEAD,
+      pullRequest: { number: 7, state: 'open', draft: false, reportedAt: '2026-11-22T11:45:00Z' },
+    });
+  });
+
   it('a branch the code graph refuses for want of an open pull request ends the run, not a retry', async () => {
     listings({
       [`${HANDOFF_OLDER}...${HANDOFF_HEAD}`]: ok([]),
@@ -565,7 +601,8 @@ describe('the deferring arms re-ask inside their steps', () => {
     handoffWorld.handoff = 'accepted';
     expect(await pass()).toMatchObject({ handed: true, kind: 'push' });
     expect(listing).toHaveBeenCalledTimes(2);
-    expect(handoffWorld.pullRequestReads).toEqual([7]);
+    // Once for the head, and once on each pass just before its handoff (MOTIR-13712).
+    expect(handoffWorld.pullRequestReads).toEqual([7, 7, 7]);
     expect(handoffWorld.handoffs).toHaveLength(2);
     expect(handoffWorld.jobIds).toHaveLength(1);
   });

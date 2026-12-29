@@ -530,7 +530,7 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
   'pr-handoff-v2': {
     file: 'lib/jobs/definitions/codeGraphPrHeadIndex.ts',
     shape:
-      '{ commitSha: string; handedAt: string; jobId: string } & { handed: true } | { handed: false; reason: "no_open_pull_request" }',
+      '{ commitSha: string; handedAt: string; jobId: string } & { handed: true } | { handed: false; reason: "draft" | "fork_head" | "gone" | "no_open_pull_request" | "not_open" }',
   },
   'index-handoff-v1': {
     file: 'lib/jobs/indexHandoffSteps.ts',

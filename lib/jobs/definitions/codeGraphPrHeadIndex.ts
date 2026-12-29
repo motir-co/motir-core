@@ -46,9 +46,10 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 //   step  pr-head-diff-v2     the host's two listings between the stamped head and
 //                             the live head, and the push-or-refresh decision over
 //                             them
-//   step  pr-handoff-v2       mint the URL at the head and hand off: ONE memo,
-//                             holding only `{ jobId, commitSha, handedAt }`, or that
-//                             the code graph will not index the branch
+//   step  pr-handoff-v2       read the pull request once more, mint the URL at the
+//                             head and hand off: ONE memo, holding only
+//                             `{ jobId, commitSha, handedAt }`, or why nothing was
+//                             handed off
 //
 // ⚠️ WHY THIS IS NOT `runIndexHandoffSteps`. That runner is built for ONE ref per
 // repository and two of its steps belong to the DEFAULT BRANCH: it settles on
@@ -88,6 +89,9 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 // GitHub's own `updated_at`, which orders this report against the ones
 // `system.code-graph-forward` sends. A close that reached the code graph first makes it
 // refuse the handoff; that is the right end, so the run records it and does not retry.
+// `pr-head-v3` is a memo, and the handoff can run long after it (retries, a registration
+// deferral), so the handoff step reads the pull request again just before it sends and
+// ends the run on one that is no longer open.
 //
 // ⚠️ THE CHANGED PATHS ARE TWO LISTINGS. GitHub's `listChangedFiles` is the
 // three-dot `compare/{base}...{head}` — what `head` changed since it left `base`.
@@ -136,12 +140,15 @@ export type PrHeadGates = { proceed: true } | { proceed: false; reason: IndexPau
 /** The live read's memo. */
 export type LivePullRequestHead =
   | { open: true; headRef: string; headSha: string; reportedAt: string }
-  | { open: false; reason: 'not_open' | 'draft' | 'gone' | 'fork_head' };
+  | { open: false; reason: NotLiveReason };
 
-/** The handoff step's memo: the accepted job, or the code graph's settled refusal. */
+/** Why the live read ends the run. */
+type NotLiveReason = 'not_open' | 'draft' | 'gone' | 'fork_head';
+
+/** The handoff step's memo: the accepted job, or why nothing was handed off. */
 export type PrHeadHandoff =
   | ({ handed: true } & IndexHandoffMemo)
-  | { handed: false; reason: 'no_open_pull_request' };
+  | { handed: false; reason: NotLiveReason | 'no_open_pull_request' };
 
 /** The comparison step's memo: the push fields, or a refresh of the branch and why. */
 export type PrHeadComparison =
@@ -404,8 +411,8 @@ async function compareHead(
 }
 
 /**
- * The handoff step's body: mint the source URL AT the head and hand off a branch
- * head. The URL is the code-graph source door (MOTIR-12694), which the worker
+ * The handoff step's body: read the pull request again, end the run if it is no
+ * longer open, then mint the source URL AT the head and hand off a branch head. The URL is the code-graph source door (MOTIR-12694), which the worker
  * resolves to a fresh archive link when it claims the job. The URL lives only in this function's scope; a `429 rate_limited` answer
  * defers from inside the step, unrecorded, so the next pass mints afresh.
  */
@@ -415,12 +422,15 @@ async function handOff(
   live: Extract<LivePullRequestHead, { open: true }>,
   comparison: PrHeadComparison,
 ): Promise<PrHeadHandoff> {
+  // `live` is a memo that a retry or a deferral can make hours old.
+  const now = await readLiveHead(data, target);
+  if (!now.open) return { handed: false, reason: now.reason };
   const pullRequest: CodeGraphIndexPullRequest = {
     number: data.pullRequestNumber,
     state: 'open',
     // The live read ends the run on a draft.
     draft: false,
-    reportedAt: live.reportedAt,
+    reportedAt: now.reportedAt,
   };
   const sourceUrl = await codeGraphHandoffSourceUrl({
     provider: target.providerId,
