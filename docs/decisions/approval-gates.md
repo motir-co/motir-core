@@ -4174,6 +4174,26 @@ record holds then, and why a null FK would be the wrong answer.
 >   gates of every card an open pull request delivers, so the first pass after the
 >   deploy asks the question.
 >
+> **4 · AMENDED A THIRD TIME (Bug MOTIR-13697, 2026-12-28) — a MERGED member with
+> no recorded head is settled and UNNAMED.** `subjectVersion` names each member at
+> its head, and one unknown head made the whole version null, which asks nothing.
+> `github_pull_request.head_sha` dates from 2026-09-30 (MOTIR-7005), so a pull
+> request that merged before then may never have one, and a card picked up again
+> beside such a merge sat at In Review, every check green, with no question
+> (MOTIR-4135).
+>
+> - **A merged member with no known head is left out of `subjectVersion`** and stays
+>   a settled member of the set. There is no commit to name, and nothing about it is
+>   being asked.
+> - **An UNMERGED member with no known head still makes the version null**, so the
+>   question is still not asked.
+> - **A merged member whose head IS known stays named**, as the first amendment says,
+>   so a member merging does not move the version of a question already asked.
+> - **If a later delivery records the missing head, the version gains that member**
+>   and the question is withdrawn and asked again at the new version, as for any
+>   change of version.
+> - **No backfill**, for the reason the bullet above gives.
+>
 > Pinned by `tests/approvalGates/gateSet.test.ts` and, over real rows and the real
 > webhook sequence, by `tests/approvalGates/abandonedMemberGates.test.ts`.
 >

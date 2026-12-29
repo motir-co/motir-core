@@ -5,7 +5,7 @@ vi.mock('@/lib/jobs/sendEvent', () => ({ sendEvent: vi.fn(async () => undefined)
 import { db } from '@/lib/db';
 import { DECIDED_WITHOUT_A_READER } from '@/lib/approvalGates/stamp';
 import { agentReviewGateHandler } from '@/lib/approvalGates/agentReviewHandler';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion } from '@/lib/approvalGates/deliverySetVersion';
 import {
   isLiveDelivery,
   listOwnDeliveriesWithChecks,
@@ -26,6 +26,9 @@ import { githubWebhookService } from '@/lib/services/githubWebhookService';
 import { projectsService } from '@/lib/services/projectsService';
 import { withdrawPullRequestApprovalGatesOnReopen } from '@/lib/services/pullRequestApprovalGates';
 import { pullRequestMergeService } from '@/lib/services/pullRequestMergeService';
+import { reviewDismissalService } from '@/lib/services/reviewDismissalService';
+import { readReviewStates } from '@/lib/services/reviewStateService';
+import { reviewVerdictService } from '@/lib/services/reviewVerdictService';
 import { usersService } from '@/lib/services/usersService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { workspacesService } from '@/lib/services/workspacesService';
@@ -43,6 +46,10 @@ import { linkPrByIdentifier } from '../helpers/prLink';
 // could never be merged, so the card was asked nothing for as long as it stayed linked:
 // MOTIR-13386 sat at In Review, every check green, with `gate: null`. The reproduction is
 // the first case below; it failed at the base commit with `awaited: []`.
+
+// The last block is the MERGED member's half of the same question (Bug MOTIR-13697): a pull
+// request that merged before Motir stored heads has no commit to name, and is settled all
+// the same.
 
 const PASSWORD = 'hunter2hunter2';
 const INSTALLATION_ID = 'inst-abandoned-member';
@@ -415,7 +422,7 @@ describe('every reader names the same set', () => {
 
       const own = await listOwnDeliveriesWithChecks(item.id, tx);
       expect(own.map((row) => row.pullRequest.number)).toEqual([11]);
-      expect(deliverySetVersion(own.map((row) => deliveryMemberVersion(row)))).toBe(V11);
+      expect(deliveriesVersion(own)).toBe(V11);
 
       const args = { gate: gate!, tx } as unknown as Parameters<
         typeof pullRequestApprovalGateHandler.subjectVersion
@@ -608,5 +615,175 @@ describe('reopening the closed pull request is a set change', () => {
     });
 
     expect(await history(story.id, ACCEPTANCE)).toEqual([['superseded', 'set_changed']]);
+  });
+});
+
+describe('a MERGED member with no recorded head is settled, and the question names the rest (MOTIR-13697)', () => {
+  const heads = (number: number) =>
+    adminDb.githubPullRequest.findFirstOrThrow({
+      where: { number },
+      select: { headSha: true, merged: true, checkRuns: { select: { id: true } } },
+    });
+
+  /** #12 merged with no head on record and no check rows; #11 open and green. */
+  async function besideHeadlessMerge(slug: string, opts: { reviewAgent?: boolean } = {}) {
+    const s = await makeScenario(slug, opts);
+    const item = await cardWithPrs(s, [11, 12]);
+    await pullRequest('closed', item.identifier, 12, { merged: true });
+    expect(await heads(12)).toEqual({ headSha: null, merged: true, checkRuns: [] });
+    await ci('success', 'sha-a', 11);
+    expect(await statusOf(item.id)).toBe('in_review');
+    return { s, item };
+  }
+
+  const verdictAt = (s: Scenario, identifier: string, verdict: 'approved' | 'changes_requested') =>
+    reviewVerdictService.submit(
+      s.project.id,
+      identifier,
+      {
+        verdict,
+        subjectVersion: V11,
+        summaryMd: 'Read #11.',
+        findingsMd: verdict === 'approved' ? null : 'Fix the null case.',
+        checklist: [
+          {
+            key: null,
+            criterion: 'It works',
+            status: verdict === 'approved' ? 'met' : 'not_met',
+            evidence: verdict === 'approved' ? 'export.test.ts' : null,
+          },
+        ],
+        harness: 'test',
+        model: 'test-model',
+      },
+      s.ctx,
+    );
+
+  it('REPRODUCTION — the merge question is asked with the review agent off, over the open member', async () => {
+    const { s, item } = await besideHeadlessMerge('headless');
+
+    expect(await awaitedVersions(item.id)).toEqual([V11]);
+    const set = await inTx(s, async (tx) => gateSetFor(await cardRow(s, item.id), tx));
+    expect(set.awaited).toEqual([{ kind: MERGE, subjectId: item.id, subjectVersion: V11 }]);
+  });
+
+  it('the review question is asked with it on; a pass at its version raises the merge question', async () => {
+    const { s, item } = await besideHeadlessMerge('headless-review', { reviewAgent: true });
+    expect(await awaitedVersions(item.id, REVIEW)).toEqual([V11]);
+    expect(await awaitingOf(item.id, MERGE)).toEqual([]);
+
+    const result = await verdictAt(s, item.identifier, 'approved');
+
+    expect(result).toMatchObject({ outcome: 'decided', subjectVersion: V11 });
+    expect(await history(item.id, REVIEW)).toEqual([['approved', null]]);
+    expect(await awaitedVersions(item.id, MERGE)).toEqual([V11]);
+  });
+
+  it('a send-back at the version stands, and dismissing it asks the merge question', async () => {
+    const { s, item } = await besideHeadlessMerge('headless-dismiss', { reviewAgent: true });
+    await verdictAt(s, item.identifier, 'changes_requested');
+    expect(await awaitingOf(item.id, MERGE)).toEqual([]);
+
+    await reviewDismissalService.dismiss(
+      s.project.id,
+      item.identifier,
+      { subjectVersion: V11, reasonMd: 'Not a defect.' },
+      s.ctx,
+    );
+
+    expect(await awaitedVersions(item.id, MERGE)).toEqual([V11]);
+  });
+
+  it('the approval is accepted, not refused as out of date, and merges the open member only', async () => {
+    const { s, item } = await besideHeadlessMerge('headless-press');
+    const [gate] = await awaitingOf(item.id);
+    vi.spyOn(github, 'readChangeRequestMergeability').mockResolvedValue({
+      mergeable: true,
+      mergeableState: 'clean',
+      headSha: null,
+    });
+    const host = vi
+      .spyOn(github, 'mergeChangeRequest')
+      .mockResolvedValue({ outcome: 'merged', commitSha: 'merge-11' });
+
+    const result = await pullRequestMergeService.approveAndMerge(
+      { stamp: DECIDED_WITHOUT_A_READER, gateId: gate!.id, source: 'ui' },
+      s.ctx,
+    );
+
+    expect(result.approval.gate).toMatchObject({ state: 'approved', subjectVersion: V11 });
+    expect(result.members.map((member) => [member.subjectVersion, member.outcome])).toEqual([
+      [V11, 'merged'],
+    ]);
+    expect(host.mock.calls.map(([args]) => args.number)).toEqual([11]);
+  });
+
+  it('every reader names the version the gate names', async () => {
+    const { s, item } = await besideHeadlessMerge('headless-readers');
+    const [gate] = await awaitingOf(item.id);
+
+    await inTx(s, async (tx) => {
+      const own = await listOwnDeliveriesWithChecks(item.id, tx);
+      expect(own.map((row) => row.pullRequest.number)).toEqual([11, 12]);
+      expect(deliveriesVersion(own)).toBe(V11);
+      const args = { gate: gate!, tx } as unknown as Parameters<
+        typeof pullRequestApprovalGateHandler.subjectVersion
+      >[0];
+      expect(await pullRequestApprovalGateHandler.subjectVersion(args)).toBe(V11);
+      expect(await agentReviewGateHandler.subjectVersion(args)).toBe(V11);
+      expect(await ownDeliverySetVersion({ id: item.id, parentId: null }, s.workspace.id, tx)).toBe(
+        V11,
+      );
+      const states = await readReviewStates(s.project.id, [item.id], s.ctx, tx);
+      expect(states.get(item.id)?.currentVersion).toBe(V11);
+    });
+  });
+
+  it('a push to the open member withdraws the question and the next green asks at the new head', async () => {
+    const { item } = await besideHeadlessMerge('headless-push');
+
+    await ci(null, 'sha-c', 11, 'in_progress');
+    expect(await history(item.id)).toEqual([['superseded', 'head_moved']]);
+    await ci('success', 'sha-c', 11);
+
+    expect(await awaitedVersions(item.id)).toEqual(['moooon/acme#11@sha-c']);
+  });
+
+  it('a later delivery that records the merged head re-asks at the full version, so the question stays decidable', async () => {
+    const { s, item } = await besideHeadlessMerge('headless-filled', { reviewAgent: true });
+
+    await pullRequest('closed', item.identifier, 12, {
+      merged: true,
+      head: { ref: headRefOf(item.identifier, 12), sha: 'sha-b' },
+    });
+
+    expect(await heads(12)).toMatchObject({ headSha: 'sha-b' });
+    expect(await awaitedVersions(item.id, REVIEW)).toEqual([BOTH]);
+    await inTx(s, async (tx) =>
+      expect(deliveriesVersion(await listOwnDeliveriesWithChecks(item.id, tx))).toBe(BOTH),
+    );
+  });
+
+  it('an OPEN member with no known head still keeps the question from being asked', async () => {
+    const s = await makeScenario('headless-open');
+    const item = await cardWithPrs(s, [11, 12]);
+    await ci('success', 'sha-a', 11);
+    // Force the card into review: only the unknown head is left to hold the question.
+    await adminDb.workItem.update({ where: { id: item.id }, data: { status: 'in_review' } });
+
+    const set = await inTx(s, async (tx) => gateSetFor(await cardRow(s, item.id), tx));
+
+    expect(await heads(12)).toEqual({ headSha: null, merged: false, checkRuns: [] });
+    expect(set.awaited).toEqual([]);
+    await inTx(s, async (tx) =>
+      expect(deliveriesVersion(await listOwnDeliveriesWithChecks(item.id, tx))).toBeNull(),
+    );
+  });
+
+  it('a merged member WITH a known head stays in the version', async () => {
+    const { item } = await reviewedOverBoth('headed-merge');
+    await pullRequest('closed', item.identifier, 12, { merged: true });
+
+    expect(await awaitedVersions(item.id)).toEqual([BOTH]);
   });
 });

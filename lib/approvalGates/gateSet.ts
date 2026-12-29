@@ -80,8 +80,9 @@ export interface GateSetMember {
   /**
    * `owner/name#number@headSha` — `deliveryMemberVersion`'s spelling, so a member
    * here and that pull request's own gate can never disagree about its head. Null
-   * when no head is known, which is NOT the same as "not a candidate": a set with
-   * an unknown head cannot be named at all (`deliverySetVersion` returns null).
+   * when no head is known, which is NOT the same as "not a candidate": a set with an
+   * unmerged member whose head is unknown cannot be named at all (`deliverySetVersion`
+   * returns null).
    */
   memberVersion: string | null;
   /**
@@ -95,7 +96,8 @@ export interface GateSetMember {
    * nothing about it is asked again — rather than a reason the question cannot be asked
    * at all. MOTIR-5805 read it so after a queue ejection (§4 FOURTH AMENDMENT); MOTIR-5901
    * extends it to every merge, including one made on the host (§4 SECOND AMENDMENT,
-   * decision 4's amendment). Optional; absent reads as not merged.
+   * decision 4's amendment). A merged member with no known head is left out of the set
+   * version and stays a settled member (MOTIR-13697). Optional; absent reads as not merged.
    */
   merged?: boolean;
 }
@@ -407,20 +409,22 @@ function alreadyDecided(
 
 /**
  * The canonical version of the delivery SET — each member sorted and joined, so the
- * same set always gives the same string. Null for an empty set and null when ANY
- * member's head is unknown: a set version with a hole in it would claim commits
- * nobody can name.
+ * same set always gives the same string. Null for an empty set and null when the head
+ * of any member that has NOT merged is unknown: a set version with a hole in it would
+ * claim commits nobody can name. A MERGED member with no known head is left out instead
+ * (Bug MOTIR-13697) — it is settled, and many merged before heads were stored.
  *
  * ⚠️ IT DUPLICATES `deliverySetVersion`'s RULE AND NOT ITS CODE, deliberately.
- * That helper takes repository row types; this module is pure over plain values so
+ * That helper's module reads repository rows; this one is pure over plain values so
  * its tests need no fixtures. The two must agree, and `tests/` asserts it rather
  * than trusting the comment.
  */
 function setVersion(members: readonly GateSetMember[]): string | null {
-  if (members.length === 0) return null;
-  const versions = members.map((member) => member.memberVersion);
-  if (versions.some((version) => version === null)) return null;
-  return [...(versions as string[])].sort().join(',');
+  const versions = members
+    .filter((member) => member.memberVersion !== null || member.merged !== true)
+    .map((member) => member.memberVersion);
+  if (versions.length === 0 || versions.some((version) => version === null)) return null;
+  return versions.sort().join(',');
 }
 
 /**
@@ -808,7 +812,8 @@ export function resolveGateSet(input: GateSetInput): GateSet {
   // ever: a member merged with the host's own button withdrew the gate (`member_closed`)
   // and no later verdict could re-raise it, so the rest could only be merged on the host.
   // The question is about the commits that have NOT landed; the set version still names
-  // every member, merged ones included.
+  // every member, merged ones included — except a merged one whose head was never recorded,
+  // which has no commit to name (MOTIR-13697).
   //
   // ⚠️ AND AT LEAST ONE MEMBER MUST STILL BE OPEN AND MERGEABLE. A set with nothing left
   // to land asks nothing — ejection or not.

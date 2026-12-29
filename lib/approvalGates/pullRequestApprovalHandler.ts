@@ -5,7 +5,7 @@ import type {
   GateRoutingArgs,
 } from '@/lib/approvalGates/registry';
 import type { GateSettingsDoor } from '@/lib/approvalGates/settingsDoor';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
 import { routingTargetId } from '@/lib/approvalGates/routing';
 import { listOwnDeliveriesWithChecks } from '@/lib/approvalGates/ownDeliveries';
 import type { WorkItemDeliveryWithChecks } from '@/lib/repositories/workItemDeliveryRepository';
@@ -85,9 +85,7 @@ export const pullRequestApprovalGateHandler: GateHandler<PullRequestApprovalSubj
   /** WHICH commits were approved — the set's canonical string (decision 2). */
   async subjectVersion(args: GateEffectArgs): Promise<string | null> {
     const deliveries = await this.resolveSubject(args);
-    return deliveries
-      ? deliverySetVersion(deliveries.map((delivery) => deliveryMemberVersion(delivery)))
-      : null;
+    return deliveries ? deliveriesVersion(deliveries) : null;
   },
 
   /**

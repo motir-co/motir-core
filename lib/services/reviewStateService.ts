@@ -7,7 +7,7 @@ import {
   type ReviewStateFacts,
   type ReviewStateMember,
 } from '@/lib/agentReview/reviewState';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion, deliveryMemberVersion } from '@/lib/approvalGates/deliverySetVersion';
 import { parseMemberVersion } from '@/lib/approvalGates/memberVersion';
 import { withoutAncestorDeliveriesForCards } from '@/lib/approvalGates/ownDeliveriesForCards';
 import { routedToDisplayName, routingTargetId } from '@/lib/approvalGates/routing';
@@ -88,7 +88,6 @@ function setOf(
   requiredByBranch: ReadonlyMap<string, RequiredApprovalsDto>,
 ): { version: string | null; members: ReviewStateMember[] } {
   const members: ReviewStateMember[] = [];
-  const versions: (string | null)[] = [];
   for (const delivery of deliveries) {
     // The type says these joins are never null; under RLS they can be (MOTIR-8215). A set
     // with a member the reader cannot see has no version anybody can name.
@@ -101,7 +100,6 @@ function setOf(
       return { version: null, members: [] };
     }
     const version = deliveryMemberVersion(delivery);
-    versions.push(version);
     const member = version ? parseMemberVersion(version) : null;
     if (!member) continue;
     members.push({
@@ -120,7 +118,7 @@ function setOf(
             ) ?? { state: 'unknown' }),
     });
   }
-  return { version: deliverySetVersion(versions), members };
+  return { version: deliveriesVersion(deliveries), members };
 }
 
 /**

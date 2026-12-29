@@ -250,7 +250,9 @@ describe('deciding the gate', () => {
 
 describe('the set version is CANONICAL (decision 2)', () => {
   it('is identical for the same set in any row order', () => {
-    const members = ['acme/web#7@aaa', 'acme/api#12@bbb', 'acme/gateway#3@ccc'];
+    const members = ['acme/web#7@aaa', 'acme/api#12@bbb', 'acme/gateway#3@ccc'].map(
+      (memberVersion) => ({ memberVersion }),
+    );
     const expected = 'acme/api#12@bbb,acme/gateway#3@ccc,acme/web#7@aaa';
     const shuffles = [
       members,
@@ -263,7 +265,9 @@ describe('the set version is CANONICAL (decision 2)', () => {
 
   it('is null for an empty set, and for a set with a member whose head is unknown', () => {
     expect(deliverySetVersion([])).toBeNull();
-    expect(deliverySetVersion(['acme/web#7@aaa', null])).toBeNull();
+    expect(
+      deliverySetVersion([{ memberVersion: 'acme/web#7@aaa' }, { memberVersion: null }]),
+    ).toBeNull();
   });
 });
 

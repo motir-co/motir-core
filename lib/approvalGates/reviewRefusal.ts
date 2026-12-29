@@ -1,5 +1,5 @@
 import type { ApprovalGate, Prisma, ReviewVerdictRecord } from '@/generated/prisma/client';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion } from '@/lib/approvalGates/deliverySetVersion';
 import { membersOf } from '@/lib/approvalGates/memberVersion';
 import { ownDeliveriesOf } from '@/lib/approvalGates/ownDeliveries';
 import { liveCheckRows } from '@/lib/github/checkSuites';
@@ -76,7 +76,7 @@ export async function readStandingReviewRefusal(
   tx: Prisma.TransactionClient,
 ): Promise<StandingReviewRefusal | null> {
   const own = await ownDeliveriesOf(workItemId, deliveries, tx);
-  const currentVersion = deliverySetVersion(own.map((d) => deliveryMemberVersion(d)));
+  const currentVersion = deliveriesVersion(own);
   const [latest, record, dismissal] = await Promise.all([
     approvalGateRepository.findLatestDecidedByWorkItem(workItemId, tx),
     currentVersion === null
@@ -177,7 +177,7 @@ export async function readAnsweredReviewRefusal(
 ): Promise<AnsweredReviewRefusal | null> {
   // The card's OWN members, as the standing read measures them (Bug MOTIR-11693).
   const own = await ownDeliveriesOf(workItemId, deliveries, tx);
-  const currentVersion = deliverySetVersion(own.map((d) => deliveryMemberVersion(d)));
+  const currentVersion = deliveriesVersion(own);
   const [latest, record] = await Promise.all([
     approvalGateRepository.findLatestDecidedByWorkItem(workItemId, tx),
     reviewVerdictRecordRepository.findLatestRecordedSendBack(workItemId, tx),

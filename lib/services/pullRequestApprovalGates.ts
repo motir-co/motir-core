@@ -1,5 +1,5 @@
 import type { Prisma, WorkItem } from '@/generated/prisma/client';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion } from '@/lib/approvalGates/deliverySetVersion';
 import { gateSetFor, reconcileGatesFor, type GateSetSignals } from './gateSetFor';
 import { agentReviewStartService } from './agentReviewStartService';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
@@ -210,14 +210,7 @@ export async function withdrawPullRequestApprovalGatesOnHeadMove(
     let reviewWithdrawn = false;
     if (review) {
       const deliveries = await listOwnDeliveriesWithChecks(workItemId, tx);
-      const current = deliverySetVersion(
-        deliveries.map((delivery) =>
-          deliveryMemberVersion(
-            delivery,
-            delivery.githubPullRequestId === pullRequestId ? headSha : undefined,
-          ),
-        ),
-      );
+      const current = deliveriesVersion(deliveries, { pullRequestId, headSha });
       if (current && current !== review.subjectVersion) {
         reviewWithdrawn = (await withdrawAgentReview(workItemId, 'head_moved', tx)) > 0;
       }
@@ -240,14 +233,7 @@ export async function withdrawPullRequestApprovalGatesOnHeadMove(
       continue;
     }
     const deliveries = await listOwnDeliveriesWithChecks(workItemId, tx);
-    const current = deliverySetVersion(
-      deliveries.map((delivery) =>
-        deliveryMemberVersion(
-          delivery,
-          delivery.githubPullRequestId === pullRequestId ? headSha : undefined,
-        ),
-      ),
-    );
+    const current = deliveriesVersion(deliveries, { pullRequestId, headSha });
     if (!current || current === gate.subjectVersion) continue;
     // Named, so a gate raised and withdrawn again in the same minute can be traced to
     // the head each side read (MOTIR-5604).
@@ -360,7 +346,7 @@ export async function withdrawPullRequestApprovalGatesOnReopen(
       continue;
     }
     const deliveries = await listOwnDeliveriesWithChecks(workItemId, tx);
-    const current = deliverySetVersion(deliveries.map((d) => deliveryMemberVersion(d)));
+    const current = deliveriesVersion(deliveries);
     if (asked.every((row) => row.subjectVersion === current)) continue;
     withdrawn += await withdrawPullRequestApprovalGateOnSetChange(workItemId, tx);
   }
@@ -597,7 +583,7 @@ export async function withdrawPullRequestApprovalGatesOnCiRerun(
     const review = awaiting.find((row) => row.kind === REVIEW_KIND);
     if (gate || review) {
       const deliveries = await listOwnDeliveriesWithChecks(workItemId, tx);
-      const current = deliverySetVersion(deliveries.map((d) => deliveryMemberVersion(d)));
+      const current = deliveriesVersion(deliveries);
       let retired = 0;
       if (gate && current && current === gate.subjectVersion) {
         retired += await approvalGateRepository.supersedeAwaitingByWorkItem(

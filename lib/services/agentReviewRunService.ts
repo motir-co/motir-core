@@ -7,7 +7,7 @@ import {
   ReviewVerdictAlreadySubmittedError,
   type ReviewStaleCause,
 } from '@/lib/agentReview/errors';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion } from '@/lib/approvalGates/deliverySetVersion';
 import { membersOf } from '@/lib/approvalGates/memberVersion';
 import { HOSTED_REVIEW_HARNESS } from '@/lib/agentReview/reviewState';
 import {
@@ -399,7 +399,7 @@ async function gateOffPass(
         ctx.workspaceId,
         tx,
       );
-      const current = deliverySetVersion(deliveries.map((d) => deliveryMemberVersion(d)));
+      const current = deliveriesVersion(deliveries);
       const review = await approvalGateRepository.findLatestByWorkItem(item.id, 'agent_review', tx);
       const reviewAtVersion = review?.subjectVersion === input.subjectVersion ? review : null;
       if (current === null || input.subjectVersion !== current) {

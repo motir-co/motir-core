@@ -5,7 +5,7 @@ import type {
   GateRoutingArgs,
 } from '@/lib/approvalGates/registry';
 import type { ApprovalGateState } from '@/generated/prisma/client';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion } from '@/lib/approvalGates/deliverySetVersion';
 import { listOwnDeliveriesWithChecks } from '@/lib/approvalGates/ownDeliveries';
 import { routingTargetId } from '@/lib/approvalGates/routing';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
@@ -61,9 +61,7 @@ export const agentReviewGateHandler: GateHandler<PullRequestApprovalSubject> = {
   /** WHICH commits were reviewed — `deliverySetVersion`, the merge gate's spelling. */
   async subjectVersion(args: GateEffectArgs): Promise<string | null> {
     const deliveries = await this.resolveSubject(args);
-    return deliveries
-      ? deliverySetVersion(deliveries.map((delivery) => deliveryMemberVersion(delivery)))
-      : null;
+    return deliveries ? deliveriesVersion(deliveries) : null;
   },
 
   /**

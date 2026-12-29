@@ -44,7 +44,7 @@ const member = (repo: string, number: number, headSha: string) => ({
 describe('parseDeliverySetVersion (MOTIR-5597)', () => {
   it('round-trips with deliverySetVersion', () => {
     const members = [`moooon/motir-core#131@${HEAD_A}`, `moooon/motir-ai#88@${HEAD_B}`];
-    const version = deliverySetVersion(members)!;
+    const version = deliverySetVersion(members.map((memberVersion) => ({ memberVersion })))!;
     expect(parseDeliverySetVersion(version)).toEqual(
       // sorted, as the version is
       [...members].sort().map((raw) => {

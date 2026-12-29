@@ -99,7 +99,7 @@ export interface ReviewStateFacts {
   /** The card's status is in the done category (Done or Cancelled). */
   finished: boolean;
   reviewAgentEnabled: boolean;
-  /** `deliverySetVersion` of the card's set; null when it is empty or a head is unknown. */
+  /** `deliverySetVersion` of the card's set; null when it is empty or an unmerged head is unknown. */
   currentVersion: string | null;
   members: readonly ReviewStateMember[];
   /** Every `agent_review` gate of the card, any state. */

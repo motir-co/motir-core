@@ -37,17 +37,34 @@ export function pullRequestSubjectVersion(
   return head ? `${pr.repo.owner}/${pr.repo.name}#${pr.number}@${head}` : null;
 }
 
+/** One member of a set, as its version reads it. `gateSet.ts`'s `GateSetMember` is one. */
+export interface VersionedMember {
+  /** `owner/name#number@headSha`, or null when no head is known. */
+  memberVersion: string | null;
+  /** Whether the pull request has already merged. Absent reads as not merged. */
+  merged?: boolean;
+}
+
 /**
  * The set's canonical VERSION: each member as `owner/name#number@headSha`, sorted,
  * comma-joined — the same set always gives the same string, whatever order its rows were
  * read in.
  *
- * Null for an empty set, and null when ANY member has no known head: a set version with a
- * hole in it would claim commits nobody can name.
+ * Null for an empty set, and null when any member that has NOT merged has no known head: a
+ * set version with a hole in it would claim commits nobody can name.
+ *
+ * ⚠️ A MERGED MEMBER WITH NO KNOWN HEAD IS LEFT OUT (Bug MOTIR-13697). It is settled, so the
+ * version claims nothing about it, and a pull request that merged before heads were stored
+ * (MOTIR-7005) may never get one: kept as a hole, it stopped its card from ever being asked
+ * anything. A merged member whose head IS known stays in, so a member merging does not move
+ * the version of a question already asked.
  */
-export function deliverySetVersion(members: readonly (string | null)[]): string | null {
-  if (members.length === 0 || members.some((member) => member === null)) return null;
-  return [...(members as string[])].sort().join(',');
+export function deliverySetVersion(members: readonly VersionedMember[]): string | null {
+  const versions = members
+    .filter((member) => member.memberVersion !== null || member.merged !== true)
+    .map((member) => member.memberVersion);
+  if (versions.length === 0 || versions.some((version) => version === null)) return null;
+  return versions.sort().join(',');
 }
 
 /**
@@ -68,5 +85,26 @@ export function deliveryMemberVersion(
       checkRuns: delivery.pullRequest.checkRuns,
     },
     headSha,
+  );
+}
+
+/**
+ * {@link deliverySetVersion} over delivery ROWS — the one door every reader of a card's own
+ * set goes through, so none can name its members without saying which have merged. `moved`
+ * is a head the caller knows for one pull request ahead of its stored row (a `pull_request`
+ * delivery carries it).
+ */
+export function deliveriesVersion(
+  deliveries: readonly WorkItemDeliveryWithChecks[],
+  moved?: { pullRequestId: string; headSha?: string },
+): string | null {
+  return deliverySetVersion(
+    deliveries.map((delivery) => ({
+      memberVersion: deliveryMemberVersion(
+        delivery,
+        delivery.githubPullRequestId === moved?.pullRequestId ? moved.headSha : undefined,
+      ),
+      merged: delivery.pullRequest.merged,
+    })),
   );
 }

@@ -103,7 +103,7 @@ export type GithubReviewDTO = Omit<GithubReviewState, 'members'> & {
 export interface ReviewStateDTO {
   workItemId: string;
   identifier: string;
-  /** The version every answer is about; null for an empty set or an unknown head. */
+  /** The version every answer is about; null for an empty set or an unknown head on an unmerged member. */
   currentVersion: string | null;
   marker: ReviewMarkerDTO | null;
   /**

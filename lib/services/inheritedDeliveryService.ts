@@ -1,5 +1,5 @@
 import type { Prisma, WorkItem } from '@/generated/prisma/client';
-import { deliveryMemberVersion, deliverySetVersion } from '@/lib/approvalGates/deliverySetVersion';
+import { deliveriesVersion } from '@/lib/approvalGates/deliverySetVersion';
 import { listOwnDeliveriesWithChecks } from '@/lib/approvalGates/ownDeliveries';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
 import { projectRepository } from '@/lib/repositories/projectRepository';
@@ -218,7 +218,7 @@ async function stillAskedAboutOwnSet(
   );
   if (asked.length === 0) return false;
   const own = await listOwnDeliveriesWithChecks(workItemId, tx);
-  const current = deliverySetVersion(own.map((delivery) => deliveryMemberVersion(delivery)));
+  const current = deliveriesVersion(own);
   return asked.every((gate) => gate.subjectVersion === current);
 }
 
