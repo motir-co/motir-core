@@ -8083,12 +8083,16 @@ The server names what moved (MOTIR-5234's stamp): any of `subject` · `pull_requ
 | moved                   | en                                                                              | zh                                               |
 | ----------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `[subject]`             | A newer version was published while you were reading.                           | 你阅读期间，发布了更新的版本。                   |
-| `[pull_requests]`       | New commits reached the pull requests while you were reading.                   | 你阅读期间，Pull Request 有了新的提交。          |
+| `[pull_requests]`       | The pull requests changed while you were reading.                               | 你阅读期间，拉取请求发生了变化。                 |
 | `[criteria]`            | The acceptance criteria were edited while you were reading.                     | 你阅读期间，验收标准被修改了。                   |
 | two or three            | Several things changed while you were reading: {things}.                        | 你阅读期间有多处变化：{things}。                 |
 | next action (every one) | Your decision was not recorded. Look at the current version, then decide again. | 你的决定未被记录。请查看当前版本，然后重新决定。 |
 | the control             | Show the current version                                                        | 查看当前版本                                     |
 
+- **`[pull_requests]` does not say commits arrived** (MOTIR-13740, 2026-12-29). That component is the
+  whole delivery set, so linking or unlinking a pull request moves it with no push, and the refusal
+  does not say which happened. The sentence is therefore true of both. Panels 3 and 5 of the mock
+  record the wording as first drawn; only the words changed, so there is no new mock.
 - **`{things}`** is the moved components' NOUNS in this fixed order — _the published version_ · _the
   pull requests_ · _the acceptance criteria_ (zh _已发布的版本_ · _Pull Request_ · _验收标准_) — joined by
   the locale's own list format (`Intl.ListFormat`, `type: 'conjunction'`), so en reads _a, b, and c_

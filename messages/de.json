@@ -17677,7 +17677,7 @@
       },
       "stale": {
         "subject": "Während Sie gelesen haben, wurde eine neuere Version veröffentlicht.",
-        "pullRequests": "Während Sie gelesen haben, sind neue Commits in den Pull Requests eingegangen.",
+        "pullRequests": "Während Sie gelesen haben, haben sich die Pull Requests geändert.",
         "criteria": "Während Sie gelesen haben, wurden die Abnahmekriterien bearbeitet.",
         "several": "Während Sie gelesen haben, hat sich einiges geändert: {things}.",
         "next": "Ihre Entscheidung wurde nicht erfasst. Sehen Sie sich die aktuelle Version an und entscheiden Sie dann erneut.",
@@ -18684,7 +18684,7 @@
         "cancel": "Abbrechen",
         "submitting": "Wird verworfen…",
         "error": "Das Review konnte nicht verworfen werden. Nichts wurde geändert. Versuchen Sie es erneut.",
-        "stale": "Seit Sie dieses Review gelesen haben, sind neue Commits eingetroffen, daher wurde nichts verworfen. Zeigen Sie die aktuelle Version an und lesen Sie es erneut.",
+        "stale": "Die Pull Requests des Arbeitselements haben sich geändert, seit Sie dieses Review gelesen haben, daher wurde nichts verworfen. Zeigen Sie die aktuelle Version an und lesen Sie es erneut.",
         "already": "Dieses Review wurde bereits verworfen. Zeigen Sie die aktuelle Version an, um es zu sehen.",
         "notStanding": "Dieses Review gilt nicht mehr, daher gibt es nichts zu verwerfen. Zeigen Sie die aktuelle Version an.",
         "reread": "Aktuelle Version anzeigen",

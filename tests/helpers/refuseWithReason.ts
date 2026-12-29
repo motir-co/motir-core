@@ -36,7 +36,9 @@ export async function refuseWithReason(
   await act(async () => {
     fireEvent.click(scope.getAllByRole('button', { name: verbName })[0]!);
   });
-  fireEvent.change(scope.getByLabelText(words.label), {
+  // The query collapses whitespace in the page's label but not in the string it is given, so a
+  // French label's no-break space has to be collapsed here too.
+  fireEvent.change(scope.getByLabelText(words.label.replace(/\s+/g, ' ')), {
     target: { value: opts.reason ?? 'Needs changes.' },
   });
   const verdicts = scope.queryByRole('radiogroup', { name: m.approvalGate.reason.verdict.legend });
