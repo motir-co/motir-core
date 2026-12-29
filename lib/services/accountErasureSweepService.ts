@@ -104,7 +104,8 @@ import { withSystemContext, withUserContext } from '@/lib/workspaces/context';
 // `organization_membership` have no system arm at all, so a system-bound
 // DELETE there would remove zero rows and raise nothing.
 
-/** How many requests one tick erases. The residue is the next tick's. */
+/** How many requests one tick erases, and how many unfinished ones it retries.
+ *  The residue is the next tick's. */
 export const ACCOUNT_ERASURE_SWEEP_BATCH_SIZE = 25;
 
 /** What happened to one request. */
@@ -151,6 +152,9 @@ export interface AccountErasureSweepSummary {
   failures: Array<{ requestId: string; error: string }>;
 }
 
+/** The longest failure a request records, as on an organization's request. */
+const LAST_ERROR_MAX_LENGTH = 1000;
+
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -193,6 +197,8 @@ interface ErasureTxResult {
  * runs, the request is already `completed` and no cancel can arrive. The cost
  * is that a crash in between leaves a `completed` request with its workspaces
  * standing, which is what `findDueOrResumable`'s second arm exists to finish.
+ * A FAILURE there is recorded on the request instead, and `findUnfinished`
+ * returns it until the workspaces are gone (MOTIR-13739).
  *
  * EVERY MEMBERSHIP is held back from the transaction for the same reason, and
  * that ordering is FORCED: `deleteWorkspaceForErasure` asserts, under a lock,
@@ -336,8 +342,8 @@ async function eraseOneAccount(
 
   // ── DELETED: the archives themselves — POST-COMMIT, AND FIRST ─────────────
   // ⚠️ FIRST among the post-commit steps, deliberately. The workspace loop
-  // below THROWS on failure (that is what `findDueOrResumable`'s resume arm
-  // exists to finish), and a throw there would skip this step — permanently,
+  // below THROWS on failure (which `findUnfinished` brings back to a later
+  // tick), and a throw there would skip this step — permanently,
   // because the rows it derives from are already gone. Ordering it ahead costs
   // nothing: an archive is not a precondition for anything below it.
   //
@@ -359,6 +365,44 @@ async function eraseOneAccount(
     }
   }
 
+  // ── DELETED: the workspaces, then the memberships ─────────────────────────
+  // The request is already `completed`, so a failure here is written on it: that
+  // record is what keeps the request coming back until this has finished.
+  let workspacesDeleted: number;
+  try {
+    workspacesDeleted = await deleteWorkspacesAndMemberships(userId, soleMemberWorkspaceIds);
+  } catch (err) {
+    await recordLastError(request, errorText(err).slice(0, LAST_ERROR_MAX_LENGTH));
+    throw err;
+  }
+  if (request.lastError !== null) await recordLastError(request, null);
+
+  return { outcome, workspacesDeleted, exportsDeleted, exportBlobFailures };
+}
+
+/** Write, or clear, why a `completed` request's workspaces are still standing. */
+async function recordLastError(
+  request: AccountDeletionRequest,
+  lastError: string | null,
+): Promise<void> {
+  await withUserContext(request.userId, (tx) =>
+    accountDeletionRequestRepository.update(request.id, { lastError }, tx),
+  );
+}
+
+/**
+ * The post-commit half that a later tick can repeat: every sole-membership
+ * workspace, then every membership. Answers how many workspaces it deleted.
+ *
+ * EVERY workspace is tried before a failure is thrown. One can stay undeletable
+ * for as long as its provider refuses, and the person's other workspaces must not
+ * wait for it. The memberships do wait: they are what makes the workspace that is
+ * left the account's own on the next tick.
+ */
+async function deleteWorkspacesAndMemberships(
+  userId: string,
+  soleMemberWorkspaceIds: string[],
+): Promise<number> {
   // ── DELETED: the workspaces that go with the account ──────────────────────
   // ⚠️ THROUGH `deleteWorkspaceForErasure`, AND THAT IS A CONTRACT RATHER THAN A
   // STYLE CHOICE. It runs the ONE workspace delete (`deleteWorkspaceCascade` in
@@ -381,6 +425,7 @@ async function eraseOneAccount(
   // account's to delete — rather than thrown, which would wedge the resume arm
   // on a workspace that can never pass.
   let workspacesDeleted = 0;
+  const failures: unknown[] = [];
   for (const workspaceId of soleMemberWorkspaceIds) {
     try {
       await workspacesService.deleteWorkspaceForErasure({ workspaceId, userId });
@@ -392,9 +437,14 @@ async function eraseOneAccount(
         );
         continue;
       }
-      throw err;
+      failures.push(err);
+      continue;
     }
     workspacesDeleted += 1;
+  }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) {
+    throw new AggregateError(failures, failures.map(errorText).join('; '));
   }
 
   // ── DELETED: the tenants they no longer belong to — LAST, and it has to be ─
@@ -415,7 +465,7 @@ async function eraseOneAccount(
     await organizationMembershipRepository.deleteAllByUser(userId, tx);
   });
 
-  return { outcome, workspacesDeleted, exportsDeleted, exportBlobFailures };
+  return workspacesDeleted;
 }
 
 export const accountErasureSweepService = {
@@ -434,19 +484,23 @@ export const accountErasureSweepService = {
    * of the queue rather than politeness: the rows are ordered by deadline, so an
    * account that throws on every tick would otherwise hold every account behind
    * it past the published 30 days indefinitely. Each failure is caught, counted
-   * and logged with its request id, and the loop continues; that request stays
-   * `scheduled` and is retried on the next tick.
+   * and logged with its request id, and the loop continues. That request stays
+   * `scheduled`, or `completed` with its `lastError`, and is retried either way.
    *
    * `now` is injectable so a test owns the clock rather than asserting a window
    * around wall-clock (the `offboardDueAt` precedent).
    */
   async sweep(now: Date = new Date()): Promise<AccountErasureSweepSummary> {
-    const due = await withSystemContext((tx) =>
-      accountDeletionRequestRepository.findDueOrResumable(
+    const due = await withSystemContext(async (tx) => [
+      ...(await accountDeletionRequestRepository.findDueOrResumable(
         { now, resumeFloor: erasureResumeFloor(now), take: ACCOUNT_ERASURE_SWEEP_BATCH_SIZE },
         tx,
-      ),
-    );
+      )),
+      ...(await accountDeletionRequestRepository.findUnfinished(
+        ACCOUNT_ERASURE_SWEEP_BATCH_SIZE,
+        tx,
+      )),
+    ]);
 
     const summary: AccountErasureSweepSummary = {
       scanned: due.length,

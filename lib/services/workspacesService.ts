@@ -374,6 +374,12 @@ async function assertMayRemoveWorkspace(
  * again inside the delete's own transaction, so the decision and the write are
  * one atomic step (a role change or a new member landing in between is seen).
  *
+ * What the workspace runs at a HOSTING PROVIDER goes first (MOTIR-13739), after
+ * the guard has let the actor through and outside any transaction. Every row that
+ * names an app or a database cascades here, so a provider failure stops the delete
+ * with the workspace kept, and the delete's own transaction looks once more that
+ * nothing is running.
+ *
  * THREE things survive the cascade on purpose, and all are written HERE
  * because here is the only place that still sees what is about to be lost:
  * the code-graph offboarding row (§14.3, enqueued post-commit from ids read
@@ -409,6 +415,16 @@ async function deleteWorkspaceCascade(input: {
       await input.guard(tx);
       return projectRepository.findAllIdsByWorkspace(input.workspaceId, tx);
     },
+  );
+
+  // LOADED HERE, not at the top: this service is in the static graph of
+  // `@/lib/auth`, which every session read loads, and the hosting services bring
+  // the whole job registry and provider adapters with them.
+  const { workspaceHostingTeardownService } =
+    await import('@/lib/services/workspaceHostingTeardownService');
+  await workspaceHostingTeardownService.tearDownWorkspace(input.workspaceId);
+  const accountState = await workspaceHostingTeardownService.tenantAccountStateOf(
+    input.workspaceId,
   );
 
   // ⚠️ HOLD THE PUBLIC HOSTNAMES IN THE SAME TRANSACTION AS THE DELETE
@@ -447,6 +463,11 @@ async function deleteWorkspaceCascade(input: {
     { userId: input.actorUserId, workspaceId: input.workspaceId },
     async (tx) => {
       await input.guard(tx);
+      await workspaceHostingTeardownService.assertNothingRunning(
+        input.workspaceId,
+        accountState,
+        tx,
+      );
       const addresses = await publicAddressRepository.listForWorkspaceInTx(input.workspaceId, tx);
       // ONE clock for the whole delete, so every hold it writes is measured
       // from the same instant.

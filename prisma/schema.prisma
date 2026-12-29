@@ -14410,8 +14410,12 @@ model AccountDeletionRequest {
   status       AccountDeletionStatus @default(scheduled)
   /// When the person cancelled, if they did. Null for every other state.
   cancelledAt  DateTime?             @map("cancelled_at")
-  /// When the erasure sweep finished, if it has. Null for every other state.
+  /// When the erasure committed, if it has. Null for every other state.
   completedAt  DateTime?             @map("completed_at")
+  /// Why the workspaces that go with the account are not all deleted yet, on a
+  /// `completed` request. Set while that step keeps failing, null once it is
+  /// done; the sweep retries every request that carries one (MOTIR-13739).
+  lastError    String?               @map("last_error")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -14598,10 +14602,12 @@ enum OrganizationDeletionStatus {
   @@map("organization_deletion_status")
 }
 
-/// The erasure steps, in the ORDER DECISION §6 fixes — Git FIRST, because
-/// `github_repo` / `github_installation` cascade on `workspace_id` and would be
-/// gone before a later Git step could walk them.
+/// The erasure steps, in the ORDER DECISION §6 fixes — `hosting` first, while the
+/// hosted repositories its previews run from still exist; then Git before the
+/// workspaces, because `github_repo` / `github_installation` cascade on
+/// `workspace_id` and would be gone before a later Git step could walk them.
 enum OrganizationErasureStep {
+  hosting
   git
   workspaces
   ai
