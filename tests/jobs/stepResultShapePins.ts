@@ -505,10 +505,11 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape: '{ proceed: false; reason: `paused_index_${string}` } | { proceed: true }',
   },
   // The pull request read LIVE: the handed commit is this head, never the delivery's.
-  'pr-head-v1': {
+  // v2 (MOTIR-13712) adds the draft flag and GitHub's update time, which the handoff reports.
+  'pr-head-v2': {
     file: 'lib/jobs/definitions/codeGraphPrHeadIndex.ts',
     shape:
-      '{ headRef: string; headSha: string; open: true } | { open: false; reason: "fork_head" | "gone" | "not_open" }',
+      '{ draft: boolean; headRef: string; headSha: string; open: true; reportedAt: string } | { open: false; reason: "fork_head" | "gone" | "not_open" }',
   },
   // The push-or-first-index decision over the two listings; memoized so a retry
   // does not ask the host again.
@@ -518,9 +519,11 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
       '{ changedPaths: Array<string>; kind: "push"; previousCommitSha: string } | { fallback: "comparison_threw" | "head_unchanged" | "host_error" | "no_stamped_head" | "no_such_ref" | "not_connected" | "revoked" | "sha_not_hex" | "too_large" | "truncated"; kind: "first_index" }',
   },
   // NEVER the source URL: it is a bearer secret and a memo is stored.
-  'pr-handoff-v1': {
+  // v2 (MOTIR-13712) can also say the code graph will not index the branch.
+  'pr-handoff-v2': {
     file: 'lib/jobs/definitions/codeGraphPrHeadIndex.ts',
-    shape: '{ commitSha: string; handedAt: string; jobId: string }',
+    shape:
+      '{ commitSha: string; handedAt: string; jobId: string } & { handed: true } | { handed: false; reason: "no_open_pull_request" }',
   },
   'index-handoff-v1': {
     file: 'lib/jobs/indexHandoffSteps.ts',
@@ -1229,6 +1232,19 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
  * table.
  */
 export const RETIRED_STEP_IDS: Record<string, RetiredStepId> = {
+  'pr-head-v1': {
+    shape:
+      '{ headRef: string; headSha: string; open: true } | { open: false; reason: "fork_head" | "gone" | "not_open" }',
+    supersededBy: 'pr-head-v2',
+    reason:
+      'MOTIR-13712 added `draft` and `reportedAt`, which the handoff reports to motir-codegraph. A memo written before it has neither, so a run resumed across the deploy would send a pull request with no draft flag and no time, which is refused. The step is one read of the host, so re-executing it is safe.',
+  },
+  'pr-handoff-v1': {
+    shape: '{ commitSha: string; handedAt: string; jobId: string }',
+    supersededBy: 'pr-handoff-v2',
+    reason:
+      'MOTIR-13712 added `handed`, so the step can record that the code graph will not index the branch. A memo written before it has no such field and would read as not handed. Handing the same head off again is safe: it is the same commit, and motir-codegraph supersedes a queued duplicate of a ref.',
+  },
   'pr-gates-v1': {
     shape:
       '{ proceed: false; reason: "refused_for_size" | `paused_index_${string}` } | { proceed: true }',

@@ -263,6 +263,13 @@ describe('an open same-repository pull request hands off its live head', () => {
       commitSha: HANDOFF_HEAD,
       previousCommitSha: HANDOFF_OLDER,
       changedPaths: ['branch.ts', 'F.ts'],
+      // The code graph indexes a branch only for its open pull request (MOTIR-13712).
+      pullRequest: {
+        number: 7,
+        state: 'open',
+        draft: false,
+        reportedAt: '2026-12-01T09:00:00Z',
+      },
     });
     expect(handoffWorld.handoffs[0]!['sourceUrl']).toEqual(sourceDoorFor(HANDOFF_HEAD));
     expect(run.result).toEqual({
@@ -282,14 +289,19 @@ describe('an open same-repository pull request hands off its live head', () => {
       expect.arrayContaining([
         'resolve-target-v1',
         'pr-gates-v2',
-        'pr-head-v1',
+        'pr-head-v2',
         'pr-head-diff-v1',
-        'pr-handoff-v1',
+        'pr-handoff-v2',
       ]),
     );
     const handoffMemo: unknown =
-      await run.ctx.step.run.mock.results[stepIds.indexOf('pr-handoff-v1')]!.value;
-    expect(Object.keys(handoffMemo as object).sort()).toEqual(['commitSha', 'handedAt', 'jobId']);
+      await run.ctx.step.run.mock.results[stepIds.indexOf('pr-handoff-v2')]!.value;
+    expect(Object.keys(handoffMemo as object).sort()).toEqual([
+      'commitSha',
+      'handed',
+      'handedAt',
+      'jobId',
+    ]);
     await expectNoSourceUrl(run);
   });
 
@@ -358,6 +370,7 @@ describe('a first index, still isDefaultBranch: false, logged once without the U
     expect(handoffWorld.handoffs[0]).toMatchObject({
       kind: 'first_index',
       isDefaultBranch: false,
+      pullRequest: { number: 7, state: 'open' },
       ref: 'feature-x',
       commitSha: HANDOFF_HEAD,
     });
@@ -440,6 +453,33 @@ describe('hands off nothing', () => {
     const { run } = await runPrHead('prh-live-bad');
     expect(run.error?.message).toContain('no readable head ref or sha');
     nothingHanded();
+  });
+
+  it.each([null, 'yesterday'])(
+    'a live read with the update time %s throws for the retry, handing nothing',
+    async (updatedAt) => {
+      handoffWorld.pullRequest = livePullRequest({ updatedAt });
+      const { run } = await runPrHead(`prh-live-time-${String(updatedAt)}`);
+      expect(String((run.error as Error | undefined)?.message)).toContain(
+        'no readable update time',
+      );
+      nothingHanded();
+    },
+  );
+
+  it('a branch the code graph refuses for want of an open pull request ends the run, not a retry', async () => {
+    listings({
+      [`${HANDOFF_OLDER}...${HANDOFF_HEAD}`]: ok([]),
+      [`${HANDOFF_HEAD}...${HANDOFF_OLDER}`]: ok([]),
+    });
+    handoffWorld.handoff = 'no_open_pull_request';
+    const { run, before } = await runPrHead('prh-no-open-pr');
+    expect(run.error).toBeUndefined();
+    expect(run.result).toEqual({ handed: false, reason: 'no_open_pull_request' });
+    expect(handoffWorld.handoffs).toHaveLength(1);
+    expect(handoffWorld.jobIds).toEqual([]);
+    expect(await rowState()).toEqual(before);
+    await expectNoSourceUrl(run);
   });
 
   it('an allowance stop ends with its reason and leaves the row as it was', async () => {

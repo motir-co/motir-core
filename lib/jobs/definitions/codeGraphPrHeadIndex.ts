@@ -1,4 +1,4 @@
-import { handOffCodeGraphIndex } from '@/lib/ai/motirAiClient';
+import { handOffCodeGraphIndex, type CodeGraphIndexPullRequest } from '@/lib/ai/motirAiClient';
 import { AI_PLAN_INDEX_PAUSE_REASON, type IndexPauseReason } from '@/lib/ciFleet/indexAllowance';
 import { codeGraphHandoffSourceUrl } from '@/lib/codeGraph/sourceDoor';
 import { getGitProvider, type ChangedFilesResult } from '@/lib/git';
@@ -35,13 +35,15 @@ import type { CodeGraphPrHeadIndexData } from '../types';
 //                             no-op verdict ends the run with it
 //   step  pr-gates-v2         the allowance and the paid AI plan (an `unknown`
 //                             answer defers from INSIDE the step)
-//   step  pr-head-v1          the pull request read LIVE from the host: still open,
-//                             still same-repository, its head ref and head sha
+//   step  pr-head-v2          the pull request read LIVE from the host: still open,
+//                             still same-repository, its head ref and head sha, and
+//                             the state the handoff reports with them
 //   step  pr-head-diff-v1     the row's stamped head, the host's two listings
 //                             between it and the head, and the push-or-first-index
 //                             decision over them
-//   step  pr-handoff-v1       mint the URL at the head and hand off: ONE memo,
-//                             holding only `{ jobId, commitSha, handedAt }`
+//   step  pr-handoff-v2       mint the URL at the head and hand off: ONE memo,
+//                             holding only `{ jobId, commitSha, handedAt }`, or that
+//                             the code graph will not index the branch
 //
 // ⚠️ WHY THIS IS NOT `runIndexHandoffSteps`. That runner is built for ONE ref per
 // repository and two of its steps belong to the DEFAULT BRANCH: it settles on
@@ -57,6 +59,13 @@ import type { CodeGraphPrHeadIndexData } from '../types';
 // out-of-order `synchronize` hands off the host's CURRENT head, so an older delivery
 // never sends an older commit as newer; a pull request closed before its run reads
 // it hands off nothing, so a late run cannot re-index a branch the close retired.
+//
+// ⚠️ THE HANDOFF NAMES ITS PULL REQUEST (MOTIR-13712). motir-codegraph indexes a branch
+// that is not the default one only while it has an open pull request that is not a draft,
+// and it learns that from this body: the number, `open`, whether it is a draft, and
+// GitHub's own `updated_at`, which orders this report against the ones
+// `system.code-graph-forward` sends. A close that reached the code graph first makes it
+// refuse the handoff; that is the right end, so the run records it and does not retry.
 //
 // ⚠️ THE CHANGED PATHS ARE TWO LISTINGS. GitHub's `listChangedFiles` is the
 // three-dot `compare/{base}...{head}` — what `head` changed since it left `base`.
@@ -82,7 +91,8 @@ export type PrHeadSkipReason =
   | IndexPauseReason
   | 'not_open'
   | 'gone'
-  | 'fork_head';
+  | 'fork_head'
+  | 'no_open_pull_request';
 
 /** What a finished run records. Never a URL or a token. */
 export type CodeGraphPrHeadIndexResult =
@@ -100,8 +110,13 @@ export type PrHeadGates = { proceed: true } | { proceed: false; reason: IndexPau
 
 /** The live read's memo. */
 export type LivePullRequestHead =
-  | { open: true; headRef: string; headSha: string }
+  | { open: true; headRef: string; headSha: string; draft: boolean; reportedAt: string }
   | { open: false; reason: 'not_open' | 'gone' | 'fork_head' };
+
+/** The handoff step's memo: the accepted job, or the code graph's settled refusal. */
+export type PrHeadHandoff =
+  | ({ handed: true } & IndexHandoffMemo)
+  | { handed: false; reason: 'no_open_pull_request' };
 
 /** The comparison step's memo: the push fields, or a first index and why. */
 export type PrHeadComparison =
@@ -246,7 +261,13 @@ async function readLiveHead(
       `pull-request head index: ${target.repoRef}#${String(data.pullRequestNumber)} has no readable head ref or sha`,
     );
   }
-  return { open: true, headRef, headSha };
+  const reportedAt = pr['updated_at'];
+  if (typeof reportedAt !== 'string' || Number.isNaN(Date.parse(reportedAt))) {
+    throw new Error(
+      `pull-request head index: ${target.repoRef}#${String(data.pullRequestNumber)} has no readable update time`,
+    );
+  }
+  return { open: true, headRef, headSha, draft: pr['draft'] === true, reportedAt };
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -321,7 +342,13 @@ async function handOff(
   target: ResolvedTarget,
   live: Extract<LivePullRequestHead, { open: true }>,
   comparison: PrHeadComparison,
-): Promise<IndexHandoffMemo> {
+): Promise<PrHeadHandoff> {
+  const pullRequest: CodeGraphIndexPullRequest = {
+    number: data.pullRequestNumber,
+    state: 'open',
+    draft: live.draft,
+    reportedAt: live.reportedAt,
+  };
   const sourceUrl = await codeGraphHandoffSourceUrl({
     provider: target.providerId,
     installationId: data.installationId,
@@ -345,6 +372,7 @@ async function handOff(
     ref: live.headRef,
     sourceUrl,
     isDefaultBranch: false,
+    pullRequest,
   });
   if (answer.outcome === 'registration_in_progress') {
     deferRun(
@@ -352,7 +380,15 @@ async function handOff(
       'pull-request head index: the repository is being registered by another request',
     );
   }
-  return { jobId: answer.jobId, commitSha: live.headSha, handedAt: new Date().toISOString() };
+  if (answer.outcome === 'no_open_pull_request') {
+    return { handed: false, reason: answer.outcome };
+  }
+  return {
+    handed: true,
+    jobId: answer.jobId,
+    commitSha: live.headSha,
+    handedAt: new Date().toISOString(),
+  };
 }
 
 export const codeGraphPrHeadIndex = defineJob(
@@ -372,16 +408,17 @@ export const codeGraphPrHeadIndex = defineJob(
     const gates = await ctx.step.run('pr-gates-v2', () => askGates(target, services));
     if (!gates.proceed) return { handed: false, reason: gates.reason };
 
-    const live = await ctx.step.run('pr-head-v1', () => readLiveHead(data, target));
+    const live = await ctx.step.run('pr-head-v2', () => readLiveHead(data, target));
     if (!live.open) return { handed: false, reason: live.reason };
 
     const comparison = await ctx.step.run('pr-head-diff-v1', () =>
       compareHead(data, target, live.headSha),
     );
 
-    const handed = await ctx.step.run('pr-handoff-v1', () =>
+    const handed = await ctx.step.run('pr-handoff-v2', () =>
       handOff(data, target, live, comparison),
     );
+    if (!handed.handed) return { handed: false, reason: handed.reason };
 
     return {
       handed: true,

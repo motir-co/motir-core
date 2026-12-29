@@ -116,6 +116,39 @@ describe('handOffCodeGraphIndex', () => {
     });
   });
 
+  const PULL_REQUEST = {
+    number: 7,
+    state: 'open',
+    draft: false,
+    reportedAt: '2026-12-01T09:00:00Z',
+  } as const;
+
+  it('a pull request is sent as given, and left out when there is none (MOTIR-13712)', async () => {
+    const fetchMock = stubFetch(() => jsonResponse({ jobId: 'job_6' }, 202));
+    await handOffCodeGraphIndex({
+      ...COMMON,
+      kind: 'refresh',
+      isDefaultBranch: false,
+      pullRequest: PULL_REQUEST,
+    });
+    expect(sentBody(fetchMock)).toHaveProperty('pullRequest', PULL_REQUEST);
+    fetchMock.mockClear();
+    await handOffCodeGraphIndex({ ...COMMON, kind: 'refresh' });
+    expect(sentBody(fetchMock)).not.toHaveProperty('pullRequest');
+  });
+
+  it('409 codegraph_no_open_pull_request is a settled answer, not an error', async () => {
+    stubFetch(() =>
+      jsonResponse(
+        { code: 'codegraph_no_open_pull_request', status: 409, title: 'No open pull request' },
+        409,
+      ),
+    );
+    await expect(
+      handOffCodeGraphIndex({ ...COMMON, kind: 'refresh', pullRequest: PULL_REQUEST }),
+    ).resolves.toEqual({ outcome: 'no_open_pull_request' });
+  });
+
   it('429 rate_limited is the registration retry, not an error', async () => {
     stubFetch(() =>
       jsonResponse({ code: 'rate_limited', status: 429, title: 'retry shortly' }, 429),

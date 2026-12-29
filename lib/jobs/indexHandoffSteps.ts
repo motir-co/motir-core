@@ -696,6 +696,11 @@ async function handOff(
       'index handoff: the repository is being registered by another request',
     );
   }
+  // The code graph refuses only a branch that is not the default one (MOTIR-13712), so
+  // this handoff never gets the answer; one that did would be a fault, not an end.
+  if (answer.outcome === 'no_open_pull_request') {
+    throw new Error('index handoff: the default branch was refused for want of a pull request');
+  }
   return { jobId: answer.jobId, commitSha: head, handedAt: new Date().toISOString() };
 }
 
