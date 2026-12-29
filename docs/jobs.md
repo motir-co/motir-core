@@ -993,12 +993,33 @@ MOTIR-5844 applied to the 1,381 rows that had accumulated by 2026-09-21):
   already ran; a superseded run (an index of a repository that has been indexed
   since) is not either. **Replaying `email.send` sends real mail**, late, to
   real people — decide that about the recipients, not about the row.
-- **Otherwise, export it and delete it.** Export the rows first (they are the
-  only record of the failure), then `DELETE` them, guarded by the
-  `last_failed_at` of the newest row you read so a dead letter that arrives
-  meanwhile is not swept up. **Do not stamp `replayed_at` by hand**: a row
-  with it set always means the event was actually published (`lib/jobs/dlq.ts`),
-  and a stamp without a replay makes that column lie.
+- **Otherwise, export it and delete it**, with the data script
+  `dispose-dead-letters` (MOTIR-13759). Against production it runs in a core
+  worker task: `docs/runbooks/production-data-scripts.md` gives the sign-in and
+  defines `data`. Export the rows first (they are the only record of the
+  failure). This writes nothing, and saves one JSON object per row:
+
+  ```sh
+  data dispose-dead-letters --function=system.daily-health-check | tee dead-letters.txt
+  ```
+
+  Read each row's `failure`, keep the file, then run the delete the export
+  printed as its last line before the exit code, for example:
+
+  ```sh
+  data dispose-dead-letters --function=system.daily-health-check --delete --through=2026-12-02T07:00:00.000Z --count=2
+  ```
+
+  `--through` is the `last_failed_at` of the newest row you read, so a dead
+  letter that arrives meanwhile is kept, and `--count` is how many you read: if
+  more rows than that stand under the time, nothing is deleted and you export
+  again. A replayed row and another function's are never touched. The export
+  withholds payload fields that could hold a credential or a one-time link (an
+  `email.send` row's `data` and `idempotencyKey`), so it cannot be replayed from.
+  From a checkout the same script is `pnpm db:dispose:dead-letters`. **Do not
+  stamp `replayed_at` by hand**: a row with it set always means the event was
+  actually published (`lib/jobs/dlq.ts`), and a stamp without a replay makes
+  that column lie.
 
 A fault that is still reproducing is not a disposal question at all — it is a
 bug to fix, and the dead letters it produced are disposed of after the fix.
