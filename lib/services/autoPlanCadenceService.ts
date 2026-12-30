@@ -326,11 +326,12 @@ export const autoPlanCadenceService = {
    *
    * ⚠️ THE OWNER IS THE JOB'S READ SCOPE, NEVER ITS AUTHOR. The plan a tick
    * writes is Motir's: it is created with no person (`createdById` null) and its
-   * generation is stamped `Motir`, so the owner's name appears on nothing they did
-   * not write. The Motir system account can enter this workspace too (MOTIR-9329),
-   * but it is a plain `member` of Motir's own workspace, where a project closed to
-   * members would refuse it — and there is nothing to gain, since the token's user
-   * is shown nowhere. A manager can read every project of their workspace.
+   * generation is stamped `Motir`. A bug its planner files is reported by the Motir
+   * system account (`aiWorkItemsService.filePlannerBug`). Only a deployment without
+   * that account shows the owner there, because a work item needs a reporter.
+   * The system account can enter this workspace too (MOTIR-9329), but it is a plain
+   * `member` of Motir's own workspace, where a project closed to members would
+   * refuse its reads. A manager can read every project of their workspace.
    */
   async runForProject(
     project: { id: string; workspaceId: string; aiAutoPlanThreshold: number },

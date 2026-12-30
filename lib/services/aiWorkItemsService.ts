@@ -1,4 +1,9 @@
-import { resolveServiceProjectByKey } from '@/lib/ai/serviceAuth';
+import {
+  motirSystemContext,
+  resolveServiceProjectByKey,
+  SystemPrincipalNotProvisionedError,
+} from '@/lib/ai/serviceAuth';
+import type { Plan } from '@/generated/prisma/client';
 import { bugDestinationService } from '@/lib/services/bugDestinationService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { isPlannerBugHomeMarker } from '@/lib/ai/plannerBugHome';
@@ -56,6 +61,26 @@ export interface FileServiceBugInput {
   /** The language the title and description are written in (Story MOTIR-7731 ·
    *  MOTIR-8097). Omitted, the organisation's content language is recorded. */
   language?: Locale;
+}
+
+/**
+ * Whose name a planner-filed bug goes on (MOTIR-13797). A plan a person started
+ * files as that person, the job token's user. A `cadence` plan was started by
+ * nobody: its token carries a stand-in manager only as the job's read scope, so
+ * the bug is Motir's. A deployment with no Motir system account (a self-hosted
+ * build) keeps the token's user, because a work item needs a reporter.
+ */
+async function plannerBugAuthor(
+  origin: Plan['origin'],
+  tokenCtx: ServiceContext,
+): Promise<ServiceContext> {
+  if (origin !== 'cadence') return tokenCtx;
+  try {
+    return await motirSystemContext(tokenCtx.workspaceId);
+  } catch (err) {
+    if (!(err instanceof SystemPrincipalNotProvisionedError)) throw err;
+    return tokenCtx;
+  }
 }
 
 export const aiWorkItemsService = {
@@ -180,8 +205,9 @@ export const aiWorkItemsService = {
   },
 
   /**
-   * File ONE `bug` into the JOB'S OWN project, as the job token's user (Story
-   * MOTIR-4053 · Subtask MOTIR-4076) — the planner's `log_bug` sink, and the
+   * File ONE `bug` into the JOB'S OWN project, as the job token's user — or as
+   * Motir when nobody started the plan ({@link plannerBugAuthor}) — (Story
+   * MOTIR-4053 · Subtask MOTIR-4076): the planner's `log_bug` sink, and the
    * FIRST non-proposal a planning run writes into a customer's tenant.
    * `motir-ai/docs/decisions/planner-files-tenant-bug.md` decides that it may,
    * and §3 fixes the bound this method enforces:
@@ -275,6 +301,8 @@ export const aiWorkItemsService = {
       model: model === '' ? null : model,
     };
 
+    const authorCtx = await plannerBugAuthor(plan.origin, ctx);
+
     return withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId, projectId },
       async (tx) => {
@@ -312,7 +340,7 @@ export const aiWorkItemsService = {
               planning: { source: 'native', harness: actor.harness, model: actor.model },
             },
           },
-          ctx,
+          authorCtx,
         );
 
         // The RECORD, in the SAME transaction as the count it will be counted
