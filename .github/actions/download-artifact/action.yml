@@ -1,0 +1,102 @@
+name: Download an artifact, bounded and retried
+description: >-
+  `actions/download-artifact@v7`, except that a download which has not finished in
+  time is ended and tried again, three times in all (MOTIR-13821).
+
+  `actions/download-artifact` gives up on a connection that goes quiet, but has no
+  limit on the whole download. On run 52728357370 one stopped without a word and
+  held its E2E job for 42 minutes, until the job was cancelled with no test run.
+
+  Unlike a cache restore (`../cache`), a download that never arrives is not a miss:
+  the caller needs the files, so the last failure fails the job. A step's own
+  `timeout-minutes` is not used because a step of a composite action cannot have
+  one.
+
+inputs:
+  name:
+    description: The artifact to download, from this workflow run.
+    required: true
+  path:
+    description: >-
+      The directory to download into. It must hold nothing else: it is REMOVED
+      before another attempt, so that no part of a cut-short download is kept.
+    required: true
+  timeout-seconds:
+    description: >-
+      How long one attempt may take. Of 100 healthy downloads of the 3.4 GB
+      `.next/` in December 2026 the median took 79 s and the slowest 303 s. Three
+      attempts at this limit still end well inside the 45 minutes of an E2E job.
+    required: false
+    default: '480'
+
+runs:
+  using: composite
+  steps:
+    - name: Bound the first attempt
+      uses: ./.github/actions/download-artifact/bound
+      with:
+        timeout-seconds: ${{ inputs.timeout-seconds }}
+    - name: Download the artifact
+      id: download-1
+      continue-on-error: true
+      uses: actions/download-artifact@v7
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+    - name: Settle the first attempt
+      id: settle-1
+      uses: ./.github/actions/download-artifact/settle
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        timeout-seconds: ${{ inputs.timeout-seconds }}
+        attempt: '1'
+        outcome: ${{ steps.download-1.outcome }}
+
+    - name: Bound the second attempt
+      if: steps.settle-1.outputs.downloaded != 'true'
+      uses: ./.github/actions/download-artifact/bound
+      with:
+        timeout-seconds: ${{ inputs.timeout-seconds }}
+    - name: Download the artifact again
+      id: download-2
+      if: steps.settle-1.outputs.downloaded != 'true'
+      continue-on-error: true
+      uses: actions/download-artifact@v7
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+    - name: Settle the second attempt
+      id: settle-2
+      if: steps.settle-1.outputs.downloaded != 'true'
+      uses: ./.github/actions/download-artifact/settle
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        timeout-seconds: ${{ inputs.timeout-seconds }}
+        attempt: '2'
+        outcome: ${{ steps.download-2.outcome }}
+
+    - name: Bound the last attempt
+      if: steps.settle-1.outputs.downloaded != 'true' && steps.settle-2.outputs.downloaded != 'true'
+      uses: ./.github/actions/download-artifact/bound
+      with:
+        timeout-seconds: ${{ inputs.timeout-seconds }}
+    - name: Download the artifact a last time
+      id: download-3
+      if: steps.settle-1.outputs.downloaded != 'true' && steps.settle-2.outputs.downloaded != 'true'
+      continue-on-error: true
+      uses: actions/download-artifact@v7
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+    - name: Settle the last attempt
+      if: steps.settle-1.outputs.downloaded != 'true' && steps.settle-2.outputs.downloaded != 'true'
+      uses: ./.github/actions/download-artifact/settle
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        timeout-seconds: ${{ inputs.timeout-seconds }}
+        attempt: '3'
+        last: 'true'
+        outcome: ${{ steps.download-3.outcome }}
