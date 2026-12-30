@@ -2090,6 +2090,7 @@
         "automation": "Automatisering"
       },
       "details": "Details",
+      "phase": "Fase",
       "members": "Leden en toegang",
       "publicPage": "Openbare pagina",
       "publicAddress": "Openbaar adres",
@@ -4000,6 +4001,40 @@
         "failed": "<b>De wijzigingsgeschiedenis kon niet worden geladen.</b> De instelling hierboven is ongewijzigd."
       }
     },
+    "phase": {
+      "title": "Fase",
+      "pageDescription": "Of dit project nog wordt gebouwd, of live is en volgens een planning uitbrengt.",
+      "card": {
+        "title": "Projectfase",
+        "subtitle": "De planner krijgt te horen voor welke fase hij plant, en de fase bepaalt welke releasehulpmiddelen dit project heeft."
+      },
+      "control": {
+        "label": "Projectfase"
+      },
+      "value": {
+        "developing": "In ontwikkeling",
+        "live": "Live"
+      },
+      "hint": {
+        "developing": "Opleveren gaat doorlopend: elke gemergede pull request is de volgende stand van het product, en er zijn geen releases, releasetrains of featureflags om te plannen.",
+        "live": "Het project brengt uit volgens een planning: releasetrains, releasedatums en featureflags zijn van toepassing, en de planner plant voor releases. Een project op live zetten maakt geen releasetrain aan en verandert niets aan hoe een pull request wordt gemerged."
+      },
+      "saving": "Opslaan…",
+      "changeFailed": "Kon de fase niet wijzigen. Er is niets gewijzigd.",
+      "loadFailed": "Deze instelling kon niet worden geladen.",
+      "retry": "Opnieuw proberen",
+      "readOnly": "Alleen-lezen",
+      "readOnlyNote": "Alleen een projectbeheerder kan de fase wijzigen.",
+      "readOnlyValue": {
+        "developing": "Dit project wordt gebouwd: elke gemergede pull request is de volgende stand ervan.",
+        "live": "Dit project is live en brengt uit volgens een planning."
+      },
+      "refused": {
+        "title": "Dit project blijft live",
+        "reason": "Dit project heeft een releasetrain, en een project kan alleen terug naar In ontwikkeling zolang het er geen heeft.",
+        "link": "Releasetrains openen"
+      }
+    },
     "hostedAgent": {
       "title": "Motir-agent",
       "pageDescription": "Welke modellen Motir AI en Motir-agentruns in dit project gebruiken. De knop Run kiest het model van een run vooraf op basis van de moeilijkheid van het werkitem; wie de run start, kan nog steeds een ander kiezen.",
@@ -4334,6 +4369,7 @@
       "title": "Alleen beheerders",
       "section": {
         "details": "Projectdetails, en de handelingen die ze wijzigen — de naam, de sleutel, de avatar, archiveren — worden beheerd door projectbeheerders. Vraag het een beheerder als hier iets moet veranderen.",
+        "phase": "Of dit project in ontwikkeling of live is, wordt getoond aan mensen die het project kunnen bekijken. Vraag het een projectbeheerder als je dit wilt zien.",
         "repositories": "Waar de code van dit project staat, en wie die overneemt, wordt beheerd door projectbeheerders. Vraag het een beheerder als een repository moet worden gekoppeld of verplaatst.",
         "members": "Wie er in dit project zit en wat ieder kan doen, wordt beheerd door projectbeheerders. Vraag het een beheerder als je iemand wilt laten toevoegen of een rol wilt laten wijzigen.",
         "public-page": "Wat dit project op zijn openbare pagina toont — de slogan, tags en README — wordt geschreven door projectbeheerders. Vraag het een beheerder als daar iets moet veranderen.",

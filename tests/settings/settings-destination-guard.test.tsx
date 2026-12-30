@@ -165,7 +165,8 @@ describe('the back action never lands on a second refusal', () => {
     // MOTIR-5394); MOTIR-5278's browse view is reverted.
     // MOTIR-5278 had made this role's first room `approvals`, ahead of Boards.
     const [first] = visibleSettingsNav(held);
-    expect(first?.id).toBe('board');
+    // MOTIR-13810: Phase opens on `project:browse` and is first in rail order.
+    expect(first?.id).toBe('phase');
     expect(first?.href).not.toBe(PROJECT_SETTINGS_ROOT);
   });
 
@@ -178,6 +179,7 @@ describe('the back action never lands on a second refusal', () => {
     // the Translation room's view key — so the case is an actor with no keys.
     expect(visibleSettingsNav(toSettingsNavPermissions([]))).toEqual([]);
     expect(visibleSettingsNav(BUILTIN_ROLE_PERMISSIONS.member).map((e) => e.id)).toEqual([
+      'phase',
       'translation',
     ]);
   });
@@ -236,11 +238,13 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
   // member holds, so a member stands in it read-only (design MOTIR-6991).
   // MOTIR-8830 — and bar Translation, whose view key is `project:browse`.
   // MOTIR-10037 — and bar Production, whose view key is `project:browse` too.
-  it('a MEMBER is refused everything but Environment, Production, Apps, Motir agent, Translation, Project type and App, each with its OWN copy key', () => {
+  it('a MEMBER is refused everything but Phase, Environment, Production, Apps, Motir agent, Translation, Project type and App, each with its OWN copy key', () => {
     // MOTIR-13168 — and bar Project type, whose view key is `project:browse` too.
     // MOTIR-13453 — and bar App, read-only on `project:browse`.
     // MOTIR-13361 — and bar Apps, read-only on `project:browse` as well.
     const admitted = new Set([
+      // MOTIR-13810 — Phase, on `project:browse`.
+      'phase',
       'environment',
       'production',
       'apps',
@@ -280,6 +284,19 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
     expect(
       resolveSettingsRefusal('translation', BUILTIN_ROLE_PERMISSIONS.viewer, 'regular'),
     ).toBeNull();
+    // And Phase's (MOTIR-13810), for a member and a viewer alike; no key at all is refused
+    // with the room's own words.
+    expect(resolveSettingsRefusal('phase', BUILTIN_ROLE_PERMISSIONS.member, 'regular')).toBeNull();
+    expect(resolveSettingsRefusal('phase', BUILTIN_ROLE_PERMISSIONS.viewer, 'regular')).toBeNull();
+    expect(
+      (
+        resolveSettingsRefusal(
+          'phase',
+          toSettingsNavPermissions([]),
+          'regular',
+        ) as SettingsPermissionRefusal
+      ).descriptionKey,
+    ).toBe('noAccess.section.phase');
     // Its refusal copy still exists, for the actor who lacks the view key.
     expect(
       (
@@ -300,8 +317,9 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
     // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
     // MOTIR-5394); MOTIR-5278's browse view is reverted.
     // MOTIR-5278 had sent this role back to Approvals.
-    expect(refusal.backHref).toBe('/settings/project/board');
-    expect(resolveSettingsRefusal('board', held, 'regular')).toBeNull();
+    // MOTIR-13810: Phase comes before Boards, and this role can open it.
+    expect(refusal.backHref).toBe('/settings/project/phase');
+    expect(resolveSettingsRefusal('phase', held, 'regular')).toBeNull();
   });
 
   // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
@@ -318,15 +336,15 @@ describe('the refusal DECISION, over every destination × role (MOTIR-2469)', ()
     expect(refusal.backLabelKey).toBeNull();
   });
 
-  // MOTIR-8830 — a member DOES hold something in the area now (Translation), so
+  // MOTIR-8830 — a member DOES hold something in the area now (Phase first, MOTIR-13810), so
   // the back action stays inside it, on a page that member can open.
-  it('a MEMBER refused a destination is sent back to Translation, not out of the area', () => {
+  it('a MEMBER refused a destination is sent back to Phase, not out of the area', () => {
     const refusal = resolveSettingsRefusal(
       'members',
       BUILTIN_ROLE_PERMISSIONS.member,
       'regular',
     ) as SettingsPermissionRefusal;
-    expect(refusal.backHref).toBe('/settings/project/translation');
+    expect(refusal.backHref).toBe('/settings/project/phase');
     expect(refusal.backLabelKey).not.toBeNull();
   });
 

@@ -218,11 +218,11 @@ test.describe('settings-area — the project-settings area journey', () => {
 
     await signIn(page, member.email, PWD);
 
-    // The bottom-nav door opens on the one room a reader may see, Translation
-    // (MOTIR-7738 · MOTIR-8830) — never on the administrative area.
+    // The bottom-nav door opens on the first room a reader may see, Phase
+    // (MOTIR-13810) — never on the administrative area.
     await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute(
       'href',
-      '/settings/project/translation',
+      '/settings/project/phase',
     );
     // …and it is not merely unmentioned: typing the URL meets the refusal.
     await page.goto('/settings/project');

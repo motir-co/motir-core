@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import { getActiveProject } from '@/lib/projects';
 import { projectsService } from '@/lib/services/projectsService';
+import { projectPhaseService } from '@/lib/services/projectPhaseService';
 import {
   AliasNotFoundError,
   IdentifierReservedError,
@@ -15,10 +16,11 @@ import {
   NotProjectAdminError,
   ProjectNotFoundError,
   ProjectOverviewTooLongError,
+  ProjectPhaseLockedError,
   ProjectTaglineTooLongError,
   ProjectTagsInvalidError,
 } from '@/lib/projects/errors';
-import type { ProjectDTO } from '@/lib/dto/projects';
+import { PROJECT_PHASE_VALUES, type ProjectDTO, type ProjectPhase } from '@/lib/dto/projects';
 import { AUTHED_LANDING_PATH } from '@/lib/navigation/landing';
 
 // Server Actions for the editable project Details page (Story 6.8 · Subtask
@@ -209,6 +211,35 @@ export async function releaseProjectKeyAction(alias: string): Promise<ReleaseAli
     return { ok: true, project };
   } catch (err) {
     if (err instanceof AliasNotFoundError) return { ok: false, code: 'ALIAS_NOT_FOUND' };
+    if (err instanceof NotProjectAdminError) return { ok: false, code: 'NOT_ADMIN' };
+    if (err instanceof ProjectNotFoundError) return { ok: false, code: 'UNKNOWN' };
+    throw err;
+  }
+}
+
+// ── setPhase (the Phase room's control — MOTIR-13808) ────────────────────────
+
+export type SetProjectPhaseResult =
+  | { ok: true; phase: ProjectPhase }
+  | { ok: false; code: 'PHASE_LOCKED' | 'NOT_ADMIN' | 'INVALID_PHASE' | 'UNKNOWN' };
+
+/**
+ * Move the project between Developing and Live. `phase` crosses the wire from a
+ * client, so its declared type is not evidence: a value outside the two phases is
+ * refused here, before any service call.
+ */
+export async function setProjectPhaseAction(phase: ProjectPhase): Promise<SetProjectPhaseResult> {
+  const { userId, workspaceId, key } = await requireProjectContext();
+  if (!PROJECT_PHASE_VALUES.includes(phase)) return { ok: false, code: 'INVALID_PHASE' };
+  try {
+    const stored = await projectPhaseService.setProjectPhase({
+      key,
+      ctx: { userId, workspaceId },
+      phase,
+    });
+    return { ok: true, phase: stored };
+  } catch (err) {
+    if (err instanceof ProjectPhaseLockedError) return { ok: false, code: 'PHASE_LOCKED' };
     if (err instanceof NotProjectAdminError) return { ok: false, code: 'NOT_ADMIN' };
     if (err instanceof ProjectNotFoundError) return { ok: false, code: 'UNKNOWN' };
     throw err;

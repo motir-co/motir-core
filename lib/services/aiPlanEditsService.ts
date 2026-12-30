@@ -13,6 +13,7 @@ import {
 } from '@/lib/ai/planningCadence';
 import { PLAN_SESSION_ID_CONTEXT_FIELD, allocatePlanSessionId } from '@/lib/ai/planSessionContext';
 import { ONBOARDING_CONTEXT_FIELD, onboardingContextFor } from '@/lib/ai/onboardingContext';
+import { PROJECT_PHASE_CONTEXT_FIELD, projectPhaseContextFor } from '@/lib/ai/projectPhaseContext';
 import { resolveProjectRepoContext } from '@/lib/ai/projectRepoContext';
 import {
   resolveStarterLibraryContext,
@@ -300,6 +301,7 @@ async function buildPlanningJobContext(
       [PLANNING_CADENCE_CONTEXT_FIELD]: planningCadence,
       // Is this the project's FIRST plan (MOTIR-4736)?
       [ONBOARDING_CONTEXT_FIELD]: onboardingContextFor(ctx.project),
+      [PROJECT_PHASE_CONTEXT_FIELD]: projectPhaseContextFor(ctx.project),
       ...(code ? { code } : {}),
       ...(repositories ? { repositories } : {}),
       [STARTER_LIBRARY_CONTEXT_FIELD]: starterLibrary,

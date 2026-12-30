@@ -95,6 +95,12 @@ export interface ProjectDTO {
    */
   kind: ProjectKind;
   /**
+   * The project's PHASE (Story MOTIR-7137 · MOTIR-13807) — `developing` until a person
+   * marks the project launched, then `live`. Rides the BASE DTO (a single project-row
+   * column, like `kind`) so every project read carries it with no second round trip.
+   */
+  phase: ProjectPhase;
+  /**
    * ISO timestamp the project was created — the Details surface's "Created" row
    * (Story 6.5.3). OPTIONAL and loaded ONLY on the details-surface read path
    * (alongside `previousKeys`), so the hot reads (switcher list, active-project
@@ -126,6 +132,12 @@ export type ProjectKind = 'regular' | 'build_directly';
 
 /** Every project kind, in the order a surface lists them. */
 export const PROJECT_KIND_VALUES: readonly ProjectKind[] = ['regular', 'build_directly'];
+
+/** The two project phases (Story MOTIR-7137), as they cross the DTO boundary. */
+export type ProjectPhase = 'developing' | 'live';
+
+/** Every project phase, in the order a surface lists them. */
+export const PROJECT_PHASE_VALUES: readonly ProjectPhase[] = ['developing', 'live'];
 
 /** The two merge modes (`approval-gates.md` §7), as they cross the DTO boundary. */
 export type PrMergeModeValue = 'auto' | 'manual';

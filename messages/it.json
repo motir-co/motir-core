@@ -2090,6 +2090,7 @@
         "automation": "Automazione"
       },
       "details": "Dettagli",
+      "phase": "Fase",
       "members": "Membri e accesso",
       "publicPage": "Pagina pubblica",
       "publicAddress": "Indirizzo pubblico",
@@ -4000,6 +4001,40 @@
         "failed": "<b>Impossibile caricare la cronologia delle modifiche.</b> L’impostazione qui sopra è invariata."
       }
     },
+    "phase": {
+      "title": "Fase",
+      "pageDescription": "Se questo progetto è ancora in costruzione, oppure è in produzione e rilascia secondo un calendario.",
+      "card": {
+        "title": "Fase del progetto",
+        "subtitle": "Il pianificatore sa per quale fase sta pianificando, e la fase decide quali strumenti di rilascio ha questo progetto."
+      },
+      "control": {
+        "label": "Fase del progetto"
+      },
+      "value": {
+        "developing": "In sviluppo",
+        "live": "In produzione"
+      },
+      "hint": {
+        "developing": "Il rilascio è continuo: il merge di ogni pull request è lo stato successivo del prodotto, e non ci sono rilasci, treni di rilascio o feature flag da pianificare.",
+        "live": "Il progetto rilascia secondo un calendario: si applicano treni di rilascio, date di rilascio e feature flag, e il pianificatore pianifica per i rilasci. Segnare un progetto come in produzione non crea alcun treno e non cambia in alcun modo come avviene il merge di una pull request."
+      },
+      "saving": "Salvataggio…",
+      "changeFailed": "Impossibile cambiare la fase. Non è stato modificato nulla.",
+      "loadFailed": "Impossibile caricare questa impostazione.",
+      "retry": "Riprova",
+      "readOnly": "Sola lettura",
+      "readOnlyNote": "Solo un amministratore del progetto può cambiare la fase.",
+      "readOnlyValue": {
+        "developing": "Questo progetto è in costruzione: il merge di ogni pull request è il suo stato successivo.",
+        "live": "Questo progetto è in produzione e rilascia secondo un calendario."
+      },
+      "refused": {
+        "title": "Questo progetto resta in produzione",
+        "reason": "Questo progetto ha un treno di rilascio, e un progetto può tornare in sviluppo solo finché non ne ha nessuno.",
+        "link": "Apri i treni di rilascio"
+      }
+    },
     "hostedAgent": {
       "title": "Agente Motir",
       "pageDescription": "Quali modelli usano Motir AI e le esecuzioni dell’agente Motir in questo progetto. Il pulsante Esegui preseleziona il modello di un’esecuzione in base alla difficoltà dell’elemento di lavoro; chi avvia l’esecuzione può sceglierne un altro.",
@@ -4334,6 +4369,7 @@
       "title": "Solo amministratori",
       "section": {
         "details": "I dettagli del progetto e le azioni che li modificano (nome, chiave, avatar, archiviazione) sono gestiti dagli amministratori del progetto. Chiedi a un amministratore se qualcosa qui deve cambiare.",
+        "phase": "Se questo progetto è in sviluppo o in produzione è mostrato alle persone che possono consultare il progetto. Chiedi a un amministratore del progetto se hai bisogno di vederlo.",
         "repositories": "Dove si trova il codice di questo progetto, e chi lo prende in carico, è gestito dagli amministratori del progetto. Chiedi a un amministratore se un repository va collegato o spostato.",
         "members": "Chi fa parte di questo progetto e cosa può fare ciascuno è gestito dagli amministratori del progetto. Chiedi a un amministratore se devi aggiungere qualcuno o cambiare un ruolo.",
         "public-page": "Ciò che questo progetto mostra sulla sua pagina pubblica (slogan, tag e README) è scritto dagli amministratori del progetto. Chiedi a un amministratore se qualcosa lì deve cambiare.",

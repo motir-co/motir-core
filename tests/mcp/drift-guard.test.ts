@@ -53,6 +53,7 @@ const projectDto = {
   prMergeMode: 'manual' as const,
   autoTranslateWorkContent: false,
   kind: 'regular' as const,
+  phase: 'developing' as const,
 };
 
 describe('the guard BITES — a one-sided field fails, in both directions', () => {

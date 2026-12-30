@@ -12,6 +12,7 @@ import {
   KeyRound,
   Languages,
   Link2,
+  Milestone,
   Rocket,
   ShieldCheck,
   SlidersHorizontal,
@@ -375,6 +376,27 @@ export const PROJECT_SETTINGS_NAV: SettingsNavEntry[] = [
     // 2026-08-08 amendment supersedes.
     permission: 'project:administer',
     exact: true,
+  },
+  {
+    id: 'phase',
+    group: 'general',
+    href: '/settings/project/phase',
+    icon: Milestone,
+    labelKey: 'nav.phase',
+    // Story MOTIR-7137 · MOTIR-13810, drawn by MOTIR-13806
+    // (`design/settings/project-phase.mock.html` · `design/settings/design-notes.md`
+    // § Phase room). Whether the project is Developing or Live. DIRECTLY UNDER
+    // Details: it is a fact about the project itself, like its name and key.
+    //
+    // VERIFIED (write key): `projectPhaseService.setProjectPhase` asserts
+    // `project:administer` through `assertCanManage`. It gates the control; the page
+    // reads it through `settingsEntryKeys('phase')`.
+    permission: 'project:administer',
+    // A member who cannot change the phase must still see it, so the door opens on
+    // browse. VERIFIED: `projectPhaseService.getProjectPhase` asserts
+    // `project:browse`. In rail order this is the first room a member or a viewer may
+    // open, so the area door lands here for them.
+    viewPermission: 'project:browse',
   },
   {
     id: 'repositories',
