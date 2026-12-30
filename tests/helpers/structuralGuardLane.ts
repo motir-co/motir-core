@@ -536,6 +536,11 @@ export const DATABASE_BOUND_GUARDS: Readonly<Record<string, string>> = {
     'writes a moved row through the app client and reads it through a second ' +
     'client of the same database. The walk and the write are one gate over one ' +
     'list of moved rows, so they stay in one file.',
+  'tests/integration/ai/planningSubmitCarriesProjectPhase.test.ts':
+    'imports @/lib/db, ../../helpers/adminDb and ../../fixtures — it drives every ' +
+    'planning submit against real Postgres with the phase set, and asserts the value ' +
+    'that reached the wire (MOTIR-13811). Its call-site walk over lib/ is DB-free and ' +
+    'rides along, for the reason its consent sibling above gives.',
   'tests/integration/ai/planningSubmitCarriesOnboardingFlag.test.ts':
     'imports @/lib/db, ../../helpers/adminDb and ../../fixtures — it drives the ' +
     'migrate wizard through migrateOnboardingService against real Postgres (a ' +

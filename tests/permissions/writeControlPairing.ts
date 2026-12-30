@@ -272,6 +272,7 @@ export const SERVER_ACTION_GATES: Record<string, ActionGate> = {
   // ── project settings ───────────────────────────────────────────────────────
   'settings/project/actions.ts#changeProjectKeyAction': { kind: 'key', key: 'project:administer' },
   'settings/project/actions.ts#releaseProjectKeyAction': { kind: 'key', key: 'project:administer' },
+  'settings/project/actions.ts#setProjectPhaseAction': { kind: 'key', key: 'project:administer' },
   'settings/project/actions.ts#updateProjectDetailsAction': {
     kind: 'key',
     key: 'project:administer',
