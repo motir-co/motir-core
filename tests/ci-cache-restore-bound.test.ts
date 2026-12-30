@@ -246,6 +246,11 @@ describe.runIf(process.platform === 'linux')('the bounded action, run', () => {
     const status = `/proc/${pid}/status`;
     return existsSync(status) && !/^State:\s+Z/m.test(readFileSync(status, 'utf8'));
   };
+  /** `kill` returns before the process is gone, so wait for it, within a bound. */
+  const expectGone = (pid: string) =>
+    expect
+      .poll(() => alive(pid), { timeout: 5_000, message: `process ${pid} still running` })
+      .toBe(false);
   const watchdog = (): string => readFileSync(at('temp/bounded-cache/pid'), 'utf8').trim();
 
   beforeEach(() => {
@@ -270,9 +275,9 @@ describe.runIf(process.platform === 'linux')('the bounded action, run', () => {
       expect(outcome).toBe('failure');
       expect(output).toBe('cache-hit=\n');
       expect(log).toContain('::warning::the cache restore of the-key had not finished after 1s');
-      expect(alive(readFileSync(at('child.pid'), 'utf8'))).toBe(false);
+      await expectGone(readFileSync(at('child.pid'), 'utf8'));
       expect(existsSync(at('node_modules'))).toBe(false);
-      expect(alive(watchdog())).toBe(false);
+      await expectGone(watchdog());
     },
     30_000,
   );
@@ -289,7 +294,7 @@ describe.runIf(process.platform === 'linux')('the bounded action, run', () => {
     expect(log).toBe('');
     expect(statSync(at('node_modules/half')).isDirectory()).toBe(true);
     expect(readFileSync(at('state'), 'utf8')).toBe('CACHE_KEY=the-key\n');
-    expect(alive(watchdog())).toBe(false);
+    await expectGone(watchdog());
   }, 30_000);
 
   it('keeps a link that belongs to a tree already in place, and expands ~', async () => {
