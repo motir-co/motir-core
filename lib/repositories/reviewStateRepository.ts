@@ -196,6 +196,11 @@ export const reviewStateRepository = {
    * entry after one that submitted a verdict — so a later run under a new request id is
    * what the answer follows.
    *
+   * ⚠️ A RUNNING review answers `in_flight` whatever gate or version its key names
+   * (MOTIR-13771): a review goes on after a push, and it is the item's one review either way.
+   * Only an ENDED run is matched on the version, because one that ended on earlier commits
+   * says nothing about these.
+   *
    * TWO QUERIES for the whole page, whatever its size: the runs, then the verdict events of
    * the ended latest runs. `workspaceId` is in the `where` as well as the RLS binding.
    */
@@ -210,11 +215,15 @@ export const reviewStateRepository = {
       workItemId: item.workItemId,
       prefix: reviewItemRunKeyPrefix(item.workItemId, item.subjectVersion),
     }));
+    const ofItems = { workItemId: { in: items.map((item) => item.workItemId) } };
     const runs = await tx.dispatchRun.findMany({
       where: {
         workspaceId,
         command: 'review',
-        OR: prefixes.map(({ prefix }) => ({ idempotencyKey: { startsWith: prefix } })),
+        OR: [
+          ...prefixes.map(({ prefix }) => ({ idempotencyKey: { startsWith: prefix } })),
+          { status: 'running', cards: { some: ofItems } },
+        ],
       },
       select: {
         id: true,
@@ -225,12 +234,16 @@ export const reviewStateRepository = {
         createdById: true,
         agent: true,
         agentInstance: { select: { name: true } },
+        cards: { where: ofItems, select: { workItemId: true } },
       },
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
     });
     const latest = new Map<string, (typeof runs)[number]>();
     for (const { workItemId, prefix } of prefixes) {
-      const run = runs.find((r) => r.idempotencyKey?.startsWith(prefix));
+      const run =
+        runs.find(
+          (r) => r.status === 'running' && r.cards.some((card) => card.workItemId === workItemId),
+        ) ?? runs.find((r) => r.idempotencyKey?.startsWith(prefix));
       if (run) latest.set(workItemId, run);
     }
     const ended = [...latest.values()].filter((run) => run.status !== 'running').map((r) => r.id);
