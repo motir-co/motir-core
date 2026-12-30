@@ -18,7 +18,7 @@
 // derivation deliberately: two opinions about one commit is what MOTIR-2946
 // removed.
 
-import { liveCheckRows, type SuiteScopedCheckRow } from './checkSuites';
+import { heldCancelledRuns, liveCheckRows, type SuiteScopedCheckRow } from './checkSuites';
 
 /**
  * The three CI verdicts, as a tuple (MOTIR-5470).
@@ -44,6 +44,11 @@ export interface PrCheckRunSlice extends SuiteScopedCheckRow {
  * → 'running'; else any `success` → 'passing'. No rows at all — or none of
  * the three known conclusions — → null (absence of CI is NOT a state; the
  * surface renders no CI pill).
+ *
+ * A run cancelled before its first check that nothing replaced (MOTIR-13770) is
+ * neither a failure nor a pass. It reads 'running', the value every reader already
+ * takes as "CI has not decided": it withholds the promotion and the approve gate,
+ * and starts no repair and no auto-fix. The feedback comment says what it waits for.
  */
 export function derivePrCiState(checkRuns: PrCheckRunSlice[]): PrCiState {
   return foldHeadCheckRows(liveRowsAtLatestSha(checkRuns));
@@ -57,7 +62,9 @@ export function derivePrCiState(checkRuns: PrCheckRunSlice[]): PrCiState {
  */
 export function foldHeadCheckRows(atHead: readonly PrCheckRunSlice[]): PrCiState {
   if (atHead.length === 0) return null;
-  if (atHead.some((r) => r.conclusion === 'failure')) return 'failing';
+  const held = new Set(heldCancelledRuns(atHead));
+  if (atHead.some((r) => r.conclusion === 'failure' && !held.has(r))) return 'failing';
+  if (held.size > 0) return 'running';
   if (atHead.some((r) => r.conclusion === 'pending')) return 'running';
   if (atHead.some((r) => r.conclusion === 'success')) return 'passing';
   return null;

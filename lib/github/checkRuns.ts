@@ -2,7 +2,11 @@ import { githubFetch } from '@/lib/github/githubFetch';
 import { mintInstallationToken } from './appAuth';
 import { githubAppRoleForRepo } from '@/lib/github/appRoleForRepo';
 import { motirOwnedOrgLogins } from '@/lib/ciMetering/ownedOrgs';
-import { mapGithubCiConclusion } from '@/lib/git/providers/github';
+import {
+  ACTIONS_APP_SLUG,
+  isCancelledActionsSuite,
+  mapGithubCiConclusion,
+} from '@/lib/git/providers/github';
 import type { CiConclusion } from '@/lib/git/types';
 
 // Writing a CHECK RUN — the leaf primitive Motir did not have (MOTIR-3675).
@@ -332,6 +336,21 @@ export interface ReportedCheckRun {
   /** A suite's OWN roll-up row rather than a check (MOTIR-6274) — set only by
    *  `readCommitActionsSuites`, never by the check-run read. Omitted = a check. */
   suiteAggregate?: boolean;
+  /** That roll-up's workflow run was cancelled (MOTIR-13770). */
+  suiteCancelled?: boolean;
+  /** The workflow the run belongs to — on a roll-up only, and only when
+   *  `readReportedCheckSet` had a reason to ask (`readCommitWorkflowRuns`). */
+  workflow?: CommitWorkflowRun;
+}
+
+/** One workflow run at a commit, by the check suite it reports under (MOTIR-13770). */
+export interface CommitWorkflowRun {
+  checkSuiteId: string;
+  workflowId: string;
+  /** The workflow's name, as the run carries it; null when the payload has none. */
+  workflowName: string | null;
+  /** The run's own page. */
+  workflowRunUrl: string | null;
 }
 
 function completedAtOf(raw: unknown): Date | null {
@@ -472,10 +491,8 @@ export async function readCommitCheckRuns(
 // read is refused on exactly the repositories this defect was seen on — and a
 // refusal here degrades to "no answer", which would have made the fix inert
 // while every test that stubs the read stayed green. `checks: read` covers
-// `/commits/{sha}/check-suites`.
-
-/** The App slug GitHub Actions reports its check suites under. */
-export const ACTIONS_APP_SLUG = 'github-actions';
+// `/commits/{sha}/check-suites`. (`readCommitWorkflowRuns` below DOES use it, for the
+// one question nothing else answers, and its refusal is an expected answer there.)
 
 /** Every GitHub Actions check suite GitHub holds for one commit, as suite
  *  roll-up rows — or `null` when the set could not be established (the same
@@ -552,7 +569,67 @@ export async function readCommitActionsSuites(
       // failures under it (MOTIR-11827); without one the green orders nothing.
       completedAt: status === 'completed' ? completedAtOf(suite['updated_at']) : null,
       suiteAggregate: true,
+      ...(isCancelledActionsSuite(slug, status, conclusion) ? { suiteCancelled: true } : {}),
     });
   }
   return rows;
+}
+
+// ── WHICH WORKFLOW A RUN BELONGS TO (MOTIR-13770) ───────────────────────────
+//
+// A run cancelled before its first job leaves a suite with no check run, and neither
+// that suite nor its `check_suite` delivery says which workflow it was. The Actions
+// runs of the commit do: each names its suite and its workflow.
+//
+// ⚠️ THIS READ CAN BE REFUSED, AND THAT IS AN ORDINARY ANSWER. It needs `actions: read`
+// on a private repository, which the user-facing App does not hold
+// (`docs/decisions/unlinked-pull-request-check.md`); a public repository and one Motir
+// hosts answer it. `null` then means "the workflow is unknown", and the cancelled run
+// holds the verdict with a reason on the card (`heldCancelledRuns`) rather than being
+// guessed about. It is asked ONLY at a commit that holds such a run.
+
+/** Every workflow run GitHub holds for one commit, or `null` when the set could not be
+ *  established. More than one page is no answer, like the suite read: a missing run
+ *  could be the very replacement the caller is looking for. */
+export async function readCommitWorkflowRuns(
+  installationId: string,
+  owner: string,
+  name: string,
+  headSha: string,
+): Promise<CommitWorkflowRun[] | null> {
+  const base = repoUrl(owner, name);
+  if (base === null || !COMMIT_SHA.test(headSha)) return null;
+
+  let body: GithubJson | null;
+  try {
+    const role = githubAppRoleForRepo({ owner }, await motirOwnedOrgLogins());
+    const { token } = await mintInstallationToken(installationId, role);
+    const res = await githubFetch(
+      'checkRuns.read',
+      `${base}/actions/runs?head_sha=${headSha}&exclude_pull_requests=true&per_page=${PER_PAGE}`,
+      { headers: headers(token) },
+    );
+    if (!res.ok) return null;
+    body = (await res.json()) as GithubJson | null;
+  } catch {
+    return null;
+  }
+
+  const totalCount = body?.['total_count'];
+  if (typeof totalCount !== 'number' || totalCount > PER_PAGE) return null;
+  const runs = Array.isArray(body?.['workflow_runs']) ? (body['workflow_runs'] as unknown[]) : [];
+  return runs.flatMap((raw) => {
+    const run = (raw ?? {}) as GithubJson;
+    const suiteId = run['check_suite_id'];
+    const workflowId = run['workflow_id'];
+    if (typeof suiteId !== 'number' || typeof workflowId !== 'number') return [];
+    return [
+      {
+        checkSuiteId: String(suiteId),
+        workflowId: String(workflowId),
+        workflowName: typeof run['name'] === 'string' && run['name'] !== '' ? run['name'] : null,
+        workflowRunUrl: typeof run['html_url'] === 'string' ? run['html_url'] : null,
+      },
+    ];
+  });
 }
