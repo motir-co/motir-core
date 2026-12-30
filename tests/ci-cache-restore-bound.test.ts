@@ -93,6 +93,10 @@ describe('every cache restore goes through the bounded action', () => {
     expect(unbounded(others), 'use ./.github/actions/cache instead').toEqual([]);
   });
 
+  it('no workflow restores a cache directly', () => {
+    expect(unbounded(yamlFiles('workflows')), 'use ./.github/actions/cache instead').toEqual([]);
+  });
+
   it('gives up within a few minutes, and never fails the job over a cache', () => {
     const limit = Number(action.inputs['timeout-seconds']?.default);
     expect(limit).toBeGreaterThanOrEqual(60);
