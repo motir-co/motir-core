@@ -14,6 +14,7 @@ import { userRepository } from '@/lib/repositories/userRepository';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { commentsService } from '@/lib/services/commentsService';
 import { monitorCredentialService } from '@/lib/services/monitorCredentialService';
+import { monitorWriterService } from '@/lib/services/monitorWriterService';
 import { workflowsService } from '@/lib/services/workflowsService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { AssigneeNotInWorkspaceError } from '@/lib/workItems/errors';
@@ -82,6 +83,7 @@ export type MonitorAssigneeOutcome =
   | 'team_assignee'
   | 'no_matching_member'
   | 'not_assignable'
+  /** Motir, or the binder standing in for it, is missing or refused. */
   | 'binder_unavailable';
 
 /** The connection an assignee decision runs for — the columns it reads. */
@@ -98,8 +100,8 @@ export function assigneeKey(assignee: NormalizedMonitorAssignee | null): string 
   return assignee ? `${assignee.kind}:${assignee.externalId}` : null;
 }
 
-/** Is this refusal the update path telling us the BINDER cannot write here? */
-function isBinderRefusal(
+/** Is this refusal the update path telling us the WRITER cannot write here? */
+function isWriterRefusal(
   err: unknown,
 ): err is PermissionDeniedError | ProjectAccessDeniedError | ProjectNotFoundError {
   return (
@@ -231,7 +233,7 @@ export const monitorSyncService = {
    * | `resolveOnDone` off                         | nothing — `resolve_state` stays as it was |
    * | claim lost (held, resolved or gone)         | nothing                                   |
    * | provider accepted                           | `resolved` + time; connection failure cleared |
-   * | provider no longer has it (`MonitorIssueGoneError`) | `gone`, and ONE comment on the bug as the binder |
+   * | provider no longer has it (`MonitorIssueGoneError`) | `gone`, and ONE comment on the bug as Motir |
    * | provider refused (`MonitorProviderCallError`) | `failed` + reason; connection failure + bug key |
    *
    * Anything else THROWS, leaving the claim `pending` — the job's retry and
@@ -303,17 +305,18 @@ export const monitorSyncService = {
    * | provider says                                  | action     | recorded                          |
    * |------------------------------------------------|------------|-----------------------------------|
    * | same as last synced                            | nothing    | —                                 |
-   * | a user whose email is a workspace member        | assign, as the binder | the key, note `null`   |
+   * | a user whose email is a workspace member        | assign, as Motir | the key, note `null`   |
    * | a user with no matching member                 | no write   | the key, `no_matching_member`     |
    * | a team                                         | no write   | the key, `team_assignee`          |
    * | unassigned after a previous assignee            | no write   | `null`, note `null`               |
    *
    * A bug in a done-category status, or a deleted one, is never assigned (and
-   * nothing is recorded, so a reopened bug still takes the assignment). A binder
-   * who is missing or refused records a NAMED failure on the connection and
-   * assigns nothing; no other identity is substituted. The assignment goes
-   * through `workItemsService.updateWorkItem` as the binder, so every guard,
-   * event and notification of an ordinary assignment runs unchanged.
+   * nothing is recorded, so a reopened bug still takes the assignment). The
+   * assignment goes through `workItemsService.updateWorkItem` as Motir
+   * (MOTIR-13816), or as the connection's binder on a deployment without the Motir
+   * account, so every guard, event and notification of an ordinary assignment runs
+   * unchanged. A writer who is missing or refused records a NAMED failure on the
+   * connection and assigns nothing; no other identity is substituted.
    */
   async applyAssignee(
     connection: MonitorAssigneeConnection,
@@ -357,8 +360,8 @@ export const monitorSyncService = {
         return 'no_matching_member';
       }
 
-      const binderId = connection.boundByUserId;
-      if (!binderId) {
+      const writer = await monitorWriterService.resolveWriter(connection);
+      if (!writer) {
         await recordSyncFailureIn(
           tx,
           connection.id,
@@ -375,21 +378,19 @@ export const monitorSyncService = {
       // `updateWorkItem` owns its own transaction on disjoint rows, and a second
       // decision about this link waits here, then reads the key recorded below.
       try {
-        await workItemsService.updateWorkItem(
-          bug.id,
-          { assigneeId: user.id },
-          { userId: binderId, workspaceId: connection.workspaceId },
-        );
+        await workItemsService.updateWorkItem(bug.id, { assigneeId: user.id }, writer.ctx);
       } catch (err) {
         if (err instanceof AssigneeNotInWorkspaceError) {
           await record('no_matching_member');
           return 'no_matching_member';
         }
-        if (isBinderRefusal(err)) {
+        if (isWriterRefusal(err)) {
+          const who =
+            writer.as === 'motir' ? 'The Motir account' : 'The person who bound this connection';
           await recordSyncFailureIn(
             tx,
             connection.id,
-            `The person who bound this connection could not assign ${bug.identifier}: ${err.message}`,
+            `${who} could not assign ${bug.identifier}: ${err.message}`,
             bug.identifier,
           );
           return 'binder_unavailable';
@@ -520,8 +521,8 @@ function tally(summary: MonitorResolveSummary, outcome: MonitorResolveOutcome): 
 }
 
 /**
- * "The issue is gone" is said ONCE, on the bug, as the connection's BINDER — the
- * identity ingestion files as (MOTIR-4929). A missing binder, or a comment the
+ * "The issue is gone" is said ONCE, on the bug, as Motir (MOTIR-13816) — or as the
+ * connection's BINDER where there is no Motir account. No writer, or a comment the
  * create path refuses, leaves the link `gone` and records a NAMED failure on the
  * connection instead. It never substitutes another identity.
  */
@@ -530,8 +531,8 @@ async function sayGoneOnTheCard(
   bug: LinkedBug,
   connection: { id: string; workspaceId: string; boundByUserId: string | null },
 ): Promise<void> {
-  const binderId = connection.boundByUserId;
-  if (!binderId) {
+  const writer = await monitorWriterService.resolveWriter(connection);
+  if (!writer) {
     await recordConnectionFailure(
       connection,
       `The monitor issue for ${bug.identifier} no longer exists, and this connection has no binder to say so on the bug. Bind the monitored project again.`,
@@ -540,11 +541,7 @@ async function sayGoneOnTheCard(
     return;
   }
   try {
-    await commentsService.addComment(
-      bug.id,
-      { bodyMd: monitorIssueGoneComment(link) },
-      { userId: binderId, workspaceId: bug.workspaceId },
-    );
+    await commentsService.addComment(bug.id, { bodyMd: monitorIssueGoneComment(link) }, writer.ctx);
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     await recordConnectionFailure(

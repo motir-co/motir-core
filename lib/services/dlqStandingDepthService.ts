@@ -37,11 +37,12 @@ import { withSystemContext } from '@/lib/workspaces/context';
 // assert a disposal nobody made.
 //
 // ── Who files, and where ────────────────────────────────────────────────────
-// `job_run_dlq` is deployment-wide and has no binder, so it cannot file the way
-// the monitor path does (as the connection's binder). It files as the Motir
-// SYSTEM PRINCIPAL through `aiWorkItemsService.fileBug`, into the META project's
-// own bug destination (`metaProjectKey()`, no parent ⇒ the project's product
-// bug destination). A deployment with no system principal — a self-hosted
+// `job_run_dlq` is deployment-wide and belongs to no workspace, so it cannot file
+// the way the monitor path does (as Motir, into the monitored project's own
+// workspace). It files as the Motir SYSTEM PRINCIPAL through
+// `aiWorkItemsService.fileBug`, into the META project's own bug destination
+// (`metaProjectKey()`, no parent ⇒ the project's product bug destination). A
+// deployment with no system principal — a self-hosted
 // build, which has no meta tenant — has nowhere to file, and the sweep says so
 // in its result rather than failing every day (the `aiBugTelemetryService`
 // precedent for a Motir-operated capability). The principal is resolved only

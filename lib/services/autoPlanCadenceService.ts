@@ -322,9 +322,15 @@ export const autoPlanCadenceService = {
    * no session. The owner is the only durable owner identity in the schema
    * (`Project` has no `ownerId`) and holds access to every project in the
    * workspace, so the job's read can never be narrower than the plan it reasons
-   * over. NOT the system principal: `lib/ai/systemPrincipal.ts` is a member of
-   * the META workspace only (provisioned for the self-learning loop's bug
-   * filing) and is not a member of a customer workspace at all.
+   * over.
+   *
+   * ⚠️ THE OWNER IS THE JOB'S READ SCOPE, NEVER ITS AUTHOR. The plan a tick
+   * writes is Motir's: it is created with no person (`createdById` null) and its
+   * generation is stamped `Motir`, so the owner's name appears on nothing they did
+   * not write. The Motir system account can enter this workspace too (MOTIR-9329),
+   * but it is a plain `member` of Motir's own workspace, where a project closed to
+   * members would refuse it — and there is nothing to gain, since the token's user
+   * is shown nowhere. A manager can read every project of their workspace.
    */
   async runForProject(
     project: { id: string; workspaceId: string; aiAutoPlanThreshold: number },

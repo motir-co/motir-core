@@ -11,14 +11,16 @@ import {
   releaseCommitOf,
   type MonitorReconcileConnection,
 } from '@/lib/services/monitorIngestionService';
+import { MOTIR_SYSTEM_USER_EMAIL, MOTIR_SYSTEM_USER_NAME } from '@/lib/ai/systemPrincipal';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
+import { seedMotirAccount } from '../../helpers/motirAccount';
 import { makeWorkItemFixture } from '../../fixtures';
 import { seededBugsFolderId } from '../../fixtures/projectFixtures';
 import type { WorkItemFixture } from '../../fixtures/workItemFixtures';
 
 // RECONCILE ONE ISSUE (Story MOTIR-4929 · Subtask MOTIR-5578) — the decision
-// table, the binder's identity, the placement from the bug-destination resolver,
+// table, whose name the bug goes on (Motir's, MOTIR-13797), the placement from the bug-destination resolver,
 // and the race. Real Postgres through the REAL `bugDestinationService` and the
 // REAL `workItemsService.createWorkItem`: nothing on the filing path is mocked,
 // because "files exactly ONE bug where the project said" is only a claim about
@@ -91,7 +93,83 @@ function issue(overrides: Partial<NormalizedMonitorIssue> = {}): NormalizedMonit
 const bugsIn = (projectId: string) =>
   adminDb.workItem.findMany({ where: { projectId, kind: 'bug' }, orderBy: { key: 'asc' } });
 
-describe('a new issue files exactly ONE bug, where the project said, as the binder', () => {
+describe('whose name the bug goes on (MOTIR-13797)', () => {
+  it('files as MOTIR, not the binder, in a workspace Motir is no member of', async () => {
+    const { fx, connection } = await seedConnection();
+    const motirId = await seedMotirAccount();
+
+    const result = await monitorIngestionService.reconcileIssue(connection, issue());
+
+    expect(result.outcome).toBe('filed');
+    const [bug] = await bugsIn(fx.projectId);
+    expect(bug!.reporterId).toBe(motirId);
+    expect(bug!.reporterId).not.toBe(fx.ownerId);
+    const revisions = await adminDb.workItemRevision.findMany({ where: { workItemId: bug!.id } });
+    expect(revisions.length).toBeGreaterThan(0);
+    expect(revisions.every((r) => r.changedById === motirId)).toBe(true);
+    expect((await adminDb.monitorIssue.findFirstOrThrow()).workItemId).toBe(bug!.id);
+  });
+
+  it('re-files a completed bug as Motir, and its relates_to edge with it', async () => {
+    const { fx, connection } = await seedConnection();
+    const motirId = await seedMotirAccount();
+    const first = await monitorIngestionService.reconcileIssue(connection, issue());
+    await adminDb.workItem.update({ where: { id: first.workItemId }, data: { status: 'done' } });
+
+    const second = await monitorIngestionService.reconcileIssue(
+      connection,
+      issue({ lastSeenAt: new Date('2026-09-19T09:00:00.000Z') }),
+    );
+
+    expect(second.outcome).toBe('refiled');
+    expect((await bugsIn(fx.projectId)).map((b) => b.reporterId)).toEqual([motirId, motirId]);
+    expect(
+      await adminDb.workItemLink.count({
+        where: { fromId: second.workItemId, toId: first.workItemId, kind: 'relates_to' },
+      }),
+    ).toBe(1);
+    const revisions = await adminDb.workItemRevision.findMany({
+      where: { workItemId: { in: [first.workItemId, second.workItemId] } },
+    });
+    expect(revisions.every((r) => r.changedById === motirId)).toBe(true);
+  });
+
+  it('needs no binder: a connection whose binder is gone still files', async () => {
+    const { fx, connection } = await seedConnection();
+    const motirId = await seedMotirAccount();
+
+    await monitorIngestionService.reconcileIssue({ ...connection, boundByUserId: null }, issue());
+
+    expect((await bugsIn(fx.projectId)).map((b) => b.reporterId)).toEqual([motirId]);
+  });
+
+  it('refused by a members-only project of its OWN workspace, files nothing and names Motir', async () => {
+    const { fx, connection } = await seedConnection();
+    // In Motir's own workspace the account is a plain member, so a members-only project
+    // it was not added to refuses it.
+    const motir = await adminDb.user.create({
+      data: { email: MOTIR_SYSTEM_USER_EMAIL, name: MOTIR_SYSTEM_USER_NAME },
+    });
+    await adminDb.workspaceMembership.create({
+      data: { userId: motir.id, workspaceId: fx.workspaceId, workspaceRole: 'member' },
+    });
+    await adminDb.project.update({
+      where: { id: fx.projectId },
+      data: { accessMode: 'members' },
+    });
+
+    const err = await monitorIngestionService
+      .reconcileIssue(connection, issue())
+      .catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(MonitorBinderUnavailableError);
+    expect((err as MonitorBinderUnavailableError).reason).toMatch(/^The Motir account cannot/);
+    expect(await bugsIn(fx.projectId)).toHaveLength(0);
+    expect(await adminDb.monitorIssue.count()).toBe(0);
+  });
+});
+
+describe('with no Motir account, a new issue files exactly ONE bug as the binder', () => {
   it('files into the folder the resolver returns, with the binder as reporter', async () => {
     const { fx, connection } = await seedConnection();
     const bugsFolder = await seededBugsFolderId(fx.projectId);
@@ -241,7 +319,7 @@ describe('the race', () => {
   });
 });
 
-describe('the binder', () => {
+describe('the binder, where the deployment has no Motir account', () => {
   it('a connection with NO binder files nothing and names the fix', async () => {
     const { fx, connection } = await seedConnection();
 
