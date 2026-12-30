@@ -365,3 +365,22 @@ export interface QuickViewData {
    */
   estimation: EstimationConfigDto & { canEdit: boolean };
 }
+
+/** The four lists a quick view's pull-request rows are drawn from. */
+export type QuickViewDevelopmentRows = Pick<
+  QuickViewData,
+  'pullRequests' | 'repoDelivery' | 'deliveries'
+> & { mergeMembers: NonNullable<QuickViewData['mergeMembers']> };
+
+/** What the header's To fix tag is drawn from (MOTIR-6610) — read off the same state. */
+export type QuickViewFix = Pick<QuickViewData, 'fixReason' | 'fixGate' | 'fixHeadKey' | 'fixing'>;
+
+/**
+ * What an OPEN quick view re-reads (bug MOTIR-13801; `GET
+ * /api/work-items/[id]/development`): the pull-request rows, and the To fix tag those
+ * pull requests decide, so a resolved conflict does not leave the header asking for a fix.
+ * Nothing the rail edits is in it, so laying it over the open payload cannot touch an
+ * edit. `designEvidence` is left out too — the published design is not pull-request
+ * state, and replacing it would reload the design a person is reading.
+ */
+export type QuickViewDevelopment = QuickViewDevelopmentRows & { fix: QuickViewFix };

@@ -196,8 +196,9 @@ import {
   toWorkItemRepositoryDtos,
 } from '@/lib/mappers/workItemMappers';
 import { toWorkItemLinkDto } from '@/lib/mappers/workItemLinkMappers';
-import { toQuickViewData } from '@/lib/mappers/quickViewMappers';
+import { toQuickViewData, toQuickViewFix } from '@/lib/mappers/quickViewMappers';
 import { toFixDetailDto } from '@/lib/mappers/fixReasonMappers';
+import type { FixGroupPointerDto } from '@/lib/dto/fixReason';
 import {
   toLinkedPullRequestDto,
   toWorkItemDeliveryDto,
@@ -213,7 +214,11 @@ import { projectRepoAccessService } from '@/lib/services/projectRepoAccessServic
 import { workItemDeliveryRepository } from '@/lib/repositories/workItemDeliveryRepository';
 import { amendRepoDeliveryWithSet } from '@/lib/workItems/deliverySet';
 import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
-import type { QuickViewData } from '@/lib/dto/quickView';
+import type {
+  QuickViewData,
+  QuickViewDevelopment,
+  QuickViewDevelopmentRows,
+} from '@/lib/dto/quickView';
 import type { Locale } from '@/lib/i18n/locales';
 import { toLabelDto } from '@/lib/mappers/labelMappers';
 import { toComponentDto } from '@/lib/mappers/componentMappers';
@@ -1812,6 +1817,29 @@ async function recordBugFiledFinding(
  *  the pair `preview_deployment`'s unique constraint is on. */
 function previewKey(repoId: string, pullRequestNumber: number): string {
   return `${repoId}#${pullRequestNumber}`;
+}
+
+/**
+ * The To fix ENTRY a card is one of (MOTIR-7589), or null: read only for a stuck card,
+ * and only when its key can be shared. Shared by the detail aggregate and the open quick
+ * view's re-read (MOTIR-13801), so the tag is named the same by both.
+ */
+async function readFixGroup(
+  item: Parameters<typeof fixGroupPointersFor>[1][number],
+  workspaceId: string,
+): Promise<FixGroupPointerDto | null> {
+  if (item.fixReason === null) return null;
+  const pointers = await withWorkspaceServiceContext(workspaceId, (tx) =>
+    fixGroupPointersFor(workspaceId, [item], tx),
+  );
+  const pointer = pointers.get(item.id);
+  if (!pointer || pointer.kind === 'card') return null;
+  return {
+    kind: pointer.kind,
+    headKey: pointer.headKey,
+    isHead: pointer.headId === item.id,
+    carriedKeys: pointer.carriedKeys,
+  };
 }
 
 /**
@@ -7182,16 +7210,8 @@ export const workItemsService = {
     const itemRepositories = await withWorkspaceServiceContext(workspaceId, (tx) =>
       workItemRepoRepository.listByWorkItem(item.id, tx),
     );
-    // The To fix ENTRY the card is one of (MOTIR-7589): read only for a stuck card whose
-    // key can be shared, and never for a Visitor — the pointer names other cards.
-    const fixPointer =
-      visitor || item.fixReason === null
-        ? null
-        : ((
-            await withWorkspaceServiceContext(workspaceId, (tx) =>
-              fixGroupPointersFor(workspaceId, [item], tx),
-            )
-          ).get(item.id) ?? null);
+    // Never for a Visitor — the pointer names other cards.
+    const fixGroup = visitor ? null : await readFixGroup(item, workspaceId);
 
     return {
       // The resolved repository REFERENCES (MOTIR-3041) ride the detail shape,
@@ -7207,15 +7227,7 @@ export const workItemsService = {
       placementFolder: placement.placementFolder,
       fixReason: item.fixReason,
       fixDetail: toFixDetailDto(item.fixReason, item.fixDetail),
-      fixGroup:
-        fixPointer && fixPointer.kind !== 'card'
-          ? {
-              kind: fixPointer.kind,
-              headKey: fixPointer.headKey,
-              isHead: fixPointer.headId === item.id,
-              carriedKeys: fixPointer.carriedKeys,
-            }
-          : null,
+      fixGroup,
       ancestors,
       parent: placement.parent,
       // A Visitor's child panel names no hidden child; a private epic's is empty.
@@ -7419,21 +7431,15 @@ export const workItemsService = {
       projectId,
       ctx,
     );
-    // The Development section's linked PRs (MOTIR-1579). Tenancy rides the
-    // detail read above: the PR link is keyed by the item's internal id, which
-    // getIssueDetail already gated to the caller's workspace.
-    const pullRequests = await this.listLinkedPullRequests(detail.item.id, ctx);
-    // Per-repository DELIVERY (Story MOTIR-2725 · MOTIR-2416) — the SAME resolved
-    // value the detail page reads, from the same service method calling the same
-    // classifier. The peek showing a different delivery state from the detail
-    // page is the drift this story exists to remove, so the two surfaces do not
-    // each compute it.
-    //
-    // AMENDED by the delivery set since MOTIR-3660 — `getDeliveryView` returns
-    // both halves so the peek and the detail page cannot combine them
-    // differently.
-    const deliveryView = await this.getDeliveryView(detail.item.id, detail.item.targetRepos, ctx);
-    const repoDelivery = deliveryView.repos;
+    // The Development section's pull requests (MOTIR-1579, MOTIR-2416). Tenancy rides
+    // the detail read above: every row is keyed by the item's internal id, which
+    // getIssueDetail already gated to the caller's workspace. The SAME method the
+    // open quick view re-reads through (MOTIR-13801), so the rows a view opens with
+    // and the rows it moves to cannot be composed differently.
+    const { pullRequests, repoDelivery, deliveries, mergeMembers } = await this.readDevelopmentRows(
+      detail.item,
+      ctx,
+    );
     // The Plan / Re-plan door's permission (MOTIR-910). Planning proposes plan
     // changes, so the peek shows the door only to an actor who could approve
     // them — the same `canEdit` the detail page gates it on. `getIssueDetail`
@@ -7449,22 +7455,10 @@ export const workItemsService = {
     // applies (`hasOpenPullRequest`), over the same two lists.
     const hasOpenPr =
       pullRequests.some((pr) => pr.state === 'open') ||
-      deliveryView.deliveries.some((d) => d.pullRequest.state === 'open');
+      deliveries.some((d) => d.pullRequest.state === 'open');
     const designEvidence = hasOpenPr
       ? await designEvidenceService.getCurrentForWorkItem(detail.item.id, ctx)
       : null;
-    // What a reload of the item page shows on each pull-request row after Approve and merge
-    // (Bug MOTIR-5650) — *Queued to merge* / *Not merged yet*, from the same member facts the
-    // Development frame reads. An approve-and-merge gate only ever covers a card's linked
-    // pull requests, so a card with none skips the read: this payload is fetched on every row
-    // click.
-    const mergeMembers =
-      pullRequests.length > 0 || deliveryView.deliveries.length > 0
-        ? await pullRequestApprovalMembersService.listForLatestGate(
-            { workItemId: detail.item.id },
-            ctx,
-          )
-        : [];
     // The moves an approval HOLDS (Story MOTIR-4887 · MOTIR-5528) — the peek's
     // status field says so the way the detail page's does, from the same read.
     const heldTransitions = await approvalGatesService.listHeldTransitions(detail.item.id, ctx);
@@ -7492,7 +7486,7 @@ export const workItemsService = {
       projectComponents,
       estimationConfig,
       repoDelivery,
-      deliveryView.deliveries,
+      deliveries,
       folderPath,
       designEvidence,
     );
@@ -7537,6 +7531,56 @@ export const workItemsService = {
       mergeMembers,
       translation,
     };
+  },
+
+  /**
+   * The pull-request state an OPEN quick view re-reads (bug MOTIR-13801) — the
+   * Development rows and the To fix tag that state decides — and nothing else of the
+   * peek, so a view left open does not repeat the whole payload's reads. Gated like any
+   * read of the item: an unknown, deleted or cross-workspace id is
+   * `WorkItemNotFoundError`, a project the reader cannot browse
+   * `ProjectAccessDeniedError`.
+   */
+  async getQuickViewDevelopment(id: string, ctx: ServiceContext): Promise<QuickViewDevelopment> {
+    const row = await readWorkItem(id, ctx);
+    if (!row || row.workspaceId !== ctx.workspaceId) throw new WorkItemNotFoundError(id);
+    await projectAccessService.assertCanBrowse(row.projectId, ctx);
+    const rows = await this.readDevelopmentRows(row, ctx);
+    const fixGroup = await readFixGroup(row, ctx.workspaceId);
+    return {
+      ...rows,
+      fix: toQuickViewFix({
+        fixReason: row.fixReason,
+        fixDetail: toFixDetailDto(row.fixReason, row.fixDetail),
+        fixGroup,
+      }),
+    };
+  },
+
+  /**
+   * The four lists a quick view's pull-request rows are drawn from. Adds no gate of its
+   * own: the caller passes an item an access-gated read already resolved.
+   */
+  async readDevelopmentRows(
+    item: { id: string; targetRepos: readonly string[] },
+    ctx: ServiceContext,
+  ): Promise<QuickViewDevelopmentRows> {
+    const pullRequests = await this.listLinkedPullRequests(item.id, ctx);
+    // Per-repository DELIVERY (Story MOTIR-2725 · MOTIR-2416) — the SAME resolved
+    // value the detail page reads, from the same service method calling the same
+    // classifier. AMENDED by the delivery set since MOTIR-3660 — `getDeliveryView`
+    // returns both halves so the peek and the detail page cannot combine them
+    // differently.
+    const { repos, deliveries } = await this.getDeliveryView(item.id, item.targetRepos, ctx);
+    // What a reload of the item page shows on each pull-request row after Approve and merge
+    // (Bug MOTIR-5650) — *Queued to merge* / *Not merged yet*, from the same member facts the
+    // Development frame reads. An approve-and-merge gate only ever covers a card's linked
+    // pull requests, so a card with none skips the read.
+    const mergeMembers =
+      pullRequests.length > 0 || deliveries.length > 0
+        ? await pullRequestApprovalMembersService.listForLatestGate({ workItemId: item.id }, ctx)
+        : [];
+    return { pullRequests, repoDelivery: repos, deliveries, mergeMembers };
   },
 
   /**

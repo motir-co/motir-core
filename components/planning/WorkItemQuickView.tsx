@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { Modal } from '@/components/ui/Modal';
 import { IssueQuickViewPanel } from '@/app/(authed)/items/_components/IssueQuickViewPanel';
-import type { QuickViewData } from '@/lib/dto/quickView';
+import { useQuickViewRead } from '@/components/workItems/useQuickViewRead';
 
 // The roadmap-canvas WORK-ITEM QUICK-VIEW (Subtask 7.20.11 / MOTIR-1352) — the
 // peek the canvas "View" button opens for a work-item node, per the 7.20.10
@@ -23,10 +23,6 @@ import type { QuickViewData } from '@/lib/dto/quickView';
 // the panel's close affordances). Same open-immediately-then-stream shape: the
 // modal frame + skeleton render the instant `peekKey` is set, and the fields
 // stream in over the wire.
-
-type PeekResult =
-  | { key: string; status: 'ready'; data: QuickViewData }
-  | { key: string; status: 'notfound' };
 
 export function WorkItemQuickView({
   peekKey,
@@ -58,7 +54,9 @@ export function WorkItemQuickView({
   overlayClassName?: string;
 }) {
   const t = useTranslations('issueViews');
-  const [result, setResult] = useState<PeekResult | null>(null);
+  // Null until the first read for the open key lands, so the skeleton holds; the SAME
+  // read the /items driver makes, kept current while open.
+  const showing = useQuickViewRead(peekKey);
   const editedRef = useRef(false);
   const markEdited = useCallback(() => {
     editedRef.current = true;
@@ -75,40 +73,7 @@ export function WorkItemQuickView({
     if (edited) onEdited?.();
   }, [onClose, onEdited]);
 
-  useEffect(() => {
-    if (!peekKey) return;
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const res = await fetch(`/api/work-items/peek?key=${encodeURIComponent(peekKey)}`, {
-          signal: controller.signal,
-        });
-        if (!res.ok) {
-          // 404 (stale / deleted / cross-workspace / forbidden — the no-leak
-          // contract) and any other failure land on the not-found panel; the peek
-          // never crashes the canvas.
-          setResult({ key: peekKey, status: 'notfound' });
-          return;
-        }
-        const data = (await res.json()) as QuickViewData;
-        setResult({ key: peekKey, status: 'ready', data });
-      } catch {
-        // An aborted fetch (the peek changed/closed mid-flight) is expected —
-        // ignore it; a real network error falls back to the not-found panel.
-        if (controller.signal.aborted) return;
-        setResult({ key: peekKey, status: 'notfound' });
-      }
-    })();
-    return () => controller.abort();
-  }, [peekKey]);
-
   if (!peekKey) return null;
-
-  // Show the fetched result ONLY when it's for the key currently open; otherwise
-  // (first open, or a swap to a new key) the skeleton holds — the loading state is
-  // DERIVED from render (showing key !== open key), never set in the effect (the
-  // React-19 set-state-in-effect lint).
-  const showing = result && result.key === peekKey ? result : null;
 
   return (
     <Modal

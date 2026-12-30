@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/lib/db';
 import { usersService } from '@/lib/services/usersService';
 import { workspacesService } from '@/lib/services/workspacesService';
@@ -9,7 +9,24 @@ import { githubWebhookService } from '@/lib/services/githubWebhookService';
 import { _resetInstallationTokenCache } from '@/lib/github/appAuth';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
+import { toQuickViewFix } from '@/lib/mappers/quickViewMappers';
 import { linkPrByIdentifier } from '../helpers/prLink';
+
+// The route's two request-scoped reads, which a Vitest process has no cookies to answer.
+const reader = { current: null as { userId: string; workspaceId: string } | null };
+vi.mock('@/lib/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth')>()),
+  getSession: async () =>
+    reader.current && {
+      user: { id: reader.current.userId, email: 'reader@example.com', name: 'Reader' },
+    },
+}));
+vi.mock('@/lib/workspaces', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/workspaces')>()),
+  getWorkspaceContext: async () => reader.current,
+}));
+
+const { GET: developmentRoute } = await import('@/app/api/work-items/[id]/development/route');
 
 // Story 7.10 · MOTIR-1579 — the Development surface's READ PATH, as an
 // integration SEAM test: what the webhook ingestion WRITES (PR rows + title +
@@ -104,6 +121,7 @@ function checkRunEvent(opts: {
 beforeEach(async () => {
   await truncateAuthTables();
   _resetInstallationTokenCache();
+  reader.current = null;
 });
 
 afterAll(async () => {
@@ -323,5 +341,168 @@ describe('getQuickView().designEvidence — the Development slot read (Q8)', () 
     const peek = await designCardWithPr('dev-q8-merged@example.com', 'merged');
     expect(peek.pullRequests.map((pr) => pr.state)).toEqual(['merged']);
     expect(peek.designEvidence).toBeNull();
+  });
+});
+
+// ── Bug MOTIR-13801 ──────────────────────────────────────────────────────────
+// An OPEN quick view re-reads its pull-request state through this one narrow door.
+describe('GET /api/work-items/[id]/development — what an open quick view re-reads', () => {
+  const reread = (id: string) =>
+    developmentRoute(new Request(`http://localhost:3000/api/work-items/${id}/development`), {
+      params: Promise.resolve({ id }),
+    });
+
+  /** A card whose linked pull request the host reports conflicted at `sha-old`. */
+  async function conflictedCard(email: string) {
+    const s = await makeScenario(email);
+    const item = await workItemsService.createWorkItem(
+      { projectId: s.project.id, kind: 'task', title: 'Conflicted' },
+      s.ctx,
+    );
+    const headBranch = `feat/${item.identifier}`;
+    await linkPrByIdentifier({
+      identifier: item.identifier,
+      owner: 'moooon',
+      name: 'acme',
+      number: 55,
+      headRef: headBranch,
+      title: 'Conflicted',
+    });
+    await adminDb.githubPullRequest.updateMany({
+      where: { number: 55 },
+      data: { headSha: 'sha-old', mergeableState: 'dirty', mergeableStateHeadSha: 'sha-old' },
+    });
+    await adminDb.workItem.update({
+      where: { id: item.id },
+      data: { status: 'in_progress', fixReason: 'conflicted' },
+    });
+    const peek = () =>
+      workItemsService.getQuickView(
+        s.project.id,
+        item.identifier,
+        s.project.accessMode,
+        s.ctx,
+        'en',
+      );
+    reader.current = s.ctx;
+    return { ...s, item, peek };
+  }
+
+  it('answers exactly what the quick view opened with, and is never cached', async () => {
+    const { item, peek } = await conflictedCard('reread-same@example.com');
+    const opened = await peek();
+    const res = await reread(item.id);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    const body = await res.json();
+    expect(body.pullRequests).toMatchObject([{ number: 55, conflicted: true }]);
+    expect(body).toEqual(
+      JSON.parse(
+        JSON.stringify({
+          pullRequests: opened.pullRequests,
+          repoDelivery: opened.repoDelivery,
+          deliveries: opened.deliveries,
+          mergeMembers: opened.mergeMembers,
+          fix: { fixReason: 'conflicted', fixGate: opened.fixGate },
+        }),
+      ),
+    );
+  });
+
+  it('a push that resolves the conflict reads back as the new commit’s checks', async () => {
+    const { item } = await conflictedCard('reread-resolved@example.com');
+    // The push moves the head, so the old commit's "dirty" no longer speaks for it.
+    await adminDb.githubPullRequest.updateMany({
+      where: { number: 55 },
+      data: { headSha: 'sha-new' },
+    });
+    await githubWebhookService.handleEvent(
+      'check_run',
+      checkRunEvent({
+        conclusion: null,
+        status: 'in_progress',
+        name: 'build',
+        headSha: 'sha-new',
+        prNumber: 55,
+      }),
+    );
+    const body = await (await reread(item.id)).json();
+    expect(body.pullRequests).toMatchObject([
+      { number: 55, conflicted: false, ci: 'running', headSha: 'sha-new' },
+    ]);
+  });
+
+  it('answers empty lists for a card with no pull request', async () => {
+    const s = await makeScenario('reread-empty@example.com');
+    const item = await workItemsService.createWorkItem(
+      { projectId: s.project.id, kind: 'task', title: 'Nothing linked' },
+      s.ctx,
+    );
+    reader.current = s.ctx;
+    expect(await (await reread(item.id)).json()).toMatchObject({
+      pullRequests: [],
+      deliveries: [],
+      mergeMembers: [],
+      fix: { fixReason: null, fixGate: null },
+    });
+  });
+
+  it('is a 404 for an unknown card, one of another workspace, and one the reader may not browse', async () => {
+    const s = await makeScenario('reread-gated@example.com');
+    const item = await workItemsService.createWorkItem(
+      { projectId: s.project.id, kind: 'task', title: 'Private' },
+      s.ctx,
+    );
+    const stranger = await usersService.createUser({
+      email: 'reread-stranger@example.com',
+      password: PASSWORD,
+      name: 'Stranger',
+    });
+    const other = await workspacesService.createWorkspace({
+      name: 'Other',
+      ownerUserId: stranger.id,
+    });
+
+    reader.current = s.ctx;
+    expect((await reread('no-such-item')).status).toBe(404);
+
+    reader.current = { userId: stranger.id, workspaceId: other.workspace.id };
+    expect((await reread(item.id)).status).toBe(404);
+
+    // In the workspace, but with no place on the project.
+    reader.current = { userId: stranger.id, workspaceId: s.workspace.id };
+    const res = await reread(item.id);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('refuses a request with no session, and does not mask an unexpected failure as a 404', async () => {
+    const s = await makeScenario('reread-errors@example.com');
+    expect((await reread('any')).status).toBe(401);
+
+    reader.current = s.ctx;
+    const failing = vi
+      .spyOn(workItemsService, 'getQuickViewDevelopment')
+      .mockRejectedValue(new Error('database is down'));
+    await expect(reread('any')).rejects.toThrow('database is down');
+    failing.mockRestore();
+  });
+
+  it('names the entry’s head only on the cards it carries, and never calls a dead run Fixing', () => {
+    const fixGroup = { kind: 'run' as const, headKey: 'ACME-1', isHead: false, carriedKeys: [] };
+    const fixing = { fixing: true } as Parameters<typeof toQuickViewFix>[0]['fixDetail'];
+    expect(toQuickViewFix({ fixReason: 'conflicted', fixDetail: fixing, fixGroup })).toEqual({
+      fixReason: 'conflicted',
+      fixGate: null,
+      fixHeadKey: 'ACME-1',
+      fixing: true,
+    });
+    expect(
+      toQuickViewFix({
+        fixReason: 'run_died',
+        fixDetail: fixing,
+        fixGroup: { ...fixGroup, isHead: true },
+      }),
+    ).toEqual({ fixReason: 'run_died', fixGate: null });
   });
 });

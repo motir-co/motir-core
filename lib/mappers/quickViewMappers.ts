@@ -2,7 +2,7 @@ import { personDisplayName } from '@/lib/people/personLabel';
 import type { DesignEvidenceDTO } from '@/lib/dto/designEvidence';
 import type { IssueDetailDto, WorkItemRefMap } from '@/lib/dto/workItems';
 import type { WorkspaceMemberDTO } from '@/lib/dto/workspaces';
-import type { QuickViewData } from '@/lib/dto/quickView';
+import type { QuickViewData, QuickViewFix } from '@/lib/dto/quickView';
 import type { LinkedPullRequestDto } from '@/lib/dto/github';
 import type { QuickViewSprintOption } from '@/lib/dto/quickView';
 import type { ComponentDto } from '@/lib/dto/components';
@@ -12,6 +12,21 @@ import type { RepoDelivery } from '@/lib/workItems/repoDelivery';
 import type { WorkItemDeliveryDto } from '@/lib/dto/github';
 import { formatDate } from '@/lib/utils/datetime';
 import { formatDurationMinutes } from '@/lib/utils/duration';
+
+/** The header tag's facts — for the first payload and the open view's re-read alike. */
+export function toQuickViewFix({
+  fixReason,
+  fixDetail,
+  fixGroup,
+}: Pick<IssueDetailDto, 'fixReason' | 'fixDetail' | 'fixGroup'>): QuickViewFix {
+  return {
+    fixReason,
+    fixGate: fixDetail?.gate ?? null,
+    ...(fixGroup && !fixGroup.isHead ? { fixHeadKey: fixGroup.headKey } : {}),
+    // A dead run is never Fixing (MOTIR-10309) — the tag's own rule, kept on the wire too.
+    ...(fixDetail?.fixing && fixReason !== 'run_died' ? { fixing: true as const } : {}),
+  };
+}
 
 // Shapes the heavy IssueDetailDto (the SAME aggregate read the full detail page
 // uses) into the condensed, serializable QuickViewData the peek modal renders
@@ -74,13 +89,7 @@ export function toQuickViewData(
     kind: item.kind,
     statusLabel: status?.label ?? item.status,
     statusCategory: status?.category ?? null,
-    fixReason: detail.fixReason,
-    fixGate: detail.fixDetail?.gate ?? null,
-    ...(detail.fixGroup && !detail.fixGroup.isHead ? { fixHeadKey: detail.fixGroup.headKey } : {}),
-    // A dead run is never Fixing (MOTIR-10309) — the tag's own rule, kept on the wire too.
-    ...(detail.fixDetail?.fixing && detail.fixReason !== 'run_died'
-      ? { fixing: true as const }
-      : {}),
+    ...toQuickViewFix(detail),
     descriptionMd: item.descriptionMd,
     // The WHY — carried so PROPOSAL mode can render it inline (MOTIR-4183).
     // `/items` still defers it to the full page; this only makes it AVAILABLE.
