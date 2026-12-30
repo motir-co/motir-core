@@ -1,3 +1,4 @@
+import { MOTIR_SYSTEM_USER_EMAIL } from '@/lib/ai/systemPrincipal';
 import { resolveBaseUrlTrimmed } from '@/lib/baseUrl';
 import type { PageCommentCreatedData } from '@/lib/jobs/types';
 import { sendEvent } from '@/lib/jobs/sendEvent';
@@ -29,7 +30,11 @@ import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 //   4. page access re-checked AS each candidate (`canViewPages`); a vanished
 //      project is zero sends, not a failure;
 //   5. each set gated by its OWN settings cell on the email channel — `mentioned`
-//      for the mention set, `commented` for the reply set.
+//      for the mention set, `commented` for the reply set;
+//   6. the MOTIR SYSTEM ACCOUNT is never mailed, in either variant: its reserved
+//      address cannot receive mail. It is a member of the workspace that holds
+//      Motir's own project, so it can be mentioned there and write in a thread
+//      (MOTIR-13828).
 //
 // IDEMPOTENCY: ONE key per comment × recipient, `page-comment:<commentId>:<userId>`,
 // whichever variant it renders. An edit that adds a mention re-fires the same
@@ -142,7 +147,11 @@ export const pageCommentEmailService = {
     if (recipientIds.length === 0) return NONE;
 
     const [author] = await userRepository.findByIds([input.authorId]);
-    const users = new Map((await userRepository.findByIds(recipientIds)).map((u) => [u.id, u]));
+    const users = new Map(
+      (await userRepository.findByIds(recipientIds))
+        .filter((u) => u.email !== MOTIR_SYSTEM_USER_EMAIL)
+        .map((u) => [u.id, u]),
+    );
     const localeByUserId = await resolveRecipientLocales(recipientIds);
     const excerpt = mentionExcerpt(comment.bodyMd);
     const threadUrl =
