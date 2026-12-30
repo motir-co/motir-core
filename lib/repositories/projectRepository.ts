@@ -7,6 +7,7 @@ import {
   type Project,
   type ProjectAccessMode,
   type ProjectKind,
+  type ProjectPhase,
   type ProjectRepoOwnership,
   type WorkflowPolicyMode,
 } from '@/generated/prisma/client';
@@ -1058,6 +1059,30 @@ export const projectRepository = {
       data: { autoTranslateWorkContent },
       select: { autoTranslateWorkContent: true },
     });
+  },
+
+  /**
+   * Read just a project's phase (MOTIR-13808) — the stored value. Null when the id
+   * doesn't exist. Optional `tx` — same contract as `findAutoTranslateWorkContent`.
+   */
+  async findPhase(
+    id: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<{ phase: ProjectPhase } | null> {
+    const client = tx ?? dbRead;
+    return client.project.findUnique({ where: { id }, select: { phase: true } });
+  },
+
+  /**
+   * Write a project's phase. `tx` REQUIRED; the caller (`projectPhaseService`) has
+   * asserted `project:administer`, holds the row lock and has ruled on the change.
+   */
+  async updatePhase(
+    id: string,
+    phase: ProjectPhase,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ phase: ProjectPhase }> {
+    return tx.project.update({ where: { id }, data: { phase }, select: { phase: true } });
   },
 
   /**
