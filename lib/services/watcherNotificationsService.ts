@@ -1,3 +1,4 @@
+import { MOTIR_SYSTEM_USER_EMAIL } from '@/lib/ai/systemPrincipal';
 import { readWorkItemForService } from '@/lib/workspaces/tenantRead';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 import { commentRepository } from '@/lib/repositories/commentRepository';
@@ -23,6 +24,9 @@ import { NOTIFICATION_EVENT_TYPE } from '@/lib/notifications/preferences';
 //   * the ACTOR is never notified of their own change (the Jira default) —
 //     they usually auto-watch what they touch, so this exclusion is load-
 //     bearing, not theoretical;
+//   * the MOTIR SYSTEM ACCOUNT is never mailed: its reserved address cannot
+//     receive mail. It does not auto-watch, so this covers a row written any
+//     other way (MOTIR-13820);
 //   * on a comment event, the comment's MENTIONED users are excluded — they
 //     get the 5.1.6 mention email instead. One email per person per event;
 //     the mention wins (the cross-job dedupe rule);
@@ -177,7 +181,9 @@ export const watcherNotificationsService = {
       );
       cursor = page.length === pageSize ? page[page.length - 1]!.id : undefined;
 
-      const candidates = page.filter((w) => !excluded.has(w.userId));
+      const candidates = page.filter(
+        (w) => !excluded.has(w.userId) && w.user.email !== MOTIR_SYSTEM_USER_EMAIL,
+      );
       if (candidates.length === 0) continue;
 
       // Send-time access re-validation, evaluated AS each watcher (the same

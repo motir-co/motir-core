@@ -30,6 +30,7 @@ import { createTestWorkItem, makeWorkItemFixture, type WorkItemFixture } from '.
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables, truncateJobRuns } from '../helpers/db';
 import { captureEmailEvents, captureJobEvents } from '../helpers/jobs';
+import { seedMotirAccount } from '../helpers/motirAccount';
 
 // Watcher → email fan-out (Story 5.4 · Subtask 5.4.5). Real Postgres, no DB
 // mocks; the one external seam stubbed is the Inngest client's `send()` (the
@@ -320,6 +321,55 @@ describe('watcherNotificationsService.fanOut — transition events', () => {
     const evt = capture.events[0]!.data;
     if (evt.template !== 'watcher-transition-notification') throw new Error('unreachable');
     expect(evt.data.statusName).toBe('vanished_status');
+  });
+});
+
+// The Motir system account's address (`system@motir.internal`) is reserved and cannot
+// receive mail. The auto-watch hook never adds it, so its watcher row is inserted
+// directly here: an item it was ALREADY watching when that rule shipped (MOTIR-13820).
+describe('watcherNotificationsService.fanOut — the Motir system account', () => {
+  async function watchedByMotir() {
+    const s = await buildScenario();
+    const motirId = await seedMotirAccount();
+    await adminDb.$transaction((tx) => watcherRepository.add(s.issueId, motirId, tx));
+    return s;
+  }
+
+  it('is never mailed on a comment; the other watchers still are', async () => {
+    const s = await watchedByMotir();
+    const capture = captureEmailEvents();
+    const comment = await commentsService.addComment(s.issueId, { bodyMd: 'Hi.' }, s.fx.ctx);
+    capture.events.length = 0;
+
+    const result = await watcherNotificationsService.fanOut({
+      kind: 'comment',
+      workspaceId: s.fx.workspaceId,
+      workItemId: s.issueId,
+      actorId: s.fx.ownerId,
+      commentId: comment.id,
+      mentionedUserIds: [],
+    });
+
+    expect(result.notifiedUserIds).toEqual([s.watcher.id]);
+    expect(capture.events.map((e) => e.data.to)).toEqual(['watcher@example.com']);
+  });
+
+  it('is never mailed on a status change; the other watchers still are', async () => {
+    const s = await watchedByMotir();
+    const capture = captureEmailEvents();
+
+    const result = await watcherNotificationsService.fanOut({
+      kind: 'transition',
+      workspaceId: s.fx.workspaceId,
+      workItemId: s.issueId,
+      actorId: s.fx.ownerId,
+      revisionId: 'rev-motir',
+      fromStatusKey: 'todo',
+      toStatusKey: 'in_progress',
+    });
+
+    expect(result.notifiedUserIds).toEqual([s.watcher.id]);
+    expect(capture.events.map((e) => e.data.to)).toEqual(['watcher@example.com']);
   });
 });
 
