@@ -17,6 +17,7 @@ import {
 } from '@/lib/ai/planningCadence';
 import { PLAN_SESSION_ID_CONTEXT_FIELD, allocatePlanSessionId } from '@/lib/ai/planSessionContext';
 import { ONBOARDING_CONTEXT_FIELD, onboardingContextFor } from '@/lib/ai/onboardingContext';
+import { PROJECT_PHASE_CONTEXT_FIELD, projectPhaseContextFor } from '@/lib/ai/projectPhaseContext';
 import { routeOnboardingContextFor } from '@/lib/ai/routeOnboardingContext';
 import { resolveProjectRepoContext } from '@/lib/ai/projectRepoContext';
 import {
@@ -248,6 +249,7 @@ export const aiGenerationService = {
         // session, so there is no conversation for it to name.
         prompt: null,
         [ONBOARDING_CONTEXT_FIELD]: onboardingContextFor(ctx.project),
+        [PROJECT_PHASE_CONTEXT_FIELD]: projectPhaseContextFor(ctx.project),
         [RECORD_PLANNING_MISTAKES_CONTEXT_FIELD]: recordPlanningMistakes,
         [FINAL_CHECK_CONTEXT_FIELD]: finalCheck,
         [PLANNING_CADENCE_CONTEXT_FIELD]: planningCadence,
@@ -394,6 +396,7 @@ export const aiGenerationService = {
         // conditionally: absence means "the producer predates this field" and
         // sends motir-ai back to inferring it from the tree.
         [ONBOARDING_CONTEXT_FIELD]: onboardingContextFor(ctx.project),
+        [PROJECT_PHASE_CONTEXT_FIELD]: projectPhaseContextFor(ctx.project),
         ...(code ? { code } : {}),
         ...(repositories ? { repositories } : {}),
         [STARTER_LIBRARY_CONTEXT_FIELD]: starterLibrary,

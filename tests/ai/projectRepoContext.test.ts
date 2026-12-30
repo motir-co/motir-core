@@ -384,6 +384,7 @@ describe('the planning-job ENVELOPE', () => {
       // The onboarding marker (MOTIR-4736) — `true` here because this fixture's
       // project has never had a plan approved (`onboardingRanAt` is null).
       onboarding: true,
+      projectPhase: 'developing',
       // ⚠️ AMENDED BY MOTIR-4604, RE-POINTED BY MOTIR-4807 — `context.code`'s repo
       // entries carry each repo's INDEX STATE beside its coordinates, plus the
       // reason it is behind and an explicit in-flight flag. The state comes from
@@ -457,6 +458,7 @@ describe('the planning-job ENVELOPE', () => {
       // The onboarding marker (MOTIR-4736) — `true` here because this fixture's
       // project has never had a plan approved (`onboardingRanAt` is null).
       onboarding: true,
+      projectPhase: 'developing',
       // The starter library (MOTIR-11041) is NOT omitted with the repository unit:
       // a project with no set is the case a repository has to be created.
       starterLibrary: await seedRegistryService.listActiveEntries(),

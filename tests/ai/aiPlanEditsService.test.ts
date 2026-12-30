@@ -110,6 +110,8 @@ const ctx = {
     name: 'Motir',
     aiGenerateExplanations: false,
     onboardingRanAt: null,
+    // STATED for the same reason: `projectPhaseContextFor` reads it off this project.
+    phase: 'developing',
   },
 } as ProjectContext;
 
@@ -937,6 +939,7 @@ describe('aiPlanEditsService — the CONTEXT is unchanged by the kind switch (MO
       planningCadence: 'story',
       // `true`: the mocked project carries a null `onboardingRanAt` (above).
       onboarding: true,
+      projectPhase: 'developing',
       code: { repos: ['owner/repo'] },
       repositories: { repositories: [] },
       starterLibrary: [{ key: 'a-starter' }],
@@ -971,6 +974,7 @@ describe('aiPlanEditsService — the CONTEXT is unchanged by the kind switch (MO
       // Never conditional (MOTIR-12204): absent reads on the far side as `story`.
       planningCadence: 'story',
       onboarding: true,
+      projectPhase: 'developing',
       // Not conditional either (MOTIR-11041): `[]` is an answer, and a project with
       // no repositories is the case it is for.
       starterLibrary: [{ key: 'a-starter' }],

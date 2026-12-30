@@ -9,6 +9,7 @@ import type { GuideContext } from '@/lib/ai/guideWorkItem';
 import type { TranslateJobInput } from '@/lib/ai/translate';
 import type { Locale } from '@/lib/i18n/locales';
 import type { PlanningCadence } from '@/lib/ai/planningCadence';
+import type { ProjectPhase } from '@/lib/dto/projects';
 
 export const ENVELOPE_VERSION = 'v1' as const;
 
@@ -664,6 +665,15 @@ export interface JobContextBag {
   // `onboardingContextFor`; the call sites use the constant as a computed key so
   // this string has exactly one home on this side of the boundary.
   onboarding?: boolean;
+  // Is this project still DEVELOPING, or LIVE? The wire form of `Project.phase`
+  // (Story MOTIR-7137 · MOTIR-13809 producer ↔ MOTIR-13812 consumer).
+  //
+  // ⚠️ ABSENT IS NOT `developing`. ABSENT means *the producer predates this field*,
+  // and the consumer falls back to developing for that alone; every planning submit
+  // sends it UNCONDITIONALLY, whichever phase — the wire rule `onboarding` states
+  // above. The KEY is spelled once, in `PROJECT_PHASE_CONTEXT_FIELD`
+  // (`lib/ai/projectPhaseContext.ts`).
+  projectPhase?: ProjectPhase;
   // The project's existing work-item tree summary (MOTIR-1259) — the items the
   // user already has in the project, passed to motir-ai's discovery handler so
   // tier drafting is grounded in what already exists, not a blank slate. Each

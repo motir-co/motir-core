@@ -533,6 +533,7 @@ describe('aiGenerationService.startGeneration — the context.code envelope seam
       // The onboarding marker (MOTIR-4736) — `true` here because this fixture's
       // project has never had a plan approved (`onboardingRanAt` is null).
       onboarding: true,
+      projectPhase: 'developing',
       // The starter library (MOTIR-11041) — sent on every planning submit.
       starterLibrary: await seedRegistryService.listActiveEntries(),
       // ⚠️ AMENDED BY MOTIR-4604, RE-POINTED BY MOTIR-4807 — `context.code`'s repo
@@ -655,6 +656,7 @@ describe('aiGenerationService.startGeneration — the context.code envelope seam
       // The onboarding marker (MOTIR-4736) — `true` here because this fixture's
       // project has never had a plan approved (`onboardingRanAt` is null).
       onboarding: true,
+      projectPhase: 'developing',
       // The starter library (MOTIR-11041) — sent on every planning submit.
       starterLibrary: await seedRegistryService.listActiveEntries(),
     });
@@ -694,6 +696,7 @@ describe('aiGenerationService.startGeneration — the context.code envelope seam
       // The generation's NEW session, allocated before the submit (MOTIR-11294).
       planSessionId: expect.any(String),
       onboarding: true,
+      projectPhase: 'developing',
       // The starter library (MOTIR-11041) — sent on every planning submit.
       starterLibrary: await seedRegistryService.listActiveEntries(),
     });
