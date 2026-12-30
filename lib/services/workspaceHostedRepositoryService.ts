@@ -53,9 +53,8 @@ async function handToOtherUser(repo: GithubRepo): Promise<boolean> {
       tx,
     );
     if (heir === null) return false;
-    // Its index run and queued job stay behind and go with the workspace, so the
-    // index it still owes is recorded first, as the connection handover does.
-    await githubRepoRepository.keepIndexOwed([repo.id], repo.workspaceId, new Date(), tx);
+    // Its index claim stays: the delete may still fail, with the run that holds it
+    // working. The delete's own transaction releases it (`workspaceGitHandoverService`).
     await githubRepoRepository.handToWorkspace([repo.id], repo.organizationId, heir, tx);
     return true;
   });
