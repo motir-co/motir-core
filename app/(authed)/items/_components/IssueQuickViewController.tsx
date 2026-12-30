@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { IssueQuickView } from './IssueQuickView';
 import { IssueQuickViewPanel } from './IssueQuickViewPanel';
 import { useNotifyIssuesChanged } from '../../_components/CreateIssueProvider';
-import type { QuickViewData } from '@/lib/dto/quickView';
+import { useQuickViewRead } from '@/components/workItems/useQuickViewRead';
 
 // The quick-view (peek) CONTROLLER (bug 8.8.2) — the single client island that
 // drives the `?peek=<identifier>` modal on every surface it appears (/items,
@@ -23,18 +23,16 @@ import type { QuickViewData } from '@/lib/dto/quickView';
 // work and closing (router.push) re-ran it. The island decouples the peek from
 // the page's render entirely.
 //
-// The loading state is DERIVED from render (the showing key !== the URL key),
-// never set synchronously in the effect (the React-19 set-state-in-effect lint).
-
-type PeekResult =
-  | { key: string; status: 'ready'; data: QuickViewData }
-  | { key: string; status: 'notfound' };
+// The read itself — the first payload, and the pull-request rows re-read while the
+// view stays open — is `useQuickViewRead`, shared with the canvas driver.
 
 export function IssueQuickViewController() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const peek = searchParams.get('peek')?.trim() || null;
-  const [result, setResult] = useState<PeekResult | null>(null);
+  // Null until the first read for the key currently in the URL lands (first open, or a
+  // swap to a new blocker), so the skeleton holds; then kept current while open.
+  const showing = useQuickViewRead(peek);
   // MOTIR-2563 — the host surface behind the modal. The rail edits
   // optimistically and NEVER refreshes the route on success (doing that per edit
   // is what caused `bug-inline-status-revert-on-second-edit`), so the list/board
@@ -62,33 +60,6 @@ export function IssueQuickViewController() {
     editedRef.current = true;
   }, []);
 
-  useEffect(() => {
-    if (!peek) return;
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const res = await fetch(`/api/work-items/peek?key=${encodeURIComponent(peek)}`, {
-          signal: controller.signal,
-        });
-        if (!res.ok) {
-          // 404 (stale / deleted / cross-workspace / forbidden — the no-leak
-          // contract) and any other failure both land on the not-found panel;
-          // the peek never crashes the host surface.
-          setResult({ key: peek, status: 'notfound' });
-          return;
-        }
-        const data = (await res.json()) as QuickViewData;
-        setResult({ key: peek, status: 'ready', data });
-      } catch {
-        // An aborted fetch (the peek changed/closed mid-flight) is expected —
-        // ignore it; a real network error falls back to the not-found panel.
-        if (controller.signal.aborted) return;
-        setResult({ key: peek, status: 'notfound' });
-      }
-    })();
-    return () => controller.abort();
-  }, [peek]);
-
   // The peek closed (the `?peek` param cleared). If anything was written while
   // it was open, re-read the host surface now — both halves of it (MOTIR-2604).
   useEffect(() => {
@@ -100,10 +71,6 @@ export function IssueQuickViewController() {
   }, [peek, router, notifyIssuesChanged]);
 
   if (!peek) return null;
-
-  // Show the fetched result ONLY when it's for the key currently in the URL;
-  // otherwise (first open, or a swap to a new blocker) the skeleton holds.
-  const showing = result && result.key === peek ? result : null;
 
   return (
     <IssueQuickView peekKey={peek}>
