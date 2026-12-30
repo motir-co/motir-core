@@ -9696,7 +9696,7 @@
           "failed": "De herstellingen zijn niet afgerond",
           "findingFixed": "Hersteld: {summary}",
           "notFixedOpenWhat": "Niet hersteld: {summary} (er is een beslissing nodig over wat het item moet doen)",
-          "notFixedWholeWhatDisproved": "Niet hersteld: {summary} (de code laat zien dat het doel van het item niet klopt)",
+          "notFixedWholeWhatDisproved": "Niet hersteld: {summary} (het hele uitgangspunt van het item klopt niet)",
           "notFixedExtensionContradicted": "Niet hersteld: {summary} (de code spreekt tegen waar het item op voortbouwt)",
           "notFixedCommittedInProgress": "Niet hersteld: {summary} (er wordt al aan het item gewerkt)",
           "notFixedSizing": "Niet hersteld: {summary} (het gaat over de omvang van het werk)",

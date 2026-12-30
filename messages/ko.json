@@ -9690,7 +9690,7 @@
           "failed": "수정을 끝내지 못했습니다",
           "findingFixed": "수정됨: {summary}",
           "notFixedOpenWhat": "수정 안 됨: {summary} (항목이 무엇을 해야 하는지 결정이 필요합니다)",
-          "notFixedWholeWhatDisproved": "수정 안 됨: {summary} (코드를 보면 항목의 목표가 성립하지 않습니다)",
+          "notFixedWholeWhatDisproved": "수정 안 됨: {summary} (항목의 전제 자체가 성립하지 않습니다)",
           "notFixedExtensionContradicted": "수정 안 됨: {summary} (코드가 항목이 기반으로 하는 내용과 모순됩니다)",
           "notFixedCommittedInProgress": "수정 안 됨: {summary} (이미 작업 중인 항목입니다)",
           "notFixedSizing": "수정 안 됨: {summary} (작업 규모에 관한 문제입니다)",

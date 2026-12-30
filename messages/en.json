@@ -9693,7 +9693,7 @@
           "failed": "The fixes did not finish",
           "findingFixed": "Fixed: {summary}",
           "notFixedOpenWhat": "Not fixed: {summary} (it needs a decision about what the item should do)",
-          "notFixedWholeWhatDisproved": "Not fixed: {summary} (the code shows the item's goal does not hold)",
+          "notFixedWholeWhatDisproved": "Not fixed: {summary} (the item's whole premise does not hold)",
           "notFixedExtensionContradicted": "Not fixed: {summary} (the code contradicts what the item builds on)",
           "notFixedCommittedInProgress": "Not fixed: {summary} (the item is already being worked on)",
           "notFixedSizing": "Not fixed: {summary} (it is about how the work is sized)",

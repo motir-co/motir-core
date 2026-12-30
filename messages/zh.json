@@ -9687,7 +9687,7 @@
           "failed": "修复未完成",
           "findingFixed": "已修复：{summary}",
           "notFixedOpenWhat": "未修复：{summary}（需要决定该工作项应做什么）",
-          "notFixedWholeWhatDisproved": "未修复：{summary}（代码表明该工作项的目标不成立）",
+          "notFixedWholeWhatDisproved": "未修复：{summary}（该工作项的整个前提不成立）",
           "notFixedExtensionContradicted": "未修复：{summary}（代码与该工作项所依据的内容相矛盾）",
           "notFixedCommittedInProgress": "未修复：{summary}（该工作项已在进行中）",
           "notFixedSizing": "未修复：{summary}（涉及工作的规模）",

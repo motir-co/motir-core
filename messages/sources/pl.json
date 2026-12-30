@@ -7664,7 +7664,7 @@
   "planningWorkspace.conversation.fact.repair.failed": "The fixes did not finish",
   "planningWorkspace.conversation.fact.repair.findingFixed": "Fixed: {summary}",
   "planningWorkspace.conversation.fact.repair.notFixedOpenWhat": "Not fixed: {summary} (it needs a decision about what the item should do)",
-  "planningWorkspace.conversation.fact.repair.notFixedWholeWhatDisproved": "Not fixed: {summary} (the code shows the item's goal does not hold)",
+  "planningWorkspace.conversation.fact.repair.notFixedWholeWhatDisproved": "Not fixed: {summary} (the item's whole premise does not hold)",
   "planningWorkspace.conversation.fact.repair.notFixedExtensionContradicted": "Not fixed: {summary} (the code contradicts what the item builds on)",
   "planningWorkspace.conversation.fact.repair.notFixedCommittedInProgress": "Not fixed: {summary} (the item is already being worked on)",
   "planningWorkspace.conversation.fact.repair.notFixedSizing": "Not fixed: {summary} (it is about how the work is sized)",

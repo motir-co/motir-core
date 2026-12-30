@@ -317,6 +317,38 @@ describe('the final check as one check & fix step', () => {
     );
   });
 
+  // The class covers a work item the code disproves AND one that only repeats what
+  // others already prove (MOTIR-13827), so the reason may not name the code as evidence.
+  const PREMISE_REASON: Record<(typeof locales)[number], string> = {
+    en: "the item's whole premise does not hold",
+    de: 'die gesamte Grundannahme des Elements trifft nicht zu',
+    es: 'la premisa completa del elemento no se sostiene',
+    fr: 'la prémisse de l’élément, dans son ensemble, ne tient pas',
+    it: 'l’intera premessa dell’elemento non regge',
+    ja: '項目の前提そのものが成り立ちません',
+    ko: '항목의 전제 자체가 성립하지 않습니다',
+    nl: 'het hele uitgangspunt van het item klopt niet',
+    pl: 'całe założenie elementu jest nietrafne',
+    pt: 'a premissa do item como um todo não se sustenta',
+    zh: '该工作项的整个前提不成立',
+  };
+  for (const locale of locales) {
+    it(`${locale}: a finding against the whole item gives a reason that is true of a redundant item too`, () => {
+      const t = translatorFor(locale);
+      const summary =
+        'The work item should come out of the plan: CI already runs every check it runs';
+      for (const fact of ['dry_run', 'dry_run_repair']) {
+        const text = actLine(
+          asAct(wire(fact, 'not_fixed_whole_what_disproved', { summary })),
+          t,
+          locale,
+        );
+        const [, reason] = text.split(summary);
+        expect(reason?.replace(/^\s*[(（]|[)）]$/g, '')).toBe(PREMISE_REASON[locale]);
+      }
+    });
+  }
+
   for (const locale of locales) {
     it(`${locale}: each outcome on dry_run reads as the repair's own line, never the generic one`, () => {
       const t = translatorFor(locale);

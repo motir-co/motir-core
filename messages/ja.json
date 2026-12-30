@@ -9693,7 +9693,7 @@
           "failed": "修正が完了しませんでした",
           "findingFixed": "修正済み：{summary}",
           "notFixedOpenWhat": "未修正：{summary}（項目が何をすべきかの判断が必要です）",
-          "notFixedWholeWhatDisproved": "未修正：{summary}（項目の目的が成り立たないことをコードが示しています）",
+          "notFixedWholeWhatDisproved": "未修正：{summary}（項目の前提そのものが成り立ちません）",
           "notFixedExtensionContradicted": "未修正：{summary}（項目が前提とするものとコードが矛盾しています）",
           "notFixedCommittedInProgress": "未修正：{summary}（項目はすでに作業中です）",
           "notFixedSizing": "未修正：{summary}（作業の規模に関するものです）",
