@@ -21,6 +21,7 @@ import {
   type ReviewStateDTO,
 } from '@/lib/dto/reviewState';
 import { toReviewRunFacts } from '@/lib/agentReview/reviewRunFacts';
+import { dispatchRunRepository } from '@/lib/repositories/dispatchRunRepository';
 import { githubPullRequestReviewRepository } from '@/lib/repositories/githubPullRequestReviewRepository';
 import type { RequiredApprovalsDto } from '@/lib/dto/github';
 import { projectRepository } from '@/lib/repositories/projectRepository';
@@ -163,7 +164,15 @@ export async function readReviewStates(
   const finishedStatuses = new Set(statuses.filter((s) => s.category === 'done').map((s) => s.key));
   const isFinished = (card: ReviewStateCardRow) => finishedStatuses.has(card.status);
 
-  const awaitingGateIds = agentGates.filter((g) => g.state === 'awaiting').map((g) => g.id);
+  // WHICH CARDS A REVIEW IS RUNNING ON (MOTIR-13771) — by the CARD, whatever gate or version
+  // the run's key names, as the Workbench row and the start guard read it. A review may begin
+  // before its gate is raised, and go on after a push, and it is the card's one review either
+  // way. With Review on only a card with an awaiting review has a reading for it to change.
+  const reviewable = project.reviewAgentEnabled
+    ? new Set(
+        agentGates.flatMap((g) => (g.state === 'awaiting' && g.workItemId ? [g.workItemId] : [])),
+      )
+    : new Set(allIds);
   const prIds = [
     ...new Set(
       deliveries
@@ -175,7 +184,7 @@ export async function readReviewStates(
   for (const card of cards) personIds.add(routedIdOf(card));
   for (const gate of agentGates) if (gate.decidedById) personIds.add(gate.decidedById);
   const [running, reviews, people] = await Promise.all([
-    reviewStateRepository.listGateIdsWithRunningReview(ctx.workspaceId, awaitingGateIds, tx),
+    dispatchRunRepository.findRunningReviewsByWorkItems([...reviewable], tx),
     githubPullRequestReviewRepository.listForPullRequests(prIds, tx),
     reviewStateRepository.listPeople([...personIds], tx),
   ]);
@@ -223,9 +232,12 @@ export async function readReviewStates(
     ),
   );
 
-  // ⚠️ A REVIEW WITH NO GATE IS READ ONLY WHILE REVIEW IS OFF (§12.18). With Review on, a
-  // hosted review always answers a gate, and the gate's own in-flight read above is the
-  // one source the marker derives from; reading both would let them disagree.
+  // ⚠️ A REVIEW WITH NO GATE IS ANSWERED ONLY WHILE REVIEW IS OFF (§12.18). With Review on
+  // the marker says a review is running, from `running` above and an awaiting gate, and a
+  // second answer beside it would let them disagree.
+  //
+  // An ENDED review is read at the card's current version: one that ended on an earlier
+  // commit says nothing about this one. A RUNNING review answers whatever version it began at.
   const itemRunRows = project.reviewAgentEnabled
     ? new Map<string, ItemReviewRunRow>()
     : await reviewStateRepository.listItemReviewRuns(
@@ -236,6 +248,13 @@ export async function readReviewStates(
         }),
         tx,
       );
+  if (!project.reviewAgentEnabled) {
+    for (const [id, run] of running) {
+      if (setByCard.get(id)?.version) {
+        itemRunRows.set(id, { state: 'in_flight', reason: null, ...run });
+      }
+    }
+  }
   // What is reviewing, as the review part names it (MOTIR-11948): the run's label, and
   // whether the reader started it.
   const itemRuns = new Map<string, ItemReviewRunDTO>(
@@ -272,7 +291,7 @@ export async function readReviewStates(
         ...dismissal,
         dismissedByName: dismissal.dismissedBy?.name ?? null,
       })),
-      reviewRunInFlight: gates.some((g) => g.state === 'awaiting' && running.has(g.id)),
+      reviewRunInFlight: running.has(id) && gates.some((g) => g.state === 'awaiting'),
       routedTo: { id: routedId, name: nameOf(routedId) },
       routedGithubUserId: routed?.githubUserId ?? null,
       viewerUserId: ctx.userId,

@@ -1,10 +1,6 @@
 import { reviewAgentNameOf } from '@/lib/agentReview/reviewAgentName';
 import type { ApprovalGate, Prisma } from '@/generated/prisma/client';
-import {
-  gateIdOfReviewRunKey,
-  reviewItemRunKeyPrefix,
-  reviewRunKeyPrefix,
-} from '@/lib/agentReview/reviewRunKey';
+import { reviewItemRunKeyPrefix } from '@/lib/agentReview/reviewRunKey';
 import { REVIEW_NO_VERDICT_REASON } from '@/lib/agentReview/reviewState';
 import type { WorkItemDeliveryWithChecks } from '@/lib/repositories/workItemDeliveryRepository';
 
@@ -192,29 +188,6 @@ export const reviewStateRepository = {
   },
 
   /**
-   * Which of these `agent_review` gates have a hosted review run IN FLIGHT — every review
-   * run of a gate is opened under `agent-review:<gateId>:…` (`reviewRunKey.ts`).
-   */
-  async listGateIdsWithRunningReview(
-    workspaceId: string,
-    gateIds: readonly string[],
-    tx: Prisma.TransactionClient,
-  ): Promise<Set<string>> {
-    if (gateIds.length === 0) return new Set();
-    const runs = await tx.dispatchRun.findMany({
-      where: {
-        workspaceId,
-        status: 'running',
-        OR: gateIds.map((id) => ({ idempotencyKey: { startsWith: reviewRunKeyPrefix(id) } })),
-      },
-      select: { idempotencyKey: true },
-    });
-    return new Set(
-      runs.map((run) => gateIdOfReviewRunKey(run.idempotencyKey)).filter((id) => id !== null),
-    );
-  },
-
-  /**
    * THE REVIEWS WITH NO GATE of a set of items, each at one version (Story MOTIR-11941 ·
    * MOTIR-11952; `approval-gates.md` §12.18) — every such run is opened under
    * `reviewItemRunKeyPrefix(workItemId, version)`. Per item, the LATEST run under its prefix
@@ -224,8 +197,7 @@ export const reviewStateRepository = {
    * what the answer follows.
    *
    * TWO QUERIES for the whole page, whatever its size: the runs, then the verdict events of
-   * the ended latest runs. `workspaceId` is in the `where` as well as the RLS binding, as
-   * {@link listGateIdsWithRunningReview} has it.
+   * the ended latest runs. `workspaceId` is in the `where` as well as the RLS binding.
    */
   async listItemReviewRuns(
     workspaceId: string,

@@ -110,7 +110,7 @@ export interface ReviewStateFacts {
   records: readonly ReviewStateRecord[];
   /** Every dismissal on the card. */
   dismissals: readonly ReviewStateDismissal[];
-  /** Whether a hosted review run is in flight for the awaiting `agent_review` gate. */
+  /** Whether any review of the card is running while an `agent_review` gate awaits. */
   reviewRunInFlight: boolean;
   /** §2's routed person (`assigneeId ?? reporterId`), or null. */
   routedTo: ReviewStatePerson | null;

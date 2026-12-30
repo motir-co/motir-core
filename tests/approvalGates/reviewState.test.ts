@@ -488,6 +488,7 @@ async function teammate(
 
 const { reviewStateService } = await import('@/lib/services/reviewStateService');
 const { reviewStateRepository } = await import('@/lib/repositories/reviewStateRepository');
+const { dispatchRunRepository } = await import('@/lib/repositories/dispatchRunRepository');
 const { withWorkspaceContext } = await import('@/lib/workspaces/context');
 const { reviewToRunService } = await import('@/lib/services/reviewToRunService');
 const { approvalGatesService } = await import('@/lib/services/approvalGatesService');
@@ -1074,17 +1075,17 @@ describe('a page of cards', () => {
         'listLatestDecidedGates',
         'listRecords',
         'listDismissals',
-        'listGateIdsWithRunningReview',
         'listPeople',
       ] as const
     ).map((name) => vi.spyOn(reviewStateRepository, name));
+    const running = vi.spyOn(dispatchRunRepository, 'findRunningReviewsByWorkItems');
     const page = await reviewStateService.forCards(
       s.project.id,
       [story.id, ...kids.map((k) => k.id)],
       s.ctx,
     );
     expect(page.size).toBe(4);
-    for (const spy of spies) expect(spy).toHaveBeenCalledTimes(1);
+    for (const spy of [...spies, running]) expect(spy).toHaveBeenCalledTimes(1);
     expect(await reviewStateService.forCards(s.project.id, [], s.ctx)).toEqual(new Map());
   });
 
@@ -1198,9 +1199,6 @@ describe('access and the edges', () => {
     expect(await reviewStateRepository.listLatestDecidedGates([], tx)).toEqual([]);
     expect(await reviewStateRepository.listRecords([], tx)).toEqual([]);
     expect(await reviewStateRepository.listDismissals([], tx)).toEqual([]);
-    expect(await reviewStateRepository.listGateIdsWithRunningReview('w', [], tx)).toEqual(
-      new Set(),
-    );
     expect(await reviewStateRepository.listPeople([], tx)).toEqual([]);
   });
 });

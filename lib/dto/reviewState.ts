@@ -319,7 +319,8 @@ export interface ReviewToRunRowDTO {
   /**
    * The review Motir has recorded as RUNNING on the card, or null while it waits to be
    * started (MOTIR-13763; `design/workbench/design-notes.md` § 47) — the row's *Reviewing*
-   * state. A `motir review` typed in a terminal records no run, so it leaves this null.
+   * state. Every way of running a review records one: Motir's agent, My agents, and the
+   * `motir review` skill in the person's own agent (MOTIR-13771).
    */
   reviewing: ReviewRunFactsDTO | null;
 }

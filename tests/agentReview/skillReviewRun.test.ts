@@ -21,6 +21,7 @@ import { agentReviewViewService } from '@/lib/services/agentReviewViewService';
 import { approvalGatesService } from '@/lib/services/approvalGatesService';
 import { dispatchRunService } from '@/lib/services/dispatchRunService';
 import { dispatchRunSweepService } from '@/lib/services/dispatchRunSweepService';
+import { reviewStateService } from '@/lib/services/reviewStateService';
 import { reviewInMyAgentService } from '@/lib/services/reviewInMyAgentService';
 import { reviewVerdictService } from '@/lib/services/reviewVerdictService';
 import { skillReviewRunService } from '@/lib/services/skillReviewRunService';
@@ -165,6 +166,7 @@ const cardOf = (id: string) =>
       implementationModel: true,
     },
   });
+const stateOf = (id: string) => reviewStateService.forCard(fx.projectId, id, fx.ctx);
 const verdictOf = (
   subjectVersion: string,
   over: Partial<SubmitReviewVerdictInput> = {},
@@ -288,6 +290,29 @@ describe('a review starts', () => {
     const { item: moved } = await reviewable({ reviewOn: false });
     await awaitingGate(moved.id, 'acme/web#1@old');
     expect(ok<Started>(await start(client, moved.identifier)).gateId).toBeNull();
+  });
+
+  it('with Review off, the item reads Reviewing across a push, until the run ends', async () => {
+    const { item } = await reviewable({ reviewOn: false });
+    const client = await connect();
+    const { runId } = ok<Started>(await start(client, item.identifier));
+    const reviewing = { state: 'in_flight', dispatchRunId: runId, agentName: HARNESS };
+    expect((await stateOf(item.id))!.itemReviewRun).toMatchObject(reviewing);
+
+    const { githubPullRequestId } = await adminDb.workItemDelivery.findFirstOrThrow({
+      where: { workItemId: item.id },
+    });
+    await adminDb.githubPullRequest.update({
+      where: { id: githubPullRequestId },
+      data: { headSha: 'pushed-during-the-review' },
+    });
+    expect((await stateOf(item.id))!.itemReviewRun).toMatchObject(reviewing);
+
+    // Ended with no verdict at the earlier commits, it says nothing about the new ones.
+    ok(
+      await call(client, 'close_work_item_run', { key: item.identifier, runId, outcome: 'halted' }),
+    );
+    expect((await stateOf(item.id))!.itemReviewRun).toBeNull();
   });
 
   it('a story’s children with their own pull requests each read Reviewing on their own', async () => {
@@ -433,6 +458,11 @@ describe('one review of a card at a time', () => {
         status: 'running',
         origin: 'local',
         agentName: HARNESS,
+      });
+      // The card's own marker, on the board, the lists and the item header.
+      expect(await stateOf(item.id)).toMatchObject({
+        marker: { kind: 'agent_reviewing' },
+        reviewToRun: null,
       });
       expect(await reviewInMyAgentService.readDoor(item.identifier, fx.ctx)).toMatchObject({
         offered: false,
