@@ -57,7 +57,8 @@ export const MCP_UNREACHABLE_RESOURCES: Partial<Record<SharedResourceName, strin
     'AMENDMENT 3 of `docs/decisions/dispatch-run-record.md` (`agent-reported-runs.md`, Story ' +
     'MOTIR-7446) narrows that: an agent with no CLI around it — the Motir skill in Claude Code, ' +
     'Codex, Kimi — may report its OWN run of a card it holds, through `start_work_item_run`, ' +
-    '`report_action` and `close_work_item_run`. Every event it writes is marked ' +
+    '`report_action` and `close_work_item_run`, and since MOTIR-13771 its own REVIEW of a card, ' +
+    'through `start_review_run` and the same two. Every event it writes is marked ' +
     '`reportedBy: agent`, so its account is never mistaken for a runner’s, and it may send only ' +
     'four milestone kinds. Those tools answer a receipt and a liveness shape (their ' +
     '`EXEMPT_TOOLS` entries), never this resource. A run IS read over MCP since MOTIR-10240 — ' +

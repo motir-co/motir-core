@@ -316,6 +316,12 @@ export interface ReportAgentActionInput {
   /** The step about to be taken, in one line — at most {@link AGENT_ACTION_MAX_CHARS}. */
   action?: string | undefined;
   events?: AgentReportedEventInput[] | undefined;
+  /**
+   * The caller's OWN agent-reported run to report into, by id (MOTIR-13771). Absent, the
+   * run is found from the card, and a review run never is: a card can hold a build run and
+   * a review run of one person, and a step of one must not land on the other.
+   */
+  runId?: string | undefined;
 }
 
 /** What {@link dispatchRunService.closeAgentRun} takes (`agent-reported-runs.md` §4). */
@@ -324,6 +330,26 @@ export interface CloseAgentRunInput {
   runId: string;
   /** Any v1 stop reason but `abandoned`, which only the reap writes (Q2). */
   stopReason: Exclude<DispatchStopReason, 'abandoned'>;
+}
+
+/**
+ * The outcomes a REVIEW run may be closed with (MOTIR-13771). The others describe a run
+ * that builds: a review drains nothing, is never held at a gate, and submits no plan.
+ */
+const REVIEW_RUN_OUTCOMES: readonly DispatchStopReason[] = ['completed', 'halted', 'interrupted'];
+
+/** What {@link dispatchRunService.openAgentReviewWithin} opens (MOTIR-13771). */
+export interface OpenAgentReviewInput {
+  projectId: string;
+  workItemId: string;
+  /** The run target under review. */
+  key: string;
+  harness: string;
+  model?: string | undefined;
+  idempotencyKey: string;
+  /** The `agent_review` gate it answers, or null when none is awaiting. */
+  gateId: string | null;
+  subjectVersion: string;
 }
 
 /**
@@ -350,6 +376,104 @@ function holdsClaim(
     state.statusCategory === 'in_progress' &&
     state.assigneeId === userId
   );
+}
+
+/**
+ * The write half of opening a run its own agent reports — `openAgentRun`'s, and since
+ * MOTIR-13771 a review's: the run and its legs, born heartbeating, and the ONE
+ * `run_opened`, written by the server because the agent may not send it (§3). `opened` is
+ * what that event says beyond the command and the label.
+ */
+async function openAgentReportedWithin(
+  projectId: string,
+  input: Omit<OpenDispatchRunInput, 'projectKey' | 'origin' | 'reportedBy'>,
+  opened: Prisma.InputJsonObject,
+  ctx: ServiceContext,
+  tx: Prisma.TransactionClient,
+): Promise<string> {
+  const { run } = await dispatchRunService.openWithin(
+    projectId,
+    { ...input, origin: 'local', reportedBy: 'agent' },
+    ctx,
+    tx,
+  );
+  await dispatchRunRepository.touchHeartbeat(run.id, new Date(), tx);
+  await dispatchRunEventRepository.createMany(
+    [
+      {
+        workspaceId: ctx.workspaceId,
+        dispatchRunId: run.id,
+        seq: 1,
+        kind: 'run_opened',
+        reportedBy: 'agent',
+        data: { command: input.command, origin: 'local', reportedBy: 'agent', ...opened },
+      },
+    ],
+    tx,
+  );
+  return run.id;
+}
+
+/**
+ * The write half of closing a run its own agent reports: `closeWithin`, then the ONE
+ * `run_closed`, written by the server as `run_opened` is (§3) — the event the CLI sends
+ * before its close, here on the agent's behalf. Throws {@link DispatchRunTerminalError},
+ * before any write, when the run is already over.
+ *
+ * `verdict` is a REVIEW run's answer (MOTIR-13771), written as its `review_verdict` event
+ * ahead of the close. A review that ends `completed` did its work, so its leg reads
+ * `implemented`, as a hosted review's does; every other end settles the leg as any run's.
+ */
+async function closeAgentReportedWithin(
+  runId: string,
+  stopReason: Exclude<DispatchStopReason, 'abandoned'>,
+  ctx: ServiceContext,
+  tx: Prisma.TransactionClient,
+  verdict?: Prisma.InputJsonObject,
+): Promise<DispatchRunDto> {
+  const before = await dispatchRunRepository.findByIdWithCards(runId, tx);
+  const legs = before?.command === 'review' && stopReason === 'completed' ? before.cards : [];
+  const closed = await dispatchRunService.closeWithin(runId, { stopReason }, ctx, tx);
+  for (const leg of legs) {
+    await dispatchRunCardRepository.update(leg.id, { disposition: 'implemented' }, tx);
+  }
+  let seq = (await dispatchRunEventRepository.maxSeq(runId, tx)) ?? 0;
+  const base = { workspaceId: ctx.workspaceId, dispatchRunId: runId, reportedBy: 'agent' as const };
+  await dispatchRunEventRepository.createMany(
+    [
+      ...(verdict !== undefined
+        ? [
+            {
+              ...base,
+              dispatchRunCardId: before?.cards[0]?.id ?? null,
+              seq: ++seq,
+              kind: 'review_verdict' as const,
+              data: verdict,
+            },
+          ]
+        : []),
+      { ...base, seq: ++seq, kind: 'run_closed' as const, data: { stopReason } },
+    ],
+    tx,
+  );
+  return { ...closed, seq };
+}
+
+/** The caller's own open, agent-reported run `runId`, with a leg on (or scoped to) the card. */
+async function findOwnAgentReportedRun(
+  runId: string,
+  workItemId: string,
+  ctx: ServiceContext,
+  tx: Prisma.TransactionClient,
+) {
+  const run = await dispatchRunRepository.findByIdWithCards(runId, tx);
+  const own =
+    run !== null &&
+    run.status === 'running' &&
+    run.reportedBy === 'agent' &&
+    run.createdById === ctx.userId &&
+    (run.scopeWorkItemId === workItemId || run.cards.some((c) => c.workItemId === workItemId));
+  return own ? run : null;
 }
 
 /** The project key a `MOTIR-<n>` identifier belongs to. */
@@ -1612,12 +1736,10 @@ export const dispatchRunService = {
       const harness = input.harness.trim();
       const model = input.model?.trim() || undefined;
       const command: DispatchCommand = isContainer ? 'run_scope' : 'run';
-      const opened = await dispatchRunService.openWithin(
+      const runId = await openAgentReportedWithin(
         project.id,
         {
           command,
-          origin: 'local',
-          reportedBy: 'agent',
           agent: harness,
           ...(model !== undefined ? { model } : {}),
           ...(isContainer ? { scopeKey: key, scopeLabel: item.title } : {}),
@@ -1626,30 +1748,8 @@ export const dispatchRunService = {
             disposition: 'queued' as const,
           })),
         },
+        { key, harness, model: model ?? null },
         ctx,
-        tx,
-      );
-      const runId = opened.run.id;
-      await dispatchRunRepository.touchHeartbeat(runId, new Date(), tx);
-      // The ONE `run_opened`, written by the server: the agent may not send it (§3).
-      await dispatchRunEventRepository.createMany(
-        [
-          {
-            workspaceId: ctx.workspaceId,
-            dispatchRunId: runId,
-            seq: 1,
-            kind: 'run_opened',
-            reportedBy: 'agent',
-            data: {
-              command,
-              key,
-              origin: 'local',
-              reportedBy: 'agent',
-              harness,
-              model: model ?? null,
-            },
-          },
-        ],
         tx,
       );
       const withCards = await dispatchRunRepository.findByIdWithCards(runId, tx);
@@ -1661,6 +1761,86 @@ export const dispatchRunService = {
   },
 
   /**
+   * OPEN A REVIEW RUN AN AGENT REPORTS ITSELF (MOTIR-13771, `agent-reported-runs.md`
+   * AMENDMENT 1) — the write half of `start_review_run`, inside the transaction in which
+   * `skillReviewRunService.start` took the item's review lock and found no other review.
+   *
+   * It is {@link openAgentRun}'s run in every way but its ground: a review is opened over
+   * NO claim, because it builds nothing. Its one leg is the card under review, `running`
+   * from the first second, and nothing on the card — status, assignee, implementer — is
+   * written. The caller has asserted the permission. Answers the run's id.
+   */
+  async openAgentReviewWithin(
+    input: OpenAgentReviewInput,
+    ctx: ServiceContext,
+    tx: Prisma.TransactionClient,
+  ): Promise<string> {
+    const runId = await openAgentReportedWithin(
+      input.projectId,
+      {
+        command: 'review',
+        agent: input.harness,
+        ...(input.model !== undefined ? { model: input.model } : {}),
+        idempotencyKey: input.idempotencyKey,
+        cards: [{ key: input.key, disposition: 'queued' }],
+      },
+      {
+        key: input.key,
+        harness: input.harness,
+        model: input.model ?? null,
+        // What it reviews, as the hosted and own-agent reviews' `run_opened` names it.
+        gateId: input.gateId,
+        subjectVersion: input.subjectVersion,
+      },
+      ctx,
+      tx,
+    );
+    const leg = await dispatchRunCardRepository.findByRunAndWorkItem(runId, input.workItemId, tx);
+    /* v8 ignore next -- the leg was written a statement ago in this transaction */
+    if (!leg) throw new DispatchRunNotFoundError(runId);
+    await dispatchRunCardRepository.update(
+      leg.id,
+      { disposition: 'running', startedAt: new Date() },
+      tx,
+    );
+    return runId;
+  },
+
+  /**
+   * END THE CALLER'S OWN REVIEW RUN WITH ITS VERDICT (MOTIR-13771) — called by the
+   * user-token verdict door in the transaction that stores a verdict that ANSWERED, so a
+   * review whose verdict is in is never still running, whatever its session does next. It
+   * records the verdict on the run and closes it `completed`. Answers the run it ended, or
+   * null when the caller has no review of the item open here: a verdict needs no run.
+   *
+   * ⚠️ CALL IT LAST in the transaction: it takes the card's row lock and then the run's.
+   */
+  async completeAgentReviewWithin(
+    workItemId: string,
+    verdict: Prisma.InputJsonObject,
+    ctx: ServiceContext,
+    tx: Prisma.TransactionClient,
+  ): Promise<string | null> {
+    const run = await dispatchRunRepository.findRunningAgentReportedReview(
+      ctx.userId,
+      workItemId,
+      tx,
+    );
+    if (!run) return null;
+    try {
+      await closeAgentReportedWithin(run.id, 'completed', ctx, tx, verdict);
+    } catch (err) {
+      // The reap, or a cancel, closed it between the read and the lock. Thrown before any
+      // write, so the verdict this transaction carries is intact.
+      /* v8 ignore next -- race-only; a database fault has nothing to translate */
+      if (!(err instanceof DispatchRunTerminalError)) throw err;
+      /* v8 ignore next -- race-only */
+      return null;
+    }
+    return run.id;
+  },
+
+  /**
    * REPORT A STEP, A MILESTONE, OR ONLY A HEARTBEAT (MOTIR-7450,
    * `agent-reported-runs.md` §3) — `report_action`, which an agent calls before every
    * step it takes.
@@ -1669,7 +1849,9 @@ export const dispatchRunService = {
    * ({@link heartbeatCallerRuns}). Otherwise the run is the caller's open run on
    * `key`, of EITHER reporter — so the same call works in a run the agent opened and
    * in a CLI or hosted run it is inside — and there is none,
-   * {@link AgentRunNoOpenRunError} tells it to start one.
+   * {@link AgentRunNoOpenRunError} tells it to start one. A `runId` names the run instead
+   * (MOTIR-13771): the caller's own, agent-reported, open, on `key`. It is the only way to
+   * a REVIEW run, which takes `action` alone.
    *
    * - `events` are milestones, of the four kinds an agent may send, and only on a run
    *   the agent reports; a CLI run's runner writes them itself.
@@ -1684,7 +1866,12 @@ export const dispatchRunService = {
     ctx: ServiceContext,
   ): Promise<AgentActionReportedDto> {
     const events = input.events ?? [];
-    if (input.key === undefined && input.action === undefined && events.length === 0) {
+    if (
+      input.key === undefined &&
+      input.action === undefined &&
+      input.runId === undefined &&
+      events.length === 0
+    ) {
       const touched = await dispatchRunService.heartbeatCallerRuns(ctx, { reportedBy: null });
       return { kind: 'heartbeat', touched };
     }
@@ -1711,10 +1898,16 @@ export const dispatchRunService = {
     const { reported, agentInstanceId } = await withWorkspaceContext(bound, async (tx) => {
       const item = await workItemRepository.findByIdentifier(project.id, key, tx);
       if (!item) throw new WorkItemNotFoundError(key);
-      const run = await dispatchRunRepository.findOpenForCreatorOnWorkItem(ctx.userId, item.id, tx);
-      if (!run) throw new AgentRunNoOpenRunError(key);
+      const run =
+        input.runId !== undefined
+          ? await findOwnAgentReportedRun(input.runId, item.id, ctx, tx)
+          : await dispatchRunRepository.findOpenForCreatorOnWorkItem(ctx.userId, item.id, tx);
+      if (!run) throw new AgentRunNoOpenRunError(key, input.runId);
       if (events.length > 0 && run.reportedBy !== 'agent') {
         throw new AgentRunEventKindNotAllowedError(events[0]!.kind, 'cli_run');
+      }
+      if (events.length > 0 && run.command === 'review') {
+        throw new AgentRunEventKindNotAllowedError(events[0]!.kind, 'review_run');
       }
 
       // On the card's leg; a parent's own key, which holds no leg in its run, is
@@ -1758,7 +1951,9 @@ export const dispatchRunService = {
    * harness keeps its run alive by doing what it does anyway: calling Motir.
    *
    * By default only the caller's AGENT-reported runs — a CLI run beats from its own
-   * timer, and the rule is written for the runs that have none. `report_action`
+   * timer, and the rule is written for the runs that have none. Never a REVIEW run
+   * (MOTIR-13771): only its own `report_action` beats it, or a person's other sessions
+   * would keep a dead review alive. `report_action`
    * with no arguments passes `null` and touches both. A run beaten under a minute
    * ago is skipped, so a burst of calls costs one write. Returns how many runs it
    * touched. Never refuses: a caller with no open run touches nothing.
@@ -1803,6 +1998,10 @@ export const dispatchRunService = {
    * card's provenance has one writer whatever lane built it. A model the run does not
    * know is left as it is on the card. Any other outcome stamps nothing, and no
    * outcome writes a card STATUS (Q3).
+   *
+   * ⚠️ A REVIEW RUN STAMPS NOTHING (MOTIR-13771): whoever reviewed the card did not build
+   * it, and its card is past Implemented by definition, so the stamp would overwrite the
+   * implementer at every `completed` review. It takes only {@link REVIEW_RUN_OUTCOMES}.
    */
   async closeAgentRun(input: CloseAgentRunInput, ctx: ServiceContext): Promise<AgentRunClosedDto> {
     if ((input.stopReason as DispatchStopReason) === 'abandoned') {
@@ -1834,6 +2033,10 @@ export const dispatchRunService = {
         throw new DispatchRunNotFoundError(input.runId);
       }
       if (run.createdById !== ctx.userId) throw new AgentRunNotYoursError(run.id, key);
+      const isReview = run.command === 'review';
+      if (isReview && !REVIEW_RUN_OUTCOMES.includes(input.stopReason)) {
+        throw new AgentRunReportInvalidError('review_outcome');
+      }
 
       const asItStands = async (): Promise<AgentRunClosedDto> => {
         const current = await dispatchRunRepository.findByIdWithCards(run.id, tx);
@@ -1846,38 +2049,16 @@ export const dispatchRunService = {
 
       let closed: DispatchRunDto;
       try {
-        closed = await dispatchRunService.closeWithin(
-          run.id,
-          { stopReason: input.stopReason },
-          ctx,
-          tx,
-        );
+        closed = await closeAgentReportedWithin(run.id, input.stopReason, ctx, tx);
       } catch (err) {
         // The reap closed it between the read above and the lock: the same answer
         // as a second close. Thrown before any write, so the transaction is intact.
         if (err instanceof DispatchRunTerminalError) return asItStands();
         throw err;
       }
-      // The ONE `run_closed`, written by the server as `run_opened` is (§3) — the
-      // event the CLI sends before its close, here on the agent's behalf.
-      const closedSeq = ((await dispatchRunEventRepository.maxSeq(run.id, tx)) ?? 0) + 1;
-      await dispatchRunEventRepository.createMany(
-        [
-          {
-            workspaceId: ctx.workspaceId,
-            dispatchRunId: run.id,
-            seq: closedSeq,
-            kind: 'run_closed',
-            reportedBy: 'agent',
-            data: { stopReason: input.stopReason },
-          },
-        ],
-        tx,
-      );
-      closed = { ...closed, seq: closedSeq };
 
       const stampedIds = new Set<string>();
-      if (delivered) {
+      if (delivered && !isReview) {
         const keys = ladderKeysFrom(statuses);
         const legIds = run.cards.map((c) => c.workItemId).filter((id): id is string => id !== null);
         const legStates = await workItemRepository.findClaimStatesByIds(legIds, tx);

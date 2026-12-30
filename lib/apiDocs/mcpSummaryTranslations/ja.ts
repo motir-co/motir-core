@@ -501,6 +501,12 @@ export const ja: McpSummaryTranslations = {
     summary: '計画中の Sprint を開始し、プロジェクトのアクティブな Sprint にします。',
     source: "Start a planned sprint, making it the project's active one.",
   },
+  start_review_run: {
+    summary:
+      '作業項目に対する自分のレビューを始めたことを、ハーネスとモデルを指定して伝えます。作業項目にはレビュー中と表示されます。担当の確保もステータスの変更も行いません。',
+    source:
+      'Say your own review of a card has begun, naming your harness and model, so the card shows it is being reviewed. It claims nothing and moves no status.',
+  },
   start_work_item_run: {
     summary:
       '保持している作業項目について自分の実行を開始します。ハーネスとモデルを指定すると、Runs と作業項目に表示されます。',

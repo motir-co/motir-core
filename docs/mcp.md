@@ -335,7 +335,7 @@ state.
 ## Tool catalog
 
 The server reports itself as `{ name: "motir", version: "0.1.0" }` in the MCP
-`initialize` handshake and registers **125 tools**.
+`initialize` handshake and registers **126 tools**.
 
 **Dual-content convention.** Every successful tool result carries **both** a
 human-readable `text` block (a compact summary a person watching the session can
@@ -2111,7 +2111,8 @@ the time it actually worked). The agent does not have to remember a heartbeat:
 moving a status — refreshes its open agent-reported runs after the call is
 answered. A call never fails because of it. `report_action` with **no arguments**
 is an explicit heartbeat. (A `motir run` keeps its own 5-minute window and beats
-from its own timer.)
+from its own timer.) **A review run is the exception:** only a `report_action`
+that names its `runId` keeps it alive ([`start_review_run`](#start_review_run)).
 
 ##### `start_work_item_run`
 
@@ -2136,6 +2137,7 @@ names the card you do not hold in `offenderKey` and writes nothing.
 | `key`    | string | with `action`/events | The card the step is on: the run's card, or a child in a parent run.      |
 | `action` | string | no                   | The step you are about to take, one line, ≤ 500 characters.               |
 | `events` | array  | no                   | Milestones: `{ kind, data?, disposition?, skipReason?, sessionBranch? }`. |
+| `runId`  | string | for a review run     | Your own run to report into (`start_review_run`'s). Omit it otherwise.    |
 
 The run is found from the card and you, so the same call works in a run you
 started and **inside a `motir run` or hosted run** (where it records the step and
@@ -2158,7 +2160,7 @@ writes nothing.
 | Input     | Type   | Required | Notes                                                                         |
 | --------- | ------ | -------- | ----------------------------------------------------------------------------- |
 | `key`     | string | yes      | The card you started the run on.                                              |
-| `runId`   | string | yes      | The `runId` `start_work_item_run` answered.                                   |
+| `runId`   | string | yes      | The `runId` `start_work_item_run` or `start_review_run` answered.             |
 | `outcome` | enum   | yes      | `completed`, `drained`, `max`, `halted`, `interrupted`, `replanned`, `gated`. |
 
 `abandoned` is refused: only the 60-minute reap writes it. **`gated`** is the
@@ -2175,12 +2177,56 @@ status** — your pull request and `transition_status` do that. **Output** —
 **Idempotent:** closing a run that is already closed, by you or by the reap,
 answers it as it stands with `alreadyClosed: true` and writes nothing.
 
-| Code                               | Meaning                                                                             |
-| ---------------------------------- | ----------------------------------------------------------------------------------- |
-| `AGENT_RUN_NOT_YOURS`              | Somebody else opened this run; only its opener may close it.                        |
-| `DISPATCH_RUN_NOT_FOUND`           | `runId` is not your agent-reported run on this card.                                |
-| `AGENT_RUN_EVENT_KIND_NOT_ALLOWED` | A milestone sent into a runner's run — the runner writes those; send `action` only. |
-| `AGENT_RUN_REPORT_INVALID`         | An empty or over-long `action`, `action`/`events` without `key`, or `abandoned`.    |
+##### `start_review_run`
+
+A person's agent running the **`motir review`** skill says its review has begun
+(MOTIR-13771), so the card's row on **Waiting on you** reads _Reviewing_ from that
+moment, with the harness, when it started and a link to the run — what a review
+started from the app already shows.
+
+| Input        | Type   | Required | Notes                                                                               |
+| ------------ | ------ | -------- | ----------------------------------------------------------------------------------- |
+| `key`        | string | yes      | The run-target card under review.                                                   |
+| `harness`    | string | yes      | The agent harness you are; it is the name the row prints.                           |
+| `model`      | string | no       | The model id you run on. Omit it when you do not know it.                           |
+| `requestKey` | string | yes      | A value you make up once per review, 1–64 of `A-Za-z0-9_-`; a retry sends it again. |
+
+Permission: `work_item:edit`, the verdict's own key — **anyone who may submit a
+verdict on the card, and no claim**. It changes no status, no assignee and no
+implementer. **Output** — `{ outcome, key, runId, subjectVersion, gateId }`:
+
+- `started` — the run is open;
+- `mine` — this `requestKey` already opened it; carry on with that `runId`;
+- **`already_running` is a result, not an error:** one review of a card runs at a
+  time, whichever door opened it. `runId` is null, nothing is written, and
+  `running` is `{ runId, origin, agentName, startedByName, byCaller, startedAt }`
+  — `agentName` is null for Motir's own agent (`origin: hosted`).
+
+Report it with `report_action { key, runId, action }`, which takes `action` only,
+before every step and **at least every 20 minutes**: no other call keeps a review
+run alive, because a person's other sessions would otherwise keep a dead review
+_Reviewing_. One silent for 60 minutes is closed, and the card reads _Review to
+run_ again.
+
+**It ends** when `submit_review_verdict` answers `decided` or `recorded` (the
+server closes it with the verdict), or when its review gate is withdrawn. On any
+other exit close it with `close_work_item_run` and `completed`, `halted` or
+`interrupted`; a review run records no implementer. A verdict needs no run: one
+submitted without it is stored the same way.
+
+| Code                           | Meaning                                                           |
+| ------------------------------ | ----------------------------------------------------------------- |
+| `REVIEW_TARGET_NOT_RUN_TARGET` | The card is reviewed as part of the run target the refusal names. |
+| `REVIEW_NOTHING_TO_REVIEW`     | The card delivers no pull request.                                |
+
+The codes of the three run tools:
+
+| Code                               | Meaning                                                                                                                      |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `AGENT_RUN_NOT_YOURS`              | Somebody else opened this run; only its opener may close it.                                                                 |
+| `DISPATCH_RUN_NOT_FOUND`           | `runId` is not your agent-reported run on this card.                                                                         |
+| `AGENT_RUN_EVENT_KIND_NOT_ALLOWED` | A milestone sent into a runner's run or a review run; send `action` only.                                                    |
+| `AGENT_RUN_REPORT_INVALID`         | An empty or over-long `action`, `action`/`events` without `key`, `abandoned`, or a review run closed with a build's outcome. |
 
 #### `add_lesson`
 

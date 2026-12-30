@@ -93,6 +93,38 @@ export function reviewOwnAgentRunKey(
     : reviewItemRunKey(workItemId, target.subjectVersion, `agent:${requestKey}`);
 }
 
+/**
+ * The key of a review run opened by the `motir review` skill in a person's own agent
+ * session (MOTIR-13771) — under the gate's prefix while one is awaiting, else the item's at
+ * the version, as {@link reviewOwnAgentRunKey}'s is, so every read of a gate's or an item's
+ * reviews finds it. `attempt` is random, because one session may review a card twice (a push
+ * lands mid-review); the session itself is found by {@link isSkillReviewRunKeyOf}.
+ */
+export function reviewSkillRunKey(
+  workItemId: string,
+  target: { gateId: string | null; subjectVersion: string },
+  opener: { userId: string; requestKey: string },
+  attempt: string,
+): string {
+  const request = `${skillRequestOf(opener)}${attempt}`;
+  return target.gateId !== null
+    ? `${reviewRunKeyPrefix(target.gateId)}${request}`
+    : reviewItemRunKey(workItemId, target.subjectVersion, request);
+}
+
+/** Whether `key` was opened by this person under this request key, at any version. */
+export function isSkillReviewRunKeyOf(
+  key: string | null,
+  opener: { userId: string; requestKey: string },
+): boolean {
+  return key !== null && key.includes(`:${skillRequestOf(opener)}`);
+}
+
+/** The part of a skill run's key that names its session. A request key holds no colon. */
+function skillRequestOf({ userId, requestKey }: { userId: string; requestKey: string }): string {
+  return `skill:${userId}:${requestKey}:`;
+}
+
 /** The gate a review run's idempotency key names, or null for any other key. */
 export function gateIdOfReviewRunKey(key: string | null | undefined): string | null {
   if (!key?.startsWith(PREFIX)) return null;

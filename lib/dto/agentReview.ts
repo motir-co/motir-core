@@ -61,6 +61,38 @@ export interface AgentReviewVerdictResultDto {
 // MOTIR-6825; `design/github/design-notes.md` § 30). Read with the other gate reads of
 // the late stack (`lateReads.ts`), once per page, never per row.
 
+/**
+ * What `start_review_run` answers (MOTIR-13771). `started` — a new run is open for this
+ * review; `mine` — this same session (person and request key) already has it open;
+ * `already_running` — another review of the card is under way, so none was opened.
+ */
+export type ReviewRunStartDto =
+  | {
+      outcome: 'started' | 'mine';
+      key: string;
+      runId: string;
+      /** The delivery-set version under review when the run opened. */
+      subjectVersion: string;
+      /** The review gate it answers, or null when none is awaiting. */
+      gateId: string | null;
+    }
+  | { outcome: 'already_running'; key: string; running: RunningReviewDto };
+
+/** The review that is already running, as the agent it refused names it to its person. */
+export interface RunningReviewDto {
+  runId: string;
+  /** Motir's agent, one of a person's My agents, or an agent session running the skill. */
+  origin: 'hosted' | 'instance' | 'local';
+  /** The agent it runs in (`reviewAgentNameOf`); null for Motir's agent. */
+  agentName: string | null;
+  /** Who started it; null when their account is gone. */
+  startedByName: string | null;
+  /** The caller started it. */
+  byCaller: boolean;
+  /** ISO-8601. */
+  startedAt: string;
+}
+
 /** The review RUN the band links — the latest run opened for the gate (any status). */
 export interface AgentReviewRunRefDto {
   id: string;
@@ -71,9 +103,11 @@ export interface AgentReviewRunRefDto {
   /** The run's status — `running` is a review IN FLIGHT, which hides the review doors
    *  (Story MOTIR-11941 · MOTIR-11948; design § 33.4). */
   status: 'running' | 'succeeded' | 'failed' | 'cancelled' | 'timed_out';
-  /** Motir's agent (`hosted`) or one of a person's own agents (`instance`). */
+  /** Motir's agent (`hosted`), one of a person's My agents (`instance`), or the agent they
+   *  ran the `motir review` skill in (`local`, MOTIR-13771). */
   origin: 'hosted' | 'instance' | 'local';
-  /** The agent's name for an `instance` run — *Reviewing in {agent}*; null otherwise. */
+  /** *Reviewing in {agent}* (`reviewAgentNameOf`): the agent's name for `instance`, the
+   *  harness for `local`; null for Motir's agent. */
   agentName: string | null;
   /** The reader started it. */
   byViewer: boolean;

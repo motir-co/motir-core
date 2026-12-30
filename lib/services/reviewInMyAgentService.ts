@@ -1,6 +1,6 @@
 import { ReviewInMyAgentNotOfferedError } from '@/lib/agentInstances/errors';
 import { ownDeliverySetVersion } from '@/lib/agentReview/ownVersion';
-import { reviewOwnAgentRunKey, reviewRunKeyPrefix } from '@/lib/agentReview/reviewRunKey';
+import { reviewOwnAgentRunKey } from '@/lib/agentReview/reviewRunKey';
 import type {
   AgentForCardDto,
   AgentRunStartedDto,
@@ -109,47 +109,25 @@ async function readSubject(identifier: string, ctx: ServiceContext): Promise<Sub
     if (version === null) return { kind: 'refused', reason: 'no_pull_request' };
 
     let subject: ReviewSubject;
-    let inFlight: RunningReviewRun | null;
     if (project.reviewAgentEnabled) {
       const gate = await approvalGateRepository.findLatestByWorkItem(item.id, 'agent_review', tx);
       if (!gate || gate.state !== 'awaiting' || gate.subjectVersion !== version) {
         return { kind: 'refused', reason: 'gate_not_awaiting' };
       }
       subject = { gateId: gate.id, subjectVersion: version };
-      const [first] = await dispatchRunRepository.listRunningByIdempotencyKeyPrefix(
-        ctx.workspaceId,
-        reviewRunKeyPrefix(gate.id),
-        tx,
-      );
-      inFlight = first ? await runningReview(first.id, tx) : null;
     } else {
       subject = { gateId: null, subjectVersion: version };
-      inFlight = await dispatchRunRepository.findRunningReviewByWorkItem(item.id, tx);
     }
+    // Whatever opened it, gate on or off — the read the open re-checks under the item's
+    // review lock, so the door never offers a start that lock would refuse. A review the
+    // skill opened before its gate was raised is not under the gate's key (MOTIR-13771).
+    const inFlight = await dispatchRunRepository.findRunningReviewByWorkItem(item.id, tx);
 
     const mayDecide =
       held.has('work_item:edit') &&
       (!project.reviewAgentEnabled || (await resolveGateAuthority(item, ctx, tx, held)) !== null);
     return { kind: 'subject', itemId: item.id, subject, inFlight, mayDecide };
   });
-}
-
-/** A running run read back by id, in the shape the in-flight read answers. */
-async function runningReview(
-  runId: string,
-  tx: Parameters<typeof dispatchRunRepository.findById>[1],
-): Promise<RunningReviewRun | null> {
-  const run = await dispatchRunRepository.findById(runId, tx);
-  /* v8 ignore next -- the run was listed as running a moment ago in this transaction */
-  if (!run) return null;
-  return {
-    id: run.id,
-    agentInstanceId: run.agentInstanceId,
-    projectId: run.projectId,
-    command: run.command,
-    startedAt: run.startedAt,
-    createdById: run.createdById,
-  };
 }
 
 function evaluate(read: SubjectRead): Evaluation {

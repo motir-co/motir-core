@@ -2,12 +2,14 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   gateIdOfReviewRunKey,
+  isSkillReviewRunKeyOf,
   reviewAgentRunKey,
   reviewItemRunKey,
   reviewItemRunKeyPrefix,
   reviewOwnAgentRunKey,
   reviewPressKey,
   reviewRunKeyPrefix,
+  reviewSkillRunKey,
 } from '@/lib/agentReview/reviewRunKey';
 
 // WHICH GATE A REVIEW RUN ANSWERS, read back off its idempotency key (Story MOTIR-11941 ·
@@ -23,6 +25,21 @@ describe('a review run key', () => {
     expect(reviewPressKey('g1', 2)).toBe('agent-review:g1:press:2');
     expect(reviewAgentRunKey('g1', 'k7')).toBe('agent-review:g1:agent:k7');
     expect(reviewPressKey('g1', 2).startsWith(reviewRunKeyPrefix('g1'))).toBe(true);
+  });
+
+  it('spells a skill’s review under the gate or the item, and knows its own session', () => {
+    const ada = { userId: 'u1', requestKey: 's1' };
+    const gated = reviewSkillRunKey('w1', { gateId: 'g1', subjectVersion: 'v' }, ada, 'n1');
+    const early = reviewSkillRunKey('w1', { gateId: null, subjectVersion: 'v' }, ada, 'n1');
+    expect(gated).toBe('agent-review:g1:skill:u1:s1:n1');
+    expect(gateIdOfReviewRunKey(gated)).toBe('g1');
+    expect(early).toBe(`${reviewItemRunKeyPrefix('w1', 'v')}skill:u1:s1:n1`);
+    for (const key of [gated, early]) {
+      expect(isSkillReviewRunKeyOf(key, ada)).toBe(true);
+      expect(isSkillReviewRunKeyOf(key, { ...ada, requestKey: 's' })).toBe(false);
+      expect(isSkillReviewRunKeyOf(key, { ...ada, userId: 'u2' })).toBe(false);
+    }
+    expect(isSkillReviewRunKeyOf(null, ada)).toBe(false);
   });
 
   it('spells a gate-off review under the item and the DIGEST of its version', () => {

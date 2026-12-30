@@ -503,6 +503,12 @@ export const nl: McpSummaryTranslations = {
     summary: 'Start een geplande Sprint en maak hem de actieve Sprint van het Project.',
     source: "Start a planned sprint, making it the project's active one.",
   },
+  start_review_run: {
+    summary:
+      'Meld dat je eigen review van een werkitem is begonnen, waarbij je je harness en model noemt, zodat het werkitem toont dat het wordt beoordeeld. Het claimt niets en wijzigt geen status.',
+    source:
+      'Say your own review of a card has begun, naming your harness and model, so the card shows it is being reviewed. It claims nothing and moves no status.',
+  },
   start_work_item_run: {
     summary:
       'Open je eigen Run van een werkitem dat je vasthoudt, waarbij je je harness en model noemt, zodat die verschijnt bij Runs en op het werkitem.',

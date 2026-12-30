@@ -245,6 +245,8 @@ describe('ReviewToRunRow — while the review runs', () => {
     [{ origin: 'hosted', agentName: null }, 'Reviewing in Motir agent.'],
     [{ origin: 'instance', agentName: 'Claude Code' }, 'Reviewing in Claude Code.'],
     [{ origin: 'instance', agentName: null }, 'Reviewing in an agent.'],
+    // A review run with the `motir review` skill (MOTIR-13771): the harness it runs in.
+    [{ origin: 'local', agentName: 'Codex' }, 'Reviewing in Codex.'],
   ] as const)('says where the review runs: %o', async (run, sentence) => {
     await mountRow({ reviewing: { ...RUNNING, ...run } });
     expect(line().querySelector('b')?.textContent).toBe(sentence);
