@@ -6988,7 +6988,7 @@
       "errorDescription": "Er ging iets mis bij het ophalen van de werkruimtes van deze organisatie. Probeer het opnieuw.",
       "removeTitle": "{workspace} verwijderen?",
       "removeDesc": "Hiermee worden de werkruimte en alles erin definitief verwijderd: {projects, plural, one {# project} other {# projecten}} met hun werkitems, Sprints en borden. {members, plural, one {# lid verliest} other {# leden verliezen}} de toegang ertoe; ze blijven in {org}.",
-      "removeCodeIndex": "De GitHub-repository's die met {org} zijn verbonden, de GitLab-projecten die de andere werkruimten gebruiken en de code-index die Motir ervan heeft opgebouwd, blijven bij de organisatie. GitLab-projecten die alleen deze werkruimte gebruikt, worden ontkoppeld.",
+      "removeCodeIndex": "De GitHub- en GitLab-repository's die met {org} zijn verbonden en de code-index die Motir ervan heeft opgebouwd, blijven bij de organisatie voor de andere werkruimten.",
       "removeCodeIndexLastWorkspace": "De GitHub- en GitLab-verbindingen van {org} worden samen met deze werkruimte verwijderd. De repository's van de organisatie zijn dan niet meer met Motir verbonden.",
       "removeLastWorkspace": "Dit is de enige werkruimte van {org}. Na het verwijderen heeft de organisatie geen werkruimte meer tot iemand er een aanmaakt.",
       "removeHostedRepos": "<b>{count, plural, one {# repository die Motir host} other {# repository's die Motir host}}</b> {count, plural, one {wordt} other {worden}} verwijderd. Neem er eerst een over om de code te behouden.",
@@ -10657,6 +10657,7 @@
         "body": "Kies na het autoriseren welke van je GitLab-projecten je wilt synchroniseren — gewoon hier in Motir, niet op een apart scherm. Motir raakt alleen de projecten aan die je koppelt, en je kunt ze altijd weer loskoppelen."
       },
       "cta": "GitLab koppelen",
+      "another": "Nog een GitLab-account koppelen",
       "foot": "Je wordt naar GitLab gestuurd om toestemming te geven en kiest daarna hier projecten."
     },
     "identity": {

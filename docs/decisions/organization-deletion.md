@@ -77,9 +77,9 @@ Two of the answers are not free choices, because we have already published them:
   `CiPeriodCharge` is the only org-keyed-only billing row.
   **Since Bugs MOTIR-13760 and MOTIR-13764 the Git rows no longer go with just any
   workspace:** `deleteWorkspaceCascade` first hands them to a workspace of the
-  organization that remains (`workspaceGitHandoverService`). GitHub's go with the
-  **last** one. A GitLab project goes with its workspace when no other workspace
-  uses it, and Motir's webhook comes off it. The order in §6 is unchanged, because an
+  organization that remains (`workspaceGitHandoverService`). GitHub's and GitLab's
+  alike go with the **last** one, and Motir's webhook then comes off the GitLab
+  projects. The order in §6 is unchanged, because an
   erasure removes every workspace.
 - **motir-ai.** `AiOrganization` cascades `CreditLedger`, `CreditTransaction`,
   `StripeCustomer` and `StripeSubscription`. A `CreditTransaction` survives the

@@ -433,8 +433,8 @@ async function deleteWorkspaceCascade(input: {
     await import('@/lib/services/workspaceHostedRepositoryService');
   const hostOwners = await workspaceHostedRepositoryService.deleteForWorkspace(input.workspaceId);
 
-  // The GitLab projects nobody else uses lose Motir's webhook AFTER the delete, when the
-  // connection's row and its refresh token are gone, so the token is made current now
+  // An organisation's last workspace takes its GitLab connections with it. Motir's webhooks
+  // come off their projects AFTER the delete, when the connection's row and its refresh token are gone, so the token is made current now
   // (Bug MOTIR-13764). Loaded here for the same reason as the hosting teardown.
   const { gitlabConnectionService } = await import('@/lib/services/gitlabConnectionService');
   await gitlabConnectionService.refreshTokensBeforeWorkspaceDelete(input.workspaceId);

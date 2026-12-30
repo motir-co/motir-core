@@ -469,6 +469,7 @@ describe('the four lifecycle triggers (§14.3)', () => {
       data: {
         installationId: `gitlab-ws-${workspace.id}`,
         workspaceId: workspace.id,
+        organizationId: await organizationIdOf(workspace.id),
         accountLogin: 'acme',
         accountType: 'User',
         provider: 'gitlab',
@@ -499,7 +500,10 @@ describe('the four lifecycle triggers (§14.3)', () => {
 
     expect((await allRows()).map((r) => r.repoRef)).toEqual(['acme/api']);
 
-    await gitlabConnectionService.disconnect({ userId: owner.id, workspaceId: workspace.id });
+    await gitlabConnectionService.disconnect(
+      { userId: owner.id, workspaceId: workspace.id },
+      conn.id,
+    );
 
     const rows = await allRows();
     expect(rows.map((r) => r.repoRef).sort()).toEqual(['acme/api', 'acme/web']);

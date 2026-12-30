@@ -1,4 +1,5 @@
 import { ExternalLink, FolderGit2, KeyRound } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { GitlabMark } from '@/components/icons/GitlabMark';
 import { gitlabConnectionService } from '@/lib/services/gitlabConnectionService';
@@ -30,8 +31,9 @@ import { GitlabProjectPicker } from './GitlabProjectPicker';
 // difference rather than flattening it: ONE OAuth authorization conveys identity
 // AND project access (there is no App to install), and project selection is
 // IN-APP — the `api` scope lets Motir enumerate and connect projects here (Panel
-// 2b) rather than on a screen of GitLab's. The connection is WORKSPACE-scoped and
-// reuses `GithubInstallation` under `provider: 'gitlab'` (MOTIR-1474).
+// 2b) rather than on a screen of GitLab's. The connections are the ORGANISATION's,
+// one per GitLab account, and read the same from every workspace (MOTIR-13764);
+// each reuses `GithubInstallation` under `provider: 'gitlab'` (MOTIR-1474).
 
 // ⚠️ WRITING IS ORG ADMIN, AND THIS CARD IS TOLD SO (MOTIR-6320). The page
 // computed `canDisconnect` for the GitHub arm and never handed it here, so every
@@ -57,19 +59,17 @@ export async function GitlabConnection({
   canManage: boolean;
   organizationName: string;
 }) {
-  const connection = await gitlabConnectionService.getConnectionForWorkspace({
-    userId,
-    workspaceId,
-  });
-  return !connection ? (
+  const connections = await gitlabConnectionService.listConnections({ userId, workspaceId });
+  return connections.length === 0 ? (
     <NotConnectedPanel
       connectHref={OAUTH_START_PATH}
       canManage={canManage}
       organizationName={organizationName}
     />
   ) : (
-    <ConnectedPanel
-      connection={connection}
+    <ConnectedPanels
+      connections={connections}
+      connectHref={OAUTH_START_PATH}
       canManage={canManage}
       organizationName={organizationName}
     />
@@ -147,8 +147,45 @@ async function NotConnectedPanel({
   );
 }
 
-/** Panel 2 — connected: the identity card + the project-selection list. */
-async function ConnectedPanel({
+/** Panel 2, once per connected GitLab account, then the way to authorize another. The same
+ *  link refreshes an account that is already connected. */
+async function ConnectedPanels({
+  connections,
+  connectHref,
+  canManage,
+  organizationName,
+}: {
+  connections: GithubInstallationDTO[];
+  connectHref: string;
+  canManage: boolean;
+  organizationName: string;
+}) {
+  const t = await getTranslations('gitlab.connect');
+  return (
+    <div className="flex flex-col gap-6">
+      {connections.map((connection) => (
+        <AccountPanel
+          key={connection.id}
+          connection={connection}
+          canManage={canManage}
+          organizationName={organizationName}
+        />
+      ))}
+      {canManage ? (
+        <a
+          href={connectHref}
+          className={buttonVariants({ variant: 'secondary', className: 'self-start' })}
+        >
+          <GitlabMark className="h-4 w-4" aria-hidden />
+          {t('another')}
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+/** One GitLab account: the identity card + the project-selection list. */
+function AccountPanel({
   connection,
   canManage,
   organizationName,
@@ -157,8 +194,8 @@ async function ConnectedPanel({
   canManage: boolean;
   organizationName: string;
 }) {
-  const t = await getTranslations('gitlab');
-  const tGithub = await getTranslations('github');
+  const t = useTranslations('gitlab');
+  const tGithub = useTranslations('github');
   const base = gitlabBaseUrl();
   const host = new URL(base).host;
   const profileUrl = `${base}/${connection.accountLogin}`;
@@ -186,7 +223,7 @@ async function ConnectedPanel({
           login={connection.accountLogin}
           verified={t('identity.verified')}
           caption={t('identity.connectedAs', { name: connection.accountLogin })}
-          trailing={canManage ? <GitlabDisconnectButton /> : null}
+          trailing={canManage ? <GitlabDisconnectButton connectionId={connection.id} /> : null}
         />
       </Card>
 
@@ -235,7 +272,7 @@ async function ConnectedPanel({
               ))}
             </ul>
           )}
-          {canManage ? <GitlabProjectPicker /> : null}
+          {canManage ? <GitlabProjectPicker connectionId={connection.id} /> : null}
         </div>
       </Card>
     </div>

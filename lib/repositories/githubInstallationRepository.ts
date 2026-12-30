@@ -108,34 +108,17 @@ export const githubInstallationRepository = {
     });
   },
 
-  /** The GitHub connections a workspace delete can reach (MOTIR-13760): the ones made from
+  /** The Git connections a workspace delete can reach (MOTIR-13760): the ones made from
    *  the workspace, and the ones its organization owns or is linked to. Ordered by
    *  `installation_id`, so every caller that locks them takes the locks in one order. */
-  async listGithubForWorkspaceHandover(
+  async listForWorkspaceHandover(
     workspaceId: string,
     organizationId: string,
     tx: Prisma.TransactionClient,
   ): Promise<GithubInstallation[]> {
     return tx.githubInstallation.findMany({
       where: {
-        provider: 'github',
         OR: [{ workspaceId }, { organizationId }, { orgLinks: { some: { organizationId } } }],
-      },
-      orderBy: { installationId: 'asc' },
-    });
-  },
-
-  /** The GitLab connections a workspace delete can reach (MOTIR-13764): the ones the
-   *  workspace holds, and the ones another workspace holds behind a project whose row names
-   *  this one. Ordered by `installation_id`, for the same lock order. */
-  async listGitlabForWorkspaceHandover(
-    workspaceId: string,
-    tx: Prisma.TransactionClient,
-  ): Promise<GithubInstallation[]> {
-    return tx.githubInstallation.findMany({
-      where: {
-        provider: 'gitlab',
-        OR: [{ workspaceId }, { repos: { some: { workspaceId } } }],
       },
       orderBy: { installationId: 'asc' },
     });
@@ -166,15 +149,14 @@ export const githubInstallationRepository = {
     await tx.githubInstallation.update({ where: { id }, data: { workspaceId, organizationId } });
   },
 
-  /** The GitLab connections a workspace holds, oldest first. Normally none or one; a
-   *  workspace that had its own when a deleted sibling's was handed to it holds both
+  /** The GitLab connections an organization owns, oldest first — one per GitLab account
    *  (MOTIR-13764). */
-  async listGitlabByWorkspace(
-    workspaceId: string,
+  async listGitlabByOrganization(
+    organizationId: string,
     tx: Prisma.TransactionClient,
   ): Promise<GithubInstallation[]> {
     return tx.githubInstallation.findMany({
-      where: { workspaceId, provider: 'gitlab' },
+      where: { organizationId, provider: 'gitlab' },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
   },

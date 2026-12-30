@@ -158,9 +158,9 @@ describe('a plain workspace member is REFUSED, and nothing happens (MOTIR-6320)'
     const fetchMock = stubGitlab();
     const before = await snapshot(s.workspace.id, s.conn.id);
 
-    await expect(gitlabConnectionService.disconnect(s.ctxOf(s.member.id))).rejects.toBeInstanceOf(
-      OrgForbiddenError,
-    );
+    await expect(
+      gitlabConnectionService.disconnect(s.ctxOf(s.member.id), s.conn.id),
+    ).rejects.toBeInstanceOf(OrgForbiddenError);
 
     expect(await snapshot(s.workspace.id, s.conn.id)).toEqual(before);
     expect(before.connections).toBe(1);
@@ -174,7 +174,7 @@ describe('a plain workspace member is REFUSED, and nothing happens (MOTIR-6320)'
     const before = await snapshot(s.workspace.id, s.conn.id);
 
     await expect(
-      gitlabConnectionService.connectProject(s.ctxOf(s.member.id), '34'),
+      gitlabConnectionService.connectProject(s.ctxOf(s.member.id), s.conn.id, '34'),
     ).rejects.toBeInstanceOf(OrgForbiddenError);
 
     expect(await snapshot(s.workspace.id, s.conn.id)).toEqual(before);
@@ -202,7 +202,7 @@ describe('a plain workspace member is REFUSED, and nothing happens (MOTIR-6320)'
     const fetchMock = stubGitlab();
 
     await expect(
-      gitlabConnectionService.listSelectableProjects(s.ctxOf(s.member.id)),
+      gitlabConnectionService.listSelectableProjects(s.ctxOf(s.member.id), s.conn.id),
     ).rejects.toBeInstanceOf(OrgForbiddenError);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -215,7 +215,7 @@ describe('a plain workspace member is REFUSED, and nothing happens (MOTIR-6320)'
     const s = await setup();
     stubGitlab();
     await expect(
-      gitlabConnectionService.disconnect(s.ctxOf(s.wsManager.id)),
+      gitlabConnectionService.disconnect(s.ctxOf(s.wsManager.id), s.conn.id),
     ).rejects.toBeInstanceOf(OrgForbiddenError);
     expect((await snapshot(s.workspace.id, s.conn.id)).connections).toBe(1);
   });
@@ -230,10 +230,10 @@ describe('the org Owner and an org Admin still perform all three', () => {
     stubGitlab();
     const ctx = s.ctxOf(s[who].id);
 
-    const projects = await gitlabConnectionService.listSelectableProjects(ctx);
+    const projects = await gitlabConnectionService.listSelectableProjects(ctx, s.conn.id);
     expect(projects.map((p) => p.repoId).sort()).toEqual(['12', '34']);
 
-    await gitlabConnectionService.connectProject(ctx, '34');
+    await gitlabConnectionService.connectProject(ctx, s.conn.id, '34');
     expect((await snapshot(s.workspace.id, s.conn.id)).repoIds).toEqual(['12', '34']);
 
     await gitlabConnectionService.disconnectProject(ctx, '34');
@@ -241,7 +241,7 @@ describe('the org Owner and an org Admin still perform all three', () => {
     expect(afterProject.repoIds).toEqual(['12']);
     expect(afterProject.offboarding).toBeGreaterThan(0);
 
-    await gitlabConnectionService.disconnect(ctx);
+    await gitlabConnectionService.disconnect(ctx, s.conn.id);
     expect((await snapshot(s.workspace.id, s.conn.id)).connections).toBe(0);
   });
 });
@@ -320,23 +320,41 @@ describe('completeOAuthCallback — only an org Owner or Admin may establish the
   it.each([
     ['the Owner', 'owner'],
     ['an Admin', 'orgAdmin'],
-  ] as const)('%s re-connects, replacing the credential on the SAME row', async (_label, who) => {
-    const s = await setup();
-    stubGitlabGrant(`${who}-gl`, `${who}-token`);
+  ] as const)(
+    '%s re-connects the account, replacing its credential on the SAME row',
+    async (_label, who) => {
+      const s = await setup();
+      stubGitlabGrant('octocat', `${who}-token`);
 
-    await expect(gitlabConnectionService.assertMayConnect(s.ctxOf(s[who].id))).resolves.toBe(
-      undefined,
-    );
+      await expect(gitlabConnectionService.assertMayConnect(s.ctxOf(s[who].id))).resolves.toBe(
+        undefined,
+      );
+      await gitlabConnectionService.completeOAuthCallback({
+        code: 'admin-code',
+        workspaceId: s.workspace.id,
+        userId: s[who].id,
+      });
+
+      const after = await readConnection(s.conn.installationId);
+      expect(after.id).toBe(s.conn.id);
+      expect(decryptToken(after.accessTokenEncrypted!)).toBe(`${who}-token`);
+      expect((await snapshot(s.workspace.id, s.conn.id)).connections).toBe(1);
+    },
+  );
+
+  it('a different GitLab account is added beside the first, which keeps its credential (MOTIR-13764)', async () => {
+    const s = await setup();
+    stubGitlabGrant('bea', 'bea-token');
+    const before = await readConnection(s.conn.installationId);
+
     const dto = await gitlabConnectionService.completeOAuthCallback({
       code: 'admin-code',
       workspaceId: s.workspace.id,
-      userId: s[who].id,
+      userId: s.orgAdmin.id,
     });
 
-    expect(dto.accountLogin).toBe(`${who}-gl`);
-    const after = await readConnection(s.conn.installationId);
-    expect(after.id).toBe(s.conn.id);
-    expect(after.accountLogin).toBe(`${who}-gl`);
-    expect(decryptToken(after.accessTokenEncrypted!)).toBe(`${who}-token`);
+    expect(dto.accountLogin).toBe('bea');
+    expect(dto.id).not.toBe(s.conn.id);
+    expect(await readConnection(s.conn.installationId)).toEqual(before);
   });
 });

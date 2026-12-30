@@ -19,9 +19,9 @@ import type { GithubInstallationDTO } from '@/lib/dto/github';
 // holds the card's own contract, which is what keeps it honest wherever it is
 // mounted — and what the write-control guard now reads it for.
 
-const getConnectionForWorkspace = vi.hoisted(() => vi.fn());
+const listConnections = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/services/gitlabConnectionService', () => ({
-  gitlabConnectionService: { getConnectionForWorkspace },
+  gitlabConnectionService: { listConnections },
 }));
 vi.mock('@/app/(authed)/settings/organization/git/actions', () => ({
   disconnectGitlabAction: vi.fn(),
@@ -52,6 +52,7 @@ afterEach(() => {
 const ADMIN_ONLY = 'Only owners and admins of Acme can connect or disconnect a git host.';
 
 const CONNECTION = {
+  id: 'conn-1',
   accountLogin: 'octocat',
   repos: [{ id: 'r1', repoId: '12', owner: 'moooon', name: 'motir-core', defaultBranch: 'main' }],
 } as unknown as GithubInstallationDTO;
@@ -70,16 +71,17 @@ async function renderCard(canManage: boolean) {
 
 describe('connected — a plain member', () => {
   it('is offered no Disconnect and no Connect, and is told who can', async () => {
-    getConnectionForWorkspace.mockResolvedValue(CONNECTION);
+    listConnections.mockResolvedValue([CONNECTION]);
     await renderCard(false);
 
     expect(screen.queryByRole('button', { name: /disconnect/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /connect a project/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /connect another/i })).toBeNull();
     expect(screen.getByText(ADMIN_ONLY)).toBeTruthy();
   });
 
   it('sees the project still syncing, with its switch DISABLED', async () => {
-    getConnectionForWorkspace.mockResolvedValue(CONNECTION);
+    listConnections.mockResolvedValue([CONNECTION]);
     await renderCard(false);
 
     const toggle = screen.getByRole('switch');
@@ -90,7 +92,7 @@ describe('connected — a plain member', () => {
 
 describe('connected — an Owner or Admin', () => {
   it('keeps Disconnect, the picker and a live switch, with no refusal sentence', async () => {
-    getConnectionForWorkspace.mockResolvedValue(CONNECTION);
+    listConnections.mockResolvedValue([CONNECTION]);
     const { container } = await renderCard(true);
 
     expect(screen.getByRole('button', { name: /disconnect/i })).toBeTruthy();
@@ -98,11 +100,23 @@ describe('connected — an Owner or Admin', () => {
     expect(container.textContent).not.toContain(ADMIN_ONLY);
     expect(screen.getByRole('button', { name: /connect a project/i })).toBeTruthy();
   });
+
+  it('sees every account the organisation connected, and the link that adds another', async () => {
+    const second = { ...CONNECTION, id: 'conn-2', accountLogin: 'bea', repos: [] };
+    listConnections.mockResolvedValue([CONNECTION, second]);
+    await renderCard(true);
+
+    expect(screen.getByText('@octocat')).toBeTruthy();
+    expect(screen.getByText('@bea')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Connect another GitLab account' }).getAttribute('href'),
+    ).toBe('/api/gitlab/oauth/start');
+  });
 });
 
 describe('not connected', () => {
   it('a plain member gets no Connect GitLab link — the sentence stands in its place', async () => {
-    getConnectionForWorkspace.mockResolvedValue(null);
+    listConnections.mockResolvedValue([]);
     const { container } = await renderCard(false);
 
     expect(container.querySelector('a[href="/api/gitlab/oauth/start"]')).toBeNull();
@@ -110,7 +124,7 @@ describe('not connected', () => {
   });
 
   it('an Owner or Admin gets the Connect GitLab link', async () => {
-    getConnectionForWorkspace.mockResolvedValue(null);
+    listConnections.mockResolvedValue([]);
     const { container } = await renderCard(true);
 
     expect(container.querySelector('a[href="/api/gitlab/oauth/start"]')).not.toBeNull();

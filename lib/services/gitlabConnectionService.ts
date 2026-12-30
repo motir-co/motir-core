@@ -1,13 +1,10 @@
 import type { GithubInstallation, GithubRepo, Prisma } from '@/generated/prisma/client';
 import { assertWorkspaceOrgNotClosing } from '@/lib/organizations/closingGuard';
 import { assertOrgAdmin } from '@/lib/services/organizationAccessService';
-import {
-  bindWorkspaceContext,
-  withSystemContext,
-  withWorkspaceContext,
-} from '@/lib/workspaces/context';
+import { withSystemContext, withSystemReach, withWorkspaceContext } from '@/lib/workspaces/context';
 import { githubInstallationRepository } from '@/lib/repositories/githubInstallationRepository';
 import { resolveOrganizationId } from '@/lib/github/resolveOrganizationId';
+import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { codeGraphOffboardingService } from '@/lib/services/codeGraphOffboardingService';
 import { toGithubInstallationDTO } from '@/lib/mappers/githubMappers';
@@ -47,37 +44,79 @@ import type { ReleasedGitlabProjects } from '@/lib/services/workspaceGitHandover
 // races the boundary (GitLab access tokens last ~2h; a 60s skew is ample).
 const EXPIRY_SKEW_MS = 60_000;
 
-/** The synthetic, stable connection id for a workspace's GitLab connection. GitLab
- *  has no host "installation id", so we derive one from the workspace — unique
- *  (workspace ids are unique) and stable across re-connects (the upsert refreshes
- *  the same row rather than creating a duplicate). */
-function connectionId(workspaceId: string): string {
-  return `gitlab-ws-${workspaceId}`;
+/** The synthetic, stable id of an organisation's connection to one GitLab account. GitLab has
+ *  no host "installation id", so it is made from the two things a connection is between: the
+ *  organisation that owns it and the account that authorized it (MOTIR-13764). A connection
+ *  made before that carries `gitlab-ws-<workspaceId>` and keeps it: the id is opaque, and jobs
+ *  already queued name it. */
+function connectionId(organizationId: string, gitlabUserId: number): string {
+  return `gitlab-org-${organizationId}-${gitlabUserId}`;
 }
 
 /**
- * The GitLab connection a workspace's screens and writes act on. Its OWN comes first; one
- * handed over by a deleted sibling (MOTIR-13764) keeps the id it was minted with, and is
- * what this answers when the workspace has none of its own. A workspace holding both reaches
- * the second once its own is disconnected.
+ * The organisation's existing connection to the GitLab account that just authorized, or null
+ * when the account is new to it. An older id does not carry the GitLab user, so those rows are
+ * matched by login; when several workspaces had each connected the same account, the one made
+ * from the acting workspace comes first.
  */
-async function findWorkspaceConnection(
-  workspaceId: string,
+async function findAccountConnection(
+  args: { organizationId: string; workspaceId: string; id: number; username: string },
   tx: Prisma.TransactionClient,
 ): Promise<GithubInstallation | null> {
-  const held = await githubInstallationRepository.listGitlabByWorkspace(workspaceId, tx);
-  return held.find((row) => row.installationId === connectionId(workspaceId)) ?? held[0] ?? null;
+  const owned = await githubInstallationRepository.listGitlabByOrganization(
+    args.organizationId,
+    tx,
+  );
+  const current = connectionId(args.organizationId, args.id);
+  const exact = owned.find((row) => row.installationId === current);
+  if (exact) return exact;
+  const legacy = owned.filter(
+    (row) => row.installationId.startsWith('gitlab-ws-') && row.accountLogin === args.username,
+  );
+  return legacy.find((row) => row.workspaceId === args.workspaceId) ?? legacy[0] ?? null;
+}
+
+/** One of the GitLab connections the acting workspace's organisation owns, by row id. The id
+ *  comes from the request, so a connection of another organisation reads as absent. */
+async function findOwnedConnection(
+  ctx: { workspaceId: string },
+  id: string,
+  tx: Prisma.TransactionClient,
+): Promise<GithubInstallation | null> {
+  const organizationId = await resolveOrganizationId(ctx.workspaceId, tx);
+  const owned = await githubInstallationRepository.listGitlabByOrganization(organizationId, tx);
+  return owned.find((row) => row.id === id) ?? null;
+}
+
+/** The organisation's connected GitLab projects, whichever connection they came through. */
+async function listOwnedProjects(
+  ctx: { workspaceId: string },
+  tx: Prisma.TransactionClient,
+): Promise<GithubRepo[]> {
+  const organizationId = await resolveOrganizationId(ctx.workspaceId, tx);
+  const repos = await githubRepoRepository.listByOrganization(organizationId, tx);
+  return repos.filter((repo) => repo.provider === 'gitlab');
+}
+
+/** Every workspace of the acting workspace's organisation: a code graph is stored per project,
+ *  and any of the organisation's projects may use a connected repository. */
+async function listOrganizationWorkspaceIds(workspaceId: string): Promise<string[]> {
+  return withSystemContext(async (tx) => {
+    const organizationId = await resolveOrganizationId(workspaceId, tx);
+    const workspaces = await workspaceRepository.listByOrganization(organizationId, tx);
+    return workspaces.map((workspace) => workspace.id);
+  });
 }
 
 /**
- * WHO MAY MANAGE THE WORKSPACE'S GITLAB CONNECTION — an Owner or Admin of the
+ * WHO MAY MANAGE THE ORGANISATION'S GITLAB CONNECTIONS — an Owner or Admin of the
  * organisation that owns it, the same `manageOrgSettings` capability the GitHub
  * arm's disconnect asserts (`organizationRepoService.disconnectFromOrganisation`)
  * and the Git page renders its controls from (MOTIR-6320).
  *
  * ⚠️ THE CONNECTION'S WRITES CHECKED NOTHING BUT RLS BEFORE THIS, and RLS answers
  * a different question: whether the actor is IN the workspace, not what they may
- * do there. So any member could delete the workspace's GitLab credential, register
+ * do there. So any member could delete the organisation's GitLab credential, register
  * a webhook and start indexing, or schedule a project's code graph for removal —
  * while the page said these were owner/admin controls.
  *
@@ -137,25 +176,17 @@ async function removeProjectWebhooks(
   }
 }
 
-/** Queue the disconnected repositories' code graphs for removal, in the projects of the
- *  workspace that held the connection and of the ones the rows named (MOTIR-13764). */
+/** Queue the disconnected repositories' code graphs for removal in every workspace of the
+ *  organisation. */
 async function enqueueOffboarding(
-  connectionWorkspaceId: string,
+  workspaceId: string,
   repos: GithubRepo[],
   reason: CodeGraphOffboardReason,
 ): Promise<void> {
-  const refs = new Map<string, string[]>([
-    [connectionWorkspaceId, repos.map((repo) => `${repo.owner}/${repo.name}`)],
-  ]);
-  for (const repo of repos) {
-    if (repo.workspaceId === connectionWorkspaceId) continue;
-    refs.set(repo.workspaceId, [
-      ...(refs.get(repo.workspaceId) ?? []),
-      `${repo.owner}/${repo.name}`,
-    ]);
-  }
-  for (const [workspaceId, repoRefs] of refs) {
-    await codeGraphOffboardingService.enqueueForRepos(workspaceId, repoRefs, reason);
+  if (repos.length === 0) return;
+  const refs = repos.map((repo) => `${repo.owner}/${repo.name}`);
+  for (const id of await listOrganizationWorkspaceIds(workspaceId)) {
+    await codeGraphOffboardingService.enqueueForRepos(id, refs, reason);
   }
 }
 
@@ -181,8 +212,8 @@ export const gitlabConnectionService = {
   },
 
   /**
-   * Refuse, before the member is sent to GitLab, anyone who may not establish the
-   * workspace's GitLab connection (MOTIR-6765) — the start route's early answer.
+   * Refuse, before the member is sent to GitLab, anyone who may not establish a
+   * GitLab connection (MOTIR-6765) — the start route's early answer.
    * It is a courtesy, not the gate: `completeOAuthCallback` asserts the same
    * predicate itself, because the callback is reachable without passing through
    * here. Throws what `assertMayManageGitlab` throws.
@@ -193,9 +224,10 @@ export const gitlabConnectionService = {
 
   /**
    * Complete the connect grant: exchange `code` for the access + refresh token
-   * set, read the GitLab user, encrypt both tokens, and upsert the workspace's
-   * GitLab connection (under `withWorkspaceContext`, so RLS binds it to the
-   * workspace). Returns the token-free DTO. Throws GitlabOAuthNotConfiguredError
+   * set, read the GitLab user, encrypt both tokens, and upsert the
+   * organisation's connection to that GitLab account (MOTIR-13764): an account already
+   * connected is refreshed in place, from whichever workspace it was connected, and a
+   * different one is added beside it. Returns the token-free DTO. Throws GitlabOAuthNotConfiguredError
    * (unwired) or GitlabOAuthExchangeError (exchange / user read failed), and —
    * before any GitLab call — OrgForbiddenError / OrganizationNotFoundError for an
    * actor who may not manage the connection (MOTIR-6765).
@@ -208,10 +240,8 @@ export const gitlabConnectionService = {
     // Refused before the code is spent (MOTIR-6396): no new connection in an org
     // scheduled for deletion.
     //
-    // ⚠️ AND NONE FROM ANYONE BUT AN ORG OWNER OR ADMIN (MOTIR-6765). The upsert
-    // below is keyed on the WORKSPACE, not the actor, so a member's grant does not
-    // add a second connection — it OVERWRITES the existing one, handing every sync,
-    // webhook and index run the member's own GitLab account and token. Asserted
+    // ⚠️ AND NONE FROM ANYONE BUT AN ORG OWNER OR ADMIN (MOTIR-6765). The grant becomes the
+    // ORGANISATION's credential, or replaces the one it has for this account. Asserted
     // here rather than only in the start route, because the callback is reachable
     // by URL without passing through it.
     await withWorkspaceContext(
@@ -226,27 +256,32 @@ export const gitlabConnectionService = {
 
     const row = await withWorkspaceContext(
       { userId: args.userId, workspaceId: args.workspaceId },
-      async (tx) =>
-        githubInstallationRepository.upsertGitlabConnection(
-          {
-            // A connection taken over from a deleted workspace is refreshed in place.
-            installationId:
-              (await findWorkspaceConnection(args.workspaceId, tx))?.installationId ??
-              connectionId(args.workspaceId),
-            workspaceId: args.workspaceId,
-            // The tier that OWNS the connection (Story MOTIR-4669 · MOTIR-4649),
-            // resolved through the workspace. Never null here: a GitLab
-            // connection is always a tenant's own grant — there is no shared
-            // installation on this provider.
-            organizationId: await resolveOrganizationId(args.workspaceId, tx),
-            accountLogin: gitlabUser.username,
-            accountType: 'User',
-            accessTokenEncrypted: encryptToken(tokens.accessToken),
-            refreshTokenEncrypted: encryptToken(tokens.refreshToken),
-            tokenExpiresAt: tokens.expiresAt,
-          },
+      async (tx) => {
+        await assertMayManageGitlab(args, tx);
+        const organizationId = await resolveOrganizationId(args.workspaceId, tx);
+        const existing = await findAccountConnection(
+          { ...gitlabUser, organizationId, workspaceId: args.workspaceId },
           tx,
-        ),
+        );
+        // A connection found may have been made from another workspace, which this one's
+        // binding cannot write.
+        return withSystemReach(tx, () =>
+          githubInstallationRepository.upsertGitlabConnection(
+            {
+              installationId:
+                existing?.installationId ?? connectionId(organizationId, gitlabUser.id),
+              workspaceId: existing?.workspaceId ?? args.workspaceId,
+              organizationId,
+              accountLogin: gitlabUser.username,
+              accountType: 'User',
+              accessTokenEncrypted: encryptToken(tokens.accessToken),
+              refreshTokenEncrypted: encryptToken(tokens.refreshToken),
+              tokenExpiresAt: tokens.expiresAt,
+            },
+            tx,
+          ),
+        );
+      },
     );
 
     return toGithubInstallationDTO(row, []);
@@ -303,14 +338,19 @@ export const gitlabConnectionService = {
   },
 
   /**
-   * Make current the tokens of every GitLab connection a workspace delete reaches
-   * (MOTIR-13764), so {@link removeReleasedWebhooks} has a usable one after the rows are
-   * gone. Best-effort: an authorization GitLab has revoked must not hold a workspace.
+   * Make current the tokens of the GitLab connections that will go with an organisation's LAST
+   * workspace (MOTIR-13764), so {@link removeReleasedWebhooks} has a usable one after the rows
+   * are gone. Any other workspace's delete keeps the connections, so it refreshes nothing.
+   * Best-effort: an authorization GitLab has revoked must not hold a workspace.
    */
   async refreshTokensBeforeWorkspaceDelete(workspaceId: string): Promise<void> {
-    const connections = await withSystemContext((tx) =>
-      githubInstallationRepository.listGitlabForWorkspaceHandover(workspaceId, tx),
-    );
+    const connections = await withSystemContext(async (tx) => {
+      const organizationId = await workspaceRepository.findOrganizationId(workspaceId, tx);
+      if (organizationId === null) return [];
+      const workspaces = await workspaceRepository.listByOrganization(organizationId, tx);
+      if (workspaces.length > 1) return [];
+      return githubInstallationRepository.listGitlabByOrganization(organizationId, tx);
+    });
     for (const { installationId } of connections) {
       try {
         await gitlabConnectionService.getAccessToken(installationId);
@@ -321,7 +361,7 @@ export const gitlabConnectionService = {
   },
 
   /**
-   * Take Motir's webhook off the GitLab projects a deleted workspace took with it
+   * Take Motir's webhook off the GitLab projects an organisation's last workspace took with it
    * (MOTIR-13764). Call it after the delete has committed. Never throws.
    */
   async removeReleasedWebhooks(released: ReleasedGitlabProjects[]): Promise<void> {
@@ -336,23 +376,29 @@ export const gitlabConnectionService = {
   },
 
   /**
-   * The workspace's GitLab connection (token-free DTO) WITH its connected projects
-   * (`github_repo` rows under the connection), or null when unconnected — the read
-   * the settings surface (7.23.7 / MOTIR-1478) renders. Workspace context; the
-   * connection row + its repos are read in ONE transaction so the settings page
-   * shows a consistent snapshot.
+   * The organisation's GitLab connections (token-free DTOs) WITH their connected projects, oldest
+   * first — the read the settings surface renders, the same from every workspace (MOTIR-13764).
+   * One transaction, so the page shows a consistent snapshot; the organisation read policies
+   * answer for rows another workspace holds.
    */
-  async getConnectionForWorkspace(ctx: {
+  async listConnections(ctx: {
     userId: string;
     workspaceId: string;
-  }): Promise<GithubInstallationDTO | null> {
+  }): Promise<GithubInstallationDTO[]> {
     return withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId },
       async (tx) => {
-        const row = await findWorkspaceConnection(ctx.workspaceId, tx);
-        if (!row) return null;
-        const repos = await githubRepoRepository.listByInstallation(row.id, tx);
-        return toGithubInstallationDTO(row, repos);
+        const organizationId = await resolveOrganizationId(ctx.workspaceId, tx);
+        const rows = await githubInstallationRepository.listGitlabByOrganization(
+          organizationId,
+          tx,
+        );
+        const connections: GithubInstallationDTO[] = [];
+        for (const row of rows) {
+          const repos = await githubRepoRepository.listByInstallation(row.id, tx);
+          connections.push(toGithubInstallationDTO(row, repos));
+        }
+        return connections;
       },
     );
   },
@@ -360,25 +406,25 @@ export const gitlabConnectionService = {
   /**
    * List the authenticated user's GitLab projects for the in-app picker (Panel 2b,
    * MOTIR-1478) — the honest inverse of GitHub's out-of-app install screen. Reads
-   * the connection + its already-connected repo ids (workspace context), then
+   * the connection + the project ids the organisation already has connected, then
    * live-enumerates the user's projects through the GitProvider seam (the stored
    * token, refreshed as needed) and marks which are already connected. Throws
-   * GitlabConnectionNotFoundError when the workspace has no GitLab connection; a
+   * GitlabConnectionNotFoundError when the organisation has no such connection; a
    * live-enumeration failure (a revoked authorization) propagates as the seam's
    * error for the caller to surface as "reconnect".
    */
-  async listSelectableProjects(ctx: {
-    userId: string;
-    workspaceId: string;
-  }): Promise<GitlabSelectableProjectDTO[]> {
+  async listSelectableProjects(
+    ctx: { userId: string; workspaceId: string },
+    connectionRowId: string,
+  ): Promise<GitlabSelectableProjectDTO[]> {
     const conn = await withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId },
       async (tx) => {
         // The list only feeds Connect, so it is gated like Connect (MOTIR-6320).
         await assertMayManageGitlab(ctx, tx);
-        const row = await findWorkspaceConnection(ctx.workspaceId, tx);
+        const row = await findOwnedConnection(ctx, connectionRowId, tx);
         if (!row) throw new GitlabConnectionNotFoundError();
-        const repos = await githubRepoRepository.listByInstallation(row.id, tx);
+        const repos = await listOwnedProjects(ctx, tx);
         return {
           installationId: row.installationId,
           connectedIds: new Set(repos.map((r) => r.repoId)),
@@ -397,13 +443,14 @@ export const gitlabConnectionService = {
   },
 
   /**
-   * Connect a GitLab project to the workspace (MOTIR-1478) — persist the selection
+   * Connect a GitLab project to the organisation (MOTIR-1478) — persist the selection
    * as a `github_repo` row under the GitLab connection. The project's owner / name
    * / default branch are resolved from GitLab's AUTHORITATIVE membership list (not
    * the client's payload), so a stale picker row or an id the user has no access
    * to is rejected (GitlabProjectNotFoundError) rather than stored as an
    * unreachable row. Idempotent (upsert). Throws GitlabConnectionNotFoundError
-   * when the workspace is unconnected.
+   * when the organisation has no such connection. A project another of the organisation's
+   * connections already holds is connected, so this does nothing.
    *
    * PROJECT WEBHOOK (MOTIR-5349): the hook that makes the project's merge-request,
    * pipeline, push and deployment events reach `/api/gitlab/webhook` is registered
@@ -427,6 +474,7 @@ export const gitlabConnectionService = {
    */
   async connectProject(
     ctx: { userId: string; workspaceId: string },
+    connectionRowId: string,
     repoId: string,
   ): Promise<void> {
     const conn = await withWorkspaceContext(
@@ -434,10 +482,17 @@ export const gitlabConnectionService = {
       async (tx) => {
         await assertMayManageGitlab(ctx, tx);
         await assertWorkspaceOrgNotClosing(ctx.workspaceId, tx);
-        return findWorkspaceConnection(ctx.workspaceId, tx);
+        const found = await findOwnedConnection(ctx, connectionRowId, tx);
+        if (!found) throw new GitlabConnectionNotFoundError();
+        // A project is connected ONCE to the organisation. One that another of its connections
+        // already holds is connected, and a second row would sync it twice.
+        const held = await listOwnedProjects(ctx, tx);
+        return held.some((repo) => repo.repoId === repoId && repo.installationId !== found.id)
+          ? null
+          : found;
       },
     );
-    if (!conn) throw new GitlabConnectionNotFoundError();
+    if (!conn) return;
 
     const projects = await getGitProvider('gitlab').fetchInstallationRepos(conn.installationId);
     const match = projects.find((p) => p.providerRepoId === repoId);
@@ -453,34 +508,35 @@ export const gitlabConnectionService = {
     const { isNewlyConnected, homeWorkspaceId } = await withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId },
       async (tx) => {
+        await assertMayManageGitlab(ctx, tx);
+        const organizationId = await resolveOrganizationId(ctx.workspaceId, tx);
         const existing = await githubRepoRepository.findByInstallationAndRepoId(
           conn.id,
           match.providerRepoId,
           tx,
         );
-        // The row's own tenancy (MOTIR-1931): the connection's workspace, except for a
-        // project handed over by a deleted workspace, whose row names the workspace that
-        // uses it (MOTIR-13764) and keeps doing so. The binding follows, because the
-        // `github_repo` write policy reads this column.
+        // The workspace a row names is where the project was connected from, and its deliveries
+        // are attributed to it (MOTIR-1931). Connecting it again from another workspace leaves
+        // that alone, and the write needs the reach for the same reason.
         const home = existing?.workspaceId ?? ctx.workspaceId;
-        await bindWorkspaceContext(tx, home);
-        await githubRepoRepository.upsert(
-          {
-            installationId: conn.id,
-            workspaceId: home,
-            // …and the tier that owns it (MOTIR-4649), resolved the same way.
-            organizationId: await resolveOrganizationId(home, tx),
-            repoId: match.providerRepoId,
-            owner: match.owner,
-            name: match.name,
-            defaultBranch: match.defaultBranch,
-            // The project's own liveness at connect time (MOTIR-1959). An
-            // archived GitLab project is read-only exactly as an archived GitHub
-            // repo is, so the same column answers for both providers.
-            archived: match.archived,
-            provider: 'gitlab',
-          },
-          tx,
+        await withSystemReach(tx, () =>
+          githubRepoRepository.upsert(
+            {
+              installationId: conn.id,
+              workspaceId: home,
+              organizationId,
+              repoId: match.providerRepoId,
+              owner: match.owner,
+              name: match.name,
+              defaultBranch: match.defaultBranch,
+              // The project's own liveness at connect time (MOTIR-1959). An
+              // archived GitLab project is read-only exactly as an archived GitHub
+              // repo is, so the same column answers for both providers.
+              archived: match.archived,
+              provider: 'gitlab',
+            },
+            tx,
+          ),
         );
         return { isNewlyConnected: existing === null, homeWorkspaceId: home };
       },
@@ -493,7 +549,7 @@ export const gitlabConnectionService = {
     if (isNewlyConnected) {
       await enqueueCodeGraphIndex({
         installationId: conn.installationId,
-        workspaceId: ctx.workspaceId,
+        workspaceId: homeWorkspaceId,
         repoOwner: match.owner,
         repoName: match.name,
         defaultBranch: match.defaultBranch,
@@ -511,7 +567,7 @@ export const gitlabConnectionService = {
     // case where a pending removal must be called off, and gating the cancel on
     // "newly connected" would leave that user's graph queued for deletion by an
     // action that plainly reversed the deletion's cause.
-    for (const workspaceId of new Set([ctx.workspaceId, homeWorkspaceId])) {
+    for (const workspaceId of await listOrganizationWorkspaceIds(ctx.workspaceId)) {
       await codeGraphOffboardingService.cancelForRepos(workspaceId, [
         `${match.owner}/${match.name}`,
       ]);
@@ -519,62 +575,62 @@ export const gitlabConnectionService = {
   },
 
   /**
-   * Disconnect a GitLab project from the workspace (MOTIR-1478) — remove its
-   * `github_repo` row. Idempotent (a no-op when the project or connection is
-   * already gone). Workspace context; the row's `github_pull_request` rows cascade.
+   * Disconnect a GitLab project from the ORGANISATION (MOTIR-1478 · MOTIR-13764), whichever
+   * workspace it was connected from. Idempotent. Its `github_pull_request` rows cascade.
+   * Two workspaces may each have connected the project before connections were the
+   * organisation's; every such row goes, or the project would still sync.
    */
   async disconnectProject(
     ctx: { userId: string; workspaceId: string },
     repoId: string,
   ): Promise<void> {
-    // Read the row BEFORE deleting it — `owner/name` is the `repoRef` the
-    // offboarding queue is keyed by, and it is gone once the row is (MOTIR-2166 ·
-    // `docs/decisions/code-graph-index-fleet.md` §14.3). Same shape as the
-    // workspace-delete arm's project enumeration, one scale down.
+    // The rows are read BEFORE the delete: `owner/name` is the `repoRef` the offboarding queue
+    // is keyed by (MOTIR-2166 · `docs/decisions/code-graph-index-fleet.md` §14.3).
     const disconnected = await withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId },
       async (tx) => {
         await assertMayManageGitlab(ctx, tx);
         await assertWorkspaceOrgNotClosing(ctx.workspaceId, tx);
-        const conn = await findWorkspaceConnection(ctx.workspaceId, tx);
-        if (!conn) return null;
-        const repo = await githubRepoRepository.findByInstallationAndRepoId(conn.id, repoId, tx);
-        if (!repo) return null;
-        // From the workspace the ROW names, which is another one's for a project handed over
-        // by a deleted workspace (MOTIR-13764): the write policy reads that column.
-        await bindWorkspaceContext(tx, repo.workspaceId);
-        await githubRepoRepository.deleteByInstallationAndRepoId(conn.id, repoId, tx);
-        return { repo, installationId: conn.installationId };
+        const repos = (await listOwnedProjects(ctx, tx)).filter((repo) => repo.repoId === repoId);
+        const organizationId = await resolveOrganizationId(ctx.workspaceId, tx);
+        const owned = await githubInstallationRepository.listGitlabByOrganization(
+          organizationId,
+          tx,
+        );
+        await withSystemReach(tx, async () => {
+          for (const repo of repos) await githubRepoRepository.deleteById(repo.id, tx);
+        });
+        const holders = new Set(repos.map((repo) => repo.installationId));
+        return { repos, connections: owned.filter((row) => holders.has(row.id)) };
       },
     );
 
     // POST-COMMIT, BEST-EFFORT — take Motir's webhook off the project (MOTIR-5349).
     // The connection (and so its token) survives a single-project disconnect.
-    if (disconnected) {
-      await removeProjectWebhooksBestEffort(disconnected.installationId, [
-        disconnected.repo.repoId,
-      ]);
+    for (const { installationId } of disconnected.connections) {
+      await gitlabConnectionService.removeWebhooks(installationId, [repoId]);
     }
 
-    // POST-COMMIT, BEST-EFFORT — enqueue this repo's derived code graph for
-    // removal after the retention window (§14.3, the per-repo arm). Windowed, and
-    // cancelled if the user re-connects: a re-index is a metered container per
-    // (repo × project), so an immediate purge would bill a user for their own
-    // misclick.
-    //
-    // ONE ROW PER PROJECT: a graph is per (project × repo) on motir-ai's side, so
-    // a repo disconnect fans out across the workspace's projects.
-    if (disconnected) {
-      await enqueueOffboarding(ctx.workspaceId, [disconnected.repo], 'repo_disconnected');
-    }
+    // POST-COMMIT, BEST-EFFORT — enqueue the project's derived code graphs for removal after
+    // the retention window (§14.3, the per-repo arm). Windowed, and cancelled if the user
+    // re-connects, so a misclick does not cost them a re-index.
+    await enqueueOffboarding(ctx.workspaceId, disconnected.repos, 'repo_disconnected');
+  },
+
+  /** Take Motir's webhook off projects a connection no longer syncs. Never throws; a project
+   *  another connection still holds keeps its webhook. */
+  async removeWebhooks(installationId: string, projectIds: string[]): Promise<void> {
+    await removeProjectWebhooksBestEffort(installationId, projectIds);
   },
 
   /**
-   * Disconnect the workspace's GitLab connection (idempotent — a no-op when
-   * unconnected). Workspace context. Cascades to any GitLab repo/MR rows via the
-   * FK `onDelete: Cascade`.
+   * Disconnect one of the organisation's GitLab connections, with every project behind it
+   * (idempotent). The project and merge request rows go through the FK `onDelete: Cascade`.
    */
-  async disconnect(ctx: { userId: string; workspaceId: string }): Promise<void> {
+  async disconnect(
+    ctx: { userId: string; workspaceId: string },
+    connectionRowId: string,
+  ): Promise<void> {
     // Take Motir's webhook off every connected project FIRST, best-effort
     // (MOTIR-5349): the delete below removes the connection's stored token, and
     // with it the only credential that can reach the hooks API.
@@ -583,30 +639,29 @@ export const gitlabConnectionService = {
       async (tx) => {
         await assertMayManageGitlab(ctx, tx);
         await assertWorkspaceOrgNotClosing(ctx.workspaceId, tx);
-        const conn = await findWorkspaceConnection(ctx.workspaceId, tx);
+        const conn = await findOwnedConnection(ctx, connectionRowId, tx);
         if (!conn) return null;
         const repos = await githubRepoRepository.listByInstallation(conn.id, tx);
         return { installationId: conn.installationId, projectIds: repos.map((r) => r.repoId) };
       },
     );
-    if (before) {
-      await removeProjectWebhooksBestEffort(before.installationId, before.projectIds);
-    }
+    if (!before) return;
+    await gitlabConnectionService.removeWebhooks(before.installationId, before.projectIds);
 
     // Enumerate the connection's repos BEFORE the cascade removes them — the same
-    // ordering trap as the workspace-delete arm (MOTIR-2166 · §14.3). The
-    // `github_repo` rows cascade off the installation, so after this transaction
-    // there is nothing left to name.
+    // ordering trap as the workspace-delete arm (MOTIR-2166 · §14.3).
     const disconnected = await withWorkspaceContext(
       { userId: ctx.userId, workspaceId: ctx.workspaceId },
       async (tx) => {
         // Again, in the transaction that DELETES: the check above gated the
         // webhook removal, and a role change can land between the two.
         await assertMayManageGitlab(ctx, tx);
-        const conn = await findWorkspaceConnection(ctx.workspaceId, tx);
+        const conn = await findOwnedConnection(ctx, connectionRowId, tx);
         if (!conn) return [];
         const repos = await githubRepoRepository.listByInstallation(conn.id, tx);
-        await githubInstallationRepository.deleteByInstallationId(conn.installationId, tx);
+        await withSystemReach(tx, () =>
+          githubInstallationRepository.deleteByInstallationId(conn.installationId, tx),
+        );
         return repos;
       },
     );

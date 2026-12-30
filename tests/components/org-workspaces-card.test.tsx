@@ -175,7 +175,7 @@ describe('Remove (1g)', () => {
     expect(screen.queryByTestId('remove-last-workspace-note')).toBeNull();
     expect(
       screen.getByText(
-        'The GitHub repositories connected to Acme, the GitLab projects its other workspaces use, and the code index Motir built from them, stay with the organization. GitLab projects that only this workspace uses are disconnected.',
+        'The GitHub and GitLab repositories connected to Acme, and the code index Motir built from them, stay with the organization for its other workspaces.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/connections are removed/)).toBeNull();

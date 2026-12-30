@@ -6988,7 +6988,7 @@
       "errorDescription": "Algo falló al obtener los espacios de trabajo de esta organización. Vuelve a intentarlo.",
       "removeTitle": "¿Quitar {workspace}?",
       "removeDesc": "Esto elimina de forma permanente el espacio de trabajo y todo su contenido: {projects, plural, one {# proyecto} other {# proyectos}} con sus elementos de trabajo, Sprints y tableros. {members, plural, one {# miembro pierde} other {# miembros pierden}} el acceso a él; siguen en {org}.",
-      "removeCodeIndex": "Los repositorios de GitHub conectados a {org}, los proyectos de GitLab que usan sus demás espacios de trabajo y el índice de código que Motir creó a partir de ellos se quedan en la organización. Los proyectos de GitLab que solo usa este espacio de trabajo se desconectan.",
+      "removeCodeIndex": "Los repositorios de GitHub y GitLab conectados a {org} y el índice de código que Motir creó a partir de ellos se quedan en la organización para sus demás espacios de trabajo.",
       "removeCodeIndexLastWorkspace": "Las conexiones de {org} con GitHub y GitLab se eliminan junto con este espacio de trabajo, así que sus repositorios dejarán de estar conectados a Motir.",
       "removeLastWorkspace": "Este es el único espacio de trabajo de {org}. Después de quitarlo, la organización no tendrá ningún espacio de trabajo hasta que alguien cree uno.",
       "removeHostedRepos": "<b>{count, plural, one {# repositorio alojado por Motir} other {# repositorios alojados por Motir}}</b> {count, plural, one {se elimina} other {se eliminan}}. Hazte cargo de uno antes para conservar su código.",
@@ -10657,6 +10657,7 @@
         "body": "Después de autorizar, elige cuáles de tus proyectos de GitLab sincronizar, aquí mismo en Motir, no en otra pantalla. Motir solo toca los proyectos que conectes y puedes desconectar cualquiera cuando quieras."
       },
       "cta": "Conectar GitLab",
+      "another": "Conectar otra cuenta de GitLab",
       "foot": "Se te enviará a GitLab para autorizar y luego elegirás los proyectos aquí."
     },
     "identity": {

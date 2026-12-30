@@ -247,7 +247,10 @@ describe('the org-tier writes refuse with ORGANIZATION_CLOSING', () => {
     [
       'a Git disconnect',
       () =>
-        gitlabConnectionService.disconnect({ userId: s.owner.id, workspaceId: s.fx.workspaceId }),
+        gitlabConnectionService.disconnect(
+          { userId: s.owner.id, workspaceId: s.fx.workspaceId },
+          'any-connection',
+        ),
     ],
   ];
 

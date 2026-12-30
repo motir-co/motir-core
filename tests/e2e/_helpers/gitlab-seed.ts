@@ -22,8 +22,8 @@ import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { withSystemContext } from '@/lib/workspaces/context';
 import { E2E_GITLAB_PROJECT, E2E_GITLAB_USER, E2E_GITLAB_WEBHOOK_SECRET } from './gitlab-const';
 
-/** The synthetic per-workspace GitLab connection id `gitlabConnectionService` mints
- *  (GitLab has no host "installation id"). */
+/** A connection id of the form minted before connections were the organisation's
+ *  (MOTIR-13764); the service treats a stored id as opaque. */
 function connectionId(workspaceId: string): string {
   return `gitlab-ws-${workspaceId}`;
 }
@@ -69,8 +69,6 @@ export async function seedGitlabProject(
   } = E2E_GITLAB_PROJECT,
 ): Promise<void> {
   await withSystemContext(async (tx) => {
-    const [conn] = await githubInstallationRepository.listGitlabByWorkspace(workspaceId, tx);
-    if (!conn) throw new Error(`no GitLab connection for workspace ${workspaceId}`);
     // The connection's own `organizationId` is nullable (a GitHub app install can
     // predate the tenancy move), so the owning organisation is read from the
     // workspace, where it is not.
@@ -78,6 +76,8 @@ export async function seedGitlabProject(
       where: { id: workspaceId },
       select: { organizationId: true },
     });
+    const [conn] = await githubInstallationRepository.listGitlabByOrganization(organizationId, tx);
+    if (!conn) throw new Error(`no GitLab connection for workspace ${workspaceId}`);
     await githubRepoRepository.upsert(
       {
         installationId: conn.id,
