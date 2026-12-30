@@ -17,6 +17,8 @@ import { projectMembersService } from '@/lib/services/projectMembersService';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { resolveBaseUrlTrimmed } from '@/lib/baseUrl';
 import type { WorkItemCommentCreatedData } from '@/lib/jobs/types';
+import { MOTIR_SYSTEM_USER_NAME } from '@/lib/ai/systemPrincipal';
+import { seedSystemPrincipal } from '@/scripts/plan-seed/systemPrincipal';
 import { createTestWorkItem, makeWorkItemFixture, type WorkItemFixture } from '../fixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables, truncateJobRuns } from '../helpers/db';
@@ -249,6 +251,77 @@ describe('mentionNotificationsService.fanOut — description mentions', () => {
     if (evt.template !== 'mention-notification') throw new Error('unreachable');
     expect(evt.data.source).toBe('description');
     expect(evt.data.excerpt).toBe('Owned by @Mention Target.');
+  });
+});
+
+// In the workspace that holds Motir's own project the system account is an ordinary
+// member, so it can be mentioned. Its address (`system@motir.internal`) is reserved and
+// cannot receive mail (MOTIR-13824).
+describe('mentionNotificationsService.fanOut — the Motir system account', () => {
+  async function buildMetaScenario() {
+    const s = await buildScenario();
+    const { userId: motirId } = await seedSystemPrincipal({
+      workspaceId: s.fx.workspaceId,
+      projectId: s.fx.projectId,
+    });
+    const bodyMd = `[@${MOTIR_SYSTEM_USER_NAME}](mention:${motirId}) and ${mentionToken(s.member)}`;
+    return { ...s, motirId, bodyMd };
+  }
+
+  it('is never mailed on a comment; the other people mentioned still are', async () => {
+    const s = await buildMetaScenario();
+    const capture = captureEmailEvents();
+    const comment = await commentsService.addComment(s.issueId, { bodyMd: s.bodyMd }, s.fx.ctx);
+    // The write path accepted both mentions, so the send is where the account is dropped.
+    const stored = await adminDb.commentMention.findMany({ where: { commentId: comment.id } });
+    expect(stored.map((m) => m.mentionedUserId).sort()).toEqual([s.motirId, s.member.id].sort());
+    capture.events.length = 0;
+
+    const result = await mentionNotificationsService.fanOut({
+      workspaceId: s.fx.workspaceId,
+      workItemId: s.issueId,
+      authorId: s.fx.ownerId,
+      mentionedUserIds: [s.motirId, s.member.id],
+      source: { kind: 'comment', commentId: comment.id },
+    });
+
+    expect(result.notifiedUserIds).toEqual([s.member.id]);
+    expect(capture.events.map((e) => e.data.to)).toEqual(['mentionee@example.com']);
+  });
+
+  it('is never mailed on a description; the other people mentioned still are', async () => {
+    const s = await buildMetaScenario();
+    const capture = captureEmailEvents();
+    await adminDb.$transaction((tx) =>
+      workItemRepository.update(s.issueId, { descriptionMd: s.bodyMd }, tx),
+    );
+
+    const result = await mentionNotificationsService.fanOut({
+      workspaceId: s.fx.workspaceId,
+      workItemId: s.issueId,
+      authorId: s.fx.ownerId,
+      mentionedUserIds: [s.motirId, s.member.id],
+      source: { kind: 'description', revisionId: 'rev-motir' },
+    });
+
+    expect(result.notifiedUserIds).toEqual([s.member.id]);
+    expect(capture.events.map((e) => e.data.to)).toEqual(['mentionee@example.com']);
+  });
+
+  it('mentioned alone, it queues no email at all', async () => {
+    const s = await buildMetaScenario();
+    const capture = captureEmailEvents();
+
+    const result = await mentionNotificationsService.fanOut({
+      workspaceId: s.fx.workspaceId,
+      workItemId: s.issueId,
+      authorId: s.fx.ownerId,
+      mentionedUserIds: [s.motirId],
+      source: { kind: 'description', revisionId: 'rev-motir' },
+    });
+
+    expect(result.notifiedUserIds).toEqual([]);
+    expect(capture.events).toHaveLength(0);
   });
 });
 
