@@ -89,7 +89,7 @@ runs:
     # corepack reads its cache instead of clearing it, and the `pnpm --version`
     # assertion below fails loudly if anything went wrong either way.
     - name: Cache the corepack download
-      uses: actions/cache@v4
+      uses: ./.github/actions/cache
       with:
         path: ~/.cache/node/corepack
         key: ${{ runner.os }}-corepack-${{ steps.pin.outputs.version }}
@@ -125,7 +125,7 @@ runs:
       run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
 
     - name: Cache the pnpm store
-      uses: actions/cache@v4
+      uses: ./.github/actions/cache
       with:
         path: ${{ steps.store.outputs.path }}
         key: ${{ runner.os }}-pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}

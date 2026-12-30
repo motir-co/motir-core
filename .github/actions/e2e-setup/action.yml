@@ -40,13 +40,13 @@ runs:
     - uses: ./.github/actions/pnpm
     - name: Cache node_modules
       id: cache-node-modules-e2e
-      uses: actions/cache@v4
+      uses: ./.github/actions/cache
       with:
         path: node_modules
         key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
     - name: Cache Prisma client
       id: cache-prisma-e2e
-      uses: actions/cache@v4
+      uses: ./.github/actions/cache
       with:
         path: |
           node_modules/.prisma
@@ -114,7 +114,7 @@ runs:
     # download only on a miss.
     - name: Cache Playwright browsers
       id: playwright-cache
-      uses: actions/cache@v4
+      uses: ./.github/actions/cache
       with:
         path: ~/.cache/ms-playwright
         key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
