@@ -6,8 +6,9 @@
 //   THE RECORDED WALK (recipe steps 1–7, one chapter each). A question is answered with
 //   no offer; "plan a fix for that" is answered with ONE offer carrying Confirm and
 //   Decline; Decline plans nothing and the conversation carries on; the offer again,
-//   and a typed "yes, plan it" starts the plan in the same conversation; on an item
-//   page "plan this" starts planning at once with no offer drawn; mid-planning, "plan
+//   and a typed "yes, plan it" starts the plan in the same conversation; in the box an
+//   item's Plan button opens, a question is answered and a change is offered with its
+//   requirement, and only Confirm plans it (MOTIR-13780); mid-planning, "plan
 //   the import screen instead" is the same offer, never "Start something new?", and
 //   its Confirm restarts the way Plan something new does; an offer survives closing
 //   and reopening the overlay, and its Confirm still starts.
@@ -46,7 +47,6 @@ import { declareSeam, queueAsk, submitsOf } from './_helpers/mid-run-seam';
 import { grantPaidAiPlanIfBilled } from './_helpers/billing';
 import { setReaderLanguage } from './_helpers/reader-language';
 import { withPlanningOverlay } from '@/lib/planning/launcher';
-import { composeStartTurn } from '@/lib/planning/planStartPrompt';
 import type { AskJobOutcome } from '@/lib/test-ai-jobs-mock';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
@@ -190,7 +190,7 @@ test.afterAll(async () => {
 
 // ═══ The recorded walk ═══════════════════════════════════════════════════════
 
-test('the plan offer — a question, the offer, Decline, a typed yes, plan this, mid-planning, reopen', async ({
+test('the plan offer — a question, the offer, Decline, a typed yes, a card’s Plan box, mid-planning, reopen', async ({
   page,
   chapter,
   beat,
@@ -214,6 +214,11 @@ test('the plan offer — a question, the offer, Decline, a typed yes, plan this,
   const LATER = 'and the import error states?';
   const LATER_REQUEST = 'Plan the import screen’s error states.';
   const LATER_ANSWER = 'I can plan the error states too.';
+  const CARD_QUESTION = 'does this card cover email?';
+  const CARD_ANSWER = 'Yes, email and in-app notifications are both on it.';
+  const CARD_CHANGE = 'leave the UI out, only the API';
+  const CARD_REQUEST = `Plan ${seed.notifKey} through the API only, with no UI.`;
+  const CARD_OFFER_ANSWER = 'I can plan the API part alone.';
   let conversationId = '';
 
   // ── 1 · A QUESTION OFFERS NOTHING ─────────────────────────────────────────
@@ -314,41 +319,54 @@ test('the plan offer — a question, the offer, Decline, a typed yes, plan this,
     await beat();
   });
 
-  // ── 5 · PLAN THIS ─────────────────────────────────────────────────────────
-  await chapter('On an item page, "plan this" starts planning at once', async () => {
+  // ── 5 · THE BOX A CARD'S PLAN BUTTON OPENS (MOTIR-13780) ──────────────────
+  await chapter('In a card’s Plan box, typed text is read first and Confirm plans', async () => {
     const before = planEntries().length;
+    const cardStatus = async () =>
+      (await adminDb.workItem.findFirstOrThrow({ where: { identifier: seed.notifKey } })).status;
+    const statusBefore = await cardStatus();
     await page.goto(`/items/${seed.notifKey}`);
     await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
     await entrance(page).click();
     await page.waitForURL(overlayOpen);
-    await expect(rail(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
+    await expect(byId(page, 'plan-start-confirm')).toBeVisible({ timeout: FIRST_PAINT_MS });
+
+    // A question is answered about the card. Nothing starts, and the card stays as it was.
+    queueAsk(plainAnswer(CARD_ANSWER));
+    expect((await ask(page, CARD_QUESTION)).outcome).toBe('answered');
+    await expect(answer(page, CARD_ANSWER)).toHaveCount(1);
     await expect(offers(page)).toHaveCount(0);
-    const started = page.waitForResponse(
-      (r) =>
-        /\/api\/work-items\/[^/]+\/ai\/plan$/.test(pathOf(r)) && r.request().method() === 'POST',
-    );
-    await composer(page).fill('plan this');
-    await sendButton(page).click();
-    expect((await started).status()).toBe(200);
-    await expect(offers(page)).toHaveCount(0);
-    await expect.poll(() => planEntries().length).toBe(before + 1);
     const session = await adminDb.planChangeSession.findFirstOrThrow({
       where: { createdById: userId, targetKeys: { has: seed.notifKey } },
     });
-    // Send on the item's live start prompt IS Start (MOTIR-10624, design panel 4): the
-    // first turn is the start line, a blank line, then what the person typed.
-    expect((await turnsOf(session.id)).find((t) => t.role === 'user')?.body).toBe(
-      composeStartTurn(`Plan ${seed.notifKey}`, 'plan this'),
-    );
+    expect(session.id).not.toBe(conversationId);
+    expect(planEntries()).toHaveLength(before);
+    expect(await plansOf(session.id)).toBe(0);
+    expect(await cardStatus()).toBe(statusBefore);
+    await expect(byId(page, 'plan-start-confirm')).toBeEnabled();
+    await beat();
+
+    // A change is offered with its requirement, even when the planner calls it immediate.
+    queueAsk({
+      intent: 'ask',
+      answer: CARD_OFFER_ANSWER,
+      offer: { kind: 'plan', requestText: CARD_REQUEST, immediate: true },
+    });
+    expect((await ask(page, CARD_CHANGE)).outcome).toBe('answered');
+    await expect(latestOffer(page)).toHaveAttribute('data-offer-state', 'undecided');
+    await expect(latestOffer(page).getByTestId('plan-offer-request')).toContainText(CARD_REQUEST);
+    expect(planEntries()).toHaveLength(before);
+    expect(await plansOf(session.id)).toBe(0);
+    await beat();
+
+    const started = await pressConfirm(page);
+    expect(started.sessionId).toBe(session.id);
+    await expect.poll(() => planEntries().length).toBe(before + 1);
     expect(await plansOf(session.id)).toBe(1);
-    await expect
-      .poll(
-        async () =>
-          (await adminDb.workItem.findFirstOrThrow({ where: { identifier: seed.notifKey } }))
-            .status,
-      )
-      .toBe('planning');
-    await expect(offers(page)).toHaveCount(0);
+    expect((await turnsOf(session.id)).filter((t) => t.role === 'user').map((t) => t.body)).toEqual(
+      [CARD_QUESTION, CARD_CHANGE, CARD_REQUEST],
+    );
+    await expect.poll(cardStatus).toBe('planning');
     await beat();
     await closeOverlay(page);
   });

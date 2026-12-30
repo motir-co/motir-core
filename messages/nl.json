@@ -9416,14 +9416,13 @@
       "startPlan": "Planning starten",
       "startReplan": "Herplanning starten",
       "starting": "Bezig met starten…",
-      "helpEmpty": "Wil je voorwaarden toevoegen, zoals ‘alleen de API, geen UI’? Typ ze eerst hieronder, dan gaan ze mee met de start.",
-      "helpEmptyReplan": "Weet je wat er mis is? Typ het eerst hieronder, dan gaat het mee met de start.",
-      "helpTypedPlan": "Start de planning met wat je hebt getypt als extra voorwaarden. Verzenden doet hetzelfde.",
-      "helpTypedReplan": "Start de herplanning met wat je hebt getypt als extra voorwaarden. Verzenden doet hetzelfde.",
+      "helpEmpty": "Heb je een vraag, of voorwaarden zoals ‘alleen de API, geen UI’? Typ ze hieronder. Er wordt niets mee gepland totdat je bevestigt.",
+      "helpEmptyReplan": "Weet je wat er mis is, of heb je een vraag? Typ het hieronder. Er wordt niets mee gepland totdat je bevestigt.",
+      "helpTyped": "Motir AI leest eerst je bericht. Op een vraag krijg je een antwoord. Bij een wijziging krijg je een vereiste om te bevestigen.",
       "startedPlan": "Planning gestart",
       "startedReplan": "Herplanning gestart",
-      "placeholderPlan": "Voorwaarden toevoegen (optioneel)…",
-      "placeholderReplan": "Wat is er mis? (optioneel)…"
+      "placeholderPlan": "Stel een vraag of voeg voorwaarden toe (optioneel)…",
+      "placeholderReplan": "Stel een vraag of zeg wat er mis is (optioneel)…"
     },
     "refusalSeed": {
       "heading": "{key} · {title}",

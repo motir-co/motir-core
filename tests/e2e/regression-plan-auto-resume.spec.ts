@@ -59,6 +59,7 @@ import { workbenchTabHref } from '@/lib/workbench/tab';
 import type { PlanReviewDto } from '@/lib/dto/planReview';
 import type { AiJobsFixture, PlanJobOutcome, SubmittedJob } from '@/lib/test-ai-jobs-mock';
 import en from '@/messages/en.json';
+import { startFromCard } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 420_000 });
 
@@ -165,7 +166,6 @@ async function hostedStep(asker: Asker, planId: string, job: string, sessionKey:
 
 const workspace = (page: Page) => page.getByRole('dialog', { name: /plan/i });
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
-const composer = (page: Page) => rail(page).getByRole('textbox');
 const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const liveState = (page: Page) => workspace(page).getByTestId('plan-live-state');
 const paneProgress = (page: Page) => workspace(page).getByTestId('plan-progress');
@@ -265,18 +265,6 @@ async function openFromCard(page: Page, key: string): Promise<void> {
   await expect(rail(page)).toBeVisible();
 }
 
-/** Send a turn from a CARD — the 200 of the plan route is the submit accepted. */
-async function sendFromCard(page: Page, text: string): Promise<void> {
-  const sent = page.waitForResponse(
-    (r) =>
-      /\/api\/work-items\/[^/]+\/ai\/plan$/.test(new URL(r.url()).pathname) &&
-      r.request().method() === 'POST',
-  );
-  await composer(page).fill(text);
-  await rail(page).getByRole('button', { name: 'Send' }).click();
-  expect((await sent).status()).toBe(200);
-}
-
 /** A second tab of the SAME person, unrecorded, for the Workbench reads. */
 async function secondTab(browser: Browser, baseURL: string, email: string) {
   const context = await browser.newContext({ baseURL });
@@ -351,7 +339,7 @@ test('a plan whose machine is lost resumes by itself, reads resuming, keeps its 
     await chapter('The plan is being written — one card saved', async () => {
       setPlanOutcome(0, HELD);
       await openFromCard(page, seed.storyKey);
-      await sendFromCard(page, 'Split this story into the cards that ship it.');
+      await startFromCard(page);
       const plan = await adminDb.plan.findFirstOrThrow({ where: { sourceJobId: jobId(0) } });
       planId = plan.id;
       const user = await adminDb.user.findUniqueOrThrow({ where: { email } });
@@ -523,7 +511,7 @@ test('a job lost before anything was saved waits in To resume, with the reason a
 
   setPlanOutcome(0, LOST);
   await openFromCard(page, seed.subtaskKey);
-  await sendFromCard(page, 'Break this subtask down.');
+  await startFromCard(page);
   await expect(failedWaiting(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(failedWaiting(page)).toContainText(reason);
   await expect(resumeButton(page)).toBeVisible();

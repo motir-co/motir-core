@@ -84,6 +84,7 @@ import { CLI_TOKEN_GRANT } from '@/lib/mcp/toolPermissions';
 import type { Locale } from '@/lib/i18n/locales';
 import en from '@/messages/en.json';
 import { addToProjectAs } from '../helpers/workspaceRoleFixtures';
+import { startFromCard } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -209,7 +210,6 @@ async function writeProposalAsPlanner(
 
 const workspace = (page: Page) => page.getByRole('dialog').filter({ has: rail(page) });
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
-const composer = (page: Page) => rail(page).getByRole('textbox').first();
 const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const bar = (page: Page) => workspace(page).getByTestId('plan-change-confirm-bar');
 const approvalRows = (page: Page) =>
@@ -249,8 +249,6 @@ async function stubAiAccess(page: Page): Promise<void> {
 async function askFromCard(
   page: Page,
   key: string,
-  text: string,
-  lang: string,
 ): Promise<{ job: SubmittedJob; planId: string; sessionId: string }> {
   await page.goto(`/items/${key}`);
   await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
@@ -258,15 +256,7 @@ async function askFromCard(
   await page.waitForURL((url) => url.searchParams.has('plan'));
   await expect(rail(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
 
-  const sent = page.waitForResponse(
-    (r) => /\/api\/work-items\/[^/]+\/ai\/plan$/.test(path(r)) && r.request().method() === 'POST',
-  );
-  await composer(page).fill(text);
-  await rail(page)
-    .getByRole('button', { name: msg(lang, 'planningWorkspace.conversation.send'), exact: true })
-    .click();
-  const res = await sent;
-  expect(res.status(), await res.text()).toBe(200);
+  const res = await startFromCard(page);
   const { jobId, planId } = (await res.json()) as { jobId: string; planId: string };
   const plan = await adminDb.plan.findUniqueOrThrow({ where: { id: planId } });
   expect(plan.sessionId).toBeTruthy();
@@ -479,12 +469,7 @@ test('one organisation writes in its content language, whoever plans, drafts or 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
     await test.step('1. A plans in English; the job carries zh + en, the plan is written in zh', async () => {
-      const asked = await askFromCard(
-        page,
-        world.firstAnchor.key,
-        'Let people export their board as CSV.',
-        'en',
-      );
+      const asked = await askFromCard(page, world.firstAnchor.key);
       expect(asked.job.kind).toBe('plan');
       expect(asked.job.contentLanguage).toBe('zh');
       expect(asked.job.personLanguage).toBe('en');
@@ -578,12 +563,7 @@ test('one organisation writes in its content language, whoever plans, drafts or 
       });
 
       await test.step('4. B plans: the job carries personLanguage ko, contentLanguage zh', async () => {
-        const asked = await askFromCard(
-          bPage,
-          world.bAnchor.key,
-          'CSV 파일에서 카드를 가져오게 해 주세요.',
-          'ko',
-        );
+        const asked = await askFromCard(bPage, world.bAnchor.key);
         expect(asked.job.kind).toBe('plan');
         expect(asked.job.personLanguage).toBe('ko');
         expect(asked.job.contentLanguage).toBe('zh');
@@ -623,12 +603,7 @@ test('one organisation writes in its content language, whoever plans, drafts or 
       // 8, after the change.
       expect(await projectLanguage()).toBe('ja');
 
-      const asked = await askFromCard(
-        page,
-        world.secondAnchor.key,
-        'Send a weekly digest of what changed.',
-        'en',
-      );
+      const asked = await askFromCard(page, world.secondAnchor.key);
       expect(asked.job.contentLanguage).toBe('ja');
       expect(asked.job.personLanguage).toBe('en');
       await closeSurface(page);

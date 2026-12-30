@@ -9407,14 +9407,13 @@
       "startPlan": "开始规划",
       "startReplan": "开始重新规划",
       "starting": "正在开始…",
-      "helpEmpty": "想加条件，比如“只做 API，不做 UI”？先在下方输入，开始时会一起发送。",
-      "helpEmptyReplan": "知道哪里不对？先在下方输入，开始时会一起发送。",
-      "helpTypedPlan": "以输入的内容作为附加条件开始规划。发送的效果相同。",
-      "helpTypedReplan": "以输入的内容作为附加条件开始重新规划。发送的效果相同。",
+      "helpEmpty": "有疑问，或者想加条件，比如“只做 API，不做 UI”？在下方输入即可。在你确认之前，不会据此开始规划。",
+      "helpEmptyReplan": "知道哪里不对，或者有疑问？在下方输入即可。在你确认之前，不会据此开始规划。",
+      "helpTyped": "Motir AI 会先阅读你的消息。提问会得到回答，提出改动会得到一份需求供你确认。",
       "startedPlan": "已开始规划",
       "startedReplan": "已开始重新规划",
-      "placeholderPlan": "添加条件（可选）…",
-      "placeholderReplan": "哪里不对？（可选）…"
+      "placeholderPlan": "提问，或添加条件（可选）…",
+      "placeholderReplan": "提问，或说明哪里不对（可选）…"
     },
     "refusalSeed": {
       "heading": "{key} · {title}",

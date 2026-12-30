@@ -39,6 +39,7 @@ import { seedPlanningAnchorTree, PLANNING_ANCHOR_PASSWORD } from './_helpers/pla
 import { finishSessionPlan, latestPlanningSession } from './_helpers/planChangeConversation';
 import { plansService } from '@/lib/services/plansService';
 import en from '@/messages/en.json';
+import { cardConversation } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -51,7 +52,6 @@ const state = en.aiPlanning.sessions.planState;
 const workspace = (page: Page) => page.getByRole('dialog', { name: /plan/i });
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
 const composer = (page: Page) => rail(page).getByRole('textbox');
-const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const bar = (page: Page) => workspace(page).getByTestId('plan-change-confirm-bar');
 const verb = (scope: Locator, name: string) => scope.getByRole('button', { name, exact: true });
 
@@ -103,9 +103,7 @@ async function stubAiAccess(page: Page): Promise<void> {
 /** Open *Plan with AI* from the card, and prove the surface MOUNTED first — a spec
  *  that asserts into an unmounted overlay passes by finding nothing. */
 async function openFromCard(page: Page, key: string): Promise<void> {
-  await page.goto(`/items/${key}`);
-  await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await entrance(page).click();
+  await page.goto(cardConversation(key));
   await page.waitForURL(overlayOpen);
   await expect(workspace(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(rail(page)).toBeVisible();

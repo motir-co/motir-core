@@ -21,6 +21,7 @@ import type { PlanStepKindDto } from '@/lib/dto/plans';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { escapeRegExp } from '@/lib/utils/regexp';
 import en from '@/messages/en.json';
+import { startFromCard } from './card-planning';
 
 // The plan-progress HARNESS (MOTIR-8419) — the door-driving, poll-waiting,
 // geometry and motion-recorder plumbing two acceptance specs share:
@@ -363,17 +364,10 @@ export async function openFromCard(page: Page, key: string): Promise<void> {
   await expect(rail(page)).toBeVisible();
 }
 
-/** Ask from the CARD; the door's 200 is "the session holds this turn and its
+/** Press Start on the CARD's box; the door's 200 is "the session holds this turn and its
  *  plan is open". Returns that `generating` plan's id. */
-export async function askFromCard(page: Page, email: string, text: string): Promise<string> {
-  const answered = page.waitForResponse(
-    (r) =>
-      /\/api\/work-items\/[^/]+\/ai\/plan$/.test(new URL(r.url()).pathname) &&
-      r.request().method() === 'POST',
-  );
-  await composer(page).fill(text);
-  await composer(page).press('Enter');
-  expect((await answered).status()).toBe(200);
+export async function askFromCard(page: Page, email: string): Promise<string> {
+  await startFromCard(page);
   const session = await latestPlanningSession(email);
   const plan = await adminDb.plan.findFirstOrThrow({
     where: { sessionId: session.id },

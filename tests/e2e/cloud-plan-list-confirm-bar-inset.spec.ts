@@ -9,6 +9,7 @@ import {
   latestPlanningSession,
 } from './_helpers/planChangeConversation';
 import en from '@/messages/en.json';
+import { startFromCard } from './_helpers/card-planning';
 
 // MOTIR-7726 — on the planning surface the confirm bar must never cover the end
 // of the plan's LIST.
@@ -41,7 +42,6 @@ const planReview = en.planReview;
 
 const workspace = (page: Page) => page.getByRole('dialog', { name: /plan/i });
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
-const composer = (page: Page) => rail(page).getByRole('textbox');
 const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const bar = (page: Page) => workspace(page).getByTestId('plan-change-confirm-bar');
 const views = (page: Page) => workspace(page).getByTestId('plan-proposal-views');
@@ -101,14 +101,7 @@ async function openProposedPlanInList(page: Page, count: number): Promise<void> 
 
   // The anchored door appends AND submits in one call; its 200 is the
   // authoritative "the session holds this turn".
-  const answered = page.waitForResponse(
-    (r) =>
-      /\/api\/work-items\/[^/]+\/ai\/plan$/.test(new URL(r.url()).pathname) &&
-      r.request().method() === 'POST',
-  );
-  await composer(page).fill('Break this story into small cards.');
-  await composer(page).press('Enter');
-  await answered;
+  await startFromCard(page);
 
   const session = await latestPlanningSession(email);
   const titles = Array.from({ length: count }, (_, i) => `Proposed card ${i + 1}`);

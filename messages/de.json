@@ -9416,14 +9416,13 @@
       "startPlan": "Planung starten",
       "startReplan": "Neuplanung starten",
       "starting": "Wird gestartet…",
-      "helpEmpty": "Möchten Sie Bedingungen hinzufügen, etwa „nur die API, keine UI“? Geben Sie sie zuerst unten ein, dann gehen sie mit dem Start mit.",
-      "helpEmptyReplan": "Wissen Sie, was nicht stimmt? Geben Sie es zuerst unten ein, dann geht es mit dem Start mit.",
-      "helpTypedPlan": "Startet die Planung mit Ihrer Eingabe als zusätzlichen Bedingungen. Senden bewirkt dasselbe.",
-      "helpTypedReplan": "Startet die Neuplanung mit Ihrer Eingabe als zusätzlichen Bedingungen. Senden bewirkt dasselbe.",
+      "helpEmpty": "Haben Sie eine Frage oder Bedingungen, etwa „nur die API, keine UI“? Geben Sie sie unten ein. Daraus wird nichts geplant, bevor Sie bestätigen.",
+      "helpEmptyReplan": "Wissen Sie, was nicht stimmt, oder haben Sie eine Frage? Geben Sie es unten ein. Daraus wird nichts geplant, bevor Sie bestätigen.",
+      "helpTyped": "Motir AI liest zuerst Ihre Nachricht. Auf eine Frage folgt eine Antwort, auf eine Änderung eine Anforderung, die Sie bestätigen.",
       "startedPlan": "Planung gestartet",
       "startedReplan": "Neuplanung gestartet",
-      "placeholderPlan": "Bedingungen hinzufügen (optional)…",
-      "placeholderReplan": "Was stimmt nicht? (optional)…"
+      "placeholderPlan": "Fragen oder Bedingungen hinzufügen (optional)…",
+      "placeholderReplan": "Fragen oder sagen, was nicht stimmt (optional)…"
     },
     "refusalSeed": {
       "heading": "{key} · {title}",

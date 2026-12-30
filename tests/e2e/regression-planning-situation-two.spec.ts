@@ -25,6 +25,7 @@ import type {
   SubmittedJob,
 } from '@/lib/test-ai-jobs-mock';
 import en from '@/messages/en.json';
+import { startFromCard } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -140,18 +141,6 @@ async function closeOverlay(page: Page): Promise<void> {
   await expect(workspace(page)).toHaveCount(0);
 }
 
-/** Send a turn from a CARD — the 200 of the plan route is the submit accepted. */
-async function sendFromCard(page: Page, text: string): Promise<void> {
-  const sent = page.waitForResponse(
-    (r) =>
-      /\/api\/work-items\/[^/]+\/ai\/plan$/.test(new URL(r.url()).pathname) &&
-      r.request().method() === 'POST',
-  );
-  await composer(page).fill(text);
-  await rail(page).getByRole('button', { name: 'Send' }).click();
-  expect((await sent).status()).toBe(200);
-}
-
 /**
  * Send a FOLLOW-UP while a plan waits. Since MOTIR-11488 it is asked through the ask
  * door against the waiting plan, and the planner decides on a revision; the settle
@@ -201,7 +190,7 @@ test('a failed change of a waiting plan keeps the session; a turn revises the sa
     // First turn: the run writes one proposal and closes the plan as `planned`.
     queuePlan({ status: 'succeeded' });
     await openFromCard(page, seed.storyKey);
-    await sendFromCard(page, 'Plan the canvas work.');
+    await startFromCard(page);
     const first = planSubmits().at(-1)!;
     expect(first.jobId, 'the seam is mounted: the first plan submit was recorded').toBeTruthy();
     await appendAsAi(

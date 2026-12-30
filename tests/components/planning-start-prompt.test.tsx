@@ -10,7 +10,8 @@ import type { PlanChangeConversationState } from '@/lib/hooks/usePlanChangeConve
 // `design/ai-chat/design-notes.md` § *The planner asks to start planning…* with
 // `planning-workspace--start-from-card.mock.html`). A `planAsk=1` address opens on
 // a planner message naming the card with ONE Start button; nothing is sent until
-// the person presses it or sends, and both send ONE first turn.
+// the person acts. Start with nothing typed plans at once (`door: 'start'`); typed
+// text is asked first, whichever control sends it (`door: 'ask'`, MOTIR-13780).
 //
 // End to end through the REAL overlay, host and rail; only the conversation hook
 // is stubbed (the shape `planning-start-turn.test.tsx` uses), so what reaches
@@ -81,7 +82,12 @@ const ANCHOR_14 = {
   hasChildren: false,
 };
 
-function session(userTurns: string[]): PlanChangeSessionDto {
+type Said = string | { body: string; intent: 'ask' | 'plan_change' };
+
+function session(said: Said[]): PlanChangeSessionDto {
+  const userTurns = said.map((turn) =>
+    typeof turn === 'string' ? { body: turn, intent: null } : turn,
+  );
   return {
     id: 's1',
     projectId: 'p1',
@@ -93,7 +99,7 @@ function session(userTurns: string[]): PlanChangeSessionDto {
     origin: 'conversation',
     createdAt: '2026-11-08T09:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
-    turns: userTurns.map((body, seq) => ({
+    turns: userTurns.map(({ body, intent }, seq) => ({
       id: `t${seq}`,
       seq,
       role: 'user' as const,
@@ -101,7 +107,7 @@ function session(userTurns: string[]): PlanChangeSessionDto {
       jobId: null,
       question: null,
       isAnswer: false,
-      intent: null,
+      intent,
       intentCorrected: false,
       citations: [],
       authorId: 'u1',
@@ -163,6 +169,11 @@ const prompt = () => screen.queryByTestId('plan-start-prompt');
 const startButton = () => screen.getByTestId('plan-start-confirm');
 const field = () => screen.getByRole('textbox') as HTMLTextAreaElement;
 const sentTurns = () => conversation.send.mock.calls.map((call) => call[0]);
+/** What each send asked the conversation to do: plan at once, or ask first. */
+const doors = () => conversation.send.mock.calls.map((call) => call[2]?.door);
+const send = () => fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+const type = (value: string) => fireEvent.change(field(), { target: { value } });
+const asked = (body: string) => ({ body, intent: 'ask' as const });
 
 beforeEach(() => {
   openAt(PLAN_ADDRESS);
@@ -188,10 +199,12 @@ describe('the start prompt appears on the Plan / Re-plan door, and sends nothing
     expect(within(section).getByText('Export reports')).toBeTruthy();
     expect(startButton().textContent).toBe('Start planning');
     expect(
-      within(section).getByText(/Want to add conditions, like “keep it to the API, no UI”\?/),
+      within(section).getByText(
+        /Have a question, or conditions like “keep it to the API, no UI”\?/,
+      ),
     ).toBeTruthy();
     // The composer invites conditions, and has the focus — not the button.
-    expect(field().getAttribute('placeholder')).toBe('Add conditions (optional)…');
+    expect(field().getAttribute('placeholder')).toBe('Ask, or add conditions (optional)…');
     expect(document.activeElement).toBe(field());
     // In place of the opener and its starter chips.
     expect(screen.queryByText(/Opened in the context of/)).toBeNull();
@@ -207,8 +220,8 @@ describe('the start prompt appears on the Plan / Re-plan door, and sends nothing
     expect(section.dataset.face).toBe('replan');
     expect(within(section).getByText('Shall I start re-planning this work item?')).toBeTruthy();
     expect(startButton().textContent).toBe('Start re-planning');
-    expect(within(section).getByText(/Know what’s wrong\?/)).toBeTruthy();
-    expect(field().getAttribute('placeholder')).toBe('What’s wrong? (optional)…');
+    expect(within(section).getByText(/Know what’s wrong, or have a question\?/)).toBeTruthy();
+    expect(field().getAttribute('placeholder')).toBe('Ask, or say what’s wrong (optional)…');
     expect(conversation.send).not.toHaveBeenCalled();
   });
 
@@ -227,6 +240,7 @@ describe('Start sends the start turn once', () => {
     rerender(overlay());
     await act(async () => {});
     expect(sentTurns()).toEqual(['Plan ACME-14']);
+    expect(doors()).toEqual(['start']);
     expect(prompt()?.dataset.state).toBe('starting');
     expect(startButton().textContent).toBe('Starting…');
     expect((startButton() as HTMLButtonElement).disabled).toBe(true);
@@ -327,76 +341,127 @@ describe('Start sends the start turn once', () => {
     expect(screen.queryByTestId('plan-start-confirm')).toBeNull();
     expect(screen.getByText('Shall I start planning this work item?')).toBeTruthy();
     // The ordinary placeholder is back.
-    expect(field().getAttribute('placeholder')).not.toBe('Add conditions (optional)…');
+    expect(field().getAttribute('placeholder')).not.toBe('Ask, or add conditions (optional)…');
   });
 
-  it('a failed start returns to the live prompt with the typed text kept, and Start works again', async () => {
+  it('a failed start returns to the live prompt, and Start works again', async () => {
     const { rerender } = await mount();
-    fireEvent.change(field(), { target: { value: 'Keep it to the API.' } });
     fireEvent.click(startButton());
-    expect(field().value).toBe('');
     conversation.state = { ...IDLE, errorCode: 'PLAN_CHANGE_FAILED' };
     rerender(overlay());
     await act(async () => {});
     expect(prompt()?.dataset.state).toBe('live');
-    expect(field().value).toBe('Keep it to the API.');
     conversation.state = IDLE;
     rerender(overlay());
     fireEvent.click(startButton());
-    expect(sentTurns()).toEqual([
-      'Plan ACME-14\n\nKeep it to the API.',
-      'Plan ACME-14\n\nKeep it to the API.',
-    ]);
+    expect(sentTurns()).toEqual(['Plan ACME-14', 'Plan ACME-14']);
+    expect(doors()).toEqual(['start', 'start']);
   });
 });
 
-describe('typed conditions ride the start', () => {
-  it('the help line says Start sends the typed text too', async () => {
+describe('typed text is asked, never a start (MOTIR-13780)', () => {
+  it('the help line says the message is read first', async () => {
     await mount();
-    fireEvent.change(field(), { target: { value: 'No UI.' } });
+    type('No UI.');
     expect(
       screen.getByText(
-        'Starts planning with what you typed as extra conditions. Send does the same.',
+        'Motir AI reads your message first. A question gets an answer. A change gets a requirement for you to confirm.',
       ),
     ).toBeTruthy();
   });
 
-  it('Send while the prompt is live sends the start line plus the text, once', async () => {
+  it('Send asks with the words as typed, and the prompt stays live once it is answered', async () => {
     const { rerender } = await mount();
-    fireEvent.change(field(), { target: { value: 'Keep it to the API, no UI.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(sentTurns()).toEqual(['Plan ACME-14\n\nKeep it to the API, no UI.']);
-    // Spent: the button cannot start it a second time.
-    conversation.state = {
-      ...IDLE,
-      session: session(['Plan ACME-14\n\nKeep it to the API, no UI.']),
-    };
+    type('What does this card block?');
+    send();
+    expect(sentTurns()).toEqual(['What does this card block?']);
+    expect(doors()).toEqual(['ask']);
+    conversation.state = { ...IDLE, session: session([asked('What does this card block?')]) };
     rerender(overlay());
     await act(async () => {});
-    expect(prompt()?.dataset.state).toBe('spent');
-    expect(conversation.send).toHaveBeenCalledTimes(1);
+    expect(prompt()?.dataset.state).toBe('live');
+    // They keep talking about the card…
+    type('Keep it to the API.');
+    send();
+    expect(doors()).toEqual(['ask', 'ask']);
+    // …and can still start it.
+    fireEvent.click(startButton());
+    expect(sentTurns().at(-1)).toBe('Plan ACME-14');
+    expect(doors()).toEqual(['ask', 'ask', 'start']);
   });
 
-  it('Start with text typed sends the same one turn as Send', async () => {
+  it('Start with text typed asks too, the same as Send', async () => {
     openAt(REPLAN_ADDRESS);
     await mount();
-    fireEvent.change(field(), { target: { value: '  Split the mapping step out.  ' } });
+    type('Split the mapping step out.');
     fireEvent.click(startButton());
-    expect(sentTurns()).toEqual(['Re-plan ACME-14\n\nSplit the mapping step out.']);
+    expect(sentTurns()).toEqual(['Split the mapping step out.']);
+    expect(doors()).toEqual(['ask']);
+    expect(field().value).toBe('');
   });
 
-  it('a reply after the start is an ordinary turn', async () => {
+  it('Start waits while an answer is being written', async () => {
+    conversation.state = { ...IDLE, phase: 'streaming', session: session([asked('Why?')]) };
+    await mount();
+    expect(prompt()?.dataset.state).toBe('live');
+    expect((startButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('a start after a question shows the press in flight, and a failed one is live again', async () => {
+    conversation.state = { ...IDLE, session: session([asked('Why?')]) };
+    const { rerender } = await mount();
+    fireEvent.click(startButton());
+    await act(async () => {});
+    expect(prompt()?.dataset.state).toBe('starting');
+    conversation.state = { ...conversation.state!, errorCode: 'PLAN_CHANGE_FAILED' };
+    rerender(overlay());
+    await act(async () => {});
+    expect(prompt()?.dataset.state).toBe('live');
+  });
+
+  it('a confirmed offer spends the prompt', async () => {
+    conversation.state = {
+      ...IDLE,
+      session: session([asked('No UI.'), { body: 'Plan it with no UI.', intent: 'plan_change' }]),
+    };
+    await mount();
+    expect(prompt()?.dataset.state).toBe('spent');
+    expect(screen.getByTestId('plan-start-spent').textContent).toBe('Planning started');
+  });
+
+  it('a refused first message is given back, and a newer draft is left alone', async () => {
+    const { rerender } = await mount();
+    type('Keep it to the API.');
+    send();
+    expect(field().value).toBe('');
+    conversation.state = { ...IDLE, errorCode: 'PLAN_CHANGE_FAILED' };
+    rerender(overlay());
+    await act(async () => {});
+    expect(field().value).toBe('Keep it to the API.');
+
+    conversation.state = IDLE;
+    rerender(overlay());
+    send();
+    type('Something newer.');
+    conversation.state = { ...IDLE, errorCode: 'PLAN_CHANGE_FAILED' };
+    rerender(overlay());
+    await act(async () => {});
+    expect(field().value).toBe('Something newer.');
+  });
+
+  it('a message after planning started from this box is asked too', async () => {
     conversation.state = { ...IDLE, session: session(['Plan ACME-14']) };
     await mount();
-    fireEvent.change(field(), { target: { value: 'Also flag blockers.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    type('Also flag blockers.');
+    send();
     expect(sentTurns()).toEqual(['Also flag blockers.']);
+    expect(doors()).toEqual(['ask']);
   });
 });
 
 describe('where the prompt does not appear', () => {
   it('a resumed thread that began some other way keeps today’s opener', async () => {
-    conversation.state = { ...IDLE, session: session(['What does this card block?']) };
+    conversation.state = { ...IDLE, session: session(['Rename the export.']) };
     await mount();
     expect(prompt()).toBeNull();
     expect(screen.getByText(/Opened in the context of ACME-14/)).toBeTruthy();
@@ -440,6 +505,10 @@ describe('where the prompt does not appear', () => {
     await mount();
     expect(prompt()).toBeNull();
     expect(screen.getByText(/Opened in the context of ACME-14/)).toBeTruthy();
+    // Its composer names no door: the thread decides, as before.
+    type('Split it.');
+    send();
+    expect(doors()).toEqual([undefined]);
   });
 
   it('a read-only viewer sees no prompt', async () => {
@@ -460,5 +529,6 @@ describe('where the prompt does not appear', () => {
     await mount();
     expect(prompt()).toBeNull();
     expect(sentTurns()).toEqual(['Plan ACME-14']);
+    expect(doors()).toEqual([undefined]);
   });
 });

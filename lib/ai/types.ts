@@ -723,6 +723,12 @@ export interface JobContextBag {
   // conversation submits and EVERY `sharpen_turn` job, always as a boolean (`false`
   // where no conversation stands behind the job). Older motir-ai ignores it.
   grillMe?: boolean;
+  // CONFIRM FIRST (Bug MOTIR-13780, consumer in motir-ai under the same key) — sent as
+  // `true` on an `ask_project` job whose conversation is about a card and has no plan
+  // waiting: the box a card's Plan / Re-plan button opens. Its offer never starts at once
+  // and always carries the requirement the person confirms. Never sent as `false`. Older
+  // motir-ai ignores it, and the settle then lands an immediate offer as one to confirm.
+  confirmPlanOffer?: true;
   // THE CONFIRMATION MARKER (MOTIR-10091 producer ↔ motir-ai `suppliedRequirementIsConfirmed`
   // consumer) — the plan offer whose requirement the person confirmed: set ONLY by the
   // offer's confirm, beside `requirement`. motir-ai keys on it to read the requirement as

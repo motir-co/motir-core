@@ -16,7 +16,8 @@ import type { PlanStartFace, PlanStartPhase } from '@/lib/planning/planStartProm
 // button: the planner asks whether to start, names the card with the shipped
 // work-item chip, and offers ONE primary Start. It is drawn by the client and is
 // not a model call — nothing is sent, and no credit is spent, until the person
-// presses Start or sends.
+// presses Start or sends. Start with nothing typed plans at once; typed text is read
+// first, whichever control sends it (Bug MOTIR-13780).
 //
 // Presentational only. The rail owns the phase (derived from the thread), the
 // draft and the send; this component draws what it is told. The phase decides
@@ -46,25 +47,22 @@ export function PlanStartPrompt({
   face,
   phase,
   typed,
+  busy = false,
   onStart,
 }: {
   target: PlanningTarget;
   face: PlanStartFace;
   phase: PlanStartPhase;
-  /** The composer holds text — the help line says Start sends it too. */
+  /** The composer holds text — the help line says it is read before anything starts. */
   typed: boolean;
+  /** An answer is being written: Start waits for it. */
+  busy?: boolean;
   onStart: () => void;
 }) {
   const t = useTranslations('planningWorkspace.startPrompt');
   const replan = face === 'replan';
   const key = target.identifier;
-  const helpKey = typed
-    ? replan
-      ? 'helpTypedReplan'
-      : 'helpTypedPlan'
-    : replan
-      ? 'helpEmptyReplan'
-      : 'helpEmpty';
+  const helpKey = typed ? 'helpTyped' : replan ? 'helpEmptyReplan' : 'helpEmpty';
 
   return (
     <section
@@ -101,6 +99,7 @@ export function PlanStartPrompt({
               size="sm"
               data-testid="plan-start-confirm"
               loading={phase === 'starting'}
+              disabled={busy}
               onClick={onStart}
             >
               {phase === 'starting' ? t('starting') : t(replan ? 'startReplan' : 'startPlan')}

@@ -18,6 +18,7 @@ import type {
   SubmittedJob,
 } from '@/lib/test-ai-jobs-mock';
 import en from '@/messages/en.json';
+import { cardConversation } from './_helpers/card-planning';
 
 // ACCEPTANCE — a confirmed bug is filed the moment it is confirmed (Story
 // MOTIR-7797 · MOTIR-7809). The receipt a person watches to accept the story:
@@ -103,7 +104,6 @@ const queueGuideTurn = (messageMd: string, actions: unknown[]) =>
 // ── Locators ────────────────────────────────────────────────────────────────
 
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
-const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const guideDoor = (page: Page) => page.getByRole('button', { name: /Guide me through/ });
 const reports = (page: Page) => rail(page).getByTestId('plan-change-report');
 const guideTurns = (page: Page) => rail(page).getByTestId('guide-turn');
@@ -273,9 +273,7 @@ test('a confirmed defect is filed and named back in the conversation and in the 
   await chapter(
     'In the conversation, a confirmed defect is filed and its key named back',
     async () => {
-      await page.goto(`/items/${seed.loginKey}`);
-      await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-      await entrance(page).click();
+      await page.goto(cardConversation(seed.loginKey));
       await page.waitForURL((url) => url.searchParams.has('plan'));
       await expect(rail(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
 

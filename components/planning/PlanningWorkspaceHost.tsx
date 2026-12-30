@@ -634,10 +634,16 @@ function PlanWorkspaceHost({
 
   // The rail sends TEXT; the anchors come from the set this host owns, so the
   // rail never has to know how a turn is scoped.
+  // In the box a card's Plan / Re-plan button opened, typed text is ASKED and only the
+  // bare Start plans at once (MOTIR-13780).
+  const fromStartBox = startPrompt !== null;
   const sendTargeted = useCallback(
-    (text: string, opts?: { grillMe?: boolean }) =>
-      void send(text, targets, opts?.grillMe ? { grillMe: true } : {}),
-    [send, targets],
+    (text: string, opts?: { grillMe?: boolean; start?: boolean }) =>
+      void send(text, targets, {
+        ...(opts?.grillMe ? { grillMe: true } : {}),
+        ...(fromStartBox ? { door: opts?.start ? ('start' as const) : ('ask' as const) } : {}),
+      }),
+    [send, targets, fromStartBox],
   );
   // The widget's seeded send goes through the ASK DOOR on the project thread
   // (an empty target set), carrying the triage bug as its anchor — the one

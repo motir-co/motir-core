@@ -10,6 +10,7 @@ import {
 } from './_helpers/planChangeConversation';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
+import { startFromCard } from './_helpers/card-planning';
 
 // MOTIR-5252 — the approve-progress E2E + ACCEPTANCE VIDEO (story MOTIR-5246).
 //
@@ -38,7 +39,6 @@ const surface = en.approvalGate.planApproval.surface;
 
 const workspace = (page: Page) => page.getByRole('dialog', { name: /plan/i });
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
-const composer = (page: Page) => rail(page).getByRole('textbox');
 const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const bar = (page: Page) => workspace(page).getByTestId('plan-change-confirm-bar');
 const views = (page: Page) => workspace(page).getByTestId('plan-proposal-views');
@@ -79,17 +79,6 @@ async function openFromCard(page: Page, key: string): Promise<void> {
   await page.waitForURL(overlayOpen);
   await expect(workspace(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(rail(page)).toBeVisible();
-}
-
-async function askFromCard(page: Page, text: string): Promise<void> {
-  const answered = page.waitForResponse(
-    (r) =>
-      /\/api\/work-items\/[^/]+\/ai\/plan$/.test(new URL(r.url()).pathname) &&
-      r.request().method() === 'POST',
-  );
-  await composer(page).fill(text);
-  await composer(page).press('Enter');
-  await answered;
 }
 
 /** Hold every approve of `planId` until `release()`, then hand the request to
@@ -165,7 +154,7 @@ test('approving a plan says what it is adding, survives a timeout, and lands on 
 
   await chapter('A three-item plan waits for approval on the planning overlay', async () => {
     await openFromCard(page, seed.storyKey);
-    await askFromCard(page, 'Split the export work into a format, an exporter and a browser walk.');
+    await startFromCard(page);
     const session = await latestPlanningSession(email);
     ({ planId } = await finishSessionPlanWithEdge(session.id, story.id, [...THREE] as [
       string,
@@ -265,7 +254,7 @@ test('the progress and the timeout read in Chinese', async ({ page }) => {
   const { email, seed, story } = await proposedPlan(page, 'approve-progress-zh');
 
   await openFromCard(page, seed.storyKey);
-  await askFromCard(page, 'Split this story.');
+  await startFromCard(page);
   const session = await latestPlanningSession(email);
   const { planId } = await finishSessionPlanWithEdge(session.id, story.id, [...THREE] as [
     string,

@@ -61,6 +61,7 @@ import {
   CONTEXTUAL_JOB_ID,
 } from './_helpers/contextual-plan-seed';
 import { jobStreamBody } from './_helpers/job-stream-frames';
+import { startFromCard } from './_helpers/card-planning';
 
 // ⚠️ RE-POINTED FOR THE OVERLAY (MOTIR-4732, story MOTIR-4725). The planning
 // workspace was a ROUTE at `/planning`; it is a full-screen OVERLAY on the page
@@ -369,20 +370,6 @@ async function openWorkspaceFromItem(page: Page, itemKey: string, mode: 'plan' |
   ).toBeVisible();
 }
 
-/**
- * Type a turn and send it, waiting on the SUBMIT's 200 — the authoritative "the
- * turn went out" signal. The status is part of the predicate so the stub's own
- * inner call to the real route can never be mistaken for it.
- */
-async function sendTurn(page: Page, text: string): Promise<void> {
-  const submitted = page.waitForResponse(
-    (r) => r.url().includes('/ai/plan') && r.request().method() === 'POST' && r.status() === 200,
-  );
-  await composer(page).fill(text);
-  await rail(page).getByRole('button', { name: 'Send' }).click();
-  await submitted;
-}
-
 // ⚠️ `drillInto` IS DELETED, and TWO stories independently made it wrong. It
 // selected a node and pressed Open to reach the level a proposal sat on.
 // MOTIR-6154 opens the surface INSIDE its target, and MOTIR-6155 mounts the plan
@@ -509,7 +496,7 @@ test('planning in context — the item’s own door, reviewed, confirmed, landed
   await dwell(page);
 
   await chapter('Ask Motir to break it down', async () => {
-    await sendTurn(page, 'Break this story into subtasks: an email digest and in-app toasts.');
+    await startFromCard(page);
 
     // STREAMING: the plan read is held, so the run is parked mid-flight and the
     // rail's live region shows the narration built from the SSE's real frames.
@@ -673,7 +660,7 @@ test('a SIBLING under the anchor’s parent goes through the same confirm', asyn
   await signIn(page, seed.email, seed.password);
   await openWorkspaceFromItem(page, seed.loginKey, 'plan');
 
-  await sendTurn(page, 'We also need a session-expiry banner beside this — put it in the epic.');
+  await startFromCard(page);
   await expect(confirmBar(page)).toContainText('1 added');
   await expect(rail(page).getByRole('alert')).toHaveCount(0);
 
@@ -743,9 +730,9 @@ test('re-planning the PARENT goes through the same confirm', async ({ page, acce
   // the reason — there is no separate reason field. Since MOTIR-10624 the card's
   // button opens on the start prompt, so the reason is optional and the composer
   // says so; what is typed rides the start line as the reason.
-  await expect(composer(page)).toHaveAccessibleName('What’s wrong? (optional)…');
+  await expect(composer(page)).toHaveAccessibleName('Ask, or say what’s wrong (optional)…');
 
-  await sendTurn(page, 'This epic is too vague — rename it and add account recovery.');
+  await startFromCard(page);
   await expect(confirmBar(page)).toContainText('1 added, 1 changed');
   await expect(rail(page).getByRole('alert')).toHaveCount(0);
 
@@ -835,7 +822,7 @@ test('Discard declines the plan and leaves the tree untouched', async ({
   await signIn(page, seed.email, seed.password);
   await openWorkspaceFromItem(page, seed.notifKey, 'plan');
 
-  await sendTurn(page, 'Break this story into subtasks.');
+  await startFromCard(page);
   await expect(confirmBar(page)).toContainText('2 added');
 
   // The terminal action. It WRITES to the plan (so the run is decided rather than
@@ -918,7 +905,7 @@ test('a failed run is recoverable in place — the thread survives, the tree is 
   await signIn(page, seed.email, seed.password);
   await openWorkspaceFromItem(page, seed.notifKey, 'plan');
 
-  await sendTurn(page, 'Break this story into subtasks.');
+  await startFromCard(page);
 
   // The failure is STATED and recoverable: the turn is still on the thread, no
   // gate appeared, and nothing was written.

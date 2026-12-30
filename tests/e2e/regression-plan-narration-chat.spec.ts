@@ -40,6 +40,7 @@ import type { PlanNarrationPageDto, PlanStepKindDto } from '@/lib/dto/plans';
 import { escapeRegExp } from '@/lib/utils/regexp';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
+import { cardConversation } from './_helpers/card-planning';
 
 // MOTIR-8068 — the narration E2E + ACCEPTANCE VIDEO for Story MOTIR-8060.
 //
@@ -136,7 +137,6 @@ const KIND_KEY: Record<PlanStepKindDto, string> = {
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
 const workspace = (page: Page) => page.getByRole('dialog').filter({ has: rail(page) });
 const composer = (page: Page) => rail(page).getByRole('textbox');
-const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const reviewRail = (page: Page) =>
   page.getByRole('complementary', { name: en.planReview.reviewRailAria });
 const narration = (scope: Locator) => scope.getByTestId('plan-narration');
@@ -310,9 +310,7 @@ interface Hosted {
  *  job motir-ai would hold for it. Waits for a poll body reading `generating`
  *  — the precondition every hosted sentence rests on. */
 async function askHosted(page: Page, sse: SseFrameServer, seed: PlanProgressSeed): Promise<Hosted> {
-  await page.goto(`/items/${seed.storyKey}`);
-  await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await entrance(page).click();
+  await page.goto(cardConversation(seed.storyKey));
   await page.waitForURL((url) => url.searchParams.has('plan'));
   await expect(rail(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
   await askFromCard(page, sse, composer(page), ASK);

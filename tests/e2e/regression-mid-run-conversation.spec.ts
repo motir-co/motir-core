@@ -25,6 +25,7 @@ import {
 import { workItemsService } from '@/lib/services/workItemsService';
 import { PAUSE_DECLINE_INSTRUCTION } from '@/lib/services/planChangeRunPauseService';
 import en from '@/messages/en.json';
+import { startFromCard } from './_helpers/card-planning';
 
 // ACCEPTANCE — talk to the planner while it plans (Story MOTIR-7990 · MOTIR-8004).
 // The receipt a person watches to accept the story, as SIX short clips:
@@ -207,7 +208,7 @@ interface Started {
  * anchored conversation goes straight to the planning submit. The fixture holds the
  * run in progress, so the rail is streaming and Stop is on offer.
  */
-async function startRun(page: Page, key: string, firstTurn: string): Promise<Started> {
+async function startRun(page: Page, key: string): Promise<Started> {
   const index = submitsOf('plan').length;
   await page.goto(`/items/${key}`);
   await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
@@ -215,12 +216,7 @@ async function startRun(page: Page, key: string, firstTurn: string): Promise<Sta
   await page.waitForURL((url) => url.searchParams.has('plan'));
   await expect(rail(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
 
-  const submitted = page.waitForResponse(
-    (r) => /\/api\/work-items\/[^/]+\/ai\/plan$/.test(path(r)) && r.request().method() === 'POST',
-  );
-  await composer(page).fill(firstTurn);
-  await sendButton(page).click();
-  expect((await submitted).status()).toBe(200);
+  await startFromCard(page);
   await expect(stopButton(page)).toBeVisible();
 
   const run = planRun(index);
@@ -302,7 +298,7 @@ test('A. a question is answered on the side and an unconfirmed offer goes nowher
   const nodes = () => opNodes(page, 'add');
 
   await chapter('A run is working and the composer stays live', async () => {
-    started = await startRun(page, seed.loginKey, 'Plan the notifications digest.');
+    started = await startRun(page, seed.loginKey);
     // The planner has written one work item; it is on the canvas through the
     // product's own poll of the plan it is writing.
     const read = planReadCarrying(page, started.planId, (items) =>
@@ -402,7 +398,7 @@ test('B. a change is forwarded, read and lands on the canvas; a late one becomes
   let entryId = '';
 
   await chapter('The change is forwarded and queued', async () => {
-    started = await startRun(page, seed.loginKey, 'Plan the notifications digest.');
+    started = await startRun(page, seed.loginKey);
     const settled = await typeIntoRun(page, CHANGE);
     expect(settled.outcome).toBe('forwarded');
 
@@ -511,7 +507,7 @@ test('C. a re-plan pauses the run; declined, the written work items are removed 
   let pauseId = '';
 
   await chapter('The run has written two work items; the person reverses the plan', async () => {
-    started = await startRun(page, dashboard.identifier, 'Plan the web dashboard.');
+    started = await startRun(page, dashboard.identifier);
     const read = planReadCarrying(
       page,
       started.planId,
@@ -652,7 +648,7 @@ test('D. accepting the offer writes the shipped START OVER', async ({
   await chapter('For comparison: a START OVER the person types', async () => {
     // A second conversation, on its own card: the entry the SHIPPED mailbox route
     // writes for a person-typed START OVER, which the planner's offer must equal.
-    reference = await startRun(page, seed.notifKey, 'Plan the notifications.');
+    reference = await startRun(page, seed.notifKey);
     const res = await page.request.post(MAILBOX, {
       data: {
         jobId: reference.run.jobId,
@@ -674,7 +670,7 @@ test('D. accepting the offer writes the shipped START OVER', async ({
   let pauseId = '';
 
   await chapter('A change reverses the plan and the planner offers START OVER', async () => {
-    started = await startRun(page, seed.loginKey, 'Plan the login screen.');
+    started = await startRun(page, seed.loginKey);
     const settled = await typeIntoRun(page, CHANGE);
     expect(settled.outcome).toBe('forwarded');
     const rows = await turnRows(started.run.jobId);
@@ -780,7 +776,7 @@ test('E. a vague change is asked about, answered in the composer, and the answer
   let ids: string[] = [];
 
   await chapter('A vague change is forwarded and read; the canvas is unchanged', async () => {
-    started = await startRun(page, seed.loginKey, 'Plan the settings.');
+    started = await startRun(page, seed.loginKey);
     const read = planReadCarrying(page, started.planId, (items) =>
       items.some((i) => i.title === 'Settings'),
     );
@@ -932,7 +928,7 @@ test('F. a change still queued when the run is stopped is refused, and the words
   let started!: Started;
 
   await chapter('A change is queued and the person presses Stop', async () => {
-    started = await startRun(page, seed.loginKey, 'Plan the notifications digest.');
+    started = await startRun(page, seed.loginKey);
     const settled = await typeIntoRun(page, CHANGE);
     expect(settled.outcome).toBe('forwarded');
     await expect(byId(page, 'plan-change-forwarded-queued')).toBeVisible();
