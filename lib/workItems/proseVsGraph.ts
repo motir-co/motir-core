@@ -30,7 +30,6 @@ import { TEMP_REF_PREFIX } from '@/lib/plans/refs';
 import { isTypeableKind } from '@/lib/issues/executorDefaults';
 import type { WorkItemKindDto } from '@/lib/dto/workItems';
 import type { IssueType } from '@/lib/issues/parentRules';
-import { namesPublishedDesign, wrappedText } from '@/lib/workItems/publishedDesign';
 import { parseSections } from '@/lib/workItems/sections/parse';
 import type { SectionType } from '@/lib/workItems/sections/registry';
 
@@ -279,8 +278,8 @@ export function firstBlockerCountClaim(md: string | null | undefined): BlockerCo
 // card that confirms …"). A lexical test cannot tell a criterion that READS the
 // moment from one that DEFERS it; the class test is a relation between the
 // criterion and this card's own diff, and it needs a reader. So: do not add a
-// seventh phrase, and do not swap in a regex. The empty advisory is the
-// documented blind spot; gate 14(c)'s question is the check.
+// phrase, and do not swap in a regex. The empty advisory is the documented blind
+// spot; gate 14(c)'s question is the check.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -290,8 +289,14 @@ export function firstBlockerCountClaim(md: string | null | undefined): BlockerCo
  * cleared (see the block above: the set reaches about one post-deploy criterion
  * in nine).
  *
- * `the published` is the rule's former `the published <X>` entry — the phrase is
- * the prefix; what follows it is the artifact and varies per card.
+ * ⚠️ `the published` WAS HERE AND IS NOT TO COME BACK (MOTIR-13790). It mostly
+ * names what already exists: a design, a decision page the card itself publishes,
+ * an API contract, a tool catalogue. Measured on the `done` work items of
+ * 2026-12-30: 52 uses in the criteria of 48 cards, and ONE of them named something
+ * the card's own merge publishes. Counting it only before a package, an image, a
+ * release or the like still flagged 9 of the 52, none of them rightly, and missed
+ * that one ("the published tarball"). Three bugs had each added a noun to leave out
+ * (MOTIR-13087, MOTIR-13257, MOTIR-13790); the phrase was the defect.
  *
  * ⚠️ NOT pinned to the rule's prose any more (MOTIR-5426 retired that guard
  * deliberately): the rule stopped being a list, and the pin had already been
@@ -305,7 +310,6 @@ export const POST_MERGE_CRITERION_PHRASES = [
   'once it lands',
   'after release',
   'on main',
-  'the published',
 ] as const;
 
 /** One phrase, as a whitespace-tolerant, word-bounded matcher. */
@@ -314,35 +318,8 @@ const POST_MERGE_PHRASE_MATCHERS: ReadonlyArray<{ phrase: string; re: RegExp }> 
     phrase,
     // `\s+` between words so a criterion that wraps a line still matches; `\b`
     // at both ends so `on main` does not fire inside `companion maintainer`.
-    // Global so {@link matchesPostMergePhrase} can look at EVERY occurrence: a
-    // design `the published` must not hide a genuine one later on the same line.
-    re: new RegExp(`\\b${phrase.split(' ').join('\\s+')}\\b`, 'gi'),
+    re: new RegExp(`\\b${phrase.split(' ').join('\\s+')}\\b`, 'i'),
   }));
-
-/**
- * Whether `text` carries `phrase` as a POST-MERGE tell — a published design excluded.
- * `the published` is exempted when the noun phrase after it names a design
- * ({@link namesPublishedDesign}): a finished blocker published that one, so the
- * criterion is satisfiable inside the pull request (MOTIR-13087, MOTIR-13257). `wrapped`
- * is the rest of the sentence on the lines below `text`, where that phrase may end.
- */
-function matchesPostMergePhrase(
-  text: string,
-  phrase: string,
-  re: RegExp,
-  wrapped: string,
-): boolean {
-  re.lastIndex = 0;
-  for (const m of text.matchAll(re)) {
-    if (
-      phrase === 'the published' &&
-      namesPublishedDesign(`${text.slice(m.index + m[0].length)} ${wrapped}`)
-    )
-      continue;
-    return true;
-  }
-  return false;
-}
 
 /** A criterion line: a top-level `-`/`*`/`+` or `1.`/`1)` bullet, unindented. */
 const CRITERION_BULLET_RE = /^(?:[-*+]|\d+[.)])\s+/;
@@ -396,14 +373,13 @@ export function firstPostMergeCriterion(md: string | null | undefined): PostMerg
 
   let criterionIndex = 0;
   const lines = md.slice(span.start, span.end).split('\n');
-  for (const [i, raw] of lines.entries()) {
+  for (const raw of lines) {
     if (CRITERION_BULLET_RE.test(raw)) criterionIndex += 1;
     // Before the first bullet: the heading itself and any lead-in prose.
     if (criterionIndex === 0) continue;
     const text = raw.replace(INLINE_MARKUP_RE, '');
     for (const { phrase, re } of POST_MERGE_PHRASE_MATCHERS) {
-      if (matchesPostMergePhrase(text, phrase, re, wrappedText(lines, i)))
-        return { phrase, criterionIndex };
+      if (re.test(text)) return { phrase, criterionIndex };
     }
   }
   return null;
