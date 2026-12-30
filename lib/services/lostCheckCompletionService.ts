@@ -1,5 +1,7 @@
 import type { Prisma } from '@/generated/prisma/client';
 import { bindWorkspaceContext, withSystemContext } from '@/lib/workspaces/context';
+import { heldCancelledRuns } from '@/lib/github/checkSuites';
+import { liveRowsAtLatestSha } from '@/lib/github/prCiState';
 import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
 import { workspaceMembershipRepository } from '@/lib/repositories/workspaceMembershipRepository';
 import {
@@ -78,7 +80,10 @@ export function shaToSettle(
   const stale = stalePendingSha(pr.checkRuns, now);
   if (stale !== null) return stale;
   const claimed = claimedCompleteSha(pr.checkRuns);
-  return claimed !== null && claimed !== pr.ciDecidedSha ? claimed : null;
+  if (claimed === null || claimed !== pr.ciDecidedSha) return claimed;
+  // Decided, and then a run was cancelled there before its first check (MOTIR-13770): the
+  // verdict is held again, so the host is asked whether a later run replaced it.
+  return heldCancelledRuns(liveRowsAtLatestSha(pr.checkRuns)).length > 0 ? claimed : null;
 }
 
 /**

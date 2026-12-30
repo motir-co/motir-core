@@ -337,6 +337,7 @@ describe('the idle network, wired (MOTIR-13738)', () => {
           state: 'ready',
           region: TENANT_ACCOUNT_REGION,
           networkIdleSince: new Date('2026-12-01T00:00:00Z'),
+          networkMissingSince: new Date('2026-12-08T00:00:00Z'),
         },
       });
       await createConfiguredAwsHostingPort('origin-key').ensurePushNamespace({
@@ -345,7 +346,7 @@ describe('the idle network, wired (MOTIR-13738)', () => {
       });
       expect(
         await adminDb.hostingTenantAccount.findUniqueOrThrow({ where: { organizationId } }),
-      ).toMatchObject({ networkIdleSince: null });
+      ).toMatchObject({ networkIdleSince: null, networkReadyAt: expect.any(Date) });
       expect(await createConfiguredTenantNetworkRemoval().read(accountId)).toEqual({
         usedBy: [],
         network: { status: 'CREATE_COMPLETE', leftBehind: [] },

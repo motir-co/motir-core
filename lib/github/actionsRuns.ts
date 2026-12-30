@@ -75,6 +75,15 @@ export interface ActionsRerunRef {
   target: GithubOrgTarget | undefined;
 }
 
+/** A workflow run as a whole-run re-run is decided on (MOTIR-13742). */
+export interface WorkflowRunState {
+  readonly completed: boolean;
+  /** GitHub's conclusion of the latest attempt; null while it runs. */
+  readonly conclusion: string | null;
+  /** When the latest attempt started; null when GitHub gave none. */
+  readonly startedAt: Date | null;
+}
+
 /** The statuses `rerunJob` answers as a refusal rather than an error. */
 export const RERUN_REFUSAL_STATUSES = [403, 404, 409, 422] as const;
 export type RerunRefusalStatus = (typeof RERUN_REFUSAL_STATUSES)[number];
@@ -219,16 +228,35 @@ export const actionsRunsClient = {
    * run), under the same Actions write as {@link rerunJob}. It is the only call
    * that re-runs more than one job at once: a job re-run starts an attempt of its
    * own, and GitHub refuses the next until that one has ended. Answers and throws
-   * exactly as {@link rerunJob} does.
+   * exactly as {@link rerunJob} does. A repository Motir created may be named by
+   * its installation instead, as {@link cancelRun} takes it.
    */
-  async rerunFailedJobs(ref: ActionsRerunRef, runId: string): Promise<true | JobRerunRefusal> {
-    const token = await rerunToken(ref.target);
+  async rerunFailedJobs(
+    ref: ActionsRerunRef | ActionsRepoRef,
+    runId: string,
+  ): Promise<true | JobRerunRefusal> {
+    const token =
+      'installationId' in ref ? await mintToken(ref.installationId) : await rerunToken(ref.target);
     const res = await call(
       `${repoUrl(ref)}/actions/runs/${encodeURIComponent(runId)}/rerun-failed-jobs`,
       'POST',
       token,
     );
     return rerunAnswer(res, ref, runId, token);
+  },
+
+  /**
+   * One run as it is NOW, or `null` when GitHub no longer has it (MOTIR-13742).
+   * Throws {@link ActionsRunsError} on any other answer.
+   */
+  async readRunState(ref: ActionsRepoRef, runId: string): Promise<WorkflowRunState | null> {
+    const run = await readRun(ref, runId, await mintToken(ref.installationId));
+    if (!run) return null;
+    return {
+      completed: run.status === 'completed',
+      conclusion: run.conclusion ?? null,
+      startedAt: run.startedAt ? new Date(run.startedAt) : null,
+    };
   },
 
   /**
@@ -294,7 +322,7 @@ export const actionsRunsClient = {
  *  error on anything else. */
 async function rerunAnswer(
   res: Response,
-  ref: ActionsRerunRef,
+  ref: Pick<ActionsRerunRef, 'owner' | 'repo'>,
   runId: string,
   token: string,
 ): Promise<true | JobRerunRefusal> {
@@ -325,6 +353,9 @@ interface RunRead {
   headSha: string | undefined;
   headBranch: string | undefined;
   event: string | undefined;
+  conclusion: string | undefined;
+  /** When the latest attempt started. */
+  startedAt: string | undefined;
   /** The pull requests GitHub associates with the run. */
   pullRequests: number[];
 }
@@ -352,6 +383,8 @@ async function readRun(
     headSha: str(body['head_sha']),
     headBranch: str(body['head_branch']),
     event: str(body['event']),
+    conclusion: str(body['conclusion']),
+    startedAt: str(body['run_started_at']),
     pullRequests: prs.flatMap((pr: unknown) => {
       const n = (pr as { number?: unknown } | null)?.number;
       return typeof n === 'number' ? [n] : [];

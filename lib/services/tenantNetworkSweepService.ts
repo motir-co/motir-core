@@ -193,6 +193,18 @@ export const tenantNetworkSweepService = {
     }
   },
 
+  /** The organisation's network has just been ensured: whatever the removal broke
+   *  works again from now (MOTIR-13742). No AWS call. */
+  async networkReady(
+    organizationId: string,
+    deps: Pick<TenantNetworkSweepDeps, 'now'> = {},
+  ): Promise<void> {
+    const { now } = resolveDeps(deps);
+    await withSystemContext((tx) =>
+      hostingTenantAccountRepository.markNetworkReadyInTx(organizationId, now(), tx),
+    );
+  },
+
   /** One pass over every `ready` account, holding the pass's lease. */
   async runSweep(input: TenantNetworkSweepDeps = {}): Promise<TenantNetworkSweepSummary> {
     const deps = resolveDeps(input);

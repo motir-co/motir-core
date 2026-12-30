@@ -9746,6 +9746,18 @@ model GithubCheckRun {
   /// `liveCheckRows` leaves these rows out of its shared-name test. A GitLab
   /// pipeline row is NOT one — its `pipeline` name is the supersession key there.
   suiteAggregate Boolean   @default(false) @map("suite_aggregate")
+  /// TRUE on a roll-up whose workflow run was CANCELLED (MOTIR-13770). `conclusion`
+  /// stays "failure" for it, so a reader that does not know this column keeps the
+  /// strict answer. When the run also reported NO check of its own, nothing failed:
+  /// the run reported nothing, and it holds the verdict rather than failing it.
+  suiteCancelled Boolean   @default(false) @map("suite_cancelled")
+  /// WHICH WORKFLOW the row's run belongs to: the host's id and name for it, and the
+  /// run's own page (MOTIR-13770). A webhook names none of them, so they are filled in
+  /// from the host only at a commit that holds a run cancelled before its first check.
+  /// Null = not asked, or the host refused the read.
+  workflowId     String?   @map("workflow_id")
+  workflowName   String?   @map("workflow_name")
+  workflowRunUrl String?   @map("workflow_run_url")
   /// Normalized `CiConclusion`: "success" | "failure" | "pending" | "neutral".
   conclusion     String
   /// WHEN, by the provider's clock, the check reached `conclusion` (MOTIR-10456):
@@ -9852,6 +9864,11 @@ model PreviewDeployment {
   neonProjectId      String?                @map("neon_project_id")
   neonBranchId       String?                @map("neon_branch_id")
   githubDeploymentId String?                @map("github_deployment_id")
+  /// The preview-image run that failed because the account's idle network was
+  /// gone, while it waits to be run again (MOTIR-13742); null otherwise.
+  imageRerunRunId    String?                @map("image_rerun_run_id")
+  /// The head whose image run Motir ran again for that reason: once per head.
+  imageRerunSha      String?                @map("image_rerun_sha")
   createdAt          DateTime               @default(now()) @map("created_at")
   updatedAt          DateTime               @updatedAt @map("updated_at")
   closedAt           DateTime?              @map("closed_at")
@@ -13364,6 +13381,11 @@ model HostingTenantAccount {
   /// Until when the sweep is asking AWS to delete the network: a short lease a
   /// deploy waits out before it ensures the network. Null when it is not.
   networkRemovalUntil     DateTime?                   @map("network_removal_until")
+  /// When the sweep last took the right to delete the network (MOTIR-13742).
+  /// Null for an account whose network was never removed.
+  networkMissingSince     DateTime?                   @map("network_missing_since")
+  /// When the network was next ensured after that. Null while it is missing.
+  networkReadyAt          DateTime?                   @map("network_ready_at")
   region                  String
   /// The takeover handover (Story MOTIR-9800 · MOTIR-12126): the email address
   /// the administrator names to own the account, and the GitHub owner that

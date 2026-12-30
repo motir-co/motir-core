@@ -2,9 +2,10 @@ import { githubFetch } from '@/lib/github/githubFetch';
 import { mintInstallationToken } from '@/lib/github/appAuth';
 
 // The repository-DELETE boundary (Story MOTIR-6306 · MOTIR-6397) — the one module
-// that deletes a repository on GitHub. Its only caller is the organization Git
-// offboarding (`organizationGitOffboardingService`), which runs when an erased
-// organization's Motir-HOSTED repositories must go with it.
+// that deletes a repository on GitHub. Three services call it, each for repositories
+// Motir HOSTS: the organization Git offboarding (`organizationGitOffboardingService`),
+// a single workspace's delete (`workspaceHostedRepositoryService`, MOTIR-13741), and
+// one repository's removal from its project (`hostedRepositoryRemovalService`).
 //
 // The sibling of `repoTransfer.ts` and shaped like it: the host mechanics live
 // here, none of the row bookkeeping does, and the line between them is where the

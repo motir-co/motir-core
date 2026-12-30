@@ -10,6 +10,7 @@ import {
 import {
   TENANT_ACCOUNT_HANDOVER_STATES,
   TENANT_NETWORK_IDLE_MS,
+  networkWasMissing,
 } from '@/lib/ciFleet/hostingTenantAccounts';
 import { hostingTenantNetworkSweep } from '@/lib/jobs/definitions/hostingTenantNetworkSweep';
 import * as awsHosting from '@/lib/orchestrator/awsHosting';
@@ -78,6 +79,7 @@ async function tenant(state = 'ready'): Promise<Tenant> {
     region: 'us-east-1',
     ensureTenantAccount: async () => ({ ready: true, accountId }),
     beginNetworkUse: (org) => tenantNetworkSweepService.beginUse(org, { now, sleep }),
+    networkReady: (org) => tenantNetworkSweepService.networkReady(org, { now }),
     organizationOf: async () => organizationId,
     isCustomerRepository: async () => false,
     githubIdsOf: async () => ({ githubRepositoryId: '1', githubOwnerId: '2' }),
@@ -305,6 +307,68 @@ describe('an account that is leaving, or not there yet', () => {
   });
 });
 
+describe('when the network was missing (MOTIR-13742)', () => {
+  it('runs from the removal to the next ensure, and is kept until the next removal', async () => {
+    const t = await idleTenant();
+    expect(await row(t)).toMatchObject({ networkMissingSince: null, networkReadyAt: null });
+    clock += TENANT_NETWORK_IDLE_MS;
+    const removedAt = now();
+    await sweep();
+    expect(await row(t)).toMatchObject({ networkMissingSince: removedAt, networkReadyAt: null });
+
+    clock += DAY;
+    await deploy(t);
+    const back = await row(t);
+    expect(back.networkMissingSince).toEqual(removedAt);
+    expect(back.networkReadyAt!.getTime()).toBeGreaterThanOrEqual(removedAt.getTime() + DAY);
+    clock += HOUR;
+    await deploy(t);
+    expect((await row(t)).networkReadyAt).toEqual(back.networkReadyAt);
+
+    await t.port.destroyApp({ appRef: `mh-${t.repositoryId}` });
+    await sweep();
+    clock += TENANT_NETWORK_IDLE_MS;
+    await sweep();
+    expect(await row(t)).toMatchObject({ networkMissingSince: now(), networkReadyAt: null });
+  });
+
+  it('covers a removal whose request failed, since it may still have landed', async () => {
+    const t = await idleTenant();
+    clock += TENANT_NETWORK_IDLE_MS;
+    const at = now();
+    await sweepOne({ requestDelete: async () => Promise.reject(new Error('timed out')) });
+    expect(await row(t)).toMatchObject({ networkMissingSince: at, networkReadyAt: null });
+  });
+
+  it.each([
+    ['no account', null, 0, false],
+    ['a network never removed', { missing: null, ready: null }, 0, false],
+    ['a network not back yet', { missing: 0, ready: null }, 9_000, true],
+    ['a start before it came back', { missing: 0, ready: 5_400 }, 4_000, true],
+    ['a start in the second it came back', { missing: 0, ready: 5_400 }, 5_000, false],
+    ['a start after it came back', { missing: 0, ready: 5_400 }, 6_000, false],
+    ['a start at no known time, once it is back', { missing: 0, ready: 5_400 }, null, false],
+  ] as const)('%s', (_what, account, startedAt, missing) => {
+    const at = (ms: number | null) => (ms === null ? null : new Date(T0 + ms));
+    expect(
+      networkWasMissing(
+        account && {
+          networkMissingSince: at(account.missing),
+          networkReadyAt: at(account.ready),
+        },
+        at(startedAt),
+      ),
+    ).toBe(missing);
+  });
+
+  it('marks nothing for an account whose network was never removed', async () => {
+    const t = await tenant();
+    const before = await row(t);
+    await tenantNetworkSweepService.networkReady(t.organizationId);
+    expect(await row(t)).toEqual(before);
+  });
+});
+
 describe('a deploy after the removal, and during it', () => {
   it('builds the network again, and the account is in use', async () => {
     const t = await idleTenant();
@@ -355,6 +419,7 @@ describe('a deploy after the removal, and during it', () => {
             await new Promise((resolve) => setTimeout(resolve, 20));
           },
         }),
+      networkReady: (org) => tenantNetworkSweepService.networkReady(org, { now }),
       organizationOf: async () => t.organizationId,
       isCustomerRepository: async () => false,
       githubIdsOf: async () => ({ githubRepositoryId: '1', githubOwnerId: '2' }),

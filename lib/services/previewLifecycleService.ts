@@ -6,6 +6,8 @@ import type {
   ReleaseRuntime,
   ReleaseUsage,
 } from '@motir/orchestrator';
+import { networkWasMissing } from '@/lib/ciFleet/hostingTenantAccounts';
+import { actionsRunsClient, ActionsRunsError } from '@/lib/github/actionsRuns';
 import { mintInstallationToken } from '@/lib/github/appAuth';
 import {
   previewDeploymentsClient,
@@ -38,6 +40,7 @@ import {
 import { LIVE_PREVIEW_STATES } from '@/lib/preview/states';
 import { githubInstallationRepository } from '@/lib/repositories/githubInstallationRepository';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
+import { hostingTenantAccountRepository } from '@/lib/repositories/hostingTenantAccountRepository';
 import { previewDeploymentRepository } from '@/lib/repositories/previewDeploymentRepository';
 import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository';
 import {
@@ -54,7 +57,9 @@ import {
 //       head; a GitHub deployment on that head, `in_progress`
 //   preview-image run succeeded  → `starting`; the preview's app, its Neon branch,
 //       the release; `ready` + `success` with `environment_url` once healthy
-//   preview-image run did not    → `failed` + `failure`, with a reason
+//   preview-image run did not    → `failed` + `failure`, with a reason — but a
+//       run that found an AWS account's idle network gone leaves it `building`,
+//       and is run again, once per head, when the network is back (MOTIR-13742)
 //   pull_request closed          → `closed`; the app and branch destroyed,
 //       `inactive`
 //   takeover                     → every preview closed as above, then the
@@ -203,6 +208,24 @@ async function subjectForDelivery(
     tx,
   );
   return repo ? subjectOfMirror(repo.id, tx) : null;
+}
+
+/** The tenant account a subject's organisation deploys into on AWS, if any. */
+async function tenantAccountOf(
+  subject: Subject,
+  tx: Parameters<Parameters<typeof withSystemContext>[0]>[0],
+) {
+  if (subject.hostingTarget !== 'aws') return null;
+  return hostingTenantAccountRepository.findByOrganizationId(subject.workspace.organizationId, tx);
+}
+
+/** Why a head has no image: what its run ended with (`lib/preview/failureReason.ts`
+ *  recognises it). */
+function imageFailureReason(conclusion: string): string {
+  return (
+    `The preview image did not build: the "Preview image" workflow ended ` +
+    `with "${conclusion}". Its run log on GitHub says why.`
+  );
 }
 
 /** A row and the repository it belongs to, read together. */
@@ -400,7 +423,12 @@ export const previewLifecycleService = {
           existing.id,
           ['building', 'starting', 'ready', 'failed', 'closed'],
           'building',
-          { headSha: event.headSha, failureReason: null, githubDeploymentId: null },
+          {
+            headSha: event.headSha,
+            failureReason: null,
+            githubDeploymentId: null,
+            imageRerunRunId: null,
+          },
           tx,
         );
         return { outcome: 'building' as const, row: moved ?? existing };
@@ -467,11 +495,18 @@ export const previewLifecycleService = {
       // A `failed` row takes a SUCCESS for its head: the workflow was run again
       // and the image is there now — what an AWS preview whose first push came
       // before the account's network was back needs (MOTIR-13738).
+      // So does one that failed because the network was gone, and is to be run
+      // again once it is back (MOTIR-13742): the head's first such run only.
+      if (!row || row.headSha !== event.headSha) return { outcome: 'stale' as const };
+      const rerunRunId =
+        event.rawConclusion === 'failure' &&
+        row.imageRerunSha !== row.headSha &&
+        networkWasMissing(await tenantAccountOf(subject, tx), event.startedAt)
+          ? event.runId
+          : null;
       const awaited: readonly PreviewDeploymentState[] =
-        event.conclusion === 'success' ? ['building', 'failed'] : ['building'];
-      if (!row || row.headSha !== event.headSha || !awaited.includes(row.state)) {
-        return { outcome: 'stale' as const };
-      }
+        event.conclusion === 'success' || rerunRunId ? ['building', 'failed'] : ['building'];
+      if (!awaited.includes(row.state)) return { outcome: 'stale' as const };
       // The row's own workspace, read above (MOTIR-10219).
       await bindWorkspaceContext(tx, row.workspaceId);
       if (event.conclusion === 'success') {
@@ -479,20 +514,33 @@ export const previewLifecycleService = {
           row.id,
           awaited,
           'starting',
-          { failureReason: null },
+          { failureReason: null, imageRerunRunId: null },
           tx,
         );
         return moved ? { outcome: 'starting' as const, row: moved } : { outcome: 'stale' as const };
+      }
+      if (rerunRunId) {
+        const waiting = await previewDeploymentRepository.transition(
+          row.id,
+          awaited,
+          'building',
+          {
+            imageRerunRunId: rerunRunId,
+            failureReason: null,
+            // A deployment already told `failure` is replaced by one in progress.
+            ...(row.state === 'failed' ? { githubDeploymentId: null } : {}),
+          },
+          tx,
+        );
+        return waiting
+          ? { outcome: 'building' as const, row: waiting }
+          : { outcome: 'stale' as const };
       }
       const failed = await previewDeploymentRepository.transition(
         row.id,
         ['building'],
         'failed',
-        {
-          failureReason:
-            `The preview image did not build: the "Preview image" workflow ended ` +
-            `with "${event.rawConclusion}". Its run log on GitHub says why.`,
-        },
+        { failureReason: imageFailureReason(event.rawConclusion), imageRerunRunId: null },
         tx,
       );
       return failed ? { outcome: 'failed' as const, row: failed } : { outcome: 'stale' as const };
@@ -500,7 +548,15 @@ export const previewLifecycleService = {
 
     const row = 'row' in committed ? committed.row : undefined;
     if (!row) return { outcome: committed.outcome };
-    if (committed.outcome === 'starting') {
+    if (committed.outcome === 'building') {
+      await enqueue({
+        workspaceId: row.workspaceId,
+        previewId: row.id,
+        // Brings the network back, then runs the workflow again.
+        effect: 'announce',
+        idempotencyKey: `preview:${row.id}:announce:${row.headSha}:${row.updatedAt.toISOString()}`,
+      });
+    } else if (committed.outcome === 'starting') {
       await sendEvent('preview/start.requested', {
         workspaceId: row.workspaceId,
         previewId: row.id,
@@ -548,6 +604,7 @@ export const previewLifecycleService = {
           repositoryId: subject.id,
           kind: 'preview',
         });
+        await this.rerunImage(row.id);
       }
       return { status: announce ? 'announced' : 'skipped' };
     }
@@ -557,6 +614,56 @@ export const previewLifecycleService = {
       description: row.failureReason ?? 'The preview could not start.',
     });
     return { status: 'reported' };
+  },
+
+  /**
+   * The network is back: run again the head's image run that failed for want of
+   * it (MOTIR-13742). GitHub's own state decides, by the time the run's latest
+   * attempt started: one that started after the network came back is a re-run
+   * already, a person's or this one's before a crash, so a repeat of this never
+   * runs the workflow twice. A run still going is left to its own delivery, which
+   * asks again if it too found no network.
+   */
+  async rerunImage(previewId: string): Promise<void> {
+    const read = await withSystemContext(async (tx) => {
+      const row = await previewDeploymentRepository.findById(previewId, tx);
+      if (row?.state !== 'building' || !row.imageRerunRunId) return null;
+      const subject = await subjectOfMirror(row.repoId, tx);
+      if (!isEnabled(subject)) return null;
+      return { row, subject, account: await tenantAccountOf(subject, tx) };
+    });
+    if (!read) return;
+    const { row, subject, account } = read;
+    const runId = row.imageRerunRunId!;
+    const coordinates = coordinatesOf(subject);
+    const run = await actionsRunsClient.readRunState(coordinates, runId);
+    if (run && networkWasMissing(account, run.startedAt)) {
+      if (!run.completed || run.conclusion !== 'failure') return;
+      const answer = await actionsRunsClient.rerunFailedJobs(coordinates, runId);
+      if (answer !== true) {
+        // Someone ran it again since the read: the effect's retry reads it anew.
+        if (answer.mayClear) throw new ActionsRunsError(answer.status, 'the re-run may clear');
+        return this.failImage(row, subject);
+      }
+    } else if (!run) {
+      return this.failImage(row, subject);
+    }
+    await withWorkspaceServiceContext(row.workspaceId, (tx) =>
+      previewDeploymentRepository.finishImageRerun(row.id, { runId, headSha: row.headSha }, tx),
+    );
+  },
+
+  /** A row whose image run cannot be run again is `failed`, as the run was. */
+  async failImage(row: PreviewDeployment, subject: Subject): Promise<void> {
+    const failed = await commitTransition(row, ['building'], 'failed', {
+      failureReason: imageFailureReason('failure'),
+      imageRerunRunId: null,
+    });
+    if (!failed) return;
+    await postStatus(failed, subject, ['failed'], {
+      state: 'failure',
+      description: failed.failureReason!,
+    });
   },
 
   /**
@@ -780,7 +887,8 @@ export const previewLifecycleService = {
    * The reaper: finish every teardown a crash interrupted; for every live row
    * untouched for an hour, close it when its repository's previews are off or
    * its pull request is no longer open on GitHub, re-announce it when its
-   * deployment was never created, and fail it when its start was abandoned.
+   * deployment was never created, and fail it when its start, or the wait to run
+   * its image workflow again, was abandoned.
    */
   async reap(input: { now?: () => Date } = {}): Promise<PreviewReapResult> {
     const now = (input.now ?? (() => new Date()))();
@@ -826,7 +934,11 @@ export const previewLifecycleService = {
           }
           continue;
         }
-        if (row.state === 'building' && !row.githubDeploymentId) {
+        if (row.state === 'building' && row.imageRerunRunId) {
+          // An hour and the network is not back, or its job was lost.
+          await this.failImage(row, subject!);
+          counts.startsAbandoned += 1;
+        } else if (row.state === 'building' && !row.githubDeploymentId) {
           const result = await this.runEffect(row.id, 'announce');
           if (result.status === 'announced') counts.announced += 1;
         } else if (row.state === 'starting') {

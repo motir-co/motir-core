@@ -6991,6 +6991,7 @@
       "removeCodeIndex": "{org}에 연결된 GitHub 저장소와 Motir가 그 저장소로 만든 코드 인덱스는 조직의 다른 워크스페이스를 위해 조직에 그대로 남습니다.",
       "removeCodeIndexLastWorkspace": "{org}의 GitHub 연결은 이 워크스페이스와 함께 제거되므로, 조직의 저장소가 더 이상 Motir에 연결되지 않습니다.",
       "removeLastWorkspace": "이 워크스페이스는 {org}의 유일한 워크스페이스입니다. 제거하면 누군가 새로 만들 때까지 조직에 워크스페이스가 없습니다.",
+      "removeHostedRepos": "<b>{count, plural, other {Motir가 호스팅하는 저장소 #개}}</b>가 삭제됩니다. 코드를 보관하려면 먼저 저장소를 인수하세요.",
       "removeConfirmLabel": "확인하려면 {workspace}을(를) 입력하세요",
       "removeConfirmButton": "워크스페이스 제거",
       "removed": "{workspace}을(를) 제거했습니다",

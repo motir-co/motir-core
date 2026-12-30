@@ -114,6 +114,7 @@ export type CiFeedbackResult = {
   outcome:
     | 'verified' // a terminal SUCCESS → passing note + ciState 'passing'
     | 'failed' // a terminal FAILURE → failure summary + ciState 'failing'
+    | 'cancelled_recorded' // a workflow run CANCELLED (MOTIR-13770) — recorded; whether it holds, fails or is replaced is the set's answer, in ciState
     | 'noop' // a redelivery of an already-recorded conclusion
     | 'pending_recorded' // an in-flight check RECORDED as a pending row (MOTIR-1579) — no comment, no ciState
     | 'stale_pending' // a pending delivery older than the terminal conclusion its row holds (MOTIR-10456) — nothing written
@@ -335,7 +336,9 @@ async function applyOneCiDelivery(
        *  conclusion and nothing else: the legacy `feedback_comment_id` scalar
        *  left the generated client with MOTIR-3863, and the comment's identity
        *  is `github_ci_feedback_comment`'s. */
-      existing: existing ? { conclusion: existing.conclusion } : null,
+      existing: existing
+        ? { conclusion: existing.conclusion, suiteCancelled: existing.suiteCancelled }
+        : null,
       readReportedCheckSet: ctx.readReportedCheckSet,
       actorUserId: owner?.userId ?? null,
     };
@@ -483,6 +486,7 @@ async function applyOneCiDelivery(
   if (
     resolved.existing &&
     resolved.existing.conclusion === event.conclusion &&
+    resolved.existing.suiteCancelled === (event.suiteCancelled === true) &&
     resolved.deliveredWorkItemIds.length > 0 &&
     resolved.deliveredWorkItemIds.every((id) => resolved.commentedWorkItemIds.includes(id))
   ) {
@@ -490,7 +494,12 @@ async function applyOneCiDelivery(
       event: 'ci',
       outcome: 'noop',
       ...(reportedWorkItemId(resolved.deliveredWorkItemIds) ?? {}),
-      ciState: event.conclusion === 'success' ? 'passing' : 'failing',
+      // A cancelled run's verdict is the set's to give (MOTIR-13770), never its own.
+      ciState: event.suiteCancelled
+        ? await deriveRecordedCiState(resolved.prId, resolved.workspaceId, event.commitSha)
+        : event.conclusion === 'success'
+          ? 'passing'
+          : 'failing',
     };
   }
 
@@ -543,6 +552,7 @@ async function applyOneCiDelivery(
       checkName: event.context,
       checkSuiteId: suiteId,
       suiteAggregate: event.suiteAggregate === true,
+      suiteCancelled: event.suiteCancelled === true,
       conclusion: event.conclusion,
       // The finish time the next pending delivery is ordered against (MOTIR-10456).
       conclusionAt: event.occurredAt ?? null,
@@ -747,7 +757,9 @@ async function applyOneCiDelivery(
         ? 'verified'
         : event.conclusion === 'neutral'
           ? 'neutral_settled'
-          : 'failed'
+          : event.suiteCancelled
+            ? 'cancelled_recorded'
+            : 'failed'
       : 'no_work_item',
     ...(firstDelivered ? { workItemId: firstDelivered, ciState } : {}),
     ...(promoted.length > 0 ? { promoted } : {}),

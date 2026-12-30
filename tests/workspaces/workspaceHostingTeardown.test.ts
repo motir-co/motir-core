@@ -34,6 +34,7 @@ const { hostedReleaseUsageService } = await import('@/lib/services/hostedRelease
 const { productionUsageMeterService } = await import('@/lib/services/productionUsageMeterService');
 const { previewLifecycleService } = await import('@/lib/services/previewLifecycleService');
 const { repositoryActionsConfigClient } = await import('@/lib/github/repositoryActionsConfig');
+const { repoDeletionClient } = await import('@/lib/github/repoDeletion');
 const { hostingFakeControls, resetHostingFakes } = await import('@/lib/orchestrator/hosting');
 const { getDatabasePort, resetDatabaseFakes } = await import('@/lib/orchestrator/database');
 const { ensurePreviewDatabase, createPreviewBranch } =
@@ -266,6 +267,8 @@ beforeEach(async () => {
   });
   vi.spyOn(repositoryActionsConfigClient, 'deleteSecret').mockResolvedValue(undefined as never);
   vi.spyOn(repositoryActionsConfigClient, 'deleteVariable').mockResolvedValue(undefined as never);
+  // The workspace's hosted repositories go after its hosting (MOTIR-13741).
+  vi.spyOn(repoDeletionClient, 'deleteRepo').mockResolvedValue('deleted');
   vi.spyOn(console, 'error').mockImplementation(() => {});
   t = await makeTenant();
 });

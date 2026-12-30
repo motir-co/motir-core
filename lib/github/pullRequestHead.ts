@@ -28,7 +28,7 @@
 // this module — so an unmigrated row keeps working until its next delivery or
 // reconcile read fills the column in.
 
-import { liveCheckRows } from './checkSuites';
+import { cancelledRunsWithoutChecks, heldCancelledRuns, liveCheckRows } from './checkSuites';
 import {
   foldHeadCheckRows,
   liveRowsAtLatestSha,
@@ -67,6 +67,19 @@ export function checkRowsAtHead<T extends PrCheckRunSlice>(pr: PullRequestHeadSl
   // column must fall back too, never filter every row away against `undefined`.
   if (!head) return liveRowsAtLatestSha([...pr.checkRuns]);
   return liveCheckRows(pr.checkRuns.filter((row) => row.commitSha === head));
+}
+
+/**
+ * The names of the checks that FAILED among one commit's live rows, unique and sorted. A
+ * run cancelled before its first check is not one of them (MOTIR-13770).
+ */
+export function failingCheckNames(live: readonly PrCheckRunSlice[]): string[] {
+  const held = new Set(heldCancelledRuns(live));
+  return [
+    ...new Set(
+      live.filter((r) => r.conclusion === 'failure' && !held.has(r)).map((r) => r.checkName),
+    ),
+  ].sort();
 }
 
 /**
@@ -128,8 +141,14 @@ export function isReRunAtHead(pr: PullRequestHeadSlice<CheckRunWithStart>): bool
   );
   if (reopened) return true;
   const live = new Set(liveCheckRows([...atHead]));
+  // A run cancelled before its first check decided nothing (MOTIR-13770), so replacing
+  // it is not evidence of an earlier verdict.
+  const reportedNothing = new Set(cancelledRunsWithoutChecks(atHead));
   return atHead.some(
-    (row) => !live.has(row) && (row.conclusion === 'success' || row.conclusion === 'failure'),
+    (row) =>
+      !live.has(row) &&
+      !reportedNothing.has(row) &&
+      (row.conclusion === 'success' || row.conclusion === 'failure'),
   );
 }
 
@@ -153,6 +172,8 @@ export function isReRunAtHead(pr: PullRequestHeadSlice<CheckRunWithStart>): bool
 export function isLateCheckAtHead(pr: PullRequestHeadSlice<CheckRunWithStart>): boolean {
   const live = checkRowsAtHead(pr);
   if (live.some((row) => row.conclusionAt == null)) return false;
+  // A held run withheld the head's verdict, so no check there began after one (MOTIR-13770).
+  if (heldCancelledRuns(live).length > 0) return false;
   const running = live.filter((row) => row.conclusion === 'pending');
   const decided = live.filter((row) => row.conclusion !== 'pending');
   if (running.length === 0 || decided.length === 0) return false;
@@ -247,9 +268,7 @@ export function lastDecidedBeforeHead(
     const live = liveCheckRows(rows);
     const state = foldHeadCheckRows(live);
     if (state === 'running') continue;
-    const failingChecks = [
-      ...new Set(live.filter((r) => r.conclusion === 'failure').map((r) => r.checkName)),
-    ].sort();
+    const failingChecks = failingCheckNames(live);
     return { commitSha, red: state === 'failing', failingChecks };
   }
   return null;

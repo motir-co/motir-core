@@ -80,6 +80,11 @@ export const awsHostingLookupService = {
     await tenantNetworkSweepService.beginUse(organizationId);
   },
 
+  /** The organisation's network has just been ensured (MOTIR-13742). */
+  async networkReady(organizationId: string): Promise<void> {
+    await tenantNetworkSweepService.networkReady(organizationId);
+  },
+
   /** The organisation's tenant account, asked for when there is none. */
   async ensureTenantAccount(organizationId: string): Promise<AwsTenantAccountAnswer> {
     const { ready, accountId } =

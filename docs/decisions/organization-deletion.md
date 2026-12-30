@@ -222,7 +222,11 @@ brief, which put the workspaces first**:
    the code-graph offboarding row, and the public-hostname reservation. The
    delete tears down the workspace's hosting itself and refuses while anything
    of Motir's still runs at a provider, so step 1 is never the only thing
-   between a workspace and an orphaned app.
+   between a workspace and an orphaned app. It deletes the workspace's
+   Motir-hosted repositories by step 2's rules too (MOTIR-13741), which is what
+   covers a workspace removed on its own or with its only member's account. There
+   a repository another workspace's project still uses is kept, and its record
+   passes to that workspace.
 4. **motir-ai offboards the tenant.**
    - It cancels every subscription now.
    - It removes the code graphs (`offboardOrganization`).

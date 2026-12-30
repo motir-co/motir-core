@@ -66,6 +66,7 @@ function harness() {
     region: REGION,
     ensureTenantAccount: async () => ({ ready: true, accountId: ACCOUNT }),
     beginNetworkUse: async () => undefined,
+    networkReady: async () => undefined,
     organizationOf: async () => ORG,
     isCustomerRepository: async () => false,
     githubIdsOf: async () => ({ githubRepositoryId: '7001', githubOwnerId: '9002' }),
