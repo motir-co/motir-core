@@ -1,23 +1,24 @@
 # Running a data script against production
 
-motir-core has eleven data scripts that change production rows, and one,
+motir-core has twelve data scripts that change production rows, and one,
 `report-run-credits`, that only reads them. Each is an explicit operator action,
 idempotent and safe to re-run, and each defaults to a rehearsal where it has one:
 
-| script                      | `pnpm` command (from a checkout)           | what it does                                                                                                                                                                                                                                                                                                                                                                                              | flags                                                  |
-| --------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `backfill-boards`           | `pnpm db:backfill:boards`                  | seeds the default board on every project that has none                                                                                                                                                                                                                                                                                                                                                    | none (no dry run: it only adds)                        |
-| `backfill-ci-state`         | `pnpm db:backfill:ci-state`                | recomputes `WorkItem.ciState` on every card with pull requests                                                                                                                                                                                                                                                                                                                                            | `--dry-run`, `--workspace=<id>`                        |
-| `backfill-fix-reason`       | `pnpm db:backfill:fix-reason`              | recomputes `WorkItem.fixReason` on every live card                                                                                                                                                                                                                                                                                                                                                        | `--dry-run`, `--workspace=<id>`                        |
-| `backfill-author-finished`  | `pnpm db:backfill:author-finished`         | records `authorFinished` on the finished cards of every open plan (MOTIR-10491)                                                                                                                                                                                                                                                                                                                           | `--dry-run`, `--workspace=<id>`                        |
-| `converge-unlanded-cards`   | `pnpm db:converge:unlanded-cards`          | puts cards the old merge rules stranded where the current rules put them                                                                                                                                                                                                                                                                                                                                  | `--dry-run`                                            |
-| `backfill-run-discrepancy`  | `pnpm db:backfill:run-discrepancy`         | stores each run discrepancy record written before MOTIR-11361 as data, from its comment; reports the unreadable                                                                                                                                                                                                                                                                                           | `--dry-run`, `--workspace=<id>`                        |
-| `backfill-aws-costs`        | `pnpm db:backfill:aws-costs`               | loads Motir's AWS cost history from Cost Explorer for the console's Costs page, a month at a time, back to the oldest month Cost Explorer holds (MOTIR-11712); each month is a billed read                                                                                                                                                                                                                | `--dry-run`, `--max-months=<n>`                        |
-| `first-index-pass`          | `pnpm db:first-index-pass`                 | enqueues `system.code-graph-index` for every connected repository that is not archived, whatever the job ledger says, so each is handed to motir-codegraph (MOTIR-11885); prints each skipped repository with its reason                                                                                                                                                                                  | `--dry-run`, `--workspace=<id>`                        |
-| `report-open-pull-requests` | `pnpm codegraph:report-open-pull-requests` | reports every connected GitHub repository's open same-repository pull requests to motir-codegraph as open through the code-graph forward, once after the forwarding deploys (MOTIR-12057); re-runnable, keeps no state                                                                                                                                                                                    | `--dry-run`, `--workspace=<id>`, `--repo=<owner/name>` |
-| `report-run-credits`        | `pnpm credits:report-runs`                 | prints what build-directly runs cost, by hosting use case, run kind, segment and outcome, with a recommended starting cap for a first build and for a change and the rule behind each (MOTIR-13659); reads only and changes no limit                                                                                                                                                                      | `--json` (print the report as JSON)                    |
-| `retire-hosted-mirrors`     | `pnpm db:retire:hosted-mirrors`            | retires every Motir-hosted `github_repo` mirror no project holds from its organisation's connected set — out of Settings › Organisation › Git, the first-index pass and motir-ai's reconcile inventory — keeping the row for its pull requests (MOTIR-12192), and schedules the removal of each retired mirror's code graph after the 30-day window when none is scheduled yet (MOTIR-12962); re-runnable | `--dry-run`                                            |
-| `repair-context-refs`       | `pnpm db:repair:context-refs`              | rewrites Context refs bullets stored with a second pair of backticks (a recorded code link shown as raw Markdown) to what the renderer writes now; no other part of a description changes (MOTIR-12921)                                                                                                                                                                                                   | `--dry-run`, `--workspace=<id>`                        |
+| script                      | `pnpm` command (from a checkout)           | what it does                                                                                                                                                                                                                                                                                                                                                                                              | flags                                                                              |
+| --------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `backfill-boards`           | `pnpm db:backfill:boards`                  | seeds the default board on every project that has none                                                                                                                                                                                                                                                                                                                                                    | none (no dry run: it only adds)                                                    |
+| `backfill-ci-state`         | `pnpm db:backfill:ci-state`                | recomputes `WorkItem.ciState` on every card with pull requests                                                                                                                                                                                                                                                                                                                                            | `--dry-run`, `--workspace=<id>`                                                    |
+| `backfill-fix-reason`       | `pnpm db:backfill:fix-reason`              | recomputes `WorkItem.fixReason` on every live card                                                                                                                                                                                                                                                                                                                                                        | `--dry-run`, `--workspace=<id>`                                                    |
+| `backfill-author-finished`  | `pnpm db:backfill:author-finished`         | records `authorFinished` on the finished cards of every open plan (MOTIR-10491)                                                                                                                                                                                                                                                                                                                           | `--dry-run`, `--workspace=<id>`                                                    |
+| `converge-unlanded-cards`   | `pnpm db:converge:unlanded-cards`          | puts cards the old merge rules stranded where the current rules put them                                                                                                                                                                                                                                                                                                                                  | `--dry-run`                                                                        |
+| `backfill-run-discrepancy`  | `pnpm db:backfill:run-discrepancy`         | stores each run discrepancy record written before MOTIR-11361 as data, from its comment; reports the unreadable                                                                                                                                                                                                                                                                                           | `--dry-run`, `--workspace=<id>`                                                    |
+| `backfill-aws-costs`        | `pnpm db:backfill:aws-costs`               | loads Motir's AWS cost history from Cost Explorer for the console's Costs page, a month at a time, back to the oldest month Cost Explorer holds (MOTIR-11712); each month is a billed read                                                                                                                                                                                                                | `--dry-run`, `--max-months=<n>`                                                    |
+| `first-index-pass`          | `pnpm db:first-index-pass`                 | enqueues `system.code-graph-index` for every connected repository that is not archived, whatever the job ledger says, so each is handed to motir-codegraph (MOTIR-11885); prints each skipped repository with its reason                                                                                                                                                                                  | `--dry-run`, `--workspace=<id>`                                                    |
+| `report-open-pull-requests` | `pnpm codegraph:report-open-pull-requests` | reports every connected GitHub repository's open same-repository pull requests to motir-codegraph as open through the code-graph forward, once after the forwarding deploys (MOTIR-12057); re-runnable, keeps no state                                                                                                                                                                                    | `--dry-run`, `--workspace=<id>`, `--repo=<owner/name>`                             |
+| `report-run-credits`        | `pnpm credits:report-runs`                 | prints what build-directly runs cost, by hosting use case, run kind, segment and outcome, with a recommended starting cap for a first build and for a change and the rule behind each (MOTIR-13659); reads only and changes no limit                                                                                                                                                                      | `--json` (print the report as JSON)                                                |
+| `retire-hosted-mirrors`     | `pnpm db:retire:hosted-mirrors`            | retires every Motir-hosted `github_repo` mirror no project holds from its organisation's connected set — out of Settings › Organisation › Git, the first-index pass and motir-ai's reconcile inventory — keeping the row for its pull requests (MOTIR-12192), and schedules the removal of each retired mirror's code graph after the 30-day window when none is scheduled yet (MOTIR-12962); re-runnable | `--dry-run`                                                                        |
+| `repair-context-refs`       | `pnpm db:repair:context-refs`              | rewrites Context refs bullets stored with a second pair of backticks (a recorded code link shown as raw Markdown) to what the renderer writes now; no other part of a description changes (MOTIR-12921)                                                                                                                                                                                                   | `--dry-run`, `--workspace=<id>`                                                    |
+| `dispose-dead-letters`      | `pnpm db:dispose:dead-letters`             | exports one job function's unreplayed dead letters and, only with `--delete`, deletes the rows that were exported (MOTIR-13759); see _Disposing of dead letters_ below                                                                                                                                                                                                                                    | `--function=<id>` (required), `--delete` with `--through=<time>` and `--count=<n>` |
 
 Each `pnpm` command runs `scripts/data-script-main.ts <script>`. The same entry
 ships in the core image as `/app/data/data-script.mjs` (MOTIR-10465).
@@ -84,8 +85,9 @@ sudo dnf install -y https://s3.amazonaws.com/session-manager-downloads/plugin/la
    }
    ```
 
-2. **Rehearse.** Every script but `backfill-boards` takes `--dry-run`, which reads
-   and prints and writes nothing:
+2. **Rehearse.** Every script that changes rows takes `--dry-run`, which reads and
+   prints and writes nothing, except `backfill-boards`, which has no rehearsal, and
+   `dispose-dead-letters`, which writes nothing until it is given `--delete`:
 
    ```sh
    data backfill-ci-state --dry-run
@@ -107,6 +109,44 @@ sudo dnf install -y https://s3.amazonaws.com/session-manager-downloads/plugin/la
 
 `data` with no script, or an unknown one, prints the list of scripts and
 `data-script exit 1`.
+
+## Disposing of dead letters
+
+`dispose-dead-letters` is the export-and-delete half of _Disposing of a standing
+dead letter_ in `docs/jobs.md`, which says when a row should be replayed instead.
+It takes one job function at a time, named as the filed bug names it.
+
+1. **Export.** Nothing is written:
+
+   ```sh
+   data dispose-dead-letters --function=system.daily-health-check | tee dead-letters.txt
+   ```
+
+   - **Expected:** one JSON object per row, newest failure first, with its
+     `failure`, event, `firstFailedAt` and `lastFailedAt`; then the count, the
+     delete command for those rows, and `data-script exit 0`.
+   - **`[withheld]` and `[redacted]`** stand where a payload or an error could
+     carry a credential or a one-time link.
+   - A function with no unreplayed row answers so, and lists the functions that
+     have some.
+   - Keep `dead-letters.txt` (CloudShell › Actions › Download file). It is the only
+     record of the failures once the rows are gone.
+
+2. **Delete** the rows you read, with the `--through` and `--count` the export
+   printed:
+
+   ```sh
+   data dispose-dead-letters --function=system.daily-health-check --delete --through=2026-12-02T07:00:00.000Z --count=2
+   ```
+
+   - **Expected:** `deleted 2 of 2 exported dead letter(s) of …` and
+     `data-script exit 0`. Fewer than you exported means the others were replayed
+     or deleted since.
+   - **`deleted nothing: …` and `data-script exit 1`** means a row you have not read
+     stands under that time. Export again and use the new figures.
+
+Once a function has no unreplayed row, `system.dlq-standing-depth-sweep` re-arms it
+on its next run, and the bug it filed can be closed.
 
 ## What to know before a long sweep
 

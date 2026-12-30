@@ -11,7 +11,8 @@ import { mapOrgError } from '@/lib/organizations/errorResponse';
 
 const MAX_LIMIT = 100;
 
-// GET — one keyset page of the org's workspaces with member and project counts.
+// GET — one keyset page of the org's workspaces with member and project counts,
+// and how many Motir-hosted repositories removing each would delete.
 // Query: `cursor` (a workspace id from a prior page's nextCursor) + `limit`. The
 // at-scale rule: a page at a time, never load-all.
 export async function GET(

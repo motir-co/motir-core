@@ -169,6 +169,16 @@ function pausedOrgsCte(search: string | null): Prisma.Sql {
  */
 const CONNECTED = { retiredAt: null } as const satisfies Prisma.GithubRepoWhereInput;
 
+/** A `github_repo gr` row that is owed an index: never indexed, or its graph is behind the
+ *  default branch's known head. */
+const INDEX_OWED = Prisma.sql`(
+  gr."indexed_at" IS NULL
+  OR (
+    gr."default_branch_head_sha" IS NOT NULL
+    AND gr."indexed_head_sha" IS DISTINCT FROM gr."default_branch_head_sha"
+  )
+)`;
+
 export const githubRepoRepository = {
   /** The repos selected on an installation, stable-ordered for display. Runs
    *  inside a context transaction, so it takes `tx`. */
@@ -374,6 +384,26 @@ export const githubRepoRepository = {
       },
     });
     return result.count;
+  },
+
+  /** Hold an organisation's repository while an index run claims it (MOTIR-13772), so the
+   *  claim and the delete of the run's workspace take turns: whichever is second sees what
+   *  the first one did. Returns the default branch's known head, null when it has none or
+   *  the repository is gone. */
+  async lockForIndexClaim(
+    repoRef: string,
+    organizationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string | null> {
+    const [owner, name] = splitRepoRef(repoRef);
+    if (!owner) return null;
+    const rows = await tx.$queryRaw<{ head: string | null }[]>`
+      SELECT "default_branch_head_sha" AS "head" FROM "github_repo"
+      WHERE "owner" = ${owner} AND "name" = ${name} AND "organization_id" = ${organizationId}
+      ORDER BY "id"
+      FOR NO KEY UPDATE
+    `;
+    return rows[0]?.head ?? null;
   },
 
   /** Claim a repository as INDEXING, stamping the run that owns it and the head
@@ -665,13 +695,7 @@ export const githubRepoRepository = {
         WHERE gr."archived" = false
           AND gr."retired_at" IS NULL
           AND gr."index_paused_reason" IS NULL
-          AND (
-            gr."indexed_at" IS NULL
-            OR (
-              gr."default_branch_head_sha" IS NOT NULL
-              AND gr."indexed_head_sha" IS DISTINCT FROM gr."default_branch_head_sha"
-            )
-          )
+          AND ${INDEX_OWED}
           AND (
             (
               gr."index_retry_attempts" < ${args.maxAttempts}
@@ -955,6 +979,32 @@ export const githubRepoRepository = {
     return row?.organizationId ?? null;
   },
 
+  /** Every GitHub repository row that hangs off a workspace, RETIRED ones included
+   *  — what deleting the workspace would cascade away (MOTIR-13741). A retired
+   *  mirror still names a repository that may exist on GitHub. Ordered so a resumed
+   *  run walks the same sequence. */
+  async listGithubRowsByWorkspace(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<GithubRepo[]> {
+    return tx.githubRepo.findMany({
+      where: { workspaceId, provider: 'github' },
+      orderBy: [{ owner: 'asc' }, { name: 'asc' }, { id: 'asc' }],
+    });
+  },
+
+  /** Hand ONE repository row to another workspace of its organisation, so it
+   *  outlives the workspace it hung off (MOTIR-13741). `updateMany`: a row that is
+   *  already gone is a no-op. The organisation never changes here. */
+  async setWorkspaceId(
+    id: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    const result = await tx.githubRepo.updateMany({ where: { id }, data: { workspaceId } });
+    return result.count;
+  },
+
   /** Remove ONE repository row by id. `deleteMany`, so a re-run after the row is
    *  gone is a no-op (count 0). Its pull-request rows cascade with it. */
   async deleteById(id: string, tx: Prisma.TransactionClient): Promise<number> {
@@ -980,6 +1030,118 @@ export const githubRepoRepository = {
       include: { installation: true },
       orderBy: [{ workspaceId: 'asc' }, { owner: 'asc' }, { name: 'asc' }],
     });
+  },
+
+  /** Every GitHub repository connected from a workspace WITH its installation, RETIRED ones
+   *  included — what the workspace's delete would cascade (MOTIR-13760).
+   *  {@link listWithInstallation} leaves retired rows out, and a retired row still carries
+   *  its pull request history. Needs the system reach: the shared provisioning installation
+   *  is visible to no tenant. */
+  async listGithubForWorkspaceHandover(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<(GithubRepo & { installation: GithubInstallation })[]> {
+    return tx.githubRepo.findMany({
+      where: { workspaceId, provider: 'github' },
+      include: { installation: true },
+      orderBy: { id: 'asc' },
+    });
+  },
+
+  /** Move repositories to another workspace of the SAME organization (MOTIR-13760). The
+   *  organization filter is part of the statement, so a wrong id can never move a
+   *  repository between tenants. Returns the count. */
+  async handToWorkspace(
+    ids: readonly string[],
+    organizationId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    const result = await tx.githubRepo.updateMany({
+      where: { id: { in: [...ids] }, organizationId },
+      data: { workspaceId },
+    });
+    return result.count;
+  },
+
+  /** The organisation's repositories whose index a leaving workspace was running or had
+   *  queued (MOTIR-13772), whichever workspace their rows name: the ones its run or queue row
+   *  claims, and the ones a job of its own still waits to index. Holds EVERY repository of the
+   *  organisation first, so a run claiming one ({@link githubRepoRepository.lockForIndexClaim})
+   *  is either seen here or waits for the delete. Needs the system reach, and the leaving
+   *  workspace's job rows still in place. */
+  async lockIndexedFromWorkspace(
+    organizationId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    await tx.$queryRaw`
+      SELECT "id" FROM "github_repo" WHERE "organization_id" = ${organizationId}
+      ORDER BY "id" FOR NO KEY UPDATE
+    `;
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT gr."id" FROM "github_repo" gr
+      WHERE gr."organization_id" = ${organizationId}
+        AND (
+          gr."indexing_run_id" IN (
+            SELECT jr."id" FROM "job_run" jr WHERE jr."workspace_id" = ${workspaceId}
+            UNION ALL
+            SELECT q."id" FROM "job_queue" q WHERE q."workspace_id" = ${workspaceId}
+          )
+          OR (gr."owner", gr."name") IN (
+            SELECT e."data" ->> 'repoOwner', e."data" ->> 'repoName'
+            FROM "job_queue" q
+            JOIN "job_event" e ON e."id" = q."event_id"
+            WHERE q."workspace_id" = ${workspaceId}
+              AND q."job_id" IN ('system.code-graph-index', 'system.code-graph-refresh')
+              AND q."state" IN ('pending', 'running')
+          )
+        )
+      ORDER BY gr."id"
+    `;
+    return rows.map((row) => row.id);
+  },
+
+  /** Keep the index a leaving workspace still owed (MOTIR-13760). Its runs and queued jobs
+   *  cascade with it, which would leave these repositories claimed by a run that no longer
+   *  exists, or waiting on a job that does, and
+   *  {@link githubRepoRepository.listIndexRetryCandidates} selects neither. Releases a claim
+   *  that names one of its runs (or a queue row: `claimIndexingRepo` falls back to it), and
+   *  stamps an owed repository as dispatched `at`, so the sweep's lost-dispatch arm sends the
+   *  index again from the workspace its row then names.
+   *  A claim held by another workspace's run is live and stays. Needs the system reach, and
+   *  the leaving workspace's job rows still in place. Returns the count. */
+  async keepIndexOwed(
+    ids: readonly string[],
+    leavingWorkspaceId: string,
+    at: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    return tx.$executeRaw`
+      UPDATE "github_repo" gr
+      SET "indexing_run_id" = NULL,
+          "index_retry_dispatched_at" =
+            CASE WHEN ${INDEX_OWED} THEN ${at}::timestamp ELSE gr."index_retry_dispatched_at" END,
+          "updated_at" = ${at}
+      WHERE gr."id" = ANY(${[...ids]}::text[])
+        AND (
+          EXISTS (
+            SELECT 1 FROM "job_run" jr
+            WHERE jr."id" = gr."indexing_run_id"
+              AND jr."workspace_id" = ${leavingWorkspaceId}
+          )
+          OR EXISTS (
+            SELECT 1 FROM "job_queue" q
+            WHERE q."id" = gr."indexing_run_id"
+              AND q."workspace_id" = ${leavingWorkspaceId}
+          )
+          OR (
+            gr."indexing_run_id" IS NULL
+            AND gr."index_retry_dispatched_at" IS NULL
+            AND ${INDEX_OWED}
+          )
+        )
+    `;
   },
 
   /** One selected repo by its `(installation_id, repo_id)` pair — the webhook's

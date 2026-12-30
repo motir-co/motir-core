@@ -1505,8 +1505,8 @@ export const WORK_LOOP_OPERATIONS: readonly V1Operation[] = [
       'record (who, when, why, which version). The card stops being To fix for it, no status ' +
       'moves, and the approve-and-merge gate is asked again at the same version ' +
       '(`approvalGateId`). Refused, writing nothing, with `NO_STANDING_REVIEW_SENDBACK`, ' +
-      '`REVIEW_SENDBACK_ALREADY_DISMISSED` or `REVIEW_DISMISSAL_STALE` (a push moved the ' +
-      'version) — all 409 — `REVIEW_DISMISSAL_FORBIDDEN` (403) or `REASON_REQUIRED` (422).',
+      '`REVIEW_SENDBACK_ALREADY_DISMISSED` or `REVIEW_DISMISSAL_STALE` (not the card’s ' +
+      'current version, which `error` names) — all 409 — `REVIEW_DISMISSAL_FORBIDDEN` (403) or `REASON_REQUIRED` (422).',
     permission: 'work_item:edit',
     parameters: [
       {

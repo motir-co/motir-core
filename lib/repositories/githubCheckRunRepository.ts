@@ -42,10 +42,20 @@ export interface UpsertGithubCheckRunInput {
   /** A suite's own roll-up row, not a check (MOTIR-6274) — see the schema's
    *  note. Omitted = a check, which is every row but a GitHub `check_suite`'s. */
   suiteAggregate?: boolean;
+  /** That roll-up's run was cancelled (MOTIR-13770) — see the schema's note. */
+  suiteCancelled?: boolean;
   conclusion: string;
   /** The provider's time for `conclusion` — a pending check's start, a terminal
    *  one's finish (MOTIR-10456). Omitted / null = unknown; see the schema's note. */
   conclusionAt?: Date | null;
+}
+
+/** The workflow one of a commit's runs belongs to, as the host names it (MOTIR-13770). */
+export interface CheckRunWorkflowIdentity {
+  checkSuiteId: string;
+  workflowId: string;
+  workflowName: string | null;
+  workflowRunUrl: string | null;
 }
 
 export const githubCheckRunRepository = {
@@ -150,7 +160,11 @@ export const githubCheckRunRepository = {
             : { OR: [{ conclusionAt: null }, { conclusionAt: { lte: input.conclusionAt } }] }),
         },
         // The host's finish time, which a late pending delivery is ordered against.
-        data: { conclusion: input.conclusion, conclusionAt: input.conclusionAt },
+        data: {
+          conclusion: input.conclusion,
+          conclusionAt: input.conclusionAt,
+          suiteCancelled: input.suiteCancelled === true,
+        },
       });
       settled += count;
     }
@@ -216,6 +230,7 @@ export const githubCheckRunRepository = {
         conclusion: 'pending',
         conclusionAt: occurredAt,
         suiteAggregate: input.suiteAggregate === true,
+        suiteCancelled: false,
       },
     });
     return count;
@@ -281,8 +296,69 @@ export const githubCheckRunRepository = {
         conclusion: input.conclusion,
         conclusionAt: occurredAt,
         suiteAggregate: input.suiteAggregate === true,
+        suiteCancelled: input.suiteCancelled === true,
       },
     });
     return count;
+  },
+
+  /**
+   * Mark the roll-ups the host reports CANCELLED that we recorded as a plain failure
+   * (MOTIR-13770) — a row written before the column existed. It changes what the
+   * failure means, never the conclusion. Returns how many rows it marked.
+   */
+  async markSuitesCancelled(
+    pullRequestId: string,
+    commitSha: string,
+    checkSuiteIds: string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    if (checkSuiteIds.length === 0) return 0;
+    const { count } = await tx.githubCheckRun.updateMany({
+      where: {
+        pullRequestId,
+        commitSha,
+        checkSuiteId: { in: checkSuiteIds },
+        suiteAggregate: true,
+        suiteCancelled: false,
+        conclusion: 'failure',
+      },
+      data: { suiteCancelled: true },
+    });
+    return count;
+  },
+
+  /**
+   * Record which workflow each run at a commit belongs to (MOTIR-13770), on that run's
+   * settled rows that do not say yet.
+   *
+   * ⚠️ NEVER ON A PENDING ROW. The write moves `updated_at`, which is the clock a stuck
+   * pending row is aged by and the evidence that CI moved since a run stopped. Nothing
+   * is lost: a commit with a pending row is undecided whatever its workflows are, and
+   * the identity is asked for again once the set claims to be whole.
+   *
+   * Returns how many rows it named.
+   */
+  async identifyWorkflows(
+    pullRequestId: string,
+    commitSha: string,
+    identities: CheckRunWorkflowIdentity[],
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    let named = 0;
+    for (const { checkSuiteId, ...workflow } of identities) {
+      const { count } = await tx.githubCheckRun.updateMany({
+        where: {
+          pullRequestId,
+          commitSha,
+          checkSuiteId,
+          workflowId: null,
+          conclusion: { not: 'pending' },
+        },
+        data: workflow,
+      });
+      named += count;
+    }
+    return named;
   },
 };

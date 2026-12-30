@@ -1310,8 +1310,10 @@ export const approvalGateRepository = {
 
   /**
    * THE REVIEWS TO RUN's half of the Waiting on you watermark (Bug MOTIR-11984) — the
-   * count and the newest `updatedAt` over the list's own builder, so a review raised,
-   * started or skipped moves the tab's change detector as it moves the badge.
+   * count and the newest `updatedAt` over the list's own builder, so a review raised or
+   * skipped moves the tab's change detector as it moves the badge. A review that STARTS or
+   * ENDS writes no gate and leaves the count alone (MOTIR-13763): that is
+   * {@link watermarkRunningReviewsRoutedTo}'s to see.
    */
   async watermarkAwaitingReviewsToRunRoutedTo(
     scope: Pick<AwaitingRoutingScope, 'projectIds' | 'userId'>,
@@ -1324,6 +1326,37 @@ export const approvalGateRepository = {
       _max: { updatedAt: true },
     });
     return { count: row._count._all, latest: row._max.updatedAt ?? null };
+  },
+
+  /**
+   * WHICH OF THE REVIEWS TO RUN ARE RUNNING, as a change detector (MOTIR-13763;
+   * `approval-gates.md` §12.19) — how many `running` review runs stand on the cards of the
+   * list's own builder, and when the newest of them started. A running review keeps its row
+   * and its place in the count, so nothing else in the tab's reading moves when one starts
+   * or ends: a start or an end moves this count, and one review ending as another starts
+   * moves the instant.
+   *
+   * Reads `dispatch_run`, whose `trg_live_signal_dispatch_run` wakes the stream to take it
+   * (`lib/live/liveSignalTables.ts`).
+   */
+  async watermarkRunningReviewsRoutedTo(
+    scope: Pick<AwaitingRoutingScope, 'projectIds' | 'userId'>,
+    tx: Prisma.TransactionClient,
+  ): Promise<{ count: number; latest: Date | null }> {
+    if (scope.projectIds.length === 0) return { count: 0, latest: null };
+    const row = await tx.dispatchRun.aggregate({
+      where: {
+        command: 'review',
+        status: 'running',
+        projectId: { in: scope.projectIds },
+        cards: {
+          some: { workItem: { approvalGates: { some: reviewsToRunRoutedToWhere(scope) } } },
+        },
+      },
+      _count: { _all: true },
+      _max: { startedAt: true },
+    });
+    return { count: row._count._all, latest: row._max.startedAt ?? null };
   },
 
   /**
@@ -1629,14 +1662,12 @@ function routedCardWhere(userId: string): Prisma.WorkItemWhereInput {
  * statement of the set, read by the list, the badge's count and the watermark (Bug
  * MOTIR-11984), so the three cannot drift.
  *
- * ⚠️ A REVIEW ALREADY RUNNING IS NOT ONE TO RUN (Bug MOTIR-11984, `approval-gates.md`
- * §12.19). Starting a review — the hosted press or the reader's own agent — leaves its gate
- * `awaiting` until the verdict, so a card with a `running` review run is left out: the row
- * leaves, the badge drops and the watermark's count moves when the run starts, and the gate
- * comes back if the run ends with no verdict. A card holds one review run at a time across
- * both doors (`reviewInFlightUnderLock`, MOTIR-11945), and this is that guard's own test
- * (`findRunningReviewByWorkItem`), written as a relation so the polled watermark stays one
- * statement.
+ * ⚠️ A REVIEW ALREADY RUNNING STAYS IN IT (MOTIR-13763, `approval-gates.md` §12.19).
+ * Starting a review — the hosted press or the reader's own agent — leaves its gate
+ * `awaiting` until the verdict, so the row keeps its place and the badge its number while
+ * the review runs. That it IS running is read beside the set, never folded into it:
+ * `dispatchRunRepository.findRunningReviewsByWorkItems` for the row's *Reviewing* tag, and
+ * {@link approvalGateRepository.watermarkRunningReviewsRoutedTo} for the change detector.
  */
 function reviewsToRunRoutedToWhere(
   scope: Pick<AwaitingRoutingScope, 'projectIds' | 'userId'>,
@@ -1649,7 +1680,6 @@ function reviewsToRunRoutedToWhere(
     workItem: {
       archivedAt: null,
       ...routedCardWhere(scope.userId),
-      dispatchRunCards: { none: { dispatchRun: { command: 'review', status: 'running' } } },
     },
   };
 }

@@ -6988,8 +6988,10 @@
       "errorDescription": "Algo falló al obtener los espacios de trabajo de esta organización. Vuelve a intentarlo.",
       "removeTitle": "¿Quitar {workspace}?",
       "removeDesc": "Esto elimina de forma permanente el espacio de trabajo y todo su contenido: {projects, plural, one {# proyecto} other {# proyectos}} con sus elementos de trabajo, Sprints y tableros. {members, plural, one {# miembro pierde} other {# miembros pierden}} el acceso a él; siguen en {org}.",
-      "removeCodeIndex": "El índice de código que Motir creó a partir de los repositorios de este espacio de trabajo se elimina de inmediato: quitar un espacio de trabajo no tiene periodo de recuperación.",
+      "removeCodeIndex": "Los repositorios de GitHub conectados a {org} y el índice de código que Motir creó a partir de ellos se quedan en la organización para sus demás espacios de trabajo.",
+      "removeCodeIndexLastWorkspace": "La conexión de {org} con GitHub se elimina junto con este espacio de trabajo, así que sus repositorios dejarán de estar conectados a Motir.",
       "removeLastWorkspace": "Este es el único espacio de trabajo de {org}. Después de quitarlo, la organización no tendrá ningún espacio de trabajo hasta que alguien cree uno.",
+      "removeHostedRepos": "<b>{count, plural, one {# repositorio alojado por Motir} other {# repositorios alojados por Motir}}</b> {count, plural, one {se elimina} other {se eliminan}}. Hazte cargo de uno antes para conservar su código.",
       "removeConfirmLabel": "Escribe {workspace} para confirmar",
       "removeConfirmButton": "Quitar espacio de trabajo",
       "removed": "{workspace} se ha quitado",
@@ -17677,7 +17679,7 @@
       },
       "stale": {
         "subject": "Se publicó una versión más reciente mientras leías.",
-        "pullRequests": "Llegaron commits nuevos a los pull requests mientras leías.",
+        "pullRequests": "Los pull requests cambiaron mientras leías.",
         "criteria": "Los Criterios de aceptación se editaron mientras leías.",
         "several": "Cambiaron varias cosas mientras leías: {things}.",
         "next": "Tu decisión no se registró. Mira la versión actual y vuelve a decidir.",
@@ -18671,7 +18673,13 @@
         "tag": "Revisión por ejecutar",
         "reason": "<b>Esperando una revisión.</b> Se te pedirá tu aprobación cuando pase.",
         "creditsNote": "Revisar con el agente de Motir se paga con los créditos de IA de tu organización. motir review se ejecuta en tu propio agente.",
-        "open": "Abrir {key}: {sentence}"
+        "open": "Abrir {key}: {sentence}",
+        "reviewingHosted": "<b>Revisando en el agente de Motir.</b> Se te pedirá tu aprobación cuando pase.",
+        "reviewingOwn": "<b>Revisando en {agent}.</b> Se te pedirá tu aprobación cuando pase.",
+        "reviewingOwnNoAgent": "<b>Revisando en un agente.</b> Se te pedirá tu aprobación cuando pase.",
+        "reviewingMeta": "Iniciada <when></when> · <run>Ver la ejecución</run>",
+        "reviewingRunName": "Ver la ejecución de la revisión de {key}",
+        "reviewingSentence": "Una revisión de <title>{name}</title> está en curso"
       },
       "dismiss": {
         "button": "Descartar la revisión",
@@ -18684,7 +18692,7 @@
         "cancel": "Cancelar",
         "submitting": "Descartando…",
         "error": "No se pudo descartar la revisión. No cambió nada. Inténtalo de nuevo.",
-        "stale": "Llegaron commits nuevos desde que leíste esta revisión, así que no se descartó nada. Muestra la versión actual y vuelve a leerla.",
+        "stale": "Los pull requests del elemento de trabajo cambiaron desde que leíste esta revisión, así que no se descartó nada. Muestra la versión actual y vuelve a leerla.",
         "already": "Esta revisión ya se descartó. Muestra la versión actual para verla.",
         "notStanding": "Esta revisión ya no está vigente, así que no hay nada que descartar. Muestra la versión actual.",
         "reread": "Mostrar la versión actual",
@@ -20262,6 +20270,44 @@
       },
       "listLabel": "Historial de cambios",
       "credits": "{count} créditos"
+    },
+    "activity": {
+      "label": "Actividad de la construcción",
+      "now": "Ahora",
+      "stage": {
+        "reading_idea": "Leyendo tu idea.",
+        "designing_domain": "Definiendo lo que necesita tu aplicación: sus elementos, pantallas y acciones.",
+        "writing_schema": "Escribiendo la estructura que guarda tus datos.",
+        "writing_screens": "Escribiendo las pantallas que usarás.",
+        "finishing": "Terminando y guardando tu aplicación.",
+        "change_entities_schema": "Actualizando la estructura que guarda tus datos.",
+        "change_screens": "Actualizando las pantallas que usarás.",
+        "change_domain_logic": "Actualizando lo que hace tu aplicación: sus acciones y las que usan IA."
+      }
+    },
+    "stop": {
+      "label": "Detener la construcción",
+      "confirmTitle": "¿Detener esta construcción?",
+      "confirmBody": "La construcción se detiene al final de la etapa en la que está. Las etapas ya terminadas y lo que costaron se conservan.",
+      "confirmAction": "Detener la construcción",
+      "cancel": "Cancelar",
+      "actionFailed": "No se pudo detener. La construcción sigue en marcha.",
+      "retry": "Reintentar",
+      "stoppedHeading": "Esta construcción se detuvo",
+      "stoppedFinished": "Etapas terminadas: {stages}.",
+      "stoppedFinishedNone": "Todavía no había terminado ninguna etapa.",
+      "stoppedCost": "Gastado hasta ahora: {credits} créditos.",
+      "stoppedCostUnknown": "Gastado hasta ahora: sin registrar.",
+      "stoppedBy": "La detuvo {name}."
+    },
+    "checkIn": {
+      "title": "La construcción ha llegado al 80 % de su presupuesto",
+      "body": "La construcción se pausa al final de la etapa en la que está y no gasta nada mientras espera. “Seguir construyendo” continúa desde donde se pausó; “Terminar” omite las etapas restantes y completa lo que ya existe.",
+      "keepBuilding": "Seguir construyendo",
+      "finishUp": "Terminar",
+      "pausedStatus": "En pausa, a la espera de tu respuesta.",
+      "actionFailed": "No se pudo enviar tu respuesta. La construcción sigue en pausa.",
+      "retry": "Reintentar"
     }
   },
   "expiredApp": {

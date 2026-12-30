@@ -6988,8 +6988,10 @@
       "errorDescription": "获取该组织的工作区时出错。请重试。",
       "removeTitle": "移除 {workspace}？",
       "removeDesc": "这将永久删除该工作区及其中的一切：{projects, plural, other {# 个项目}}及其工作项、Sprint和面板。其中的 {members, plural, other {# 名成员}}将失去对它的访问权限，但仍留在 {org} 中。",
-      "removeCodeIndex": "Motir 为该工作区的仓库建立的代码索引会被立即删除——移除工作区没有任何恢复期。",
+      "removeCodeIndex": "已连接到 {org} 的 GitHub 仓库，以及 Motir 为这些仓库建立的代码索引，都会保留在该组织中，供其他工作区使用。",
+      "removeCodeIndexLastWorkspace": "{org} 的 GitHub 连接会随该工作区一起移除，因此该组织的仓库将不再与 Motir 连接。",
       "removeLastWorkspace": "这是 {org} 唯一的工作区。移除后，该组织将没有任何工作区，直到有人新建一个。",
+      "removeHostedRepos": "<b>{count, plural, other {#}} 个由 Motir 托管的代码仓库</b>将被删除。请先接管仓库，以保留其代码。",
       "removeConfirmLabel": "输入 {workspace} 以确认",
       "removeConfirmButton": "移除工作区",
       "removed": "已移除 {workspace}",
@@ -17668,7 +17670,7 @@
       },
       "stale": {
         "subject": "你阅读期间，发布了更新的版本。",
-        "pullRequests": "你阅读期间，拉取请求有了新的提交。",
+        "pullRequests": "你阅读期间，拉取请求发生了变化。",
         "criteria": "你阅读期间，验收标准被修改了。",
         "several": "你阅读期间有多处变化：{things}。",
         "next": "你的决定未被记录。请查看当前版本，然后重新决定。",
@@ -18662,7 +18664,13 @@
         "tag": "待运行审查",
         "reason": "<b>等待审查。</b>审查通过后才会请求你的审批。",
         "creditsNote": "用 Motir 智能体审查的费用从你组织的 AI 额度中扣除。motir review 在你自己的智能体中运行。",
-        "open": "打开 {key}：{sentence}"
+        "open": "打开 {key}：{sentence}",
+        "reviewingHosted": "<b>正在 Motir 智能体中审查。</b>审查通过后才会请求你的审批。",
+        "reviewingOwn": "<b>正在 {agent} 中审查。</b>审查通过后才会请求你的审批。",
+        "reviewingOwnNoAgent": "<b>正在某个智能体中审查。</b>审查通过后才会请求你的审批。",
+        "reviewingMeta": "<when></when>开始 · <run>查看运行</run>",
+        "reviewingRunName": "查看 {key} 的审查运行",
+        "reviewingSentence": "对<title>{name}</title>的审查正在进行"
       },
       "dismiss": {
         "button": "驳回审查",
@@ -18675,7 +18683,7 @@
         "cancel": "取消",
         "submitting": "正在驳回…",
         "error": "无法驳回审查。没有任何更改。请重试。",
-        "stale": "你阅读此审查后有新的提交，因此没有驳回任何内容。请显示当前版本并重新阅读。",
+        "stale": "你阅读此审查后，工作项的拉取请求发生了变化，因此没有驳回任何内容。请显示当前版本并重新阅读。",
         "already": "此审查已被驳回。显示当前版本即可查看。",
         "notStanding": "此审查已不再有效，因此无需驳回。请显示当前版本。",
         "reread": "显示当前版本",
@@ -20253,6 +20261,44 @@
       },
       "listLabel": "修改历史",
       "credits": "{count} 额度"
+    },
+    "activity": {
+      "label": "构建动态",
+      "now": "现在",
+      "stage": {
+        "reading_idea": "正在读取你的想法。",
+        "designing_domain": "正在梳理你的应用需要什么：它的内容、页面和操作。",
+        "writing_schema": "正在编写保存数据的结构。",
+        "writing_screens": "正在编写你将使用的页面。",
+        "finishing": "正在收尾并保存你的应用。",
+        "change_entities_schema": "正在更新保存数据的结构。",
+        "change_screens": "正在更新你将使用的页面。",
+        "change_domain_logic": "正在更新应用的业务逻辑和 AI 操作。"
+      }
+    },
+    "stop": {
+      "label": "停止构建",
+      "confirmTitle": "要停止这次构建吗？",
+      "confirmBody": "构建会在当前阶段结束后停止。已完成的阶段及其消耗会保留。",
+      "confirmAction": "停止构建",
+      "cancel": "取消",
+      "actionFailed": "停止请求没有生效。构建仍在继续。",
+      "retry": "重试",
+      "stoppedHeading": "此构建已停止",
+      "stoppedFinished": "已完成的阶段：{stages}。",
+      "stoppedFinishedNone": "还没有完成的阶段。",
+      "stoppedCost": "目前已消耗 {credits} 额度。",
+      "stoppedCostUnknown": "目前已消耗：未记录。",
+      "stoppedBy": "由 {name} 停止。"
+    },
+    "checkIn": {
+      "title": "构建已用掉 80% 的预算",
+      "body": "构建会在当前阶段结束后暂停，等待期间不会消耗额度。继续构建会从暂停处接着写；收尾会跳过剩余阶段，把现有的内容完成。",
+      "keepBuilding": "继续构建",
+      "finishUp": "收尾",
+      "pausedStatus": "已暂停，等待你的选择。",
+      "actionFailed": "选择没有提交成功。构建仍在暂停中。",
+      "retry": "重试"
     }
   },
   "expiredApp": {

@@ -1,4 +1,4 @@
-import { handOffCodeGraphIndex } from '@/lib/ai/motirAiClient';
+import { handOffCodeGraphIndex, type CodeGraphIndexPullRequest } from '@/lib/ai/motirAiClient';
 import { AI_PLAN_INDEX_PAUSE_REASON, type IndexPauseReason } from '@/lib/ciFleet/indexAllowance';
 import { codeGraphHandoffSourceUrl } from '@/lib/codeGraph/sourceDoor';
 import { getGitProvider, type ChangedFilesResult } from '@/lib/git';
@@ -29,9 +29,9 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 //
 // ONE same-repository pull request's head, handed to motir-ai for indexing on
 // `opened`, `reopened`, `synchronize` and `ready_for_review`, never for a draft
-// (`githubPrHeadIndexService`, MOTIR-13718). motir-codegraph
-// writes it as a delta over the named previous commit; a head no delta can be computed
-// for is a `refresh` of the branch, built whole under the branch's own ref.
+// (`githubPrHeadIndexService`, MOTIR-13718). motir-codegraph writes it as a delta over
+// the named previous commit; a head no delta can be computed for is a `refresh` of the
+// branch, built whole under the branch's own ref.
 //
 //   step  resolve-target-v1   the default-branch run's target read (DB only); a
 //                             no-op verdict ends the run with it
@@ -40,14 +40,16 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 //   step  pr-base-wait-started-v1   { startedAt } — only on a run that waits
 //   step  pr-gates-v2         the allowance and the paid AI plan (an `unknown`
 //                             answer defers from INSIDE the step)
-//   step  pr-head-v2          the pull request read LIVE from the host: still open,
-//                             not a draft,
-//                             still same-repository, its head ref and head sha
+//   step  pr-head-v3          the pull request read LIVE from the host: still open,
+//                             not a draft, still same-repository, its head ref and
+//                             head sha, and the host's time of that state
 //   step  pr-head-diff-v2     the host's two listings between the stamped head and
 //                             the live head, and the push-or-refresh decision over
 //                             them
-//   step  pr-handoff-v1       mint the URL at the head and hand off: ONE memo,
-//                             holding only `{ jobId, commitSha, handedAt }`
+//   step  pr-handoff-v3       read the pull request once more, mint the URL at the
+//                             head and hand off: ONE memo, holding only
+//                             `{ jobId, commitSha, handedAt }`, or why nothing was
+//                             handed off
 //
 // ⚠️ WHY THIS IS NOT `runIndexHandoffSteps`. That runner is built for ONE ref per
 // repository and two of its steps belong to the DEFAULT BRANCH: it settles on
@@ -67,7 +69,7 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 // base yet, and the first index that is on its way will be one.
 //
 // ⚠️ THE WAIT COMES BEFORE THE LIVE READ, AND IS NOT MEMOIZED. It can last hours, and
-// `pr-head-v2` is a memo: waiting after it would hand off the head as it was when the
+// `pr-head-v3` is a memo: waiting after it would hand off the head as it was when the
 // wait began, or a pull request closed since. So every pass re-reads the row, and only
 // a pass that finds a stamped head goes on to read the pull request. A pass that keeps
 // waiting asks the gates afresh, so a stopped organisation's run ends instead of
@@ -80,6 +82,22 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 // never sends an older commit as newer; a pull request closed before its run reads
 // it hands off nothing, so a late run cannot re-index a branch the close retired. One
 // converted back to a draft is the same (MOTIR-13718).
+//
+// ⚠️ THE HANDOFF NAMES ITS PULL REQUEST (MOTIR-13712). motir-codegraph indexes a branch
+// that is not the default one only while it has an open pull request that is not a draft,
+// and it learns that from this body: the number, `open`, whether it is a draft, and
+// GitHub's own `updated_at`, which orders this report against the ones
+// `system.code-graph-forward` sends. A close that reached the code graph first makes it
+// refuse the handoff; that is the right end, so the run records it and does not retry.
+// `pr-head-v3` is a memo, and the handoff can run long after it (retries, a registration
+// deferral), so the handoff step reads the pull request again just before it sends and
+// ends the run on one that is no longer open.
+//
+// ⚠️ A HEAD THAT MOVED SINCE THE MEMO IS NOT HANDED OFF (MOTIR-13766). That push has a run
+// of its own, which does not wait for this one. The code graph keeps one waiting request
+// per branch and the last to arrive wins, so sending the memo's commit after the newer
+// run's would move the branch back. The same read before the handoff compares the head's
+// ref and sha with the memo's, and a difference ends the run `head_moved`.
 //
 // ⚠️ THE CHANGED PATHS ARE TWO LISTINGS. GitHub's `listChangedFiles` is the
 // three-dot `compare/{base}...{head}` — what `head` changed since it left `base`.
@@ -107,6 +125,9 @@ export type PrHeadSkipReason =
   | 'draft'
   | 'gone'
   | 'fork_head'
+  | 'no_open_pull_request'
+  /** The branch was pushed after the live read; the newer push's run hands it off. */
+  | 'head_moved'
   /** The default branch published nothing in the whole wait (MOTIR-13710). */
   | 'default_branch_not_indexed';
 
@@ -126,8 +147,16 @@ export type PrHeadGates = { proceed: true } | { proceed: false; reason: IndexPau
 
 /** The live read's memo. */
 export type LivePullRequestHead =
-  | { open: true; headRef: string; headSha: string }
-  | { open: false; reason: 'not_open' | 'draft' | 'gone' | 'fork_head' };
+  | { open: true; headRef: string; headSha: string; reportedAt: string }
+  | { open: false; reason: NotLiveReason };
+
+/** Why the live read ends the run. */
+type NotLiveReason = 'not_open' | 'draft' | 'gone' | 'fork_head';
+
+/** The handoff step's memo: the accepted job, or why nothing was handed off. */
+export type PrHeadHandoff =
+  | ({ handed: true } & IndexHandoffMemo)
+  | { handed: false; reason: NotLiveReason | 'no_open_pull_request' | 'head_moved' };
 
 /** The comparison step's memo: the push fields, or a refresh of the branch and why. */
 export type PrHeadComparison =
@@ -292,7 +321,13 @@ async function readLiveHead(
       `pull-request head index: ${target.repoRef}#${String(data.pullRequestNumber)} has no readable head ref or sha`,
     );
   }
-  return { open: true, headRef, headSha };
+  const reportedAt = pr['updated_at'];
+  if (typeof reportedAt !== 'string' || Number.isNaN(Date.parse(reportedAt))) {
+    throw new Error(
+      `pull-request head index: ${target.repoRef}#${String(data.pullRequestNumber)} has no readable update time`,
+    );
+  }
+  return { open: true, headRef, headSha, reportedAt };
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -384,17 +419,32 @@ async function compareHead(
 }
 
 /**
- * The handoff step's body: mint the source URL AT the head and hand off a branch
- * head. The URL is the code-graph source door (MOTIR-12694), which the worker
- * resolves to a fresh archive link when it claims the job. The URL lives only in this function's scope; a `429 rate_limited` answer
- * defers from inside the step, unrecorded, so the next pass mints afresh.
+ * The handoff step's body: read the pull request again, end the run if it is no
+ * longer open or its head is no longer the one compared, then mint the source URL AT
+ * the head and hand off a branch head. The URL is the code-graph source door
+ * (MOTIR-12694), which the worker resolves to a fresh archive link when it claims the
+ * job. The URL lives only in this function's scope; a `429 rate_limited` answer defers
+ * from inside the step, unrecorded, so the next pass mints afresh.
  */
 async function handOff(
   data: CodeGraphPrHeadIndexData,
   target: ResolvedTarget,
   live: Extract<LivePullRequestHead, { open: true }>,
   comparison: PrHeadComparison,
-): Promise<IndexHandoffMemo> {
+): Promise<PrHeadHandoff> {
+  // `live` is a memo that a retry or a deferral can make hours old.
+  const now = await readLiveHead(data, target);
+  if (!now.open) return { handed: false, reason: now.reason };
+  if (now.headSha !== live.headSha || now.headRef !== live.headRef) {
+    return { handed: false, reason: 'head_moved' };
+  }
+  const pullRequest: CodeGraphIndexPullRequest = {
+    number: data.pullRequestNumber,
+    state: 'open',
+    // The live read ends the run on a draft.
+    draft: false,
+    reportedAt: now.reportedAt,
+  };
   const sourceUrl = await codeGraphHandoffSourceUrl({
     provider: target.providerId,
     installationId: data.installationId,
@@ -418,6 +468,7 @@ async function handOff(
     ref: live.headRef,
     sourceUrl,
     isDefaultBranch: false,
+    pullRequest,
   });
   if (answer.outcome === 'registration_in_progress') {
     deferRun(
@@ -425,7 +476,15 @@ async function handOff(
       'pull-request head index: the repository is being registered by another request',
     );
   }
-  return { jobId: answer.jobId, commitSha: live.headSha, handedAt: new Date().toISOString() };
+  if (answer.outcome === 'no_open_pull_request') {
+    return { handed: false, reason: answer.outcome };
+  }
+  return {
+    handed: true,
+    jobId: answer.jobId,
+    commitSha: live.headSha,
+    handedAt: new Date().toISOString(),
+  };
 }
 
 export const codeGraphPrHeadIndex = defineJob(
@@ -449,16 +508,17 @@ export const codeGraphPrHeadIndex = defineJob(
     const gates = await ctx.step.run('pr-gates-v2', () => askGates(target, services));
     if (!gates.proceed) return { handed: false, reason: gates.reason };
 
-    const live = await ctx.step.run('pr-head-v2', () => readLiveHead(data, target));
+    const live = await ctx.step.run('pr-head-v3', () => readLiveHead(data, target));
     if (!live.open) return { handed: false, reason: live.reason };
 
     const comparison = await ctx.step.run('pr-head-diff-v2', () =>
       compareHead(data, target, stampedHead, live.headSha),
     );
 
-    const handed = await ctx.step.run('pr-handoff-v1', () =>
+    const handed = await ctx.step.run('pr-handoff-v3', () =>
       handOff(data, target, live, comparison),
     );
+    if (!handed.handed) return { handed: false, reason: handed.reason };
 
     return {
       handed: true,

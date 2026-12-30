@@ -116,6 +116,29 @@ export function isTenantHandoverStep(value: string): value is TenantHandoverStep
  *  place to change it. */
 export const TENANT_ACCOUNT_REGION = 'us-east-1';
 
+/** How long a tenant account must hold no release and no database before the
+ *  hourly sweep removes its shared network (MOTIR-13738): 7 days. A removal and a
+ *  rebuild cost a waiting deploy many minutes, so an account that is between two
+ *  apps, or two previews, keeps it. The one place to change it. */
+export const TENANT_NETWORK_IDLE_MS = 7 * 24 * 60 * 60_000;
+
+/**
+ * Whether something that started at `startedAt` found the account's network gone:
+ * the idle sweep removed it and it is not back yet, or it came back only after
+ * that (MOTIR-13742). Always false for an account whose network was never
+ * removed. GitHub's times are whole seconds, so the return is compared as one: a
+ * start in the very second the network came back did not miss it.
+ */
+export function networkWasMissing(
+  account: { networkMissingSince: Date | null; networkReadyAt: Date | null } | null,
+  startedAt: Date | null,
+): boolean {
+  if (!account?.networkMissingSince) return false;
+  if (!account.networkReadyAt) return true;
+  if (!startedAt) return false;
+  return startedAt.getTime() < Math.floor(account.networkReadyAt.getTime() / 1000) * 1000;
+}
+
 /** The organisational unit, directly under the Organization root, every tenant
  *  account sits in — apart from the pool and Host accounts, ready for handover. */
 export const TENANT_OU_NAME = 'Tenants';

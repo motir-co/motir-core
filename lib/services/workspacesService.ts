@@ -38,6 +38,7 @@ import {
 import { organizationsService } from '@/lib/services/organizationsService';
 import { entitlementsService } from '@/lib/services/entitlementsService';
 import { codeGraphOffboardingService } from '@/lib/services/codeGraphOffboardingService';
+import { workspaceGitHandoverService } from '@/lib/services/workspaceGitHandoverService';
 import {
   insertOrganizationWithOwner,
   insertWorkspaceWithManager,
@@ -373,11 +374,20 @@ async function assertMayRemoveWorkspace(
  * again inside the delete's own transaction, so the decision and the write are
  * one atomic step (a role change or a new member landing in between is seen).
  *
- * TWO things survive the cascade on purpose, and both are written HERE
+ * What the workspace runs at a HOSTING PROVIDER goes first (MOTIR-13739), after
+ * the guard has let the actor through and outside any transaction. Every row that
+ * names an app or a database cascades here, so a provider failure stops the delete
+ * with the workspace kept, and the delete's own transaction looks once more that
+ * nothing is running. The GitHub repositories Motir hosts for the workspace go
+ * after them, by the same rules (MOTIR-13741).
+ *
+ * THREE things survive the cascade on purpose, and all are written HERE
  * because here is the only place that still sees what is about to be lost:
  * the code-graph offboarding row (§14.3, enqueued post-commit from ids read
- * before the cascade) and the public-hostname RESERVATION (ADR §8, written
- * INSIDE the delete's own transaction — Bug MOTIR-4366).
+ * before the cascade), the public-hostname RESERVATION (ADR §8, written
+ * INSIDE the delete's own transaction — Bug MOTIR-4366), and the
+ * organisation's GITHUB CONNECTION (handed to another workspace inside that
+ * same transaction — Bug MOTIR-13760).
  */
 async function deleteWorkspaceCascade(input: {
   workspaceId: string;
@@ -407,6 +417,21 @@ async function deleteWorkspaceCascade(input: {
       return projectRepository.findAllIdsByWorkspace(input.workspaceId, tx);
     },
   );
+
+  // LOADED HERE, not at the top: this service is in the static graph of
+  // `@/lib/auth`, which every session read loads, and the hosting services bring
+  // the whole job registry and provider adapters with them.
+  const { workspaceHostingTeardownService } =
+    await import('@/lib/services/workspaceHostingTeardownService');
+  await workspaceHostingTeardownService.tearDownWorkspace(input.workspaceId);
+  const accountState = await workspaceHostingTeardownService.tenantAccountStateOf(
+    input.workspaceId,
+  );
+  // THEN its Motir-hosted repositories (MOTIR-13741): after the hosting, because
+  // withdrawing a preview credential needs the repository to still be there.
+  const { workspaceHostedRepositoryService } =
+    await import('@/lib/services/workspaceHostedRepositoryService');
+  const hostOwners = await workspaceHostedRepositoryService.deleteForWorkspace(input.workspaceId);
 
   // ⚠️ HOLD THE PUBLIC HOSTNAMES IN THE SAME TRANSACTION AS THE DELETE
   // (Bug MOTIR-4366 · `docs/decisions/public-tenant-addresses.md` §8
@@ -444,6 +469,12 @@ async function deleteWorkspaceCascade(input: {
     { userId: input.actorUserId, workspaceId: input.workspaceId },
     async (tx) => {
       await input.guard(tx);
+      await workspaceHostingTeardownService.assertNothingRunning(
+        input.workspaceId,
+        accountState,
+        tx,
+      );
+      await workspaceHostedRepositoryService.assertNoneLeft(input.workspaceId, hostOwners, tx);
       const addresses = await publicAddressRepository.listForWorkspaceInTx(input.workspaceId, tx);
       // ONE clock for the whole delete, so every hold it writes is measured
       // from the same instant.
@@ -464,6 +495,9 @@ async function deleteWorkspaceCascade(input: {
         ];
       });
       await publicHostnameReservationRepository.reserveMany(held, now, tx);
+      // The GitHub connection is the ORGANISATION's; without this it cascades with the
+      // workspace it happened to be made from (Bug MOTIR-13760).
+      await workspaceGitHandoverService.handOverInTx(input.workspaceId, tx);
       await workspaceRepository.delete(input.workspaceId, tx);
     },
   );
@@ -1292,7 +1326,8 @@ export const workspacesService = {
 
   /**
    * One keyset page of the organization's workspaces for the org Workspaces
-   * section (MOTIR-6309): each with its member and project counts. Owner and
+   * section (MOTIR-6309): each with its member and project counts, and how many
+   * Motir-hosted repositories removing it deletes (MOTIR-13767). Owner and
    * Admin only (`manageWorkspaces`) — a non-member 404s, a Member 403s. NEVER
    * loads every workspace (the at-scale rule): `limit` is clamped and the page
    * carries a `nextCursor`.
@@ -1316,21 +1351,21 @@ export const workspacesService = {
       Math.max(input.limit ?? ORG_WORKSPACES_DEFAULT_LIMIT, 1),
       ORG_WORKSPACES_MAX_LIMIT,
     );
-    return withOrgContext(
+    const page = await withOrgContext(
       { userId: input.actorUserId, organizationId: input.organizationId },
       async (tx) => {
         await assertOrgCapability(input.actorUserId, input.organizationId, 'manageWorkspaces', tx);
-        const page = await workspaceRepository.listByOrganizationPage(
+        const found = await workspaceRepository.listByOrganizationPage(
           input.organizationId,
           limit,
           input.cursor ?? null,
           tx,
         );
-        const hasMore = page.length > limit;
-        const rows = hasMore ? page.slice(0, limit) : page;
+        const hasMore = found.length > limit;
+        const rows = hasMore ? found.slice(0, limit) : found;
         const total = await workspaceRepository.countByOrganization(input.organizationId, tx);
 
-        const workspaces: OrgWorkspaceRowDTO[] = [];
+        const workspaces: Omit<OrgWorkspaceRowDTO, 'hostedRepoCount'>[] = [];
         for (const workspace of rows) {
           await bindWorkspaceContext(tx, workspace.id);
           const memberCount = await workspaceMembershipRepository.countByWorkspace(
@@ -1364,6 +1399,21 @@ export const workspacesService = {
         };
       },
     );
+    // After the capability check above, and in system context: whether another
+    // workspace uses a repository is a row no binding of this one can see. Loaded
+    // here for the reason `deleteWorkspaceCascade` gives.
+    const { workspaceHostedRepositoryService } =
+      await import('@/lib/services/workspaceHostedRepositoryService');
+    const hosted = await workspaceHostedRepositoryService.countDeletable(
+      page.workspaces.map((workspace) => workspace.id),
+    );
+    return {
+      ...page,
+      workspaces: page.workspaces.map((workspace) => ({
+        ...workspace,
+        hostedRepoCount: hosted.get(workspace.id) ?? 0,
+      })),
+    };
   },
 
   /**

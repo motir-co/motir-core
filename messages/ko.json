@@ -6988,8 +6988,10 @@
       "errorDescription": "이 조직의 워크스페이스를 가져오는 중 문제가 발생했습니다. 다시 시도하세요.",
       "removeTitle": "{workspace}을(를) 제거할까요?",
       "removeDesc": "워크스페이스와 그 안의 모든 것이 영구적으로 삭제됩니다: {projects, plural, other {프로젝트 #개}}와 해당 작업 항목, Sprint, 보드. {members, plural, other {멤버 #명}}이 이 워크스페이스에 대한 액세스 권한을 잃지만 {org}에는 계속 남습니다.",
-      "removeCodeIndex": "Motir가 이 워크스페이스의 저장소로 만든 코드 인덱스는 즉시 제거됩니다 — 워크스페이스 제거에는 복구 기간이 없습니다.",
+      "removeCodeIndex": "{org}에 연결된 GitHub 저장소와 Motir가 그 저장소로 만든 코드 인덱스는 조직의 다른 워크스페이스를 위해 조직에 그대로 남습니다.",
+      "removeCodeIndexLastWorkspace": "{org}의 GitHub 연결은 이 워크스페이스와 함께 제거되므로, 조직의 저장소가 더 이상 Motir에 연결되지 않습니다.",
       "removeLastWorkspace": "이 워크스페이스는 {org}의 유일한 워크스페이스입니다. 제거하면 누군가 새로 만들 때까지 조직에 워크스페이스가 없습니다.",
+      "removeHostedRepos": "<b>{count, plural, other {Motir가 호스팅하는 저장소 #개}}</b>가 삭제됩니다. 코드를 보관하려면 먼저 저장소를 인수하세요.",
       "removeConfirmLabel": "확인하려면 {workspace}을(를) 입력하세요",
       "removeConfirmButton": "워크스페이스 제거",
       "removed": "{workspace}을(를) 제거했습니다",
@@ -17671,7 +17673,7 @@
       },
       "stale": {
         "subject": "읽는 동안 더 새로운 버전이 게시되었습니다.",
-        "pullRequests": "읽는 동안 풀 리퀘스트에 새 커밋이 추가되었습니다.",
+        "pullRequests": "읽는 동안 풀 리퀘스트가 변경되었습니다.",
         "criteria": "읽는 동안 인수 조건이 편집되었습니다.",
         "several": "읽는 동안 여러 가지가 변경되었습니다: {things}.",
         "next": "내 결정은 기록되지 않았습니다. 현재 버전을 확인한 후 다시 결정하세요.",
@@ -18665,7 +18667,13 @@
         "tag": "실행할 리뷰",
         "reason": "<b>리뷰 대기 중.</b> 리뷰가 통과하면 승인을 요청합니다.",
         "creditsNote": "Motir 에이전트로 리뷰는 조직의 AI 크레딧으로 결제됩니다. motir review는 내 에이전트에서 실행됩니다.",
-        "open": "{key} 열기: {sentence}"
+        "open": "{key} 열기: {sentence}",
+        "reviewingHosted": "<b>Motir 에이전트에서 리뷰 중.</b> 리뷰가 통과하면 승인을 요청합니다.",
+        "reviewingOwn": "<b>{agent}에서 리뷰 중.</b> 리뷰가 통과하면 승인을 요청합니다.",
+        "reviewingOwnNoAgent": "<b>에이전트에서 리뷰 중.</b> 리뷰가 통과하면 승인을 요청합니다.",
+        "reviewingMeta": "<when></when>에 시작 · <run>실행 보기</run>",
+        "reviewingRunName": "{key} 리뷰 실행 보기",
+        "reviewingSentence": "<title>{name}</title> 리뷰 진행 중"
       },
       "dismiss": {
         "button": "리뷰 기각",
@@ -18678,7 +18686,7 @@
         "cancel": "취소",
         "submitting": "기각하는 중…",
         "error": "리뷰를 기각할 수 없습니다. 변경된 내용이 없습니다. 다시 시도하세요.",
-        "stale": "이 리뷰를 읽은 뒤 새 커밋이 추가되어 아무것도 기각되지 않았습니다. 현재 버전을 표시하고 다시 읽어 주세요.",
+        "stale": "이 리뷰를 읽은 뒤 작업 항목의 풀 리퀘스트가 변경되어 아무것도 기각되지 않았습니다. 현재 버전을 표시하고 다시 읽어 주세요.",
         "already": "이 리뷰는 이미 기각되었습니다. 현재 버전을 표시해 확인하세요.",
         "notStanding": "이 리뷰는 더 이상 유효하지 않아 기각할 것이 없습니다. 현재 버전을 표시하세요.",
         "reread": "현재 버전 표시",
@@ -20256,6 +20264,44 @@
       },
       "listLabel": "변경 기록",
       "credits": "{count} 크레딧"
+    },
+    "activity": {
+      "label": "구축 활동",
+      "now": "지금",
+      "stage": {
+        "reading_idea": "아이디어를 읽고 있습니다.",
+        "designing_domain": "앱에 필요한 데이터, 화면, 동작을 정리하고 있습니다.",
+        "writing_schema": "데이터를 저장할 구조를 작성하고 있습니다.",
+        "writing_screens": "사용할 화면을 작성하고 있습니다.",
+        "finishing": "마무리하고 앱을 저장하고 있습니다.",
+        "change_entities_schema": "데이터를 저장하는 구조를 업데이트하고 있습니다.",
+        "change_screens": "사용할 화면을 업데이트하고 있습니다.",
+        "change_domain_logic": "앱이 하는 일, 즉 동작과 AI 기반 작업을 업데이트하고 있습니다."
+      }
+    },
+    "stop": {
+      "label": "구축 중지",
+      "confirmTitle": "이 구축을 중지하시겠습니까?",
+      "confirmBody": "구축은 현재 단계가 끝나면 중지됩니다. 이미 완료된 단계와 사용한 크레딧 기록은 유지됩니다.",
+      "confirmAction": "구축 중지",
+      "cancel": "취소",
+      "actionFailed": "중지 요청이 처리되지 않았습니다. 구축은 계속 진행 중입니다.",
+      "retry": "다시 시도",
+      "stoppedHeading": "이 구축은 중지되었습니다",
+      "stoppedFinished": "완료된 단계: {stages}.",
+      "stoppedFinishedNone": "아직 완료된 단계가 없습니다.",
+      "stoppedCost": "지금까지 사용: {credits} 크레딧.",
+      "stoppedCostUnknown": "지금까지 사용: 기록되지 않음.",
+      "stoppedBy": "{name} 님이 중지했습니다."
+    },
+    "checkIn": {
+      "title": "구축이 예산의 80%에 도달했습니다",
+      "body": "구축은 현재 단계가 끝나면 일시 중지되며 기다리는 동안 크레딧을 사용하지 않습니다. ‘계속 구축’은 일시 중지된 지점부터 이어서 진행하고, ‘마무리’는 남은 단계를 건너뛰고 지금까지 만든 것을 완성합니다.",
+      "keepBuilding": "계속 구축",
+      "finishUp": "마무리",
+      "pausedStatus": "일시 중지됨. 답변을 기다리고 있습니다.",
+      "actionFailed": "답변이 전달되지 않았습니다. 구축은 여전히 일시 중지되어 있습니다.",
+      "retry": "다시 시도"
     }
   },
   "expiredApp": {

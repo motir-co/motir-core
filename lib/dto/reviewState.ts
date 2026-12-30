@@ -292,7 +292,7 @@ export function toReviewStateDto(
 
 /**
  * A REVIEW TO RUN on the routed person's To approve (§ 32.5) — an awaiting `agent_review`
- * gate of a project reviewing with its own agent. ITS OWN ROW KIND: it asks the person to
+ * gate, waiting to be started or being reviewed. ITS OWN ROW KIND: it asks the person to
  * run a review, not to decide anything, and it is never an approval row.
  */
 export interface ReviewToRunRowDTO {
@@ -310,9 +310,16 @@ export interface ReviewToRunRowDTO {
   /**
    * The reader may run the card on the hosted agent — `work_item:edit` in its project, the
    * predicate To fix's `canFixHosted` reads — so the row offers *Review with Motir agent*
-   * (MOTIR-12032; `design/workbench/design-notes.md` § 45.2).
+   * (MOTIR-12032; `design/workbench/design-notes.md` § 45.2). A permission, so it does not
+   * change while a review runs; the row draws no start control then.
    */
   canReviewHosted: boolean;
+  /**
+   * The review Motir has recorded as RUNNING on the card, or null while it waits to be
+   * started (MOTIR-13763; `design/workbench/design-notes.md` § 47) — the row's *Reviewing*
+   * state. A `motir review` typed in a terminal records no run, so it leaves this null.
+   */
+  reviewing: ReviewRunFactsDTO | null;
 }
 
 /**

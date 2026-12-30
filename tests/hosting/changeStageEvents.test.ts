@@ -112,6 +112,7 @@ describe('the container contract', () => {
     ]);
     expect(Object.keys(GENERATION_JOB_REASONS)).toEqual([
       'stoppedForNoCredit',
+      'stopped',
       'refusedPaths',
       'notBooted',
       'noResult',

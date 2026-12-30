@@ -10,7 +10,11 @@ import { githubPullRequestRepository } from '@/lib/repositories/githubPullReques
 import { githubCheckRunRepository } from '@/lib/repositories/githubCheckRunRepository';
 import { githubCiFeedbackCommentRepository } from '@/lib/repositories/githubCiFeedbackCommentRepository';
 import { workspaceMembershipRepository } from '@/lib/repositories/workspaceMembershipRepository';
-import { liveCheckRows } from '@/lib/github/checkSuites';
+import {
+  heldCancelledRuns,
+  liveCheckRows,
+  type SuiteScopedCheckRow,
+} from '@/lib/github/checkSuites';
 import { commentsService } from './commentsService';
 import { resolveChangeRequestWorkItemSet } from './changeRequestWorkItems';
 
@@ -143,7 +147,7 @@ export async function renderFeedbackComments(
       };
     }, CI_FEEDBACK_SYSTEM_TX);
 
-    ciState = deriveCiState(fold.rows.map((r) => r.conclusion));
+    ciState = verdictOf(fold.rows);
     // (deriveCiState ignores non-terminal conclusions — pending rows at this sha,
     // recorded for the Development surface, never gate the verdict.)
 
@@ -228,12 +232,14 @@ async function writeCardComment(args: {
 }
 
 /** The recorded check set at one commit, as a value two reads can be compared on:
- *  which rows exist and what each one concluded. A row ARRIVING, a conclusion
- *  CHANGING and a run being superseded all change it, which is exactly the set of
+ *  which rows exist, what each one concluded and which workflow it belongs to. A row
+ *  ARRIVING, a conclusion CHANGING and a run being superseded all change it, which is exactly the set of
  *  events that makes an already-written comment stale. */
-function checkSetFingerprint(rows: { id: string; conclusion: string }[]): string {
+function checkSetFingerprint(
+  rows: { id: string; conclusion: string; suiteCancelled: boolean; workflowId: string | null }[],
+): string {
   return rows
-    .map((row) => `${row.id}:${row.conclusion}`)
+    .map((row) => `${row.id}:${row.conclusion}:${row.suiteCancelled}:${row.workflowId ?? ''}`)
     .sort()
     .join('|');
 }
@@ -250,7 +256,16 @@ export async function deriveRecordedCiState(
     await bindWorkspaceContext(tx, workspaceId);
     return githubCheckRunRepository.listByPrAndSha(prId, commitSha, tx);
   }, CI_FEEDBACK_SYSTEM_TX);
-  return deriveCiState(liveCheckRows(rows).map((r) => r.conclusion));
+  return verdictOf(liveCheckRows(rows));
+}
+
+/** {@link deriveCiState} over one commit's LIVE rows, where a run cancelled before its first
+ *  check is neither a failure nor nothing (MOTIR-13770): beside a real failure the verdict is
+ *  failing, and otherwise there is no verdict yet, however many checks are green. */
+function verdictOf(live: SuiteScopedCheckRow[]): 'passing' | 'failing' | null {
+  const held = new Set(heldCancelledRuns(live));
+  const ciState = deriveCiState(live.filter((r) => !held.has(r)).map((r) => r.conclusion));
+  return held.size > 0 && ciState === 'passing' ? null : ciState;
 }
 
 /** The work item's aggregate CI signal from its TERMINAL check conclusions at one
@@ -271,16 +286,43 @@ export interface CheckSetSummary {
   total: number;
   failed: string[];
   pending: number;
+  /** The runs cancelled before their first check that nothing replaced (MOTIR-13770).
+   *  They reported no check, so they are in none of the counts above. */
+  held: HeldRun[];
 }
 
-/** Fold the head commit's check rows into the summary the comment renders. */
-export function summarizeChecks(
-  rows: { checkName: string; conclusion: string }[],
-): CheckSetSummary {
+/** A cancelled run the comment names: by its workflow when the host told us which it is,
+ *  and by its check suite when it did not. */
+export interface HeldRun {
+  checkSuiteId: string;
+  /** Null when the host would not say which workflow the run belongs to. */
+  workflow: { name: string; runUrl: string | null } | null;
+}
+
+/** A live check row as the comment reads it. */
+export interface FeedbackCheckRow extends SuiteScopedCheckRow {
+  workflowName?: string | null;
+  workflowRunUrl?: string | null;
+}
+
+/** Fold the head commit's LIVE check rows into the summary the comment renders. */
+export function summarizeChecks(rows: FeedbackCheckRow[]): CheckSetSummary {
+  const held = new Set(heldCancelledRuns(rows));
+  const checks = rows.filter((r) => !held.has(r));
   return {
-    total: rows.length,
-    failed: rows.filter((r) => r.conclusion === 'failure').map((r) => r.checkName),
-    pending: rows.filter((r) => r.conclusion === 'pending').length,
+    total: checks.length,
+    failed: checks.filter((r) => r.conclusion === 'failure').map((r) => r.checkName),
+    pending: checks.filter((r) => r.conclusion === 'pending').length,
+    held: [...held].map((r) => ({
+      checkSuiteId: r.checkSuiteId,
+      workflow:
+        r.workflowId == null
+          ? null
+          : {
+              name: r.workflowName ?? `workflow ${r.workflowId}`,
+              runUrl: r.workflowRunUrl ?? null,
+            },
+    })),
   };
 }
 
@@ -294,6 +336,9 @@ export function summarizeChecks(
  * verdict — a red-then-green pair of contradicting comments minutes apart is what
  * a system of record must not do. Once the set is terminal it says passing or
  * failing ONCE, naming every failed check so nothing a reader had before is lost.
+ *
+ * And a fourth (MOTIR-13770): with nothing running and nothing failed, a run cancelled
+ * before its first check holds the verdict, and the comment names it and what clears it.
  */
 export function feedbackCommentBody(
   summary: CheckSetSummary,
@@ -313,7 +358,26 @@ export function feedbackCommentBody(
     return `❌ **CI failed** — ${failed.length} of ${total} ${plural(total, 'check')} did not pass on the linked ${noun} ([view checks](${checksUrl})): ${failedList}. This work item is marked **not-ready**; it needs another pass.`;
   }
 
+  if (summary.held.length > 0) return heldCommentBody(summary, checksUrl, noun);
+
   return `✅ **CI passing** — all ${total} ${plural(total, 'check')} succeeded on the linked ${noun}. This work is verified.`;
+}
+
+/** The body while a cancelled run holds the verdict. It never says a check failed: none did. */
+function heldCommentBody(summary: CheckSetSummary, checksUrl: string, noun: string): string {
+  const { total, held } = summary;
+  const reasons = held.map(({ workflow, checkSuiteId }) => {
+    if (workflow === null) {
+      return `A GitHub Actions run (check suite ${checkSuiteId}) was cancelled before it reported any check. Motir could not read which workflow it belongs to, so it cannot tell whether a later run replaced it.`;
+    }
+    const run = workflow.runUrl
+      ? `[\`${workflow.name}\` run](${workflow.runUrl})`
+      : `\`${workflow.name}\` run`;
+    return `A ${run} was cancelled before it reported any check, and Motir has seen no later run of that workflow.`;
+  });
+  const others =
+    total > 0 ? ` ${total === 1 ? 'The other check' : `All ${total} other checks`} succeeded.` : '';
+  return `⏸️ **CI waiting on a cancelled run** — ${reasons.join(' ')} No check failed on the linked ${noun} ([view checks](${checksUrl})).${others} No verdict yet: re-run the cancelled ${plural(held.length, 'run')} on GitHub to finish CI.`;
 }
 
 function plural(n: number, word: string): string {

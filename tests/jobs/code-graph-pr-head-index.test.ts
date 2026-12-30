@@ -263,7 +263,8 @@ describe('an open same-repository pull request hands off its live head', () => {
 
     expect(run.error).toBeUndefined();
     expect(listing).toHaveBeenCalledTimes(2);
-    expect(handoffWorld.pullRequestReads).toEqual([7]);
+    // Once for the head, once more just before the handoff (MOTIR-13712).
+    expect(handoffWorld.pullRequestReads).toEqual([7, 7]);
     expect(handoffWorld.tarballRefs).toEqual([HANDOFF_HEAD]);
     expect(handoffWorld.handoffs).toHaveLength(1);
     expect(handoffWorld.handoffs[0]).toMatchObject({
@@ -274,6 +275,13 @@ describe('an open same-repository pull request hands off its live head', () => {
       commitSha: HANDOFF_HEAD,
       previousCommitSha: HANDOFF_OLDER,
       changedPaths: ['branch.ts', 'F.ts'],
+      // The code graph indexes a branch only for its open pull request (MOTIR-13712).
+      pullRequest: {
+        number: 7,
+        state: 'open',
+        draft: false,
+        reportedAt: '2026-11-22T10:30:00Z',
+      },
     });
     expect(handoffWorld.handoffs[0]!['sourceUrl']).toEqual(sourceDoorFor(HANDOFF_HEAD));
     expect(run.result).toEqual({
@@ -293,14 +301,19 @@ describe('an open same-repository pull request hands off its live head', () => {
       expect.arrayContaining([
         'resolve-target-v1',
         'pr-gates-v2',
-        'pr-head-v2',
+        'pr-head-v3',
         'pr-head-diff-v2',
-        'pr-handoff-v1',
+        'pr-handoff-v3',
       ]),
     );
     const handoffMemo: unknown =
-      await run.ctx.step.run.mock.results[stepIds.indexOf('pr-handoff-v1')]!.value;
-    expect(Object.keys(handoffMemo as object).sort()).toEqual(['commitSha', 'handedAt', 'jobId']);
+      await run.ctx.step.run.mock.results[stepIds.indexOf('pr-handoff-v3')]!.value;
+    expect(Object.keys(handoffMemo as object).sort()).toEqual([
+      'commitSha',
+      'handed',
+      'handedAt',
+      'jobId',
+    ]);
     await expectNoSourceUrl(run);
   });
 
@@ -369,6 +382,7 @@ describe('a refresh of the branch (MOTIR-13710: never a first index), still isDe
     expect(handoffWorld.handoffs[0]).toMatchObject({
       kind: 'refresh',
       isDefaultBranch: false,
+      pullRequest: { number: 7, state: 'open' },
       ref: 'feature-x',
       commitSha: HANDOFF_HEAD,
     });
@@ -444,6 +458,70 @@ describe('hands off nothing', () => {
     const { run } = await runPrHead('prh-live-bad');
     expect(run.error?.message).toContain('no readable head ref or sha');
     nothingHanded();
+  });
+
+  it.each([null, 'yesterday'])(
+    'a live read with the update time %s throws for the retry, handing nothing',
+    async (updatedAt) => {
+      handoffWorld.pullRequest = livePullRequest({ updatedAt });
+      const { run } = await runPrHead(`prh-live-time-${String(updatedAt)}`);
+      expect(String((run.error as Error | undefined)?.message)).toContain(
+        'no readable update time',
+      );
+      nothingHanded();
+    },
+  );
+
+  /** The world after the head was read and before the handoff: the comparison sits between. */
+  function changedDuringComparison(after: typeof handoffWorld.pullRequest) {
+    vi.spyOn(githubProvider, 'listChangedFiles').mockImplementation(async () => {
+      handoffWorld.pullRequest = after;
+      return ok([]);
+    });
+  }
+
+  it.each([
+    ['closed', 'not_open', () => livePullRequest({ state: 'closed' })],
+    ['a draft', 'draft', () => livePullRequest({ draft: true })],
+    ['gone', 'gone', () => ({ status: 404 })],
+    ['at another commit', 'head_moved', () => livePullRequest({ headSha: 'abcd'.padEnd(40, '9') })],
+    ['on another branch', 'head_moved', () => livePullRequest({ headRef: 'feature-y' })],
+  ] as const)(
+    'a pull request that is %s by the time of the handoff ends the run, handing nothing',
+    async (name, reason, after) => {
+      changedDuringComparison(after());
+      const { run, before } = await runPrHead(`prh-late-${name.replaceAll(' ', '-')}`);
+      expect(run.error).toBeUndefined();
+      expect(run.result).toEqual({ handed: false, reason });
+      expect(handoffWorld.pullRequestReads).toEqual([7, 7]);
+      expect(await rowState()).toEqual(before);
+      nothingHanded();
+    },
+  );
+
+  it('the handoff carries the time of the read just before it', async () => {
+    changedDuringComparison(livePullRequest({ updatedAt: '2026-11-22T11:45:00Z' }));
+    const { run } = await runPrHead('prh-late-time');
+    expect(run.error).toBeUndefined();
+    expect(handoffWorld.handoffs[0]).toMatchObject({
+      commitSha: HANDOFF_HEAD,
+      pullRequest: { number: 7, state: 'open', draft: false, reportedAt: '2026-11-22T11:45:00Z' },
+    });
+  });
+
+  it('a branch the code graph refuses for want of an open pull request ends the run, not a retry', async () => {
+    listings({
+      [`${HANDOFF_OLDER}...${HANDOFF_HEAD}`]: ok([]),
+      [`${HANDOFF_HEAD}...${HANDOFF_OLDER}`]: ok([]),
+    });
+    handoffWorld.handoff = 'no_open_pull_request';
+    const { run, before } = await runPrHead('prh-no-open-pr');
+    expect(run.error).toBeUndefined();
+    expect(run.result).toEqual({ handed: false, reason: 'no_open_pull_request' });
+    expect(handoffWorld.handoffs).toHaveLength(1);
+    expect(handoffWorld.jobIds).toEqual([]);
+    expect(await rowState()).toEqual(before);
+    await expectNoSourceUrl(run);
   });
 
   it('an allowance stop ends with its reason and leaves the row as it was', async () => {
@@ -525,9 +603,49 @@ describe('the deferring arms re-ask inside their steps', () => {
     handoffWorld.handoff = 'accepted';
     expect(await pass()).toMatchObject({ handed: true, kind: 'push' });
     expect(listing).toHaveBeenCalledTimes(2);
-    expect(handoffWorld.pullRequestReads).toEqual([7]);
+    // Once for the head, and once on each pass just before its handoff (MOTIR-13712).
+    expect(handoffWorld.pullRequestReads).toEqual([7, 7, 7]);
     expect(handoffWorld.handoffs).toHaveLength(2);
     expect(handoffWorld.jobIds).toHaveLength(1);
+  });
+
+  // The memo holds the head of the FIRST pass; the branch can move before a later one.
+  const MOVED = 'abcd'.padEnd(40, '9');
+  const anyListing = () =>
+    vi.spyOn(githubProvider, 'listChangedFiles').mockImplementation(async () => ok([]));
+
+  it('a run deferred at its handoff never sends the older commit after a newer one (MOTIR-13766)', async () => {
+    anyListing();
+    const seeded = await seed('prh-429-moved');
+    handoffWorld.handoff = 'rate_limited';
+    const older = manualCtx(prHeadEvent(seeded));
+    expect(await older()).toBe('deferred');
+
+    // The branch is pushed; the newer push's own run hands its head off first.
+    handoffWorld.handoff = 'accepted';
+    handoffWorld.pullRequest = livePullRequest({ headSha: MOVED });
+    const newer = manualCtx(prHeadEvent(seeded));
+    expect(await newer()).toMatchObject({ handed: true, commitSha: MOVED });
+
+    const before = await rowState();
+    const doorsMinted = handoffWorld.tarballRefs.length;
+    expect(await older()).toEqual({ handed: false, reason: 'head_moved' });
+    // The refused first try, then the newer run's: nothing after it.
+    expect(handoffWorld.handoffs.map((h) => h['commitSha'])).toEqual([HANDOFF_HEAD, MOVED]);
+    expect(handoffWorld.tarballRefs).toHaveLength(doorsMinted);
+    expect(await rowState()).toEqual(before);
+  });
+
+  it('a run whose handoff failed does not send the older commit on its retry (MOTIR-13766)', async () => {
+    anyListing();
+    const seeded = await seed('prh-retry-moved');
+    handoffWorld.handoff = 'refused';
+    const pass = manualCtx(prHeadEvent(seeded));
+    await expect(pass()).rejects.toThrow();
+    handoffWorld.handoff = 'accepted';
+    handoffWorld.pullRequest = livePullRequest({ headSha: MOVED });
+    expect(await pass()).toEqual({ handed: false, reason: 'head_moved' });
+    expect(handoffWorld.jobIds).toEqual([]);
   });
 
   it('an unknown AI plan defers and is asked again on the next pass', async () => {

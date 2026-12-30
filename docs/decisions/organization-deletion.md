@@ -75,6 +75,11 @@ Two of the answers are not free choices, because we have already published them:
   `provider: 'gitlab'`). **So erasing the workspaces takes the Git rows and the
   per-workspace meters with it, before anything later in the sweep can read them.**
   `CiPeriodCharge` is the only org-keyed-only billing row.
+  **Since Bug MOTIR-13760 the GitHub rows no longer go with just any workspace:**
+  `deleteWorkspaceCascade` first hands them to a workspace of the organization
+  that remains (`workspaceGitHandoverService`), so they go with the **last** one.
+  GitLab connections still cascade (MOTIR-13764). The order in §6 is unchanged, because an
+  erasure removes every workspace.
 - **motir-ai.** `AiOrganization` cascades `CreditLedger`, `CreditTransaction`,
   `StripeCustomer` and `StripeSubscription`. A `CreditTransaction` survives the
   loss of its run or turn (`onDelete: SetNull`, _"losing the run must never
@@ -180,14 +185,27 @@ first wins, and the loser is refused cleanly, never half-applied.
   membership. So the Owner's account is guaranteed to outlive the window they
   alone can cancel.
 
-### 6. The erasure — a resumable sweep, Git FIRST
+### 6. The erasure — a resumable sweep, hosting, then Git, before the workspaces
 
 At the due date a **system-scoped sweep** erases the organization. It records
 its progress on the request row after each step, so an interrupted run resumes
 at the step it had not finished. The order is fixed, and **it departs from the
 brief, which put the workspaces first**:
 
-1. **Git.** This must come before the workspaces, because `github_repo` and
+1. **Hosting** (MOTIR-13739). Every production app, preview app and their
+   databases, in every workspace, are removed at their provider, on Fly,
+   serverless and AWS alike. This must come before Git, because deleting a
+   hosted repository takes the rows that name its previews, and withdrawing a
+   preview's push credential needs the repository to still exist.
+   - Each app's last usage is settled and charged, as when a repository is
+     removed.
+   - An application already handed over to its owner runs in the owner's own AWS
+     account and is left alone. While an account is part-way through a handover
+     the step fails and is retried, so a deletion never cuts across it.
+   - A provider that fails leaves the records in place and `lastError` on the
+     request; the next run finishes what is left.
+   - Closing the organization's own AWS account is not part of this step.
+2. **Git.** This must come before the workspaces, because `github_repo` and
    `github_installation` (GitLab connections included) cascade on
    `workspace_id`, and erasing the workspaces first would destroy the list this
    step walks.
@@ -199,10 +217,17 @@ brief, which put the workspaces first**:
      App installation is uninstalled where the API allows, and each GitLab
      connection is disconnected, which removes Motir's webhooks from the
      customer's projects.
-2. **Every workspace, through `deleteWorkspaceCascade`**, the one delete, via
+3. **Every workspace, through `deleteWorkspaceCascade`**, the one delete, via
    a third system entry beside the two it has. Its two survivals come with it:
-   the code-graph offboarding row, and the public-hostname reservation.
-3. **motir-ai offboards the tenant.**
+   the code-graph offboarding row, and the public-hostname reservation. The
+   delete tears down the workspace's hosting itself and refuses while anything
+   of Motir's still runs at a provider, so step 1 is never the only thing
+   between a workspace and an orphaned app. It deletes the workspace's
+   Motir-hosted repositories by step 2's rules too (MOTIR-13741), which is what
+   covers a workspace removed on its own or with its only member's account. There
+   a repository another workspace's project still uses is kept, and its record
+   passes to that workspace.
+4. **motir-ai offboards the tenant.**
    - It cancels every subscription now.
    - It removes the code graphs (`offboardOrganization`).
    - It erases projects, jobs, lessons and embeddings.
@@ -211,7 +236,7 @@ brief, which put the workspaces first**:
      `StripeSubscription`.
    - **The Stripe customer is not deleted**: its invoices are the fiscal
      record.
-4. **motir-gateway forgets the organization** (MOTIR-13062), after motir-ai so
+5. **motir-gateway forgets the organization** (MOTIR-13062), after motir-ai so
    the gateway's last usage events have reached it.
    - Its keys, of every lane, are deleted.
    - Its per-call log rows lose the org id, key id and key name. The rows stay,
@@ -222,7 +247,7 @@ brief, which put the workspaces first**:
    - The call is idempotent and has its own secret, `MOTIR_ORG_ERASURE_SECRET`.
      A deployment with no `MOTIR_GATEWAY_URL` skips the step; one with a URL and
      no secret fails it, visibly, rather than erasing an org the gateway still names.
-5. **The organization row becomes a tombstone.**
+6. **The organization row becomes a tombstone.**
    - Its name becomes a fixed erased label.
    - Its slug becomes a random value.
    - Its memberships are removed.
@@ -236,7 +261,7 @@ GitHub). GitHub reserves an org name because the name IS an address
 (`github.com/<org>`). Motir's org slug is not: `organization-url.md` Decision 3
 makes it internal substrate that nothing routes on. There is nothing to
 impersonate. The addresses a person _can_ follow are workspace hostnames, and
-those are reserved already, for ever, by step 2.
+those are reserved already, for ever, by step 3.
 
 ### 7. What survives — the billing record, for seven years
 
@@ -251,9 +276,9 @@ The tombstone keeps exactly:
 
 **The meters are NOT kept.** `CiPeriodUsage`, `CiWorkflowRunUsage` and the
 three `CiContainer*` tables are the inputs a charge is computed from, or our own
-cost, and they cascade with their workspace in step 2. motir-ai's `UsageMonthly`
+cost, and they cascade with their workspace in step 3. motir-ai's `UsageMonthly`
 is the same kind of row (a per-project token rollup) and cascades with its
-`AiProject` in step 3. They go, as they already do when account erasure deletes a sole-member
+`AiProject` in step 4. They go, as they already do when account erasure deletes a sole-member
 workspace. The charge they produced survives on `CiPeriodCharge` and in the
 credit ledger, and the customer's invoices live in Stripe.
 

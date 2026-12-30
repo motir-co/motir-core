@@ -74,14 +74,6 @@ function summarize(dto: ReviewDismissalResultDto): string {
   ].join('\n');
 }
 
-/** The stale refusal, naming the card's current version so the agent retries in one hop. */
-function staleMessage(err: ReviewDismissalStaleError): string {
-  return err.currentVersion === null
-    ? `${err.message} The card delivers no pull request now, so there is nothing to dismiss.`
-    : `${err.message} The card’s current version is ${err.currentVersion} — dismiss at that ` +
-        'version once you have read its send-back, or omit `subjectVersion`.';
-}
-
 export async function runDismissReview(args: Args, ctx: ServiceContext): Promise<CallToolResult> {
   try {
     const item = await resolveWorkItemByKey(args.key, ctx);
@@ -100,11 +92,12 @@ export async function runDismissReview(args: Args, ctx: ServiceContext): Promise
       derived(reviewDismissalPayload, presentReviewDismissalResult(dto)),
     );
   } catch (err) {
-    if (err instanceof ReviewDismissalStaleError) return toolError(err.code, staleMessage(err));
-    // The door's own refusals — each a code and a message the agent acts on in one hop.
+    // The door's own refusals — each a code and a message the agent acts on in one hop (the
+    // stale message names the card's current version).
     if (
       err instanceof ReviewDismissalForbiddenError ||
       err instanceof ReviewDismissalReasonRequiredError ||
+      err instanceof ReviewDismissalStaleError ||
       err instanceof ReviewSendBackNotStandingError ||
       err instanceof ReviewSendBackAlreadyDismissedError
     ) {
@@ -131,8 +124,8 @@ export function registerDismissReview(server: McpServer, resolveContext: McpCont
         'This is the way past a send-back you disagree with — `submit_review_verdict` refuses ' +
         'a second verdict at the same version. REFUSALS, each writing nothing: ' +
         '`REVIEW_DISMISSAL_FORBIDDEN` (you are not the routed person), `REASON_REQUIRED`, ' +
-        '`REVIEW_DISMISSAL_STALE` (a push moved the version — the message names the current ' +
-        'one), `NO_STANDING_REVIEW_SENDBACK` (no send-back stands at the current version), ' +
+        '`REVIEW_DISMISSAL_STALE` (not the card’s current version, which the refusal ' +
+        'names), `NO_STANDING_REVIEW_SENDBACK` (no send-back stands at the current version), ' +
         '`REVIEW_SENDBACK_ALREADY_DISMISSED`.',
       inputSchema,
     },

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { parse } from 'yaml';
 
 // Guard for MOTIR-3148. The expensive lanes in `ci.yml` used to decide whether
 // to run from the BRANCH NAME — a `startsWith` test against the `seed/` /
@@ -243,11 +244,12 @@ describe('the changed-paths gate (MOTIR-3148)', () => {
       expect(changesCode).toMatch(
         /^\s*MERGE_HEAD_SHA: \$\{\{ github\.event\.merge_group\.head_sha \}\}$/m,
       );
-      const runBodies = changesCode
-        .split(/^\s*run: \|$/m)
-        .slice(1)
-        .join('\n');
-      expect(runBodies).not.toMatch(/\$\{\{/);
+      const job = (parse(ci) as { jobs: Record<string, { steps: Array<{ run?: string }> }> }).jobs[
+        'changes'
+      ];
+      const runBodies = job!.steps.flatMap(({ run }) => run ?? []);
+      expect(runBodies.length).toBeGreaterThan(0);
+      expect(runBodies.join('\n')).not.toMatch(/\$\{\{/);
     });
   });
 

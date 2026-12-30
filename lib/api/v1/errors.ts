@@ -249,8 +249,8 @@ export const DOMAIN_ERROR_STATUS: Readonly<Record<string, V1ErrorStatus>> = Obje
   // ── MOTIR-10334, DISMISS THE REVIEW (`approval-gates.md` §12.15) ──
   // 403 — the caller holds `work_item:edit` but is not the routed person (§12.3).
   REVIEW_DISMISSAL_FORBIDDEN: 403,
-  // 409 — nothing to dismiss at the current version, already dismissed, or a push moved
-  // the version so the send-back has ended. Nothing written.
+  // 409 — nothing to dismiss at the current version, already dismissed, or a version
+  // that is not the card's current one. Nothing written.
   NO_STANDING_REVIEW_SENDBACK: 409,
   REVIEW_SENDBACK_ALREADY_DISMISSED: 409,
   REVIEW_DISMISSAL_STALE: 409,

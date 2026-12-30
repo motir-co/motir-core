@@ -21,6 +21,8 @@ export const LIVE_READING_METHODS = [
   'approvalGateRepository.watermarkAwaitingRoutedTo',
   'approvalGateRepository.findAwaitingRoutedReviewCarryingWorkItemIds',
   'reviewStateRepository.watermarkReviewsOfCards',
+  'approvalGateRepository.watermarkAwaitingReviewsToRunRoutedTo',
+  'approvalGateRepository.watermarkRunningReviewsRoutedTo',
   'planChangeSessionRepository.watermarkFailedOpenForOwner',
   'planChangeSessionRepository.watermarkEndedWithWaitingPlanForOwner',
   'planChangeSessionRepository.listAwaitingPersonIdsInProjects',

@@ -1,11 +1,12 @@
 'use client';
 
-import type { MouseEvent, ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { Bot, ScanSearch, Sparkles } from 'lucide-react';
+import { Bot, Loader2, ScanSearch, Sparkles } from 'lucide-react';
 import { Pill } from '@/components/ui/Pill';
 import { ReviewCommand } from '@/components/approvals/ReviewCommand';
+import { relativeLabel as startedLabel } from '@/components/github/RepairFixPart';
 import {
   ReviewHostedRefusalNotice,
   ReviewHostedRow,
@@ -18,7 +19,9 @@ import { useRelativeLabel } from './useRelativeLabel';
 import { useOpenApproval } from './useOpenApproval';
 import { useReaderRoutes } from '@/lib/visitor/useReaderRoutes';
 import { usePeekRowClick } from '@/app/(authed)/items/_components/IssueQuickView';
-import type { ReviewToRunRowDTO } from '@/lib/dto/reviewState';
+import { formatRunInstant } from '@/lib/runs/runClock';
+import { runsHref } from '@/lib/runs/runsAddress';
+import type { ReviewRunFactsDTO, ReviewToRunRowDTO } from '@/lib/dto/reviewState';
 
 // A REVIEW TO RUN on Waiting on you (Story MOTIR-10327 · MOTIR-10342; source-free words since
 // Story MOTIR-11941 · MOTIR-11947) — a card whose review waits for someone to START it, listed
@@ -32,6 +35,12 @@ import type { ReviewToRunRowDTO } from '@/lib/dto/reviewState';
 //            *Review with Motir agent* (the review doors' own, § 33.4) for a reader who may run
 //            the card hosted, then the `motir review {key}` chip, which keeps the right edge;
 //            the credits note under door 1, and its refusals in the full-width slot below.
+//
+// WHILE THE REVIEW RUNS THE ROW STAYS (MOTIR-13763; `design/workbench/design-notes.md` § 47,
+// `approvals-row--reviewing.mock.html`): the disc turns sky, the tag reads *Reviewing*, and
+// line 2 says WHERE it runs, when it started and links the run, in the place of everything
+// that could start a second one. A review that ends with no verdict gives the row back as it
+// was; one that passes or sends the work back takes it off the tab.
 //
 // ⚠️ PRESSING THE ROW OPENS THE `agent_review` APPROVAL OVERLAY IN PLACE (Bug MOTIR-11983;
 // `design/github/design-notes.md` § 34), as every other Waiting on you row opens its own —
@@ -55,16 +64,20 @@ export function ReviewToRunRow({
 }: {
   row: ReviewToRunRowDTO;
   gridTemplate: string;
-  /** Re-read the list: a review started (the row leaves the tab) or the page went stale. */
+  /** Re-read the list: a review started (the row reads *Reviewing*) or the page went stale. */
   onChanged?: () => void;
 }) {
   const t = useTranslations('approvalGate.reviewPath.toRun');
+  const tReview = useTranslations('approvalGate.agentReview');
   const locale = useLocale();
   const routes = useReaderRoutes();
   const relativeLabel = useRelativeLabel();
   // The title in the reader's language where the project auto-translates, as `ApprovalRow`'s.
   const shownTitle = useSurfaceTitleText(row.workItemId, row.title);
-  const sentenceText = t.markup('sentence', { name: shownTitle, title: (chunks) => chunks });
+  const sentenceText = t.markup(row.reviewing ? 'reviewingSentence' : 'sentence', {
+    name: shownTitle,
+    title: (chunks) => chunks,
+  });
   const openApproval = useOpenApproval();
   const peekRowClick = usePeekRowClick();
   function onRowClick(e: MouseEvent<HTMLAnchorElement>) {
@@ -96,7 +109,9 @@ export function ReviewToRunRow({
             className="absolute inset-0 z-0 focus:outline-none"
           />
           <span
-            className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-(--el-tint-yellow) text-(--el-text-strong)"
+            className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-(--el-text-strong) ${
+              row.reviewing ? 'bg-(--el-tint-sky)' : 'bg-(--el-tint-yellow)'
+            }`}
             aria-hidden
           >
             <Bot className="h-3 w-3" />
@@ -131,15 +146,88 @@ export function ReviewToRunRow({
             </span>
           </div>
           <div role="cell" className="flex min-w-0 items-center md:justify-end">
-            <Pill tone="awaiting" className="whitespace-nowrap">
-              {t('tag')}
-            </Pill>
+            {row.reviewing ? (
+              <Pill severity="info" className="shrink-0 whitespace-nowrap">
+                <Loader2
+                  className="h-3 w-3 shrink-0 animate-spin motion-reduce:animate-none"
+                  aria-hidden
+                />
+                {tReview('state.reviewing')}
+              </Pill>
+            ) : (
+              <Pill tone="awaiting" className="whitespace-nowrap">
+                {t('tag')}
+              </Pill>
+            )}
           </div>
         </div>
       </div>
-      <ReviewToRunLine row={row} onChanged={onChanged} />
+      {row.reviewing ? (
+        <ReviewingLine identifier={row.identifier} run={row.reviewing} />
+      ) : (
+        <ReviewToRunLine row={row} onChanged={onChanged} />
+      )}
     </div>
   );
+}
+
+/** LINE 2 WHILE THE REVIEW RUNS (§ 47) — where it runs, since when, and the run itself. */
+function ReviewingLine({ identifier, run }: { identifier: string; run: ReviewRunFactsDTO }) {
+  const t = useTranslations('approvalGate.reviewPath.toRun');
+  const locale = useLocale();
+  const routes = useReaderRoutes();
+  // One reading per mount, so a re-render never moves the age.
+  const [now] = useState(() => Date.now());
+  const b = (chunks: ReactNode) => <b className="font-semibold">{chunks}</b>;
+  return (
+    <div
+      role="cell"
+      data-testid={`review-to-run-line-${identifier}`}
+      data-reviewing=""
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pl-6 text-xs"
+    >
+      <p className="m-0 flex min-w-0 items-center gap-1.5 text-(--el-text)">
+        <ScanSearch className="h-3.5 w-3.5 shrink-0 text-(--el-icon-muted)" aria-hidden />
+        <span className="min-w-0 truncate">
+          {run.origin === 'hosted'
+            ? t.rich('reviewingHosted', { b })
+            : run.agentName
+              ? t.rich('reviewingOwn', { b, agent: run.agentName })
+              : t.rich('reviewingOwnNoAgent', { b })}
+        </span>
+      </p>
+      {/* Above the stretched link: the run is its own press target. */}
+      <p className="relative z-10 m-0 ml-auto text-(--el-text-secondary)">
+        {t.rich('reviewingMeta', {
+          when: () => (
+            <time dateTime={run.startedAt} title={formatRunInstant(run.startedAt, locale)}>
+              {startedAgo(run.startedAt, locale, now)}
+            </time>
+          ),
+          run: (chunks) => (
+            <Link
+              href={routes.view(runsHref({ run: run.dispatchRunId }))}
+              aria-label={t('reviewingRunName', { key: identifier })}
+              className="font-semibold text-(--el-link) underline hover:text-(--el-link-pressed)"
+            >
+              {chunks}
+            </Link>
+          ),
+        })}
+      </p>
+    </div>
+  );
+}
+
+/** Minutes, then hours, then days; *now* under a minute (§ 47). */
+function startedAgo(startedAt: string, locale: string, now: number): string {
+  if (now - new Date(startedAt).getTime() < 60_000) {
+    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' }).format(
+      0,
+      'second',
+    );
+  }
+  return startedLabel(startedAt, locale, now);
 }
 
 /** LINE 2 (§ 45.2) — why it waits, and what starts the review. */

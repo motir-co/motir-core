@@ -49,6 +49,7 @@ env:
   # instead of hanging until the job's timeout (MOTIR-13692; `ci.yml` says why).
   GIT_HTTP_LOW_SPEED_LIMIT: '1000' # bytes per second
   GIT_HTTP_LOW_SPEED_TIME: '60' # seconds under the limit before git aborts
+  GIT_FETCH_TIMEOUT_SECONDS: '180' # wall-clock limit on one fetch, whatever stalls
   # The SAME repository `sandbox-images.yml` publishes to, and lowercase for the
   # same reason: OCI repository names are lowercase-only, so
   # `ghcr.io/Motir-Co/...` is not a reference docker will resolve at all. Two
@@ -69,6 +70,39 @@ jobs:
     # Observed 0.2–0.3 min across five runs → 10 (~37x, the short-job floor).
     timeout-minutes: 10
     steps:
+      # Must run before the first checkout of every job (MOTIR-13719; `ci.yml` says why).
+      - &bound-git-fetch
+        name: Bound every git fetch by wall-clock time
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/bounded-git"
+          mkdir -p "$bin"
+          {
+            printf '#!/usr/bin/env bash\nreal_git=%q\nlimit=%q\n' "$(command -v git)" "$GIT_FETCH_TIMEOUT_SECONDS"
+            cat <<'WRAPPER'
+          subcommand() {
+            while [ $# -gt 0 ]; do
+              case "$1" in
+                -c | -C) shift; [ $# -eq 0 ] || shift ;;
+                -*) shift ;;
+                *) printf '%s' "$1"; return ;;
+              esac
+            done
+          }
+          case "$(subcommand "$@")" in
+            fetch | ls-remote) ;;
+            *) exec "$real_git" "$@" ;;
+          esac
+          status=0
+          timeout --kill-after=10 "$limit" "$real_git" "$@" || status=$?
+          if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+            echo "::warning::git gave up on a fetch that had not finished after ${limit}s" >&2
+          fi
+          exit "$status"
+          WRAPPER
+          } > "$bin/git"
+          chmod +x "$bin/git"
+          echo "$bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@v6
       # Also on a dispatch ON A TAG — the console's Publish latest re-publish of a
       # release (MOTIR-10886) runs on the `cli-v*` ref itself.
@@ -201,6 +235,7 @@ jobs:
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - *bound-git-fetch
       - uses: actions/checkout@v6
         with:
           # Persisted for the branch push below.

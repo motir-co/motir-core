@@ -6988,8 +6988,10 @@
       "errorDescription": "Er ging iets mis bij het ophalen van de werkruimtes van deze organisatie. Probeer het opnieuw.",
       "removeTitle": "{workspace} verwijderen?",
       "removeDesc": "Hiermee worden de werkruimte en alles erin definitief verwijderd: {projects, plural, one {# project} other {# projecten}} met hun werkitems, Sprints en borden. {members, plural, one {# lid verliest} other {# leden verliezen}} de toegang ertoe; ze blijven in {org}.",
-      "removeCodeIndex": "De code-index die Motir uit de repository's van deze werkruimte heeft opgebouwd, wordt direct verwijderd — voor het verwijderen van een werkruimte is er geen herstelperiode.",
+      "removeCodeIndex": "De GitHub-repository's die met {org} zijn verbonden en de code-index die Motir ervan heeft opgebouwd, blijven bij de organisatie voor de andere werkruimten.",
+      "removeCodeIndexLastWorkspace": "De GitHub-verbinding van {org} wordt samen met deze werkruimte verwijderd. De repository's van de organisatie zijn dan niet meer met Motir verbonden.",
       "removeLastWorkspace": "Dit is de enige werkruimte van {org}. Na het verwijderen heeft de organisatie geen werkruimte meer tot iemand er een aanmaakt.",
+      "removeHostedRepos": "<b>{count, plural, one {# repository die Motir host} other {# repository's die Motir host}}</b> {count, plural, one {wordt} other {worden}} verwijderd. Neem er eerst een over om de code te behouden.",
       "removeConfirmLabel": "Typ {workspace} om te bevestigen",
       "removeConfirmButton": "Werkruimte verwijderen",
       "removed": "{workspace} verwijderd",
@@ -17677,7 +17679,7 @@
       },
       "stale": {
         "subject": "Er is een nieuwere versie gepubliceerd terwijl je aan het lezen was.",
-        "pullRequests": "Er zijn nieuwe commits in de pull requests gekomen terwijl je aan het lezen was.",
+        "pullRequests": "De pull requests zijn gewijzigd terwijl je aan het lezen was.",
         "criteria": "De acceptatiecriteria zijn bewerkt terwijl je aan het lezen was.",
         "several": "Er is van alles veranderd terwijl je aan het lezen was: {things}.",
         "next": "Je beslissing is niet vastgelegd. Bekijk de huidige versie en beslis dan opnieuw.",
@@ -18671,7 +18673,13 @@
         "tag": "Review uit te voeren",
         "reason": "<b>Wacht op een review.</b> Je goedkeuring wordt gevraagd zodra hij slaagt.",
         "creditsNote": "Review met Motir-agent wordt betaald uit de AI-tegoeden van je organisatie. motir review draait in je eigen agent.",
-        "open": "{key} openen: {sentence}"
+        "open": "{key} openen: {sentence}",
+        "reviewingHosted": "<b>Review in Motir-agent.</b> Je goedkeuring wordt gevraagd zodra hij slaagt.",
+        "reviewingOwn": "<b>Review in {agent}.</b> Je goedkeuring wordt gevraagd zodra hij slaagt.",
+        "reviewingOwnNoAgent": "<b>Review in een agent.</b> Je goedkeuring wordt gevraagd zodra hij slaagt.",
+        "reviewingMeta": "Gestart <when></when> · <run>De run bekijken</run>",
+        "reviewingRunName": "De reviewrun van {key} bekijken",
+        "reviewingSentence": "Een review van <title>{name}</title> is bezig"
       },
       "dismiss": {
         "button": "Review afwijzen",
@@ -18684,7 +18692,7 @@
         "cancel": "Annuleren",
         "submitting": "Bezig met afwijzen…",
         "error": "De review kon niet worden afgewezen. Er is niets gewijzigd. Probeer het opnieuw.",
-        "stale": "Er zijn nieuwe commits binnengekomen sinds je deze review las, dus er is niets afgewezen. Toon de huidige versie en lees hem opnieuw.",
+        "stale": "De pull requests van het werkitem zijn gewijzigd sinds je deze review las, dus er is niets afgewezen. Toon de huidige versie en lees hem opnieuw.",
         "already": "Deze review is al afgewezen. Toon de huidige versie om hem te zien.",
         "notStanding": "Deze review geldt niet meer, dus er valt niets af te wijzen. Toon de huidige versie.",
         "reread": "Huidige versie tonen",
@@ -20262,6 +20270,44 @@
       },
       "listLabel": "Wijzigingsgeschiedenis",
       "credits": "{count} credits"
+    },
+    "activity": {
+      "label": "Bouwactiviteit",
+      "now": "Nu",
+      "stage": {
+        "reading_idea": "Je idee wordt gelezen.",
+        "designing_domain": "Er wordt bepaald wat je app nodig heeft: onderdelen, schermen en acties.",
+        "writing_schema": "De structuur die je gegevens opslaat, wordt geschreven.",
+        "writing_screens": "De schermen die je gaat gebruiken, worden geschreven.",
+        "finishing": "Je app wordt afgerond en opgeslagen.",
+        "change_entities_schema": "De structuur die je gegevens opslaat, wordt bijgewerkt.",
+        "change_screens": "De schermen die je gaat gebruiken, worden bijgewerkt.",
+        "change_domain_logic": "Wat je app doet, wordt bijgewerkt: de acties en de AI-ondersteunde acties."
+      }
+    },
+    "stop": {
+      "label": "Bouwen stoppen",
+      "confirmTitle": "Dit bouwproces stoppen?",
+      "confirmBody": "Het bouwen stopt aan het einde van de huidige fase. De fasen die al klaar zijn en wat ze hebben gekost, blijven bewaard.",
+      "confirmAction": "Bouwen stoppen",
+      "cancel": "Annuleren",
+      "actionFailed": "Het stoppen is niet gelukt. Het bouwen gaat nog door.",
+      "retry": "Opnieuw proberen",
+      "stoppedHeading": "Dit bouwproces is gestopt",
+      "stoppedFinished": "Afgeronde fasen: {stages}.",
+      "stoppedFinishedNone": "Er was nog geen fase afgerond.",
+      "stoppedCost": "Tot nu toe gebruikt: {credits} tegoed.",
+      "stoppedCostUnknown": "Tot nu toe gebruikt: niet vastgelegd.",
+      "stoppedBy": "Gestopt door {name}."
+    },
+    "checkIn": {
+      "title": "Het bouwen zit op 80% van het budget",
+      "body": "Het bouwen pauzeert aan het einde van de huidige fase en gebruikt niets terwijl het wacht. ‘Doorgaan met bouwen’ gaat verder waar het is gepauzeerd; ‘Afronden’ slaat de resterende fasen over en maakt af wat er al is.",
+      "keepBuilding": "Doorgaan met bouwen",
+      "finishUp": "Afronden",
+      "pausedStatus": "Gepauzeerd, wacht op je antwoord.",
+      "actionFailed": "Je antwoord is niet verstuurd. Het bouwen is nog gepauzeerd.",
+      "retry": "Opnieuw proberen"
     }
   },
   "expiredApp": {

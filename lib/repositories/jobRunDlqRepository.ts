@@ -5,6 +5,33 @@ import { Prisma, type JobRunDlq } from '@/generated/prisma/client';
 // the dead-letter transaction (write the DLQ row + flip the job_run together);
 // replayDLQ (lib/jobs/dlq.ts) owns the replay transaction. The DTO mapping lives
 // in lib/mappers/jobMappers.ts.
+
+/** The last row of a batch read newest failure first. */
+export interface DlqCursor {
+  lastFailedAt: Date;
+  id: string;
+}
+
+/** One function's unreplayed rows that sort after the cursor (`lastFailedAt` desc, `id` desc). */
+function unreplayedOfFunctionAfter(opts: {
+  functionId: string;
+  after?: DlqCursor;
+}): Prisma.JobRunDlqWhereInput {
+  const { functionId, after } = opts;
+  return {
+    functionId,
+    replayedAt: null,
+    ...(after
+      ? {
+          OR: [
+            { lastFailedAt: { lt: after.lastFailedAt } },
+            { lastFailedAt: after.lastFailedAt, id: { lt: after.id } },
+          ],
+        }
+      : {}),
+  };
+}
+
 export const jobRunDlqRepository = {
   /** Read one DLQ entry by id. Used inside the replay transaction. */
   async findById(id: string, tx: Prisma.TransactionClient): Promise<JobRunDlq | null> {
@@ -94,27 +121,52 @@ export const jobRunDlqRepository = {
    * `withSystemContext` tx, for the reason `countActiveSince` gives.
    */
   async listUnreplayedIdsForFunction(
-    opts: { functionId: string; take: number; after?: { lastFailedAt: Date; id: string } },
+    opts: { functionId: string; take: number; after?: DlqCursor },
     tx: Prisma.TransactionClient,
   ): Promise<{ id: string; lastFailedAt: Date }[]> {
-    const after = opts.after;
     return tx.jobRunDlq.findMany({
-      where: {
-        functionId: opts.functionId,
-        replayedAt: null,
-        ...(after
-          ? {
-              OR: [
-                { lastFailedAt: { lt: after.lastFailedAt } },
-                { lastFailedAt: after.lastFailedAt, id: { lt: after.id } },
-              ],
-            }
-          : {}),
-      },
+      where: unreplayedOfFunctionAfter(opts),
       orderBy: [{ lastFailedAt: 'desc' }, { id: 'desc' }],
       take: opts.take,
       select: { id: true, lastFailedAt: true },
     });
+  },
+
+  /**
+   * One batch of a function's unreplayed dead letters, WHOLE rows, for the disposal
+   * export (MOTIR-13759): the same order, cursor and system-context requirement as
+   * {@link listUnreplayedIdsForFunction}. A row that arrives while the batches are
+   * read is newer than the cursor, so no later batch returns it.
+   */
+  async listUnreplayedForFunction(
+    opts: { functionId: string; take: number; after?: DlqCursor },
+    tx: Prisma.TransactionClient,
+  ): Promise<JobRunDlq[]> {
+    return tx.jobRunDlq.findMany({
+      where: unreplayedOfFunctionAfter(opts),
+      orderBy: [{ lastFailedAt: 'desc' }, { id: 'desc' }],
+      take: opts.take,
+    });
+  },
+
+  /**
+   * Delete one function's unreplayed dead letters that last failed at or before
+   * `through`, and answer how many went (MOTIR-13759). A replayed row, a newer one
+   * and another function's are never matched. Same system-context requirement as
+   * {@link listUnreplayed}.
+   */
+  async deleteUnreplayedForFunction(
+    opts: { functionId: string; through: Date },
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    const { count } = await tx.jobRunDlq.deleteMany({
+      where: {
+        functionId: opts.functionId,
+        replayedAt: null,
+        lastFailedAt: { lte: opts.through },
+      },
+    });
+    return count;
   },
 
   /** How many of one function's dead letters, of every workspace and none, wait to be replayed. */

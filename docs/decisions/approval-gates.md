@@ -6953,6 +6953,11 @@ either source, with the gate on or off:
 - **The decided review row is NOT edited** (`trg_approval_gate_decided_immutable`
   would refuse it anyway). The dismissal is **its own record**, naming the
   person, the time, the reason and the version it dismissed.
+- **A dismissal naming any other version is refused, and the refusal names the
+  CURRENT version and how the named one differs** (MOTIR-13723) — another head, a
+  pull request listed or left out — so it never claims a push, or that the
+  send-back ended, when only the listed set differs (12.13's rule for a late
+  verdict).
 - **What it does:** it **clears To fix** (the send-back no longer stands), and
   **raises the approve-and-merge gate at the same version** through the one
   reconcile path (`reconcileGatesFor`), so the card is back on To approve. The
@@ -7091,11 +7096,27 @@ out of every count as _"not an approval"_:
   (`reviewsToRunRoutedToWhere`). The tab's watermark reads the same set. A review waiting for
   a person to start it holds the card as surely as an approval does, and a badge reading 0
   above a row is a row nobody opens.
-- **A review already running is not one to run.** Starting a review (the hosted press, or a
+- ~~**A review already running is not one to run.** Starting a review (the hosted press, or a
   person's own agent) leaves its gate `awaiting` until the verdict, so the builder leaves out
   a card with a `running` review run (one per card at a time, MOTIR-11945). The row leaves, the
   badge drops and the watermark's count moves when the run starts; a run that ends with no
-  verdict puts the gate back.
+  verdict puts the gate back.~~ **AMENDED 2026-12-29 (MOTIR-13763): a review already running
+  keeps its row, which reads _Reviewing_.** A row that left on the press, and came back when
+  the run ended with no verdict, made the badge and the list say the review was gone while it
+  was still under way.
+  - **The set and the count do not change.** The builder no longer asks about runs: a gate is
+    listed and counted from the moment it is raised until its verdict, its override or its
+    withdrawal, so the badge is the same number before and after a start.
+  - **The state is read beside the set.** The list reads the `running` review run of each row's
+    card (one per card at a time, MOTIR-11945) in one query and carries it on the row. While it
+    is there the row offers nothing that starts a review; a run that ends with no verdict gives
+    the start controls back.
+  - **The watermark reads the running reviews too**
+    (`approvalGateRepository.watermarkRunningReviewsRoutedTo`, folded into the approvals pair),
+    because a start or an end writes no gate and leaves the count alone. `dispatch_run` and
+    `dispatch_run_card` therefore carry live-signal triggers, silent for every run that is not
+    a review and for every write that does not change its status.
+  - **A `motir review` typed in a terminal records no run**, so its row keeps _Review to run_.
 - **It is still not an approval.** `awaitingRoutedToWhere` keeps `kind: { not: 'agent_review' }`:
   the approvals list, its `total` and the decision-waiting marker are unchanged, and the row
   stays its own kind (§12.1).

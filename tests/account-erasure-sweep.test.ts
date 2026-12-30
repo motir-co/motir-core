@@ -12,7 +12,10 @@ import { accountDeletionRequestRepository } from '@/lib/repositories/accountDele
 import { userRepository } from '@/lib/repositories/userRepository';
 import { accountDeletionService } from '@/lib/services/accountDeletionService';
 import { accountErasureService } from '@/lib/services/accountErasureService';
-import { accountErasureSweepService } from '@/lib/services/accountErasureSweepService';
+import {
+  ACCOUNT_ERASURE_SWEEP_BATCH_SIZE,
+  accountErasureSweepService,
+} from '@/lib/services/accountErasureSweepService';
 import { commentsService } from '@/lib/services/commentsService';
 import { organizationsService } from '@/lib/services/organizationsService';
 import { workspacesService } from '@/lib/services/workspacesService';
@@ -721,6 +724,61 @@ describe('the run', () => {
     expect(second).toMatchObject({ resumed: 1, workspacesDeleted: 1, failed: 0 });
     expect(await adminDb.workspace.count({ where: { id: workspace.id } })).toBe(0);
     expect(await adminDb.codeGraphOffboarding.count()).toBe(1);
+  });
+
+  it('deletes the workspaces it can when others fail, and records every failure', async () => {
+    const user = await createTestUser();
+    const ids: string[] = [];
+    for (const name of ['One', 'Two', 'Three']) {
+      const { workspace } = await workspacesService.createWorkspace({ name, ownerUserId: user.id });
+      ids.push(workspace.id);
+    }
+    const request = await scheduleDue(user.id);
+    const [stuckA, stuckB, free] = ids as [string, string, string];
+    const real = workspacesService.deleteWorkspaceForErasure;
+    vi.spyOn(workspacesService, 'deleteWorkspaceForErasure').mockImplementation(async (input) => {
+      if (input.workspaceId !== free) throw new Error(`refused ${input.workspaceId}`);
+      return real(input);
+    });
+
+    expect(await accountErasureSweepService.sweep()).toMatchObject({ erased: 0, failed: 1 });
+
+    const left = await adminDb.workspace.findMany({ where: { id: { in: ids } } });
+    expect(left.map((w) => w.id).sort()).toEqual([stuckA, stuckB].sort());
+    const { lastError } = await adminDb.accountDeletionRequest.findUniqueOrThrow({
+      where: { id: request.id },
+    });
+    expect(lastError).toContain(`refused ${stuckA}`);
+    expect(lastError).toContain(`refused ${stuckB}`);
+  });
+
+  it('erases a newly due account however many unfinished ones are waiting', async () => {
+    const past = new Date(Date.now() - 60 * DAY_MS);
+    for (let i = 0; i < ACCOUNT_ERASURE_SWEEP_BATCH_SIZE + 1; i += 1) {
+      const stuck = await createTestUser();
+      await adminDb.accountDeletionRequest.create({
+        data: {
+          userId: stuck.id,
+          requestedAt: past,
+          erasureDueAt: past,
+          status: 'completed',
+          completedAt: past,
+          lastError: 'the provider refused',
+        },
+      });
+    }
+    const user = await createTestUser();
+    await scheduleDue(user.id);
+
+    expect(await accountErasureSweepService.sweep()).toMatchObject({
+      erased: 1,
+      resumed: ACCOUNT_ERASURE_SWEEP_BATCH_SIZE,
+      failed: 0,
+    });
+    expect((await readUser(user.id)).name).toBe(ERASED_USER_NAME);
+    expect(
+      await adminDb.accountDeletionRequest.count({ where: { lastError: { not: null } } }),
+    ).toBe(1);
   });
 
   it('does NOT abort the batch when one account throws — the second still completes', async () => {

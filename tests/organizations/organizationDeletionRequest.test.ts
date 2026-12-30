@@ -136,8 +136,9 @@ describe('the columns are Postgres enums', () => {
     ]);
   });
 
-  it('erasure steps are in DECISION §6 order — Git first', async () => {
+  it('erasure steps are in DECISION §6 order — hosting, then Git', async () => {
     expect(await enumLabels('organization_erasure_step')).toEqual([
+      'hosting',
       'git',
       'workspaces',
       'ai',

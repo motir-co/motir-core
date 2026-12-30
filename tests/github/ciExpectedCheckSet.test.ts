@@ -897,7 +897,7 @@ describe('the reconcile records a head whose WHOLE set the host confirms decided
         tx,
       }),
     );
-    expect(result).toEqual({ created: 5, settled: 0, decided: false });
+    expect(result).toEqual({ created: 5, settled: 0, identified: 0, decided: false });
     expect(await marker(121)).toBeNull();
   });
 

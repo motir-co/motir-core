@@ -401,59 +401,77 @@ function RemoveWorkspaceModal({
       // than the generic "Dialog" fallback.
       srTitle={t('workspaces.removeTitle', { workspace: name })}
     >
-      <div className="mb-(--spacing-md) flex items-start gap-3">
-        <span
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-          style={{ backgroundColor: 'var(--el-tint-rose)' }}
-        >
-          <TriangleAlert className="h-5 w-5" style={{ color: 'var(--el-danger)' }} />
-        </span>
-        <div>
-          <h2 className="font-serif text-xl font-semibold text-(--el-text)">
-            {t('workspaces.removeTitle', { workspace: name })}
-          </h2>
-          <p className="text-(--el-text-muted) mt-1 font-sans text-sm">
-            {t('workspaces.removeDesc', {
-              projects: workspace?.projectCount ?? 0,
-              members: workspace?.memberCount ?? 0,
-              org: orgName,
-            })}
-          </p>
-          {/* IMMEDIATE, and the copy must say so (MOTIR-2171 · §14.3): a
-              workspace removal is a hard cascade with no surface left to undo
-              into, so the sentence the workspace-tier delete carried moves with
-              it. */}
-          <p className="text-(--el-text-muted) mt-1 font-sans text-sm">
-            {t('workspaces.removeCodeIndex')}
-          </p>
-        </div>
-      </div>
-
-      {isLastWorkspace ? (
-        // The org's last workspace: ALLOWED — the server has no last-workspace
-        // rule — and SAID, not refused.
-        <p
-          className="mb-(--spacing-md) flex items-start gap-2 rounded-(--radius-control) bg-(--el-tint-yellow) px-(--spacing-control-x-12) py-(--spacing-control-y-8) font-sans text-sm text-(--el-text-strong)"
-          data-testid="remove-last-workspace-note"
-        >
-          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          {t('workspaces.removeLastWorkspace', { org: orgName })}
-        </p>
-      ) : null}
-
       <form
+        className="flex min-h-0 flex-1 flex-col"
         onSubmit={(e) => {
           e.preventDefault();
           handleRemove();
         }}
       >
-        <Input
-          label={t('workspaces.removeConfirmLabel', { workspace: name })}
-          placeholder={name}
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          autoFocus
-        />
+        <Modal.Body>
+          <div className="mb-(--spacing-md) flex items-start gap-3">
+            <span
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'var(--el-tint-rose)' }}
+            >
+              <TriangleAlert className="h-5 w-5" style={{ color: 'var(--el-danger)' }} />
+            </span>
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-(--el-text)">
+                {t('workspaces.removeTitle', { workspace: name })}
+              </h2>
+              <p className="text-(--el-text-muted) mt-1 font-sans text-sm">
+                {t('workspaces.removeDesc', {
+                  projects: workspace?.projectCount ?? 0,
+                  members: workspace?.memberCount ?? 0,
+                  org: orgName,
+                })}
+              </p>
+              {/* A repository and its code index belong to the ORGANIZATION
+                  (MOTIR-4657), so they outlive the workspace while another one
+                  remains to hold them (MOTIR-13760). The last one takes the GitHub
+                  connection with it. */}
+              <p className="text-(--el-text-muted) mt-1 font-sans text-sm">
+                {isLastWorkspace
+                  ? t('workspaces.removeCodeIndexLastWorkspace', { org: orgName })
+                  : t('workspaces.removeCodeIndex', { org: orgName })}
+              </p>
+              {/* The code Motir hosts for this workspace goes with it (MOTIR-13741), so
+                  the dialog says so, and how to keep it (MOTIR-13767). */}
+              {workspace !== null && workspace.hostedRepoCount > 0 ? (
+                <p
+                  className="mt-1 font-sans text-sm text-(--el-text-secondary)"
+                  data-testid="remove-hosted-repos-note"
+                >
+                  {t.rich('workspaces.removeHostedRepos', {
+                    count: workspace.hostedRepoCount,
+                    b: (chunks) => <b className="text-(--el-text)">{chunks}</b>,
+                  })}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          {isLastWorkspace ? (
+            // The org's last workspace: ALLOWED — the server has no last-workspace
+            // rule — and SAID, not refused.
+            <p
+              className="mb-(--spacing-md) flex items-start gap-2 rounded-(--radius-control) bg-(--el-tint-yellow) px-(--spacing-control-x-12) py-(--spacing-control-y-8) font-sans text-sm text-(--el-text-strong)"
+              data-testid="remove-last-workspace-note"
+            >
+              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              {t('workspaces.removeLastWorkspace', { org: orgName })}
+            </p>
+          ) : null}
+
+          <Input
+            label={t('workspaces.removeConfirmLabel', { workspace: name })}
+            placeholder={name}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            autoFocus
+          />
+        </Modal.Body>
         <Modal.Footer>
           <Button variant="ghost" onClick={close} disabled={isPending}>
             {tc('cancel')}
