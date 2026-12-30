@@ -111,6 +111,25 @@ function readToken(encrypted: string | null): string | null {
   }
 }
 
+/**
+ * Delete ONE Motir-hosted repository on GitHub, in its own org: a fleet account's
+ * repository through that account's installation (MOTIR-8974), any other through its
+ * mirror's. Shared with the single-workspace delete (`workspaceHostedRepositoryService`,
+ * MOTIR-13741). The caller has asserted `isMotirHostedOwner` and deletes the row after.
+ */
+export async function deleteHostedRepository(
+  repo: { owner: string; name: string },
+  mirrorInstallationId: string,
+  deps: Pick<GitOffboardingDeps, 'deleteRepo' | 'ownedOrgTarget'>,
+): Promise<void> {
+  const target = await deps.ownedOrgTarget(repo.owner);
+  await deps.deleteRepo({
+    installationId: target?.installationId ?? mirrorInstallationId,
+    owner: repo.owner,
+    repo: repo.name,
+  });
+}
+
 export const organizationGitOffboardingService = {
   /**
    * Remove organization `organizationId` from every Git host Motir controls. Safe
@@ -137,14 +156,7 @@ export const organizationGitOffboardingService = {
       }
       const onGithub = repo.provider === 'github';
       if (onGithub && isMotirHostedOwner(repo.owner, hostOwners)) {
-        // In the repository's own org: a fleet account's repository through that
-        // account's installation (MOTIR-8974).
-        const target = await deps.ownedOrgTarget(repo.owner);
-        await deps.deleteRepo({
-          installationId: target?.installationId ?? repo.installation.installationId,
-          owner: repo.owner,
-          repo: repo.name,
-        });
+        await deleteHostedRepository(repo, repo.installation.installationId, deps);
         counts.hostedReposDeleted += 1;
       } else {
         counts.customerRepoRowsRemoved += 1;

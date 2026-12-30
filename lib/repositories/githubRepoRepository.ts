@@ -979,6 +979,32 @@ export const githubRepoRepository = {
     return row?.organizationId ?? null;
   },
 
+  /** Every GitHub repository row that hangs off a workspace, RETIRED ones included
+   *  — what deleting the workspace would cascade away (MOTIR-13741). A retired
+   *  mirror still names a repository that may exist on GitHub. Ordered so a resumed
+   *  run walks the same sequence. */
+  async listGithubRowsByWorkspace(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<GithubRepo[]> {
+    return tx.githubRepo.findMany({
+      where: { workspaceId, provider: 'github' },
+      orderBy: [{ owner: 'asc' }, { name: 'asc' }, { id: 'asc' }],
+    });
+  },
+
+  /** Hand ONE repository row to another workspace of its organisation, so it
+   *  outlives the workspace it hung off (MOTIR-13741). `updateMany`: a row that is
+   *  already gone is a no-op. The organisation never changes here. */
+  async setWorkspaceId(
+    id: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    const result = await tx.githubRepo.updateMany({ where: { id }, data: { workspaceId } });
+    return result.count;
+  },
+
   /** Remove ONE repository row by id. `deleteMany`, so a re-run after the row is
    *  gone is a no-op (count 0). Its pull-request rows cascade with it. */
   async deleteById(id: string, tx: Prisma.TransactionClient): Promise<number> {

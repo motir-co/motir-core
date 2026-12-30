@@ -6991,6 +6991,7 @@
       "removeCodeIndex": "The GitHub repositories connected to {org}, and the code index Motir built from them, stay with the organization for its other workspaces.",
       "removeCodeIndexLastWorkspace": "{org}’s GitHub connection is removed with this workspace, so its repositories are no longer connected to Motir.",
       "removeLastWorkspace": "This is {org}’s only workspace. After removing it, the organization has no workspace until someone creates one.",
+      "removeHostedRepos": "<b>{count, plural, one {# repository Motir hosts} other {# repositories Motir hosts}}</b> {count, plural, one {is} other {are}} deleted. Take one over first to keep its code.",
       "removeConfirmLabel": "Type {workspace} to confirm",
       "removeConfirmButton": "Remove workspace",
       "removed": "{workspace} removed",
