@@ -115,7 +115,7 @@ describe('the bounded action, run', () => {
   };
 
   /** One `run:` step as the runner runs it, returning what it printed. */
-  const step = (name: string, extra: NodeJS.ProcessEnv): string =>
+  const step = (name: string, extra: Record<string, string>): string =>
     execFileSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script(name)], {
       cwd: dir,
       env: { ...env, ...extra },
