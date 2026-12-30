@@ -17,6 +17,7 @@ import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 import { spyOnJobDispatch } from '../helpers/jobs';
+import { seedMotirAccount } from '../helpers/motirAccount';
 import { addToProjectAs } from '../helpers/workspaceRoleFixtures';
 
 // watchersService (Story 5.4 · Subtask 5.4.4) — the watch BUSINESS rules over
@@ -363,6 +364,32 @@ describe('auto-watch hooks (the verified create-or-comment rule, constant-on)', 
         watcherRepository.countByWorkItem(s.issue.id, tx),
       ),
     ).toBe(1);
+  });
+
+  it('the Motir system account watches nothing it files or comments on (MOTIR-13820)', async () => {
+    const fx = await makeWorkItemFixture();
+    const motirId = await seedMotirAccount();
+    const motirCtx: ServiceContext = { userId: motirId, workspaceId: fx.workspaceId };
+
+    const filedByMotir = await workItemsService.createWorkItem(
+      { projectId: fx.projectId, kind: 'bug', title: 'Filed by Motir' },
+      motirCtx,
+    );
+    const filedByPerson = await workItemsService.createWorkItem(
+      { projectId: fx.projectId, kind: 'bug', title: 'Filed by a person' },
+      fx.ctx,
+    );
+    await commentsService.addComment(filedByMotir.id, { bodyMd: 'The write-up.' }, motirCtx);
+    await commentsService.addComment(filedByPerson.id, { bodyMd: 'The issue is gone.' }, motirCtx);
+
+    expect(await watchersService.listWatchers(filedByMotir.id, {}, fx.ctx)).toMatchObject({
+      watchers: [],
+      totalCount: 0,
+    });
+    // The person who filed the other one still watches it, alone.
+    const page = await watchersService.listWatchers(filedByPerson.id, {}, fx.ctx);
+    expect(page.watchers.map((w) => w.userId)).toEqual([fx.ownerId]);
+    expect(page.totalCount).toBe(1);
   });
 
   it('a rolled-back create leaves no watcher row (the hook rides the owning tx)', async () => {

@@ -1,4 +1,5 @@
 import type { Prisma, WorkItem } from '@/generated/prisma/client';
+import { isMotirSystemUser } from '@/lib/ai/systemPrincipal';
 import { watcherRepository } from '@/lib/repositories/watcherRepository';
 import { userRepository } from '@/lib/repositories/userRepository';
 import { projectAccessService } from '@/lib/services/projectAccessService';
@@ -212,8 +213,12 @@ export const watchersService = {
    * have passed — so no re-gate here, just the idempotent upsert. When Story
    * 5.7's per-user auto-watch preference lands, THIS is the one seam that
    * consults it; the callers stay unchanged.
+   *
+   * The Motir system account never auto-watches (MOTIR-13820): nobody reads its
+   * notifications and its reserved address cannot receive mail.
    */
   async autoWatch(workItemId: string, userId: string, tx: Prisma.TransactionClient): Promise<void> {
+    if (await isMotirSystemUser(userId, tx)) return;
     await watcherRepository.add(workItemId, userId, tx);
   },
 };
