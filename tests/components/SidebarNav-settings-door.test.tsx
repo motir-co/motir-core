@@ -71,11 +71,11 @@ describe('the Project settings door (design panel 1)', () => {
   // `design/settings/design-notes.md` § Auto-translate room), so a MEMBER now has
   // something behind the door and gets it, on its one room. The Approvals room is
   // still manage-only; what changed is that the area is no longer empty for a reader.
-  it('a MEMBER gets the door, opening on the one room a reader may see', () => {
+  it('a MEMBER gets the door, opening on the first room a reader may see (Phase, MOTIR-13810)', () => {
     renderRail(MEMBER);
     const first = visibleSettingsNav(toSettingsNavPermissions(MEMBER))[0];
-    expect(first?.href).toBe('/settings/project/translation');
-    expect(settingsRow()?.getAttribute('href')).toBe('/settings/project/translation');
+    expect(first?.href).toBe('/settings/project/phase');
+    expect(settingsRow()?.getAttribute('href')).toBe('/settings/project/phase');
     // The workspace rows left the rail long ago (MOTIR-4847, MOTIR-4643).
     expect(screen.queryByRole('link', { name: 'Job runs' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Git' })).toBeNull();
@@ -83,10 +83,11 @@ describe('the Project settings door (design panel 1)', () => {
 
   // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
   // MOTIR-5394); MOTIR-5278's browse view is reverted.
-  // ⚠️ AMENDED (MOTIR-7738 · MOTIR-8830): a viewer reads the Translation room.
-  it('a VIEWER gets the door too, onto the Translation room', () => {
+  // ⚠️ AMENDED (MOTIR-7738 · MOTIR-8830): a viewer reads the Translation room, and since
+  // MOTIR-13810 the Phase room, which is first in rail order.
+  it('a VIEWER gets the door too, onto the Phase room', () => {
     renderRail(VIEWER);
-    expect(settingsRow()?.getAttribute('href')).toBe('/settings/project/translation');
+    expect(settingsRow()?.getAttribute('href')).toBe('/settings/project/phase');
   });
 
   // ⚠️ AMENDED (MOTIR-5319). This asserted the door pointed at
@@ -94,15 +95,18 @@ describe('the Project settings door (design panel 1)', () => {
   // who holds only `board:configure`. That was the defect, pinned: the actor got
   // a door and it led to `Admins only`. The KEY still earns the door; the door
   // now goes to the room the key opens.
+  // ⚠️ AMENDED (MOTIR-13810): `project:browse` left these two fixtures. It opens the Phase
+  // room, which is first in rail order, so with it the door lands there whatever else the
+  // actor holds. Without it, the property under test is unchanged.
   it('ONE administrative key is enough to earn the door — and it opens on that room', () => {
-    renderRail(['project:browse', 'board:configure']);
+    renderRail(['board:configure']);
     expect(settingsRow()?.getAttribute('href')).toBe('/settings/project/board');
   });
 
   it('a key that opens SEVERAL rooms goes to the first one in rail order', () => {
     // `workflow:manage` opens Workflow and Approvals, both in the Work group;
     // Workflow precedes Approvals in the registry, which IS the rail order.
-    renderRail(['project:browse', 'workflow:manage']);
+    renderRail(['workflow:manage']);
     expect(settingsRow()?.getAttribute('href')).toBe('/settings/project/workflow');
   });
 
@@ -138,9 +142,9 @@ describe('the Project settings door (design panel 1)', () => {
 
   // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
   // MOTIR-5394); MOTIR-5278's browse view is reverted.
-  it('`project:browse` alone earns the door, because the Translation room is a read view (MOTIR-7738)', () => {
+  it('`project:browse` alone earns the door, because the Phase room is a read view (MOTIR-13810)', () => {
     renderRail(['project:browse']);
-    expect(settingsRow()?.getAttribute('href')).toBe('/settings/project/translation');
+    expect(settingsRow()?.getAttribute('href')).toBe('/settings/project/phase');
   });
 
   it('an ABSENT prop defaults closed — a missing value never leaks a door', () => {
@@ -245,9 +249,10 @@ describe('the settings rail inside the area (design panel 2)', () => {
     // The panel-2 failure this prevents: a heading above zero rows, which reads
     // as a loading error rather than as policy.
     expect(screen.getByText('Work')).toBeTruthy();
-    for (const emptied of ['General', 'Access']) {
-      expect(screen.queryByText(emptied), emptied).toBeNull();
-    }
+    expect(screen.queryByText('Access')).toBeNull();
+    // General keeps its heading for the Phase room (MOTIR-13810), and only that.
+    expect(screen.getByText('General')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Phase' })).toBeTruthy();
     // Automation keeps its heading: the Translation room is readable by this role
     // (MOTIR-7738 · MOTIR-8830), so the group did not empty.
     expect(screen.getByText('Automation')).toBeTruthy();

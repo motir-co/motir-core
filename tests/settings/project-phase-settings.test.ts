@@ -195,7 +195,7 @@ describe('getProjectPhase', () => {
     const s = await seed('gate-failure');
     const { projectAccessService } = await import('@/lib/services/projectAccessService');
     const failure = new Error('database went away');
-    vi.spyOn(projectAccessService, 'assertCanBrowse').mockRejectedValueOnce(failure);
+    vi.spyOn(projectAccessService, 'assertPermission').mockRejectedValueOnce(failure);
     await expect(service.getProjectPhase({ key: s.key, ctx: s.admin })).rejects.toBe(failure);
   });
 });

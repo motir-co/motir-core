@@ -2090,6 +2090,7 @@
         "automation": "Automatyzacja"
       },
       "details": "Szczegóły",
+      "phase": "Faza",
       "members": "Członkowie i dostęp",
       "publicPage": "Strona publiczna",
       "publicAddress": "Adres publiczny",
@@ -4000,6 +4001,40 @@
         "failed": "<b>Nie udało się wczytać historii zmian.</b> Ustawienie powyżej pozostało bez zmian."
       }
     },
+    "phase": {
+      "title": "Faza",
+      "pageDescription": "Czy ten projekt jest jeszcze budowany, czy działa produkcyjnie i jest wydawany według harmonogramu.",
+      "card": {
+        "title": "Faza projektu",
+        "subtitle": "Planista wie, dla jakiej fazy planuje, a faza decyduje o tym, jakie narzędzia wydań ma ten projekt."
+      },
+      "control": {
+        "label": "Faza projektu"
+      },
+      "value": {
+        "developing": "W rozwoju",
+        "live": "Produkcyjny"
+      },
+      "hint": {
+        "developing": "Dostarczanie jest ciągłe: każdy scalony pull request to kolejny stan produktu, więc nie ma wydań, pociągów wydań ani flag funkcji do zaplanowania.",
+        "live": "Projekt jest wydawany według harmonogramu: obowiązują pociągi wydań, daty wydań i flagi funkcji, a planista planuje pod wydania. Oznaczenie projektu jako produkcyjny nie tworzy pociągu wydań i w żaden sposób nie zmienia scalania pull requestów."
+      },
+      "saving": "Zapisywanie…",
+      "changeFailed": "Nie udało się zmienić fazy. Nic nie zostało zmienione.",
+      "loadFailed": "Nie udało się wczytać tego ustawienia.",
+      "retry": "Spróbuj ponownie",
+      "readOnly": "Tylko do odczytu",
+      "readOnlyNote": "Tylko administrator projektu może zmienić fazę.",
+      "readOnlyValue": {
+        "developing": "Ten projekt jest budowany: każdy scalony pull request to jego kolejny stan.",
+        "live": "Ten projekt działa produkcyjnie i jest wydawany według harmonogramu."
+      },
+      "refused": {
+        "title": "Ten projekt pozostaje produkcyjny",
+        "reason": "Ten projekt ma pociąg wydań, a projekt może wrócić do fazy „W rozwoju” tylko wtedy, gdy nie ma żadnego.",
+        "link": "Otwórz pociągi wydań"
+      }
+    },
     "hostedAgent": {
       "title": "Agent Motir",
       "pageDescription": "Jakich modeli używają Motir AI i uruchomienia agenta Motir w tym projekcie. Przycisk Uruchom wstępnie wybiera model uruchomienia według trudności elementu roboczego; osoba, która je uruchamia, może wybrać inny.",
@@ -4334,6 +4369,7 @@
       "title": "Tylko dla administratorów",
       "section": {
         "details": "Szczegółami projektu i czynnościami, które je zmieniają — nazwą, kluczem, awatarem, archiwizacją — zarządzają administratorzy projektu. Poproś administratora, jeśli coś tutaj wymaga zmiany.",
+        "phase": "To, czy ten projekt jest w rozwoju, czy działa produkcyjnie, widzą osoby, które mogą przeglądać projekt. Zapytaj administratora projektu, jeśli potrzebujesz to zobaczyć.",
         "repositories": "Tym, gdzie znajduje się kod projektu i kto go przejmuje, zarządzają administratorzy projektu. Poproś administratora, jeśli repozytorium trzeba połączyć lub przenieść.",
         "members": "Tym, kto należy do projektu i co każda osoba może robić, zarządzają administratorzy projektu. Poproś administratora, jeśli trzeba kogoś dodać lub zmienić rolę.",
         "public-page": "To, co projekt pokazuje na stronie publicznej — hasło, tagi i README — piszą administratorzy projektu. Poproś administratora, jeśli coś tam wymaga zmiany.",

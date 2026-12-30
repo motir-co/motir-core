@@ -2090,6 +2090,7 @@
         "automation": "Automatisierung"
       },
       "details": "Details",
+      "phase": "Phase",
       "members": "Mitglieder & Zugriff",
       "publicPage": "Öffentliche Seite",
       "publicAddress": "Öffentliche Adresse",
@@ -4000,6 +4001,40 @@
         "failed": "<b>Der Änderungsverlauf konnte nicht geladen werden.</b> Die Einstellung oben ist unverändert."
       }
     },
+    "phase": {
+      "title": "Phase",
+      "pageDescription": "Ob dieses Projekt noch entwickelt wird oder live ist und nach einem Zeitplan ausliefert.",
+      "card": {
+        "title": "Projektphase",
+        "subtitle": "Dem Planer wird mitgeteilt, für welche Phase er plant. Die Phase bestimmt außerdem, welche Release-Werkzeuge dieses Projekt hat."
+      },
+      "control": {
+        "label": "Projektphase"
+      },
+      "value": {
+        "developing": "In Entwicklung",
+        "live": "Live"
+      },
+      "hint": {
+        "developing": "Die Auslieferung ist fortlaufend: Jeder gemergte Pull Request ist der nächste Stand des Produkts. Es gibt keine Releases, keine Release-Trains und keine Feature-Flags zu planen.",
+        "live": "Das Projekt liefert nach einem Zeitplan aus: Release-Trains, Release-Termine und Feature-Flags gelten, und der Planer plant für Releases. Ein Projekt auf „Live“ zu setzen legt keinen Release-Train an und ändert nichts daran, wie ein Pull Request gemergt wird."
+      },
+      "saving": "Wird gespeichert…",
+      "changeFailed": "Die Phase konnte nicht geändert werden. Es wurde nichts geändert.",
+      "loadFailed": "Diese Einstellung konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "readOnly": "Schreibgeschützt",
+      "readOnlyNote": "Nur Projektadministratoren können die Phase ändern.",
+      "readOnlyValue": {
+        "developing": "Dieses Projekt wird entwickelt: Jeder gemergte Pull Request ist sein nächster Stand.",
+        "live": "Dieses Projekt ist live und liefert nach einem Zeitplan aus."
+      },
+      "refused": {
+        "title": "Dieses Projekt bleibt live",
+        "reason": "Dieses Projekt hat einen Release-Train. Ein Projekt kann nur zu „In Entwicklung“ zurückkehren, solange es keinen hat.",
+        "link": "Release-Trains öffnen"
+      }
+    },
     "hostedAgent": {
       "title": "Motir-Agent",
       "pageDescription": "Welche Modelle Motir AI und Motir-Agent-Läufe in diesem Projekt verwenden. „Ausführen“ wählt das Modell eines Laufs anhand der Schwierigkeit des Arbeitselements vor; wer den Lauf startet, kann trotzdem ein anderes wählen.",
@@ -4334,6 +4369,7 @@
       "title": "Nur für Administratoren",
       "section": {
         "details": "Projektdetails und die Aktionen, die sie ändern – Name, Schlüssel, Avatar, Archivierung –, werden von Projektadministratoren verwaltet. Wenden Sie sich an einen Administrator, wenn hier etwas geändert werden muss.",
+        "phase": "Ob sich dieses Projekt in Entwicklung befindet oder live ist, sehen Personen, die das Projekt aufrufen können. Fragen Sie einen Projektadministrator, wenn Sie es sehen müssen.",
         "repositories": "Wo der Code dieses Projekts liegt und wer ihn übernimmt, wird von Projektadministratoren verwaltet. Wenden Sie sich an einen Administrator, wenn ein Repository verbunden oder verschoben werden muss.",
         "members": "Wer zu diesem Projekt gehört und was jede Person darf, wird von Projektadministratoren verwaltet. Wenden Sie sich an einen Administrator, wenn jemand hinzugefügt oder eine Rolle geändert werden soll.",
         "public-page": "Was dieses Projekt auf seiner öffentlichen Seite zeigt – Slogan, Tags und README –, wird von Projektadministratoren verfasst. Wenden Sie sich an einen Administrator, wenn dort etwas geändert werden muss.",

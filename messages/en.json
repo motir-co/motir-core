@@ -2090,6 +2090,7 @@
         "automation": "Automation"
       },
       "details": "Details",
+      "phase": "Phase",
       "members": "Members & access",
       "publicPage": "Public page",
       "publicAddress": "Public address",
@@ -4000,6 +4001,40 @@
         "failed": "<b>Couldn't load the change history.</b> The setting above is unchanged."
       }
     },
+    "phase": {
+      "title": "Phase",
+      "pageDescription": "Whether this project is still being built, or is live and shipping on a schedule.",
+      "card": {
+        "title": "Project phase",
+        "subtitle": "The planner is told which phase it is planning for, and it decides which release tools this project has."
+      },
+      "control": {
+        "label": "Project phase"
+      },
+      "value": {
+        "developing": "Developing",
+        "live": "Live"
+      },
+      "hint": {
+        "developing": "Shipping is continuous: every merged pull request is the product's next state, and there are no releases, no release trains and no feature flags to plan.",
+        "live": "The project ships on a schedule: release trains, release dates and feature flags apply, and the planner plans for releases. Marking a project live creates no train and changes how a pull request merges in no way."
+      },
+      "saving": "Saving…",
+      "changeFailed": "Couldn't change the phase. Nothing was changed.",
+      "loadFailed": "Couldn't load this setting.",
+      "retry": "Try again",
+      "readOnly": "Read-only",
+      "readOnlyNote": "Only a project administrator can change the phase.",
+      "readOnlyValue": {
+        "developing": "This project is being built: every merged pull request is its next state.",
+        "live": "This project is live and ships on a schedule."
+      },
+      "refused": {
+        "title": "This project stays Live",
+        "reason": "This project has a release train, and a project can only go back to Developing while it has none.",
+        "link": "Open release trains"
+      }
+    },
     "hostedAgent": {
       "title": "Motir agent",
       "pageDescription": "Which models Motir AI and Motir agent runs use on this project. The Run button preselects a run’s model from the work item’s difficulty; whoever starts the run can still pick another.",
@@ -4334,6 +4369,7 @@
       "title": "Admins only",
       "section": {
         "details": "Project details, and the acts that change them — the name, the key, the avatar, archiving — are managed by project admins. Ask an admin if something here needs to change.",
+        "phase": "Whether this project is developing or live is shown to people who can browse this project. Ask a project admin if you need to see it.",
         "repositories": "Where this project's code lives, and who takes it over, is managed by project admins. Ask an admin if a repository needs connecting or moving.",
         "members": "Who is on this project, and what each of them can do, is managed by project admins. Ask an admin if you need someone added or a role changed.",
         "public-page": "What this project shows on its public page — its tagline, tags and README — is written by project admins. Ask an admin if something there needs changing.",

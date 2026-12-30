@@ -93,7 +93,7 @@ export const projectPhaseService = {
       const projectId = await resolveGatedProjectId(
         key,
         ctx,
-        (id) => projectAccessService.assertCanBrowse(id, ctx, tx),
+        (id) => projectAccessService.assertPermission(id, ctx, 'project:browse', tx),
         tx,
       );
       return readPhase(projectId, key, tx);

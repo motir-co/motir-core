@@ -2090,6 +2090,7 @@
         "automation": "Automatización"
       },
       "details": "Detalles",
+      "phase": "Fase",
       "members": "Miembros y acceso",
       "publicPage": "Página pública",
       "publicAddress": "Dirección pública",
@@ -4000,6 +4001,40 @@
         "failed": "<b>No se pudo cargar el historial de cambios.</b> El ajuste de arriba no ha cambiado."
       }
     },
+    "phase": {
+      "title": "Fase",
+      "pageDescription": "Si este proyecto aún se está construyendo, o está en producción y publica versiones según un calendario.",
+      "card": {
+        "title": "Fase del proyecto",
+        "subtitle": "El planificador sabe para qué fase planifica, y la fase decide qué herramientas de versiones tiene este proyecto."
+      },
+      "control": {
+        "label": "Fase del proyecto"
+      },
+      "value": {
+        "developing": "En desarrollo",
+        "live": "En producción"
+      },
+      "hint": {
+        "developing": "La entrega es continua: cada pull request fusionada es el siguiente estado del producto, y no hay versiones, trenes de versiones ni feature flags que planificar.",
+        "live": "El proyecto publica según un calendario: se aplican los trenes de versiones, las fechas de versión y las feature flags, y el planificador planifica para versiones. Marcar un proyecto como en producción no crea ningún tren ni cambia en nada cómo se fusiona una pull request."
+      },
+      "saving": "Guardando…",
+      "changeFailed": "No se pudo cambiar la fase. No se cambió nada.",
+      "loadFailed": "No se pudo cargar este ajuste.",
+      "retry": "Reintentar",
+      "readOnly": "Solo lectura",
+      "readOnlyNote": "Solo un administrador del proyecto puede cambiar la fase.",
+      "readOnlyValue": {
+        "developing": "Este proyecto se está construyendo: cada pull request fusionada es su siguiente estado.",
+        "live": "Este proyecto está en producción y publica según un calendario."
+      },
+      "refused": {
+        "title": "Este proyecto sigue en producción",
+        "reason": "Este proyecto tiene un tren de versiones, y un proyecto solo puede volver a estar en desarrollo mientras no tenga ninguno.",
+        "link": "Abrir los trenes de versiones"
+      }
+    },
     "hostedAgent": {
       "title": "Agente Motir",
       "pageDescription": "Qué modelos usan Motir AI y las ejecuciones del agente Motir en este proyecto. El botón Ejecutar preselecciona el modelo de una ejecución según la dificultad del elemento de trabajo; quien inicia la ejecución puede elegir otro.",
@@ -4334,6 +4369,7 @@
       "title": "Solo administradores",
       "section": {
         "details": "Los detalles del proyecto y las acciones que los cambian (el nombre, la clave, el avatar, el archivado) los gestionan los administradores del proyecto. Pide a un administrador que cambie lo que haga falta.",
+        "phase": "Si este proyecto está en desarrollo o en producción se muestra a las personas que pueden ver el proyecto. Pregunte a un administrador del proyecto si necesita verlo.",
         "repositories": "Dónde está el código de este proyecto, y quién asume su control, lo gestionan los administradores del proyecto. Pide a un administrador que conecte o mueva un repositorio si hace falta.",
         "members": "Quién está en este proyecto, y qué puede hacer cada persona, lo gestionan los administradores del proyecto. Pide a un administrador que añada a alguien o cambie un rol si lo necesitas.",
         "public-page": "Lo que este proyecto muestra en su página pública (su eslogan, sus etiquetas y su README) lo redactan los administradores del proyecto. Pide a un administrador que cambie lo que haga falta.",
