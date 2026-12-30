@@ -363,6 +363,12 @@ describe('actionsRunsClient.rerunFailedJobs / listFailedJobIds', () => {
     expect((init.headers as Record<string, string>)['authorization']).toBe('Bearer ghs_test');
   });
 
+  it('takes a Motir-created repository by its installation, as cancelRun does (MOTIR-13742)', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 201 }));
+    expect(await actionsRunsClient.rerunFailedJobs(REPO, '7001')).toBe(true);
+    expect(mintInstallationToken).toHaveBeenCalledWith('42', 'provisioning');
+  });
+
   it('answers a refusal as rerunJob does, and throws the typed error on another status', async () => {
     fetchMock
       .mockResolvedValueOnce(new Response('{}', { status: 403 }))
@@ -403,6 +409,43 @@ describe('actionsRunsClient.rerunFailedJobs / listFailedJobIds', () => {
 
     expect([...(await actionsRunsClient.listFailedJobIds(REF, '7001', 2))]).toEqual(['1']);
     expect(String(fetchMock.mock.calls[0]![0])).toContain('/actions/runs/7001/attempts/2/jobs');
+  });
+});
+
+describe('actionsRunsClient.readRunState (MOTIR-13742)', () => {
+  const body = (over: Record<string, unknown>) =>
+    new Response(JSON.stringify({ run_attempt: 1, ...over }), { status: 200 });
+
+  it('reads whether the latest attempt has ended, how, and when it started', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        body({
+          status: 'completed',
+          conclusion: 'failure',
+          run_started_at: '2026-12-29T10:00:00Z',
+        }),
+      )
+      .mockResolvedValueOnce(body({ status: 'in_progress', conclusion: null }));
+    expect(await actionsRunsClient.readRunState(REPO, '7001')).toEqual({
+      completed: true,
+      conclusion: 'failure',
+      startedAt: new Date('2026-12-29T10:00:00Z'),
+    });
+    expect(await actionsRunsClient.readRunState(REPO, '7001')).toEqual({
+      completed: false,
+      conclusion: null,
+      startedAt: null,
+    });
+  });
+
+  it('is null for a run that is gone, and the typed error on another refusal', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('{}', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 500 }));
+    expect(await actionsRunsClient.readRunState(REPO, '7001')).toBeNull();
+    await expect(actionsRunsClient.readRunState(REPO, '7001')).rejects.toBeInstanceOf(
+      ActionsRunsError,
+    );
   });
 });
 

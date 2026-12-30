@@ -81,6 +81,17 @@ describe('parsePreviewImageRunEvent', () => {
       headSha: SHA,
       conclusion: 'success',
       rawConclusion: 'success',
+      runId: null,
+      startedAt: null,
+    });
+  });
+
+  it('reads which run it was and when its latest attempt started, when they are there', () => {
+    expect(
+      parsePreviewImageRunEvent(run({ id: 7001, run_started_at: '2026-12-29T10:00:00Z' })),
+    ).toMatchObject({ runId: '7001', startedAt: new Date('2026-12-29T10:00:00Z') });
+    expect(parsePreviewImageRunEvent(run({ run_started_at: 'soon' }))).toMatchObject({
+      startedAt: null,
     });
   });
 
