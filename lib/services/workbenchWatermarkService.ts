@@ -144,6 +144,7 @@ async function readTabs(
       endedSessions,
       approvalReviews,
       reviewsToRun,
+      runningReviews,
     ] = await allSettledOrThrow([
       workItemRepository.watermarkByAssigneeOrReporterInWorkspace(
         ctx.userId,
@@ -213,8 +214,11 @@ async function readTabs(
       // review line and Reviewed badge, so it must move the tab the row is on.
       reviewsOnApprovalRows(approvalsScope, tx),
       // …and the REVIEWS TO RUN the tab lists and the badge counts (Bug MOTIR-11984): a
-      // review raised, started or skipped moves the tab as it moves the badge.
+      // review raised or skipped moves the tab as it moves the badge…
       approvalGateRepository.watermarkAwaitingReviewsToRunRoutedTo(approvalsScope, tx),
+      // …and which of them are RUNNING (MOTIR-13763): a review that starts or ends changes
+      // its row's tag and neither the set nor the badge, so it is read on its own.
+      approvalGateRepository.watermarkRunningReviewsRoutedTo(approvalsScope, tx),
     ]);
     const pair = (reading: { count: number; latest: Date | null }): WorkbenchTabWatermarkDto => ({
       count: reading.count,
@@ -232,14 +236,14 @@ async function readTabs(
         ),
       }),
       recentlyFinished: pair(recentlyFinished),
-      // The gates, the review rows behind them and the reviews to run, merged as To resume merges its three
-      // reads: the pair is a change detector, and the strip's count comes from
+      // The gates, the review rows behind them, the reviews to run and the ones running,
+      // merged as To resume merges its three reads: the pair is a change detector, and the strip's count comes from
       // `homeService.tabCounts`, never from here.
       approvals: pair({
-        count: approvals.count + approvalReviews.count + reviewsToRun.count,
+        count: approvals.count + approvalReviews.count + reviewsToRun.count + runningReviews.count,
         latest: latestDate(
           latestDate(approvals.latest, approvalReviews.latest),
-          reviewsToRun.latest,
+          latestDate(reviewsToRun.latest, runningReviews.latest),
         ),
       }),
       watching: pair(watching),

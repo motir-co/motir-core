@@ -97,22 +97,24 @@ describe('the job mode', () => {
     });
   });
 
-  it('adds no index to the job table', async () => {
+  it('is not indexed on the job table', async () => {
     expect(Object.keys(await indexes('generation_job')).sort()).toEqual([
       'generation_job_pkey',
       'generation_job_project_repository_id_idx',
+      'generation_job_stop_requested_by_user_id_idx',
       'generation_job_workspace_id_idx',
     ]);
   });
 });
 
 describe('the closed vocabularies', () => {
-  it('holds four settled outcomes and four refusal codes', async () => {
+  it('holds five settled outcomes and four refusal codes', async () => {
     expect(await enumLabels('direct_change_outcome')).toEqual([
       'live',
       'failed',
       'refused',
       'stopped_for_no_credit',
+      'stopped',
     ]);
     expect(Object.values(DirectChangeOutcome)).toEqual(await enumLabels('direct_change_outcome'));
     expect(await enumLabels('direct_change_refusal_code')).toEqual([

@@ -27,7 +27,10 @@ import { withSystemReach } from '@/lib/workspaces/context';
 //
 // A handed-over repository's INDEX does not move: its run and its queued job belong to the
 // leaving workspace and cascade with it. The handover records that the index is still owed,
-// and the catch-up sweep sends it again from the new workspace.
+// and the catch-up sweep sends it again from the new workspace. The leaving workspace may
+// also have been indexing a repository whose row names ANOTHER workspace (the migrate wizard
+// indexes every repository of the organisation). That row stays where it is, and the same
+// record is made for it (MOTIR-13772).
 //
 // THE LAST WORKSPACE has no sibling to hand to, and every row must name a workspace, so the
 // organisation's rows go with it. Nothing is left that could use them, and connecting again
@@ -194,6 +197,14 @@ async function handOverRepositories(
   }
 }
 
+/** Release what the leaving workspace's index runs hold and keep what they still owed, on
+ *  every repository of the organisation (MOTIR-13772). */
+async function releaseIndexing(leaving: Leaving, tx: Prisma.TransactionClient): Promise<void> {
+  const { workspaceId, organizationId } = leaving;
+  const ids = await githubRepoRepository.lockIndexedFromWorkspace(organizationId, workspaceId, tx);
+  await githubRepoRepository.keepIndexOwed(ids, workspaceId, new Date(), tx);
+}
+
 /** Settle every GitLab project the delete reaches: move the ones a remaining workspace uses
  *  to that workspace, remove the rest. A project whose row already names a remaining
  *  workspace stays that workspace's, used or not. */
@@ -210,6 +221,7 @@ async function settleGitlabProjects(
   );
   const kept: { repo: GithubRepo; workspaceId: string }[] = [];
   const released: GithubRepo[] = [];
+  const now = new Date();
   for (const repo of repos) {
     if (repo.workspaceId !== leaving.workspaceId) {
       kept.push({ repo, workspaceId: repo.workspaceId });
@@ -220,6 +232,7 @@ async function settleGitlabProjects(
       released.push(repo);
       continue;
     }
+    await githubRepoRepository.keepIndexOwed([repo.id], leaving.workspaceId, now, tx);
     await githubRepoRepository.handToWorkspace([repo.id], leaving.organizationId, user, tx);
     kept.push({ repo, workspaceId: user });
   }
@@ -298,6 +311,7 @@ export const workspaceGitHandoverService = {
       const workspaces = await workspaceRepository.listByOrganization(organizationId, tx);
       const remaining = workspaces.filter((workspace) => workspace.id !== workspaceId);
       const heirId = remaining[0]?.id ?? null;
+      if (heirId !== null) await releaseIndexing(leaving, tx);
       const released = await handOverGitlab(leaving, remaining, tx);
       await handOverInstallations(leaving, heirId, tx);
       if (heirId === null) return released;

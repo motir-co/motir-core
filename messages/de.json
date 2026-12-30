@@ -6991,6 +6991,7 @@
       "removeCodeIndex": "Die mit {org} verbundenen GitHub-Repositorys, die von den anderen Arbeitsbereichen genutzten GitLab-Projekte und der Codeindex, den Motir daraus erstellt hat, bleiben der Organisation erhalten. GitLab-Projekte, die nur dieser Arbeitsbereich nutzt, werden getrennt.",
       "removeCodeIndexLastWorkspace": "Die GitHub- und GitLab-Verbindungen von {org} werden zusammen mit diesem Arbeitsbereich entfernt. Die Repositorys der Organisation sind dann nicht mehr mit Motir verbunden.",
       "removeLastWorkspace": "Dies ist der einzige Arbeitsbereich von {org}. Nach dem Entfernen hat die Organisation keinen Arbeitsbereich, bis jemand einen erstellt.",
+      "removeHostedRepos": "<b>{count, plural, one {# von Motir gehostetes Repository} other {# von Motir gehostete Repositorys}}</b> {count, plural, one {wird} other {werden}} gelöscht. Übernehmen Sie eines vorher, um seinen Code zu behalten.",
       "removeConfirmLabel": "Geben Sie zur Bestätigung {workspace} ein",
       "removeConfirmButton": "Arbeitsbereich entfernen",
       "removed": "{workspace} entfernt",
@@ -18672,7 +18673,13 @@
         "tag": "Review auszuführen",
         "reason": "<b>Wartet auf eine Prüfung.</b> Ihre Genehmigung wird angefragt, sobald sie bestanden ist.",
         "creditsNote": "Mit Motir-Agent prüfen wird aus den KI-Guthaben Ihrer Organisation bezahlt. motir review läuft in Ihrem eigenen Agenten.",
-        "open": "{key} öffnen: {sentence}"
+        "open": "{key} öffnen: {sentence}",
+        "reviewingHosted": "<b>Prüfung im Motir-Agent.</b> Ihre Genehmigung wird angefragt, sobald sie bestanden ist.",
+        "reviewingOwn": "<b>Prüfung in {agent}.</b> Ihre Genehmigung wird angefragt, sobald sie bestanden ist.",
+        "reviewingOwnNoAgent": "<b>Prüfung in einem Agenten.</b> Ihre Genehmigung wird angefragt, sobald sie bestanden ist.",
+        "reviewingMeta": "Gestartet <when></when> · <run>Lauf ansehen</run>",
+        "reviewingRunName": "Prüflauf von {key} ansehen",
+        "reviewingSentence": "Eine Prüfung von <title>{name}</title> läuft"
       },
       "dismiss": {
         "button": "Review verwerfen",
@@ -20263,6 +20270,44 @@
       },
       "listLabel": "Änderungsverlauf",
       "credits": "{count} Credits"
+    },
+    "activity": {
+      "label": "Aktivität beim Bau",
+      "now": "Jetzt",
+      "stage": {
+        "reading_idea": "Ihre Idee wird gelesen.",
+        "designing_domain": "Es wird ermittelt, was Ihre App braucht: Inhalte, Ansichten und Aktionen.",
+        "writing_schema": "Die Struktur, die Ihre Daten speichert, wird geschrieben.",
+        "writing_screens": "Die Ansichten, die Sie verwenden werden, werden geschrieben.",
+        "finishing": "Ihre App wird fertiggestellt und gespeichert.",
+        "change_entities_schema": "Die Struktur, die Ihre Daten speichert, wird aktualisiert.",
+        "change_screens": "Die Ansichten, die Sie verwenden werden, werden aktualisiert.",
+        "change_domain_logic": "Was Ihre App tut, wird aktualisiert: ihre Aktionen und die KI-gestützten Aktionen."
+      }
+    },
+    "stop": {
+      "label": "Bau anhalten",
+      "confirmTitle": "Diesen Bau anhalten?",
+      "confirmBody": "Der Bau hält am Ende der aktuellen Phase an. Die bereits abgeschlossenen Phasen und ihre Kosten bleiben erhalten.",
+      "confirmAction": "Bau anhalten",
+      "cancel": "Abbrechen",
+      "actionFailed": "Das Anhalten hat nicht geklappt. Der Bau läuft weiter.",
+      "retry": "Erneut versuchen",
+      "stoppedHeading": "Dieser Bau wurde angehalten",
+      "stoppedFinished": "Abgeschlossene Phasen: {stages}.",
+      "stoppedFinishedNone": "Noch keine Phase war abgeschlossen.",
+      "stoppedCost": "Bisher verbraucht: {credits} Guthaben.",
+      "stoppedCostUnknown": "Bisher verbraucht: nicht erfasst.",
+      "stoppedBy": "Angehalten von {name}."
+    },
+    "checkIn": {
+      "title": "Der Bau hat 80 % seines Budgets erreicht",
+      "body": "Der Bau pausiert am Ende der aktuellen Phase und verbraucht nichts, während er wartet. „Weiterbauen“ macht dort weiter, wo er pausiert hat; „Abschließen“ überspringt die übrigen Phasen und stellt fertig, was vorhanden ist.",
+      "keepBuilding": "Weiterbauen",
+      "finishUp": "Abschließen",
+      "pausedStatus": "Pausiert, Ihre Antwort steht noch aus.",
+      "actionFailed": "Ihre Antwort wurde nicht übermittelt. Der Bau ist weiterhin pausiert.",
+      "retry": "Erneut versuchen"
     }
   },
   "expiredApp": {

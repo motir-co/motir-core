@@ -15,7 +15,7 @@ import { withSystemContext } from '@/lib/workspaces/context';
 // then publishes, the still-waiting open report is re-sent and RECORDED, and
 // motir-codegraph holds an open row for a closed pull request. The delivery that
 // enqueued the report is no longer the truth, so a re-send reads the pull request
-// live — exactly as `codeGraphPrHeadIndex.ts` step `pr-head-v1` reads its head —
+// live — exactly as `codeGraphPrHeadIndex.ts` step `pr-head-v3` reads its head —
 // and reports what the host says instead of what it said then.
 //
 // It is built on the one-time open-pull-request report's reads
@@ -33,8 +33,16 @@ import { withSystemContext } from '@/lib/workspaces/context';
 
 /** What the host says about the pull request a held open report names. */
 export type CodeGraphForwardLiveState =
-  /** Still open: re-send the report as it is. */
-  | { kind: 'open' }
+  /**
+   * Still open: re-send the report as it is, unless its draft flag changed since
+   * (MOTIR-13718), and then report the flag as it is now, at `reportedAt`.
+   */
+  | {
+      kind: 'open';
+      draft: boolean;
+      /** The pull request's `updated_at` now. */
+      reportedAt: string;
+    }
   /** Closed or merged since: report THAT, as GitHub reports it now. */
   | {
       kind: 'ended';
@@ -87,12 +95,12 @@ export const codeGraphForwardLiveStateService = {
     if (read.kind === 'gone') return { kind: 'gone' };
 
     const pr = read.pullRequest;
-    if (pr['state'] === 'open') return { kind: 'open' };
     const ref = `${data.repoRef}#${String(data.pullRequestNumber)}`;
     const reportedAt = readTime(pr['updated_at']);
-    if (pr['state'] !== 'closed' || !reportedAt) {
+    if ((pr['state'] !== 'open' && pr['state'] !== 'closed') || !reportedAt) {
       throw new Error(`code-graph forward: ${ref} has no readable state or updated_at`);
     }
+    if (pr['state'] === 'open') return { kind: 'open', draft: pr['draft'] === true, reportedAt };
     if (pr['merged'] !== true) return { kind: 'ended', state: 'closed', reportedAt };
     // A merged report needs its merge time; a guessed one would read as a measurement.
     const mergedAt = readTime(pr['merged_at']);

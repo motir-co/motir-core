@@ -415,6 +415,46 @@ describe('after a first handover', () => {
   });
 });
 
+describe('an index the leaving workspace still owed on a GitLab project', () => {
+  // The catch-up sweep re-sends an index only from this record: the leaving workspace's own
+  // runs and queued jobs cascade with it.
+  it.each(['claimed by its run', 'never dispatched'])(
+    'is recorded for the workspace taking the project over when it was %s',
+    async (state) => {
+      const org = await makeOrg();
+      const b = await addWorkspace(org);
+      const connection = await connect(org, org.a.workspaceId, 'token-a');
+      const repo = await mirror(connection.id, org, org.a.workspaceId, '101');
+      await linkToProject(b, repo);
+      fakeGitlab(['101']);
+      if (state === 'claimed by its run') {
+        const run = await adminDb.jobRun.create({
+          data: {
+            functionId: 'system.code-graph-index',
+            eventName: 'system.code-graph-index',
+            eventId: `evt-${repo.id}`,
+            lane: 'engine',
+            attempt: 1,
+            status: 'running',
+            workspaceId: org.a.workspaceId,
+          },
+        });
+        await adminDb.githubRepo.update({
+          where: { id: repo.id },
+          data: { indexingRunId: run.id },
+        });
+      }
+
+      await remove(org, org.a);
+
+      const row = await adminDb.githubRepo.findUniqueOrThrow({ where: { id: repo.id } });
+      expect(row.workspaceId).toBe(b.workspaceId);
+      expect(row.indexingRunId).toBeNull();
+      expect(row.indexRetryDispatchedAt).not.toBeNull();
+    },
+  );
+});
+
 describe('GitLab and the delete fail apart', () => {
   it('deletes the workspace when GitLab refuses', async () => {
     const org = await makeOrg();

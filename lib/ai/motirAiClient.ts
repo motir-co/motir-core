@@ -1649,6 +1649,19 @@ export async function putConvention(input: PutConventionInput): Promise<RawConve
 /** What motir-core can ask motir-codegraph to do, in motir-ai's spelling. */
 export type CodeGraphIndexHandoffKind = 'first_index' | 'push' | 'refresh';
 
+/**
+ * The open pull request a branch is indexed for (MOTIR-13712): the code graph indexes a
+ * branch that is not the default one only while it has an open pull request that is not
+ * a draft. `reportedAt` is GitHub's own time of the state (`updated_at`), so an older
+ * report never beats a newer one.
+ */
+export interface CodeGraphIndexPullRequest {
+  number: number;
+  state: 'open';
+  draft: boolean;
+  reportedAt: string;
+}
+
 interface CodeGraphIndexHandoffCommon {
   coreOrganizationId: string;
   coreWorkspaceId: string;
@@ -1668,6 +1681,8 @@ interface CodeGraphIndexHandoffCommon {
    * what it was before the field existed.
    */
   isDefaultBranch?: boolean;
+  /** The pull request whose head this is; left unset for the default branch. */
+  pullRequest?: CodeGraphIndexPullRequest;
 }
 
 /** One handoff: a push carries the previous head and the host's changed paths. */
@@ -1682,16 +1697,19 @@ export type CodeGraphIndexHandoffInput =
 /**
  * motir-ai's answer to a handoff. `registration_in_progress` is its `429
  * rate_limited`: another request holds the repository's registration claim, nothing
- * was sent to the service, and the caller retries shortly.
+ * was sent to the service, and the caller retries shortly. `no_open_pull_request` is
+ * its `409 codegraph_no_open_pull_request` (MOTIR-13712): the code graph will not index
+ * the branch, nothing was queued, and asking again changes nothing.
  */
 export type CodeGraphIndexHandoffAnswer =
   | { outcome: 'accepted'; jobId: string }
-  | { outcome: 'registration_in_progress' };
+  | { outcome: 'registration_in_progress' }
+  | { outcome: 'no_open_pull_request' };
 
 /**
  * POST /v1/code-graph/index-handoff — start ONE first-index, push or refresh in
- * motir-codegraph through motir-ai. Every refusal other than the registration
- * retry is the §5 typed error; no error names the body.
+ * motir-codegraph through motir-ai. Every refusal other than the registration retry
+ * and the missing pull request is the §5 typed error; no error names the body.
  */
 export async function handOffCodeGraphIndex(
   input: CodeGraphIndexHandoffInput,
@@ -1710,6 +1728,7 @@ export async function handOffCodeGraphIndex(
       ref: input.ref,
       sourceUrl: input.sourceUrl,
       ...(input.isDefaultBranch !== undefined ? { isDefaultBranch: input.isDefaultBranch } : {}),
+      ...(input.pullRequest !== undefined ? { pullRequest: input.pullRequest } : {}),
       ...(input.kind === 'push'
         ? { previousCommitSha: input.previousCommitSha, changedPaths: input.changedPaths }
         : {}),
@@ -1718,6 +1737,9 @@ export async function handOffCodeGraphIndex(
   if (!res.ok) {
     const problem = await readProblem(res);
     if (problem.code === 'rate_limited') return { outcome: 'registration_in_progress' };
+    if (problem.code === 'codegraph_no_open_pull_request') {
+      return { outcome: 'no_open_pull_request' };
+    }
     throw errorFromProblem(problem);
   }
   // Validated, not cast: the job id is what the run records as the job it handed.
@@ -2638,6 +2660,8 @@ export interface CodeGraphPullRequestStateInput extends CodeGraphForwardScope {
   ref: string;
   pullRequestNumber: number;
   state: CodeGraphPullRequestState;
+  /** Whether the open pull request is a draft; sent only when true (MOTIR-13718). */
+  draft?: boolean;
   mergedAt?: string;
   /** When GitHub reported it: the service keeps the newest report per pull request. */
   reportedAt: string;
@@ -2713,6 +2737,7 @@ export function forwardPullRequestState(
       ref: input.ref,
       pullRequestNumber: input.pullRequestNumber,
       state: input.state,
+      ...(input.state === 'open' && input.draft === true ? { draft: true } : {}),
       ...(input.state === 'merged' && input.mergedAt !== undefined
         ? { mergedAt: input.mergedAt }
         : {}),

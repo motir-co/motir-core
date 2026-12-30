@@ -6991,6 +6991,7 @@
       "removeCodeIndex": "The GitHub repositories connected to {org}, the GitLab projects its other workspaces use, and the code index Motir built from them, stay with the organization. GitLab projects that only this workspace uses are disconnected.",
       "removeCodeIndexLastWorkspace": "{org}’s GitHub and GitLab connections are removed with this workspace, so its repositories are no longer connected to Motir.",
       "removeLastWorkspace": "This is {org}’s only workspace. After removing it, the organization has no workspace until someone creates one.",
+      "removeHostedRepos": "<b>{count, plural, one {# repository Motir hosts} other {# repositories Motir hosts}}</b> {count, plural, one {is} other {are}} deleted. Take one over first to keep its code.",
       "removeConfirmLabel": "Type {workspace} to confirm",
       "removeConfirmButton": "Remove workspace",
       "removed": "{workspace} removed",
@@ -18669,7 +18670,13 @@
         "tag": "Review to run",
         "reason": "<b>Waiting for a review.</b> Your approval is asked once it passes.",
         "creditsNote": "Review with Motir agent is paid from your organisation’s AI credits. motir review runs in your own agent.",
-        "open": "Open {key}: {sentence}"
+        "open": "Open {key}: {sentence}",
+        "reviewingHosted": "<b>Reviewing in Motir agent.</b> Your approval is asked once it passes.",
+        "reviewingOwn": "<b>Reviewing in {agent}.</b> Your approval is asked once it passes.",
+        "reviewingOwnNoAgent": "<b>Reviewing in an agent.</b> Your approval is asked once it passes.",
+        "reviewingMeta": "Started <when></when> · <run>See the run</run>",
+        "reviewingRunName": "See the review run of {key}",
+        "reviewingSentence": "A review of <title>{name}</title> is running"
       },
       "dismiss": {
         "button": "Dismiss the review",
@@ -20260,6 +20267,44 @@
       },
       "listLabel": "Change history",
       "credits": "{count} credits"
+    },
+    "activity": {
+      "label": "Build activity",
+      "now": "Now",
+      "stage": {
+        "reading_idea": "Reading your idea.",
+        "designing_domain": "Working out what your app needs: its things, screens and actions.",
+        "writing_schema": "Writing the structure that stores your data.",
+        "writing_screens": "Writing the screens you will use.",
+        "finishing": "Finishing up and saving your app.",
+        "change_entities_schema": "Updating the structure that stores your data.",
+        "change_screens": "Updating the screens you will use.",
+        "change_domain_logic": "Updating what your app does: its actions and the AI-backed ones."
+      }
+    },
+    "stop": {
+      "label": "Stop build",
+      "confirmTitle": "Stop this build?",
+      "confirmBody": "The build stops at the end of the stage it is on. The stages already finished and what they cost are kept.",
+      "confirmAction": "Stop build",
+      "cancel": "Cancel",
+      "actionFailed": "The stop didn't go through. The build is still running.",
+      "retry": "Try again",
+      "stoppedHeading": "This build was stopped",
+      "stoppedFinished": "Finished stages: {stages}.",
+      "stoppedFinishedNone": "No stage had finished yet.",
+      "stoppedCost": "Spent so far: {credits} credits.",
+      "stoppedCostUnknown": "Spent so far: not recorded.",
+      "stoppedBy": "Stopped by {name}."
+    },
+    "checkIn": {
+      "title": "The build is at 80% of its budget",
+      "body": "The build pauses at the end of the stage it is on and spends nothing while it waits. Keep building carries on from where it paused; Finish up skips the remaining stages and finishes what exists.",
+      "keepBuilding": "Keep building",
+      "finishUp": "Finish up",
+      "pausedStatus": "Paused, waiting for your answer.",
+      "actionFailed": "Your answer didn't go through. The build is still paused.",
+      "retry": "Try again"
     }
   },
   "expiredApp": {

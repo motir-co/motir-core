@@ -92,7 +92,8 @@ const show = (over: Partial<BuildProgressViewProps> = {}, intl = {}) =>
   renderWithIntl(<BuildProgressView {...props(over)} />, intl);
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const headline = () => screen.getByRole('heading', { level: 1 }).textContent;
-const rows = () => within(screen.getByRole('list')).getAllByRole('listitem');
+/** The stage rows alone: the activity list below them draws items of its own. */
+const rows = () => screen.getAllByRole('listitem').filter((row) => row.dataset.stage !== undefined);
 const marks = () => rows().map((row) => within(row).getByRole('img').getAttribute('aria-label'));
 
 describe('what the view shows', () => {
@@ -145,6 +146,7 @@ describe('what the view shows', () => {
   it.each([
     ['failed', copy.marker.failed],
     ['stopped_for_no_credit', copy.marker.stopped],
+    ['stopped', copy.marker.stopped],
     ['stalled', copy.marker.inProgress],
   ] as const)('keeps the stages of a %s job and claims nothing beside them', (state, mark) => {
     show({ initialReading: buildReading(2, { state }) });
@@ -275,7 +277,7 @@ describe('the poll', () => {
     },
   );
 
-  it.each(['succeeded', 'failed', 'stopped_for_no_credit'] as const)(
+  it.each(['succeeded', 'failed', 'stopped_for_no_credit', 'stopped'] as const)(
     'stops when the job is %s',
     async (state) => {
       show();

@@ -64,12 +64,19 @@ afterAll(async () => {
 });
 
 describe('codeGraphForwardLiveStateService.read', () => {
-  it('an open pull request reads open, through the repository installation', async () => {
-    const report = await seededOpenReport('live-open');
-    handoffWorld.pullRequest = livePullRequest();
-    expect(await codeGraphForwardLiveStateService.read(report)).toEqual({ kind: 'open' });
-    expect(handoffWorld.pullRequestReads).toEqual([7]);
-  });
+  it.each([[false], [true]])(
+    'an open pull request (draft %s) reads open with its flag, through the repository installation',
+    async (draft) => {
+      const report = await seededOpenReport(`live-open-${String(draft)}`);
+      handoffWorld.pullRequest = livePullRequest({ draft });
+      expect(await codeGraphForwardLiveStateService.read(report)).toEqual({
+        kind: 'open',
+        draft,
+        reportedAt: '2026-11-22T10:30:00Z',
+      });
+      expect(handoffWorld.pullRequestReads).toEqual([7]);
+    },
+  );
 
   it('a closed pull request reads ended closed, at its updated_at', async () => {
     const report = await seededOpenReport('live-closed');

@@ -87,7 +87,7 @@ describe('with nothing recorded', () => {
       })),
     );
     expect(splits.byOutcome).toEqual(
-      ['succeeded', 'failed', 'stopped_for_no_credit', null].map((value) => ({
+      ['succeeded', 'failed', 'stopped_for_no_credit', 'stopped', null].map((value) => ({
         axis: 'outcome',
         value,
         ...EMPTY,

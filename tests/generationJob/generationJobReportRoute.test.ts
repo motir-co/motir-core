@@ -81,7 +81,7 @@ describe('POST /api/generation-jobs/[id]/report', () => {
       stage: 'designing_domain',
     });
     expect(stage.status).toBe(200);
-    expect(await stage.json()).toEqual({ accepted: true });
+    expect(await stage.json()).toEqual({ accepted: true, control: 'continue' });
     expect(
       (await post(generationJobId, reportToken, { kind: 'refused_paths', paths: ['lib/db.ts'] }))
         .status,

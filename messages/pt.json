@@ -6991,6 +6991,7 @@
       "removeCodeIndex": "Os repositórios do GitHub conectados a {org}, os projetos do GitLab usados pelos outros espaços de trabalho dela e o índice de código que o Motir criou a partir deles continuam na organização. Os projetos do GitLab usados só por este espaço de trabalho são desconectados.",
       "removeCodeIndexLastWorkspace": "As conexões de {org} com o GitHub e o GitLab são removidas junto com este espaço de trabalho, então os repositórios da organização deixam de estar conectados ao Motir.",
       "removeLastWorkspace": "Este é o único espaço de trabalho de {org}. Depois de removê-lo, a organização fica sem espaço de trabalho até que alguém crie um.",
+      "removeHostedRepos": "<b>{count, plural, one {# repositório hospedado pelo Motir} other {# repositórios hospedados pelo Motir}}</b> {count, plural, one {é excluído} other {são excluídos}}. Assuma um repositório antes para manter o código dele.",
       "removeConfirmLabel": "Digite {workspace} para confirmar",
       "removeConfirmButton": "Remover espaço de trabalho",
       "removed": "{workspace} removido",
@@ -18672,7 +18673,13 @@
         "tag": "Revisão a executar",
         "reason": "<b>Aguardando uma revisão.</b> Sua aprovação é solicitada quando ela passar.",
         "creditsNote": "Revisar com o agente Motir é pago com os créditos de IA da sua organização. motir review é executado no seu próprio agente.",
-        "open": "Abrir {key}: {sentence}"
+        "open": "Abrir {key}: {sentence}",
+        "reviewingHosted": "<b>Revisando no agente Motir.</b> Sua aprovação é solicitada quando ela passar.",
+        "reviewingOwn": "<b>Revisando em {agent}.</b> Sua aprovação é solicitada quando ela passar.",
+        "reviewingOwnNoAgent": "<b>Revisando em um agente.</b> Sua aprovação é solicitada quando ela passar.",
+        "reviewingMeta": "Iniciada <when></when> · <run>Ver a execução</run>",
+        "reviewingRunName": "Ver a execução da revisão de {key}",
+        "reviewingSentence": "Uma revisão de <title>{name}</title> está em andamento"
       },
       "dismiss": {
         "button": "Descartar a revisão",
@@ -20263,6 +20270,44 @@
       },
       "listLabel": "Histórico de alterações",
       "credits": "{count} créditos"
+    },
+    "activity": {
+      "label": "Atividade da construção",
+      "now": "Agora",
+      "stage": {
+        "reading_idea": "Lendo sua ideia.",
+        "designing_domain": "Definindo o que seu aplicativo precisa: seus itens, telas e ações.",
+        "writing_schema": "Escrevendo a estrutura que armazena seus dados.",
+        "writing_screens": "Escrevendo as telas que você vai usar.",
+        "finishing": "Finalizando e salvando seu aplicativo.",
+        "change_entities_schema": "Atualizando a estrutura que armazena seus dados.",
+        "change_screens": "Atualizando as telas que você vai usar.",
+        "change_domain_logic": "Atualizando o que seu aplicativo faz: suas ações e as ações com IA."
+      }
+    },
+    "stop": {
+      "label": "Parar construção",
+      "confirmTitle": "Parar esta construção?",
+      "confirmBody": "A construção para no final da etapa em que está. As etapas já concluídas e o que elas custaram são mantidos.",
+      "confirmAction": "Parar construção",
+      "cancel": "Cancelar",
+      "actionFailed": "Não foi possível parar. A construção continua em andamento.",
+      "retry": "Tentar novamente",
+      "stoppedHeading": "Esta construção foi parada",
+      "stoppedFinished": "Etapas concluídas: {stages}.",
+      "stoppedFinishedNone": "Nenhuma etapa havia sido concluída ainda.",
+      "stoppedCost": "Gasto até agora: {credits} créditos.",
+      "stoppedCostUnknown": "Gasto até agora: não registrado.",
+      "stoppedBy": "Parada por {name}."
+    },
+    "checkIn": {
+      "title": "A construção chegou a 80% do orçamento",
+      "body": "A construção pausa no final da etapa em que está e não gasta nada enquanto espera. “Continuar construindo” retoma de onde pausou; “Finalizar” pula as etapas restantes e conclui o que já existe.",
+      "keepBuilding": "Continuar construindo",
+      "finishUp": "Finalizar",
+      "pausedStatus": "Em pausa, aguardando sua resposta.",
+      "actionFailed": "Sua resposta não foi enviada. A construção continua em pausa.",
+      "retry": "Tentar novamente"
     }
   },
   "expiredApp": {

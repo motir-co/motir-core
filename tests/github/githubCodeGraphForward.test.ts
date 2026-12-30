@@ -72,6 +72,8 @@ function prPayload(
     number?: number | null;
     headRef?: string | null;
     headRepoId?: number | null;
+    draft?: boolean;
+    state?: string;
     merged?: boolean;
     mergedAt?: string | null;
     updatedAt?: string | null;
@@ -80,7 +82,8 @@ function prPayload(
   } = {},
 ) {
   const pr: Record<string, unknown> = {
-    state: opts.action === 'closed' ? 'closed' : 'open',
+    state: opts.state ?? (opts.action === 'closed' ? 'closed' : 'open'),
+    draft: opts.draft ?? false,
     merged: opts.merged ?? false,
     title: 'A change',
     head: {
@@ -189,6 +192,32 @@ describe('a pull request on a held repository forwards ONE state report', () => 
     ]);
   });
 
+  // MOTIR-13718: the code graph keeps a branch only for an open, non-draft pull request.
+  it.each(['opened', 'reopened', 'converted_to_draft'])(
+    '%s on a draft → state open with draft true',
+    async (action) => {
+      const { forwards } = await compare(['pull_request', prPayload({ action, draft: true })]);
+      expect(forwards).toEqual([
+        expect.objectContaining({ state: 'open', draft: true, reportedAt: UPDATED_AT }),
+      ]);
+    },
+  );
+
+  it('ready_for_review → state open, with no draft field', async () => {
+    const { forwards } = await compare(['pull_request', prPayload({ action: 'ready_for_review' })]);
+    expect(forwards).toEqual([expect.objectContaining({ state: 'open', reportedAt: UPDATED_AT })]);
+    expect(forwards[0]).not.toHaveProperty('draft');
+  });
+
+  it('closing a draft → state closed, with no draft field', async () => {
+    const { forwards } = await compare([
+      'pull_request',
+      prPayload({ action: 'closed', draft: true }),
+    ]);
+    expect(forwards).toEqual([expect.objectContaining({ state: 'closed' })]);
+    expect(forwards[0]).not.toHaveProperty('draft');
+  });
+
   it('closed, not merged → state closed, no mergedAt, no retire', async () => {
     const { forwards } = await compare(['pull_request', prPayload({ action: 'closed' })]);
     expect(forwards).toHaveLength(1);
@@ -278,12 +307,13 @@ describe('forwards nothing', () => {
   it.each<[string, Delivery]>([
     ['a fork head', ['pull_request', prPayload({ headRepoId: OTHER_REPO_ID })]],
     ['a deleted fork (head.repo null)', ['pull_request', prPayload({ headRepoId: null })]],
-    ...(
-      ['synchronize', 'edited', 'ready_for_review', 'labeled', 'dequeued', 'enqueued'] as const
-    ).map((action): [string, Delivery] => [
-      `action ${action}`,
-      ['pull_request', prPayload({ action })],
+    ...(['ready_for_review', 'converted_to_draft'] as const).map((action): [string, Delivery] => [
+      `${action} on a closed pull request`,
+      ['pull_request', prPayload({ action, state: 'closed', draft: true })],
     ]),
+    ...(['synchronize', 'edited', 'labeled', 'dequeued', 'enqueued'] as const).map(
+      (action): [string, Delivery] => [`action ${action}`, ['pull_request', prPayload({ action })]],
+    ),
     ['an unknown installation (PR)', ['pull_request', prPayload({ installationId: 'nope' })]],
     [
       'a repository with no row (PR)',

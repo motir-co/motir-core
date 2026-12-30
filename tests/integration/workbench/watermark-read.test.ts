@@ -528,7 +528,7 @@ describe('COST — this read runs once a second per open Workbench', () => {
     'one documented exception — `watcher` carries no `updatedAt`, so its freshness lives ' +
     'across a relation Prisma cannot `_max` through.';
 
-  it('is ONE transaction of twenty statements, and the shape is the point', async () => {
+  it('is ONE transaction of twenty-one statements, and the shape is the point', async () => {
     for (let i = 0; i < 10; i += 1) await card(`Bulk ${i}`);
     await gateOn({ title: 'Decide me', assigneeId: fx.ownerId });
 
@@ -585,6 +585,10 @@ describe('COST — this read runs once a second per open Workbench', () => {
       // …and the REVIEWS TO RUN the tab lists and its badge counts (Bug MOTIR-11984), on
       // the list's own predicate: one aggregate, as the approvals queue's.
       'approvalGate.aggregate',
+      // …and which of those reviews are RUNNING (MOTIR-13763). A review that starts or ends
+      // changes its row's tag and writes no gate, so no aggregate above can see it; one
+      // aggregate over `dispatch_run`'s (status, started_at) index, and never one per row.
+      'dispatchRun.aggregate',
     ]);
   });
 
@@ -596,25 +600,30 @@ describe('COST — this read runs once a second per open Workbench', () => {
     // ⚠️ TWO statements for the review, never one per row: the cards come from one
     // `findMany` on the gate predicate, and their verdict records, dismissals, deliveries
     // and GitHub reviews from ONE raw query over those cards (MOTIR-10504).
-    // (The reviews-to-run aggregate, MOTIR-11984, runs in the same fan-out, so it may land
-    // before or after the raw query.)
-    expect([...seen.slice(-3)].sort(), REMEDY).toEqual(
-      ['$queryRaw', 'approvalGate.aggregate', 'approvalGate.findMany'].sort(),
+    // (The reviews-to-run aggregate, MOTIR-11984, and the running reviews', MOTIR-13763, run
+    // in the same fan-out, so they may land before or after the raw query.)
+    expect([...seen.slice(-4)].sort(), REMEDY).toEqual(
+      [
+        '$queryRaw',
+        'approvalGate.aggregate',
+        'approvalGate.findMany',
+        'dispatchRun.aggregate',
+      ].sort(),
     );
-    expect(seen).toHaveLength(21);
+    expect(seen).toHaveLength(22);
 
     // A second row adds no statement.
     await gateOn({ title: 'Merge me too', assigneeId: fx.ownerId, kind: 'pull_request_approval' });
-    expect(await statementsOf(() => workbenchWatermarkService.read(ctx()))).toHaveLength(21);
+    expect(await statementsOf(() => workbenchWatermarkService.read(ctx()))).toHaveLength(22);
   });
 
-  it('costs TWO statements more than the count read the strip already does — the control', async () => {
+  it('costs THREE statements more than the count read the strip already does — the control', async () => {
     for (let i = 0; i < 10; i += 1) await card(`Bulk ${i}`);
 
     const watermark = await statementsOf(() => workbenchWatermarkService.read(ctx()));
     const counts = await statementsOf(() => homeService.tabCounts(ctx()));
 
-    // ⚠️ THE CONTROL IS WHAT MAKES THE NUMBER MEAN ANYTHING. Twenty statements is
+    // ⚠️ THE CONTROL IS WHAT MAKES THE NUMBER MEAN ANYTHING. Twenty-one statements is
     // not obviously cheap or expensive in the abstract; what settles it is that
     // the strip ALREADY issues seventeen to render its badges for the tabs this
     // read covers, and this read answers strictly more — every tab's freshness as
@@ -629,7 +638,9 @@ describe('COST — this read runs once a second per open Workbench', () => {
     // …and one more again for the approve-and-merge rows' REVIEW (Bug MOTIR-10504): which
     // approvals are merge rows. The strip counts rows and draws no review, so it has no
     // statement to share; the review reading itself is skipped while no such row waits.
-    expect(watermark.length - comparable.length).toBe(2);
+    // …and one more for the reviews RUNNING (MOTIR-13763): a running review counts exactly as a
+    // waiting one, so the strip never asks which it is.
+    expect(watermark.length - comparable.length).toBe(3);
   });
 
   it('is bounded by the PROJECT, not by its size', async () => {
@@ -638,7 +649,7 @@ describe('COST — this read runs once a second per open Workbench', () => {
       if (i % 3 === 0) await watch(row.id, fx.ownerId);
     }
     const big = await statementsOf(() => workbenchWatermarkService.read(ctx()));
-    expect(big).toHaveLength(20);
+    expect(big).toHaveLength(21);
   });
 
   it('runs on indexes that are actually present', async () => {

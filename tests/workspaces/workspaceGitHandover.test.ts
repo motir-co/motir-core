@@ -20,6 +20,9 @@ import { projectsService } from '@/lib/services/projectsService';
 import { usersService } from '@/lib/services/usersService';
 import { workspaceGitHandoverService } from '@/lib/services/workspaceGitHandoverService';
 import { workspacesService } from '@/lib/services/workspacesService';
+import { enqueueCodeGraphIndex } from '@/lib/github/indexEnqueue';
+import { claimIndexingRepo } from '@/lib/jobs/indexRepoRow';
+import type { JobContext } from '@/lib/jobs/defineJob';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
@@ -348,56 +351,58 @@ describe('a repository Motir hosts', () => {
   });
 });
 
+const HOUR = 3_600_000;
+const HEAD = 'a'.repeat(40);
+
+async function claimedRun(workspaceId: string, repoId: string, status: 'failed' | 'running') {
+  const startedAt = new Date(Date.now() - 24 * HOUR);
+  const run = await adminDb.jobRun.create({
+    data: {
+      workspaceId,
+      functionId: 'system.code-graph-index',
+      eventName: 'system.code-graph-index',
+      eventId: `evt-${repoId}`,
+      lane: 'engine',
+      attempt: 5,
+      status,
+      startedAt,
+      finishedAt: status === 'failed' ? startedAt : null,
+    },
+  });
+  await adminDb.githubRepo.update({ where: { id: repoId }, data: { indexingRunId: run.id } });
+  return run;
+}
+
+const queuedIndex = (workspaceId: string, state: 'pending' | 'running') =>
+  adminDb.jobQueueRun.create({
+    data: {
+      jobId: 'system.code-graph-index',
+      eventName: 'system.code-graph-index',
+      workspaceId,
+      runAt: new Date(),
+      maxAttempts: 5,
+      state,
+    },
+  });
+
+/** What the catch-up sweep sends `afterMs` from now. */
+async function sweep(afterMs: number) {
+  const sent: { kind: string; workspaceId: string; repo: string }[] = [];
+  const record = (kind: string) => async (data: { workspaceId: string; repoName: string }) => {
+    sent.push({ kind, workspaceId: data.workspaceId, repo: data.repoName });
+  };
+  await codeGraphIndexCatchUpService.retryFailed({
+    now: new Date(Date.now() + afterMs),
+    deps: { enqueueIndex: record('index'), enqueueRefresh: record('refresh') },
+  });
+  return sent;
+}
+
+const GRACE = INDEX_RETRY_LOST_DISPATCH_GRACE_MS + HOUR;
+
 describe('an index the leaving workspace still owed', () => {
   // `job_run` and `job_queue` cascade with the workspace, so the handover itself has to leave
   // the record the catch-up sweep sends the index again from.
-  const HOUR = 3_600_000;
-  const HEAD = 'a'.repeat(40);
-
-  async function claimedRun(workspaceId: string, repoId: string, status: 'failed' | 'running') {
-    const startedAt = new Date(Date.now() - 24 * HOUR);
-    const run = await adminDb.jobRun.create({
-      data: {
-        workspaceId,
-        functionId: 'system.code-graph-index',
-        eventName: 'system.code-graph-index',
-        eventId: `evt-${repoId}`,
-        lane: 'engine',
-        attempt: 5,
-        status,
-        startedAt,
-        finishedAt: status === 'failed' ? startedAt : null,
-      },
-    });
-    await adminDb.githubRepo.update({ where: { id: repoId }, data: { indexingRunId: run.id } });
-    return run;
-  }
-
-  const queuedIndex = (workspaceId: string, state: 'pending' | 'running') =>
-    adminDb.jobQueueRun.create({
-      data: {
-        jobId: 'system.code-graph-index',
-        eventName: 'system.code-graph-index',
-        workspaceId,
-        runAt: new Date(),
-        maxAttempts: 5,
-        state,
-      },
-    });
-
-  /** What the catch-up sweep sends `afterMs` from now. */
-  async function sweep(afterMs: number) {
-    const sent: { kind: string; workspaceId: string; repo: string }[] = [];
-    const record = (kind: string) => async (data: { workspaceId: string; repoName: string }) => {
-      sent.push({ kind, workspaceId: data.workspaceId, repo: data.repoName });
-    };
-    await codeGraphIndexCatchUpService.retryFailed({
-      now: new Date(Date.now() + afterMs),
-      deps: { enqueueIndex: record('index'), enqueueRefresh: record('refresh') },
-    });
-    return sent;
-  }
-
   async function handedOverSetup() {
     const org = await makeOrg('indexing');
     const b = await addWorkspace(org);
@@ -406,8 +411,6 @@ describe('an index the leaving workspace still owed', () => {
     const repo = await mirror(installation.id, org, from, 'product');
     return { org, b, from, repo };
   }
-
-  const GRACE = INDEX_RETRY_LOST_DISPATCH_GRACE_MS + HOUR;
 
   it.each(['failed', 'running'] as const)(
     'is sent again from the new workspace when its run had %s',
@@ -489,6 +492,138 @@ describe('an index the leaving workspace still owed', () => {
     expect(await adminDb.githubRepo.findUniqueOrThrow({ where: { id: repo.id } })).toMatchObject({
       indexingRunId: run.id,
       indexRetryDispatchedAt: null,
+    });
+  });
+});
+
+describe('an index the leaving workspace ran on a repository connected from another', () => {
+  // MOTIR-13772: the migrate wizard indexes every repository of the organisation from the
+  // workspace it runs in, so the claim can name a run of a workspace the row does not.
+  async function indexedElsewhere() {
+    const org = await makeOrg('elsewhere');
+    const b = await addWorkspace(org);
+    const home = org.first.workspaceId;
+    const installation = await connect(org, home);
+    const repo = await mirror(installation.id, org, home, 'product');
+    return { org, home, leaving: b.workspaceId, installation, repo };
+  }
+
+  const row = (id: string) => adminDb.githubRepo.findUniqueOrThrow({ where: { id } });
+
+  it.each(['failed', 'running'] as const)(
+    'is sent again from the repository’s own workspace when its run had %s',
+    async (status) => {
+      const { org, home, leaving, repo } = await indexedElsewhere();
+      await claimedRun(leaving, repo.id, status);
+
+      await remove(org, leaving);
+
+      expect(await row(repo.id)).toMatchObject({ workspaceId: home, indexingRunId: null });
+      expect(await sweep(HOUR)).toEqual([]);
+      expect(await sweep(GRACE)).toEqual([{ kind: 'index', workspaceId: home, repo: 'product' }]);
+    },
+  );
+
+  it('is sent again when its queue row held the claim', async () => {
+    const { org, home, leaving, repo } = await indexedElsewhere();
+    const job = await queuedIndex(leaving, 'running');
+    await adminDb.githubRepo.update({ where: { id: repo.id }, data: { indexingRunId: job.id } });
+
+    await remove(org, leaving);
+
+    expect(await sweep(GRACE)).toEqual([{ kind: 'index', workspaceId: home, repo: 'product' }]);
+  });
+
+  it('is sent again when it was still queued, and no other repository is', async () => {
+    const { org, home, leaving, installation, repo } = await indexedElsewhere();
+    await mirror(installation.id, org, home, 'never-asked');
+    await enqueueCodeGraphIndex({
+      installationId: installation.installationId,
+      workspaceId: leaving,
+      repoOwner: repo.owner,
+      repoName: repo.name,
+      defaultBranch: 'main',
+    });
+    expect(await adminDb.jobQueueRun.count({ where: { workspaceId: leaving } })).toBe(1);
+
+    await remove(org, leaving);
+
+    expect(await sweep(GRACE)).toEqual([{ kind: 'index', workspaceId: home, repo: 'product' }]);
+  });
+
+  it('only releases the claim when the graph is current', async () => {
+    const { org, leaving, repo } = await indexedElsewhere();
+    await claimedRun(leaving, repo.id, 'failed');
+    await adminDb.githubRepo.update({
+      where: { id: repo.id },
+      data: { indexedAt: new Date(), indexedHeadSha: HEAD, defaultBranchHeadSha: HEAD },
+    });
+
+    await remove(org, leaving);
+
+    expect(await row(repo.id)).toMatchObject({ indexingRunId: null, indexRetryDispatchedAt: null });
+  });
+
+  it('leaves a claim a remaining workspace’s run holds', async () => {
+    const { org, home, leaving, repo } = await indexedElsewhere();
+    const run = await claimedRun(home, repo.id, 'running');
+
+    await remove(org, leaving);
+
+    expect(await row(repo.id)).toMatchObject({
+      indexingRunId: run.id,
+      indexRetryDispatchedAt: null,
+    });
+  });
+
+  describe('when its run claims the repository around the delete', () => {
+    const claimFor = (org: Org, workspaceId: string, repo: { owner: string; name: string }) =>
+      claimIndexingRepo(
+        { runId: 'queue-row' } as JobContext,
+        `${repo.owner}/${repo.name}`,
+        { organizationId: org.organizationId, workspaceId },
+        { functionId: 'system.code-graph-index', eventId: 'evt-late' },
+      );
+
+    it('claims nothing once the workspace is gone', async () => {
+      const { org, leaving, repo } = await indexedElsewhere();
+      await remove(org, leaving);
+
+      expect(await claimFor(org, leaving, repo)).toBeNull();
+      expect((await row(repo.id)).indexingRunId).toBeNull();
+    });
+
+    it('claims nothing for a reference that names no repository', async () => {
+      const { org, home, repo } = await indexedElsewhere();
+
+      expect(await claimFor(org, home, { owner: repo.owner, name: '' })).toBeNull();
+      expect((await row(repo.id)).indexingRunId).toBeNull();
+    });
+
+    it('waits for a delete in progress, then claims nothing', async () => {
+      const { org, leaving, repo } = await indexedElsewhere();
+      const deleteRow = workspaceRepository.delete.bind(workspaceRepository);
+      let claim: Promise<string | null> | undefined;
+      const during = vi
+        .spyOn(workspaceRepository, 'delete')
+        .mockImplementationOnce(async (id, tx) => {
+          claim = claimFor(org, leaving, repo);
+          await vi.waitFor(async () => {
+            const [{ waiting }] = await adminDb.$queryRaw<[{ waiting: bigint }]>`
+              SELECT count(*) AS waiting FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock'
+                AND query LIKE '%default_branch_head_sha%'`;
+            expect(Number(waiting)).toBe(1);
+          });
+          return deleteRow(id, tx);
+        });
+
+      await remove(org, leaving);
+      during.mockRestore();
+
+      expect(claim).toBeDefined();
+      expect(await claim).toBeNull();
+      expect((await row(repo.id)).indexingRunId).toBeNull();
     });
   });
 });

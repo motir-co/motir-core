@@ -75,6 +75,11 @@ async function buildOf(
   );
 }
 
+/** {@link buildOf} for a caller that holds only the job. */
+export async function buildOfJob(job: GenerationJob, tx: Tx): Promise<BuildRecord | null> {
+  return buildOf(job, await directChangeRepository.findByGenerationJobId(job.id, tx), tx);
+}
+
 async function resolveRun(input: RecordRunCreditInput): Promise<ResolvedRun | null> {
   return withWorkspaceServiceContext(input.workspaceId, async (tx) => {
     const job = await generationJobRepository.findById(input.generationJobId, tx);
@@ -94,9 +99,11 @@ function codeOf(error: unknown): string {
   return error instanceof Error ? error.name : 'unknown';
 }
 
-/** How the run ended, by its job's own status; null while it is queued or running. */
+/** How the run ended, by its job's own status; null while it is queued, running or paused. */
 function outcomeOf(job: GenerationJob): DirectRunCreditOutcome | null {
-  return job.status === 'queued' || job.status === 'running' ? null : job.status;
+  return job.status === 'queued' || job.status === 'running' || job.status === 'paused'
+    ? null
+    : job.status;
 }
 
 /** The key the run spends from: the one its row was opened with, else the build's. */

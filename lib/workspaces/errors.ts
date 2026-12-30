@@ -320,11 +320,12 @@ export class WorkspacePermissionDeniedError extends Error {
 }
 
 /** Which part of a workspace's hosting the teardown stopped at. */
-export type WorkspaceHostingTeardownStep = 'previews' | 'production' | 'database';
+export type WorkspaceHostingTeardownStep = 'previews' | 'production' | 'database' | 'repositories';
 
 /**
- * A provider call failed while a workspace's hosted applications were being torn
- * down before its delete (MOTIR-13739). The workspace and its hosting records are
+ * A provider call failed while a workspace's hosted applications (MOTIR-13739) or
+ * its Motir-hosted GitHub repositories (MOTIR-13741) were being removed before its
+ * delete. The workspace and its hosting records are
  * kept, and the same delete run again finishes what is left. → 502. `detail` is
  * for the log and the deletion request, never for the person's screen.
  */
@@ -349,7 +350,8 @@ export type WorkspaceHostingBusyReason = 'handover' | 'release' | 'restarted';
  * The workspace's hosting is in the middle of something a delete must not cut
  * across (MOTIR-13739): its AWS account is being handed to the customer
  * (`handover`), an application is releasing (`release`), or something was started
- * at a provider after the teardown and before the delete (`restarted`). Nothing is
+ * at a provider, or a repository was created, after the teardown and before the
+ * delete (`restarted`). Nothing is
  * deleted; the same delete works once it settles. → 409.
  */
 export class WorkspaceHostingBusyError extends Error {

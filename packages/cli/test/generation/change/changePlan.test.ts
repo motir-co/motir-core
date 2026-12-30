@@ -22,6 +22,14 @@ describe('parseChangeManifest', () => {
     expect(parseChangeManifest(raw(builtManifest))).toEqual(builtManifest);
   });
 
+  it('reads an app finished up before anything was written, which has neither', () => {
+    expect(parseChangeManifest(raw({ hostingUseCase: 'mvp', entities: [], screens: [] }))).toEqual({
+      hostingUseCase: 'mvp',
+      entities: [],
+      screens: [],
+    });
+  });
+
   it('trims every value and reads a missing, null or blank use case as none', () => {
     const entry = { id: ' a ', name: ' A ', filePath: ' f ' };
     const screen = { id: 'b', name: 'B', filePath: 'g' };

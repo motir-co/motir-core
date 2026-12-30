@@ -321,15 +321,6 @@ export const directChangeService = {
     });
   },
 
-  /** The change a job ran — its job id, outcome, commit and credits figure — for the run status read. */
-  async readChangeForJob(
-    generationJobId: string,
-    scope: ChangeScope,
-    tx?: Tx,
-  ): Promise<DirectChangeDTO | null> {
-    return directChangeService.readChangeByGenerationJobId(generationJobId, scope, tx);
-  },
-
   /**
    * The app's current change: the project's newest record that names a change job, its
    * job's stored status and its commit's deploy. A refused request names no job, so one

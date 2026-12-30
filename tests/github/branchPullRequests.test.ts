@@ -83,7 +83,12 @@ describe('classifyBranchPullRequest', () => {
       kind: 'pull_request',
       pr: { number: 1, state: 'open', updatedAt: UPDATED },
     });
-    expect(classify(ghPull(2, { state: 'closed' }))).toEqual({
+    // MOTIR-13718: a draft keeps its flag; a closed one has none to keep.
+    expect(classify(ghPull(1, { draft: true }))).toEqual({
+      kind: 'pull_request',
+      pr: { number: 1, state: 'open', draft: true, updatedAt: UPDATED },
+    });
+    expect(classify(ghPull(2, { state: 'closed', draft: true }))).toEqual({
       kind: 'pull_request',
       pr: { number: 2, state: 'closed', updatedAt: UPDATED },
     });
