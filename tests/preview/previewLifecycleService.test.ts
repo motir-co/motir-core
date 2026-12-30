@@ -12,6 +12,7 @@ import {
   previewReaper,
   previewStart,
 } from '@/lib/jobs/definitions/previewLifecycle';
+import { previewDeploymentsClient } from '@/lib/github/previewDeployments';
 import * as jobDispatcher from '@/lib/jobs/engine/dispatcher';
 import { getDatabasePort, resetDatabaseFakes } from '@/lib/orchestrator/database';
 import { getHostingDeployPort, resetHostingFakes } from '@/lib/orchestrator/hosting';
@@ -641,6 +642,91 @@ describe('a final status GitHub refuses the first time (MOTIR-13776)', () => {
         where: { jobId: 'preview/effect.requested', idempotencyKey: { contains: ':ready:' } },
       }),
     ).toBe(2);
+  });
+});
+
+describe('an in_progress GitHub refuses the first time (MOTIR-13778)', () => {
+  const states = () => deployments.map((d) => [d.sha, d.statuses.map((s) => s.state)]);
+
+  /** Pull request 7 opened at SHA1, its deployment made and its first post refused. */
+  async function unannounced(options?: Parameters<typeof enabledRow>[1]) {
+    const ids = await enabledRow(await makeWorkItemFixture(), options);
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    refusedStatuses = 1;
+    return { ...ids, id: (await preview()).id };
+  }
+
+  /** Move the row on while its deployment is being made. */
+  function whileDeploying(move: () => Promise<unknown>) {
+    const create = previewDeploymentsClient.createDeployment;
+    vi.spyOn(previewDeploymentsClient, 'createDeployment').mockImplementationOnce(
+      async (...args) => {
+        const made = await create.apply(previewDeploymentsClient, args);
+        await move();
+        return made;
+      },
+    );
+  }
+
+  it('is shown in progress once a later attempt works, on the one deployment', async () => {
+    await unannounced();
+    expect(await drain(0, { retries: true })).toEqual([{ status: 'announced' }]);
+    expect(states()).toEqual([[SHA1, ['in_progress']]]);
+  });
+
+  it('is not posted again once it was posted', async () => {
+    const { id } = await unannounced();
+    await drain(0, { retries: true });
+    expect(await previewLifecycleService.runEffect(id, 'announce')).toEqual({ status: 'skipped' });
+    expect(states()).toEqual([[SHA1, ['in_progress']]]);
+  });
+
+  it('is not posted for a preview that stopped building before the retry', async () => {
+    const { id } = await unannounced();
+    await expect(previewLifecycleService.runEffect(id, 'announce')).rejects.toThrow();
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'success'));
+    expect(await previewLifecycleService.runEffect(id, 'announce')).toEqual({ status: 'skipped' });
+    expect(states()).toEqual([[SHA1, []]]);
+  });
+
+  it('is not posted for a preview that stopped building while its deployment was made', async () => {
+    const { id } = await unannounced();
+    refusedStatuses = 0;
+    whileDeploying(() => previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure')));
+    expect(await previewLifecycleService.runEffect(id, 'announce')).toEqual({ status: 'skipped' });
+    expect(states()).toEqual([[SHA1, []]]);
+    // Its failure goes on that deployment, not on a second one for the head.
+    await previewLifecycleService.runEffect(id, 'report_failure');
+    expect(states()).toEqual([[SHA1, ['failure']]]);
+  });
+
+  it('a push while the deployment is made gets a deployment and an in_progress of its own', async () => {
+    const { id } = await unannounced();
+    refusedStatuses = 0;
+    whileDeploying(() => previewLifecycleService.onPullRequest(pr('synchronize', 7, SHA2)));
+    expect(await previewLifecycleService.runEffect(id, 'announce')).toEqual({ status: 'skipped' });
+    expect(await previewLifecycleService.runEffect(id, 'announce')).toEqual({
+      status: 'announced',
+    });
+    expect(states()).toEqual([
+      [SHA1, []],
+      [SHA2, ['in_progress']],
+    ]);
+  });
+
+  it('is posted by the reaper when no attempt of the job got through', async () => {
+    const { id } = await unannounced();
+    await expect(previewLifecycleService.runEffect(id, 'announce')).rejects.toThrow();
+    const now = () => new Date(Date.now() + 2 * 60 * 60_000);
+    expect(await previewLifecycleService.reap({ now })).toMatchObject({ announced: 1, failed: 0 });
+    expect(states()).toEqual([[SHA1, ['in_progress']]]);
+  });
+
+  it('does not hold back the network an AWS push needs', async () => {
+    const { rowId, id } = await unannounced({ target: 'aws' });
+    const ensure = vi.spyOn(getHostingDeployPort('aws'), 'ensurePushNamespace');
+    await expect(previewLifecycleService.runEffect(id, 'announce')).rejects.toThrow();
+    expect(ensure).toHaveBeenCalledWith({ repositoryId: rowId, kind: 'preview' });
   });
 });
 
