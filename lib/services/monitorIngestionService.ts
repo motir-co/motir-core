@@ -1,6 +1,7 @@
 import type { MonitorIssue, Prisma, WorkItem } from '@/generated/prisma/client';
 import { getGitProvider } from '@/lib/git';
 import type { GitProviderId, ReleaseContainment } from '@/lib/git/types';
+import { motirSystemContext, SystemPrincipalNotProvisionedError } from '@/lib/ai/serviceAuth';
 import { getMonitorProvider } from '@/lib/monitors';
 import { isStillAsFiled } from '@/lib/monitors/asFiled';
 import {
@@ -41,6 +42,7 @@ import { workItemsService } from '@/lib/services/workItemsService';
 import { DuplicateLinkError } from '@/lib/workItems/linkErrors';
 import { relationshipToLink } from '@/lib/workItems/linkRelationships';
 import { ReporterNotInWorkspaceError } from '@/lib/workItems/errors';
+import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import {
   bindWorkspaceContext,
   withSystemContext,
@@ -83,7 +85,8 @@ export interface MonitorReconcileConnection {
   id: string;
   projectId: string;
   workspaceId: string;
-  /** Whose identity files the bug. `null` ⇒ {@link MonitorBinderUnavailableError}. */
+  /** Who bound the project. Files the bug only where the Motir account does not
+   *  exist ({@link filingContext}); `null` there ⇒ {@link MonitorBinderUnavailableError}. */
   boundByUserId: string | null;
   /** The monitored project's slug, named in the bug body. */
   externalProjectSlug: string;
@@ -104,6 +107,40 @@ const BINDER_MISSING =
 const BINDER_CANNOT_FILE =
   'The person who bound this connection can no longer create work items in this project. ' +
   'Bind the monitored project again as someone who can.';
+
+const MOTIR_CANNOT_FILE =
+  'The Motir account cannot create work items in this project. ' +
+  'Give it access to the project, or bind the monitored project to one it can write in.';
+
+/** Who a connection's bugs are filed as, and what to say when that is refused. */
+interface FilingIdentity {
+  ctx: ServiceContext;
+  refusal: string;
+}
+
+/**
+ * Motir files the bug: a machine found it, so no person's name goes on it
+ * (MOTIR-13797). A deployment with no Motir system account — a self-hosted build,
+ * which provisions none — files as the connection's BINDER instead, because a
+ * reporter is required and the binder is the person who asked for these bugs.
+ */
+async function filingContext(connection: MonitorReconcileConnection): Promise<FilingIdentity> {
+  try {
+    return {
+      ctx: await motirSystemContext(connection.workspaceId),
+      refusal: MOTIR_CANNOT_FILE,
+    };
+  } catch (err) {
+    if (!(err instanceof SystemPrincipalNotProvisionedError)) throw err;
+  }
+  if (!connection.boundByUserId) {
+    throw new MonitorBinderUnavailableError(connection.id, BINDER_MISSING);
+  }
+  return {
+    ctx: { userId: connection.boundByUserId, workspaceId: connection.workspaceId },
+    refusal: BINDER_CANNOT_FILE,
+  };
+}
 
 /**
  * The facts a visit writes. The latest event's environment and release
@@ -169,8 +206,8 @@ export function monitorBugBody(
   return lines.join('\n\n');
 }
 
-/** Is this refusal the create path telling us the BINDER cannot file here? */
-function isBinderRefusal(err: unknown): boolean {
+/** Is this refusal the create path telling us the filing identity cannot file here? */
+function isFilingRefusal(err: unknown): boolean {
   return (
     err instanceof ReporterNotInWorkspaceError ||
     err instanceof ProjectAccessDeniedError ||
@@ -666,11 +703,8 @@ async function reconcileOnce(
   read: MonitorContextRead | null | undefined,
   fixRelease: MonitorFixReleaseRead | null | undefined,
 ): Promise<MonitorReconcileResult> {
-  const binderId = connection.boundByUserId;
-  if (!binderId) throw new MonitorBinderUnavailableError(connection.id, BINDER_MISSING);
-
+  const { ctx, refusal } = await filingContext(connection);
   const { projectId, workspaceId } = connection;
-  const ctx = { userId: binderId, workspaceId };
   // Reference data, read before the lock: the project's own workflow decides
   // what "done" means, so a team's custom terminal status counts.
   const statuses = await workflowsService.listStatusesByProject(projectId, workspaceId);
@@ -842,8 +876,8 @@ async function reconcileOnce(
       },
     );
   } catch (err) {
-    if (isBinderRefusal(err)) {
-      throw new MonitorBinderUnavailableError(connection.id, BINDER_CANNOT_FILE);
+    if (isFilingRefusal(err)) {
+      throw new MonitorBinderUnavailableError(connection.id, refusal);
     }
     throw err;
   }
@@ -900,14 +934,13 @@ export const monitorIngestionService = {
    * it duplicates, so the recurrence belongs to THAT card, and filing again would
    * undo the person's consolidation one recurrence at a time.
    *
-   * ⚠️ WHOSE NAME: the binder's, through `workItemsService.createWorkItem` with
-   * the binder's context — every create guard (the edit gate, the reporter
-   * membership check, key allocation) runs unchanged. NOT
-   * `aiWorkItemsService.fileBug`: it acts as the system principal, which exists
-   * only in Motir's own META workspace (`lib/ai/serviceAuth.ts`
-   * `resolveSystemPrincipal`) and so cannot file into a customer project. A
-   * missing binder, or one the create refuses, is
-   * {@link MonitorBinderUnavailableError} and NOTHING is written.
+   * ⚠️ WHOSE NAME: Motir's (MOTIR-13797) — a machine found the error, so the bug
+   * and its `relates_to` edge are written by the Motir system account, which enters
+   * any workspace by identity (MOTIR-9329). They go through `workItemsService`, so
+   * every create guard (the edit gate, the reporter check, key allocation) runs
+   * unchanged. Where a deployment has no such account the connection's binder files
+   * instead ({@link filingContext}). A refused filing, or a missing binder where one
+   * is needed, is {@link MonitorBinderUnavailableError} and NOTHING is written.
    *
    * ⚠️ THE BUG AND ITS LINK COMMIT TOGETHER (Bug MOTIR-8512). Deciding happens in
    * one short transaction that files nothing; a decision to file then hands the
@@ -1027,7 +1060,7 @@ export const monitorIngestionService = {
    *    {@link MONITOR_CONTEXT_READS_PER_POLL} times, and a failed read changes
    *    nothing but those two columns' freshness.
    * 4. RECONCILE each remaining issue through {@link reconcileIssue}. One issue
-   *    failing (a binder refusal included) does not stop the others. When the
+   *    failing (a refused filing included) does not stop the others. When the
    *    issue's linked bug is done and was completed by a merge, the host is asked
    *    first — also outside any lock — whether the event's release carries that
    *    merge (MOTIR-8330); a release that predates it holds the re-file.

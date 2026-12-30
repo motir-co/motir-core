@@ -1132,7 +1132,7 @@ export interface MonitorEnrichmentBackfillData {
   workspaceId: string;
   projectId: string;
   workItemId: string;
-  /** The binding's binder — the identity the bug was filed as. */
+  /** The binding's binder — the identity the enrichment reads and submits as. */
   actorId: string;
   viaMonitorConnectionId: string;
   /** `monitor-enrich-backfill:<monitor_issue.id>` — ONE enqueue per link, for

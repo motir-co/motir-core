@@ -133,13 +133,14 @@ export class MonitorConnectionNotFoundError extends Error {
 }
 
 /**
- * The person whose name a monitor-filed bug goes on cannot file it (Story
- * MOTIR-4929 · Subtask MOTIR-5578).
+ * The identity a monitor bug is filed as cannot file it (Story MOTIR-4929 ·
+ * Subtask MOTIR-5578).
  *
- * A filed bug's reporter is the person who BOUND the connection — never a system
- * principal, and never another member substituted in their place. So when that
- * person is unknown (a binding made before the column existed, or a deleted
- * account) or can no longer create work items in the project (removed from the
+ * A filed bug's reporter is the Motir system account (MOTIR-13797), or the person
+ * who BOUND the connection on a deployment without that account — never another
+ * member substituted in their place. So when the account is refused by the project,
+ * or a needed binder is unknown (a binding made before the column existed, or a
+ * deleted account) or can no longer create work items there (removed from the
  * workspace, or the project's access changed), the reconciler files NOTHING and
  * records this error's `reason` on the connection's row, where a person sees it.
  *

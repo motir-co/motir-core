@@ -93,8 +93,9 @@ import type { ServiceContext } from '@/lib/workItems/serviceContext';
 //     member (the "bound GitHub identity" the card wants in the activity log),
 //     else fall back to the workspace OWNER — a workspace manager who always
 //     passes the edit gate. This is exactly the automation engine's
-//     "transition as the owner" pattern (there is no per-tenant system member,
-//     and the meta system principal can't pass a tenant workspace's edit gate).
+//     "transition as the owner" pattern. The Motir system account could pass the
+//     gate too (MOTIR-9329); the owner stands in because the move answers a
+//     PERSON's pull request, not something Motir decided on its own.
 //   * The installation → workspace BINDING is established by the connect flow
 //     (the post-install redirect carries the workspace, as every GitHub-App
 //     product does); a webhook alone cannot know the target workspace for a fresh

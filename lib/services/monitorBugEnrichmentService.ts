@@ -130,8 +130,8 @@ export const monitorBugEnrichmentService = {
   ): Promise<MonitorBugEnrichmentOutcome> {
     if (!motirAiConfigured()) return { dispatched: false, reason: 'ai-not-configured' };
 
-    // The event omits `kind`, so the item is read — AS its creator, who for a
-    // monitor bug is the binder. Reading it here is also the proof that this runs
+    // The event omits `kind`, so the item is read — AS the trigger's actor: the
+    // bug's creator (Motir, MOTIR-13797) or, from the backfill, the binder. Reading it here is also the proof that this runs
     // after the create committed: an uncommitted row is not visible to this read.
     let item: WorkItemDto;
     try {
@@ -216,8 +216,8 @@ export const monitorBugEnrichmentService = {
       // `code` absent — not an empty set — for a project with no established
       // repository: motir-ai reads that as `no_repos` and degrades.
       { bugAuthoring, ...(code ? { code } : {}) },
-      // AS THE BINDER: the identity the bug was filed as, so the job token is
-      // scoped to a user who can actually see this project.
+      // AS THE BINDER, so the job token is scoped to a person who can actually
+      // see this project.
       { userId: binder.userId },
     );
 

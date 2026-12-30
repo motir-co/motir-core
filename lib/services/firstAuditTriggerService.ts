@@ -49,8 +49,14 @@ import { readRepoAuditState } from '@/lib/services/auditCoverageService';
 // token for a specific `userId` so motir-ai reads only what that user could, and
 // an index job carries no session. The owner is the only durable owner identity
 // in the schema (`Project` has no `ownerId`) and holds access to every project in
-// the workspace. NOT the system principal: `lib/ai/systemPrincipal.ts` is a member
-// of the META workspace only and is not a member of a customer workspace at all.
+// the workspace.
+//
+// ⚠️ A MANAGER'S AUTHORITY IS REALLY NEEDED HERE. `aiConventionService.reaudit` asks
+// for `ai:configure`, which only a manager holds. The Motir system account can enter
+// any workspace (MOTIR-9329) and acts as a manager where it has no membership, but in
+// Motir's own workspace it is a plain `member`, so there it would be refused. The
+// owner is only that authority and the token's read scope: the audit and the
+// convention are motir-ai's own records and name no person as their author.
 //
 // OUT OF SCOPE, deliberately (decision record §4): re-firing when a repo is
 // RE-indexed after new commits is a genuinely recurring-spend question the record

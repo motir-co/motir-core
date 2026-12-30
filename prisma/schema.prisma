@@ -470,10 +470,12 @@ model User {
   resolvedPageComments             PageComment[]                       @relation("PageCommentResolver")
   pageWorkItemLinksCreated         PageWorkItemLink[]                  @relation("PageWorkItemLinkCreator")
   // Monitor connections this person BOUND (Story MOTIR-4926 · MOTIR-4929 ·
-  // MOTIR-5576) — whose identity the reconciler files each monitor bug as.
-  // SetNull, NOT Cascade: removing the person must not remove the binding; the
-  // reconciler reads the null binder and records a named failure telling someone
-  // to re-bind, rather than inventing another identity.
+  // MOTIR-5576) — whose identity the monitor's enrichment and sync act as. A bug
+  // is filed as the Motir system account (MOTIR-13797), and as this person only
+  // where that account does not exist.
+  // SetNull, NOT Cascade: removing the person must not remove the binding; a sync
+  // that needs the binder reads the null and records a named failure telling
+  // someone to re-bind, rather than substituting another person.
   boundMonitorConnections          MonitorConnection[]                 @relation("MonitorConnectionBinder")
   // The capacity alert share this person last set (Story MOTIR-9539 ·
   // MOTIR-9609). SetNull: removing the person keeps the setting.
@@ -16302,10 +16304,12 @@ model MonitorConnection {
   /// (the design delta, MOTIR-5575 §12). `null` = never succeeded.
   lastPollSucceededAt DateTime? @map("last_poll_succeeded_at")
 
-  /// FK → User.id: the person who BOUND this monitored project, whose identity
-  /// every bug it files is created as. `null` on rows bound before the column
-  /// existed, and on a binder whose account is gone — the reconciler then records
-  /// a named failure rather than substituting anyone.
+  /// FK → User.id: the person who BOUND this monitored project. Its bugs are filed
+  /// as the Motir system account (MOTIR-13797); this person is who the enrichment
+  /// and the sync act as, and who files where that account does not exist. `null`
+  /// on rows bound before the column existed, and on a binder whose account is
+  /// gone — a write that needs the binder then records a named failure rather than
+  /// substituting anyone.
   boundByUserId String? @map("bound_by_user_id")
 
   // ── SYNC STATE (Story MOTIR-4931 · Subtask MOTIR-5701) ──────────────────────

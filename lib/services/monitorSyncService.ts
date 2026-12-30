@@ -520,8 +520,8 @@ function tally(summary: MonitorResolveSummary, outcome: MonitorResolveOutcome): 
 }
 
 /**
- * "The issue is gone" is said ONCE, on the bug, as the connection's BINDER — the
- * identity ingestion files as (MOTIR-4929). A missing binder, or a comment the
+ * "The issue is gone" is said ONCE, on the bug, as the connection's BINDER (the
+ * bug itself is filed as Motir, MOTIR-13797). A missing binder, or a comment the
  * create path refuses, leaves the link `gone` and records a NAMED failure on the
  * connection instead. It never substitutes another identity.
  */
