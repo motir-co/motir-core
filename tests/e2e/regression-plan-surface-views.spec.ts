@@ -131,7 +131,7 @@ test('a proposed plan reads on the surface as its own page shows it, and approve
   await chapter('Ask Motir AI for a change to this story', async () => {
     await openFromCard(page, seed.storyKey);
     await startFromCard(page);
-    await expect(rail(page)).toContainText('Split the surface work');
+    await expect(rail(page)).toContainText(`Re-plan ${seed.storyKey}`);
     await beat();
   });
 
