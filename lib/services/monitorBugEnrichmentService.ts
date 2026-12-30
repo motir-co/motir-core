@@ -15,6 +15,7 @@ import type { NormalizedMonitorIssueContext } from '@/lib/monitors/types';
 import { monitorConnectionRepository } from '@/lib/repositories/monitorConnectionRepository';
 import { monitorIssueRepository } from '@/lib/repositories/monitorIssueRepository';
 import { monitorCredentialService } from '@/lib/services/monitorCredentialService';
+import { monitorWriterService } from '@/lib/services/monitorWriterService';
 import { workflowsService } from '@/lib/services/workflowsService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { workItemRevisionRepository } from '@/lib/repositories/workItemRevisionRepository';
@@ -34,7 +35,7 @@ import { readProject } from '@/lib/workspaces/tenantRead';
 // TWO HALVES, one per work item. `dispatchEnrichment` (MOTIR-5849) submits and
 // records the job id on the link row, and writes nothing onto the card.
 // `applyAuthoredBug` (MOTIR-5851) reads the finished job, RE-VALIDATES its answer
-// and writes it onto the bug as the binder — only while the card is still exactly
+// and writes it onto the bug as Motir — only while the card is still exactly
 // as it was filed.
 //
 // ⚠️ IT RUNS IN ITS OWN JOB, AFTER THE FILING COMMITTED — the whole safety
@@ -101,7 +102,7 @@ export type MonitorAuthoringSkip =
   | 'card-changed'
   /** The bug is in a done-category status (`done`, `cancelled`, or a team's own). */
   | 'terminal-status'
-  /** The bug, its link or its binder is gone. */
+  /** The bug or its link is gone, or nobody is left to write it as. */
   | 'bug-gone';
 
 export type MonitorAuthoringOutcome =
@@ -286,8 +287,11 @@ export const monitorBugEnrichmentService = {
       link: await monitorIssueRepository.findByWorkItemId(connectionId, trigger.workItemId, tx),
       connection: await monitorConnectionRepository.findById(connectionId, tx),
     }));
-    if (!link || !connection?.boundByUserId) return { status: 'skipped', reason: 'bug-gone' };
-    const binder = { userId: connection.boundByUserId, workspaceId: trigger.workspaceId };
+    if (!link || !connection) return { status: 'skipped', reason: 'bug-gone' };
+    // Motir AI wrote the answer, so Motir writes it on the bug (MOTIR-13816). The
+    // binder is only the identity the job's token was scoped to.
+    const writer = (await monitorWriterService.resolveWriter(connection))?.ctx;
+    if (!writer) return { status: 'skipped', reason: 'bug-gone' };
 
     let view;
     try {
@@ -311,7 +315,7 @@ export const monitorBugEnrichmentService = {
 
     let bug: WorkItemDto;
     try {
-      bug = await workItemsService.getWorkItem(trigger.workItemId, binder);
+      bug = await workItemsService.getWorkItem(trigger.workItemId, writer);
     } catch (err) {
       if (err instanceof WorkItemNotFoundError) return { status: 'skipped', reason: 'bug-gone' };
       throw err;
@@ -319,18 +323,18 @@ export const monitorBugEnrichmentService = {
 
     const statuses = await workflowsService.listStatusesByProject(
       bug.projectId,
-      binder.workspaceId,
+      writer.workspaceId,
     );
     const category = statuses.find((s) => s.key === bug.status)?.category;
     if (category === 'done') return { status: 'skipped', reason: 'terminal-status' };
 
-    const filedBody = await withWorkspaceContext({ ...binder, projectId: bug.projectId }, (tx) =>
+    const filedBody = await withWorkspaceContext({ ...writer, projectId: bug.projectId }, (tx) =>
       workItemRevisionRepository.findCreatedDescription(bug.id, tx),
     );
     if (!isStillAsFiled(bug, filedBody)) return { status: 'skipped', reason: 'card-changed' };
 
     try {
-      // AS THE BINDER, through the gated write path — every rule the tree
+      // AS THE WRITER, through the gated write path — every rule the tree
       // enforces runs, with no bypass and no system context.
       await workItemsService.updateWorkItem(
         bug.id,
@@ -346,7 +350,7 @@ export const monitorBugEnrichmentService = {
           // difficulty a person set (MOTIR-6135).
           ...(answer.difficulty !== null ? { difficulty: answer.difficulty } : {}),
         },
-        binder,
+        writer,
         { expectedUpdatedAt: bug.updatedAt },
       );
     } catch (err) {

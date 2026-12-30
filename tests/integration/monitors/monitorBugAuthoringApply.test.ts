@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 // THE AUTHORED ANSWER LANDS ON THE BUG (Story MOTIR-4930 · Subtask MOTIR-5851) —
 // the finished `author_bug` result is read, re-validated and written onto the
 // bug the reconciler filed: both bodies, the type, the executor and the sizing,
-// as the binder, with `ai_draft` provenance, only while the card is still exactly
+// as Motir, with `ai_draft` provenance, only while the card is still exactly
 // as it was filed.
 //
 // Real Postgres, the real reconcile, the real write path. motir-ai is faked at its
@@ -44,6 +44,7 @@ import { makeWorkItemFixture } from '../../fixtures';
 import type { WorkItemFixture } from '../../fixtures/workItemFixtures';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
+import { seedMotirAccount } from '../../helpers/motirAccount';
 import { captureJobEvents, JobTestEngine, type CapturedJobEvent } from '../../helpers/jobs';
 
 let cap: { events: CapturedJobEvent[]; restore: () => void };
@@ -245,7 +246,42 @@ describe('a completed answer LANDS', () => {
     expect(md.slice(md.indexOf('## Context refs'))).toMatch(/could not be resolved/);
   });
 
-  it('writes through workItemsService.updateWorkItem AS THE BINDER', async () => {
+  it('is written as MOTIR, not the binder, and the activity says so (MOTIR-13816)', async () => {
+    const { fx, target } = await seed();
+    const motirId = await seedMotirAccount();
+    const { workItemId, event } = await fileAndDispatch(target, 'motir-1');
+
+    await expect(
+      monitorBugEnrichmentService.applyAuthoredBug(event, 'job_author_1'),
+    ).resolves.toEqual({ status: 'applied' });
+
+    expect((await read(workItemId)).descriptionMd).toBe(DESCRIPTION);
+    const writers = (await adminDb.workItemRevision.findMany({ where: { workItemId } })).map(
+      (r) => r.changedById,
+    );
+    // The filing and the write-up: two revisions, both Motir's.
+    expect(writers.length).toBeGreaterThan(1);
+    expect(new Set(writers)).toEqual(new Set([motirId]));
+    // The job token is still scoped to the person who connected the monitor.
+    expect(vi.mocked(submitJob).mock.calls[0]![3]).toEqual({ userId: fx.ctx.userId });
+  });
+
+  it('a binder who left after the dispatch does not stop Motir writing it', async () => {
+    const { target } = await seed();
+    await seedMotirAccount();
+    const { workItemId, event } = await fileAndDispatch(target, 'motir-2');
+    await adminDb.monitorConnection.update({
+      where: { id: target.id },
+      data: { boundByUserId: null },
+    });
+
+    await expect(
+      monitorBugEnrichmentService.applyAuthoredBug(event, 'job_author_1'),
+    ).resolves.toEqual({ status: 'applied' });
+    expect((await read(workItemId)).descriptionMd).toBe(DESCRIPTION);
+  });
+
+  it('with no Motir account, writes through workItemsService.updateWorkItem AS THE BINDER', async () => {
     const { fx, target } = await seed();
     const { event } = await fileAndDispatch(target, 'binder-1');
     const spy = vi.spyOn(workItemsService, 'updateWorkItem');

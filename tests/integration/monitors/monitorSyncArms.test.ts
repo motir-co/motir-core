@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MOTIR_SYSTEM_USER_EMAIL } from '@/lib/ai/systemPrincipal';
 import { db } from '@/lib/db';
 import {
   fakeMonitorProvider,
@@ -14,6 +15,7 @@ import {
   ProjectNotFoundError,
 } from '@/lib/projects/errors';
 import { monitorIssueRepository } from '@/lib/repositories/monitorIssueRepository';
+import { userRepository } from '@/lib/repositories/userRepository';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { commentsService } from '@/lib/services/commentsService';
 import { monitorConnectionService } from '@/lib/services/monitorConnectionService';
@@ -24,6 +26,7 @@ import { workspacesService } from '@/lib/services/workspacesService';
 import { withSystemContext } from '@/lib/workspaces/context';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
+import { seedMotirAccount } from '../../helpers/motirAccount';
 import { captureJobEvents } from '../../helpers/jobs';
 import { createTestUser, makeWorkItemFixture } from '../../fixtures';
 import type { WorkItemFixture } from '../../fixtures/workItemFixtures';
@@ -192,7 +195,7 @@ describe('resolve-back arms', () => {
     const bug = await fileOne(s, 'gone-comment');
     await adminDb.workItem.update({ where: { id: bug.id }, data: { status: 'done' } });
     fakeMonitorState().deletedIssues.add('gone-comment');
-    // SPY: no fixture makes the binder's own comment fail on demand.
+    // SPY: no fixture makes the writer's own comment fail on demand.
     vi.spyOn(commentsService, 'addComment').mockRejectedValueOnce(new Error('comments are off'));
 
     await monitorSyncService.resolveLinkedIssues(bug.id, 'done');
@@ -292,6 +295,45 @@ describe('assignee arms', () => {
     expect((await connectionRow(s.connectionId)).lastSyncError).toContain(
       'The person who bound this connection could not assign',
     );
+  });
+
+  it('a refused MOTIR account is named as itself, and no one stands in for it', async () => {
+    const s = await seed();
+    await seedMotirAccount();
+    await fileOne(s, 'refused-motir');
+    const update = vi
+      .spyOn(workItemsService, 'updateWorkItem')
+      .mockRejectedValueOnce(new ProjectAccessDeniedError('p', 'edit'));
+
+    const outcome = await monitorSyncService.applyAssignee(
+      connectionOf(s),
+      'refused-motir',
+      user(s.member.email),
+      DONE,
+    );
+
+    expect(outcome).toBe('binder_unavailable');
+    expect(update).toHaveBeenCalledTimes(1);
+    expect((await connectionRow(s.connectionId)).lastSyncError).toContain(
+      'The Motir account could not assign',
+    );
+  });
+
+  it('an unexpected failure to read the Motir account is thrown, never taken for its absence', async () => {
+    const s = await seed();
+    await fileOne(s, 'lookup');
+    const update = vi.spyOn(workItemsService, 'updateWorkItem');
+    // SPY: the member lookup answers, then the account lookup breaks.
+    const findByEmail = userRepository.findByEmail.bind(userRepository);
+    vi.spyOn(userRepository, 'findByEmail').mockImplementation(async (email, ...rest) => {
+      if (email === MOTIR_SYSTEM_USER_EMAIL) throw new Error('user read failed');
+      return findByEmail(email, ...rest);
+    });
+
+    await expect(
+      monitorSyncService.applyAssignee(connectionOf(s), 'lookup', user(s.member.email), DONE),
+    ).rejects.toThrow('user read failed');
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('an error the classifier does not know is thrown — and the poll records it, never fails', async () => {

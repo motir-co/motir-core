@@ -12,9 +12,9 @@ import {
   type MonitorReconcileConnection,
 } from '@/lib/services/monitorIngestionService';
 import { MOTIR_SYSTEM_USER_EMAIL, MOTIR_SYSTEM_USER_NAME } from '@/lib/ai/systemPrincipal';
-import { seedSystemPrincipal } from '@/scripts/plan-seed/systemPrincipal';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
+import { seedMotirAccount } from '../../helpers/motirAccount';
 import { makeWorkItemFixture } from '../../fixtures';
 import { seededBugsFolderId } from '../../fixtures/projectFixtures';
 import type { WorkItemFixture } from '../../fixtures/workItemFixtures';
@@ -93,21 +93,10 @@ function issue(overrides: Partial<NormalizedMonitorIssue> = {}): NormalizedMonit
 const bugsIn = (projectId: string) =>
   adminDb.workItem.findMany({ where: { projectId, kind: 'bug' }, orderBy: { key: 'asc' } });
 
-/** The Motir account, provisioned as the seed does — into a separate meta tenant,
- *  so it holds no membership in the monitored project's workspace. */
-async function seedMotir(): Promise<string> {
-  const meta = await makeWorkItemFixture({ name: `Meta ${seq}`, identifier: `META${seq++}` });
-  const { userId } = await seedSystemPrincipal({
-    workspaceId: meta.workspaceId,
-    projectId: meta.projectId,
-  });
-  return userId;
-}
-
 describe('whose name the bug goes on (MOTIR-13797)', () => {
   it('files as MOTIR, not the binder, in a workspace Motir is no member of', async () => {
     const { fx, connection } = await seedConnection();
-    const motirId = await seedMotir();
+    const motirId = await seedMotirAccount();
 
     const result = await monitorIngestionService.reconcileIssue(connection, issue());
 
@@ -123,7 +112,7 @@ describe('whose name the bug goes on (MOTIR-13797)', () => {
 
   it('re-files a completed bug as Motir, and its relates_to edge with it', async () => {
     const { fx, connection } = await seedConnection();
-    const motirId = await seedMotir();
+    const motirId = await seedMotirAccount();
     const first = await monitorIngestionService.reconcileIssue(connection, issue());
     await adminDb.workItem.update({ where: { id: first.workItemId }, data: { status: 'done' } });
 
@@ -147,7 +136,7 @@ describe('whose name the bug goes on (MOTIR-13797)', () => {
 
   it('needs no binder: a connection whose binder is gone still files', async () => {
     const { fx, connection } = await seedConnection();
-    const motirId = await seedMotir();
+    const motirId = await seedMotirAccount();
 
     await monitorIngestionService.reconcileIssue({ ...connection, boundByUserId: null }, issue());
 

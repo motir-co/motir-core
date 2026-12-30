@@ -20,6 +20,7 @@ import { workspacesService } from '@/lib/services/workspacesService';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
 import { captureJobEvents } from '../../helpers/jobs';
+import { seedMotirAccount } from '../../helpers/motirAccount';
 import { createTestUser, makeWorkItemFixture } from '../../fixtures';
 import type { WorkItemFixture } from '../../fixtures/workItemFixtures';
 
@@ -134,7 +135,24 @@ const assignmentEvents = () =>
 const doneKeys = async (_s: Seeded): Promise<Set<string>> => new Set(['done', 'cancelled']);
 
 describe('an assignment arrives on the bug', () => {
-  it('a new issue assigned to a member’s email is assigned to that member, as the binder', async () => {
+  it('is assigned as MOTIR, not the binder, and the activity says so (MOTIR-13816)', async () => {
+    const s = await seed();
+    const motirId = await seedMotirAccount();
+    fakeMonitorState().issues = [issue('motir', user(s.member.email))];
+
+    await monitorIngestionService.pollConnection(s.connectionId);
+
+    const bug = await bugOf(s.connectionId, 'motir');
+    expect(bug.assigneeId).toBe(s.member.id);
+    expect(assignmentEvents().map((e) => (e.data as { actorId: string }).actorId)).toEqual([
+      motirId,
+    ]);
+    const revisions = await adminDb.workItemRevision.findMany({ where: { workItemId: bug.id } });
+    expect(revisions.length).toBeGreaterThan(1);
+    expect(revisions.every((r) => r.changedById === motirId)).toBe(true);
+  });
+
+  it('with no Motir account, a member matched by email is assigned as the binder', async () => {
     const s = await seed();
     fakeMonitorState().issues = [issue('a', user(s.member.email))];
 
@@ -142,7 +160,7 @@ describe('an assignment arrives on the bug', () => {
 
     const bug = await bugOf(s.connectionId, 'a');
     expect(bug.assigneeId).toBe(s.member.id);
-    // Attributed to the BINDER — the identity ingestion files as.
+    // Attributed to the BINDER — the identity that stands in for Motir here.
     const events = assignmentEvents();
     expect(events).toHaveLength(1);
     expect((events[0]!.data as { actorId: string }).actorId).toBe(s.fx.ownerId);
@@ -262,7 +280,7 @@ describe('a recorded no-op, never a guess', () => {
     ).toBeNull();
   });
 
-  it('a missing binder records a NAMED failure and assigns nothing', async () => {
+  it('with no Motir account, a missing binder records a NAMED failure and assigns nothing', async () => {
     const s = await seed();
     fakeMonitorState().issues = [issue('nobinder', null)];
     await monitorIngestionService.pollConnection(s.connectionId);

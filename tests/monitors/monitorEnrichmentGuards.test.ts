@@ -70,14 +70,16 @@ describe('the enrichment surface — what coverage cannot see', () => {
     }
   });
 
-  it('GUARD 3 — the write goes through updateWorkItem AS THE BINDER, never a raw repository or system write (deleted ⇒ gates bypassed)', () => {
+  it('GUARD 3 — the write goes through updateWorkItem AS THE RESOLVED WRITER, never a raw repository or system write (deleted ⇒ gates bypassed)', () => {
     const body = applyBody();
     expect(body).toContain('workItemsService.updateWorkItem(');
     const src = code(read(SERVICE));
     expect(src).not.toMatch(/workItemRepository\.(update|create|upsert)/);
-    // The one write is under the binder's context — not inside a system transaction.
+    // The one write is under the monitor writer's context (Motir, or the binder where a
+    // deployment has no Motir account) — not inside a system transaction.
+    expect(body).toContain('monitorWriterService.resolveWriter(connection)');
     const write = body.slice(body.indexOf('workItemsService.updateWorkItem('));
-    expect(write.slice(0, 600)).toContain('binder');
+    expect(write.slice(0, 600)).toMatch(/\bwriter\b/);
     expect(write.slice(0, 600)).not.toContain('withSystemContext');
   });
 
