@@ -32,6 +32,7 @@ export type PreviewDeploymentPatch = Partial<
     | 'neonProjectId'
     | 'neonBranchId'
     | 'githubDeploymentId'
+    | 'announcedDeploymentId'
     | 'imageRerunRunId'
   >
 >;
@@ -121,6 +122,23 @@ export const previewDeploymentRepository = {
     const rows = await tx.previewDeployment.updateManyAndReturn({
       where: { id, state: { in: [...states] } },
       data: patch,
+    });
+    return rows[0] ?? null;
+  },
+
+  /**
+   * Give a row the GitHub deployment made for its head, whatever its state: the
+   * one status posted next must find it. Null, with nothing written, once the row
+   * is on another head or already has a deployment.
+   */
+  async attachDeployment(
+    id: string,
+    made: { headSha: string; githubDeploymentId: string },
+    tx: Prisma.TransactionClient,
+  ): Promise<PreviewDeployment | null> {
+    const rows = await tx.previewDeployment.updateManyAndReturn({
+      where: { id, headSha: made.headSha, githubDeploymentId: null },
+      data: { githubDeploymentId: made.githubDeploymentId },
     });
     return rows[0] ?? null;
   },
