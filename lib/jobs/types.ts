@@ -829,7 +829,7 @@ export interface JobEventDataMap {
    *  every live preview's usage into its organisation's CI pool. Cross-tenant. */
   'system.preview-usage-accrual': SystemScheduledData;
   /** One effect of a committed preview transition (MOTIR-5776), enqueued by the
-   *  webhook after the transition commits. */
+   *  webhook after the transition commits, or with the move that settles it. */
   'preview/effect.requested': PreviewEffectRequestedData;
   /** A preview image landed: start the head's release (MOTIR-5776). */
   'preview/start.requested': PreviewStartRequestedData;
