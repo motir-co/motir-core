@@ -19,6 +19,7 @@ import { POST as logBugPOST } from '@/app/api/internal/ai/log-bug/route';
 import { makeWorkItemFixture as makeFixture } from '../../fixtures';
 import { createTestProject, seededBugsFolderId } from '../../fixtures/projectFixtures';
 import { createTestUser } from '../../fixtures/userFixtures';
+import { seedSystemPrincipal } from '@/scripts/plan-seed/systemPrincipal';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
 
@@ -254,6 +255,75 @@ describe('POST /api/internal/ai/log-bug — the filing, and what it records', ()
     const row = await adminDb.workItem.findUnique({ where: { id: json.id } });
     expect(row?.planningModel).toBeNull();
     expect(row?.descriptionMd).toBeNull();
+  });
+});
+
+describe('whose name the bug goes on (MOTIR-13797)', () => {
+  /** What a cadence tick leaves: Motir's plan, under the owner's credential. */
+  async function openCadencePlan(fx: Fx, jobId: string): Promise<string> {
+    const plan = await plansService.createPlan(
+      fx.projectId,
+      { sourceJobId: jobId, origin: 'cadence', createdById: null },
+      fx.ctx,
+    );
+    return plan.id;
+  }
+
+  /** The Motir account as the seed provisions it, in a separate meta tenant, so it
+   *  is no member of the workspace the plan is in. */
+  async function seedMotir(): Promise<string> {
+    const meta = await makeFixture({ name: 'Meta', identifier: 'META' });
+    const { userId } = await seedSystemPrincipal({
+      workspaceId: meta.workspaceId,
+      projectId: meta.projectId,
+    });
+    return userId;
+  }
+
+  async function authorsOf(res: Response) {
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    const bug = await adminDb.workItem.findUniqueOrThrow({ where: { id } });
+    const created = await adminDb.workItemRevision.findFirstOrThrow({
+      where: { workItemId: id, changeKind: 'created' },
+    });
+    return { reporterId: bug.reporterId, createdBy: created.changedById };
+  }
+
+  it('a planning-cadence run files as MOTIR, and its trail row names no person', async () => {
+    const fx = await makeFixture();
+    const motirId = await seedMotir();
+    const planId = await openCadencePlan(fx, 'job_cadence_bug');
+
+    const authors = await authorsOf(await file(fx, 'job_cadence_bug', { title: 'Found alone' }));
+
+    expect(authors).toEqual({ reporterId: motirId, createdBy: motirId });
+    const trail = await withWorkspaceServiceContext(fx.workspaceId, (tx) =>
+      planRevisionRepository.listByPlan(planId, tx),
+    );
+    const filed = trail.filter((r) => r.changeKind === PLANNER_BUG_FILED_CHANGE_KIND);
+    expect(filed.map((r) => r.changedById)).toEqual([null]);
+  });
+
+  it('a run a PERSON started keeps that person, with the Motir account present', async () => {
+    const fx = await makeFixture();
+    await seedMotir();
+    await openPlan(fx, 'job_person_bug');
+
+    const authors = await authorsOf(await file(fx, 'job_person_bug', { title: 'Asked for' }));
+
+    expect(authors).toEqual({ reporterId: fx.ownerId, createdBy: fx.ownerId });
+  });
+
+  it('a deployment with no Motir account files a cadence bug as the token’s user', async () => {
+    const fx = await makeFixture();
+    await openCadencePlan(fx, 'job_cadence_self_hosted');
+
+    const authors = await authorsOf(
+      await file(fx, 'job_cadence_self_hosted', { title: 'Found alone' }),
+    );
+
+    expect(authors).toEqual({ reporterId: fx.ownerId, createdBy: fx.ownerId });
   });
 });
 

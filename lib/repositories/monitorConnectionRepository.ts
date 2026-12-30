@@ -221,7 +221,7 @@ export const monitorConnectionRepository = {
    * policy's system arm): the scheduled tick does not know whose connections
    * exist until it has read them. Ordered by id so a tick's fan-out is stable.
    * Each row carries its `installationId` (where the credential lives) and its
-   * `boundByUserId` (whose identity files the bugs).
+   * `boundByUserId` (who files the bugs where the deployment has no Motir account).
    *
    * ⚠️ A binding whose GRANT carries a permanent refresh refusal
    * (`refreshRevokedAt`) is LEFT OUT (MOTIR-8170). Its credential cannot refresh
