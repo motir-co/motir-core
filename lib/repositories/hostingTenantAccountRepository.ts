@@ -49,6 +49,7 @@ export const hostingTenantAccountRepository = {
         "state", "refused_count" AS "refusedCount", "last_refused_at" AS "lastRefusedAt",
         "ou_id" AS "ouId", "quotas_checked_at" AS "quotasCheckedAt", "region",
         "network_idle_since" AS "networkIdleSince", "network_removal_until" AS "networkRemovalUntil",
+        "network_missing_since" AS "networkMissingSince", "network_ready_at" AS "networkReadyAt",
         "handover_owner_email" AS "handoverOwnerEmail", "handover_github_owner" AS "handoverGithubOwner",
         "handover_started_by_user_id" AS "handoverStartedByUserId",
         "created_at" AS "createdAt", "updated_at" AS "updatedAt"`;
@@ -136,7 +137,9 @@ export const hostingTenantAccountRepository = {
 
   /** Take the right to ask AWS to delete the account's network until `until`:
    *  only a `ready` account, idle since `idleBefore` or earlier, whose removal
-   *  nobody else is asking for. True when taken. */
+   *  nobody else is asking for. True when taken. The network counts as missing
+   *  from here, before AWS is asked: a request that failed may still have landed
+   *  (MOTIR-13742). */
   async claimNetworkRemovalInTx(
     id: string,
     claim: { now: Date; idleBefore: Date; until: Date },
@@ -149,9 +152,39 @@ export const hostingTenantAccountRepository = {
         networkIdleSince: { lte: claim.idleBefore },
         ...noNetworkRemovalAt(claim.now),
       },
-      data: { networkRemovalUntil: claim.until },
+      data: {
+        networkRemovalUntil: claim.until,
+        networkMissingSince: claim.now,
+        networkReadyAt: null,
+      },
     });
     return count === 1;
+  },
+
+  /** The sweep found at `at` that a `ready` account has no network, and nothing
+   *  says since when: none was ever built, or it went before that was recorded
+   *  (MOTIR-13775). Writes nothing once an ensure has recorded that the network
+   *  stood, so a pass that read the account just before a deploy built it does
+   *  not call it missing. */
+  async markNetworkMissingInTx(id: string, at: Date, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.hostingTenantAccount.updateMany({
+      where: { id, networkMissingSince: null, networkReadyAt: null },
+      data: { networkMissingSince: at },
+    });
+  },
+
+  /** The organisation's network stands at `at`: the end of the time it was
+   *  missing (MOTIR-13742), and for an account not known to miss one, what
+   *  {@link markNetworkMissingInTx} reads. Writes nothing once recorded. */
+  async markNetworkReadyInTx(
+    organizationId: string,
+    at: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.hostingTenantAccount.updateMany({
+      where: { organizationId, networkReadyAt: null },
+      data: { networkReadyAt: at },
+    });
   },
 
   /** The delete has begun: give the claim taken until `until` back. */
@@ -167,7 +200,8 @@ export const hostingTenantAccountRepository = {
   },
 
   /** The row reached `ready` at `at`: its bootstrap has just checked the quota
-   *  targets, so the next re-check is counted from then. */
+   *  targets, so the next re-check is counted from then. Its network is missing
+   *  until the first deploy or image push builds one (MOTIR-13775). */
   async markReadyInTx(
     organizationId: string,
     at: Date,
@@ -175,7 +209,7 @@ export const hostingTenantAccountRepository = {
   ): Promise<HostingTenantAccount> {
     return tx.hostingTenantAccount.update({
       where: { organizationId },
-      data: { state: 'ready', quotasCheckedAt: at },
+      data: { state: 'ready', quotasCheckedAt: at, networkMissingSince: at },
     });
   },
 

@@ -45,6 +45,8 @@ export interface TenantAccountContext {
   /** Told before the network is ensured, so the idle sweep leaves it alone
    *  (`AwsHostingDeps.beginNetworkUse`). A teardown ensures none and passes none. */
   readonly beginNetworkUse?: () => Promise<void>;
+  /** Told once the network stands (`AwsHostingDeps.networkReady`). */
+  readonly networkReady?: () => Promise<void>;
 }
 
 /** The network stack's outputs, as plain values. */
@@ -112,6 +114,7 @@ export async function ensureTenantNetwork(account: TenantAccountContext): Promis
     },
     tags: { [TAG_ORGANIZATION]: account.organizationId, [TAG_REPOSITORY]: SHARED_REPOSITORY_TAG },
   });
+  await account.networkReady?.();
   const read = (output: string) => stackOutput(NETWORK_STACK_NAME, outputs, output);
   const list = (output: string) => read(output).split(',');
   return {

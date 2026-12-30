@@ -60,7 +60,8 @@ const CLAIM_POLL_MS = 2_000;
 export type TenantNetworkOutcome =
   /** Something uses the network; no idle period runs. */
   | 'in_use'
-  /** The account has no network; nothing to remove. */
+  /** The account has no network; nothing to remove. It is recorded as missing
+   *  (MOTIR-13775). */
   | 'no_network'
   /** Nothing uses it, for less than the idle period. */
   | 'idle'
@@ -133,12 +134,19 @@ async function sweepAccount(
   aws: TenantNetworkRemoval,
   deps: ResolvedDeps,
 ): Promise<TenantNetworkOutcome> {
+  const readAt = deps.now();
   const { usedBy, network } = await aws.read(awsAccountId);
   if (usedBy.length > 0) {
     await withSystemContext((tx) => hostingTenantAccountRepository.endNetworkIdleInTx(row.id, tx));
     return 'in_use';
   }
-  if (!network) return 'no_network';
+  if (!network) {
+    // What starts before a deploy or a push builds one fails for want of it.
+    await withSystemContext((tx) =>
+      hostingTenantAccountRepository.markNetworkMissingInTx(row.id, readAt, tx),
+    );
+    return 'no_network';
+  }
   if (isNetworkStackBusy(network)) return 'busy';
   if (isDeleteFailed(network.status)) logDeleteFailed(row, network);
 
@@ -191,6 +199,18 @@ export const tenantNetworkSweepService = {
       if (begun) return;
       await sleep(CLAIM_POLL_MS);
     }
+  },
+
+  /** The organisation's network has just been ensured: whatever failed for want
+   *  of it works again from now (MOTIR-13742). No AWS call. */
+  async networkReady(
+    organizationId: string,
+    deps: Pick<TenantNetworkSweepDeps, 'now'> = {},
+  ): Promise<void> {
+    const { now } = resolveDeps(deps);
+    await withSystemContext((tx) =>
+      hostingTenantAccountRepository.markNetworkReadyInTx(organizationId, now(), tx),
+    );
   },
 
   /** One pass over every `ready` account, holding the pass's lease. */
