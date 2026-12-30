@@ -16,6 +16,7 @@ import * as jobDispatcher from '@/lib/jobs/engine/dispatcher';
 import { getDatabasePort, resetDatabaseFakes } from '@/lib/orchestrator/database';
 import { getHostingDeployPort, resetHostingFakes } from '@/lib/orchestrator/hosting';
 import { PREVIEW_IMAGE_WORKFLOW_PATH } from '@/lib/preview/lifecycleEvents';
+import { githubWebhookInboxService } from '@/lib/services/githubWebhookInboxService';
 import { githubWebhookService } from '@/lib/services/githubWebhookService';
 import {
   PREVIEW_START_POLLS,
@@ -644,6 +645,77 @@ describe('a final status GitHub refuses the first time (MOTIR-13776)', () => {
   });
 });
 
+describe('a failed image build whose status cannot be queued (MOTIR-13779)', () => {
+  /** An announced preview, and a queue that refuses the next in-transaction write. */
+  async function announcedThenQueueAway() {
+    await enabledRow(await makeWorkItemFixture());
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    await drain();
+    const refuse = () =>
+      vi
+        .spyOn(jobDispatcher, 'enqueueEventInTransaction')
+        .mockRejectedValueOnce(new Error('the queue is away'));
+    return { mark: jobs.events.length, refuse };
+  }
+
+  it('stays building, and the run delivered again settles it and posts one failure', async () => {
+    const { mark, refuse } = await announcedThenQueueAway();
+    refuse();
+    await expect(previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'))).rejects.toThrow(
+      'the queue is away',
+    );
+    expect(await preview()).toMatchObject({ state: 'building', failureReason: null });
+
+    for (const outcome of ['failed', 'stale']) {
+      expect(await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'))).toMatchObject({
+        outcome,
+      });
+    }
+    await drain(mark);
+    const row = await preview();
+    expect(row.state).toBe('failed');
+    expect(deployments.map((d) => d.statuses)).toEqual([
+      [
+        expect.objectContaining({ state: 'in_progress' }),
+        expect.objectContaining({
+          state: 'failure',
+          description: row.failureReason!.slice(0, 140),
+        }),
+      ],
+    ]);
+  });
+
+  it("GitHub's one delivery is enough: the inbox's next attempt queues the status", async () => {
+    const { refuse } = await announcedThenQueueAway();
+    // The real queue, and the real inbox in front of the lifecycle.
+    jobs.restore();
+    const received = await githubWebhookInboxService.receive({
+      event: 'workflow_run',
+      payload: imageRun(SHA1, 7, 'failure'),
+      deliveryId: 'image-run-1',
+    });
+    expect(received.kind).toBe('accepted');
+    const ref = { deliveryId: 'image-run-1', installationId: INSTALLATION_ID, generation: 0 };
+    const reports = () =>
+      adminDb.jobQueueRun.count({
+        where: { jobId: 'preview/effect.requested', idempotencyKey: { contains: ':failure:' } },
+      });
+
+    refuse();
+    await expect(githubWebhookInboxService.processDelivery(ref)).rejects.toThrow(
+      'the queue is away',
+    );
+    expect((await preview()).state).toBe('building');
+    expect(await reports()).toBe(0);
+
+    expect(await githubWebhookInboxService.processDelivery(ref)).toMatchObject({
+      outcome: 'processed',
+    });
+    expect((await preview()).state).toBe('failed');
+    expect(await reports()).toBe(1);
+  });
+});
+
 describe('closed', () => {
   it('destroys the app and the branch, posts inactive, and closes the row', async () => {
     const fx = await makeWorkItemFixture();
@@ -821,28 +893,36 @@ describe("the webhook runs the lifecycle beside each event's own handler", () =>
     expect((await preview()).state).toBe('building');
   });
 
-  it('a lifecycle failure never fails the delivery', async () => {
+  it('a lifecycle failure never fails a pull request delivery', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.spyOn(previewLifecycleService, 'onPullRequest').mockRejectedValue(new Error('boom'));
-    vi.spyOn(previewLifecycleService, 'onImageRun').mockRejectedValue('not an error');
-    vi.spyOn(githubWebhookService, 'handlePullRequest').mockResolvedValue({
-      event: 'ignored',
-      reason: 'stubbed',
-    });
-    vi.spyOn(githubWebhookService, 'handleWorkflowRun').mockResolvedValue({
-      event: 'workflow_run',
-      outcome: 'ignored_action',
-    });
+    vi.spyOn(previewLifecycleService, 'onPullRequest')
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockRejectedValueOnce('not an error');
+    const sync = vi
+      .spyOn(githubWebhookService, 'handlePullRequest')
+      .mockResolvedValue({ event: 'ignored', reason: 'stubbed' });
     await githubWebhookService.handleEvent('pull_request', pr('opened', 7, SHA1));
-    await githubWebhookService.handleEvent('workflow_run', imageRun(SHA1, 7, 'success'));
-    expect(error).toHaveBeenCalledWith(
-      expect.stringContaining('preview lifecycle failed'),
-      expect.objectContaining({ eventType: 'pull_request', error: 'boom' }),
-    );
-    expect(error).toHaveBeenCalledWith(
-      expect.stringContaining('preview lifecycle failed'),
-      expect.objectContaining({ eventType: 'workflow_run', error: 'unknown' }),
-    );
+    await githubWebhookService.handleEvent('pull_request', pr('opened', 7, SHA1));
+    expect(sync).toHaveBeenCalledTimes(2);
+    for (const message of ['boom', 'unknown']) {
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('preview lifecycle failed'),
+        expect.objectContaining({ eventType: 'pull_request', error: message }),
+      );
+    }
+  });
+
+  it('an image run the lifecycle could not take fails its delivery, after the others ran', async () => {
+    vi.spyOn(previewLifecycleService, 'onImageRun').mockRejectedValue(new Error('boom'));
+    const meter = vi
+      .spyOn(githubWebhookService, 'handleWorkflowRun')
+      .mockResolvedValue({ event: 'workflow_run', outcome: 'ignored_action' });
+    const release = vi.spyOn(githubWebhookService, 'handleProductionImageRun').mockResolvedValue();
+    await expect(
+      githubWebhookService.handleEvent('workflow_run', imageRun(SHA1, 7, 'failure')),
+    ).rejects.toThrow('boom');
+    expect(meter).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
   });
 });
 
