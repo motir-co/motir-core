@@ -12,6 +12,7 @@ import {
   previewReaper,
   previewStart,
 } from '@/lib/jobs/definitions/previewLifecycle';
+import * as jobDispatcher from '@/lib/jobs/engine/dispatcher';
 import { getDatabasePort, resetDatabaseFakes } from '@/lib/orchestrator/database';
 import { getHostingDeployPort, resetHostingFakes } from '@/lib/orchestrator/hosting';
 import { PREVIEW_IMAGE_WORKFLOW_PATH } from '@/lib/preview/lifecycleEvents';
@@ -26,7 +27,12 @@ import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import { makeWorkItemFixture, type WorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
-import { captureJobEvents, JobTestEngine, type CapturedJobEvent } from '../helpers/jobs';
+import {
+  captureJobEvents,
+  JobTestEngine,
+  type CapturedJobEvent,
+  type JobTestEngineOutcome,
+} from '../helpers/jobs';
 
 // THE PREVIEW LIFECYCLE over real Postgres (Story MOTIR-5766 · MOTIR-5776). The
 // deploy port and the database port are the orchestrator's fakes
@@ -65,6 +71,8 @@ let fetches: Array<{ url: string; method: string }>;
 let deployments: DeploymentRecord[];
 let manifestText: string | null;
 let pullState: Map<number, 'open' | 'closed'>;
+/** How many status posts GitHub refuses, from now. */
+let refusedStatuses: number;
 let jobs: { events: CapturedJobEvent[]; restore: () => void };
 
 function json(status: number, body: unknown): Response {
@@ -104,6 +112,10 @@ function installGitHub(): void {
       if (status && method === 'POST') {
         const target = deployments.find((d) => d.id === Number(status[1]));
         if (!target) return json(404, { message: 'Not Found' });
+        if (refusedStatuses > 0) {
+          refusedStatuses -= 1;
+          return json(502, { message: 'Bad Gateway' });
+        }
         target.statuses.push(body);
         return json(201, { id: target.statuses.length });
       }
@@ -198,10 +210,22 @@ async function preview(number = 7) {
   return adminDb.previewDeployment.findFirstOrThrow({ where: { pullRequestNumber: number } });
 }
 
-/** Run every job event captured since `from` through its own job. */
-async function drain(from = 0): Promise<unknown[]> {
+/** Run a job's next attempt, with the steps its last one finished remembered. */
+async function retry(engine: JobTestEngine, last: JobTestEngineOutcome) {
+  const { calls, settledResults } = last.ctx.step.run.mock;
+  const steps = calls.flatMap(([id], i) => {
+    const step = settledResults[i]!;
+    return step.type === 'fulfilled' ? [{ id: String(id), handler: () => step.value }] : [];
+  });
+  return engine.execute({ steps });
+}
+
+/** Run every job event captured since `from` through its own job, and the ones
+ *  those jobs enqueue; with `retries`, a job that fails is attempted once more. */
+async function drain(from = 0, options: { retries?: boolean } = {}): Promise<unknown[]> {
   const results: unknown[] = [];
-  for (const event of jobs.events.slice(from)) {
+  for (let next = from; next < jobs.events.length; next += 1) {
+    const event = jobs.events[next]!;
     const fn =
       event.name === 'preview/effect.requested'
         ? previewEffect
@@ -209,7 +233,9 @@ async function drain(from = 0): Promise<unknown[]> {
           ? previewStart
           : null;
     if (!fn) continue;
-    const outcome = await new JobTestEngine({ function: fn, events: [event] }).execute();
+    const engine = new JobTestEngine({ function: fn, events: [event] });
+    let outcome = await engine.execute();
+    if (outcome.error && options.retries) outcome = await retry(engine, outcome);
     if (outcome.error) throw outcome.error;
     results.push(outcome.result);
   }
@@ -231,6 +257,7 @@ beforeEach(async () => {
   await truncateAuthTables();
   fetches = [];
   deployments = [];
+  refusedStatuses = 0;
   manifestText = JSON.stringify(MANIFEST);
   pullState = new Map([[7, 'open']]);
   const { privateKey } = generateKeyPairSync('rsa', {
@@ -295,7 +322,10 @@ describe('opened → building → ready', () => {
       outcome: 'starting',
     });
     expect((await preview()).state).toBe('starting');
-    expect(await drain(1)).toEqual([{ started: 'deployed', settled: 'ready' }]);
+    expect(await drain(1)).toEqual([
+      { started: 'deployed', settled: 'ready' },
+      { status: 'reported' },
+    ]);
 
     const ready = await preview();
     expect(ready).toMatchObject({ state: 'ready', flyAppName: `mh-${rowId}-pr7` });
@@ -446,6 +476,7 @@ describe('failure', () => {
     fly().setHealth(`mh-${rowId}-pr7`, 'unhealthy');
     if (started.status !== 'deployed') throw new Error('unreachable');
     expect(await previewLifecycleService.checkStart(started.handle)).toBe('unhealthy');
+    const mark = jobs.events.length;
     expect(
       await previewLifecycleService.settleStart((await preview()).id, SHA1, 'unhealthy'),
     ).toEqual({ status: 'failed' });
@@ -456,6 +487,7 @@ describe('failure', () => {
     });
     expect(fly().app(`mh-${rowId}-pr7`)?.live).not.toBeNull();
     // The announce never ran here, so the failure created the deployment itself.
+    await drain(mark);
     expect(deployments).toEqual([
       expect.objectContaining({
         sha: SHA1,
@@ -492,6 +524,123 @@ describe('failure', () => {
     const started = await previewLifecycleService.start((await preview()).id, SHA1);
     expect(started).toMatchObject({ status: 'failed' });
     expect((await preview()).failureReason).toMatch(/motir\.hosting\.json/);
+  });
+});
+
+describe('a final status GitHub refuses the first time (MOTIR-13776)', () => {
+  /** A preview announced and `starting` its head, with its start still to run. */
+  async function startingPreview() {
+    const ids = await enabledRow(await makeWorkItemFixture());
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    await drain();
+    const mark = jobs.events.length;
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'success'));
+    return { ...ids, mark };
+  }
+
+  /** The same preview settled `ready`, with its status not posted yet. */
+  async function unreportedReady() {
+    const { mark } = await startingPreview();
+    refusedStatuses = 1;
+    await expect(drain(mark)).rejects.toThrow('HTTP 502');
+    expect((await preview()).state).toBe('ready');
+    expect(deployments[0]!.statuses.map((s) => s.state)).toEqual(['in_progress']);
+    return jobs.events.length - 1;
+  }
+
+  it('a ready preview is shown with its address once a later attempt works', async () => {
+    const { mark } = await startingPreview();
+    refusedStatuses = 1;
+    await drain(mark, { retries: true });
+    const row = await preview();
+    expect(row.state).toBe('ready');
+    expect(deployments).toHaveLength(1);
+    expect(deployments[0]!.statuses).toEqual([
+      expect.objectContaining({ state: 'in_progress' }),
+      expect.objectContaining({ state: 'success', environment_url: `https://${row.host}` }),
+    ]);
+  });
+
+  it('a start that failed is shown with its reason once a later attempt works', async () => {
+    const { mark } = await startingPreview();
+    manifestText = null;
+    refusedStatuses = 1;
+    await drain(mark, { retries: true });
+    const row = await preview();
+    expect(row.state).toBe('failed');
+    expect(deployments[0]!.statuses).toEqual([
+      expect.objectContaining({ state: 'in_progress' }),
+      expect.objectContaining({
+        state: 'failure',
+        description: row.failureReason!.slice(0, 140),
+      }),
+    ]);
+  });
+
+  it('an unhealthy release is shown failed once a later attempt works', async () => {
+    const { mark, rowId } = await startingPreview();
+    const deploy = fly().deploy.bind(fly());
+    vi.spyOn(fly(), 'deploy').mockImplementation(async (input) => {
+      const handle = await deploy(input);
+      fly().setHealth(`mh-${rowId}-pr7`, 'unhealthy');
+      return handle;
+    });
+    refusedStatuses = 1;
+    await drain(mark, { retries: true });
+    expect(deployments[0]!.statuses.at(-1)).toMatchObject({
+      state: 'failure',
+      description: 'The preview started but failed its health check.',
+    });
+  });
+
+  it('a new head gets no success of the one before it', async () => {
+    const late = await unreportedReady();
+    await previewLifecycleService.onPullRequest(pr('synchronize', 7, SHA2));
+    expect(await drain(late)).toEqual([{ status: 'skipped' }, { status: 'announced' }]);
+    expect(deployments.map((d) => [d.sha, d.statuses.map((s) => s.state)])).toEqual([
+      [SHA1, ['in_progress']],
+      [SHA2, ['in_progress']],
+    ]);
+  });
+
+  it('a closed pull request gets no success', async () => {
+    const late = await unreportedReady();
+    await previewLifecycleService.onPullRequest(pr('closed', 7, SHA1));
+    expect((await drain(late))[0]).toEqual({ status: 'skipped' });
+    expect(deployments[0]!.statuses.map((s) => s.state)).toEqual(['in_progress', 'inactive']);
+  });
+
+  it('a row settles only with the run that reports it', async () => {
+    await startingPreview();
+    const { id } = await preview();
+    vi.spyOn(jobDispatcher, 'enqueueEventInTransaction').mockRejectedValueOnce(
+      new Error('the queue is away'),
+    );
+    await expect(previewLifecycleService.settleStart(id, SHA1, 'healthy')).rejects.toThrow(
+      'the queue is away',
+    );
+    expect((await preview()).state).toBe('starting');
+    expect(await previewLifecycleService.settleStart(id, SHA1, 'healthy')).toEqual({
+      status: 'ready',
+    });
+  });
+
+  it('a head that is ready again after a reopen is reported again', async () => {
+    const fx = await makeWorkItemFixture();
+    await enabledRow(fx);
+    // The real queue: its (job, idempotency key) index is what drops a repeat.
+    jobs.restore();
+    for (const action of ['opened', 'reopened']) {
+      await previewLifecycleService.onPullRequest(pr(action, 7, SHA1));
+      await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'success'));
+      await previewLifecycleService.settleStart((await preview()).id, SHA1, 'healthy');
+      await previewLifecycleService.onPullRequest(pr('closed', 7, SHA1));
+    }
+    expect(
+      await adminDb.jobQueueRun.count({
+        where: { jobId: 'preview/effect.requested', idempotencyKey: { contains: ':ready:' } },
+      }),
+    ).toBe(2);
   });
 });
 
@@ -749,11 +898,13 @@ describe('the reaper', () => {
     await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
     await previewLifecycleService.onPullRequest(pr('opened', 8, SHA2));
     await previewLifecycleService.onImageRun(imageRun(SHA2, 8, 'success'));
+    const mark = jobs.events.length;
 
     expect(await previewLifecycleService.reap({ now: later })).toMatchObject({
       announced: 1,
       startsAbandoned: 1,
     });
+    await drain(mark);
     expect((await preview(7)).githubDeploymentId).toEqual(expect.any(String));
     expect(await preview(8)).toMatchObject({ state: 'failed' });
     expect(deployments.map((d) => [d.sha, d.statuses.map((s) => s.state)])).toEqual([

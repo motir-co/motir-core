@@ -17,7 +17,11 @@ import type { RepositoryCoordinates } from '@/lib/github/repositoryActionsConfig
 import { seedPromotionGithub } from '@/lib/github/seedPromotion';
 import { HOSTED_IDLE_SECONDS_DEFAULT } from '@/lib/hosting/idlePolicy';
 import { parseHostingManifest, type HostingManifest } from '@/lib/hosting/manifest';
-import { sendEvent } from '@/lib/jobs/sendEvent';
+import {
+  dispatchEventInTransaction,
+  prepareEventInTransaction,
+  sendEvent,
+} from '@/lib/jobs/sendEvent';
 // From the composition root, not `./hosting`: loading it binds the preview
 // meter to the ports' destroys (MOTIR-5777), which this service never calls.
 import { getHostingDeployPort, hostingOriginSecretKey } from '@/lib/orchestrator';
@@ -78,6 +82,12 @@ import {
 // teardown clears each resource name as it destroys it, so a `closed` row that
 // still names one is exactly an unfinished teardown.
 //
+// ⚠️ A SETTLED PREVIEW'S STATUS IS AN EFFECT OF ITS OWN (MOTIR-13776). The step
+// that settles a row cannot also post its `success` or `failure`: once the row has
+// moved, the step's retry finds nothing to settle and never posts. So the move
+// queues the post in its own transaction (`commitSettled`), and the post's retry
+// re-reads the row and posts again. Nothing re-posts a settled row otherwise.
+//
 // ⚠️ OUT OF ORDER IS NORMAL. A preview-image run for any SHA but the row's head
 // is stale and ignored; a `closed` row ignores everything but a reopen.
 //
@@ -117,7 +127,7 @@ export interface PreviewLifecycleResult {
 }
 
 /** The effects a committed transition enqueues. */
-export type PreviewEffect = 'announce' | 'report_failure' | 'teardown';
+export type PreviewEffect = 'announce' | 'report_ready' | 'report_failure' | 'teardown';
 
 export interface PreviewEffectRequestedData {
   workspaceId: string;
@@ -270,6 +280,39 @@ async function commitTransition(
   return withWorkspaceServiceContext(row.workspaceId, (tx) =>
     previewDeploymentRepository.transition(row.id, from, to, patch, tx),
   );
+}
+
+/** The effect that posts a settled row's status. */
+function settledEffect(row: PreviewDeployment): PreviewEffectRequestedData {
+  const [effect, name] =
+    row.state === 'ready'
+      ? (['report_ready', 'ready'] as const)
+      : (['report_failure', 'failure'] as const);
+  return {
+    workspaceId: row.workspaceId,
+    previewId: row.id,
+    effect,
+    // The move's own time: a head that settles again, reopened or started again,
+    // is reported again.
+    idempotencyKey: `preview:${row.id}:${name}:${row.headSha}:${row.updatedAt.toISOString()}`,
+  };
+}
+
+/** Settle a row and queue its GitHub status in ONE transaction, so a settled row
+ *  always has the run that reports it. Null, with nothing queued, for a row that
+ *  has moved on. */
+async function commitSettled(
+  row: PreviewRowRef,
+  from: readonly PreviewDeploymentState[],
+  to: 'ready' | 'failed',
+  patch: Parameters<typeof previewDeploymentRepository.transition>[3] = {},
+): Promise<PreviewDeployment | null> {
+  const prepared = await prepareEventInTransaction('preview/effect.requested');
+  return withWorkspaceServiceContext(row.workspaceId, async (tx) => {
+    const settled = await previewDeploymentRepository.transition(row.id, from, to, patch, tx);
+    if (settled) await dispatchEventInTransaction(tx, prepared, settledEffect(settled));
+    return settled;
+  });
 }
 
 async function record(
@@ -567,13 +610,7 @@ export const previewLifecycleService = {
         idempotencyKey: `preview:${row.id}:start:${row.headSha}:${row.updatedAt.toISOString()}`,
       });
     } else {
-      await enqueue({
-        workspaceId: row.workspaceId,
-        previewId: row.id,
-        effect: 'report_failure',
-        // The move's own time here too: a reopened head has a new deployment.
-        idempotencyKey: `preview:${row.id}:failure:${row.headSha}:${row.updatedAt.toISOString()}`,
-      });
+      await enqueue(settledEffect(row));
     }
     return { outcome: committed.outcome, previewId: row.id };
   },
@@ -608,6 +645,15 @@ export const previewLifecycleService = {
         await this.rerunImage(row.id);
       }
       return { status: announce ? 'announced' : 'skipped' };
+    }
+    if (effect === 'report_ready') {
+      if (row.state !== 'ready') return { status: 'skipped' };
+      await postStatus(row, subject, ['ready'], {
+        state: 'success',
+        environmentUrl: `https://${row.host}`,
+        description: 'The preview is ready',
+      });
+      return { status: 'reported' };
     }
     if (row.state !== 'failed') return { status: 'skipped' };
     await postStatus(row, subject, ['failed'], {
@@ -644,10 +690,10 @@ export const previewLifecycleService = {
       if (answer !== true) {
         // Someone ran it again since the read: the effect's retry reads it anew.
         if (answer.mayClear) throw new ActionsRunsError(answer.status, 'the re-run may clear');
-        return this.failImage(row, subject);
+        return this.failImage(row);
       }
     } else if (!run) {
-      return this.failImage(row, subject);
+      return this.failImage(row);
     }
     await withWorkspaceServiceContext(row.workspaceId, (tx) =>
       previewDeploymentRepository.finishImageRerun(row.id, { runId, headSha: row.headSha }, tx),
@@ -655,15 +701,10 @@ export const previewLifecycleService = {
   },
 
   /** A row whose image run cannot be run again is `failed`, as the run was. */
-  async failImage(row: PreviewDeployment, subject: Subject): Promise<void> {
-    const failed = await commitTransition(row, ['building'], 'failed', {
+  async failImage(row: PreviewDeployment): Promise<void> {
+    await commitSettled(row, ['building'], 'failed', {
       failureReason: imageFailureReason('failure'),
       imageRerunRunId: null,
-    });
-    if (!failed) return;
-    await postStatus(failed, subject, ['failed'], {
-      state: 'failure',
-      description: failed.failureReason!,
     });
   },
 
@@ -740,10 +781,10 @@ export const previewLifecycleService = {
   },
 
   /**
-   * Settle a start: `ready` + `success` at the preview's URL, or `failed` +
-   * `failure` with a reason. A release that failed its health check is LEFT in
-   * place — the port has no stop, and a suspended preview costs nothing — so its
-   * logs can be read; closing the pull request, or the next head, replaces it.
+   * Settle a start: `ready`, or `failed` with a reason. The effect the move queues
+   * posts it to GitHub. A release that failed its health check is LEFT in place —
+   * the port has no stop, and a suspended preview costs nothing — so its logs can
+   * be read; closing the pull request, or the next head, replaces it.
    */
   async settleStart(
     previewId: string,
@@ -754,14 +795,8 @@ export const previewLifecycleService = {
     const read = await readPreview(previewId);
     if (!read || read.row.headSha !== headSha) return { status: 'skipped' };
     if (health === 'healthy') {
-      const ready = await commitTransition(read.row, ['starting'], 'ready');
-      if (!ready || !read.subject) return { status: ready ? 'ready' : 'skipped' };
-      await postStatus(ready, read.subject, ['ready'], {
-        state: 'success',
-        environmentUrl: `https://${ready.host}`,
-        description: 'The preview is ready',
-      });
-      return { status: 'ready' };
+      const ready = await commitSettled(read.row, ['starting'], 'ready');
+      return { status: ready ? 'ready' : 'skipped' };
     }
     const failureReason =
       reason ??
@@ -770,13 +805,8 @@ export const previewLifecycleService = {
             (PREVIEW_START_POLLS * PREVIEW_START_POLL_MS) / 60_000
           } minutes.`
         : 'The preview started but failed its health check.');
-    const failed = await commitTransition(read.row, ['starting'], 'failed', { failureReason });
-    if (!failed || !read.subject) return { status: failed ? 'failed' : 'skipped' };
-    await postStatus(failed, read.subject, ['failed'], {
-      state: 'failure',
-      description: failureReason,
-    });
-    return { status: 'failed' };
+    const failed = await commitSettled(read.row, ['starting'], 'failed', { failureReason });
+    return { status: failed ? 'failed' : 'skipped' };
   },
 
   /**
@@ -937,7 +967,7 @@ export const previewLifecycleService = {
         }
         if (row.state === 'building' && row.imageRerunRunId) {
           // An hour and the network is not back, or its job was lost.
-          await this.failImage(row, subject!);
+          await this.failImage(row);
           counts.startsAbandoned += 1;
         } else if (row.state === 'building' && !row.githubDeploymentId) {
           const result = await this.runEffect(row.id, 'announce');

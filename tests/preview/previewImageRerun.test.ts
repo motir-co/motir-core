@@ -43,6 +43,8 @@ let run: Run | null;
 let rerunStatus: number;
 let reruns: number;
 let statuses: string[];
+/** How many status posts GitHub refuses, from now. */
+let refusedStatuses: number;
 let jobs: { events: CapturedJobEvent[]; restore: () => void };
 let readyAt: Date;
 let organizationId: string;
@@ -65,6 +67,10 @@ function installGitHub(): void {
       const path = url.replace(`https://api.github.com/repos/${ORG}/${REPO}`, '');
       if (path === '/deployments') return json(201, { id: (deployment += 1) });
       if (path.endsWith('/statuses')) {
+        if (refusedStatuses > 0) {
+          refusedStatuses -= 1;
+          return json(502, { message: 'Bad Gateway' });
+        }
         statuses.push(JSON.parse(String(init?.body)).state);
         return json(201, { id: 1 });
       }
@@ -140,9 +146,10 @@ function ends(conclusion: string, startedAt: Date, over: Record<string, unknown>
 const preview = () => adminDb.previewDeployment.findFirstOrThrow();
 let drained = 0;
 
-/** Run every job enqueued since the last drain. */
+/** Run every job enqueued since the last drain, and the ones those jobs enqueue. */
 async function drain(): Promise<void> {
-  for (const event of jobs.events.slice(drained)) {
+  while (drained < jobs.events.length) {
+    const event = jobs.events[drained]!;
     drained += 1;
     const fn = event.name === 'preview/start.requested' ? previewStart : previewEffect;
     const outcome = await new JobTestEngine({ function: fn, events: [event] }).execute();
@@ -198,6 +205,7 @@ beforeEach(async () => {
   rerunStatus = 201;
   reruns = 0;
   statuses = [];
+  refusedStatuses = 0;
   drained = 0;
   readyAt = at(20);
   const { privateKey } = generateKeyPairSync('rsa', {
@@ -453,6 +461,26 @@ describe('the re-run against the run as GitHub has it', () => {
     expect(statuses).toEqual(['in_progress', 'failure']);
   });
 
+  it('a failure status GitHub refused is posted by the retry (MOTIR-13776)', async () => {
+    const id = await waiting();
+    // Announced already, so the one status left to post is the failure.
+    await previewLifecycleService.runEffect(id, 'announce');
+    await adminDb.previewDeployment.update({
+      where: { id },
+      data: { imageRerunRunId: String(RUN_ID) },
+    });
+    run = null;
+    refusedStatuses = 1;
+    drained = jobs.events.length - 1;
+    await expect(drain()).rejects.toThrow('HTTP 502');
+    expect((await preview()).state).toBe('failed');
+    expect(statuses).toEqual(['in_progress']);
+
+    drained -= 1;
+    await drain();
+    expect(statuses).toEqual(['in_progress', 'failure']);
+  });
+
   it('does nothing once previews are switched off', async () => {
     const id = await waiting();
     await adminDb.projectRepo.updateMany({ data: { previewEnabledAt: null } });
@@ -467,8 +495,9 @@ describe('the re-run against the run as GitHub has it', () => {
     ).toMatchObject({ startsAbandoned: 1, failed: 0 });
     expect(await preview()).toMatchObject({ state: 'failed', imageRerunRunId: null });
     // A second settle finds nothing to do.
-    const read = await preview();
-    await previewLifecycleService.failImage(read, {} as never);
+    await previewLifecycleService.failImage(await preview());
+    drained = jobs.events.length - 1;
+    await drain();
     expect(statuses).toEqual(['failure']);
   });
 });
