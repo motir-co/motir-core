@@ -70,6 +70,9 @@ const SERVICE_OF: Record<string, string> = {
   // `projectAppSurfaceService.readSurface`, asserts `project:browse`.
   app: 'lib/services/projectAppSurfaceService.ts',
   repositories: 'lib/services/projectRepoSetService.ts',
+  // MOTIR-13810 — the Phase room: `setProjectPhase` asserts `project:administer` through
+  // `projectAccessService.assertCanManage`; its READ asserts the VIEW key, `project:browse`.
+  phase: 'lib/services/projectPhaseService.ts',
   // MOTIR-9966 — the Environment room's writes (`set`, `delete`) assert
   // `repository:manage`, spelled literally in `environmentConfigService`.
   environment: 'lib/services/environmentConfigService.ts',

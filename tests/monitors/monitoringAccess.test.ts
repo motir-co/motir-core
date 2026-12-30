@@ -45,7 +45,8 @@ describe('the monitoring room is gated on integration:manage', () => {
     // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
     // MOTIR-5394); MOTIR-5278's browse view is reverted.
     // MOTIR-5278 had sent this role back to Approvals, which precedes Boards.
-    expect(refusal!.backHref).toBe('/settings/project/board');
+    // MOTIR-13810: Phase opens on `project:browse` and precedes Boards.
+    expect(refusal!.backHref).toBe('/settings/project/phase');
   });
 
   it('a built-in MEMBER holds no integration:manage, so both checks refuse', () => {

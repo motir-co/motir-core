@@ -1,7 +1,6 @@
 import type { MonitorIssue, Prisma, WorkItem } from '@/generated/prisma/client';
 import { getGitProvider } from '@/lib/git';
 import type { GitProviderId, ReleaseContainment } from '@/lib/git/types';
-import { motirSystemContext, SystemPrincipalNotProvisionedError } from '@/lib/ai/serviceAuth';
 import { getMonitorProvider } from '@/lib/monitors';
 import { isStillAsFiled } from '@/lib/monitors/asFiled';
 import {
@@ -37,6 +36,7 @@ import {
   type MonitorAccessToken,
 } from '@/lib/services/monitorCredentialService';
 import { monitorSyncService } from '@/lib/services/monitorSyncService';
+import { monitorWriterService } from '@/lib/services/monitorWriterService';
 import { workflowsService } from '@/lib/services/workflowsService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { DuplicateLinkError } from '@/lib/workItems/linkErrors';
@@ -125,20 +125,11 @@ interface FilingIdentity {
  * reporter is required and the binder is the person who asked for these bugs.
  */
 async function filingContext(connection: MonitorReconcileConnection): Promise<FilingIdentity> {
-  try {
-    return {
-      ctx: await motirSystemContext(connection.workspaceId),
-      refusal: MOTIR_CANNOT_FILE,
-    };
-  } catch (err) {
-    if (!(err instanceof SystemPrincipalNotProvisionedError)) throw err;
-  }
-  if (!connection.boundByUserId) {
-    throw new MonitorBinderUnavailableError(connection.id, BINDER_MISSING);
-  }
+  const writer = await monitorWriterService.resolveWriter(connection);
+  if (!writer) throw new MonitorBinderUnavailableError(connection.id, BINDER_MISSING);
   return {
-    ctx: { userId: connection.boundByUserId, workspaceId: connection.workspaceId },
-    refusal: BINDER_CANNOT_FILE,
+    ctx: writer.ctx,
+    refusal: writer.as === 'motir' ? MOTIR_CANNOT_FILE : BINDER_CANNOT_FILE,
   };
 }
 

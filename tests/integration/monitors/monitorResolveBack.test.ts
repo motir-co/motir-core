@@ -22,6 +22,7 @@ import { workItemsService } from '@/lib/services/workItemsService';
 import { adminDb } from '../../helpers/adminDb';
 import { truncateAuthTables } from '../../helpers/db';
 import { captureJobEvents, JobTestEngine } from '../../helpers/jobs';
+import { seedMotirAccount } from '../../helpers/motirAccount';
 import { makeWorkItemFixture } from '../../fixtures';
 import type { WorkItemFixture } from '../../fixtures/workItemFixtures';
 
@@ -315,7 +316,24 @@ describe('which links resolve', () => {
 });
 
 describe('a deleted issue says so ON THE CARD, once, and is never retried', () => {
-  it('404 → gone, ONE comment by the binder, and a later sweep does not call again', async () => {
+  it('the comment is MOTIR’s, and needs no binder (MOTIR-13816)', async () => {
+    const s = await seed();
+    const motirId = await seedMotirAccount();
+    const bug = await fileBug(s, 'gone-motir');
+    await adminDb.monitorConnection.update({
+      where: { id: s.connectionId },
+      data: { boundByUserId: null },
+    });
+    fakeMonitorState().deletedIssues.add('gone-motir');
+
+    await runJob((await complete(s, bug.id)).find((e) => e.toStatusKey === 'done')!);
+
+    const comments = await adminDb.comment.findMany({ where: { workItemId: bug.id } });
+    expect(comments.map((c) => c.authorId)).toEqual([motirId]);
+    expect((await connectionRow(s.connectionId)).lastSyncError).toBeNull();
+  });
+
+  it('with no Motir account: 404 → gone, ONE comment by the binder, and a later sweep does not call again', async () => {
     const s = await seed();
     const bug = await fileBug(s, 'deleted');
     fakeMonitorState().deletedIssues.add('deleted');
@@ -337,7 +355,7 @@ describe('a deleted issue says so ON THE CARD, once, and is never retried', () =
     expect(fakeMonitorState().resolvedIssues).toEqual(['deleted']);
   });
 
-  it('a missing binder leaves the link gone and records a NAMED failure instead', async () => {
+  it('with no Motir account, a missing binder leaves the link gone and records a NAMED failure instead', async () => {
     const s = await seed();
     const bug = await fileBug(s, 'orphan');
     await adminDb.monitorConnection.update({

@@ -302,11 +302,12 @@ describe('settings-area role-gating matrix — nav visibility (driven from the r
           // MOTIR-9966 — and Environment, whose view key is also `project:browse`
           // (General, so it leads). MOTIR-10037 — and Production, right after it.
           // MOTIR-13361 — and Apps, read-only on `project:browse`, right after that.
+          // MOTIR-13810 — and Phase, on `project:browse`, first of them all.
           if (held.has('project:administer')) {
             expect(visible).toEqual(PROJECT_SETTINGS_NAV.filter((e) => !e.projectKinds));
           } else {
             expect(visible.map((e) => e.id)).toEqual([
-              ...(held.has('project:browse') ? ['environment', 'production', 'apps'] : []),
+              ...(held.has('project:browse') ? ['phase', 'environment', 'production', 'apps'] : []),
               ...(held.has('work_item:edit') ? ['hosted-agent'] : []),
               ...(held.has('project:browse') ? ['translation'] : []),
             ]);

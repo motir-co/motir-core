@@ -247,15 +247,19 @@ describe('projectSettingsNav registry — access matrix (rides the 6.4.3 policy)
   // what the project's auto-translate is set to), which EVERY actor who reaches
   // the shell holds. So a member is offered that ONE read-only room on every
   // build, not "no section".
-  it('a member sees exactly Translation off a hosted-runs build — every other entry gates on an administrative key', () => {
-    expect(visibleSettingsNav(MEMBER).map((e) => e.id)).toEqual(['translation']);
+  // ⚠️ RE-STATED BY MOTIR-13810: the Phase room opens on `project:browse` too, and it is
+  // the first of the two in rail order.
+  it('a member sees exactly Phase and Translation off a hosted-runs build — every other entry gates on an administrative key', () => {
+    expect(visibleSettingsNav(MEMBER).map((e) => e.id)).toEqual(['phase', 'translation']);
     expect(visibleSettingsNav(MEMBER, PROJECT_SETTINGS_ROUTES).map((e) => e.id)).toEqual([
+      'phase',
       'translation',
     ]);
     // MOTIR-9966: and, in a project holding a repository Motir hosts, Environment
     // (its view key is `project:browse` too); MOTIR-10037: and Production (the same);
     // MOTIR-13361: and Apps, read-only on `project:browse`.
     expect(visibleSettingsNav(MEMBER, PROJECT_SETTINGS_NAV, SELF_HOSTED).map((e) => e.id)).toEqual([
+      'phase',
       'environment',
       'production',
       'apps',
@@ -322,6 +326,7 @@ describe('the Public page room (Story MOTIR-3875 · MOTIR-4243)', () => {
     // MOTIR-10037: and Production, the same.
     // MOTIR-13361: and Apps, read-only on `project:browse`.
     expect(visibleSettingsNav(MEMBER, PROJECT_SETTINGS_NAV, ON_CLOUD).map((e) => e.id)).toEqual([
+      'phase',
       'environment',
       'production',
       'apps',
@@ -329,6 +334,7 @@ describe('the Public page room (Story MOTIR-3875 · MOTIR-4243)', () => {
       'translation',
     ]);
     expect(visibleSettingsNav(VIEWER, PROJECT_SETTINGS_NAV, ON_CLOUD).map((e) => e.id)).toEqual([
+      'phase',
       'environment',
       'production',
       'apps',
@@ -420,6 +426,7 @@ describe('the Motir agent room (Story MOTIR-6989 · MOTIR-6995)', () => {
       'hosted-agent',
     );
     expect(visibleSettingsNav(MEMBER, PROJECT_SETTINGS_NAV, HOSTED_ONLY).map((e) => e.id)).toEqual([
+      'phase',
       'hosted-agent',
       'translation',
     ]);
@@ -611,6 +618,9 @@ describe('projectSettingsNav registry — grouping', () => {
       // room only a build-directly project is offered (design MOTIR-13133 §16).
       'app',
       'details',
+      // MOTIR-13810 — `phase` directly under `details`: whether the project is developing
+      // or live (design MOTIR-13806).
+      'phase',
       'repositories',
       // MOTIR-9966 — `environment` directly under `repositories`: a Motir
       // repository's values per environment (design/environment).
@@ -890,6 +900,13 @@ const KEY_EVIDENCE: Record<string, { permission: PermissionKey; source: string; 
     source: 'lib/services/projectAutoTranslateSettingsService.ts',
     gate: 'assertPermission',
   },
+  // MOTIR-13810 — the Phase room's WRITE: `setProjectPhase` goes through
+  // `assertCanManage`, which is `project:administer` (its READ asserts the view key).
+  phase: {
+    permission: 'project:administer',
+    source: 'lib/services/projectPhaseService.ts',
+    gate: 'projectAccessService.assertCanManage',
+  },
   // MOTIR-9966 — the Environment room's WRITE: `set` and `delete` assert
   // `repository:manage` (its READ asserts the view key, `project:browse`).
   environment: {
@@ -989,8 +1006,8 @@ describe('what each actor is offered (MOTIR-2468)', () => {
   // ⚠️ RE-STATED BY MOTIR-8830: the Translation room's view key is
   // `project:browse`, which every actor in the shell holds, so the area door no
   // longer goes away for a member — on ANY build. It opens onto that one room.
-  it('a built-in MEMBER is offered exactly Translation off a hosted-runs build — and the area door stays', () => {
-    expect(visibleSettingsNav(MEMBER).map((e) => e.id)).toEqual(['translation']);
+  it('a built-in MEMBER is offered exactly Phase and Translation off a hosted-runs build — and the area door stays', () => {
+    expect(visibleSettingsNav(MEMBER).map((e) => e.id)).toEqual(['phase', 'translation']);
     expect(hasVisibleSettingsArea(MEMBER)).toBe(true);
     expect(hasVisibleSettingsArea(MEMBER, SELF_HOSTED)).toBe(true);
   });
@@ -999,9 +1016,10 @@ describe('what each actor is offered (MOTIR-2468)', () => {
   // view key is `work_item:edit`, which a member holds, so on a build that runs
   // hosted agents the **Project settings** door COMES BACK for a member, opening
   // onto exactly that one read-only room.
-  it('a built-in MEMBER on a hosted-runs build is offered Motir agent and Translation', () => {
+  it('a built-in MEMBER on a hosted-runs build is offered Phase, Motir agent and Translation', () => {
     const hosted = { publicProjectsAvailable: false, hostedRunsAvailable: true };
     expect(visibleSettingsNav(MEMBER, PROJECT_SETTINGS_NAV, hosted).map((e) => e.id)).toEqual([
+      'phase',
       'hosted-agent',
       'translation',
     ]);
@@ -1013,13 +1031,14 @@ describe('what each actor is offered (MOTIR-2468)', () => {
   // MOTIR-5394); MOTIR-5278's browse view is reverted.
   // ⚠️ RE-STATED BY MOTIR-8830: a viewer holds `project:browse`, so it is offered
   // the read-only Translation room — and ONLY that — on any build.
-  it('a built-in VIEWER is offered exactly Translation — on any build', () => {
-    expect(visibleSettingsNav(VIEWER).map((e) => e.id)).toEqual(['translation']);
+  it('a built-in VIEWER is offered exactly Phase and Translation — on any build', () => {
+    expect(visibleSettingsNav(VIEWER).map((e) => e.id)).toEqual(['phase', 'translation']);
     expect(hasVisibleSettingsArea(VIEWER)).toBe(true);
     // A viewer may not start a hosted run, so it does not see the Motir agent room;
     // in a project holding a Motir repository it reads Environment (MOTIR-9966)
     // and Production (MOTIR-10037) and Apps (MOTIR-13361).
     expect(visibleSettingsNav(VIEWER, PROJECT_SETTINGS_NAV, ON_CLOUD).map((e) => e.id)).toEqual([
+      'phase',
       'environment',
       'production',
       'apps',
@@ -1082,7 +1101,7 @@ describe('what each actor is offered (MOTIR-2468)', () => {
   // open. So the pin reads: the ONLY entries whose write key is `project:browse` are
   // the two that declare the same key as their view key (a room with no write), and
   // in a project holding no Motir repository the key still opens one door, Translation.
-  it('`project:browse` is a WRITE key only on a read-only room, and opens ONE door — Translation — where Motir hosts nothing', () => {
+  it('`project:browse` is a WRITE key only on a read-only room, and opens TWO doors — Phase and Translation — where Motir hosts nothing', () => {
     const browseWritten = PROJECT_SETTINGS_NAV.filter((e) => e.permission === 'project:browse');
     expect(browseWritten.map((e) => e.id)).toEqual(['app', 'apps']);
     for (const entry of browseWritten) expect(entry.viewPermission).toBe('project:browse');
@@ -1092,7 +1111,7 @@ describe('what each actor is offered (MOTIR-2468)', () => {
       'apps',
     ]);
     const browse = toSettingsNavPermissions(['project:browse']);
-    expect(visibleSettingsNav(browse).map((e) => e.id)).toEqual(['translation']);
+    expect(visibleSettingsNav(browse).map((e) => e.id)).toEqual(['phase', 'translation']);
     expect(hasVisibleSettingsArea(browse)).toBe(true);
   });
 
@@ -1328,6 +1347,11 @@ const VIEW_KEY_EVIDENCE: Record<string, { source: string; gate: string }> = {
     source: 'lib/services/productionPanelService.ts',
     gate: "permissions.has('project:browse')",
   },
+  // MOTIR-13810 — the Phase room's READ asserts `project:browse`.
+  phase: {
+    source: 'lib/services/projectPhaseService.ts',
+    gate: "assertPermission(id, ctx, 'project:browse', tx)",
+  },
   // MOTIR-13361 — the Apps room: its one read asserts `project:browse`.
   apps: {
     source: 'lib/services/appsRoomService.ts',
@@ -1433,9 +1457,11 @@ describe('the VIEW key cannot drift from its destination (MOTIR-5193)', () => {
     // MOTIR-13168 adds Project type (`project:browse`), offered to build-directly only.
     // MOTIR-13453 adds App (`project:browse`), offered to build-directly only as well.
     // MOTIR-13361 adds Apps (`project:browse`), offered to a regular project only.
+    // MOTIR-13810 adds Phase (`project:browse`), offered to a regular project only.
     expect(declaring.map((e) => e.id)).toEqual([
       'project-type',
       'app',
+      'phase',
       'environment',
       'production',
       'apps',

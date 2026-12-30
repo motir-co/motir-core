@@ -141,13 +141,13 @@ test('an ADMIN keeps the whole shell — nothing was taken away', async ({ page 
 // owner's 2026-10-17 decision, design MOTIR-8822), which a member holds — so the
 // door is there, and it opens onto that ONE read-only room. Every other room is
 // still shut, which is what the rest of this test pins.
-test('a MEMBER is offered one read-only settings room — Translation — and every other room is still shut', async ({
+test('a MEMBER is offered two read-only settings rooms — Phase and Translation — and every other room is still shut', async ({
   page,
 }) => {
   await enterShellAs(page, seed.memberEmail);
 
-  // PANEL 1. The door opens straight onto the one room this member may read.
-  await expect(settingsDoor(page)).toHaveAttribute('href', '/settings/project/translation');
+  // PANEL 1. The door opens onto the first room this member may read: Phase (MOTIR-13810).
+  await expect(settingsDoor(page)).toHaveAttribute('href', '/settings/project/phase');
   // ⚠️ BOTH ROWS LEFT THIS SECTION, so for a member it is EMPTY and `SidebarNav`
   // renders no section at all. `Job runs` went with MOTIR-4843/4847 — a
   // workspace-tier pane that had been a loose row in the PROJECT's rail, now a
@@ -196,11 +196,11 @@ test('a MEMBER is offered one read-only settings room — Translation — and ev
   // ⚠️ RESTORED 2026-09-13 — the Approvals room is manage-only (MOTIR-4880 re-plan ·
   // MOTIR-5394); MOTIR-5278's browse view is reverted.
   // MOTIR-5278 had sent this back to Approvals.
-  // MOTIR-8830: the back action stays INSIDE the area — this actor holds exactly
-  // one room in it, Translation.
-  await expect(page.getByRole('link', { name: 'Translation' }).last()).toHaveAttribute(
+  // MOTIR-8830: the back action stays INSIDE the area — this actor holds
+  // two rooms in it, and Phase is the first in rail order (MOTIR-13810).
+  await expect(page.getByRole('link', { name: 'Phase' }).last()).toHaveAttribute(
     'href',
-    '/settings/project/translation',
+    '/settings/project/phase',
   );
   // …and no editable form leaked in behind the refusal.
   await expect(page.getByRole('button', { name: /add a member/i })).toHaveCount(0);
@@ -221,8 +221,8 @@ test('a VIEWER loses the destinations that refuse them, and keeps every read', a
   // MOTIR-5394); MOTIR-5278's browse view is reverted.
   // MOTIR-5278 had given a viewer the door and a disabled Approvals switch.
   // MOTIR-8830: a viewer holds `project:browse`, the Translation room's view key,
-  // so the door is back — onto that one read-only room and nothing else.
-  await expect(settingsDoor(page)).toHaveAttribute('href', '/settings/project/translation');
+  // so the door is back — onto the read-only rooms, Phase first (MOTIR-13810), and nothing else.
+  await expect(settingsDoor(page)).toHaveAttribute('href', '/settings/project/phase');
 
   // PANEL 4. The rows whose destinations refuse a viewer outright are gone.
   // ⚠️ AMENDED 2026-09-25 (Story MOTIR-6179 · MOTIR-6332): `Plans` LEFT this list
@@ -298,19 +298,28 @@ test('a hidden destination refuses a VIEWER the same way, per destination', asyn
 // Details got a door that landed on `Admins only`. These walk the door as two such
 // roles and PRESS it, because the defect was never the href string — it was the
 // page a person arrived on.
+//
+// ⚠️ RE-STATED BY MOTIR-13810: both roles hold `project:browse`, which opens the Phase room,
+// and that is the first room in rail order. So the door lands there for both, and the room
+// each role's own key opens is one press further, in the rail.
 const partialDoors: [string, keyof PermissionGatedSeed, string, string][] = [
   ['`board:configure`', 'boardsOnlyEmail', '/settings/project/board', 'Boards'],
   // `workflow:manage` opens Workflow AND Approvals; Workflow is first in the rail.
   ['`workflow:manage`', 'workflowOnlyEmail', '/settings/project/workflow', 'Workflow'],
 ];
 for (const [held, persona, href, room] of partialDoors) {
-  test(`a PARTIAL role on ${held} presses the door and lands in ${room}, not on \`Admins only\``, async ({
+  test(`a PARTIAL role on ${held} presses the door and lands in Phase, then opens ${room}, never \`Admins only\``, async ({
     page,
   }) => {
     await enterShellAs(page, seed[persona]);
 
-    await expect(settingsDoor(page)).toHaveAttribute('href', href);
+    await expect(settingsDoor(page)).toHaveAttribute('href', '/settings/project/phase');
     await settingsDoor(page).click();
+    await page.waitForURL('**/settings/project/phase');
+    await expect(page.getByRole('heading', { name: 'Phase', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Admins only' })).toHaveCount(0);
+
+    await settingsRail(page).getByRole('link', { name: room }).click();
     await page.waitForURL(`**${href}`);
 
     // The room it arrived in is the one the rail marks current…

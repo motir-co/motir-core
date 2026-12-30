@@ -3103,6 +3103,8 @@ export default defineConfig({
         // `monitorConnectionRepository.ts` 100, `MonitoringRoom.tsx` 97.5 lines /
         // 95.9 branches / 97.4 functions).
         'lib/services/monitorSyncService.ts',
+        // MOTIR-13816 — whose name every automatic monitor write goes on.
+        'lib/services/monitorWriterService.ts',
         'lib/jobs/definitions/monitorIssueResolve.ts',
         'lib/monitors/syncStates.ts',
         // Story MOTIR-4932 · Subtask MOTIR-5733 — the error-link surface (the read,
@@ -8203,6 +8205,12 @@ export default defineConfig({
         },
         // Story MOTIR-4931 · Subtask MOTIR-5708 — measured at 100 on all four.
         'lib/services/monitorSyncService.ts': {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+        'lib/services/monitorWriterService.ts': {
           lines: 90,
           functions: 90,
           branches: 90,

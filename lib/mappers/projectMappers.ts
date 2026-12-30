@@ -39,6 +39,7 @@ export function toProjectDTO(project: Project, aliases?: ProjectKeyAlias[]): Pro
     prMergeMode: project.prMergeMode,
     autoTranslateWorkContent: project.autoTranslateWorkContent,
     kind: project.kind,
+    phase: project.phase,
     ...(aliases
       ? {
           createdAt: project.createdAt.toISOString(),

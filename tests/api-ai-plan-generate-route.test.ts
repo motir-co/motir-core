@@ -199,6 +199,7 @@ describe('POST /api/ai/plan/generate', () => {
       // The onboarding marker (MOTIR-4736) — `true` here because this fixture's
       // project has never had a plan approved (`onboardingRanAt` is null).
       onboarding: true,
+      projectPhase: 'developing',
       // The starter library (MOTIR-11041) — sent on every planning submit.
       starterLibrary: await seedRegistryService.listActiveEntries(),
     });
@@ -249,6 +250,7 @@ describe('POST /api/ai/plan/generate', () => {
       // The onboarding marker (MOTIR-4736) — `true` here because this fixture's
       // project has never had a plan approved (`onboardingRanAt` is null).
       onboarding: true,
+      projectPhase: 'developing',
       // The starter library (MOTIR-11041) — sent on every planning submit.
       starterLibrary: await seedRegistryService.listActiveEntries(),
     });

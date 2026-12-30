@@ -470,9 +470,10 @@ model User {
   resolvedPageComments             PageComment[]                       @relation("PageCommentResolver")
   pageWorkItemLinksCreated         PageWorkItemLink[]                  @relation("PageWorkItemLinkCreator")
   // Monitor connections this person BOUND (Story MOTIR-4926 · MOTIR-4929 ·
-  // MOTIR-5576) — whose identity the monitor's enrichment and sync act as. A bug
-  // is filed as the Motir system account (MOTIR-13797), and as this person only
-  // where that account does not exist.
+  // MOTIR-5576) — whose identity the enrichment's Motir AI job reads as. A monitor
+  // bug and everything written on it later show the Motir system account
+  // (MOTIR-13797, MOTIR-13816), and this person only where that account does not
+  // exist.
   // SetNull, NOT Cascade: removing the person must not remove the binding; a sync
   // that needs the binder reads the null and records a named failure telling
   // someone to re-bind, rather than substituting another person.
@@ -2175,6 +2176,11 @@ model Project {
   /// an app built directly. The default makes every existing row regular, so no row
   /// is backfilled. Nothing reads it yet at this layer.
   kind                             ProjectKind           @default(regular) @map("kind")
+  /// The project's PHASE (Story MOTIR-7137 · MOTIR-13807): `developing` until a person
+  /// says the product has launched, `live` after. The default makes every existing and
+  /// every new row developing, so no row is backfilled and the create path sets nothing.
+  /// It is a person's statement, never inferred from a deployment.
+  phase                            ProjectPhase          @default(developing) @map("phase")
   /// Whether Motir's own GitHub App bot posts every agent verdict on the pull
   /// requests (Story MOTIR-10327 · MOTIR-10332; `approval-gates.md` §12.16). ON by
   /// default; the verdict is recorded in Motir either way.
@@ -2971,6 +2977,16 @@ enum ProjectKind {
   build_directly
 
   @@map("project_kind")
+}
+
+/// Whether a project's product has launched (Story MOTIR-7137 · MOTIR-13807).
+/// `developing`: still being built, planned and shipped continuously. `live`: launched,
+/// and eligible for release trains.
+enum ProjectPhase {
+  developing
+  live
+
+  @@map("project_phase")
 }
 
 /// Who answers a project's `agent_review` gate (Story MOTIR-10327 · MOTIR-10332;
@@ -16305,8 +16321,9 @@ model MonitorConnection {
   lastPollSucceededAt DateTime? @map("last_poll_succeeded_at")
 
   /// FK → User.id: the person who BOUND this monitored project. Its bugs are filed
-  /// as the Motir system account (MOTIR-13797); this person is who the enrichment
-  /// and the sync act as, and who files where that account does not exist. `null`
+  /// and updated as the Motir system account (MOTIR-13797, MOTIR-13816); this person
+  /// is who the enrichment's Motir AI job reads as, and who writes where that
+  /// account does not exist. `null`
   /// on rows bound before the column existed, and on a binder whose account is
   /// gone — a write that needs the binder then records a named failure rather than
   /// substituting anyone.

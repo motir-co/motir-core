@@ -98,6 +98,7 @@ describe('createProject — happy path', () => {
       'kind',
       'name',
       'onboardingRanAt',
+      'phase',
       'prMergeMode',
       'slug',
     ]);
@@ -108,6 +109,8 @@ describe('createProject — happy path', () => {
     expect(project.autoTranslateWorkContent).toBe(false);
     // A freshly created project is a regular one (Story MOTIR-13098 · MOTIR-13165).
     expect(project.kind).toBe('regular');
+    // A freshly created project is a developing one (Story MOTIR-7137 · MOTIR-13807).
+    expect(project.phase).toBe('developing');
     // A freshly created project has never onboarded — the marker is null until
     // its first plan is approved + materialized (Subtask 7.4 / MOTIR-1264).
     expect(project.onboardingRanAt).toBeNull();

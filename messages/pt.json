@@ -2090,6 +2090,7 @@
         "automation": "Automação"
       },
       "details": "Detalhes",
+      "phase": "Fase",
       "members": "Membros e acesso",
       "publicPage": "Página pública",
       "publicAddress": "Endereço público",
@@ -4000,6 +4001,40 @@
         "failed": "<b>Não foi possível carregar o histórico de alterações.</b> A configuração acima não foi alterada."
       }
     },
+    "phase": {
+      "title": "Fase",
+      "pageDescription": "Se este projeto ainda está sendo construído, ou está em produção e lança versões seguindo um cronograma.",
+      "card": {
+        "title": "Fase do projeto",
+        "subtitle": "O planejador sabe para qual fase está planejando, e a fase decide quais ferramentas de versão este projeto tem."
+      },
+      "control": {
+        "label": "Fase do projeto"
+      },
+      "value": {
+        "developing": "Em desenvolvimento",
+        "live": "Em produção"
+      },
+      "hint": {
+        "developing": "A entrega é contínua: cada merge de um pull request é o próximo estado do produto, e não há versões, trens de versões nem feature flags para planejar.",
+        "live": "O projeto lança seguindo um cronograma: trens de versões, datas de versão e feature flags se aplicam, e o planejador planeja para versões. Marcar um projeto como em produção não cria nenhum trem e não muda em nada como é feito o merge de um pull request."
+      },
+      "saving": "Salvando…",
+      "changeFailed": "Não foi possível alterar a fase. Nada foi alterado.",
+      "loadFailed": "Não foi possível carregar esta configuração.",
+      "retry": "Tentar novamente",
+      "readOnly": "Somente leitura",
+      "readOnlyNote": "Somente um administrador do projeto pode alterar a fase.",
+      "readOnlyValue": {
+        "developing": "Este projeto está sendo construído: cada merge de um pull request é o próximo estado dele.",
+        "live": "Este projeto está em produção e lança seguindo um cronograma."
+      },
+      "refused": {
+        "title": "Este projeto continua em produção",
+        "reason": "Este projeto tem um trem de versões, e um projeto só pode voltar a ficar em desenvolvimento enquanto não tiver nenhum.",
+        "link": "Abrir trens de versões"
+      }
+    },
     "hostedAgent": {
       "title": "Agente Motir",
       "pageDescription": "Quais modelos o Motir AI e as execuções do agente Motir usam neste projeto. O botão Executar pré-seleciona o modelo de uma execução pela dificuldade do item de trabalho; quem inicia a execução ainda pode escolher outro.",
@@ -4334,6 +4369,7 @@
       "title": "Somente administradores",
       "section": {
         "details": "Os detalhes do projeto e as ações que os alteram — o nome, a chave, o avatar, o arquivamento — são gerenciados pelos administradores do projeto. Peça a um administrador se algo aqui precisar mudar.",
+        "phase": "Se este projeto está em desenvolvimento ou em produção aparece para quem pode ver o projeto. Peça a um administrador do projeto se precisar ver.",
         "repositories": "Onde fica o código deste projeto, e quem o assume, é gerenciado pelos administradores do projeto. Peça a um administrador se um repositório precisar ser conectado ou movido.",
         "members": "Quem está neste projeto, e o que cada pessoa pode fazer, é gerenciado pelos administradores do projeto. Peça a um administrador se precisar adicionar alguém ou alterar uma função.",
         "public-page": "O que este projeto mostra na página pública — o slogan, as tags e o README — é escrito pelos administradores do projeto. Peça a um administrador se algo ali precisar mudar.",
