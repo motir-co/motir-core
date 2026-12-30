@@ -6988,8 +6988,8 @@
       "errorDescription": "获取该组织的工作区时出错。请重试。",
       "removeTitle": "移除 {workspace}？",
       "removeDesc": "这将永久删除该工作区及其中的一切：{projects, plural, other {# 个项目}}及其工作项、Sprint和面板。其中的 {members, plural, other {# 名成员}}将失去对它的访问权限，但仍留在 {org} 中。",
-      "removeCodeIndex": "已连接到 {org} 的 GitHub 仓库，以及 Motir 为这些仓库建立的代码索引，都会保留在该组织中，供其他工作区使用。",
-      "removeCodeIndexLastWorkspace": "{org} 的 GitHub 连接会随该工作区一起移除，因此该组织的仓库将不再与 Motir 连接。",
+      "removeCodeIndex": "已连接到 {org} 的 GitHub 和 GitLab 仓库，以及 Motir 为这些仓库建立的代码索引，都会保留在该组织中，供其他工作区使用。",
+      "removeCodeIndexLastWorkspace": "{org} 的 GitHub 和 GitLab 连接会随该工作区一起移除，因此该组织的仓库将不再与 Motir 连接。",
       "removeLastWorkspace": "这是 {org} 唯一的工作区。移除后，该组织将没有任何工作区，直到有人新建一个。",
       "removeHostedRepos": "<b>{count, plural, other {#}} 个由 Motir 托管的代码仓库</b>将被删除。请先接管仓库，以保留其代码。",
       "removeConfirmLabel": "输入 {workspace} 以确认",
@@ -10647,6 +10647,7 @@
         "body": "授权之后，在 Motir 中直接选择要同步的 GitLab 项目，而非在另一个页面上操作。Motir 只会访问你连接的项目，你可以随时断开其中任何一个。"
       },
       "cta": "连接 GitLab",
+      "another": "连接另一个 GitLab 账户",
       "foot": "你将被带到 GitLab 进行授权，然后在此处选择项目。"
     },
     "identity": {

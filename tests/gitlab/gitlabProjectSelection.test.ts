@@ -8,6 +8,7 @@ import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { encryptToken } from '@/lib/gitlab/tokenCrypto';
 import { withSystemContext } from '@/lib/workspaces/context';
 import { GitlabConnectionNotFoundError, GitlabProjectNotFoundError } from '@/lib/gitlab/errors';
+import { gitlabConnectionRowId } from '../helpers/gitlabConnection';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 
@@ -99,9 +100,13 @@ describe('gitlabConnectionService — project selection', () => {
     const ctx = { userId: user.id, workspaceId: workspace.id };
 
     // Connect by id only — owner/name/branch come from GitLab, not the caller.
-    await gitlabConnectionService.connectProject(ctx, '12');
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '12',
+    );
 
-    const read = await gitlabConnectionService.getConnectionForWorkspace(ctx);
+    const [read] = await gitlabConnectionService.listConnections(ctx);
     expect(read?.repos).toEqual([
       expect.objectContaining({
         repoId: '12',
@@ -117,8 +122,12 @@ describe('gitlabConnectionService — project selection', () => {
     expect(rows[0]?.provider).toBe('gitlab');
 
     // Idempotent — connecting the same project again is a no-op upsert.
-    await gitlabConnectionService.connectProject(ctx, '12');
-    const again = await gitlabConnectionService.getConnectionForWorkspace(ctx);
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '12',
+    );
+    const [again] = await gitlabConnectionService.listConnections(ctx);
     expect(again?.repos).toHaveLength(1);
   });
 
@@ -127,14 +136,22 @@ describe('gitlabConnectionService — project selection', () => {
     await seedConnection(workspace.id);
     stubProjects();
     await expect(
-      gitlabConnectionService.connectProject({ userId: user.id, workspaceId: workspace.id }, '999'),
+      gitlabConnectionService.connectProject(
+        { userId: user.id, workspaceId: workspace.id },
+        await gitlabConnectionRowId(workspace.id),
+        '999',
+      ),
     ).rejects.toBeInstanceOf(GitlabProjectNotFoundError);
   });
 
   it('connectProject throws when the workspace has no GitLab connection', async () => {
     const { user, workspace } = await makeWorkspace('unconnected@example.com');
     await expect(
-      gitlabConnectionService.connectProject({ userId: user.id, workspaceId: workspace.id }, '12'),
+      gitlabConnectionService.connectProject(
+        { userId: user.id, workspaceId: workspace.id },
+        'no-such-connection',
+        '12',
+      ),
     ).rejects.toBeInstanceOf(GitlabConnectionNotFoundError);
   });
 
@@ -143,9 +160,16 @@ describe('gitlabConnectionService — project selection', () => {
     await seedConnection(workspace.id);
     stubProjects();
     const ctx = { userId: user.id, workspaceId: workspace.id };
-    await gitlabConnectionService.connectProject(ctx, '12');
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '12',
+    );
 
-    const projects = await gitlabConnectionService.listSelectableProjects(ctx);
+    const projects = await gitlabConnectionService.listSelectableProjects(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+    );
     expect(projects).toEqual([
       expect.objectContaining({
         repoId: '12',
@@ -165,10 +189,10 @@ describe('gitlabConnectionService — project selection', () => {
   it('listSelectableProjects throws when the workspace has no GitLab connection', async () => {
     const { user, workspace } = await makeWorkspace('list-unconnected@example.com');
     await expect(
-      gitlabConnectionService.listSelectableProjects({
-        userId: user.id,
-        workspaceId: workspace.id,
-      }),
+      gitlabConnectionService.listSelectableProjects(
+        { userId: user.id, workspaceId: workspace.id },
+        'no-such-connection',
+      ),
     ).rejects.toBeInstanceOf(GitlabConnectionNotFoundError);
   });
 
@@ -177,11 +201,15 @@ describe('gitlabConnectionService — project selection', () => {
     await seedConnection(workspace.id);
     stubProjects();
     const ctx = { userId: user.id, workspaceId: workspace.id };
-    await gitlabConnectionService.connectProject(ctx, '12');
-    expect((await gitlabConnectionService.getConnectionForWorkspace(ctx))?.repos).toHaveLength(1);
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '12',
+    );
+    expect((await gitlabConnectionService.listConnections(ctx))[0]?.repos).toHaveLength(1);
 
     await gitlabConnectionService.disconnectProject(ctx, '12');
-    expect((await gitlabConnectionService.getConnectionForWorkspace(ctx))?.repos).toEqual([]);
+    expect((await gitlabConnectionService.listConnections(ctx))[0]?.repos).toEqual([]);
     // Idempotent — a second disconnect is a no-op.
     await expect(gitlabConnectionService.disconnectProject(ctx, '12')).resolves.toBeUndefined();
   });

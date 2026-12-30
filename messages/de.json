@@ -6988,8 +6988,8 @@
       "errorDescription": "Beim Abrufen der Arbeitsbereiche dieser Organisation ist ein Fehler aufgetreten. Versuchen Sie es erneut.",
       "removeTitle": "{workspace} entfernen?",
       "removeDesc": "Dadurch werden der Arbeitsbereich und alles darin dauerhaft gelöscht: {projects, plural, one {# Projekt} other {# Projekte}} mit ihren Arbeitselementen, Sprints und Boards. {members, plural, one {# Mitglied verliert} other {# Mitglieder verlieren}} den Zugriff darauf; sie bleiben in {org}.",
-      "removeCodeIndex": "Die mit {org} verbundenen GitHub-Repositorys und der Codeindex, den Motir daraus erstellt hat, bleiben der Organisation für ihre anderen Arbeitsbereiche erhalten.",
-      "removeCodeIndexLastWorkspace": "Die GitHub-Verbindung von {org} wird zusammen mit diesem Arbeitsbereich entfernt. Die Repositorys der Organisation sind dann nicht mehr mit Motir verbunden.",
+      "removeCodeIndex": "Die mit {org} verbundenen GitHub- und GitLab-Repositorys und der Codeindex, den Motir daraus erstellt hat, bleiben der Organisation für ihre anderen Arbeitsbereiche erhalten.",
+      "removeCodeIndexLastWorkspace": "Die GitHub- und GitLab-Verbindungen von {org} werden zusammen mit diesem Arbeitsbereich entfernt. Die Repositorys der Organisation sind dann nicht mehr mit Motir verbunden.",
       "removeLastWorkspace": "Dies ist der einzige Arbeitsbereich von {org}. Nach dem Entfernen hat die Organisation keinen Arbeitsbereich, bis jemand einen erstellt.",
       "removeHostedRepos": "<b>{count, plural, one {# von Motir gehostetes Repository} other {# von Motir gehostete Repositorys}}</b> {count, plural, one {wird} other {werden}} gelöscht. Übernehmen Sie eines vorher, um seinen Code zu behalten.",
       "removeConfirmLabel": "Geben Sie zur Bestätigung {workspace} ein",
@@ -10656,6 +10656,7 @@
         "body": "Nach der Autorisierung wählen Sie aus, welche Ihrer GitLab-Projekte synchronisiert werden sollen – direkt hier in Motir, nicht in einem separaten Bildschirm. Motir greift nur auf die Projekte zu, die Sie verbinden, und Sie können jedes davon jederzeit trennen."
       },
       "cta": "GitLab verbinden",
+      "another": "Weiteres GitLab-Konto verbinden",
       "foot": "Sie werden zur Autorisierung zu GitLab weitergeleitet und wählen dann hier die Projekte."
     },
     "identity": {

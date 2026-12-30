@@ -11,7 +11,7 @@ import { disconnectGitlabAction } from '../actions';
 // design's "danger-ghost" = the shipped `ghost` Button variant with danger ink +
 // a border (composed via the `--el-danger` / `--el-border` tokens, per the
 // design-notes colour row) — the SAME treatment as the GitHub DisconnectButton.
-export function GitlabDisconnectButton() {
+export function GitlabDisconnectButton({ connectionId }: { connectionId: string }) {
   const t = useTranslations('gitlab');
   const [pending, startTransition] = useTransition();
 
@@ -21,7 +21,7 @@ export function GitlabDisconnectButton() {
       variant="ghost"
       size="sm"
       loading={pending}
-      onClick={() => startTransition(() => void disconnectGitlabAction())}
+      onClick={() => startTransition(() => void disconnectGitlabAction(connectionId))}
       className="border border-(--el-border) text-(--el-danger) hover:bg-(--el-danger-surface)"
     >
       {t('identity.disconnect')}

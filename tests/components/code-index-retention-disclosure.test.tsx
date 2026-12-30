@@ -88,6 +88,8 @@ describe('the windowed arms and the workspace-remove arm do not read alike', () 
       for (const message of [removeCodeIndex, removeCodeIndexLastWorkspace]) {
         expect(message).toContain('{org}');
         expect(message).toContain('GitHub');
+        // GitLab's projects are handed over too (MOTIR-13764).
+        expect(message).toContain('GitLab');
         expect(message).not.toContain('{days}');
         expect(message).not.toMatch(/\d/);
       }

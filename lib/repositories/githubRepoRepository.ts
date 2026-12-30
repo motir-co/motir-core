@@ -1020,20 +1020,40 @@ export const githubRepoRepository = {
     });
   },
 
-  /** Every GitHub repository connected from a workspace WITH its installation, RETIRED ones
+  /** Every repository connected from a workspace WITH its installation, RETIRED ones
    *  included — what the workspace's delete would cascade (MOTIR-13760).
    *  {@link listWithInstallation} leaves retired rows out, and a retired row still carries
    *  its pull request history. Needs the system reach: the shared provisioning installation
    *  is visible to no tenant. */
-  async listGithubForWorkspaceHandover(
+  async listForWorkspaceHandover(
     workspaceId: string,
     tx: Prisma.TransactionClient,
   ): Promise<(GithubRepo & { installation: GithubInstallation })[]> {
     return tx.githubRepo.findMany({
-      where: { workspaceId, provider: 'github' },
+      where: { workspaceId },
       include: { installation: true },
       orderBy: { id: 'asc' },
     });
+  },
+
+  /** Which of these GitLab project ids are connected through a connection OTHER than
+   *  `installationId` — the projects whose one Motir webhook something still needs
+   *  (MOTIR-13764). */
+  async listGitlabProjectIdsConnectedElsewhere(
+    repoIds: readonly string[],
+    installationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const rows = await tx.githubRepo.findMany({
+      where: {
+        provider: 'gitlab',
+        repoId: { in: [...repoIds] },
+        installation: { is: { installationId: { not: installationId } } },
+      },
+      select: { repoId: true },
+      distinct: ['repoId'],
+    });
+    return rows.map((row) => row.repoId);
   },
 
   /** Move repositories to another workspace of the SAME organization (MOTIR-13760). The

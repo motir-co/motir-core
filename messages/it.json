@@ -6988,8 +6988,8 @@
       "errorDescription": "Si è verificato un errore durante il recupero delle aree di lavoro di questa organizzazione. Riprova.",
       "removeTitle": "Rimuovere {workspace}?",
       "removeDesc": "L’area di lavoro e tutto ciò che contiene verranno eliminati definitivamente: {projects, plural, one {# progetto} other {# progetti}} con i relativi elementi di lavoro, sprint e bacheche. {members, plural, one {# membro perde} other {# membri perdono}} l’accesso, ma {members, plural, one {resta} other {restano}} in {org}.",
-      "removeCodeIndex": "I repository GitHub connessi a {org} e l’indice del codice che Motir ha creato da essi restano all’organizzazione, per le sue altre aree di lavoro.",
-      "removeCodeIndexLastWorkspace": "La connessione GitHub di {org} viene rimossa insieme a questa area di lavoro, quindi i suoi repository non saranno più connessi a Motir.",
+      "removeCodeIndex": "I repository GitHub e GitLab connessi a {org} e l’indice del codice che Motir ha creato da essi restano all’organizzazione, per le sue altre aree di lavoro.",
+      "removeCodeIndexLastWorkspace": "Le connessioni GitHub e GitLab di {org} vengono rimosse insieme a questa area di lavoro, quindi i suoi repository non saranno più connessi a Motir.",
       "removeLastWorkspace": "Questa è l’unica area di lavoro di {org}. Dopo averla rimossa, l’organizzazione resterà senza aree di lavoro finché qualcuno non ne crea una.",
       "removeHostedRepos": "<b>{count, plural, one {# repository ospitato da Motir} other {# repository ospitati da Motir}}</b> {count, plural, one {viene eliminato} other {vengono eliminati}}. Prendine prima il controllo per conservarne il codice.",
       "removeConfirmLabel": "Digita {workspace} per confermare",
@@ -10656,6 +10656,7 @@
         "body": "Dopo l’autorizzazione, scegli quali progetti GitLab sincronizzare, direttamente qui in Motir e non in una schermata separata. Motir interviene solo sui progetti che colleghi e puoi scollegarli in qualsiasi momento."
       },
       "cta": "Collega GitLab",
+      "another": "Collega un altro account GitLab",
       "foot": "Verrai indirizzato su GitLab per l’autorizzazione, poi sceglierai i progetti qui."
     },
     "identity": {

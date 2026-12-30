@@ -75,10 +75,11 @@ Two of the answers are not free choices, because we have already published them:
   `provider: 'gitlab'`). **So erasing the workspaces takes the Git rows and the
   per-workspace meters with it, before anything later in the sweep can read them.**
   `CiPeriodCharge` is the only org-keyed-only billing row.
-  **Since Bug MOTIR-13760 the GitHub rows no longer go with just any workspace:**
-  `deleteWorkspaceCascade` first hands them to a workspace of the organization
-  that remains (`workspaceGitHandoverService`), so they go with the **last** one.
-  GitLab connections still cascade (MOTIR-13764). The order in §6 is unchanged, because an
+  **Since Bugs MOTIR-13760 and MOTIR-13764 the Git rows no longer go with just any
+  workspace:** `deleteWorkspaceCascade` first hands them to a workspace of the
+  organization that remains (`workspaceGitHandoverService`). GitHub's and GitLab's
+  alike go with the **last** one, and Motir's webhook then comes off the GitLab
+  projects. The order in §6 is unchanged, because an
   erasure removes every workspace.
 - **motir-ai.** `AiOrganization` cascades `CreditLedger`, `CreditTransaction`,
   `StripeCustomer` and `StripeSubscription`. A `CreditTransaction` survives the
@@ -216,7 +217,9 @@ brief, which put the workspaces first**:
    - Repositories the customer **connected** are **never** deleted. Our GitHub
      App installation is uninstalled where the API allows, and each GitLab
      connection is disconnected, which removes Motir's webhooks from the
-     customer's projects.
+     customer's projects, except a project another organization has also
+     connected: it has one Motir webhook, and that organization still needs it
+     (MOTIR-13764).
 3. **Every workspace, through `deleteWorkspaceCascade`**, the one delete, via
    a third system entry beside the two it has. Its two survivals come with it:
    the code-graph offboarding row, and the public-hostname reservation. The

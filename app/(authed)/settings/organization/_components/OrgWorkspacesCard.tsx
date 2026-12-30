@@ -429,8 +429,8 @@ function RemoveWorkspaceModal({
               </p>
               {/* A repository and its code index belong to the ORGANIZATION
                   (MOTIR-4657), so they outlive the workspace while another one
-                  remains to hold them (MOTIR-13760). The last one takes the GitHub
-                  connection with it. */}
+                  remains to hold them (MOTIR-13760, MOTIR-13764). The last one
+                  takes the GitHub and GitLab connections with it. */}
               <p className="text-(--el-text-muted) mt-1 font-sans text-sm">
                 {isLastWorkspace
                   ? t('workspaces.removeCodeIndexLastWorkspace', { org: orgName })

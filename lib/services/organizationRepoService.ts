@@ -10,6 +10,7 @@ import { projectAccessService } from '@/lib/services/projectAccessService';
 import { projectsService } from '@/lib/services/projectsService';
 import { assertOrgAdmin, assertOrgMember } from '@/lib/services/organizationAccessService';
 import { githubInstallationService } from '@/lib/services/githubInstallationService';
+import { gitlabConnectionService } from '@/lib/services/gitlabConnectionService';
 import { codeGraphOffboardingService } from '@/lib/services/codeGraphOffboardingService';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import { deriveCodeGraphIndexState, hasBuiltGraph } from '@/lib/codeGraph/indexState';
@@ -534,7 +535,8 @@ export const organizationRepoService = {
         list.push(project.id);
         byWorkspace.set(project.workspaceId, list);
       }
-      return { byWorkspace };
+      const mirror = await githubRepoRepository.findWithInstallation(repo.id, tx);
+      return { byWorkspace, connectionId: mirror?.installation.installationId ?? null };
     });
 
     // ⚠️ THE CLEAR IS ONE BOUND WRITE PER AFFECTED WORKSPACE, not one sweeping
@@ -558,6 +560,10 @@ export const organizationRepoService = {
       (tx) =>
         githubRepoRepository.deleteByInstallationAndRepoId(repo.installationId, repo.repoId, tx),
     );
+    // Only a GitLab project reaches this line, and Motir put a webhook on it (MOTIR-13764).
+    if (affected.connectionId !== null) {
+      await gitlabConnectionService.removeWebhooks(affected.connectionId, [repo.repoId]);
+    }
 
     // POST-COMMIT, BEST-EFFORT, per the four triggers' own convention: the user's
     // disconnect has already committed, so a failed queue write must not report a

@@ -175,10 +175,10 @@ describe('Remove (1g)', () => {
     expect(screen.queryByTestId('remove-last-workspace-note')).toBeNull();
     expect(
       screen.getByText(
-        'The GitHub repositories connected to Acme, and the code index Motir built from them, stay with the organization for its other workspaces.',
+        'The GitHub and GitLab repositories connected to Acme, and the code index Motir built from them, stay with the organization for its other workspaces.',
       ),
     ).toBeTruthy();
-    expect(screen.queryByText(/GitHub connection is removed/)).toBeNull();
+    expect(screen.queryByText(/connections are removed/)).toBeNull();
   });
 
   it('removes through DELETE, drops the row, refetches its page and refreshes the server counts', async () => {
@@ -227,10 +227,10 @@ describe('Remove (1g)', () => {
     expect(screen.getByTestId('remove-last-workspace-note').textContent).toContain(
       'This is Acme’s only workspace',
     );
-    // Nothing is left to hold the GitHub connection, so the dialog says it goes.
+    // Nothing is left to hold the connections, so the dialog says they go.
     expect(
       screen.getByText(
-        'Acme’s GitHub connection is removed with this workspace, so its repositories are no longer connected to Motir.',
+        'Acme’s GitHub and GitLab connections are removed with this workspace, so its repositories are no longer connected to Motir.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/stay with the organization/)).toBeNull();

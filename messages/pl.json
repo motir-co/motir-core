@@ -6988,8 +6988,8 @@
       "errorDescription": "Coś poszło nie tak podczas pobierania obszarów roboczych tej organizacji. Spróbuj ponownie.",
       "removeTitle": "Usunąć {workspace}?",
       "removeDesc": "Spowoduje to trwałe usunięcie obszaru roboczego i całej jego zawartości: {projects, plural, one {# projektu} few {# projektów} many {# projektów} other {# projektu}} wraz z elementami roboczymi, Sprintami i tablicami. {members, plural, one {# członek traci} few {# członków traci} many {# członków traci} other {# członka traci}} do niego dostęp; pozostają w organizacji {org}.",
-      "removeCodeIndex": "Repozytoria GitHub połączone z organizacją {org} oraz indeks kodu, który Motir z nich zbudował, pozostają w organizacji dla jej innych obszarów roboczych.",
-      "removeCodeIndexLastWorkspace": "Połączenie organizacji {org} z GitHubem zostanie usunięte razem z tym obszarem roboczym, więc jej repozytoria nie będą już połączone z Motir.",
+      "removeCodeIndex": "Repozytoria GitHub i GitLab połączone z organizacją {org} oraz indeks kodu, który Motir z nich zbudował, pozostają w organizacji dla jej innych obszarów roboczych.",
+      "removeCodeIndexLastWorkspace": "Połączenia organizacji {org} z GitHubem i GitLabem zostaną usunięte razem z tym obszarem roboczym, więc jej repozytoria nie będą już połączone z Motir.",
       "removeLastWorkspace": "To jedyny obszar roboczy organizacji {org}. Po jego usunięciu organizacja nie będzie miała obszaru roboczego, dopóki ktoś go nie utworzy.",
       "removeHostedRepos": "<b>{count, plural, one {# repozytorium hostowane przez Motir} few {# repozytoria hostowane przez Motir} many {# repozytoriów hostowanych przez Motir} other {# repozytorium hostowanego przez Motir}}</b> {count, plural, one {zostanie usunięte} few {zostaną usunięte} many {zostanie usuniętych} other {zostanie usunięte}}. Najpierw przejmij repozytorium, aby zachować jego kod.",
       "removeConfirmLabel": "Wpisz {workspace}, aby potwierdzić",
@@ -10656,6 +10656,7 @@
         "body": "Po autoryzacji wybierz, które projekty GitLab synchronizować — bezpośrednio w Motir, a nie na osobnym ekranie. Motir dotyka tylko projektów, które połączysz, a każdy z nich możesz odłączyć w dowolnej chwili."
       },
       "cta": "Połącz GitLaba",
+      "another": "Połącz inne konto GitLab",
       "foot": "Przekierujemy Cię na GitLaba, aby autoryzować dostęp, a następnie wybierzesz projekty tutaj."
     },
     "identity": {

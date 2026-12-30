@@ -25,7 +25,7 @@ import {
 // we `router.refresh()` (the page-state contract's server-surface case) and reset.
 // A live-enumeration failure (revoked authorization) surfaces the reconnect hint.
 
-export function GitlabProjectPicker() {
+export function GitlabProjectPicker({ connectionId }: { connectionId: string }) {
   const t = useTranslations('gitlab');
   const tc = useTranslations('common');
   const router = useRouter();
@@ -42,7 +42,7 @@ export function GitlabProjectPicker() {
     setError(null);
     setSelectedId(null);
     setLoading(true);
-    const res = await listGitlabProjectsAction();
+    const res = await listGitlabProjectsAction(connectionId);
     setLoading(false);
     if (!res.ok) {
       setCandidates([]);
@@ -74,7 +74,7 @@ export function GitlabProjectPicker() {
     if (!selectedId) return;
     setError(null);
     startTransition(async () => {
-      const res = await connectGitlabProjectAction(selectedId);
+      const res = await connectGitlabProjectAction(connectionId, selectedId);
       if (res.ok) {
         cancel();
         // The projects list is server-rendered — re-read it so the new row shows.

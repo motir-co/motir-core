@@ -7,9 +7,10 @@ import { projectRepoRepository } from '@/lib/repositories/projectRepoRepository'
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { withSystemReach } from '@/lib/workspaces/context';
 
-// THE GITHUB CONNECTION OUTLIVES THE WORKSPACE IT WAS MADE FROM (Bug MOTIR-13760).
+// THE GIT CONNECTIONS OUTLIVE THE WORKSPACE THEY WERE MADE FROM (Bugs MOTIR-13760 and
+// MOTIR-13764).
 //
-// A GitHub account and its repositories are connected once, to the ORGANISATION. Their rows
+// A Git account and its repositories are connected once, to the ORGANISATION. Their rows
 // also record the workspace they were connected from, and those foreign keys cascade, so
 // deleting that workspace used to disconnect every other workspace of the organisation and
 // take the pull request records with it. This service moves the rows to a workspace that
@@ -36,8 +37,17 @@ import { withSystemReach } from '@/lib/workspaces/context';
 // recreates them. An account ANOTHER organisation also uses is handed to that organisation
 // instead: its connection was never the leaving workspace's to end.
 //
-// GitLab is not here: a GitLab connection is made per workspace and holds that workspace's
-// tokens, so its rows cannot simply be moved (MOTIR-13764).
+// GITLAB FOLLOWS THE SAME RULE. Its connection carries its tokens in its own row, so moving the
+// row moves them. When the last workspace takes a GitLab connection with it, Motir's webhooks
+// are still on the projects: `handOverInTx` returns them, to be taken off after the commit.
+
+/** GitLab projects that left with the organisation's last workspace, and the stored token that
+ *  can still take Motir's webhook off them once the connection's row is gone. */
+export interface ReleasedGitlabProjects {
+  installationId: string;
+  accessTokenEncrypted: string | null;
+  projectIds: string[];
+}
 
 interface Leaving {
   workspaceId: string;
@@ -49,7 +59,7 @@ interface Leaving {
  *  workspace, so nothing more can be connected from it. Two workspaces of one organisation
  *  deleted together take turns here, so neither hands its rows to the other. */
 async function lockTenancy(leaving: Leaving, tx: Prisma.TransactionClient): Promise<void> {
-  const reachable = await githubInstallationRepository.listGithubForWorkspaceHandover(
+  const reachable = await githubInstallationRepository.listForWorkspaceHandover(
     leaving.workspaceId,
     leaving.organizationId,
     tx,
@@ -84,7 +94,7 @@ async function handOverInstallations(
   tx: Prisma.TransactionClient,
 ): Promise<void> {
   const { workspaceId, organizationId } = leaving;
-  const installations = await githubInstallationRepository.listGithubForWorkspaceHandover(
+  const installations = await githubInstallationRepository.listForWorkspaceHandover(
     workspaceId,
     organizationId,
     tx,
@@ -155,7 +165,7 @@ async function handOverRepositories(
   heirId: string,
   tx: Prisma.TransactionClient,
 ): Promise<void> {
-  const repos = await githubRepoRepository.listGithubForWorkspaceHandover(leaving.workspaceId, tx);
+  const repos = await githubRepoRepository.listForWorkspaceHandover(leaving.workspaceId, tx);
   const users = await findFirstUsers(
     repos.map((repo) => repo.id),
     new Set(remaining.map((workspace) => workspace.id)),
@@ -181,28 +191,54 @@ async function releaseIndexing(leaving: Leaving, tx: Prisma.TransactionClient): 
   await githubRepoRepository.keepIndexOwed(ids, workspaceId, new Date(), tx);
 }
 
+/** What the last workspace takes with it on GitLab. */
+async function listReleasedGitlab(
+  organizationId: string,
+  tx: Prisma.TransactionClient,
+): Promise<ReleasedGitlabProjects[]> {
+  const connections = await githubInstallationRepository.listGitlabByOrganization(
+    organizationId,
+    tx,
+  );
+  const released: ReleasedGitlabProjects[] = [];
+  for (const { id, installationId, accessTokenEncrypted } of connections) {
+    const repos = await githubRepoRepository.listByInstallation(id, tx);
+    const projectIds = repos.map((repo) => repo.repoId);
+    released.push({ installationId, accessTokenEncrypted, projectIds });
+  }
+  return released;
+}
+
 export const workspaceGitHandoverService = {
   /**
-   * Move the organisation's GitHub connection and repositories off a workspace that is about
+   * Move the organisation's Git connections and repositories off a workspace that is about
    * to be deleted. Call it inside the delete's transaction, right before the row goes, and
    * after the caller's authorisation: it decides nothing about who may delete.
+   *
+   * Returns the GitLab projects that leave with the organisation's last workspace, and
+   * nothing for any other. Hand them to `gitlabConnectionService.removeReleasedWebhooks`
+   * once the delete has committed.
    */
-  async handOverInTx(workspaceId: string, tx: Prisma.TransactionClient): Promise<void> {
+  async handOverInTx(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<ReleasedGitlabProjects[]> {
     const organizationId = await workspaceRepository.findOrganizationId(workspaceId, tx);
-    if (organizationId === null) return;
+    if (organizationId === null) return [];
     const leaving = { workspaceId, organizationId };
     // The rows end up naming ANOTHER workspace, which the leaving workspace's own binding
     // may not write, and the links have no tenant write policy at all.
-    await withSystemReach(tx, async () => {
+    return withSystemReach(tx, async () => {
       await lockTenancy(leaving, tx);
       const workspaces = await workspaceRepository.listByOrganization(organizationId, tx);
       const remaining = workspaces.filter((workspace) => workspace.id !== workspaceId);
       const heirId = remaining[0]?.id ?? null;
       await handOverInstallations(leaving, heirId, tx);
-      if (heirId === null) return;
+      if (heirId === null) return listReleasedGitlab(organizationId, tx);
       await releaseIndexing(leaving, tx);
       await handOverLinks(leaving, heirId, tx);
       await handOverRepositories(leaving, remaining, heirId, tx);
+      return [];
     });
   },
 };
