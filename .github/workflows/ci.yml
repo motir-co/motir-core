@@ -307,7 +307,7 @@ jobs:
   # `pkg_cli`, `pkg_orchestrator` and `pkg_design_system` are true only when the
   # diff touches that package's own directory, or an input every package lane
   # installs from: the lockfile, the workspace and root manifests, the `pnpm`
-  # composite action, and this workflow. That is what
+  # and `cache` composite actions, and this workflow. That is what
   # `docs/decisions/app-shell-over-packages.md` §1.4 asks for — "gated by the
   # `changes` classifier's path sets" — and §2 of the same ADR is why the skip is
   # safe rather than hopeful: a package may not import the app, so a change
@@ -555,7 +555,7 @@ jobs:
               packages/pages/*) pkg_pages=true ;;
             esac
             case "$f" in
-              pnpm-lock.yaml|pnpm-workspace.yaml|package.json|.npmrc|.github/actions/pnpm/*|.github/workflows/ci.yml) pkg_cli=true pkg_orchestrator=true pkg_design_system=true pkg_pages=true ;;
+              pnpm-lock.yaml|pnpm-workspace.yaml|package.json|.npmrc|.github/actions/pnpm/*|.github/actions/cache/*|.github/workflows/ci.yml) pkg_cli=true pkg_orchestrator=true pkg_design_system=true pkg_pages=true ;;
             esac
             # A release-only manifest (see the job header) stops here: its
             # package lane is set above, and it reaches neither `app` nor
@@ -647,7 +647,7 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-lint
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
@@ -692,7 +692,7 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-structural-guards
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
@@ -723,13 +723,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-typecheck
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-typecheck
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -883,7 +883,7 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-ds
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
@@ -1083,7 +1083,7 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-design-guards
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
@@ -1147,7 +1147,7 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-docs-guards
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
@@ -1197,13 +1197,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-build
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-build
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -1515,13 +1515,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-test
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-test
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -1649,7 +1649,7 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-coverage
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
@@ -2360,13 +2360,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-4753
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-4753
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2415,13 +2415,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-4905
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-4905
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2465,13 +2465,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-6617
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-6617
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2515,13 +2515,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-7858
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-7858
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2564,13 +2564,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-8136
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-8136
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2615,13 +2615,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-683
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-683
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2664,13 +2664,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-6860
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-6860
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2712,13 +2712,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-727
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-727
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2759,13 +2759,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-7630
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-7630
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2805,13 +2805,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-7631
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-7631
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2852,13 +2852,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-7820
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-7820
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2900,13 +2900,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-9540
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-9540
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2948,13 +2948,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-8060
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-8060
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -2997,13 +2997,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-7974
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-7974
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3045,13 +3045,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-7883
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-7883
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3094,13 +3094,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-8982
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-8982
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3141,13 +3141,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-7928
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-7928
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3188,13 +3188,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-9364
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-9364
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3235,13 +3235,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-9365
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-9365
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3282,13 +3282,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-9368
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-9368
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3329,13 +3329,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-9366
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-9366
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3383,13 +3383,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-7797
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-7797
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3437,13 +3437,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-7990
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-7990
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3493,13 +3493,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-8684
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-8684
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3542,13 +3542,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-7738
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-7738
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3593,13 +3593,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-1626
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-1626
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3648,13 +3648,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-5752
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-5752
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3700,13 +3700,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-9791
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-9791
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -3745,13 +3745,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-story-9795
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-story-9795
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma

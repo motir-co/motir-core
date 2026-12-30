@@ -733,13 +733,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-acceptance-build
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-acceptance-build
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -896,8 +896,9 @@ jobs:
       # fails if any of those fallbacks now answers differently.
       - name: Restore the CJK font from the cache
         id: cjk-font-cache
-        uses: actions/cache/restore@v4
+        uses: ./.github/actions/cache
         with:
+          save: 'false' # the step below saves it
           path: ~/.cache/motir-cjk-font
           key: ${{ runner.os }}-cjk-font-noto-sans-2.004-b76b0433-faa5f365
       - name: Install a CJK font for the recordings
@@ -1112,13 +1113,13 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: Cache node_modules
         id: cache-node-modules-regression-build
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache Prisma client
         id: cache-prisma-regression-build
-        uses: actions/cache@v4
+        uses: ./.github/actions/cache
         with:
           path: |
             node_modules/.prisma
@@ -1191,8 +1192,9 @@ jobs:
           next-build-artifact: next-build-regression
       - name: Restore the CJK font from the cache
         id: cjk-font-cache
-        uses: actions/cache/restore@v4
+        uses: ./.github/actions/cache
         with:
+          save: 'false' # the step below saves it
           path: ~/.cache/motir-cjk-font
           key: ${{ runner.os }}-cjk-font-noto-sans-2.004-b76b0433-faa5f365
       - name: Install a CJK font for the zh assertions and font probes
