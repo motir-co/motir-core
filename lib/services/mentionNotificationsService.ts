@@ -1,3 +1,4 @@
+import { MOTIR_SYSTEM_USER_EMAIL } from '@/lib/ai/systemPrincipal';
 import { readWorkItemForService } from '@/lib/workspaces/tenantRead';
 import { commentRepository } from '@/lib/repositories/commentRepository';
 import { userRepository } from '@/lib/repositories/userRepository';
@@ -19,6 +20,9 @@ import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 //
 // The send-time rules (the Jira behaviour, recorded in the 5.1 story plan):
 //   * the author never gets notified about their own mention;
+//   * the MOTIR SYSTEM ACCOUNT is never mailed: its reserved address cannot
+//     receive mail. It is a member of the workspace that holds Motir's own
+//     project, so it can be mentioned there (MOTIR-13824);
 //   * a mentioned user is emailed ONLY if they can still VIEW the issue at
 //     send time (access may have changed since the write — the same
 //     `canBrowse` policy the comment read path enforces, evaluated AS the
@@ -140,7 +144,9 @@ export const mentionNotificationsService = {
     if (emailEnabledIds.length === 0) return { notifiedUserIds: [] };
 
     const [author] = await userRepository.findByIds([input.authorId]);
-    const recipients = await userRepository.findByIds(emailEnabledIds);
+    const recipients = (await userRepository.findByIds(emailEnabledIds)).filter(
+      (user) => user.email !== MOTIR_SYSTEM_USER_EMAIL,
+    );
     const localeByUserId = await resolveRecipientLocales(recipients.map((r) => r.id));
     const excerpt = mentionExcerpt(bodyMd);
     const issueUrl = `${resolveBaseUrlTrimmed()}/items/${encodeURIComponent(item.identifier)}`;
