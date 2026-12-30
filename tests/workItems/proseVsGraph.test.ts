@@ -211,8 +211,8 @@ const withCriteria = (...criteria: string[]) =>
 // things that ARE true: the set's value, and the blind spot it was measured to
 // have.
 describe('POST_MERGE_CRITERION_PHRASES — a fixed example set, pinned by value', () => {
-  it('is exactly these six — extending it is a decision MOTIR-5426 measured against', () => {
-    // A seventh phrase fails here on purpose. Before changing this, read the
+  it('is exactly these five — extending it is a decision MOTIR-5426 measured against', () => {
+    // Another phrase fails here on purpose. Before changing this, read the
     // MOTIR-5426 block in `lib/workItems/proseVsGraph.ts`: the set reaches about
     // one post-deploy criterion in nine, and wider lexical predicates were
     // measured and fire hardest on the cards that DISCLAIM post-deploy state.
@@ -222,7 +222,6 @@ describe('POST_MERGE_CRITERION_PHRASES — a fixed example set, pinned by value'
       'once it lands',
       'after release',
       'on main',
-      'the published',
     ]);
   });
 
@@ -307,31 +306,33 @@ describe('firstPostMergeCriterion — gate 14, ORDERING axis', () => {
   });
 
   it('counts NUMBERED criteria the same way as bulleted ones', () => {
-    const md = ['## Acceptance criteria', '', '1. first', '2. the published image is pulled'].join(
-      '\n',
-    );
-    expect(firstPostMergeCriterion(md)).toEqual({ phrase: 'the published', criterionIndex: 2 });
+    const md = ['## Acceptance criteria', '', '1. first', '2. the image after release'].join('\n');
+    expect(firstPostMergeCriterion(md)).toEqual({ phrase: 'after release', criterionIndex: 2 });
   });
 
-  it('does NOT fire on `the published` followed by a design — a blocker already published it (MOTIR-13087)', () => {
-    for (const criterion of [
-      'the step matches the published design result of the design it waits on',
-      'the layout follows the published design card',
-      'the panel is drawn as in the published mock',
-    ]) {
-      expect(firstPostMergeCriterion(withCriteria('a test passes', criterion))).toBeNull();
-    }
+  it.each([
+    // MOTIR-13790: the two criteria a planning session was sent to repair.
+    'The published decision page records the switch-on-by-flag direction.',
+    'The published contracts keep their field sets: the v1 project resource and the MCP project row.',
+    // MOTIR-13087 and MOTIR-13257: a design a finished blocker published.
+    'the step matches the published design result of the design it waits on',
+    'the panel is drawn as in the published mock',
+    "The step rows carry the published progress design's element names.",
+    "A step runs for the published progress design's three minutes.",
+  ])('does NOT fire on `the published`, which names what already exists — %s', (criterion) => {
+    expect(firstPostMergeCriterion(withCriteria('a test passes', criterion))).toBeNull();
   });
 
-  it('STILL fires on `the published` for what a merge publishes, and on a genuine one after a design', () => {
-    expect(
-      firstPostMergeCriterion(withCriteria('a test passes', 'the published package installs')),
-    ).toEqual({ phrase: 'the published', criterionIndex: 2 });
-    expect(
-      firstPostMergeCriterion(
-        withCriteria('it matches the published design, and the published image is pulled'),
-      ),
-    ).toEqual({ phrase: 'the published', criterionIndex: 1 });
+  it('STILL fires on a published thing when the criterion names the merge or the release', () => {
+    for (const [criterion, phrase] of [
+      ['the published package installs once this lands', 'once this lands'],
+      ['the published image is pulled after release', 'after release'],
+      ['the published release notes are merged to `main`', 'merged to main'],
+    ] as const)
+      expect(firstPostMergeCriterion(withCriteria('a test passes', criterion))).toEqual({
+        phrase,
+        criterionIndex: 2,
+      });
   });
 
   it('DEGRADES to nothing when the body has no acceptance-criteria heading', () => {
