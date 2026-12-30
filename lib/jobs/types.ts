@@ -944,6 +944,10 @@ export interface JobEventDataMap {
    *  enterprise tenant AWS account not yet ready is created or found, then
    *  bootstrapped. Cross-tenant by design: it walks every requested account. */
   'system.hosting-tenant-account-reconcile': SystemScheduledData;
+  /** The idle tenant network sweep (MOTIR-13738) — the shared network of every
+   *  enterprise tenant AWS account that has held no app for 7 days is deleted.
+   *  Cross-tenant by design: it walks every ready account. */
+  'system.hosting-tenant-network-sweep': SystemScheduledData;
   /** The production health prober (Story MOTIR-9799 · MOTIR-12106) — every
    *  Motir-hosted production app's state and crash events. Cross-tenant by
    *  design: it walks every application, writing under each row's workspace. */

@@ -212,7 +212,14 @@ export const previewEnablementService = {
     }
 
     const port = getHostingDeployPort(target);
-    const namespace = await port.ensurePushNamespace({ repositoryId, kind: 'preview' });
+    // No push follows: the first is asked for when a pull request is announced.
+    // Saying so keeps an hourly retry of an enablement that cannot finish from
+    // holding an empty AWS account's network (MOTIR-13738).
+    const namespace = await port.ensurePushNamespace({
+      repositoryId,
+      kind: 'preview',
+      pushFollows: false,
+    });
     if (subject.previewPushNamespace !== namespace.pushNamespace) {
       await writeRecord(subject, {
         previewPushNamespace: namespace.pushNamespace,

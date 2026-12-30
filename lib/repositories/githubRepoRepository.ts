@@ -169,6 +169,16 @@ function pausedOrgsCte(search: string | null): Prisma.Sql {
  */
 const CONNECTED = { retiredAt: null } as const satisfies Prisma.GithubRepoWhereInput;
 
+/** A `github_repo gr` row that is owed an index: never indexed, or its graph is behind the
+ *  default branch's known head. */
+const INDEX_OWED = Prisma.sql`(
+  gr."indexed_at" IS NULL
+  OR (
+    gr."default_branch_head_sha" IS NOT NULL
+    AND gr."indexed_head_sha" IS DISTINCT FROM gr."default_branch_head_sha"
+  )
+)`;
+
 export const githubRepoRepository = {
   /** The repos selected on an installation, stable-ordered for display. Runs
    *  inside a context transaction, so it takes `tx`. */
@@ -665,13 +675,7 @@ export const githubRepoRepository = {
         WHERE gr."archived" = false
           AND gr."retired_at" IS NULL
           AND gr."index_paused_reason" IS NULL
-          AND (
-            gr."indexed_at" IS NULL
-            OR (
-              gr."default_branch_head_sha" IS NOT NULL
-              AND gr."indexed_head_sha" IS DISTINCT FROM gr."default_branch_head_sha"
-            )
-          )
+          AND ${INDEX_OWED}
           AND (
             (
               gr."index_retry_attempts" < ${args.maxAttempts}
@@ -1056,6 +1060,47 @@ export const githubRepoRepository = {
       data: { workspaceId },
     });
     return result.count;
+  },
+
+  /** Keep the index a leaving workspace still owed (MOTIR-13760). Its runs and queued jobs
+   *  cascade with it, which would leave these repositories claimed by a run that no longer
+   *  exists, or waiting on a job that does, and
+   *  {@link githubRepoRepository.listIndexRetryCandidates} selects neither. Releases a claim
+   *  that names one of its runs (or a queue row: `claimIndexingRepo` falls back to it), and stamps an owed repository as dispatched `at`, so the
+   *  sweep's lost-dispatch arm sends the index again from the workspace that takes it over.
+   *  A claim held by another workspace's run is live and stays. Needs the system reach, and
+   *  the leaving workspace's job rows still in place. Returns the count. */
+  async keepIndexOwed(
+    ids: readonly string[],
+    leavingWorkspaceId: string,
+    at: Date,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    return tx.$executeRaw`
+      UPDATE "github_repo" gr
+      SET "indexing_run_id" = NULL,
+          "index_retry_dispatched_at" =
+            CASE WHEN ${INDEX_OWED} THEN ${at}::timestamp ELSE gr."index_retry_dispatched_at" END,
+          "updated_at" = ${at}
+      WHERE gr."id" = ANY(${[...ids]}::text[])
+        AND (
+          EXISTS (
+            SELECT 1 FROM "job_run" jr
+            WHERE jr."id" = gr."indexing_run_id"
+              AND jr."workspace_id" = ${leavingWorkspaceId}
+          )
+          OR EXISTS (
+            SELECT 1 FROM "job_queue" q
+            WHERE q."id" = gr."indexing_run_id"
+              AND q."workspace_id" = ${leavingWorkspaceId}
+          )
+          OR (
+            gr."indexing_run_id" IS NULL
+            AND gr."index_retry_dispatched_at" IS NULL
+            AND ${INDEX_OWED}
+          )
+        )
+    `;
   },
 
   /** One selected repo by its `(installation_id, repo_id)` pair — the webhook's

@@ -436,7 +436,9 @@ export const previewLifecycleService = {
         workspaceId: row.workspaceId,
         previewId: row.id,
         effect: 'announce',
-        idempotencyKey: `preview:${row.id}:announce:${row.headSha}`,
+        // The move's own time: a pull request reopened at the same head is
+        // announced again, and an idle account's network comes back with it.
+        idempotencyKey: `preview:${row.id}:announce:${row.headSha}:${row.updatedAt.toISOString()}`,
       });
     } else if (committed.outcome === 'closed') {
       await enqueue({
@@ -462,7 +464,12 @@ export const previewLifecycleService = {
         event.pullRequestNumber,
         tx,
       );
-      if (!row || row.headSha !== event.headSha || row.state !== 'building') {
+      // A `failed` row takes a SUCCESS for its head: the workflow was run again
+      // and the image is there now — what an AWS preview whose first push came
+      // before the account's network was back needs (MOTIR-13738).
+      const awaited: readonly PreviewDeploymentState[] =
+        event.conclusion === 'success' ? ['building', 'failed'] : ['building'];
+      if (!row || row.headSha !== event.headSha || !awaited.includes(row.state)) {
         return { outcome: 'stale' as const };
       }
       // The row's own workspace, read above (MOTIR-10219).
@@ -470,9 +477,9 @@ export const previewLifecycleService = {
       if (event.conclusion === 'success') {
         const moved = await previewDeploymentRepository.transition(
           row.id,
-          ['building'],
+          awaited,
           'starting',
-          {},
+          { failureReason: null },
           tx,
         );
         return moved ? { outcome: 'starting' as const, row: moved } : { outcome: 'stale' as const };
@@ -498,14 +505,17 @@ export const previewLifecycleService = {
         workspaceId: row.workspaceId,
         previewId: row.id,
         headSha: row.headSha,
-        idempotencyKey: `preview:${row.id}:start:${row.headSha}`,
+        // The move's own time: a head started again after a failed start must not
+        // be taken for the start it already had.
+        idempotencyKey: `preview:${row.id}:start:${row.headSha}:${row.updatedAt.toISOString()}`,
       });
     } else {
       await enqueue({
         workspaceId: row.workspaceId,
         previewId: row.id,
         effect: 'report_failure',
-        idempotencyKey: `preview:${row.id}:failure:${row.headSha}`,
+        // The move's own time here too: a reopened head has a new deployment.
+        idempotencyKey: `preview:${row.id}:failure:${row.headSha}:${row.updatedAt.toISOString()}`,
       });
     }
     return { outcome: committed.outcome, previewId: row.id };
@@ -518,12 +528,28 @@ export const previewLifecycleService = {
     if (!read?.subject) return { status: 'skipped' };
     const { row, subject } = read;
     if (effect === 'announce') {
-      if (row.state !== 'building' || row.githubDeploymentId) return { status: 'skipped' };
-      await postStatus(row, subject, ['building'], {
-        state: 'in_progress',
-        description: 'Building the preview image',
-      });
-      return { status: 'announced' };
+      // `failed` too: the push that needed the network below may have failed
+      // before this ran, and running that workflow again needs it still.
+      if (row.state !== 'building' && row.state !== 'failed') return { status: 'skipped' };
+      const announce = row.state === 'building' && !row.githubDeploymentId;
+      if (announce) {
+        await postStatus(row, subject, ['building'], {
+          state: 'in_progress',
+          description: 'Building the preview image',
+        });
+      }
+      // The workflow is about to push this head's image as a role that trusts the
+      // GitHub OIDC provider in the account's network stack, which an idle
+      // account has given up (MOTIR-13738). Nothing else asks for the network
+      // until an image has been pushed, so it is brought back here. Run again by a
+      // retry of this effect too, when the first try failed after announcing.
+      if (isEnabled(subject) && subject.hostingTarget === 'aws') {
+        await getHostingDeployPort('aws').ensurePushNamespace({
+          repositoryId: subject.id,
+          kind: 'preview',
+        });
+      }
+      return { status: announce ? 'announced' : 'skipped' };
     }
     if (row.state !== 'failed') return { status: 'skipped' };
     await postStatus(row, subject, ['failed'], {

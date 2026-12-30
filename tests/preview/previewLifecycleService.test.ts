@@ -399,6 +399,42 @@ describe('failure', () => {
     expect(deployments[0]!.statuses[1]!.description).toBe(failed.failureReason!.slice(0, 140));
   });
 
+  it('a later run that builds a failed head starts it', async () => {
+    const fx = await makeWorkItemFixture();
+    await enabledRow(fx);
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'));
+    await drain();
+    const mark = jobs.events.length;
+
+    // A second failure of the head it already failed on says nothing new.
+    expect(await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'))).toEqual({
+      outcome: 'stale',
+    });
+    expect(await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'success'))).toMatchObject({
+      outcome: 'starting',
+    });
+    expect(await preview()).toMatchObject({ state: 'starting', failureReason: null });
+    await drain(mark);
+    expect((await preview()).state).toBe('ready');
+    expect(deployments.at(-1)!.statuses.at(-1)!.state).toBe('success');
+  });
+
+  it('a head started again after a failed start is a start of its own', async () => {
+    const fx = await makeWorkItemFixture();
+    await enabledRow(fx);
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'success'));
+    await previewLifecycleService.settleStart((await preview()).id, SHA1, 'unhealthy');
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'success'));
+
+    const keys = jobs.events
+      .filter((e) => e.name === 'preview/start.requested')
+      .map((e) => (e.data as { idempotencyKey: string }).idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
+
   it('a release that fails its health check is failed, and left in place', async () => {
     const fx = await makeWorkItemFixture();
     const { rowId } = await enabledRow(fx);
@@ -495,6 +531,40 @@ describe('closed', () => {
       outcome: 'building',
     });
     expect(await preview()).toMatchObject({ state: 'building', closedAt: null });
+  });
+
+  it('a pull request reopened at the same head is announced again', async () => {
+    const fx = await makeWorkItemFixture();
+    await enabledRow(fx);
+    // The real queue: its (job, idempotency key) index is what drops a repeat.
+    jobs.restore();
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    await previewLifecycleService.onPullRequest(pr('closed', 7, SHA1));
+    await adminDb.jobQueueRun.updateMany({ data: { state: 'succeeded' } });
+    await previewLifecycleService.onPullRequest(pr('reopened', 7, SHA1));
+
+    const queued = await adminDb.jobQueueRun.findMany({
+      where: { jobId: 'preview/effect.requested', state: 'pending' },
+    });
+    expect(queued.map((r) => r.idempotencyKey)).toEqual([expect.stringContaining(':announce:')]);
+  });
+
+  it('a build that fails again after a reopen at the same head is reported again', async () => {
+    const fx = await makeWorkItemFixture();
+    await enabledRow(fx);
+    // The real queue, for the reason above.
+    jobs.restore();
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'));
+    await previewLifecycleService.onPullRequest(pr('closed', 7, SHA1));
+    await previewLifecycleService.onPullRequest(pr('reopened', 7, SHA1));
+    await adminDb.jobQueueRun.updateMany({ data: { state: 'succeeded' } });
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'));
+
+    const queued = await adminDb.jobQueueRun.findMany({
+      where: { jobId: 'preview/effect.requested', state: 'pending' },
+    });
+    expect(queued.map((r) => r.idempotencyKey)).toEqual([expect.stringContaining(':failure:')]);
   });
 });
 
@@ -864,6 +934,28 @@ describe('edges a delivery or a job can reach', () => {
     );
     expect(neon().branches()).toEqual([]);
     expect(await preview()).toMatchObject({ neonBranchId: null, neonProjectId: null });
+  });
+
+  it('an AWS preview asks for its push namespace as the head is announced, and again on a retry', async () => {
+    const fx = await makeWorkItemFixture();
+    const { rowId } = await enabledRow(fx, { target: 'aws' });
+    await previewLifecycleService.onPullRequest(pr('opened', 7, SHA1));
+    const { id } = await preview();
+    const ensure = vi
+      .spyOn(getHostingDeployPort('aws'), 'ensurePushNamespace')
+      .mockRejectedValueOnce(new Error('the network is not up yet'));
+
+    // MOTIR-13738: an idle account's network was removed, and with it what the
+    // workflow's push role trusts.
+    await expect(previewLifecycleService.runEffect(id, 'announce')).rejects.toThrow('not up yet');
+    expect((await preview()).githubDeploymentId).not.toBeNull();
+    expect(await previewLifecycleService.runEffect(id, 'announce')).toEqual({ status: 'skipped' });
+    // The workflow failed meanwhile: running it again still needs the network.
+    await previewLifecycleService.onImageRun(imageRun(SHA1, 7, 'failure'));
+    expect(await previewLifecycleService.runEffect(id, 'announce')).toEqual({ status: 'skipped' });
+    expect(ensure.mock.calls).toEqual(
+      Array.from({ length: 3 }, () => [{ repositoryId: rowId, kind: 'preview' }]),
+    );
   });
 
   it('names a non-Error refusal in the failure reason', async () => {
