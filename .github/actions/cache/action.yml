@@ -7,8 +7,13 @@ description: >-
   each part of the download. On run 52624177919 two restores stalled for those 10
   minutes and a third for 74, until its job was cancelled with no test run.
 
-  Every cache restore in this repository goes through this action, so there is
-  one bound. `tests/ci-cache-restore-bound.test.ts` holds that. A step's own
+  FOR WORKFLOWS ONLY. A composite action runs `./bound`, its own `actions/cache`
+  and `./settle` instead: when this action is nested in another one, the runner
+  runs the save at the end of the job with the OUTER action's `inputs`, `path` is
+  empty, and nothing is saved ("Input required and not supplied: path").
+
+  Every cache restore in this repository is bounded in one of those two ways, and
+  `tests/ci-cache-restore-bound.test.ts` holds that. A step's own
   `timeout-minutes` is not used because a step of a composite action cannot have
   one, and because what a cut-short restore leaves behind has to be removed.
 
@@ -29,12 +34,6 @@ inputs:
       saves with `actions/cache/save` itself.
     required: false
     default: 'true'
-  timeout-seconds:
-    description: >-
-      How long the whole restore may take. The slowest of 1066 healthy
-      `node_modules` restores took 27 s.
-    required: false
-    default: '120'
 
 outputs:
   cache-hit:
@@ -47,67 +46,11 @@ outputs:
 runs:
   using: composite
   steps:
-    # A process left running beside the restore, because nothing else here can end
-    # it. Its output is detached: the runner waits for a step's streams to close.
     - name: Bound the cache restore
-      shell: bash
-      env:
-        CACHE_PATHS: ${{ inputs.path }}
-        LIMIT_SECONDS: ${{ inputs.timeout-seconds }}
-      run: |
-        set -euo pipefail
-        state="$RUNNER_TEMP/bounded-cache"
-        rm -rf "$state"
-        mkdir -p "$state"
-
-        # A path can be a link inside a tree that is already in place: pnpm's
-        # `node_modules/@prisma/client` is one. Removing it after a cut-short
-        # restore would break that tree, so remember where each link points.
-        while IFS= read -r entry; do
-          entry="${entry/#\~/$HOME}"
-          if [ -L "$entry" ]; then
-            printf '%s\t%s\n' "$entry" "$(readlink "$entry")" >> "$state/links"
-          fi
-        done <<< "$CACHE_PATHS"
-
-        # Read from /proc: the fleet's runner image installs no `pgrep`.
-        restores() {
-          local dir
-          for dir in /proc/[0-9]*; do
-            if tr '\0' ' ' < "$dir/cmdline" | grep -qE '/actions/cache/.*dist/restore(-only)?/index\.js'; then
-              echo "${dir#/proc/}"
-            fi
-          done
-        }
-        tree() {
-          local pid
-          for pid in "$@"; do
-            echo "$pid"
-            tree $(grep -lsE "^PPid:[[:space:]]+$pid\$" /proc/[0-9]*/status | cut -d / -f 3)
-          done
-        }
-        env_of() { tr '\0' '\n' < "/proc/$1/environ" | sed -n "s/^$2=//p"; }
-
-        end_restore() {
-          set +e
-          sleep "$LIMIT_SECONDS"
-          local found pid
-          found=$(restores)
-          [ -n "$found" ] || return
-          touch "$state/ended"
-          # The action saves at the end of the job unless its state says the key was
-          # restored. Say so, because what this job then has at the path can be less
-          # than a cache: a pnpm store holding only what one install fetched.
-          for pid in $found; do
-            echo "CACHE_RESULT=$(env_of "$pid" INPUT_KEY)" >> "$(env_of "$pid" GITHUB_STATE)"
-          done
-          # With its children: a `tar` left alive would go on writing the tree.
-          kill -KILL $(tree $found)
-        }
-
-        set -m # its own process group, so it is ended together with its `sleep`
-        end_restore > /dev/null 2>&1 < /dev/null &
-        echo "$!" > "$state/pid"
+      uses: ./.github/actions/cache/bound
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
 
     - name: Restore the cache
       id: restore
@@ -131,36 +74,7 @@ runs:
 
     - name: Settle the cache restore
       id: settle
-      shell: bash
-      env:
-        CACHE_PATHS: ${{ inputs.path }}
-        CACHE_KEY: ${{ inputs.key }}
-        LIMIT_SECONDS: ${{ inputs.timeout-seconds }}
-        OUTCOME: ${{ inputs.save == 'true' && steps.restore.outcome || steps.restore-only.outcome }}
-        CACHE_HIT: ${{ steps.restore.outputs.cache-hit || steps.restore-only.outputs.cache-hit }}
-      run: |
-        set -euo pipefail
-        state="$RUNNER_TEMP/bounded-cache"
-        kill -KILL -- "-$(cat "$state/pid")" 2> /dev/null || true
-
-        if [ "$OUTCOME" = success ] && [ ! -e "$state/ended" ]; then
-          echo "cache-hit=$CACHE_HIT" >> "$GITHUB_OUTPUT"
-          exit 0
-        fi
-
-        if [ -e "$state/ended" ]; then
-          echo "::warning::the cache restore of $CACHE_KEY had not finished after ${LIMIT_SECONDS}s and was ended; carrying on without it"
-        else
-          echo "::warning::the cache restore of $CACHE_KEY failed; carrying on without it"
-        fi
-        # No part of a half-restored tree may be taken for a whole one.
-        while IFS= read -r entry; do
-          [ -n "$entry" ] || continue
-          rm -rf -- "${entry/#\~/$HOME}"
-        done <<< "$CACHE_PATHS"
-        if [ -e "$state/links" ]; then
-          while IFS=$'\t' read -r entry target; do
-            ln -s -- "$target" "$entry"
-          done < "$state/links"
-        fi
-        echo "cache-hit=" >> "$GITHUB_OUTPUT"
+      uses: ./.github/actions/cache/settle
+      with:
+        outcome: ${{ inputs.save == 'true' && steps.restore.outcome || steps.restore-only.outcome }}
+        cache-hit: ${{ steps.restore.outputs.cache-hit || steps.restore-only.outputs.cache-hit }}

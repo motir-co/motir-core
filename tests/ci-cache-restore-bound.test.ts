@@ -22,11 +22,15 @@ import { parse } from 'yaml';
 //
 // `actions/cache` bounds each part of a download at 10 minutes and the whole restore
 // not at all, so one stalled restore held a Vitest shard for 74 minutes, until the
-// job's own limit cancelled it with no test run. `.github/actions/cache` wraps it with
-// one wall-clock limit. The first describe holds that no other file restores a cache;
-// the second RUNS the wrapper's own scripts around a stand-in for the restore process.
+// job's own limit cancelled it with no test run. `.github/actions/cache` puts one
+// wall-clock limit on it: `bound` starts the clock, `settle` stops it. The first
+// describe holds that every restore sits between those two; the second RUNS their
+// scripts around a stand-in for the restore process.
 
 const ACTION = 'cache/action.yml';
+const WRAPPER = './.github/actions/cache';
+const BOUND = `${WRAPPER}/bound`;
+const SETTLE = `${WRAPPER}/settle`;
 
 interface Step {
   id?: string;
@@ -34,6 +38,7 @@ interface Step {
   uses?: string;
   run?: string;
   if?: unknown;
+  with?: Record<string, string>;
   'continue-on-error'?: unknown;
 }
 interface Source {
@@ -71,10 +76,45 @@ const unbounded = (files: Source[]): string[] =>
       .map((step) => `${name}: ${step.name ?? step.uses}`),
   );
 
-const action = parse(readFileSync(path.join(process.cwd(), '.github/actions', ACTION), 'utf8')) as {
-  inputs: Record<string, { default?: string }>;
-  runs: { steps: Step[] };
-};
+/**
+ * What is wrong with the caches of a composite action. It cannot use the wrapper: the
+ * runner evaluates a nested action's post step with the OUTER action's `inputs`, so
+ * the wrapper's `path` is empty when it is time to save, and nothing is ever saved.
+ */
+const faults = (files: Source[]): string[] =>
+  files.flatMap(({ name, source }) => {
+    const steps = stepsOf(source);
+    return steps.flatMap((step, i) => {
+      const fault = (what: string) => [`${name}: ${step.name ?? step.uses} ${what}`];
+      if (step.uses === WRAPPER) return fault('uses the wrapper, so it is never saved');
+      if (!restores(step)) return [];
+      const [before, after] = [steps[i - 1], steps[i + 1]];
+      if (
+        before?.uses !== BOUND ||
+        before.with?.path !== step.with?.path ||
+        before.with?.key !== step.with?.key
+      )
+        return fault('has no `bound` before it with its own path and key');
+      if (
+        !step.id ||
+        after?.uses !== SETTLE ||
+        after.with?.outcome !== `\${{ steps.${step.id}.outcome }}` ||
+        after.with?.['cache-hit'] !== `\${{ steps.${step.id}.outputs.cache-hit }}`
+      )
+        return fault('has no `settle` after it reading its result');
+      if (step['continue-on-error'] !== true) return fault('can fail the job');
+      return [];
+    });
+  });
+
+const load = (file: string) =>
+  parse(readFileSync(path.join(process.cwd(), '.github/actions', file), 'utf8')) as {
+    inputs: Record<string, { default?: string }>;
+    runs: { steps: Step[] };
+  };
+const action = load(ACTION);
+const bound = load('cache/bound/action.yml');
+const settle = load('cache/settle/action.yml');
 
 describe('every cache restore goes through the bounded action', () => {
   it('names a direct restore, and passes the bounded one and a save', () => {
@@ -87,10 +127,40 @@ describe('every cache restore goes through the bounded action', () => {
     expect(unbounded(job('./.github/actions/cache'))).toEqual([]);
   });
 
-  it('no composite action restores a cache directly', () => {
+  it('names what is wrong with a cache in a composite action', () => {
+    const cached = { path: 'a', key: 'k' };
+    const three = (): [Step, Step, Step] => [
+      { uses: BOUND, with: { ...cached } },
+      { id: 'r', uses: 'actions/cache@v4', with: { ...cached }, 'continue-on-error': true },
+      {
+        uses: SETTLE,
+        with: {
+          outcome: '${{ steps.r.outcome }}',
+          'cache-hit': '${{ steps.r.outputs.cache-hit }}',
+        },
+      },
+    ];
+    const check = (steps: Step[]) =>
+      faults([{ name: 'fixture.yml', source: JSON.stringify({ runs: { steps } }) }]).join();
+    const [before, restore, after] = three();
+
+    expect(check(three())).toBe('');
+    expect(check([{ uses: WRAPPER, with: cached }])).toContain('never saved');
+    expect(check([restore, after])).toContain('no `bound`');
+    expect(check([{ ...before, with: { ...cached, path: 'b' } }, restore, after])).toContain(
+      'no `bound`',
+    );
+    expect(check([before, restore])).toContain('no `settle`');
+    expect(check([before, { ...restore, id: 'other' }, after])).toContain('no `settle`');
+    expect(check([before, { ...restore, 'continue-on-error': false }, after])).toContain(
+      'can fail the job',
+    );
+  });
+
+  it('every composite action bounds its own `actions/cache`, and can save it', () => {
     const others = yamlFiles('actions').filter(({ name }) => name !== ACTION);
-    expect(others.length).toBeGreaterThan(0);
-    expect(unbounded(others), 'use ./.github/actions/cache instead').toEqual([]);
+    expect(others.flatMap(({ source }) => stepsOf(source).filter(restores))).not.toHaveLength(0);
+    expect(faults(others)).toEqual([]);
   });
 
   it('no workflow restores a cache directly', () => {
@@ -98,7 +168,7 @@ describe('every cache restore goes through the bounded action', () => {
   });
 
   it('gives up within a few minutes, and never fails the job over a cache', () => {
-    const limit = Number(action.inputs['timeout-seconds']?.default);
+    const limit = Number(bound.inputs['timeout-seconds']?.default);
     expect(limit).toBeGreaterThanOrEqual(60);
     expect(limit).toBeLessThanOrEqual(180);
     const direct = action.runs.steps.filter(restores);
@@ -107,14 +177,16 @@ describe('every cache restore goes through the bounded action', () => {
   });
 });
 
-describe('the bounded action, run', () => {
+// The scripts read /proc, as the Linux runners they are written for have it.
+describe.runIf(process.platform === 'linux')('the bounded action, run', () => {
   let dir: string;
   let env: NodeJS.ProcessEnv;
   const at = (...parts: string[]): string => path.join(dir, ...parts);
 
   const script = (name: string): string => {
-    const run = action.runs.steps.find((step) => step.name === name)?.run;
-    if (!run) throw new Error(`no step "${name}" in ${ACTION}`);
+    const steps = [...bound.runs.steps, ...settle.runs.steps];
+    const run = steps.find((step) => step.name === name)?.run;
+    if (!run) throw new Error(`no step "${name}" in cache/bound or cache/settle`);
     return run;
   };
 
@@ -156,12 +228,13 @@ describe('the bounded action, run', () => {
 
   /** The whole action: arm, restore, settle. */
   async function cache(opts: { limit: string; stalls: boolean; kind?: string; paths?: string }) {
-    const shared = { CACHE_PATHS: opts.paths ?? 'node_modules', LIMIT_SECONDS: opts.limit };
-    step('Bound the cache restore', shared);
+    step('Bound the cache restore', {
+      CACHE_PATHS: opts.paths ?? 'node_modules',
+      CACHE_KEY: 'the-key',
+      LIMIT_SECONDS: opts.limit,
+    });
     const outcome = await restore(opts.kind ?? 'restore', opts.stalls);
     const log = step('Settle the cache restore', {
-      ...shared,
-      CACHE_KEY: 'the-key',
       OUTCOME: outcome,
       CACHE_HIT: outcome === 'success' ? 'true' : '',
     });
@@ -238,11 +311,12 @@ describe('the bounded action, run', () => {
 
   it('treats a restore that failed by itself as a miss too', () => {
     mkdirSync(at('node_modules/half'), { recursive: true });
-    const shared = { CACHE_PATHS: 'node_modules', LIMIT_SECONDS: '600' };
-    step('Bound the cache restore', shared);
-    const log = step('Settle the cache restore', {
-      ...shared,
+    step('Bound the cache restore', {
+      CACHE_PATHS: 'node_modules',
       CACHE_KEY: 'the-key',
+      LIMIT_SECONDS: '600',
+    });
+    const log = step('Settle the cache restore', {
       OUTCOME: 'failure',
       CACHE_HIT: '',
     });

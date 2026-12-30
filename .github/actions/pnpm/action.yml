@@ -88,11 +88,23 @@ runs:
     # before it is used and a broken cache looks exactly like a working one.
     # corepack reads its cache instead of clearing it, and the `pnpm --version`
     # assertion below fails loudly if anything went wrong either way.
-    - name: Cache the corepack download
-      uses: ./.github/actions/cache
+    - name: Bound the restore
+      uses: ./.github/actions/cache/bound
       with:
         path: ~/.cache/node/corepack
         key: ${{ runner.os }}-corepack-${{ steps.pin.outputs.version }}
+    - name: Cache the corepack download
+      id: restore-corepack
+      continue-on-error: true
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/node/corepack
+        key: ${{ runner.os }}-corepack-${{ steps.pin.outputs.version }}
+    - name: Settle the restore
+      uses: ./.github/actions/cache/settle
+      with:
+        outcome: ${{ steps.restore-corepack.outcome }}
+        cache-hit: ${{ steps.restore-corepack.outputs.cache-hit }}
 
     - name: Activate pnpm through corepack
       shell: bash
@@ -124,10 +136,22 @@ runs:
       shell: bash
       run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
 
+    - name: Bound the restore
+      uses: ./.github/actions/cache/bound
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: ${{ runner.os }}-pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
     - name: Cache the pnpm store
-      uses: ./.github/actions/cache
+      id: restore-store
+      continue-on-error: true
+      uses: actions/cache@v4
       with:
         path: ${{ steps.store.outputs.path }}
         key: ${{ runner.os }}-pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
         restore-keys: |
           ${{ runner.os }}-pnpm-store-
+    - name: Settle the restore
+      uses: ./.github/actions/cache/settle
+      with:
+        outcome: ${{ steps.restore-store.outcome }}
+        cache-hit: ${{ steps.restore-store.outputs.cache-hit }}
