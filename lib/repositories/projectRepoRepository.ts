@@ -252,6 +252,7 @@ function toNested(r: JoinedRow): ProjectRepoWithRealized {
 const PREVIEW_LIFECYCLE_SUBJECT_SELECT = {
   id: true,
   workspaceId: true,
+  workspace: { select: { organizationId: true } },
   seedSource: true,
   state: true,
   hostingTarget: true,

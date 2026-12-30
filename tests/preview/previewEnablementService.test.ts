@@ -489,6 +489,7 @@ describe('an empty AWS account (MOTIR-13738)', () => {
       region: 'us-east-1',
       ensureTenantAccount: async () => ({ ready: true, accountId }),
       beginNetworkUse: (org) => tenantNetworkSweepService.beginUse(org, deps),
+      networkReady: (org) => tenantNetworkSweepService.networkReady(org, deps),
       organizationOf: async () => organizationId,
       isCustomerRepository: async () => false,
       githubIdsOf: async () => ({ githubRepositoryId: '1', githubOwnerId: '2' }),

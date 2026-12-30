@@ -108,6 +108,7 @@ export function awsAdapterHarness(options: { start?: Date; ready?: boolean } = {
     ensureTenantAccount: async () =>
       state.ready ? { ready: true, accountId: AWS_ACCOUNT } : { ready: false, accountId: null },
     beginNetworkUse: async () => undefined,
+    networkReady: async () => undefined,
     organizationOf: async () => AWS_ORG,
     isCustomerRepository: async (repositoryId) => repositoryId === AWS_CUSTOMER,
     githubIdsOf: async () => GITHUB,
