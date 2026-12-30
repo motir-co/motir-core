@@ -9,6 +9,7 @@ import { db } from '@/lib/db';
 import { encryptToken } from '@/lib/gitlab/tokenCrypto';
 import { workspaceRepository } from '@/lib/repositories/workspaceRepository';
 import { gitlabConnectionService } from '@/lib/services/gitlabConnectionService';
+import { organizationGitOffboardingService } from '@/lib/services/organizationGitOffboardingService';
 import { organizationRepoService } from '@/lib/services/organizationRepoService';
 import { GitlabConnectionNotFoundError } from '@/lib/gitlab/errors';
 import { gitlabWebhookService } from '@/lib/services/gitlabWebhookService';
@@ -138,14 +139,19 @@ const shown = (org: Org, place: Place) =>
 /** A GitLab whose named projects each carry Motir's webhook. */
 function fakeGitlab(
   projectIds: string[],
-  opts: { onHooks?: () => Response; refusesRefresh?: boolean } = {},
+  opts: { onHooks?: () => Response | Promise<Response>; refusesRefresh?: boolean } = {},
 ) {
   const hooks = new Map(projectIds.map((id, i) => [id, [{ id: i + 1, url: HOOK_URL }]]));
   const tokens: string[] = [];
+  const revoked: string[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit): Promise<Response> => {
       const url = String(input);
+      if (url.includes('/oauth/revoke')) {
+        revoked.push(JSON.parse(String(init?.body)).token);
+        return Response.json({});
+      }
       if (url.includes('/oauth/token')) {
         if (opts.refusesRefresh) {
           return Response.json({ error: 'invalid_grant' }, { status: 400 });
@@ -184,6 +190,7 @@ function fakeGitlab(
   );
   return {
     tokens,
+    revoked,
     hooked: () => [...hooks].filter(([, list]) => list.length > 0).map(([id]) => id),
   };
 }
@@ -329,6 +336,58 @@ describe('deleting the workspace a GitLab account was connected from', () => {
   });
 });
 
+describe('deleting the organisation', () => {
+  it('leaves the webhook of a project another organisation also connected, and only that one', async () => {
+    const org = await makeOrg();
+    const other = await makeOrg();
+    const mine = await connect(org, org.a.workspaceId, 'al');
+    await mirror(mine.id, org, org.a.workspaceId, '12');
+    await mirror(mine.id, org, org.a.workspaceId, '34');
+    const theirs = await connect(other, other.a.workspaceId, 'bea');
+    const kept = await mirror(theirs.id, other, other.a.workspaceId, '12');
+    const gitlab = fakeGitlab(['12', '34']);
+
+    await organizationGitOffboardingService.offboardGit(org.organizationId);
+
+    expect(await connectionHome(mine.id)).toBeNull();
+    expect(await repoHome(kept.id)).toBe(other.a.workspaceId);
+    expect(gitlab.hooked()).toEqual(['12']);
+  });
+
+  it('takes the webhook off with the last of its own connections, using current tokens', async () => {
+    const org = await makeOrg();
+    const b = await addWorkspace(org);
+    for (const [place, account] of [
+      [org.a, 'al'],
+      [b, 'bea'],
+    ] as const) {
+      const connection = await connect(org, place.workspaceId, account, -HOUR);
+      await mirror(connection.id, org, place.workspaceId, '12');
+    }
+    const gitlab = fakeGitlab(['12']);
+
+    await organizationGitOffboardingService.offboardGit(org.organizationId);
+
+    expect(gitlab.hooked()).toEqual([]);
+    expect(new Set(gitlab.tokens)).toEqual(new Set(['refreshed']));
+    expect(new Set(gitlab.revoked)).toEqual(new Set(['refreshed', 'refreshed-refresh']));
+  });
+
+  it('goes on when GitLab refuses the refresh', async () => {
+    const org = await makeOrg();
+    const connection = await connect(org, org.a.workspaceId, 'al', -HOUR);
+    await mirror(connection.id, org, org.a.workspaceId, '12');
+    fakeGitlab(['12'], {
+      refusesRefresh: true,
+      onHooks: () => new Response('{}', { status: 401 }),
+    });
+
+    await organizationGitOffboardingService.offboardGit(org.organizationId);
+
+    expect(await connectionHome(connection.id)).toBeNull();
+  });
+});
+
 describe('any workspace of the organisation acts on the same GitLab connections', () => {
   /** `al`'s connection and project 12, made from workspace A, seen from workspace B. */
   async function fromB() {
@@ -437,6 +496,21 @@ describe('any workspace of the organisation acts on the same GitLab connections'
     expect(gitlab.hooked()).toEqual([]);
   });
 
+  it('keeps a project’s index and webhook while another connection of the organisation holds it', async () => {
+    const { org, repo, ctx } = await fromB();
+    const beas = await connect(org, ctx.workspaceId, 'bea');
+    await mirror(beas.id, org, ctx.workspaceId, '12');
+    await mirror(beas.id, org, ctx.workspaceId, '34');
+    const gitlab = fakeGitlab(['12', '34']);
+
+    await gitlabConnectionService.disconnect(ctx, beas.id);
+
+    expect(await repoHome(repo.id)).toBe(org.a.workspaceId);
+    expect(gitlab.hooked()).toEqual(['12']);
+    const queued = await adminDb.codeGraphOffboarding.findMany({});
+    expect(new Set(queued.map((row) => row.repoRef))).toEqual(new Set(['acme/project-34']));
+  });
+
   it('takes the webhook off when the repository list disconnects the project', async () => {
     const { repo, ctx } = await fromB();
     const gitlab = fakeGitlab(['12']);
@@ -523,6 +597,25 @@ describe('GitLab and the delete fail apart', () => {
 
     expect(await adminDb.workspace.count({ where: { id: org.a.workspaceId } })).toBe(0);
     expect(await connectionHome(connection.id)).toBeNull();
+  });
+
+  it('queues the code graphs for removal before it waits for GitLab', async () => {
+    const org = await makeOrg();
+    const connection = await connect(org, org.a.workspaceId, 'al');
+    await mirror(connection.id, org, org.a.workspaceId, '12');
+    const queuedAtCall: number[] = [];
+    fakeGitlab(['12'], {
+      onHooks: async () => {
+        queuedAtCall.push(
+          await adminDb.codeGraphOffboarding.count({ where: { reason: 'workspace_deleted' } }),
+        );
+        return Response.json([]);
+      },
+    });
+
+    await remove(org, org.a);
+
+    expect(queuedAtCall).toEqual([1]);
   });
 
   it.each([

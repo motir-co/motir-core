@@ -217,7 +217,9 @@ brief, which put the workspaces first**:
    - Repositories the customer **connected** are **never** deleted. Our GitHub
      App installation is uninstalled where the API allows, and each GitLab
      connection is disconnected, which removes Motir's webhooks from the
-     customer's projects.
+     customer's projects, except a project another organization has also
+     connected: it has one Motir webhook, and that organization still needs it
+     (MOTIR-13764).
 3. **Every workspace, through `deleteWorkspaceCascade`**, the one delete, via
    a third system entry beside the two it has. Its two survivals come with it:
    the code-graph offboarding row, and the public-hostname reservation. The

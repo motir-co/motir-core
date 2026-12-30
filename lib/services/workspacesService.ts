@@ -434,8 +434,9 @@ async function deleteWorkspaceCascade(input: {
   const hostOwners = await workspaceHostedRepositoryService.deleteForWorkspace(input.workspaceId);
 
   // An organisation's last workspace takes its GitLab connections with it. Motir's webhooks
-  // come off their projects AFTER the delete, when the connection's row and its refresh token are gone, so the token is made current now
-  // (Bug MOTIR-13764). Loaded here for the same reason as the hosting teardown.
+  // come off their projects AFTER the delete, when the connection's row and its refresh token
+  // are gone, so the token is made current now (Bug MOTIR-13764). Loaded here for the same
+  // reason as the hosting teardown.
   const { gitlabConnectionService } = await import('@/lib/services/gitlabConnectionService');
   await gitlabConnectionService.refreshTokensBeforeWorkspaceDelete(input.workspaceId);
 
@@ -509,10 +510,6 @@ async function deleteWorkspaceCascade(input: {
     },
   );
 
-  // POST-COMMIT, BEST-EFFORT: a delete that failed must not have silenced a project that is
-  // still connected, and a GitLab refusal must not fail a delete that is done.
-  await gitlabConnectionService.removeReleasedWebhooks(releasedGitlab);
-
   // POST-COMMIT, BEST-EFFORT — and IMMEDIATE, with no retention window (§14.3).
   // The other three arms leave a surface to undo into, so their window is a real
   // grace period; a hard delete leaves none, and "a grace period the user cannot
@@ -526,6 +523,11 @@ async function deleteWorkspaceCascade(input: {
     coreProjectIds: projectIds,
     reason: 'workspace_deleted',
   });
+
+  // POST-COMMIT, BEST-EFFORT: a delete that failed must not have silenced a project that is
+  // still connected, and a GitLab refusal must not fail a delete that is done.
+  // LAST, because GitLab may answer slowly and the removal above must not wait for it.
+  await gitlabConnectionService.removeReleasedWebhooks(releasedGitlab);
 }
 
 /**

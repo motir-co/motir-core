@@ -98,6 +98,16 @@ async function listOwnedProjects(
   return repos.filter((repo) => repo.provider === 'gitlab');
 }
 
+/** The `owner/name` of every repository the organisation still has connected. A code graph is
+ *  keyed by that name whichever connection, or host, the repository came through. */
+async function listConnectedRefs(workspaceId: string): Promise<Set<string>> {
+  return withSystemContext(async (tx) => {
+    const organizationId = await resolveOrganizationId(workspaceId, tx);
+    const repos = await githubRepoRepository.listByOrganization(organizationId, tx);
+    return new Set(repos.map((repo) => `${repo.owner}/${repo.name}`));
+  });
+}
+
 /** Every workspace of the acting workspace's organisation: a code graph is stored per project,
  *  and any of the organisation's projects may use a connected repository. */
 async function listOrganizationWorkspaceIds(workspaceId: string): Promise<string[]> {
@@ -177,14 +187,19 @@ async function removeProjectWebhooks(
 }
 
 /** Queue the disconnected repositories' code graphs for removal in every workspace of the
- *  organisation. */
+ *  organisation. Call it after the delete: a repository another connection of the organisation
+ *  still holds is connected, so its graph stays. */
 async function enqueueOffboarding(
   workspaceId: string,
   repos: GithubRepo[],
   reason: CodeGraphOffboardReason,
 ): Promise<void> {
   if (repos.length === 0) return;
-  const refs = repos.map((repo) => `${repo.owner}/${repo.name}`);
+  const connected = await listConnectedRefs(workspaceId);
+  const refs = repos
+    .map((repo) => `${repo.owner}/${repo.name}`)
+    .filter((ref) => !connected.has(ref));
+  if (refs.length === 0) return;
   for (const id of await listOrganizationWorkspaceIds(workspaceId)) {
     await codeGraphOffboardingService.enqueueForRepos(id, refs, reason);
   }
