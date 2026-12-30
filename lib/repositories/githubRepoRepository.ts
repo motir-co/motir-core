@@ -386,6 +386,26 @@ export const githubRepoRepository = {
     return result.count;
   },
 
+  /** Hold an organisation's repository while an index run claims it (MOTIR-13772), so the
+   *  claim and the delete of the run's workspace take turns: whichever is second sees what
+   *  the first one did. Returns the default branch's known head, null when it has none or
+   *  the repository is gone. */
+  async lockForIndexClaim(
+    repoRef: string,
+    organizationId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string | null> {
+    const [owner, name] = splitRepoRef(repoRef);
+    if (!owner) return null;
+    const rows = await tx.$queryRaw<{ head: string | null }[]>`
+      SELECT "default_branch_head_sha" AS "head" FROM "github_repo"
+      WHERE "owner" = ${owner} AND "name" = ${name} AND "organization_id" = ${organizationId}
+      ORDER BY "id"
+      FOR NO KEY UPDATE
+    `;
+    return rows[0]?.head ?? null;
+  },
+
   /** Claim a repository as INDEXING, stamping the run that owns it and the head
    *  it is being indexed AT (MOTIR-4724).
    *
@@ -1032,12 +1052,51 @@ export const githubRepoRepository = {
     return result.count;
   },
 
+  /** The organisation's repositories whose index a leaving workspace was running or had
+   *  queued (MOTIR-13772), whichever workspace their rows name: the ones its run or queue row
+   *  claims, and the ones a job of its own still waits to index. Holds EVERY repository of the
+   *  organisation first, so a run claiming one ({@link githubRepoRepository.lockForIndexClaim})
+   *  is either seen here or waits for the delete. Needs the system reach, and the leaving
+   *  workspace's job rows still in place. */
+  async lockIndexedFromWorkspace(
+    organizationId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    await tx.$queryRaw`
+      SELECT "id" FROM "github_repo" WHERE "organization_id" = ${organizationId}
+      ORDER BY "id" FOR NO KEY UPDATE
+    `;
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT gr."id" FROM "github_repo" gr
+      WHERE gr."organization_id" = ${organizationId}
+        AND (
+          gr."indexing_run_id" IN (
+            SELECT jr."id" FROM "job_run" jr WHERE jr."workspace_id" = ${workspaceId}
+            UNION ALL
+            SELECT q."id" FROM "job_queue" q WHERE q."workspace_id" = ${workspaceId}
+          )
+          OR (gr."owner", gr."name") IN (
+            SELECT e."data" ->> 'repoOwner', e."data" ->> 'repoName'
+            FROM "job_queue" q
+            JOIN "job_event" e ON e."id" = q."event_id"
+            WHERE q."workspace_id" = ${workspaceId}
+              AND q."job_id" IN ('system.code-graph-index', 'system.code-graph-refresh')
+              AND q."state" IN ('pending', 'running')
+          )
+        )
+      ORDER BY gr."id"
+    `;
+    return rows.map((row) => row.id);
+  },
+
   /** Keep the index a leaving workspace still owed (MOTIR-13760). Its runs and queued jobs
    *  cascade with it, which would leave these repositories claimed by a run that no longer
    *  exists, or waiting on a job that does, and
    *  {@link githubRepoRepository.listIndexRetryCandidates} selects neither. Releases a claim
-   *  that names one of its runs (or a queue row: `claimIndexingRepo` falls back to it), and stamps an owed repository as dispatched `at`, so the
-   *  sweep's lost-dispatch arm sends the index again from the workspace that takes it over.
+   *  that names one of its runs (or a queue row: `claimIndexingRepo` falls back to it), and
+   *  stamps an owed repository as dispatched `at`, so the sweep's lost-dispatch arm sends the
+   *  index again from the workspace its row then names.
    *  A claim held by another workspace's run is live and stays. Needs the system reach, and
    *  the leaving workspace's job rows still in place. Returns the count. */
   async keepIndexOwed(

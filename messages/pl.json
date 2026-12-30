@@ -6991,6 +6991,7 @@
       "removeCodeIndex": "Repozytoria GitHub połączone z organizacją {org} oraz indeks kodu, który Motir z nich zbudował, pozostają w organizacji dla jej innych obszarów roboczych.",
       "removeCodeIndexLastWorkspace": "Połączenie organizacji {org} z GitHubem zostanie usunięte razem z tym obszarem roboczym, więc jej repozytoria nie będą już połączone z Motir.",
       "removeLastWorkspace": "To jedyny obszar roboczy organizacji {org}. Po jego usunięciu organizacja nie będzie miała obszaru roboczego, dopóki ktoś go nie utworzy.",
+      "removeHostedRepos": "<b>{count, plural, one {# repozytorium hostowane przez Motir} few {# repozytoria hostowane przez Motir} many {# repozytoriów hostowanych przez Motir} other {# repozytorium hostowanego przez Motir}}</b> {count, plural, one {zostanie usunięte} few {zostaną usunięte} many {zostanie usuniętych} other {zostanie usunięte}}. Najpierw przejmij repozytorium, aby zachować jego kod.",
       "removeConfirmLabel": "Wpisz {workspace}, aby potwierdzić",
       "removeConfirmButton": "Usuń obszar roboczy",
       "removed": "Usunięto {workspace}",

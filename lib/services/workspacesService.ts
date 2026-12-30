@@ -1326,7 +1326,8 @@ export const workspacesService = {
 
   /**
    * One keyset page of the organization's workspaces for the org Workspaces
-   * section (MOTIR-6309): each with its member and project counts. Owner and
+   * section (MOTIR-6309): each with its member and project counts, and how many
+   * Motir-hosted repositories removing it deletes (MOTIR-13767). Owner and
    * Admin only (`manageWorkspaces`) — a non-member 404s, a Member 403s. NEVER
    * loads every workspace (the at-scale rule): `limit` is clamped and the page
    * carries a `nextCursor`.
@@ -1350,21 +1351,21 @@ export const workspacesService = {
       Math.max(input.limit ?? ORG_WORKSPACES_DEFAULT_LIMIT, 1),
       ORG_WORKSPACES_MAX_LIMIT,
     );
-    return withOrgContext(
+    const page = await withOrgContext(
       { userId: input.actorUserId, organizationId: input.organizationId },
       async (tx) => {
         await assertOrgCapability(input.actorUserId, input.organizationId, 'manageWorkspaces', tx);
-        const page = await workspaceRepository.listByOrganizationPage(
+        const found = await workspaceRepository.listByOrganizationPage(
           input.organizationId,
           limit,
           input.cursor ?? null,
           tx,
         );
-        const hasMore = page.length > limit;
-        const rows = hasMore ? page.slice(0, limit) : page;
+        const hasMore = found.length > limit;
+        const rows = hasMore ? found.slice(0, limit) : found;
         const total = await workspaceRepository.countByOrganization(input.organizationId, tx);
 
-        const workspaces: OrgWorkspaceRowDTO[] = [];
+        const workspaces: Omit<OrgWorkspaceRowDTO, 'hostedRepoCount'>[] = [];
         for (const workspace of rows) {
           await bindWorkspaceContext(tx, workspace.id);
           const memberCount = await workspaceMembershipRepository.countByWorkspace(
@@ -1398,6 +1399,21 @@ export const workspacesService = {
         };
       },
     );
+    // After the capability check above, and in system context: whether another
+    // workspace uses a repository is a row no binding of this one can see. Loaded
+    // here for the reason `deleteWorkspaceCascade` gives.
+    const { workspaceHostedRepositoryService } =
+      await import('@/lib/services/workspaceHostedRepositoryService');
+    const hosted = await workspaceHostedRepositoryService.countDeletable(
+      page.workspaces.map((workspace) => workspace.id),
+    );
+    return {
+      ...page,
+      workspaces: page.workspaces.map((workspace) => ({
+        ...workspace,
+        hostedRepoCount: hosted.get(workspace.id) ?? 0,
+      })),
+    };
   },
 
   /**

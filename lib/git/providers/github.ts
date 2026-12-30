@@ -196,6 +196,22 @@ export function mapGithubCiConclusion(raw: string): CiConclusion {
   return mapConclusion(raw);
 }
 
+/** The App slug GitHub Actions reports its check suites under. */
+export const ACTIONS_APP_SLUG = 'github-actions';
+
+/**
+ * Whether a check suite is a WORKFLOW RUN that was cancelled (MOTIR-13770) — the one
+ * test both transports apply, the `check_suite` webhook and the REST read. Only an
+ * Actions suite is one workflow run; another App's suite has no workflow to name.
+ */
+export function isCancelledActionsSuite(
+  appSlug: unknown,
+  status: string | null,
+  conclusion: string | null,
+): boolean {
+  return appSlug === ACTIONS_APP_SLUG && status === 'completed' && conclusion === 'cancelled';
+}
+
 /** Every `pr-<n>` in a merge-queue ref's LAST segment
  *  (`gh-readonly-queue/<base>/pr-<n>-<base sha>`), in order and without repeats. A
  *  ref that is not a queue ref names none. */
@@ -1843,6 +1859,7 @@ export const githubProvider: GitProvider = {
         ...readPrLink(checkSuite['pull_requests'], checkSuite),
         suiteId: readSuiteId(checkSuite),
         suiteAggregate: true,
+        ...(isCancelledActionsSuite(appSlug, status, conclusion) ? { suiteCancelled: true } : {}),
         // A suite carries no start / finish pair; `updated_at` moves on every state
         // change — completion, and a `rerequested` re-run after it — so it orders
         // the suite's own deliveries the way the check run's pair orders a run's.

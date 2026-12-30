@@ -26,7 +26,10 @@ import { withSystemReach } from '@/lib/workspaces/context';
 //
 // A handed-over repository's INDEX does not move: its run and its queued job belong to the
 // leaving workspace and cascade with it. The handover records that the index is still owed,
-// and the catch-up sweep sends it again from the new workspace.
+// and the catch-up sweep sends it again from the new workspace. The leaving workspace may
+// also have been indexing a repository whose row names ANOTHER workspace (the migrate wizard
+// indexes every repository of the organisation). That row stays where it is, and the same
+// record is made for it (MOTIR-13772).
 //
 // THE LAST WORKSPACE has no sibling to hand to, and every row must name a workspace, so the
 // organisation's rows go with it. Nothing is left that could use them, and connecting again
@@ -170,6 +173,14 @@ async function handOverRepositories(
   }
 }
 
+/** Release what the leaving workspace's index runs hold and keep what they still owed, on
+ *  every repository of the organisation (MOTIR-13772). */
+async function releaseIndexing(leaving: Leaving, tx: Prisma.TransactionClient): Promise<void> {
+  const { workspaceId, organizationId } = leaving;
+  const ids = await githubRepoRepository.lockIndexedFromWorkspace(organizationId, workspaceId, tx);
+  await githubRepoRepository.keepIndexOwed(ids, workspaceId, new Date(), tx);
+}
+
 export const workspaceGitHandoverService = {
   /**
    * Move the organisation's GitHub connection and repositories off a workspace that is about
@@ -189,6 +200,7 @@ export const workspaceGitHandoverService = {
       const heirId = remaining[0]?.id ?? null;
       await handOverInstallations(leaving, heirId, tx);
       if (heirId === null) return;
+      await releaseIndexing(leaving, tx);
       await handOverLinks(leaving, heirId, tx);
       await handOverRepositories(leaving, remaining, heirId, tx);
     });

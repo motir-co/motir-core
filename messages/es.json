@@ -6991,6 +6991,7 @@
       "removeCodeIndex": "Los repositorios de GitHub conectados a {org} y el índice de código que Motir creó a partir de ellos se quedan en la organización para sus demás espacios de trabajo.",
       "removeCodeIndexLastWorkspace": "La conexión de {org} con GitHub se elimina junto con este espacio de trabajo, así que sus repositorios dejarán de estar conectados a Motir.",
       "removeLastWorkspace": "Este es el único espacio de trabajo de {org}. Después de quitarlo, la organización no tendrá ningún espacio de trabajo hasta que alguien cree uno.",
+      "removeHostedRepos": "<b>{count, plural, one {# repositorio alojado por Motir} other {# repositorios alojados por Motir}}</b> {count, plural, one {se elimina} other {se eliminan}}. Hazte cargo de uno antes para conservar su código.",
       "removeConfirmLabel": "Escribe {workspace} para confirmar",
       "removeConfirmButton": "Quitar espacio de trabajo",
       "removed": "{workspace} se ha quitado",

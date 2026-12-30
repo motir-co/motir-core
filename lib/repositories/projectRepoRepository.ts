@@ -1101,6 +1101,24 @@ export const projectRepoRepository = {
     return row?.workspaceId ?? null;
   },
 
+  /**
+   * Which workspaces' projects use each of these GitHub repositories, one row per
+   * use: {@link findOtherWorkspaceUsing}'s question for many repositories at once
+   * (MOTIR-13767). `tx` is a `withSystemContext` transaction, for the same reason.
+   */
+  async listWorkspacesUsing(
+    repoIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<{ repoId: string; workspaceId: string }[]> {
+    const rows = await tx.projectRepo.findMany({
+      where: { githubRepo: { provider: 'github', repoId: { in: [...repoIds] } } },
+      select: { workspaceId: true, githubRepo: { select: { repoId: true } } },
+    });
+    return rows.flatMap((row) =>
+      row.githubRepo ? [{ repoId: row.githubRepo.repoId, workspaceId: row.workspaceId }] : [],
+    );
+  },
+
   /** The mirrors among a workspace's rows whose repository was TRANSFERRED to its
    *  owner by a takeover — no longer Motir's, whatever owner the mirror still says
    *  (MOTIR-13741). */
