@@ -146,6 +146,8 @@ describe('hostingTenantAccountRepository', () => {
 
     const marked = await withSystemContext((tx) => repo.markReadyInTx(fresh.id, at, tx));
     expect(marked).toMatchObject({ state: 'ready', quotasCheckedAt: at });
+    // It has no network until the first deploy or push builds one (MOTIR-13775).
+    expect(marked).toMatchObject({ networkMissingSince: at, networkReadyAt: null });
     await withSystemContext((tx) => repo.markReadyInTx(stale.id, at, tx));
     await withSystemContext((tx) => repo.recordQuotasCheckedInTx(stale.id, earlier, tx));
     await withSystemContext((tx) => repo.setStateInTx(never.id, 'ready', tx));

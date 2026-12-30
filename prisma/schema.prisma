@@ -13381,10 +13381,12 @@ model HostingTenantAccount {
   /// Until when the sweep is asking AWS to delete the network: a short lease a
   /// deploy waits out before it ensures the network. Null when it is not.
   networkRemovalUntil     DateTime?                   @map("network_removal_until")
-  /// When the sweep last took the right to delete the network (MOTIR-13742).
-  /// Null for an account whose network was never removed.
+  /// Since when the account has no network: it became `ready`, which builds none,
+  /// or the sweep found it without one (MOTIR-13775), or the sweep last took the
+  /// right to delete it (MOTIR-13742). Null for one never seen without.
   networkMissingSince     DateTime?                   @map("network_missing_since")
-  /// When the network was next ensured after that. Null while it is missing.
+  /// When the network was first ensured after that, or at all for an account never
+  /// seen without one. Null while it is missing.
   networkReadyAt          DateTime?                   @map("network_ready_at")
   region                  String
   /// The takeover handover (Story MOTIR-9800 · MOTIR-12126): the email address
