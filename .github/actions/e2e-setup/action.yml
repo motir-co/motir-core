@@ -96,10 +96,11 @@ runs:
     - run: pnpm -r --filter './packages/*' build
       shell: bash
     # Download the pre-built .next/ from the build job so the webServer
-    # boots via `next start` without building independently (MOTIR-1706).
+    # boots via `next start` without building independently (MOTIR-1706). Bounded
+    # and retried, because a download can stop and never end (MOTIR-13821).
     - name: Download .next/ build artifact
       if: inputs.next-build == 'download'
-      uses: actions/download-artifact@v7
+      uses: ./.github/actions/download-artifact
       with:
         name: ${{ inputs.next-build-artifact }}
         path: .next

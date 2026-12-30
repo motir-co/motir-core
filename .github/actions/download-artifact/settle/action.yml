@@ -1,0 +1,67 @@
+name: Settle an artifact download
+description: >-
+  The step after one attempt of `../action.yml` that `../bound` started the clock
+  for: stops the clock, removes what a failed attempt left on disk, and fails the
+  job when there is no attempt left (MOTIR-13821).
+
+inputs:
+  name:
+    description: The artifact, for the message.
+    required: true
+  path:
+    description: The directory it was downloaded into.
+    required: true
+  timeout-seconds:
+    description: The limit the attempt had, for the message.
+    required: true
+  attempt:
+    description: Which attempt this was, for the message.
+    required: true
+  last:
+    description: "'true' when no attempt follows."
+    required: false
+    default: 'false'
+  outcome:
+    description: The download step's `outcome`.
+    required: true
+
+outputs:
+  downloaded:
+    description: "'true' when the whole artifact is in place."
+    value: ${{ steps.settle.outputs.downloaded }}
+
+runs:
+  using: composite
+  steps:
+    - name: Settle the download
+      id: settle
+      shell: bash
+      env:
+        ARTIFACT: ${{ inputs.name }}
+        DOWNLOAD_PATH: ${{ inputs.path }}
+        LIMIT_SECONDS: ${{ inputs.timeout-seconds }}
+        ATTEMPT: ${{ inputs.attempt }}
+        LAST: ${{ inputs.last }}
+        OUTCOME: ${{ inputs.outcome }}
+      run: |
+        set -euo pipefail
+        state="$RUNNER_TEMP/bounded-download"
+        kill -KILL -- "-$(cat "$state/pid")" 2> /dev/null || true
+
+        if [ "$OUTCOME" = success ] && [ ! -e "$state/ended" ]; then
+          echo "downloaded=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        if [ -e "$state/ended" ]; then
+          what="had not finished after ${LIMIT_SECONDS}s and was ended"
+        else
+          what="failed"
+        fi
+        # No part of a cut-short download may be taken for a whole one.
+        rm -rf -- "$DOWNLOAD_PATH"
+        if [ "$LAST" = true ]; then
+          echo "::error::the download of the artifact $ARTIFACT $what on attempt $ATTEMPT, the last one; this job cannot run without it. Re-run the failed jobs."
+          exit 1
+        fi
+        echo "::warning::the download of the artifact $ARTIFACT $what on attempt $ATTEMPT; trying again"

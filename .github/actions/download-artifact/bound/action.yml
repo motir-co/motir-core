@@ -1,0 +1,50 @@
+name: Bound an artifact download
+description: >-
+  The step before one attempt of `../action.yml`: starts the clock that ends the
+  download if it has not finished in time (MOTIR-13821). `../settle` is the step
+  after it.
+
+inputs:
+  timeout-seconds:
+    description: How long the download that follows may take.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # A process left running beside the download, because nothing else here can end
+    # it. Its output is detached: the runner waits for a step's streams to close.
+    - name: Bound the download
+      shell: bash
+      env:
+        LIMIT_SECONDS: ${{ inputs.timeout-seconds }}
+      run: |
+        set -euo pipefail
+        state="$RUNNER_TEMP/bounded-download"
+        rm -rf "$state"
+        mkdir -p "$state"
+
+        # Read from /proc: the fleet's runner image installs no `pgrep`.
+        downloads() {
+          local dir
+          for dir in /proc/[0-9]*; do
+            if tr '\0' ' ' < "$dir/cmdline" | grep -qE '/actions/download-artifact/.*dist/index\.js'; then
+              echo "${dir#/proc/}"
+            fi
+          done
+        }
+
+        end_download() {
+          set +e
+          sleep "$LIMIT_SECONDS"
+          local found
+          found=$(downloads)
+          [ -n "$found" ] || return
+          touch "$state/ended"
+          # It unpacks in its own process, so there are no children to end.
+          kill -KILL $found
+        }
+
+        set -m # its own process group, so it is ended together with its `sleep`
+        end_download > /dev/null 2>&1 < /dev/null &
+        echo "$!" > "$state/pid"
