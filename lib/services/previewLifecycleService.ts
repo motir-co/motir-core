@@ -570,6 +570,8 @@ export const previewLifecycleService = {
     const event = parsePreviewImageRunEvent(body);
     if (!event) return { outcome: 'ignored' };
 
+    // Resolved with no transaction open: the first use in a process is slow.
+    const report = await prepareEventInTransaction('preview/effect.requested');
     const committed = await withSystemContext(async (tx) => {
       const subject = await subjectForDelivery(event, tx);
       if (!isEnabled(subject)) return { outcome: 'not_enabled' as const };
@@ -630,7 +632,11 @@ export const previewLifecycleService = {
         { failureReason: imageFailureReason(event.rawConclusion), imageRerunRunId: null },
         tx,
       );
-      return failed ? { outcome: 'failed' as const, row: failed } : { outcome: 'stale' as const };
+      if (!failed) return { outcome: 'stale' as const };
+      // With the move, as in `commitSettled`: a queue that refuses it undoes both,
+      // and the run delivered again settles the row (MOTIR-13779).
+      await dispatchEventInTransaction(tx, report, settledEffect(failed));
+      return { outcome: 'failed' as const, row: failed };
     });
 
     const row = 'row' in committed ? committed.row : undefined;
@@ -652,8 +658,6 @@ export const previewLifecycleService = {
         // be taken for the start it already had.
         idempotencyKey: `preview:${row.id}:start:${row.headSha}:${row.updatedAt.toISOString()}`,
       });
-    } else {
-      await enqueue(settledEffect(row));
     }
     return { outcome: committed.outcome, previewId: row.id };
   },
