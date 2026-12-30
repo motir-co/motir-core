@@ -53,7 +53,9 @@ async function handToOtherUser(repo: GithubRepo): Promise<boolean> {
       tx,
     );
     if (heir === null) return false;
-    await githubRepoRepository.setWorkspaceId(repo.id, heir, tx);
+    // Its index claim stays: the delete may still fail, with the run that holds it
+    // working. The delete's own transaction releases it (`workspaceGitHandoverService`).
+    await githubRepoRepository.handToWorkspace([repo.id], repo.organizationId, heir, tx);
     return true;
   });
 }

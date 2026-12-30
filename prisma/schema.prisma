@@ -9843,35 +9843,38 @@ enum PreviewDeploymentState {
 /// head moves the same row back to `building`, and a closed one keeps its row so
 /// the host it held is never handed to another repository's preview.
 model PreviewDeployment {
-  id                 String                 @id @default(cuid())
+  id                    String                 @id @default(cuid())
   /// The repository's tenancy, copied onto the row so the policy is a pure gate
   /// (the `repo_deployment` precedent).
-  workspaceId        String                 @map("workspace_id")
-  repoId             String                 @map("repo_id")
-  pullRequestNumber  Int                    @map("pull_request_number")
-  headSha            String                 @map("head_sha")
+  workspaceId           String                 @map("workspace_id")
+  repoId                String                 @map("repo_id")
+  pullRequestNumber     Int                    @map("pull_request_number")
+  headSha               String                 @map("head_sha")
   /// The full `pr-<n>--<slug>.<preview domain>` (`lib/preview/hostName.ts`).
   /// Looked up host → row, never parsed back into a repository.
-  host               String                 @unique
-  state              PreviewDeploymentState @default(building)
+  host                  String                 @unique
+  state                 PreviewDeploymentState @default(building)
   /// Why it is `failed`, written for a person; null otherwise.
-  failureReason      String?                @map("failure_reason")
+  failureReason         String?                @map("failure_reason")
   /// The provider's names for the release and its database, as the deploy and
   /// database ports return them. The column names are the card's; on a
   /// non-Fly target `fly_app_name` holds the port's app reference.
-  flyAppName         String?                @map("fly_app_name")
-  flyMachineId       String?                @map("fly_machine_id")
-  neonProjectId      String?                @map("neon_project_id")
-  neonBranchId       String?                @map("neon_branch_id")
-  githubDeploymentId String?                @map("github_deployment_id")
+  flyAppName            String?                @map("fly_app_name")
+  flyMachineId          String?                @map("fly_machine_id")
+  neonProjectId         String?                @map("neon_project_id")
+  neonBranchId          String?                @map("neon_branch_id")
+  githubDeploymentId    String?                @map("github_deployment_id")
   /// The preview-image run that failed because the account's idle network was
   /// gone, while it waits to be run again (MOTIR-13742); null otherwise.
-  imageRerunRunId    String?                @map("image_rerun_run_id")
+  imageRerunRunId       String?                @map("image_rerun_run_id")
   /// The head whose image run Motir ran again for that reason: once per head.
-  imageRerunSha      String?                @map("image_rerun_sha")
-  createdAt          DateTime               @default(now()) @map("created_at")
-  updatedAt          DateTime               @updatedAt @map("updated_at")
-  closedAt           DateTime?              @map("closed_at")
+  imageRerunSha         String?                @map("image_rerun_sha")
+  /// The GitHub deployment that was told `in_progress` (MOTIR-13778). While it is
+  /// not `github_deployment_id`, a building preview has yet to be announced.
+  announcedDeploymentId String?                @map("announced_deployment_id")
+  createdAt             DateTime               @default(now()) @map("created_at")
+  updatedAt             DateTime               @updatedAt @map("updated_at")
+  closedAt              DateTime?              @map("closed_at")
 
   workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   repo      GithubRepo     @relation(fields: [repoId], references: [id], onDelete: Cascade)

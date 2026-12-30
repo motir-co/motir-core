@@ -88,6 +88,11 @@ import {
 // queues the post in its own transaction (`commitSettled`), and the post's retry
 // re-reads the row and posts again. Nothing re-posts a settled row otherwise.
 //
+// ⚠️ A SAVED DEPLOYMENT IS NOT A POSTED `in_progress` (MOTIR-13778). The post comes
+// after the deployment is saved and may fail alone, so the row also names the
+// deployment that was told (`announcedDeploymentId`), and an announce posts until
+// the two agree. A new deployment differs from the one told, so nothing clears it.
+//
 // ⚠️ OUT OF ORDER IS NORMAL. A preview-image run for any SHA but the row's head
 // is stale and ignored; a `closed` row ignores everything but a reopen.
 //
@@ -325,8 +330,50 @@ async function record(
   );
 }
 
+function createDeployment(row: PreviewDeployment, subject: Subject): Promise<string> {
+  return previewDeploymentsClient.createDeployment(coordinatesOf(subject), {
+    sha: row.headSha,
+    pullRequestNumber: row.pullRequestNumber,
+  });
+}
+
+/** Whether a building row's GitHub deployment has yet to be told `in_progress`. */
+function awaitsAnnounce(row: PreviewDeployment): boolean {
+  return (
+    row.state === 'building' &&
+    (!row.githubDeploymentId || row.announcedDeploymentId !== row.githubDeploymentId)
+  );
+}
+
 /**
- * Post a status on the row's deployment, creating the deployment first when the
+ * Tell GitHub the row's head is building, on the deployment it already has or on a
+ * new one. False, with nothing posted, when the row stopped building, or moved to
+ * another head, while its deployment was being made.
+ */
+async function announceBuilding(row: PreviewDeployment, subject: Subject): Promise<boolean> {
+  let githubDeploymentId = row.githubDeploymentId;
+  if (!githubDeploymentId) {
+    const made = await createDeployment(row, subject);
+    const attached = await withWorkspaceServiceContext(row.workspaceId, (tx) =>
+      previewDeploymentRepository.attachDeployment(
+        row.id,
+        { headSha: row.headSha, githubDeploymentId: made },
+        tx,
+      ),
+    );
+    if (attached?.state !== 'building') return false;
+    githubDeploymentId = made;
+  }
+  await previewDeploymentsClient.postStatus(coordinatesOf(subject), githubDeploymentId, {
+    state: 'in_progress',
+    description: 'Building the preview image',
+  });
+  await record(row, ['building'], { announcedDeploymentId: githubDeploymentId });
+  return true;
+}
+
+/**
+ * Post a settled row's status on its deployment, creating the deployment first when the
  * announce never ran (a crash, a GitHub outage) — so a `failure` or `success` is
  * never lost for want of the deployment it belongs to. Recorded only while the
  * row is still in `states`, so a deployment made for a head the row has since
@@ -338,16 +385,12 @@ async function postStatus(
   states: readonly PreviewDeploymentState[],
   status: { state: PreviewDeploymentStatusState; environmentUrl?: string; description: string },
 ): Promise<void> {
-  const coordinates = coordinatesOf(subject);
   let deploymentId = row.githubDeploymentId;
   if (!deploymentId) {
-    deploymentId = await previewDeploymentsClient.createDeployment(coordinates, {
-      sha: row.headSha,
-      pullRequestNumber: row.pullRequestNumber,
-    });
+    deploymentId = await createDeployment(row, subject);
     await record(row, states, { githubDeploymentId: deploymentId });
   }
-  await previewDeploymentsClient.postStatus(coordinates, deploymentId, status);
+  await previewDeploymentsClient.postStatus(coordinatesOf(subject), deploymentId, status);
 }
 
 // ── What a release runs ─────────────────────────────────────────────────────
@@ -629,26 +672,13 @@ export const previewLifecycleService = {
       // `failed` too: the push that needed the network below may have failed
       // before this ran, and running that workflow again needs it still.
       if (row.state !== 'building' && row.state !== 'failed') return { status: 'skipped' };
-      const announce = row.state === 'building' && !row.githubDeploymentId;
-      if (announce) {
-        await postStatus(row, subject, ['building'], {
-          state: 'in_progress',
-          description: 'Building the preview image',
-        });
+      try {
+        const announced = awaitsAnnounce(row) && (await announceBuilding(row, subject));
+        return { status: announced ? 'announced' : 'skipped' };
+      } finally {
+        // A status GitHub keeps refusing must not hold back the push.
+        await this.restorePushNetwork(row, subject);
       }
-      // The workflow is about to push this head's image as a role that trusts the
-      // GitHub OIDC provider in the account's network stack, which an idle
-      // account has given up (MOTIR-13738) and a new one never had. Nothing else asks for the network
-      // until an image has been pushed, so it is brought back here. Run again by a
-      // retry of this effect too, when the first try failed after announcing.
-      if (isEnabled(subject) && subject.hostingTarget === 'aws') {
-        await getHostingDeployPort('aws').ensurePushNamespace({
-          repositoryId: subject.id,
-          kind: 'preview',
-        });
-        await this.rerunImage(row.id);
-      }
-      return { status: announce ? 'announced' : 'skipped' };
     }
     if (effect === 'report_ready') {
       if (row.state !== 'ready') return { status: 'skipped' };
@@ -665,6 +695,22 @@ export const previewLifecycleService = {
       description: row.failureReason ?? 'The preview could not start.',
     });
     return { status: 'reported' };
+  },
+
+  /**
+   * The workflow is about to push this head's image as a role that trusts the
+   * GitHub OIDC provider in the account's network stack, which an idle AWS account
+   * has given up (MOTIR-13738) and a new one never had (MOTIR-13775). Nothing else
+   * asks for the network until an image has been pushed, so an announce brings it
+   * up, and so does each retry of it.
+   */
+  async restorePushNetwork(row: PreviewDeployment, subject: Subject): Promise<void> {
+    if (!isEnabled(subject) || subject.hostingTarget !== 'aws') return;
+    await getHostingDeployPort('aws').ensurePushNamespace({
+      repositoryId: subject.id,
+      kind: 'preview',
+    });
+    await this.rerunImage(row.id);
   },
 
   /**
@@ -921,8 +967,8 @@ export const previewLifecycleService = {
   /**
    * The reaper: finish every teardown a crash interrupted; for every live row
    * untouched for an hour, close it when its repository's previews are off or
-   * its pull request is no longer open on GitHub, re-announce it when its
-   * deployment was never created, and fail it when its start, or the wait to run
+   * its pull request is no longer open on GitHub, announce it when GitHub
+   * was never told it is building, and fail it when its start, or the wait to run
    * its image workflow again, was abandoned.
    */
   async reap(input: { now?: () => Date } = {}): Promise<PreviewReapResult> {
@@ -973,7 +1019,7 @@ export const previewLifecycleService = {
           // An hour and the network is not back, or its job was lost.
           await this.failImage(row);
           counts.startsAbandoned += 1;
-        } else if (row.state === 'building' && !row.githubDeploymentId) {
+        } else if (awaitsAnnounce(row)) {
           const result = await this.runEffect(row.id, 'announce');
           if (result.status === 'announced') counts.announced += 1;
         } else if (row.state === 'starting') {
